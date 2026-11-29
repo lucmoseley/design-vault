@@ -124,7 +124,8 @@ th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(
 <style>.slides{display:flex;align-items:center;gap:14px;margin-top:40px;font:500 15px 'Source Sans 3',sans-serif;color:#404040}.slides button{width:40px;height:40px;border:1px solid #404040;border-radius:50%;background:#fff;font-size:22px;line-height:1;cursor:pointer;color:#404040}.slides .dots{display:flex;gap:8px}.slides .dots i{width:9px;height:9px;border-radius:50%;background:#dedede}.slides .dots i.on{background:#0070c0}
 .top nav a[aria-current]{font-weight:600}
 #replay .deco{width:15px;height:15px;vertical-align:-2px;margin-right:7px;color:#0070c0}
-@media (min-width:761px){.hero{grid-template-columns:minmax(0,1fr) 55%!important}h1 .ln>span{white-space:normal}}</style></head>
+@media (min-width:761px){.hero{grid-template-columns:minmax(0,1fr) 55%!important}h1 .ln>span{white-space:normal}}
+.hero-copy{position:relative}.twinkle svg{position:absolute;width:64px;height:64px;color:#0070c0;opacity:0;pointer-events:none}.twinkle svg:nth-child(1){left:58%;top:24px}.twinkle svg:nth-child(2){left:76%;top:120px;width:48px;height:48px}.twinkle svg:nth-child(3){left:46%;top:196px;width:52px;height:52px}@keyframes twinkle{0%{opacity:0;transform:scale(0) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}100%{opacity:0;transform:scale(0) rotate(90deg)}}@media (prefers-reduced-motion:no-preference){.play .twinkle svg{animation:twinkle 450ms var(--quick) both}.play .twinkle svg:nth-child(1){animation-delay:25ms}.play .twinkle svg:nth-child(2){animation-delay:275ms}.play .twinkle svg:nth-child(3){animation-delay:525ms}}</style></head>
 <body>
 <header class="top">
   <a class="lockup" href="#" aria-label="MMM Infra, Moseley Infrastructure Advisory Services, home">
@@ -139,7 +140,7 @@ th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(
 
 <main>
   <section class="hero" aria-label="Homepage opening, specimen">
-    <div class="hero-copy">
+    <div class="hero-copy"><span class="twinkle" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.5 8.5L23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.5 8.5L23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.5 8.5L23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5z" fill="currentColor"/></svg></span>
       <h1 id="sketch-target"><span class="ln"><span>Mark M.&nbsp;Moseley,</span></span><span class="ln"><span>infrastructure advisor</span></span></h1>
       <p class="lead">Advice on infrastructure projects and the laws that enable them, from a former Lead Lawyer in the World Bank's PPP Group. Over 40 years of international infrastructure experience.</p>
       <a class="btn" href="mailto:Mark.Moseley@MMMinfra.com">Get In Touch <svg viewBox="0 0 20 10" aria-hidden="true"><path d="M0 5H18M14 1L18 5L14 9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a><div class="slides"><button type="button" aria-label="Previous slide">&#8249;</button><span class="dots"><i class="on"></i><i></i><i></i><i></i></span><span class="count">1 / 4</span><button type="button" aria-label="Next slide">&#8250;</button></div>

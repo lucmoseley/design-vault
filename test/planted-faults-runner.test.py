@@ -25,8 +25,8 @@ STUB = (
 )
 
 
-def load_runner(work, **env):
-    with mock.patch.dict(os.environ, {"KIT_WORK": work, **env}):
+def load_runner(work):
+    with mock.patch.dict(os.environ, {"KIT_WORK": work}):
         spec = importlib.util.spec_from_file_location("planted_faults_runner", SCRIPT)
         runner = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(runner)
@@ -39,20 +39,9 @@ class GateLists(unittest.TestCase):
         self.work = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.work)
 
-    def test_the_frozen_415_lists_stand_where_kit_lists_is_unset(self):
-        with mock.patch.dict(os.environ):
-            os.environ.pop("KIT_LISTS", None)
-            runner = load_runner(self.work)
-        self.assertEqual(runner.pass_plan(["G-new"], None), {"G-new": [1, 2, 3, 4]})
-
-    def test_kit_lists_names_the_frozen_list_folder_a_run_reads(self):
-        runner = load_runner(self.work, KIT_LISTS="gate-710")
-        self.assertEqual(runner.pass_plan(["G-new"], None), {"G-new": [2, 4]})
-
-    def test_a_kit_lists_folder_that_does_not_exist_is_refused(self):
-        runner = load_runner(self.work, KIT_LISTS="gate-none")
-        with self.assertRaisesRegex(ValueError, "no frozen lists for G-new"):
-            runner.pass_plan(["G-new"], None)
+    def test_g_710_reads_its_own_frozen_lists(self):
+        runner = load_runner(self.work)
+        self.assertEqual(runner.pass_plan(["G-710"], None), {"G-710": [1, 2, 3, 4]})
 
     def test_a_load_the_kit_does_not_run_is_named_as_such(self):
         runner = load_runner(self.work)
@@ -102,6 +91,53 @@ class ClaudeBin(unittest.TestCase):
         runner = load_runner(tempfile.gettempdir())
         with mock.patch.dict(os.environ, {"WFC_CLAUDE_BIN": ""}):
             self.assertEqual(runner.claude_bin(), "claude")
+
+
+# #711
+class GateFacts(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.runner = load_runner(self.work)
+
+    def test_a_load_cut_with_has_motion_runs_only_on_the_pages_that_move(self):
+        self.assertTrue(self.runner.suits("M-new", "r2-v7g"))
+        self.assertFalse(self.runner.suits("M-new", "manta-rank-g"))
+        self.assertTrue(self.runner.suits("G-new", "manta-rank-g"))
+
+    def dispatch(self, load):
+        packet = pathlib.Path(self.work, "packets/r2-v7g")
+        for f in ("shots/desktop-01.png", "pm/key.txt", "brief.md"):
+            (packet / f).parent.mkdir(parents=True, exist_ok=True)
+            (packet / f).write_text("x")
+        (packet / "sheet").mkdir()
+        for f in ("sheet-desktop.png", "sheet-phone.png", "sheet.json"):
+            (packet / "sheet" / f).write_text("x")
+        cid = self.runner.CID["r2-v7g"]
+        seen = {}
+
+        def child(folder, prompt, *a, **k):
+            seen["prompt"], seen["folder"] = prompt, folder / cid
+            return True
+
+        with (
+            mock.patch.object(self.runner, "run_child", child),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.runner.gate_job(1, load, 3, critic="a", group=[cid])
+        return seen
+
+    def test_a_moving_load_hands_each_critic_the_contact_sheets_and_names_them(self):
+        seen = self.dispatch("M-new")
+        self.assertTrue((seen["folder"] / "sheet/sheet-desktop.png").exists())
+        self.assertIn("`sheet/`", seen["prompt"])
+        self.assertNotIn("{SHEETS}", seen["prompt"])
+
+    def test_a_load_cut_without_has_motion_gets_no_sheets(self):
+        seen = self.dispatch("G-new")
+        self.assertFalse((seen["folder"] / "sheet").exists())
+        self.assertNotIn("`sheet/`", seen["prompt"])
+        self.assertNotIn("{SHEETS}", seen["prompt"])
 
 
 if __name__ == "__main__":

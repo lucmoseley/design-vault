@@ -374,7 +374,8 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
 @media (max-width:900px){.article-wrap .aside{order:-1}}
 .timeline tbody tr:nth-child(odd) td{background:#A8A8A8!important;color:#1a1a1a}.timeline tbody tr:nth-child(even) td{background:#E6E6E6!important}
 .article > p:not(.byline),.article ol li{font-family:'Roboto Condensed',sans-serif!important;font-weight:400}
-.part[aria-labelledby=h-texture]{padding-left:120px}@media (max-width:700px){.part[aria-labelledby=h-texture]{padding-left:40px}}</style></head>
+.part[aria-labelledby=h-texture]{padding-left:120px}@media (max-width:700px){.part[aria-labelledby=h-texture]{padding-left:40px}}
+.loadbar{position:fixed;left:0;right:0;top:0;height:14px;z-index:50;pointer-events:none}.loadbar i{position:absolute;inset:0;background:var(--paper);transform-origin:left top;transform:scaleX(0)}.loadbar b{position:absolute;right:40px;top:-34px;width:96px;height:96px;border-radius:50%;border:8px solid var(--paper);opacity:0}@keyframes load-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes load-squash{0%{transform:scaleY(1)}35%{transform:scaleY(2.6)}65%{transform:scaleY(.6)}100%{transform:scaleY(1)}}@keyframes load-out{from{opacity:1}to{opacity:0}}@keyframes load-pop{0%{opacity:1;transform:scale(.2)}60%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(1.8)}}@media (prefers-reduced-motion:no-preference){body.play .loadbar i{animation:load-fill 450ms var(--ease) both,load-squash 400ms var(--ease) 450ms,load-out 300ms linear 950ms forwards}body.play .loadbar b{animation:load-pop 450ms var(--ease) 450ms both}}@media (prefers-reduced-motion:reduce){.loadbar{display:none}}</style></head>
 <body>
 <script>
   // hold the entrance until the fonts have arrived (at most 800 ms), so the line never fades in as Georgia and swaps face mid-move
@@ -418,7 +419,7 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
   </defs>
 </svg>
 
-<header class="hero" id="top">
+<div class="loadbar" aria-hidden="true"><i></i><b></b></div><header class="hero" id="top">
   <nav class="nav" aria-label="Main">
     <span class="who">Mark M. Moseley</span>
     <a class="lockup" href="#top" aria-label="MMM Infra, home">
