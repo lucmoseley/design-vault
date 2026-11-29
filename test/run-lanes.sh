@@ -6,11 +6,14 @@
 # command names), or `RED  <suite>`.
 # VAULT_SUITE_LANES caps the run's lanes (1 runs one suite at a time). VAULT_LANE_WAIT_S is how long a first suite
 # waits for the machine to free up before the run is refused (600 by default). VAULT_SUITE_TIMES names the directory
-# each suite's last green seconds are kept in; VAULT_SUITE_BUDGET, in seconds, refuses the run before any suite starts
-# where those seconds, laid longest first on the lanes open now, end past it. WFC_GATE_SEAT names workflow-core's gate
-# seat marker. VAULT_MEMINFO, VAULT_PS and VAULT_CGROUP stand in for /proc/meminfo, ps and the run's cgroup directory.
+# each suite's last green seconds and peak PSS are kept in; VAULT_SUITE_BUDGET, in seconds, refuses the run before any
+# suite starts where those seconds, laid longest first on the lanes open now, end past it. WFC_GATE_SEAT names
+# workflow-core's gate seat marker. VAULT_MEMINFO, VAULT_PS and VAULT_CGROUP stand in for /proc/meminfo, ps and the
+# run's cgroup directory.
+# Under the cgroup's limit and the seat's charge, each lane, the first included, is charged its suite's kept peak plus
+# a margin until its PSS outgrows that, and a second or third lane opens only where the charges fit.
 
-set -u
+set -uo pipefail
 ceiling=3
 max=${VAULT_SUITE_LANES:-$ceiling}
 [[ $max =~ ^[1-9][0-9]*$ ]] || { echo "test/run-lanes.sh: VAULT_SUITE_LANES wants 1 or more — got '$max'" >&2 && exit 2; }
@@ -27,8 +30,17 @@ fits() {
   (($1 <= ceiling)) && mb="$(available_mb)" && ((mb >= rungs[$1]))
 }
 
-step() {
-  echo $((rungs[$1 + 1] - rungs[$1]))
+# check-access-contrast.test.py's sampled peak, the heaviest measured, charged to a suite with none kept: #728
+unmeasured_mb=1515
+# guess, #728
+margin_pct=15
+# guess, #728
+sample_s=1
+
+charge_mb() {
+  local mb=$unmeasured_mb
+  [[ -n $timings ]] && mb="$(kept "$(timed "$1").mb" "$unmeasured_mb")"
+  echo $((mb * (100 + margin_pct) / 100))
 }
 
 ppid_from() {
@@ -59,9 +71,10 @@ if [[ -n ${WFC_GATE_SEAT:-} ]]; then
   [[ -n ${seat:-} ]] && read -r seat_pid seat_charge <<<"$seat" && ancestor "$seat_pid" && seat_mb=$seat_charge
 fi
 
-lanes_draw() {
-  local f stat pid p kb key val charged=0 short=0 mb
-  local -A parent=() pss=()
+pss_mb() {
+  local f stat pid p kb key val
+  local -A parent=() root=() pss=()
+  for p in "$@"; do root[$p]=1; done
   for f in /proc/[0-9]*/stat; do
     read -r stat 2>/dev/null <"$f" || continue
     pid=${f#/proc/} pid=${pid%/stat}
@@ -70,21 +83,34 @@ lanes_draw() {
   done
   for pid in "${!parent[@]}"; do
     p=$pid
-    while ((p > 1)) && [[ -z ${lane[$p]:-} ]]; do p=${parent[$p]:-0}; done
-    [[ -n ${lane[$p]:-} ]] || continue
+    while ((p > 1)) && [[ -z ${root[$p]:-} ]]; do p=${parent[$p]:-0}; done
+    [[ -n ${root[$p]:-} ]] || continue
     kb=0
     while read -r key val _; do [[ $key == Pss: ]] && kb=$((kb + val)); done 2>/dev/null <"/proc/$pid/smaps_rollup"
     pss[$p]=$((${pss[$p]:-0} + kb))
   done
-  for pid in "${!lane[@]}"; do
-    mb=$((${pss[$pid]:-0} / 1024))
+  for p in "$@"; do echo "$p $((${pss[$p]:-0} / 1024))"; done
+}
+
+lanes_draw() {
+  local pid mb charged=0 short=0
+  while read -r pid mb; do
     if ((mb >= floor[$pid])); then
       charged=$((charged + mb))
     else
       charged=$((charged + floor[$pid])) short=$((short + floor[$pid] - mb))
     fi
-  done
+  done < <(pss_mb "${!lane[@]}")
   echo "$charged $short"
+}
+
+sample_peak() {
+  local peak=0 mb
+  while kill -0 "$1" 2>/dev/null; do
+    read -r _ mb < <(pss_mb "$1")
+    ((mb > peak)) && peak=$mb && echo "$peak" >"$2.new" && mv -f "$2.new" "$2"
+    sleep "$sample_s"
+  done 2>/dev/null
 }
 
 scope_room_mb() {
@@ -103,7 +129,7 @@ opens() {
   local mine=${#lane[@]} n mb room need charged short
   ((mine < max && mine < ceiling)) || return 1
   if ((mine)); then
-    need="$(step "$mine")"
+    need="$(charge_mb "${queue[0]}")"
     read -r charged short < <(lanes_draw)
     room="$(scope_room_mb)" && ((room - short < need)) && return 1
     [[ -n $seat_mb ]] && {
@@ -155,14 +181,18 @@ timed() {
   echo "$timings/${sum%% *}"
 }
 
-kept_secs() {
-  local secs=''
-  read -r secs 2>/dev/null <"$(timed "$1")"
-  [[ $secs =~ ^[0-9]+$ ]] && echo "$secs" || echo "$2"
+kept() {
+  local n=''
+  read -r n 2>/dev/null <"$1"
+  [[ $n =~ ^[0-9]+$ ]] && echo "$n" || echo "$2"
+}
+
+keep() {
+  echo "$1" >"$timings/.kept.$$" && mv -f "$timings/.kept.$$" "$2" 2>/dev/null
 }
 
 finish() {
-  local suite=${lane[$1]} micros took files=()
+  local suite=${lane[$1]} micros took files=() peak=''
   micros=$((${EPOCHREALTIME/./} - ${began[$1]/./}))
   took=$(((micros + 500000) / 1000000))
   echo "== $suite ($took s)"
@@ -176,7 +206,9 @@ finish() {
   if (($2)); then
     mapfile -t -O "${#reds[@]}" reds < <(failing "$suite" "${log[$1]}.failed")
   elif [[ -n $timings ]]; then
-    echo "$took" >"$timings/.took.$$" && mv -f "$timings/.took.$$" "$(timed "$suite")" 2>/dev/null
+    keep "$took" "$(timed "$suite")"
+    peak="$(kept "${log[$1]}.mb" 0)"
+    ((peak > $(kept "$(timed "$suite").mb" 0))) && keep "$peak" "$(timed "$suite").mb"
   fi
   unset "lane[$1]" "began[$1]" "log[$1]" "floor[$1]"
 }
@@ -186,18 +218,20 @@ untimed=999999999
 if [[ -n $timings ]] && ((${#queue[@]} > 1)); then
   order=()
   for i in "${!queue[@]}"; do
-    order+=("$(kept_secs "${queue[i]}" "$untimed")"$'\t'"$i")
+    order+=("$(kept "$(timed "${queue[i]}")" "$untimed")"$'\t'"$i")
   done
   sorted=()
   while IFS=$'\t' read -r _ i; do sorted+=("${queue[i]}"); done < <(printf '%s\n' "${order[@]}" | sort -t$'\t' -k1,1nr -k2,2n)
   queue=("${sorted[@]}")
 fi
 lanes_now() {
-  local n='' count=1 room need=0
+  local n='' count=1 room need
   [[ -n $seat_mb ]] || n="$(others)" || { echo 1 && return; }
   room="$(scope_room_mb)" || room=''
-  while ((count < max && count < ceiling)); do
-    need=$((need + $(step "$count")))
+  ((${#queue[@]})) || { echo 1 && return; }
+  need="$(charge_mb "${queue[0]}")"
+  while ((count < max && count < ceiling && count < ${#queue[@]})); do
+    need=$((need + $(charge_mb "${queue[count]}")))
     [[ -z $room ]] || ((room >= need)) || break
     if [[ -n $seat_mb ]]; then ((need <= seat_mb)) || break; else fits $((n + count + 1)) || break; fi
     count=$((count + 1))
@@ -213,7 +247,7 @@ if [[ -n $budget && -n $timings ]]; then
   loads=() kept_total=0
   for ((i = 0; i < open_lanes; i++)); do loads+=(0); done
   for suite in "${queue[@]}"; do
-    secs="$(kept_secs "$suite" 0)"
+    secs="$(kept "$(timed "$suite")" 0)"
     kept_total=$((kept_total + secs))
     least=0
     for i in "${!loads[@]}"; do ((loads[i] < loads[least])) && least=$i; done
@@ -242,11 +276,12 @@ while ((${#queue[@]} || ${#lane[@]})); do
     started=$((started + 1))
     read -ra words <<<"${queue[0]}"
     (VAULT_FAILED_FILES=$logs/$started.failed VAULT_FILE_SECONDS=$logs/$started.seconds exec "${words[@]}") >"$logs/$started" 2>&1 </dev/null &
-    log[$!]=$logs/$started
-    floor[$!]=0
-    ((${#lane[@]})) && floor[$!]="$(step ${#lane[@]})"
-    lane[$!]=${queue[0]}
-    began[$!]=$EPOCHREALTIME
+    pid=$!
+    log[$pid]=$logs/$started
+    floor[$pid]="$(charge_mb "${queue[0]}")"
+    lane[$pid]=${queue[0]}
+    began[$pid]=$EPOCHREALTIME
+    sample_peak "$pid" "$logs/$started.mb" &
     queue=("${queue[@]:1}")
     continue
   fi
