@@ -279,12 +279,6 @@ class HungCalls(unittest.TestCase):
         )
 
     def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
-        self.waits_on_a_second_browser(runner.driver_pid)
-
-    def test_a_wait_on_a_second_browser_with_no_driver_found_exits_7_too_729(self):
-        self.waits_on_a_second_browser(lambda browser: None)
-
-    def waits_on_a_second_browser(self, driver_pid):
         answer = threading.Event()
 
         class Held(http.server.BaseHTTPRequestHandler):
@@ -319,10 +313,7 @@ class HungCalls(unittest.TestCase):
 
         call = {}
         # #729
-        with (
-            mock.patch.object(runner.CallWatch, "_rendering", return_value=False),
-            mock.patch.object(runner, "driver_pid", driver_pid),
-        ):
+        with mock.patch.object(runner.CallWatch, "_rendering", return_value=False):
             got, err = self.exits(work)
         self.assertEqual(got, (None, 7), err)
         self.assertRegex(
@@ -463,27 +454,48 @@ class HungCalls(unittest.TestCase):
         self.assertEqual(self.exits(work), ((2, None), ""))
 
 
-class WatchEnd(unittest.TestCase):
+END_HUNG = """
+import sys, threading
+sys.path.insert(0, sys.argv[1])
+import siblings
+runner = siblings.load(sys.argv[1], "runner.py")
+unwound = threading.Event()
+if sys.argv[3] == "unwound":
+    unwound.set()
+print("printed before")
+runner.end_hung("Page.evaluate at x.py:1 waited", int(sys.argv[2]) or None, unwound, 0)
+"""
+
+
+class EndHung(unittest.TestCase):
+    def ends(self, driver, unwound=""):
+        return subprocess.run(
+            [sys.executable, "-c", END_HUNG, SCRIPTS, str(driver), unwound],
+            capture_output=True,
+            text=True,
+            timeout=CASE_LIMIT_S,
+        )
+
+    def assert_exits_7(self, got):
+        self.assertEqual(got.returncode, 7, got.stderr)
+        self.assertEqual(got.stdout, "printed before\n")
+        self.assertEqual(got.stderr, "Page.evaluate at x.py:1 waited\n")
+
     def test_a_call_still_waiting_once_the_driver_is_killed_exits_7_naming_it_729(
         self,
     ):
         driver = subprocess.Popen(["sleep", str(CASE_LIMIT_S)])
         self.addCleanup(driver.wait)
         self.addCleanup(driver.kill)
-        watch = runner.CallWatch.__new__(runner.CallWatch)
-        watch.fired, watch.driver = "Page.evaluate at x.py:1 waited", driver.pid
-        watch._stop = threading.Event()
-        err = io.StringIO()
-        with (
-            mock.patch.object(runner, "UNWOUND_S", 0),
-            mock.patch.object(runner.os, "_exit", side_effect=SystemExit) as exit_,
-            contextlib.redirect_stderr(err),
-            self.assertRaises(SystemExit),
-        ):
-            watch._end()
-        exit_.assert_called_once_with(7)
-        self.assertEqual(err.getvalue(), "Page.evaluate at x.py:1 waited\n")
+        self.assert_exits_7(self.ends(driver.pid))
         self.assertEqual(driver.wait(CASE_LIMIT_S), -signal.SIGKILL)
+
+    def test_a_call_still_waiting_with_no_driver_found_exits_7_naming_it_729(self):
+        self.assert_exits_7(self.ends(0))
+
+    def test_a_call_that_unwound_is_left_to_its_own_exit_729(self):
+        got = self.ends(0, "unwound")
+        self.assertEqual((got.returncode, got.stderr), (0, ""))
 
 
 class RendererDeath(unittest.TestCase):
