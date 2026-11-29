@@ -315,6 +315,22 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - ledger: NEW1-41
 - status: live
 
+### vault.slider-wheel
+- applies-when: web-surface; every slider, native or custom, on a page or panel that scrolls
+- question: With the pointer over a slider, focused or not, does a mouse wheel turn or a trackpad two-finger swipe scroll the page and leave the slider's value unchanged?
+- answered-by: script
+- writes: slider wheel input
+- yields-to: vault.slider-keys, level 2
+- source: Mozilla Bug 1741469, "Consider disabling mousewheel-triggered value changes for <input type="number"> (and "range")" (fixed in Firefox 130, 2024, as read Nov 2026): "user-entered data is accidentally modified by the inadvertent scroll operation", off by default as "no other browser seems to modify these fields through mousewheel scrolling"; WAI-ARIA APG, Slider pattern (as read Nov 2026): keyboard and pointer input only, no wheel; NN/g, "Scrolljacking 101" (6 Aug 2023): "Users expect a consistent scroll rate"; strength: platform behaviour over W3C authoring practice
+- era: timeless
+- owner: vault
+- stage: function
+- target: Leave wheel and trackpad scrolling to the page: give a slider no `wheel` handler that changes its value or cancels the scroll, and keep any page-wide `wheel` listener off sliders.
+- script: owed
+- reasons: design-critique/references/page-behaviour.md#native-scrolling
+- ledger: NEW1-41
+- status: staged
+
 ### vault.drag-tracking
 - applies-when: web-surface; every custom slider thumb
 - question: Does each custom slider thumb capture its pointer on `pointerdown` (`setPointerCapture`), so it keeps following the pointer past the control's edge until release and hovers nothing else meanwhile, and does the drag select no text (`user-select: none` with Safari's `-webkit-user-select: none`, on the body for the drag's length or on the drag surface, or `preventDefault` on its `pointerdown`)?
@@ -571,6 +587,22 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - reasons: design-critique/references/page-behaviour.md#nothing-on-hover-alone
 - ledger: FRM-92
 - status: live
+
+### vault.editable-shown
+- applies-when: web-surface; every value the visitor edits in place, declared as the editable-value part
+- question: Does each editable value in a read view carry an edit cue that shows without hover — a pencil icon or an "Edit" link beside the value, its label or its column header, or one "Edit" link for a section whose values are all editable — and does no value the visitor cannot edit carry one?
+- answered-by: look
+- writes: resting edit cue
+- yields-to: vault.affordance, vault.editable-cue
+- source: PatternFly, Inline edit (release 6.7.0, as read Nov 2026): "The pencil toggle is placed inline with the header for fields that are editable", "Any editing is triggered by an edit link for the whole section"; Cloudscape, Inline edit (10 Jan 2023, as read Nov 2026): "editable cells are identified in two ways: by an edit icon in a table column" "and by an edit icon shown on hover", "Always provide a visual indication that the value is editable"; Atlassian, Inline edit (as read Nov 2026): "enough visual affordance that sighted people recognise them as editable"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Put a pencil icon or an "Edit" link beside each editable value, its label or its column header, visible at rest (one "Edit" link per section where every value in it is editable), and none on a value the visitor cannot edit.
+- parts: editable-value
+- reasons: design-critique/references/page-behaviour.md#nothing-on-hover-alone
+- ledger: FRM-92
+- status: staged
 
 ### vault.hover-content
 - applies-when: web-surface; every tooltip, popover or other content that appears on hover or focus

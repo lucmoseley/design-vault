@@ -228,6 +228,21 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - ledger: BTN-13, BTN-16, BTN-21
 - status: live
 
+### vault.action-rung
+- applies-when: web-surface; every button that is not the view's main action: an alternative, a Cancel or Back, a same-page sub-task, an action inside a card, row, toolbar, dialog or side panel
+- question: Does each such button sit below the filled rung — an alternative on the tonal or outlined rung, a Cancel or Back beside a main action on the outlined rung (Cancel on the text rung where Back already holds it), a same-page sub-task on the outlined or text rung, and an action inside a card, row or toolbar on the text rung — with a filled button inside a dialog or side panel only for that surface's one main action?
+- answered-by: look
+- writes: emphasis rung per action kind
+- yields-to: vault.primary-action, vault.destructive-action, vault.carry-act
+- source: Carbon, Button usage (updated 15 Oct 2026, as read Nov 2026): secondary is "the negative action of the set, such as "Cancel" or "Back"", tertiary for "sub-tasks on a page where a primary button for the main and final action is present", ghost "ideal for supplementary actions" and "work well as a cancel button in progressive flows", "Primary buttons should only appear once per screen (not including the application header, modal dialog, or side panel)"; Atlassian, Button (as read Nov 2026): "Use a subtle button with a primary button for secondary actions", "Primary buttons should only appear once per area"; Material 3 via Material Web, Button (as read Nov 2026): outlined for "actions that are important, but aren't the primary action", text for "the lowest priority actions, especially when presenting multiple options"; Apple HIG, Buttons (updated 16 Dec 2025): "a less prominent style for the remaining ones"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Put every button but the main action below the filled rung: an alternative tonal or outlined, Cancel or Back outlined (Cancel as text where Back is already outlined), a same-page sub-task outlined or text, a card's, row's or toolbar's action text; give a dialog or side panel one filled button only for its own main action.
+- reasons: design-critique/references/house-principles.md#rungs-by-action-kind
+- ledger: BTN-16
+- status: staged
+
 ### vault.destructive-fill
 - applies-when: web-surface; every button that deletes data or does what a visitor cannot easily undo
 - question: Does each destructive button take a fill other than the main action's?

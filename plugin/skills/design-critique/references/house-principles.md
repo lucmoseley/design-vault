@@ -87,6 +87,14 @@ Each function's carriers, and the properties it keeps for itself, are its record
 - **Clash.** The [brand-layer line](#the-brand-layer-line) settles it. A brand colour that is also a signifier colour keeps the signifier's meaning.
 - **Source.** The table is #127 B7.2's synthesis, confidence 0.8; the reserved column for C and D is inferred from false affordance and banner blindness.
 
+### Rungs by action kind
+
+Record: `vault.action-rung`.
+
+- **Why.** Below the one main action, the design systems give each action kind its rung. Cancel and Back take the next rung down and never stand alone (Carbon). An alternative or sub-task takes a medium rung. An action inside a component takes the lowest rung, so a page of cards does not fill up with competing fills (Carbon, Atlassian, Material 3). A dialog or side panel counts as its own area with its own main action, so a filled button there does not break the page's single main action (Carbon, Atlassian "per area").
+- **Trade-off.** An alternative of near-equal value looks weaker than it is. Where two paths really are equal, the page splits them rather than fill both. Carbon's grey filled secondary has no rung on the house ladder, which maps it to outlined.
+- **Clash.** `vault.destructive-action` sets a destructive button's rung and wins, and `vault.primary-action` decides which action is the main one.
+
 ### The function walk
 
 For each part, in this order, the whole-page critic answers:
