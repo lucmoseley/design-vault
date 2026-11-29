@@ -582,13 +582,10 @@ class FakeClock:
 
 class FakePage:
     def __init__(self, clock):
-        self.clock, self.shots, self.waits = clock, 0, []
-
-    def new_page(self):
-        return self
+        self.clock, self.loads, self.shots, self.waits = clock, 0, 0, []
 
     def goto(self, url, wait_until):
-        pass
+        self.loads += 1
 
     def evaluate(self, js):
         pass
@@ -602,34 +599,36 @@ class FakePage:
         self.clock.t += ms / 1000
 
 
-class DrawnWatchSpan(unittest.TestCase):  # #694
-    def watch(self, loaded_s):
+class DrawnWatchBeside(unittest.TestCase):  # #694
+    def watched(self, pause_load_s):
         access = siblings.load(SCRIPTS, "check-access.py")
         clock = FakeClock()
-        page, real = FakePage(clock), access.time
+        real = access.time
         access.time = clock
         self.addCleanup(setattr, access, "time", real)
-        watch = access.DrawnWatch(page, "page")
-        clock.t += loaded_s
-        return access, page, watch
+        drawn, pause = FakePage(clock), FakePage(clock)
+        watch = access.DrawnWatch(drawn, "page")
+        watch.start()
+        clock.t += pause_load_s
+        read_at = clock.t + access.WATCH_MS / 1000
+        got = watch.beside(pause, lambda: clock.t)
+        return access, drawn, watch, got, read_at
 
-    def test_a_watch_still_on_time_after_the_pause_page_loads_ends_watch_ms_after_its_first_shot(
+    def test_a_drawn_watch_on_time_ends_watch_ms_after_its_shot_and_the_read_keeps_its_own_second(
         self,
     ):
-        access, page, watch = self.watch(0.4)
-        self.assertFalse(watch.overran())
-        watch.shoot_after()
-        self.assertEqual((watch.before, watch.after), (1, 2))
-        self.assertAlmostEqual(page.waits[-1], access.WATCH_MS - 400)
+        access, drawn, watch, got, read_at = self.watched(0.4)
+        self.assertAlmostEqual(got, read_at)
+        self.assertEqual((drawn.loads, watch.before, watch.after), (1, 1, 2))
+        self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS - 400)
 
-    def test_a_watch_the_pause_page_load_overran_is_shot_again_and_watched_in_full(
+    def test_a_drawn_watch_the_pause_load_overran_reloads_after_the_read_and_watches_its_first_second_again(
         self,
     ):
-        access, page, watch = self.watch(1.5)
-        self.assertTrue(watch.overran())
-        watch.finish()
-        self.assertEqual((watch.before, watch.after), (2, 3))
-        self.assertAlmostEqual(page.waits[-1], access.WATCH_MS)
+        access, drawn, watch, got, read_at = self.watched(1.5)
+        self.assertAlmostEqual(got, read_at)
+        self.assertEqual((drawn.loads, watch.before, watch.after), (2, 2, 3))
+        self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS)
 
 
 class Browsed(unittest.TestCase):
