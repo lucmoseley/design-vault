@@ -35,7 +35,7 @@ NAMES = {
     "é": "eacute",
 }
 STEM = 90
-# measured: drawn to read 0.078125 in DISTINCT_JS, by the least real pair 0.079, #689
+# measured: reads NEAR_IL in check-load-files.test.py, #689
 NEAR_TOP = 580
 
 
