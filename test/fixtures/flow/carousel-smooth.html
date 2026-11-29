@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A carousel turning every 2 s by a smooth scroll</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+  .carousel { width: 600px; height: 200px; overflow-x: hidden; }
+  .track { display: flex; height: 100%; }
+  .slide { flex: 0 0 600px; height: 100%; display: grid; place-items: center; background: #eef; }
+</style>
+</head>
+<body>
+<div class="carousel"><div class="track"><div class="slide">Two words</div><div class="slide">Two more</div><div class="slide">Last two</div></div></div>
+<script>
+  const box = document.querySelector('.carousel');
+  let at = 0;
+  if (!matchMedia('(max-width: 599px)').matches) {
+    setInterval(() => { at = (at + 1) % 3; box.scrollTo({ left: 600 * at, behavior: 'smooth' }); }, 2000);
+  }
+</script>
+</body>
+</html>

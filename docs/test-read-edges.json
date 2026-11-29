@@ -1154,6 +1154,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/flow/carousel-smooth.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/flow/class-loop.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
