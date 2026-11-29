@@ -270,6 +270,7 @@ import argparse  # noqa: E402
 import collections  # noqa: E402
 import io  # noqa: E402
 import itertools  # noqa: E402
+import time  # noqa: E402
 import json  # noqa: E402
 
 import siblings  # noqa: E402
@@ -1187,17 +1188,45 @@ def page_now(page):
     return page.evaluate("() => performance.now()")
 
 
-def drawing(context, url):
-    page = loaded_page(context, url)
-    before = page.screenshot(full_page=True)
-    return page, before, page_now(page)
+def wait_until(page, due):
+    page.wait_for_timeout(max(0, (due - time.monotonic()) * 1000))
 
 
-def drawn_unmeasured(page, before, shot_at):
-    page.wait_for_timeout(max(0, shot_at + WATCH_MS - page_now(page)))
-    after = page.screenshot(full_page=True)
-    painted = page.evaluate(prelude.page_js(PAINTED_JS))
-    page.close()
+def watched_from_now():
+    return time.monotonic() + WATCH_MS / 1000
+
+
+def full_shot(page):
+    return page.screenshot(full_page=True)
+
+
+class DrawnWatch:
+    def __init__(self, context, url):
+        self.page = loaded_page(context, url)
+        self.before, self.due, self.after = (
+            full_shot(self.page),
+            watched_from_now(),
+            None,
+        )
+
+    def overran(self):
+        return time.monotonic() > self.due
+
+    def shoot_after(self):
+        wait_until(self.page, self.due)
+        self.after = full_shot(self.page)
+
+    def finish(self):
+        if self.overran():
+            self.before, self.due = full_shot(self.page), watched_from_now()
+        self.shoot_after()
+
+    def unmeasured(self):
+        painted = self.page.evaluate(prelude.page_js(PAINTED_JS))
+        return drawn_unmeasured(painted, self.before, self.after)
+
+
+def drawn_unmeasured(painted, before, after):
     a, b = (decoded(png).astype(int) for png in (before, after))
     drawn = []
     for p in painted:
@@ -1213,18 +1242,25 @@ def pause_answer(context, url, carousels, spans):
     from playwright.sync_api import Error as PlaywrightError
 
     since, until = PAUSE_WINDOW
-    drawn = drawing(context, url)  # #646, #694
-    page = loaded_page(
-        context,
-        url,
-        keys.turns_js(carousels, since, until),
-        flow.COLLECTOR_JS,
-        TIMERS_JS,
-    )
-    loaded_at = page_now(page)
-    unmeasured = drawn_unmeasured(*drawn)
-    page.wait_for_timeout(max(0, loaded_at + WATCH_MS - page_now(page)))
-    got = page.evaluate(prelude.page_js(MOTION_JS))
+    drawn = DrawnWatch(context, url)  # #646, #694
+    try:
+        page = loaded_page(
+            context,
+            url,
+            keys.turns_js(carousels, since, until),
+            flow.COLLECTOR_JS,
+            TIMERS_JS,
+        )
+        due = watched_from_now()
+        if not drawn.overran():
+            drawn.shoot_after()
+        wait_until(page, due)
+        got = page.evaluate(prelude.page_js(MOTION_JS))
+        if drawn.after is None:
+            drawn.finish()
+        unmeasured = drawn.unmeasured()
+    finally:
+        drawn.page.close()
     unmeasured += [
         f"{m['subject']} {m['what']} from the page's load and ended before a control could be tried on it"
         for m in got["ended"]
