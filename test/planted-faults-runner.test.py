@@ -95,8 +95,8 @@ class ClaudeBin(unittest.TestCase):
 
 
 # #711
-PLANTS = os.path.join(HERE, "..", "kits", "planted-faults", "tools", "gate-plants.py")
-SCORE = os.path.join(HERE, "..", "kits", "planted-faults", "tools", "score.py")
+PLANTS = os.path.join(HERE, "../kits/planted-faults/tools/gate-plants.py")
+SCORE = os.path.join(HERE, "../kits/planted-faults/tools/score.py")
 PROMPT_STUB = (
     "#!/usr/bin/env python3\n"
     "import sys\n"
@@ -189,7 +189,7 @@ class GatePlantChecks(unittest.TestCase):
 
     def test_a_test_is_its_one_old_and_one_new_load(self):
         self.assertEqual(self.plants.test_loads("gate-711"), ("M-old", "M-new"))
-        with self.assertRaises(SystemExit):
+        with self.assertRaisesRegex(SystemExit, "names no one old and one new load"):
             self.plants.test_loads("gate-none")
 
     def fault(self, **over):

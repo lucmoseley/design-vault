@@ -130,8 +130,9 @@ GATE = {
 }
 SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
 SHEETS = (
-    "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames every 0.25 s"
-    " and its last frame, each labelled with its time, at 1920x945 and 390 px wide; `sheet.json` names each tile's time.\n"
+    "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames from load to"
+    " its last frame, each labelled with its time, the step and window in each sheet's header; `sheet.json` names each"
+    " tile's time.\n"
 )
 GATE_CRITICS = ("a", "b", "c")
 LOOK_LIMIT = 20
