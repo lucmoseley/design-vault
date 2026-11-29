@@ -445,6 +445,22 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - ledger: FFB-12, FRM-11
 - status: live
 
+### vault.answers-reload
+- applies-when: web-surface; every form with more than one field or a free-text field, above all a long or multi-step one
+- question: After the visitor types into the form and the page reloads before they submit, does every answer but a password, a card number or a security code come back, kept in that tab's `sessionStorage` (or saved on the server) and cleared once the form is sent?
+- answered-by: script
+- writes: answer retention on reload
+- yields-to: vault.answers-kept, level 2
+- source: HTML Living Standard, Browsing the web (as read Nov 2026): a browser "Optionally" persists "the values of form fields", and resets them where `autocomplete` is "off"; MDN, Window.sessionStorage (modified 12 Oct 2026): a page session "survives over page reloads and restores", its example restoring a text field "if the browser is refreshed ... so that no writing is lost"; Chrome for Developers, Page Lifecycle API (updated 16 Oct 2026): "discarded pages must be reloaded to use again", "persist unsaved application state" on going passive; MDN, beforeunload (modified 26 Oct 2026): "not reliably fired, especially on mobile platforms"; strength: platform guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Save each answer to `sessionStorage` as it changes (and on `visibilitychange` to hidden), restore it on load, skip passwords, card numbers and security codes, and clear the store when the form is submitted.
+- script: owed
+- reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
+- ledger: FRM-11
+- status: staged
+
 ### vault.form-help-link
 - applies-when: web-surface; every form taller than one screen
 - question: Does each form taller than one screen hold a help route inside it: a help, contact, support or chat link, a phone number or an email address?

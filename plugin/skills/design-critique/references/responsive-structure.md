@@ -8,11 +8,12 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 ### Panes by window width
 
-Records: `vault.panes-by-width`, `vault.pane-split`.
+Records: `vault.panes-by-width`, `vault.pane-split`, `vault.header-footer-place`.
 
 - **Why.** Android's window size classes are its tool for "high-level application layout decisions": one pane under 840 px, two from 840 px. A phone held sideways is wide but short, and two panes do not work there. Apple sizes by class, "not device type or orientation". A page shown as a zoomed-out copy of its desktop layout is what a phone does without the viewport meta (MDN).
 - **Trade-off.** Android's canonical-layouts page also splits the medium class (600–839 px) evenly between main and supporting panes, against its overview's single pane. The house takes one pane, since Apple warns that panes in a narrow window wrap or truncate their content.
 - **Clash.** Yields to `vault.reflow`, which sets the no-sideways-scroll floor at every width.
+- **Header and footer.** The header spans the top and the footer closes the bottom at every width (GOV.UK, Carbon, Material 3). What they hold changes by width (`vault.nav-wide`, `vault.footer-narrow`); where they sit does not, so a visitor finds them where they left them.
 
 ### Columns by width
 
@@ -114,7 +115,7 @@ Record: `vault.footer-narrow`.
 
 Records: `vault.bar-overflow`, `vault.bar-fit`.
 
-- **Why.** Apple has a toolbar's designer choose which items move into the overflow menu as the bar narrows, least important first, and Atlassian folds a header's end items into one "More" button under 768 px. On iOS only the most important items stay in the bar, with the rest in a More menu (Apple). One practitioner's demo stands a wide tool bar on a phone's left edge instead, since a phone has more height than width (Benji Taylor's Drawesome); the house allows that alternative but does not require it.
+- **Why.** Apple has a toolbar's designer choose which items move into the overflow menu as the bar narrows, least important first, and Atlassian folds a header's end items into one "More" button under 768 px. On iOS only the most important items stay in the bar, with the rest in a More menu (Apple), and Material puts what does not fit "in an overflow menu in the trailing slot". Material allows a toolbar standing on a side edge only at larger breakpoints: in a compact window it "can cover important content".
 - **Trade-off.** A More menu saves space but "can also hinder discoverability" (Apple), so it is kept for actions that do not fit.
 - **Clash.** Yields to `vault.reflow`, which a bar running off the screen fails. Which actions stay is judgement, so the record is a look question.
 

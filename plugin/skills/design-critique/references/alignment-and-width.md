@@ -58,8 +58,8 @@ Record: `vault.alignment-count`.
 
 Record: `vault.text-columns`.
 
-- **Why.** A web page has no bottom edge, so a column that runs past the screen makes the reader scroll down, back up and down again (Butterick). A heading inside multi-column text that does not span sits at the top of one column and heads only that column's text; no source read says when a heading must span, so that half is the house's.
-- **Trade-off.** Short lists of links or a short block fit one screen, and columns use a wide screen's room there.
+- **Why.** A web page has no bottom edge, so a column that runs past the screen makes the reader scroll down, back up and down again (Butterick). A heading inside multi-column text that does not span sits at the top of one column and heads only that column's text. A newspaper's headline covers all the text below it, so a wide story takes a wide headline (Harrower), and the multicol spec's examples span their `h2` the same way.
+- **Trade-off.** Short lists of links or a short block fit one screen, and columns use a wide screen's room there. Harrower's sidesaddle head sits beside a short boxed story instead, to fit a shallow space. A spanner late in the block can leave too little text to make columns after it (MDN).
 - **Clash.** None known.
 
 ### Margins set the measure
