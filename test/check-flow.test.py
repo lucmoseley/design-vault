@@ -1160,6 +1160,29 @@ class UnseenPageHeld(UnseenPage):
             cls.proc, cls.data, cls.svg = run(path)
 
 
+class InsetRevealPage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.proc, cls.data, _ = run("inset-reveal.html")
+
+    def test_a_start_outside_an_inset_clip_is_not_judged_684(self):
+        self.assertEqual(
+            sorted((u["element"], u["edge"]) for u in self.data["unseen"]),
+            [("div#behind", "starts"), ("div#own", "starts")],
+        )
+
+    def test_a_start_inside_any_other_clip_is_still_judged_684(self):
+        self.assertEqual(self.proc.returncode, 1, self.proc.stdout + self.proc.stderr)
+        judged = sorted(
+            ["div#bare", "div#round", "div#scaled", "div#flipped", "div#turned"]
+        )
+        self.assertEqual(
+            sorted((j["element"], j["edge"]) for j in self.data["jolts"]),
+            [(label, "starts") for label in judged],
+        )
+        self.assertEqual(sorted(j["element"] for j in self.data["jumps"]), judged)
+
+
 WORD_PAGE = """<!doctype html><style>body { margin: 0; }
 #line { position: absolute; top: 200px; width: 200px; height: 40px; overflow: hidden; }
 #word { width: 40px; height: 40px; background: #333; }</style>

@@ -245,6 +245,17 @@ class Reads(unittest.TestCase):
         (word,) = values(CASCADE, "A | css:#ua | count | = one\n")
         self.assertEqual(word["css:#ua"], (1, "unjudged"))
 
+    def test_an_element_counts_as_drawn_unless_its_inset_clip_leaves_nothing_684(self):
+        page = (
+            "data:text/html,<body>"
+            "<a id=half style='clip-path:inset(50%25 0 0 0)'>half</a>"
+            "<a id=gone style='clip-path:inset(50%25)'>gone</a>"
+            "<a id=px style='display:inline-block;width:20px;clip-path:inset(0 0 0 20px)'>px</a>"
+            "</body>"
+        )
+        (got,) = values(page, "A | css:a | count | = 1\n")
+        self.assertEqual(got["css:a"], (1, "pass"))
+
     def test_prev_and_next_read_the_element_siblings_either_side(self):
         page = (
             "data:text/html,<body><div style='border:1px solid'>a</div>"

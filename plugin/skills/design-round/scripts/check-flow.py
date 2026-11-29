@@ -473,11 +473,60 @@ PREPARE_JS = (
 """
 )
 
-SEEN_JS = r"""
+CLIP_JS = r"""
+const clipRectGone = (cs, box) => {
+  const m = /^rect\((.*)\)$/.exec(cs.clip);
+  if (!m || (cs.position !== 'absolute' && cs.position !== 'fixed')) return false;
+  const [top, right, bottom, left] = m[1].split(/[\s,]+/)
+    .map((v, i) => (v === 'auto' ? [0, box.width, box.height, 0][i] : parseFloat(v)));
+  return bottom <= top || right <= left;
+};
+const insetSides = (el, cs) => {
+  const m = /^inset\(\s*(.*?)(?:\s+round\b.*)?\)$/.exec(cs.clipPath);
+  if (!m) return null;
+  const v = m[1].split(/\s+/);
+  const r = el.getBoundingClientRect();
+  const [w, h] = 'offsetWidth' in el ? [el.offsetWidth, el.offsetHeight] : [r.width, r.height];
+  const px = (s, size) => (s.endsWith('%') ? (parseFloat(s) / 100) * size : parseFloat(s));
+  const [t, rt, b, l] = [v[0], v[1] ?? v[0], v[2] ?? v[0], v[3] ?? v[1] ?? v[0]];
+  const out = { top: px(t, h), right: px(rt, w), bottom: px(b, h), left: px(l, w), w, h };
+  return Object.values(out).every(Number.isFinite) ? out : null;
+};
+const insetGone = (el, cs) => {
+  const s = insetSides(el, cs);
+  return !!s && (s.top + s.bottom >= s.h || s.left + s.right >= s.w);
+};
+const askew = (el) => {
+  for (let p = el; p; p = p.parentElement) {
+    const cs = getComputedStyle(p);
+    if (cs.rotate !== 'none' && parseFloat(cs.rotate) !== 0) return true;
+    if (cs.scale !== 'none' && cs.scale.split(/\s+/).some((v) => parseFloat(v) < 0)) return true;
+    if (cs.transform !== 'none') {
+      const m = new DOMMatrixReadOnly(cs.transform);
+      if (m.b || m.c || m.a < 0 || m.d < 0) return true;
+    }
+  }
+  return false;
+};
+const insetBox = (el, cs, box) => {
+  const s = insetSides(el, cs);
+  if (!s || askew(el)) return null;
+  const sx = s.w ? box.width / s.w : 1, sy = s.h ? box.height / s.h : 1;
+  return { left: box.left + s.left * sx, top: box.top + s.top * sy,
+    right: box.right - s.right * sx, bottom: box.bottom - s.bottom * sy };
+};
+"""
+
+SEEN_JS = (
+    CLIP_JS
+    + r"""
 const shown = (el) => {
   const r = el.getBoundingClientRect();
   let [l, t, rt, b] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)];
-  let pos = getComputedStyle(el).position;
+  const ecs = getComputedStyle(el);
+  const own = insetBox(el, ecs, r);
+  if (own) [l, t, rt, b] = [Math.max(l, own.left), Math.max(t, own.top), Math.min(rt, own.right), Math.min(b, own.bottom)];
+  let pos = ecs.position;
   for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
     const cs = getComputedStyle(p);
     const holds = pos === 'fixed' ? cs.transform !== 'none'
@@ -487,7 +536,8 @@ const shown = (el) => {
     const cx = all || (holds && cs.overflowX !== 'visible');
     const cy = all || (holds && cs.overflowY !== 'visible');
     if (cx || cy) {
-      const c = p.getBoundingClientRect();
+      const box = p.getBoundingClientRect();
+      const c = insetBox(p, cs, box) || box;
       if (cx) { l = Math.max(l, c.left); rt = Math.min(rt, c.right); }
       if (cy) { t = Math.max(t, c.top); b = Math.min(b, c.bottom); }
     }
@@ -503,6 +553,7 @@ const seen = (el) => {
   return shown(el) || [...el.querySelectorAll('*')].some(shown);
 };
 """
+)
 
 SAMPLE_JS = (
     r"""
