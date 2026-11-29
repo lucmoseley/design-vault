@@ -126,6 +126,7 @@ GATE = {
         "facts": ["has-cta", "has-motion"],
     },
     "G-710": {"lists": "gate-710", "flags": ["--staged"], "facts": ["has-cta"]},
+    "G-712": {"lists": "gate-712", "flags": ["--staged"], "facts": ["has-cta"]},
     "F-old": {
         "lists": "gate-720",
         "role": "old",
@@ -158,6 +159,8 @@ MOTION_RECORDS = siblings.load(str(GATE_SCRIPTS), "motion-records.py")
 STORE = VAULT / "plugin/skills/design-critique/rules"
 PARTS_QUESTION = "vault.affordance"
 LOOKED = ("yes", "no", "unsure")
+# guess, #712: enough of a bad answer to read what the critic gave
+BAD_ANSWER_SHOWN = 80
 QUESTION = re.compile(r"^\d+\. (vault\.[\w-]+)(?: \(script owed\))?: (.+)$", re.M)
 EXTRA = {
     "W3": "- `overview.png`: the whole desktop page at once, scaled down.\n",
@@ -262,6 +265,7 @@ def run_child(folder, prompt, flags, expect, *, valid=None):
             valid(parsed) if valid and parsed is not None and expect in parsed else []
         )
         if missing:
+            (folder / "transcript.jsonl").rename(folder / f"transcript-{attempt}.jsonl")
             log(
                 "incomplete reply",
                 folder.relative_to(WORK),
@@ -677,7 +681,9 @@ def gate_unanswered(parsed, group, qids):
             else:
                 ok = isinstance(a, dict) and str(a.get("answer", "")).lower() in LOOKED
             if not ok:
-                missing.append(f"{cid} {q}")
+                missing.append(
+                    f"{cid} {q}: {'absent' if a is None else json.dumps(a)[:BAD_ANSWER_SHOWN]}"
+                )
     return missing
 
 

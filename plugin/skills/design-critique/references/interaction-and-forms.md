@@ -71,10 +71,11 @@ Record: `vault.touch-action`.
 
 ### Answers are asked once and kept
 
-Records: `vault.prefilled-repeat`, `vault.redundant-entry`, `vault.keep-answers`, `vault.same-address`, `vault.answers-kept`.
+Records: `vault.prefilled-repeat`, `vault.redundant-entry`, `vault.keep-answers`, `vault.same-address`, `vault.answers-kept`, `vault.answers-reload`.
 
 - **Why.** Asking again for what a visitor already typed makes them recall it, and some give up (W3C Understanding 3.3.7). An error that clears the fields, or a back button that loses a step, makes them type it all again (GOV.UK Error message, Question pages). A long form that cannot be paused assumes it is done in one sitting, which it often is not (USWDS).
 - **Trade-off.** Keeping answers stores personal data longer; a public device and a security answer are the exceptions WCAG names. Across sessions WCAG asks nothing; save and resume is the house's ask for long forms only.
+- **Reload.** A browser may restore typed values on a reload, but the HTML standard leaves that optional, and fields a script draws are not covered by it. A phone browser also discards a backgrounded tab and reloads it when the visitor returns (Chrome Page Lifecycle), so the form keeps its own answers. `sessionStorage` lasts across a reload but not past the tab, and clears when the tab closes, which keeps a public machine's next visitor from seeing them (MDN). A `beforeunload` prompt is no substitute: it does not fire reliably on phones, and it only warns (MDN). The trade-off is that answers sit in the browser for the tab's life, so passwords, card numbers and security codes are left out and the store is cleared on submit.
 
 ### Long forms offer help in place
 
