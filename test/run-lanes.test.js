@@ -81,7 +81,14 @@ function run(args, env, opts) {
   });
 }
 
-async function lanes(n, { env = {}, red = [], psFor, own, peak } = {}) {
+function keepPeaks(d, suites, mb) {
+  const times = path.join(d, "times");
+  fs.mkdirSync(times, { recursive: true });
+  for (const suite of suites) fs.writeFileSync(`${keptFile(times, suite)}.mb`, `${mb}\n`);
+  return times;
+}
+
+async function lanes(n, { env = {}, red = [], psFor, own, peak, keptMb } = {}) {
   const d = path.join(dir, `run-${runs++}`);
   fs.mkdirSync(d);
   if (psFor) env = { ...env, VAULT_PS: psFor(d) };
@@ -92,6 +99,7 @@ async function lanes(n, { env = {}, red = [], psFor, own, peak } = {}) {
     return copy;
   };
   const suites = Array.from({ length: n }, (_, i) => `python3 ${fake(i)} ${d} s${i} ${red.includes(i) ? 1 : 0}`);
+  if (keptMb !== undefined) env = { VAULT_SUITE_TIMES: keepPeaks(d, suites, keptMb), ...env };
   const proc = await run(suites, { LANE_PEERS: String(peak ?? 1), ...env });
   assert.equal(proc.status, red.length ? 1 : 0, proc.stderr + proc.stdout);
   const counts = fs.readFileSync(path.join(d, "peaks"), "utf8").trim().split("\n").map((l) => Number(l.split(" ")[0]));
@@ -229,9 +237,14 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     fs.writeFileSync(path.join(c, "memory.stat"), `anon 1\ninactive_file ${100 * mib}\nactive_file 5\n`);
     return c;
   };
-  for (const [room, peak] of [[899, 1], [900, 2], [1500, 2], [1600, 3]]) {
-    test(`with ${room} MB left under this run's cgroup limit, ${peak} suite(s) run at once (#434)`, async () => {
-      await lanes(3, { env: { VAULT_CGROUP: cgroupWithRoom(`room-${room}`, room) }, peak });
+  for (const [room, peak] of [[1900, 1], [2100, 2], [2900, 2], [3100, 3]]) {
+    test(`with ${room} MB left under this run's cgroup limit and 1,000 MB charged a suite, the first included, ${peak} suite(s) run at once (#728)`, async () => {
+      await lanes(3, { env: { VAULT_CGROUP: cgroupWithRoom(`room-${room}`, room) }, keptMb: 870, peak });
+    });
+  }
+  for (const [room, peak] of [[3400, 1], [3550, 2]]) {
+    test(`a suite with no peak kept is charged check-access-contrast's 1,515 MB plus the margin: ${room} MB of room runs ${peak} (#728)`, async () => {
+      await lanes(2, { env: { VAULT_CGROUP: cgroupWithRoom(`unkept-${room}`, room) }, peak });
     });
   }
   test("the budget counts only the lanes the cgroup's room opens (#434)", async () => {
@@ -258,13 +271,13 @@ describe("run-lanes.sh", { concurrency: true }, () => {
 
     test("a seat this run sits under sizes its lanes by its charge alone: no ps count or MemAvailable is read", async () => {
       const env = { ...ladderHoldsAll(), WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 3350 }) };
-      await lanes(3, { env, peak: 3 });
+      await lanes(3, { env, keptMb: 435, peak: 3 });
     });
 
-    for (const [chargeMb, peak] of [[899, 1], [1500, 2], [1600, 3], [3350, 3]]) {
-      test(`a seat charged ${chargeMb} MB runs ${peak} suite(s) at once`, async () => {
+    for (const [chargeMb, peak] of [[999, 1], [1000, 2], [1499, 2], [1500, 3]]) {
+      test(`a seat charged ${chargeMb} MB runs ${peak} suite(s) charged 500 MB each at once`, async () => {
         const env = { ...ladderHoldsAll(), WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb }) };
-        await lanes(3, { env, peak });
+        await lanes(3, { env, keptMb: 435, peak });
       });
     }
 
@@ -276,7 +289,8 @@ describe("run-lanes.sh", { concurrency: true }, () => {
       fs.writeFileSync(wrap, '"$@"\n');
       const suites = [`sh ${wrap} python3 ${FAKE} ${d} s1 0 4 300`, `python3 ${FAKE} ${d} s0 0`, `python3 ${FAKE} ${d} s2 0 0.1`];
       const proc = await run(suites, {
-        ...ladderHoldsAll(), VAULT_SUITE_LANES: "2", LANE_PEERS: "2", WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 1100 }),
+        ...ladderHoldsAll(), VAULT_SUITE_LANES: "2", LANE_PEERS: "2", VAULT_SUITE_TIMES: keepPeaks(d, suites, 87),
+        WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 300 }),
       });
       assert.equal(proc.status, 0, proc.stderr + proc.stdout);
       const notes = fs.readFileSync(path.join(d, "peaks"), "utf8").trim().split("\n").map((l) => l.split(" "));
@@ -309,7 +323,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     }
 
     test("the budget counts the lanes the charge opens, not the machine's", async () => {
-      const proc = await underBudget(8, { ...ladderHoldsAll(), WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 3350 }) });
+      const proc = await underBudget(8, { ...ladderHoldsAll(), WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 3350 }) }, { keptMb: 435 });
       assert.equal(proc.status, 0, proc.stderr);
       assert.equal(proc.ran, true);
     });
@@ -345,6 +359,23 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     assert.equal(fs.readFileSync(file(suite("red", 1)), "utf8"), "77000\n");
   });
 
+  test("a green suite's sampled peak PSS, with every process under it, is kept beside its seconds; a red keeps its old figure (#728)", async () => {
+    const d = path.join(dir, "peaked");
+    const kept = path.join(d, "times");
+    fs.mkdirSync(kept, { recursive: true });
+    const wrap = path.join(d, "wrap.sh");
+    fs.writeFileSync(wrap, '"$@"\n');
+    // a 3 s hold, past the 1 s sample: guess, #728
+    const green = `sh ${wrap} python3 ${FAKE} ${d} green 0 3 200`;
+    const red = `python3 ${FAKE} ${d} red 1 3 200`;
+    fs.writeFileSync(`${keptFile(kept, red)}.mb`, "77\n");
+    const proc = await run([green, red], { VAULT_SUITE_TIMES: kept });
+    assert.equal(proc.status, 1, proc.stderr);
+    const peak = Number(fs.readFileSync(`${keptFile(kept, green)}.mb`, "utf8"));
+    assert.ok(peak >= 200 && peak < 300, `${peak} MB kept for a suite holding 200 MB`);
+    assert.equal(fs.readFileSync(`${keptFile(kept, red)}.mb`, "utf8"), "77\n");
+  });
+
   test("without VAULT_SUITE_TIMES, suites start in the order given", async () => {
     const d = path.join(dir, "untimed");
     fs.mkdirSync(d);
@@ -354,7 +385,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
   });
 
   let budgeted = 0;
-  function underBudget(budget, env = {}, { untimed = false } = {}) {
+  function underBudget(budget, env = {}, { untimed = false, keptMb } = {}) {
     const d = path.join(dir, `budget-${budgeted++}`);
     const times = path.join(d, "times");
     fs.mkdirSync(times, { recursive: true });
@@ -365,6 +396,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
       given.push(suite(name));
     }
     if (untimed) given.push(suite("new"));
+    if (keptMb !== undefined) keepPeaks(d, given, keptMb);
     return run(given, { VAULT_SUITE_TIMES: times, VAULT_SUITE_BUDGET: String(budget), ...env })
       .then((proc) => ({ ...proc, ran: fs.existsSync(path.join(d, "peaks")) }));
   }
@@ -416,8 +448,8 @@ describe("run-lanes.sh", { concurrency: true }, () => {
         { LANE_SLEEP: String(5 * (START_S + GONE_S)), LANE_KID: "1" });
       t.after(() => spawnSync("pkill", ["-KILL", "-f", d]));
       const kids = path.join(d, "kids");
-      const alive = () => spawnSync("pgrep", ["-f", d], { encoding: "utf8" }).stdout.trim().split("\n")
-        .filter((pid) => pid && Number(pid) !== child.pid);
+      const alive = () => spawnSync("pgrep", ["-af", d], { encoding: "utf8" }).stdout.trim().split("\n")
+        .filter((line) => line && !line.includes(LANES));
       for (let i = 0; i < START_S * 10 && !(fs.existsSync(kids) && fs.readdirSync(kids).length === 2); i++) {
         await new Promise((r) => setTimeout(r, 100));
       }
