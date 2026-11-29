@@ -105,18 +105,30 @@ PROMPT = {
 BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WM", "WV0", "WV1")}
 GATE = {
     # #415
-    "G-old": {"lists": "gate-415", "flags": [], "facts": ["has-cta"]},
-    "G-new": {"lists": "gate-415", "flags": ["--staged"], "facts": ["has-cta"]},
+    "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
+    "G-new": {
+        "lists": "gate-415",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta"],
+    },
     # #711
-    "M-old": {"lists": "gate-711", "flags": [], "facts": ["has-cta", "has-motion"]},
+    "M-old": {
+        "lists": "gate-711",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+    },
     "M-new": {
         "lists": "gate-711",
+        "role": "new",
         "flags": ["--staged"],
         "facts": ["has-cta", "has-motion"],
     },
     # #710
     "G-710": {"lists": "gate-710", "flags": ["--staged"], "facts": ["has-cta"]},
 }
+SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
 SHEETS = (
     "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames every 0.25 s"
     " and its last frame, each labelled with its time, at 1920x945 and 390 px wide; `sheet.json` names each tile's time.\n"
@@ -491,15 +503,15 @@ def lists_dir(load):
     return ROOT / "prompts" / GATE[load]["lists"] / load
 
 
-def facts(name):
+def page_facts(name):
     return META["facts"][name]
 
 
 def suits(load, name):
-    return set(GATE[load]["facts"]) <= set(facts(name))
+    return set(GATE[load]["facts"]) <= set(page_facts(name))
 
 
-def moves(load):
+def has_motion(load):
     return "has-motion" in GATE[load]["facts"]
 
 
@@ -669,16 +681,16 @@ def gate_job(run, load, n, *, critic, group):
             )
             for f in (packet / "pm").glob("key*"):
                 shutil.copy(f, folder / cid / f.name)
-            if moves(load):
+            if has_motion(load):
                 (folder / cid / "sheet").mkdir(exist_ok=True)
-                for f in ("sheet-desktop.png", "sheet-phone.png", "sheet.json"):
+                for f in SHEET_FILES:
                     shutil.copy(packet / "sheet" / f, folder / cid / "sheet" / f)
     qids = list(gate_questions(folder / "look.txt"))
     ok = run_child(
         folder,
         (ROOT / "prompts/gate.md")
         .read_text()
-        .replace("{SHEETS}", SHEETS if moves(load) else ""),
+        .replace("{SHEETS}", SHEETS if has_motion(load) else ""),
         READ_ONLY,
         "answers",
         valid=lambda parsed: gate_unanswered(parsed, group, qids),
@@ -752,7 +764,6 @@ def main():
         return gate_lists(loads)
     if a.mode == "packets":
         return render_packets()
-    require_canary()
     gate_pages = {CID[n] for n in META["gate_pages"]}
     cands = (
         [c if c in NAME else CID.get(c, c) for c in a.cands.split(",")]
@@ -777,6 +788,7 @@ def main():
                 ap.error(
                     f"{load}: no candidate given has its facts, {', '.join(GATE[load]['facts'])}"
                 )
+    require_canary()
     with ThreadPoolExecutor(a.jobs) as ex:
         if a.mode == "critics":
             jobs = [
@@ -789,7 +801,7 @@ def main():
             for cid in cands:
                 parts_key(NAME[cid])
             for load in plan:
-                for cid in suited[load] if moves(load) else []:
+                for cid in suited[load] if has_motion(load) else []:
                     motion_sheet(NAME[cid])
             jobs = [
                 ex.submit(gate_job, r, load, n, critic=critic, group=group)

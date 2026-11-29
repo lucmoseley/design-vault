@@ -275,7 +275,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - target: Spend longer, expressive motion only on rare moments, and open a list item, menu or command palette under 150 ms or with none.
 - reasons: design-critique/references/house-principles.md#expression-by-frequency
 - ledger: MOT-10
-- status: live
+- status: staged
 
 ### vault.slow-update
 - applies-when: web-surface and has-motion; every animation and transition the page runs
