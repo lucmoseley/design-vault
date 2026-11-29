@@ -57,19 +57,29 @@ class GateLists(unittest.TestCase):
             runner.pass_plan(["G-typo"], None)
 
 
+def serve_fake(case, replies):
+    case.work = tempfile.mkdtemp()
+    case.addCleanup(shutil.rmtree, case.work)
+    case.runner = load_runner(case.work)
+    served = pathlib.Path(case.work, "replies.json")
+    served.write_text(json.dumps(replies))
+    case.calls = pathlib.Path(case.work, "calls.jsonl")
+    env = mock.patch.dict(
+        os.environ,
+        {
+            "WFC_CLAUDE_BIN": CLAUDE,
+            "FAKE_CLAUDE_REPLIES": str(served),
+            "FAKE_CLAUDE_LOG": str(case.calls),
+        },
+    )
+    env.start()
+    case.addCleanup(env.stop)
+
+
 # #586
 class ChildTimeout(unittest.TestCase):
     def setUp(self):
-        self.work = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.work)
-        self.runner = load_runner(self.work)
-        replies = pathlib.Path(self.work, "replies.json")
-        replies.write_text(json.dumps([{"hang": HANG_S}]))
-        self.env = mock.patch.dict(
-            os.environ, {"WFC_CLAUDE_BIN": CLAUDE, "FAKE_CLAUDE_REPLIES": str(replies)}
-        )
-        self.env.start()
-        self.addCleanup(self.env.stop)
+        serve_fake(self, [{"hang": HANG_S}])
         self.runner.TIMEOUT = TIMEOUT_S
 
     def test_a_child_outlasting_the_timeout_fails_open_and_keeps_its_partial_transcript(
@@ -95,6 +105,24 @@ class ChildTimeout(unittest.TestCase):
             (folder / "transcript.jsonl").read_text(),
             json.dumps(init, separators=(",", ":")) + "\n",
         )
+        self.assertFalse((folder / "result.json").exists())
+
+
+# #693
+class UsageLimit(unittest.TestCase):
+    def setUp(self):
+        serve_fake(self, [{"usageLimit": "You've hit your limit"}])
+
+    def test_a_usage_limit_result_stops_the_run_without_a_second_attempt(self):
+        folder = pathlib.Path(self.runner.WORK, "runs/r1/W/c01")
+        folder.mkdir(parents=True)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(err):
+            ok = self.runner.run_child(folder, "prompt", [], "findings")
+        self.assertFalse(ok)
+        self.assertTrue(self.runner.STOP.is_set())
+        self.assertEqual(len(self.calls.read_text().splitlines()), 1)
+        self.assertIn("USAGE LIMIT: You've hit your limit", err.getvalue())
         self.assertFalse((folder / "result.json").exists())
 
 

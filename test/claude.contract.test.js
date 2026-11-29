@@ -9,6 +9,8 @@ const { after, test } = require("node:test");
 const FAKE = path.join(__dirname, "claude-fake.js");
 const JSON_RECORDED = path.join(__dirname, "fixtures", "claude", "json-schema.json");
 const STREAM_RECORDED = path.join(__dirname, "fixtures", "claude", "stream-json.jsonl");
+const LIMIT_SHAPE = path.join(__dirname, "fixtures", "claude", "usage-limit.json");
+const LIMIT_VALUES = ["is_error", "api_error_status", "api_error"];
 const RECORD = "CLAUDE_RECORD=1 node --test test/claude.contract.test.js";
 const installed = !spawnSync("claude", ["--version"], { encoding: "utf8" }).error;
 const live = process.env.CI ? "claude's live cases run on the founder's machine, never in CI (code-standards base §G7 item 2)"
@@ -24,7 +26,7 @@ const JSON_CALL = { args: ["-p", "Give the word OK as the answer field.", "--out
 const STREAM_CALL = { args: ["--print", "--output-format", "stream-json", "--verbose", ...BARE], input: "Reply with the single word OK.", reply: { text: "OK" } };
 const TYPE = "type";
 const RESULT_READ = {
-  type: TYPE, subtype: TYPE, is_error: TYPE, result: TYPE, structured_output: "skeleton", total_cost_usd: TYPE, num_turns: TYPE, modelUsage: TYPE,
+  type: TYPE, subtype: TYPE, is_error: TYPE, api_error_status: TYPE, api_error: TYPE, result: TYPE, structured_output: "skeleton", total_cost_usd: TYPE, num_turns: TYPE, modelUsage: TYPE,
   usage: { input_tokens: TYPE, output_tokens: TYPE, cache_read_input_tokens: TYPE, cache_creation_input_tokens: TYPE },
 };
 
@@ -92,6 +94,17 @@ test("a stdin prompt under stream-json --verbose prints the system init first an
   const [fake, real] = [events(r.stdout), recorded(STREAM_RECORDED)];
   for (const each of [fake, real]) assert.deepEqual([each[0].type, each[0].subtype, each.at(-1).type], ["system", "init", "result"]);
   assert.deepEqual(read(fake.at(-1), RESULT_READ), read(real.at(-1), RESULT_READ), stale);
+});
+
+// #693
+test("a usage-limit reply is a success-subtype result of the usage-limit shape, carrying its is_error, 429 and api_error usage_limit_reached", () => {
+  const r = call(FAKE, { ...STREAM_CALL, reply: { usageLimit: "You've hit your limit" } });
+  const fake = JSON.parse(r.stdout.trim().split("\n").at(-1));
+  const limit = JSON.parse(fs.readFileSync(LIMIT_SHAPE, "utf8"));
+  const values = (s) => Object.fromEntries(LIMIT_VALUES.map((k) => [k, s[k]]));
+  const typed = Object.fromEntries(LIMIT_VALUES.map((k) => [k, skeleton(limit[k])]));
+  assert.deepEqual(read(skeleton(fake), RESULT_READ), read({ ...limit, ...typed }, RESULT_READ), stale);
+  assert.deepEqual(values(fake), values(limit));
 });
 
 test("the fake run with no arguments, as node --test loads it, exits 0 and prints nothing, but with arguments and no format exits 2 naming both formats (#698)", () => {

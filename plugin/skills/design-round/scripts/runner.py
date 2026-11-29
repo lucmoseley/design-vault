@@ -141,6 +141,22 @@ def kill_and_wait(pids):
         time.sleep(WATCH_POLL_S)
 
 
+def end_hung(why, driver, unwound, wait_s=UNWOUND_S):
+    # #729
+    browsers = browser_pids(descendants(os.getpid()))
+    kill_and_wait([p for b in browsers for p in (b, *descendants(b))])
+    if unwound.wait(wait_s):
+        return
+    if driver:
+        # #464
+        kill_and_wait([driver])
+        if unwound.wait(wait_s):
+            return
+    sys.stdout.flush()
+    print(why, file=sys.stderr, flush=True)
+    os._exit(7)
+
+
 class WaitingCall(typing.NamedTuple):
     name: str
     where: str
@@ -267,23 +283,8 @@ class CallWatch:
                 since = now if since is None else since
             if why := self._hung(call, since, began, now):
                 self.fired = why
-                self._end()
+                end_hung(why, self.driver, self._stop)
                 return
-
-    def _end(self):
-        # #729
-        browsers = browser_pids(descendants(os.getpid()))
-        kill_and_wait([p for b in browsers for p in (b, *descendants(b))])
-        if self._stop.wait(UNWOUND_S):
-            return
-        if self.driver:
-            # #464
-            kill_and_wait([self.driver])
-            if self._stop.wait(UNWOUND_S):
-                return
-        # #729
-        print(self.fired, file=sys.stderr, flush=True)
-        os._exit(7)
 
     def renderer_death(self, exc):
         call = raising_call(exc, self.package_dir)

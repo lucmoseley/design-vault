@@ -1175,12 +1175,16 @@ def move_pointer_off(page):
     page.mouse.move(0, 0)
 
 
+def load(page, url):
+    page.goto(url, wait_until="load")
+    page.evaluate("() => document.fonts.ready")
+
+
 def loaded_page(context, url, *scripts):
     page = context.new_page()
     for script in scripts:
         page.add_init_script(script)
-    page.goto(url, wait_until="load")
-    page.evaluate("() => document.fonts.ready")
+    load(page, url)
     return page
 
 
@@ -1201,25 +1205,28 @@ def full_shot(page):
 
 
 class DrawnWatch:
-    def __init__(self, context, url):
-        self.page = loaded_page(context, url)
-        self.before, self.due, self.after = (
-            full_shot(self.page),
-            watched_from_now(),
-            None,
-        )
+    def __init__(self, page, url):
+        self.page, self.url, self.after = page, url, None
 
-    def overran(self):
-        return time.monotonic() > self.due
+    def start(self):
+        load(self.page, self.url)
+        self.before = full_shot(self.page)
+        self.due = watched_from_now()
+
+    def beside(self, page, read):
+        due = watched_from_now()
+        if time.monotonic() <= self.due:
+            self.shoot_after()
+        wait_until(page, due)
+        got = read()
+        if self.after is None:
+            self.start()
+            self.shoot_after()
+        return got
 
     def shoot_after(self):
         wait_until(self.page, self.due)
         self.after = full_shot(self.page)
-
-    def finish(self):
-        if self.overran():
-            self.before, self.due = full_shot(self.page), watched_from_now()
-        self.shoot_after()
 
     def unmeasured(self):
         painted = self.page.evaluate(prelude.page_js(PAINTED_JS))
@@ -1242,8 +1249,9 @@ def pause_answer(context, url, carousels, spans):
     from playwright.sync_api import Error as PlaywrightError
 
     since, until = PAUSE_WINDOW
-    drawn = DrawnWatch(context, url)  # #646, #694
+    drawn = DrawnWatch(context.new_page(), url)  # #646, #694
     try:
+        drawn.start()
         page = loaded_page(
             context,
             url,
@@ -1251,13 +1259,7 @@ def pause_answer(context, url, carousels, spans):
             flow.COLLECTOR_JS,
             TIMERS_JS,
         )
-        due = watched_from_now()
-        if not drawn.overran():
-            drawn.shoot_after()
-        wait_until(page, due)
-        got = page.evaluate(prelude.page_js(MOTION_JS))
-        if drawn.after is None:
-            drawn.finish()
+        got = drawn.beside(page, lambda: page.evaluate(prelude.page_js(MOTION_JS)))
         unmeasured = drawn.unmeasured()
     finally:
         drawn.page.close()

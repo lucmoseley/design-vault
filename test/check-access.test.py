@@ -582,13 +582,10 @@ class FakeClock:
 
 class FakePage:
     def __init__(self, clock):
-        self.clock, self.shots, self.waits = clock, 0, []
-
-    def new_page(self):
-        return self
+        self.clock, self.loads, self.shots, self.waits = clock, 0, 0, []
 
     def goto(self, url, wait_until):
-        pass
+        self.loads += 1
 
     def evaluate(self, js):
         pass
@@ -602,34 +599,36 @@ class FakePage:
         self.clock.t += ms / 1000
 
 
-class DrawnWatchSpan(unittest.TestCase):  # #694
-    def watch(self, loaded_s):
+class DrawnWatchBeside(unittest.TestCase):  # #694
+    def watched(self, pause_load_s):
         access = siblings.load(SCRIPTS, "check-access.py")
         clock = FakeClock()
-        page, real = FakePage(clock), access.time
+        real = access.time
         access.time = clock
         self.addCleanup(setattr, access, "time", real)
-        watch = access.DrawnWatch(page, "page")
-        clock.t += loaded_s
-        return access, page, watch
+        drawn, pause = FakePage(clock), FakePage(clock)
+        watch = access.DrawnWatch(drawn, "page")
+        watch.start()
+        clock.t += pause_load_s
+        read_at = clock.t + access.WATCH_MS / 1000
+        got = watch.beside(pause, lambda: clock.t)
+        return access, drawn, watch, got, read_at
 
-    def test_a_watch_still_on_time_after_the_pause_page_loads_ends_watch_ms_after_its_first_shot(
+    def test_a_drawn_watch_on_time_ends_watch_ms_after_its_shot_and_the_read_keeps_its_own_second(
         self,
     ):
-        access, page, watch = self.watch(0.4)
-        self.assertFalse(watch.overran())
-        watch.shoot_after()
-        self.assertEqual((watch.before, watch.after), (1, 2))
-        self.assertAlmostEqual(page.waits[-1], access.WATCH_MS - 400)
+        access, drawn, watch, got, read_at = self.watched(0.4)
+        self.assertAlmostEqual(got, read_at)
+        self.assertEqual((drawn.loads, watch.before, watch.after), (1, 1, 2))
+        self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS - 400)
 
-    def test_a_watch_the_pause_page_load_overran_is_shot_again_and_watched_in_full(
+    def test_a_drawn_watch_the_pause_load_overran_reloads_after_the_read_and_watches_its_first_second_again(
         self,
     ):
-        access, page, watch = self.watch(1.5)
-        self.assertTrue(watch.overran())
-        watch.finish()
-        self.assertEqual((watch.before, watch.after), (2, 3))
-        self.assertAlmostEqual(page.waits[-1], access.WATCH_MS)
+        access, drawn, watch, got, read_at = self.watched(1.5)
+        self.assertAlmostEqual(got, read_at)
+        self.assertEqual((drawn.loads, watch.before, watch.after), (2, 2, 3))
+        self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS)
 
 
 class Browsed(unittest.TestCase):
@@ -671,7 +670,7 @@ class Read:
             list(carousels),
             motion,
         )
-        self.future = None
+        self.future, self.frames_late_ms = None, []
 
     def answer(self):
         return self.future.result()
@@ -689,6 +688,9 @@ class Read:
             try:
                 context = browser.new_context()
                 if self.init:
+                    context.expose_function(
+                        "__frameLate", lambda ms: self.frames_late_ms.append(ms)
+                    )
                     context.add_init_script(self.init)
                 if self.motion:
                     return access.motion_answers(
@@ -972,14 +974,23 @@ class PauseClick(Browsed):
             context.close()
             ElementHandle.click = click
 
-    LATE_FRAMES = """
+    LATE_MS = 300  # guess, #536
+    LATE_FRAMES = f"""
     const frame = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (step) => frame(() => setTimeout(() => frame(step), 300));
+    window.requestAnimationFrame = (step) => {{
+      const asked = performance.now();
+      return frame(() => setTimeout(() => frame((t) => {{
+        window.__frameLate(performance.now() - asked);
+        step(t);
+      }}), {LATE_MS}));
+    }};
     """
 
     @reading(Read("clean.html", init=LATE_FRAMES))
     def test_a_clean_page_passes_when_each_frame_comes_late(self, read):
         self.assertEqual(read.answer(), ([], []))
+        self.assertTrue(read.frames_late_ms, "no frame came late")
+        self.assertGreaterEqual(min(read.frames_late_ms), self.LATE_MS)  # #695
 
     @reading(Read("settling.html"))
     def test_a_control_that_shifts_once_as_it_is_scrolled_to_is_clicked(self, read):
