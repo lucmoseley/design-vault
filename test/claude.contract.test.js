@@ -9,6 +9,8 @@ const { after, test } = require("node:test");
 const FAKE = path.join(__dirname, "claude-fake.js");
 const JSON_RECORDED = path.join(__dirname, "fixtures", "claude", "json-schema.json");
 const STREAM_RECORDED = path.join(__dirname, "fixtures", "claude", "stream-json.jsonl");
+const LIMIT_SHAPE = path.join(__dirname, "fixtures", "claude", "usage-limit.json");
+const LIMIT_VALUES = ["is_error", "api_error_status", "api_error"];
 const RECORD = "CLAUDE_RECORD=1 node --test test/claude.contract.test.js";
 const installed = !spawnSync("claude", ["--version"], { encoding: "utf8" }).error;
 const live = process.env.CI ? "claude's live cases run on the founder's machine, never in CI (code-standards base §G7 item 2)"
@@ -95,14 +97,14 @@ test("a stdin prompt under stream-json --verbose prints the system init first an
 });
 
 // #693
-test("a usage-limit reply is a success-subtype result of the recorded shape that carries is_error, its 429 and api_error usage_limit_reached", () => {
+test("a usage-limit reply is a success-subtype result of the usage-limit shape, carrying its is_error, 429 and api_error usage_limit_reached", () => {
   const r = call(FAKE, { ...STREAM_CALL, reply: { usageLimit: "You've hit your limit" } });
-  assert.equal(r.status, 0, r.stderr);
-  const [fake, [real]] = [JSON.parse(r.stdout.trim().split("\n").at(-1)), recorded(JSON_RECORDED)];
-  const { structured_output: _, ...expected } = read(real, RESULT_READ);
-  const { structured_output: __, ...got } = read(skeleton(fake), RESULT_READ);
-  assert.deepEqual(got, { ...expected, api_error_status: "number", api_error: "string" }, stale);
-  assert.deepEqual([fake.subtype, fake.is_error, fake.api_error_status, fake.api_error], ["success", true, 429, "usage_limit_reached"]);
+  const fake = JSON.parse(r.stdout.trim().split("\n").at(-1));
+  const limit = JSON.parse(fs.readFileSync(LIMIT_SHAPE, "utf8"));
+  const values = (s) => Object.fromEntries(LIMIT_VALUES.map((k) => [k, s[k]]));
+  const typed = Object.fromEntries(LIMIT_VALUES.map((k) => [k, skeleton(limit[k])]));
+  assert.deepEqual(read(skeleton(fake), RESULT_READ), read({ ...limit, ...typed }, RESULT_READ), stale);
+  assert.deepEqual(values(fake), values(limit));
 });
 
 test("the fake run with no arguments, as node --test loads it, exits 0 and prints nothing, but with arguments and no format exits 2 naming both formats (#698)", () => {

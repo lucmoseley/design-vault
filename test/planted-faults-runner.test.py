@@ -57,19 +57,29 @@ class GateLists(unittest.TestCase):
             runner.pass_plan(["G-typo"], None)
 
 
+def serve_fake(case, replies):
+    case.work = tempfile.mkdtemp()
+    case.addCleanup(shutil.rmtree, case.work)
+    case.runner = load_runner(case.work)
+    served = pathlib.Path(case.work, "replies.json")
+    served.write_text(json.dumps(replies))
+    case.calls = pathlib.Path(case.work, "calls.jsonl")
+    env = mock.patch.dict(
+        os.environ,
+        {
+            "WFC_CLAUDE_BIN": CLAUDE,
+            "FAKE_CLAUDE_REPLIES": str(served),
+            "FAKE_CLAUDE_LOG": str(case.calls),
+        },
+    )
+    env.start()
+    case.addCleanup(env.stop)
+
+
 # #586
 class ChildTimeout(unittest.TestCase):
     def setUp(self):
-        self.work = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.work)
-        self.runner = load_runner(self.work)
-        replies = pathlib.Path(self.work, "replies.json")
-        replies.write_text(json.dumps([{"hang": HANG_S}]))
-        self.env = mock.patch.dict(
-            os.environ, {"WFC_CLAUDE_BIN": CLAUDE, "FAKE_CLAUDE_REPLIES": str(replies)}
-        )
-        self.env.start()
-        self.addCleanup(self.env.stop)
+        serve_fake(self, [{"hang": HANG_S}])
         self.runner.TIMEOUT = TIMEOUT_S
 
     def test_a_child_outlasting_the_timeout_fails_open_and_keeps_its_partial_transcript(
@@ -101,22 +111,7 @@ class ChildTimeout(unittest.TestCase):
 # #693
 class UsageLimit(unittest.TestCase):
     def setUp(self):
-        self.work = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, self.work)
-        self.runner = load_runner(self.work)
-        replies = pathlib.Path(self.work, "replies.json")
-        replies.write_text(json.dumps([{"usageLimit": "You've hit your limit"}]))
-        self.calls = pathlib.Path(self.work, "calls.jsonl")
-        self.env = mock.patch.dict(
-            os.environ,
-            {
-                "WFC_CLAUDE_BIN": CLAUDE,
-                "FAKE_CLAUDE_REPLIES": str(replies),
-                "FAKE_CLAUDE_LOG": str(self.calls),
-            },
-        )
-        self.env.start()
-        self.addCleanup(self.env.stop)
+        serve_fake(self, [{"usageLimit": "You've hit your limit"}])
 
     def test_a_usage_limit_result_stops_the_run_without_a_second_attempt(self):
         folder = pathlib.Path(self.runner.WORK, "runs/r1/W/c01")

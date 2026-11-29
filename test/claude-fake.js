@@ -5,8 +5,7 @@ const path = require("node:path");
 
 const VERSION = "2.1.299 (Claude Code)";
 const COST_USD = 0.01;
-// #693
-const USAGE_LIMIT = { status: 429, code: "usage_limit_reached" };
+const USAGE_LIMIT = { is_error: true, api_error_status: 429, api_error: "usage_limit_reached" };
 
 const args = process.argv.slice(2);
 // https://nodejs.org/api/test.html#running-tests-from-the-command-line: node --test loads every .js under test/, with no arguments
@@ -44,11 +43,9 @@ const model = value("--model") ?? "sonnet";
 const emit = (event) => process.stdout.write(`${JSON.stringify(event)}\n`);
 const stream = format === "stream-json";
 
-function answer(result, structured, apiError) {
+function answer(result, { structured, apiError = { is_error: false, api_error_status: null } } = {}) {
   emit({
-    type: "result", subtype: "success", is_error: apiError !== undefined, num_turns: 1, result, total_cost_usd: COST_USD,
-    api_error_status: apiError === undefined ? null : apiError.status,
-    ...(apiError === undefined ? {} : { api_error: apiError.code }),
+    type: "result", subtype: "success", num_turns: 1, result, total_cost_usd: COST_USD, ...apiError,
     usage: { input_tokens: 1, cache_creation_input_tokens: 0, cache_read_input_tokens: 0, output_tokens: 1 },
     modelUsage: { [model.startsWith("claude-") ? model : `claude-${model}-9`]: { costUSD: COST_USD } },
     ...(structured === undefined ? {} : { structured_output: structured }),
@@ -73,7 +70,7 @@ else if (reply.fail) {
       said += `${file}: ${text ?? "permission denied\n"}`;
     }
     answer(said);
-  } else if (reply.usageLimit) answer(reply.usageLimit, undefined, USAGE_LIMIT);
-  else if ("structured" in reply) answer(JSON.stringify(reply.structured), reply.structured);
+  } else if (reply.usageLimit) answer(reply.usageLimit, { apiError: USAGE_LIMIT });
+  else if ("structured" in reply) answer(JSON.stringify(reply.structured), { structured: reply.structured });
   else answer(reply.text);
 }
