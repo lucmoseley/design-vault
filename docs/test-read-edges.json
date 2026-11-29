@@ -1132,6 +1132,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/flow/carousel-late-built.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/flow/class-loop.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2531,6 +2535,10 @@
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
+		],
+		"test/late-edge.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
 		],
 		"test/late-input.py": [
 			"test/ledger-check.test.js",
