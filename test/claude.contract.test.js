@@ -93,3 +93,8 @@ test("a stdin prompt under stream-json --verbose prints the system init first an
   for (const each of [fake, real]) assert.deepEqual([each[0].type, each[0].subtype, each.at(-1).type], ["system", "init", "result"]);
   assert.deepEqual(read(fake.at(-1), RESULT_READ), read(real.at(-1), RESULT_READ), stale);
 });
+
+test("the fake run with no arguments, as node --test loads it, exits 0 and prints nothing (#698)", () => {
+  const r = call(FAKE, { args: [] });
+  assert.deepEqual([r.status, r.stdout, r.stderr], [0, "", ""]);
+});
