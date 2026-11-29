@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -159,10 +160,10 @@ CASE_LIMIT_S = 60  # guess, #432
 PAUSED_AT_START = ["--renderer-startup-dialog"]
 
 
-def renderer_pids():
+def renderer_pids(root=None):
     return [
         pid
-        for pid in runner.descendants(os.getpid())
+        for pid in runner.descendants(root or os.getpid())
         if "--type=renderer" in runner.process_args(pid)
     ]
 
@@ -186,15 +187,22 @@ def renderers_killed():
         killer.join()
 
 
-def renderers_ended():
+def renderers_ended(root=None):
     end = time.monotonic() + CASE_LIMIT_S
-    while running := renderer_pids():
+    while running := renderer_pids(root):
         if time.monotonic() > end:
             raise AssertionError(f"renderers {running} still running")
         for pid in running:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGTERM)
         time.sleep(KILL_POLL_S)
+
+
+def with_second_browser(browser, folder):
+    (first,) = runner.browser_pids(runner.descendants(os.getpid()))
+    other = browser.browser_type.launch_persistent_context(folder)
+    (second,) = {*runner.browser_pids(runner.descendants(os.getpid()))} - {first}
+    return first, second, other
 
 
 def renderers_frozen():
@@ -238,7 +246,7 @@ class HungCalls(unittest.TestCase):
             "with the browser running no renderer",
         )
 
-    def test_a_call_waiting_as_its_renderer_dies_exits_7_naming_the_call_432_472(self):
+    def ran_server(self):
         ran = threading.Event()
 
         class Seen(http.server.BaseHTTPRequestHandler):
@@ -255,7 +263,19 @@ class HungCalls(unittest.TestCase):
         threading.Thread(target=server.serve_forever, daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        url = f"http://127.0.0.1:{server.server_port}"
+        return f"http://127.0.0.1:{server.server_port}", ran
+
+    def assert_waited_as_renderers_died(self, work, call):
+        got, err = self.exits(work)
+        self.assertEqual(got, (None, 7), err)
+        self.assertRegex(
+            err,
+            rf"^Page\.evaluate at runner\.test\.py:{call['line']} "
+            rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
+        )
+
+    def test_a_call_waiting_as_its_renderer_dies_exits_7_naming_the_call_432_472(self):
+        url, ran = self.ran_server()
 
         def kill():
             if ran.wait(CASE_LIMIT_S):
@@ -270,13 +290,46 @@ class HungCalls(unittest.TestCase):
                 page.evaluate(f"fetch('{url}/ran'); new Promise(() => {{}})")
 
         call = {}
-        got, err = self.exits(work)
-        self.assertEqual(got, (None, 7), err)
-        self.assertRegex(
-            err,
-            rf"^Page\.evaluate at runner\.test\.py:{call['line']} "
-            rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
-        )
+        self.assert_waited_as_renderers_died(work, call)
+
+    def test_a_call_in_the_first_browser_exits_7_as_its_renderer_dies_with_the_seconds_alive_739(
+        self,
+    ):
+        self.waits_in_one_browser_as_its_renderers_die(second_waits=False)
+
+    def test_a_call_in_the_second_browser_exits_7_as_its_renderer_dies_with_the_firsts_alive_739(
+        self,
+    ):
+        self.waits_in_one_browser_as_its_renderers_die(second_waits=True)
+
+    def waits_in_one_browser_as_its_renderers_die(self, second_waits):
+        url, ran = self.ran_server()
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+
+        def kill(dying, alive):
+            if ran.wait(CASE_LIMIT_S):
+                renderers_ended(dying)
+                renderer_pids(alive) or masked_by_none.set()
+
+        def work():
+            with runner.chromium() as browser:
+                first_page = browser.new_page()
+                first, second, other = with_second_browser(browser, folder)
+                second_page = other.new_page()
+                page, dying, alive = (
+                    (second_page, second, first)
+                    if second_waits
+                    else (first_page, first, second)
+                )
+                page.goto(f"{url}/")
+                threading.Thread(target=kill, args=(dying, alive), daemon=True).start()
+                call["line"] = sys._getframe().f_lineno + 1
+                page.evaluate(f"fetch('{url}/ran'); new Promise(() => {{}})")
+
+        call, masked_by_none = {}, threading.Event()
+        self.assert_waited_as_renderers_died(work, call)
+        self.assertFalse(masked_by_none.is_set(), "the other browser ran no renderer")
 
     def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
         answer = threading.Event()
@@ -329,6 +382,42 @@ class HungCalls(unittest.TestCase):
                 page = browser.new_page()
                 with page.expect_event("crash"):
                     renderers_ended()
+                call["line"] = sys._getframe().f_lineno + 1
+                page.evaluate("1 + 1")
+
+        call = {}
+        got, err = self.exits(work)
+        self.assertEqual(got, (None, 7), err)
+        self.assertRegex(
+            err,
+            rf"^Page\.evaluate at runner\.test\.py:{call['line']} raised .* "
+            "with the browser running no renderer",
+        )
+
+    def test_a_call_raising_as_its_renderer_died_with_a_second_browsers_alive_exits_7_739(
+        self,
+    ):
+        self.raises_in_one_browser_as_its_renderers_die(second_raises=False)
+
+    def test_a_call_raising_in_a_second_browser_with_no_first_page_open_exits_7_739(
+        self,
+    ):
+        self.raises_in_one_browser_as_its_renderers_die(second_raises=True)
+
+    def raises_in_one_browser_as_its_renderers_die(self, second_raises):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+
+        def work():
+            with runner.chromium() as browser:
+                first_page = None if second_raises else browser.new_page()
+                first, second, other = with_second_browser(browser, folder)
+                second_page = other.new_page()
+                page, dying = (
+                    (second_page, second) if second_raises else (first_page, first)
+                )
+                with page.expect_event("crash"):
+                    renderers_ended(dying)
                 call["line"] = sys._getframe().f_lineno + 1
                 page.evaluate("1 + 1")
 
@@ -472,6 +561,46 @@ class HungCalls(unittest.TestCase):
         self.assertEqual(self.exits(work), ((2, None), ""))
 
 
+class OwningBrowser(unittest.TestCase):
+    def test_each_kind_of_waiting_object_names_the_browser_it_hangs_from_739(self):
+        from playwright.sync_api import sync_playwright
+
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        with sync_playwright() as play:
+            browser = play.chromium.launch()
+            other = browser.browser_type.launch_persistent_context(folder)
+            try:
+                kind = type(browser._impl_obj)
+                for owner in (browser, other):
+                    page = owner.new_page()
+                    waiting = page.expect_event("console")
+                    for obj in (
+                        page,
+                        page.context,
+                        page.locator("body"),
+                        page.main_frame,
+                        page.mouse,
+                        page.keyboard,
+                        page.touchscreen,
+                        page.context.clock,
+                        page.context.new_cdp_session(page),
+                        waiting,
+                    ):
+                        with self.subTest(owner=owner, obj=type(obj).__name__):
+                            self.assertIs(
+                                runner.owning_browser(obj, kind),
+                                page.context.browser._impl_obj,
+                            )
+                    with waiting:
+                        page.evaluate("console.log(1)")
+                self.assertIsNot(other.browser, browser)
+                self.assertIsNone(runner.owning_browser(play.chromium, kind))
+            finally:
+                other.close()
+                browser.close()
+
+
 END_HUNG = """
 import sys, threading
 sys.path.insert(0, sys.argv[1])
@@ -541,9 +670,15 @@ class RendererDeath(unittest.TestCase):
             getattr(api.BrowserContext(), method)()
         except RuntimeError as exc:
             raised = exc
-        watch = runner.CallWatch(browser.pid, greenlet.getcurrent(), package + os.sep)
+        pages = [types.SimpleNamespace(pages=[object()])] if page_open else []
+        watch = runner.CallWatch(
+            browser.pid,
+            types.SimpleNamespace(contexts=pages),
+            greenlet.getcurrent(),
+            package + os.sep,
+        )
         try:
-            return watch.renderer_death(raised, page_open)
+            return watch.renderer_death(raised)
         finally:
             watch.stop()
 
