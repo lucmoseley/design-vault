@@ -39,6 +39,7 @@ PAGES = {
                 "record": "vault.carousel-use",
                 "stage": "function",
                 "area": "navigation",
+                "lists": "gate-415",
                 "what": "The hero, one message, is dressed as a carousel: previous and next arrows and four dots ('1 / 4') sit under the 'Get in touch' button, as if the opening rotated through slides.",
                 "edits": [
                     (
@@ -57,6 +58,7 @@ PAGES = {
                 "record": "vault.sibling-emphasis",
                 "stage": "role",
                 "area": "text",
+                "lists": "gate-415",
                 "what": "In the header navigation the current page's link, Profile, is set apart from Articles, Blog and Contact only by semibold against their regular weight, a step too small to catch at a glance, with no change of colour, fill, size or place.",
                 "edits": [
                     (
@@ -71,6 +73,7 @@ PAGES = {
                 "record": "vault.text-case",
                 "stage": "treatment",
                 "area": "text",
+                "lists": "gate-415",
                 "what": "The section headings and two button labels are in title case: 'Type Pair', 'An Article Page', 'Motion Sketch', 'Get In Touch' and 'Play Again'.",
                 "edits": [
                     (
@@ -97,6 +100,7 @@ PAGES = {
                 "record": "vault.button-icon",
                 "stage": "treatment",
                 "area": "buttons",
+                "lists": "gate-415",
                 "what": "The motion sketch's replay button carries a four-pointed sparkle icon before its label, a symbol with no settled meaning for 'play again', where a replay arrow or no icon would do.",
                 "edits": [
                     (
@@ -111,6 +115,7 @@ PAGES = {
                 "record": "vault.pane-split",
                 "stage": "role",
                 "area": "layout",
+                "lists": "gate-415",
                 "what": "At desktop width the opening's two panes are split the wrong way: the portrait stand-in, the supporting pane, takes more than half the width, and the name, lead and 'Get in touch' button, the main pane, are squeezed into the rest.",
                 "css": "@media (min-width:761px){.hero{grid-template-columns:minmax(0,1fr) 55%!important}h1 .ln>span{white-space:normal}}",
             },
@@ -146,6 +151,7 @@ PAGES = {
                 "record": "vault.icon-use",
                 "stage": "function",
                 "area": "imagery",
+                "lists": "gate-415",
                 "what": "Each section heading (Palette, Type pair, Texture, An article page, Motion sketch) opens with a large decorative icon in the heading's ink (a star, a lightning bolt, a drop, a leaf, a sparkle) that marks no action or information.",
                 "edits": [
                     (f'<h2 id="h-{h}">', f'<h2 id="h-{h}">' + ICON.format(d=d))
@@ -164,6 +170,7 @@ PAGES = {
                 "record": "vault.stack-order",
                 "stage": "function",
                 "area": "layout",
+                "lists": "gate-415",
                 "what": "At phone width the article specimen's side note ('Text on a 32 px line…', 'Grey for reading…') stacks above the article itself, so the supporting pane comes before the main content.",
                 "css": "@media (max-width:900px){.article-wrap .aside{order:-1}}",
             },
@@ -172,6 +179,7 @@ PAGES = {
                 "record": "vault.zebra-rows",
                 "stage": "treatment",
                 "area": "data",
+                "lists": "gate-415",
                 "what": "The short motion timeline table, four narrow columns, has heavy alternating row fills, mid grey and pale grey, on a table too small for the eye to lose its row.",
                 "css": ".timeline tbody tr:nth-child(odd) td{background:#A8A8A8!important;color:#1a1a1a}.timeline tbody tr:nth-child(even) td{background:#E6E6E6!important}",
             },
@@ -180,6 +188,7 @@ PAGES = {
                 "record": "vault.type-width",
                 "stage": "treatment",
                 "area": "typography",
+                "lists": "gate-415",
                 "what": "The article's running text (its paragraphs and numbered list) is set in a condensed sans, Roboto Condensed, a narrow width in long reading text.",
                 "font": CONDENSED,
                 "css": ".article > p:not(.byline),.article ol li{font-family:'Roboto Condensed',sans-serif!important;font-weight:400}",
@@ -189,6 +198,7 @@ PAGES = {
                 "record": "vault.alignment-break",
                 "stage": "treatment",
                 "area": "layout",
+                "lists": "gate-415",
                 "what": "The Texture section alone is pushed about 120 px in from the left edge every other section shares, for no reason the page shows.",
                 "css": ".part[aria-labelledby=h-texture]{padding-left:120px}@media (max-width:700px){.part[aria-labelledby=h-texture]{padding-left:40px}}",
             },
@@ -226,6 +236,7 @@ PAGES = {
                 "record": "vault.text-style-count",
                 "stage": "value",
                 "area": "typography",
+                "lists": "gate-415",
                 "what": "The sentence under the lede ('Scores weight toward recent stays…') is set in a style found nowhere else on the page: an italic serif, larger than the body text, in purple.",
                 "edits": [
                     (
@@ -240,6 +251,7 @@ PAGES = {
                 "record": "vault.component-swap",
                 "stage": "role",
                 "area": "layout",
+                "lists": "gate-415",
                 "what": "At phone width the header's Menu button, which opens Destinations and How we rank, is gone, and a bar fixed to the bottom of the screen takes its place with other links in it: Search, Saved and Account.",
                 "edits": [
                     (
@@ -256,6 +268,7 @@ PAGES = {
                 "record": "vault.offer-deadline",
                 "stage": "treatment",
                 "area": "content",
+                "lists": "gate-415",
                 "what": "A red strip under the navigation sells the partner tier with a ticking countdown, 'Partner launch price ends in 02:14:37', and a 'Only 3 spots left' badge.",
                 "edits": [
                     (
@@ -273,6 +286,7 @@ PAGES = {
                 "record": "vault.card-type",
                 "stage": "treatment",
                 "area": "surfaces",
+                "lists": "gate-415",
                 "what": "A row of three destination cards (Canggu, Uluwatu, Ubud) under the ranking principles, each a link of the same kind, and the middle one alone (Uluwatu) is shaped differently: square corners where the others are rounded, and its text centred where theirs is set left.",
                 "edits": [
                     (
@@ -367,21 +381,17 @@ def check_store(spec):
             sys.exit(
                 f"{f['id']}: {f['record']} is not a {f['stage']} record in {area}.md"
             )
-        old, new = test_loads(lists_of(f))
+        old, new = test_loads(f["lists"])
         if f["record"] not in asked(new) or f["record"] in asked(old):
             sys.exit(
                 f"{f['id']}: {f['record']} is not a question {new} asks and {old} does not; cut the lists with runner.py gate-lists"
             )
 
 
-def lists_of(fault):
-    return fault.get("lists", "gate-415")
-
-
 def test_loads(lists):
     loads = [load for load, g in runner.GATE.items() if g["lists"] == lists]
-    old = [load for load in loads if "--staged" not in runner.GATE[load]["flags"]]
-    new = [load for load in loads if "--staged" in runner.GATE[load]["flags"]]
+    old = [load for load in loads if runner.GATE[load].get("role") == "old"]
+    new = [load for load in loads if runner.GATE[load].get("role") == "new"]
     if len(old) != 1 or len(new) != 1:
         sys.exit(f"{lists}: runner.GATE names no one old and one new load for it")
     return old[0], new[0]
@@ -406,7 +416,7 @@ def main():
                     "candidate": name,
                     "set": "gate",
                     **{k: f[k] for k in ("id", "record", "stage", "area")},
-                    "lists": lists_of(f),
+                    "lists": f["lists"],
                     "what": f["what"],
                 }
             )
