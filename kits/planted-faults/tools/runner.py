@@ -106,7 +106,7 @@ BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WM", "WV0", "WV1")}
 # #415
 GATE = {"G-old": [], "G-new": ["--staged"]}
 GATE_FACTS = ["has-cta"]
-GATE_LISTS = ROOT / "prompts/gate-415"
+GATE_LISTS = ROOT / "prompts" / (os.environ.get("KIT_LISTS") or "gate-415")
 GATE_CRITICS = ("a", "b", "c")
 LOOK_LIMIT = 20
 # guess, #415

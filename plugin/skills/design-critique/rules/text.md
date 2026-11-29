@@ -496,7 +496,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.sibling-emphasis
 - applies-when: web-surface; one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
-- question: Does an item set apart from its equal siblings differ by a step a glance catches, bold or heavier against regular (never semibold against regular), a fill on the item itself, its size or its position, and not by a hue that marks links or actions, nor by a tag where buttons sit?
+- question: Does an item set apart from its equal siblings differ by the step the brief, a direction card or the project's rules file names for it, or, where none names one, by a step a glance catches, bold or heavier against regular (never semibold against regular), a fill on the item itself, its size or its position, and not by a hue that marks links or actions, nor by a tag where buttons sit?
 - answered-by: look
 - writes: sibling emphasis
 - yields-to: vault.primary-action, level 2
@@ -623,7 +623,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.text-case
 - applies-when: web-surface; every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
-- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, unless the project's rules file names another case?
+- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case the brief, a direction card or the project's rules file asks for and a title the brief's own copy gives as its owner wrote it?
 - answered-by: look
 - writes: letter case by element
 - yields-to: vault.label-case, vault.badge-case, vault.caps-extent, level 2

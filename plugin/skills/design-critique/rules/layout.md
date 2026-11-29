@@ -509,7 +509,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.grid-ornament
 - applies-when: web-surface; every visible page frame, column rule, grid line or crosshair mark
-- question: Is a visible page frame, grid line or crosshair mark the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page, rather than a default ornament or the broadsheet-hairline look, and kept off working areas?
+- question: Is a visible page frame, grid line or crosshair mark either one the brief, a direction card or the project's rules file asks for, or the site's own signature, drawn in vault.border-roles' decorative edge, held at one position on every page and kept off working areas, rather than a default ornament or the broadsheet-hairline look?
 - answered-by: look
 - writes: grid ornament
 - yields-to: vault.brand-layer, vault.ai-look, vault.decoration-place

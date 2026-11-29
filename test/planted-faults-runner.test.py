@@ -25,12 +25,29 @@ STUB = (
 )
 
 
-def load_runner(work):
-    with mock.patch.dict(os.environ, {"KIT_WORK": work}):
+def load_runner(work, **env):
+    with mock.patch.dict(os.environ, {"KIT_WORK": work, **env}):
         spec = importlib.util.spec_from_file_location("planted_faults_runner", SCRIPT)
         runner = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(runner)
     return runner
+
+
+# #710
+class GateLists(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+
+    def test_the_frozen_415_lists_stand_where_kit_lists_is_unset(self):
+        with mock.patch.dict(os.environ):
+            os.environ.pop("KIT_LISTS", None)
+            runner = load_runner(self.work)
+        self.assertEqual(runner.pass_plan(["G-new"], None), {"G-new": [1, 2, 3, 4]})
+
+    def test_kit_lists_names_the_frozen_list_folder_a_run_reads(self):
+        runner = load_runner(self.work, KIT_LISTS="gate-710")
+        self.assertEqual(runner.pass_plan(["G-new"], None), {"G-new": [2, 4]})
 
 
 # #586

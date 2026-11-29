@@ -102,7 +102,7 @@ Record: `vault.sibling-emphasis`.
 
 - **Why.** Semibold beside regular is too small a step to see; bold, a fill on the item, size or position are seen at a glance. A link or action colour on a static item makes it look clickable, and a tag beside buttons gets pressed.
 - **Trade-off.** A fill on the item adds colour to a calm list; weight alone is quieter but can be missed.
-- **Clash.** `vault.primary-action` wins: the item set apart must not outweigh the view's main action.
+- **Clash.** `vault.primary-action` wins: the item set apart must not outweigh the view's main action. A step the brief, a direction card or the project's rules file names, semibold included, is the project's choice and stands.
 
 ### Ranking text
 
@@ -126,7 +126,7 @@ Records: `vault.text-case`, `vault.label-case`, `vault.badge-case`.
 
 - **Why.** Every design system checked sets headings, buttons, tags and list items in sentence case (GOV.UK, Atlassian, USWDS), and GOV.UK moved its tags off uppercase in 2023 because capitals read worse in longer tags. Title case marks words as a title when a heading is a statement (Butterick). An odd case among its siblings reads as emphasis nobody meant (NN/g).
 - **Trade-off.** Title case reads as formal and sentence case as casual (Apple), so a brand that wants a formal voice gives up a little of it.
-- **Clash.** Apple leaves the case to each app, so long as each kind of element keeps one; the house takes the design systems' sentence case and a project's rules file may name another. Atlassian's typography page lists capitals for the lozenge and its lozenge page sentence case; the house follows the component page.
+- **Clash.** Apple leaves the case to each app, so long as each kind of element keeps one; the house takes the design systems' sentence case, and the brief, a direction card or a project's rules file may name another. A title quoted from the client's own copy keeps the case its owner gave it. Atlassian's typography page lists capitals for the lozenge and its lozenge page sentence case; the house follows the component page.
 
 ### How much in capitals
 
