@@ -77,5 +77,52 @@ class ClaudeBin(unittest.TestCase):
             self.assertEqual(runner.claude_bin(), "claude")
 
 
+# #711
+class GateFacts(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.runner = load_runner(self.work)
+
+    def test_a_load_cut_with_has_motion_runs_only_on_the_pages_that_move(self):
+        self.assertTrue(self.runner.suits("M-new", "r2-v7g"))
+        self.assertFalse(self.runner.suits("M-new", "manta-rank-g"))
+        self.assertTrue(self.runner.suits("G-new", "manta-rank-g"))
+
+    def dispatch(self, load):
+        packet = pathlib.Path(self.work, "packets/r2-v7g")
+        for f in ("shots/desktop-01.png", "pm/key.txt", "brief.md"):
+            (packet / f).parent.mkdir(parents=True, exist_ok=True)
+            (packet / f).write_text("x")
+        (packet / "sheet").mkdir()
+        for f in ("sheet-desktop.png", "sheet-phone.png", "sheet.json"):
+            (packet / "sheet" / f).write_text("x")
+        cid = self.runner.CID["r2-v7g"]
+        seen = {}
+
+        def child(folder, prompt, *a, **k):
+            seen["prompt"], seen["folder"] = prompt, folder / cid
+            return True
+
+        with (
+            mock.patch.object(self.runner, "run_child", child),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            self.runner.gate_job(1, load, 3, critic="a", group=[cid])
+        return seen
+
+    def test_a_moving_load_hands_each_critic_the_contact_sheets_and_names_them(self):
+        seen = self.dispatch("M-new")
+        self.assertTrue((seen["folder"] / "sheet/sheet-desktop.png").exists())
+        self.assertIn("`sheet/`", seen["prompt"])
+        self.assertNotIn("{SHEETS}", seen["prompt"])
+
+    def test_a_load_cut_without_has_motion_gets_no_sheets(self):
+        seen = self.dispatch("G-new")
+        self.assertFalse((seen["folder"] / "sheet").exists())
+        self.assertNotIn("`sheet/`", seen["prompt"])
+        self.assertNotIn("{SHEETS}", seen["prompt"])
+
+
 if __name__ == "__main__":
     sys.exit(unittest.main())
