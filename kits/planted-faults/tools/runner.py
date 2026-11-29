@@ -734,8 +734,8 @@ def is_script_plant(k):
     return k.get("set") == "script"
 
 
-def names_plant(k, f):
-    return k["subject"] in f["subject"]
+def names_plant(plant, fault):
+    return plant["subject"] in fault["subject"]
 
 
 def script_plants():
