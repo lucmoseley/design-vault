@@ -114,7 +114,7 @@ Record: `vault.footer-narrow`.
 
 Records: `vault.bar-overflow`, `vault.bar-fit`.
 
-- **Why.** Apple has a toolbar's designer choose which items move into the overflow menu as the bar narrows, least important first, and Atlassian folds a header's end items into one "More" button under 768 px. On iOS only the most important items stay in the bar, with the rest in a More menu (Apple). One practitioner's demo stands a wide tool bar on a phone's left edge instead, since a phone has more height than width (Benji Taylor's Drawesome); the house allows that alternative but does not require it.
+- **Why.** Apple has a toolbar's designer choose which items move into the overflow menu as the bar narrows, least important first, and Atlassian folds a header's end items into one "More" button under 768 px. On iOS only the most important items stay in the bar, with the rest in a More menu (Apple), and Material puts what does not fit "in an overflow menu in the trailing slot". Material allows a toolbar standing on a side edge only at larger breakpoints: in a compact window it "can cover important content".
 - **Trade-off.** A More menu saves space but "can also hinder discoverability" (Apple), so it is kept for actions that do not fit.
 - **Clash.** Yields to `vault.reflow`, which a bar running off the screen fails. Which actions stay is judgement, so the record is a look question.
 
