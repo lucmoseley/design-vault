@@ -179,12 +179,14 @@ def _open(page, url):
     return page.evaluate(PAGE_JS)
 
 
-def crawl(browser, home, read=None, **context):
+def crawl(browser, home, read=None, timeout=None, **context):
     from playwright.sync_api import Error as PlaywrightError
 
     pages, unread, queue, seen = {}, [], [_bare(home)], {_bare(home)}
     ctx = browser.new_context(**context)
     try:
+        if timeout is not None:
+            ctx.set_default_timeout(timeout)
         page = ctx.new_page()
         while queue:
             url = queue.pop(0)
