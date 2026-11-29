@@ -246,7 +246,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     });
   }
   for (const [room, peak] of [[3400, 1], [3550, 2]]) {
-    test(`a suite with no peak kept is charged check-access-contrast's 1,515 MB plus the margin: ${room} MB of room runs ${peak} (#728)`, async () => {
+    test(`a suite with no peak kept is charged the unmeasured default plus the margin: ${room} MB of room runs ${peak} (#728)`, async () => {
       await lanes(2, { env: { VAULT_CGROUP: cgroupWithRoom(`unkept-${room}`, room) }, peak });
     });
   }
