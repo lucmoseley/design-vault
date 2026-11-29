@@ -57,16 +57,15 @@ python3 test/check-state.test.py	images chromium
 python3 test/check-text.test.py	chromium
 python3 test/drive-pointer.test.py	chromium
 python3 test/video-sheet.test.py	images video'
-# #682
-pip_install='python3 -m pip install --only-binary :all: -r plugin/requirements.txt'
+PIP_INSTALL='python3 -m pip install --only-binary :all: -r plugin/requirements.txt'
 install_images() {
   local module
   for module in numpy PIL scipy; do
-    need "the Python package $module, for $1" "$pip_install" python3 -c "import $module"
+    need "the Python package $module, for $1" "$PIP_INSTALL" python3 -c "import $module"
   done
 }
 install_chromium() {
-  need "the Python package playwright, for $1" "$pip_install && python3 -m playwright install chromium" \
+  need "the Python package playwright, for $1" "$PIP_INSTALL && python3 -m playwright install chromium" \
     python3 -c 'import playwright.sync_api'
   python3 -c 'import playwright.sync_api' 2>/dev/null &&
     need "Playwright's Chromium, for $1" 'python3 -m playwright install chromium' \
@@ -77,7 +76,7 @@ install_openssl() {
   need "the openssl command, for $1" 'sudo apt install openssl' command -v openssl
 }
 install_video() {
-  need "the Python package av, for $1" "$pip_install" python3 -c "import av"
+  need "the Python package av, for $1" "$PIP_INSTALL" python3 -c "import av"
 }
 install_npm() {
   [ -f plugin/package.json ] || return 0
