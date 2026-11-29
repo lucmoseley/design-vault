@@ -25,7 +25,7 @@ wait_s=${VAULT_LANE_WAIT_S:-600}
 
 fits() {
   local mb
-  (($1 <= ceiling)) && mb="$(available_mb)" && ((mb >= rungs[$1]))
+  (($1 <= ceiling)) && mb="$(available_mb)" && ((mb >= rungs[$1] && mb >= $2))
 }
 
 # check-access-contrast.test.py's sampled peak, the heaviest measured, charged to a suite with none kept: #728
@@ -124,7 +124,7 @@ scope_room_mb() {
 }
 
 opens() {
-  local mine=${#lane[@]} n mb room need charged short
+  local mine=${#lane[@]} n room need=0 charged short=0
   ((mine < max && mine < ceiling)) || return 1
   if ((mine)); then
     need="$(charge_mb "${queue[0]}")"
@@ -137,8 +137,8 @@ opens() {
   elif [[ -n $seat_mb ]]; then
     return 0
   fi
-  if ! n="$(others)" || ! mb="$(available_mb)"; then ((mine == 0)) && return 0 || return 1; fi
-  ((n + mine + 1 <= ceiling && mb >= rungs[n + mine + 1]))
+  if ! n="$(others)" || ! available_mb >/dev/null; then ((mine == 0)) && return 0 || return 1; fi
+  fits $((n + mine + 1)) $((short + need))
 }
 
 declare -A lane=() began=() log=() floor=()
@@ -231,7 +231,7 @@ lanes_now() {
   while ((count < max && count < ceiling && count < ${#queue[@]})); do
     need=$((need + $(charge_mb "${queue[count]}")))
     [[ -z $room ]] || ((room >= need)) || break
-    if [[ -n $seat_mb ]]; then ((need <= seat_mb)) || break; else fits $((n + count + 1)) || break; fi
+    if [[ -n $seat_mb ]]; then ((need <= seat_mb)) || break; else fits $((n + count + 1)) "$need" || break; fi
     count=$((count + 1))
   done
   echo "$count"
