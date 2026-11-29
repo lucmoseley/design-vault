@@ -362,10 +362,15 @@ class Judgements(unittest.TestCase):
                 {"label": "a", "state": "hover", "motion": records.ENDS, "ms": 149},
                 {"label": "b", "state": "press", "motion": records.ENDS, "ms": 150},
                 {"label": "c", "state": "hover", "motion": records.ENDLESS},
+                {"label": "d", "state": "keyboard", "motion": records.ENDS, "ms": 400},
             ],
             v,
         )
-        self.assertEqual([f["subject"] for f in faults], ["b", "c"])
+        self.assertEqual([f["subject"] for f in faults], ["b", "c", "d"])
+        self.assertEqual(
+            faults[2]["detail"],
+            "opened from the keyboard, its motion runs 400 ms, not under 150 ms",
+        )
 
     def test_each_rule_and_script_animation_outside_update_fast_fails(self):
         got = {
@@ -502,7 +507,7 @@ PLANTS = {
     "vault.carousel-timing": [".carousel"],
     "vault.flash-limit": ["div.strobe"],
     "vault.drag-release": [".card"],
-    "vault.motion-frequency": ["button.buy"],
+    "vault.motion-frequency": ["button.buy", "button.menu", "button.search"],
     "vault.slow-update": [".note"],
 }
 

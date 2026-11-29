@@ -6,6 +6,7 @@
   runner.py chain   --runs 1,2,3 [--cands ...] [--jobs 3]     shape 4: C1, fix, render, C2, fix, render, C3
   runner.py gate-lists --loads M-old,M-new                    freeze those loads' look lists, cut from the rule store
   runner.py gate    --runs 1,2,3 --loads M-old,M-new [--passes M-new:3,...] [--cands ...] [--jobs 3]
+  runner.py scripts --runs 1,2,3 [--cands ...] [--jobs 3]     check-flow.py --records on the script plants' pages, tallied
   runner.py usage                                             token totals of every finished child
 
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
@@ -30,6 +31,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 VAULT = ROOT.parents[1]
 sys.path.append(str(VAULT / "plugin/skills/design-round/scripts"))
 from fail_open import expected, fail_open  # noqa: E402
+import siblings  # noqa: E402
 
 WORK = pathlib.Path(
     os.environ.get("KIT_WORK") or VAULT / ".claude/tmp/planted-faults"
@@ -127,6 +129,19 @@ GATE = {
     },
     # #710
     "G-710": {"lists": "gate-710", "flags": ["--staged"], "facts": ["has-cta"]},
+    # #720
+    "F-old": {
+        "lists": "gate-720",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+    },
+    "F-new": {
+        "lists": "gate-720",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+    },
 }
 SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
 SHEETS = (
@@ -140,6 +155,8 @@ LOOK_LIMIT = 20
 RENDER_TIMEOUT = 300
 GATE_GROUP = 6
 GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
+FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
+MOTION_RECORDS = siblings.load(str(GATE_SCRIPTS), "motion-records.py")
 STORE = VAULT / "plugin/skills/design-critique/rules"
 PARTS_QUESTION = "vault.affordance"
 LOOKED = ("yes", "no", "unsure")
@@ -705,6 +722,99 @@ def gate_job(run, load, n, *, critic, group):
     return ok
 
 
+def script_records():
+    return {line.id for line in MOTION_RECORDS.parse_table(FLOW_TABLE.read_text())}
+
+
+def script_plants():
+    return [
+        k
+        for k in json.load(open(ROOT / "fixtures/key.json"))
+        if k.get("set") == "script"
+    ]
+
+
+def script_table():
+    wanted = {k["record"] for k in script_plants()}
+    kept = [
+        line
+        for line in FLOW_TABLE.read_text().splitlines()
+        if line.strip()
+        and not line.startswith("#")
+        and line.split("|")[0].strip() in wanted
+    ]
+    table = WORK / "script.table"
+    table.parent.mkdir(parents=True, exist_ok=True)
+    table.write_text("\n".join(kept) + "\n")
+    return table
+
+
+def script_folder(run, name):
+    return WORK / f"runs/r{run}/script/{name}"
+
+
+def script_job(run, name, table):
+    out = script_folder(run, name)
+    if (out / "motion.json").exists():
+        return True
+    p = subprocess.run(
+        [
+            sys.executable,
+            str(GATE_SCRIPTS / "check-flow.py"),
+            str(ROOT / "fixtures" / name / "index.html"),
+            "--out",
+            str(out),
+            "--records",
+            "--table",
+            str(table),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=VAULT,
+        timeout=RENDER_TIMEOUT,
+    )
+    ok = p.returncode in (0, 1) and (out / "motion.json").exists()
+    log("done" if ok else f"FAILED {p.stderr.strip()[-300:]}", f"r{run} script {name}")
+    return ok
+
+
+def script_faults(run, name, record):
+    got = json.load(open(script_folder(run, name) / "motion.json"))["records"]
+    return got.get(record, {}).get("faults", [])
+
+
+def script_tally(runs, names):
+    plants = [k for k in script_plants() if k["candidate"] in names]
+    out = {"plants": {}, "pages": {}}
+    for k in plants:
+        caught = [
+            any(
+                k["subject"] in f["subject"]
+                for f in script_faults(r, k["candidate"], k["record"])
+            )
+            for r in runs
+        ]
+        out["plants"][k["id"]] = caught
+        print(f"{k['id']} ({k['record']}): caught in {sum(caught)} of {len(runs)} runs")
+    for name in names:
+        for record in sorted({k["record"] for k in plants}):
+            n = [
+                sum(
+                    not any(
+                        k["subject"] in f["subject"]
+                        for k in plants
+                        if k["candidate"] == name and k["record"] == record
+                    )
+                    for f in script_faults(r, name, record)
+                )
+                for r in runs
+            ]
+            out["pages"].setdefault(name, {})[record] = n
+            print(f"{name} {record}: {'/'.join(map(str, n))} other fault(s) by run")
+    (WORK / "scripts.json").write_text(json.dumps(out, indent=1))
+    return out
+
+
 def usage():
     tot = {}
     for f in WORK.glob("runs/**/result.json"):
@@ -740,7 +850,16 @@ def add_runs(ap):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
-        "mode", choices=["packets", "critics", "chain", "gate-lists", "gate", "usage"]
+        "mode",
+        choices=[
+            "packets",
+            "critics",
+            "chain",
+            "gate-lists",
+            "gate",
+            "scripts",
+            "usage",
+        ],
     )
     add_runs(ap)
     ap.add_argument(
@@ -777,6 +896,23 @@ def main():
         ap.error(
             f"--cands: no candidate {', '.join(c for c in cands if c not in NAME)}"
         )
+    if a.mode == "scripts":
+        names = [NAME[c] for c in cands] or sorted(
+            {
+                n
+                for k in script_plants()
+                for n in (k["candidate"], source(k["candidate"]))
+            }
+        )
+        table = script_table()
+        with ThreadPoolExecutor(a.jobs) as ex:
+            jobs = [ex.submit(script_job, r, n, table) for r in a.runs for n in names]
+            results = [j.result() for j in jobs]
+        if not all(results):
+            print(f"{sum(results)} of {len(results)} finished")
+            sys.exit(1)
+        script_tally(a.runs, names)
+        return
     cands = cands or [
         c for c in sorted(NAME) if a.mode == "gate" or c not in gate_pages
     ]

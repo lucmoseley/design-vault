@@ -81,8 +81,12 @@ transitions, general or red, cover more than a quarter of some 10° field
 Each declared bottom sheet and card is dragged slowly to find where it rests,
 then flung: it must settle on the rest its projection picks, set off the way
 it was thrown and not overshoot (vault.drag-release). Each link, button and
-menu item is hovered and pressed, and the motion it starts must end inside the
-record's time (vault.motion-frequency). Every animation and transition rule
+menu item is hovered and pressed, and each control that opens a list, menu or
+palette (aria-expanded, aria-haspopup) is opened from the keyboard, by Enter or
+a combobox's Down, as is each control by the first shortcut its
+aria-keyshortcuts names; the motion each starts, on the control or on what its
+aria-controls names, else on its parent, must end inside the record's time
+(vault.motion-frequency). Every animation and transition rule
 must sit inside @media (update: fast), and no script animation may run once
 matchMedia says the screen updates slowly (vault.slow-update). A record whose
 part the declaration does not give is not judged. It prints each fault with
@@ -1284,6 +1288,13 @@ def drag_check(open_page, at, values, phone):
     return {"drag-release": records.Answer(faults, seen, why)}
 
 
+def shortcut_key(shortcut):
+    *mods, key = shortcut.split("+")
+    if len(key) == 1 and "Shift" not in mods:
+        key = key.lower()
+    return "+".join([*mods, key])
+
+
 def frequent_check(open_page, at, values, phone):
     v = values["frequent"]
     page = open_page(at.viewport_size)
@@ -1306,6 +1317,27 @@ def frequent_check(open_page, at, values, phone):
             if started["motion"] != records.NO_MOTION:
                 changes.append({"label": name, "state": state, **started})
         page.mouse.move(0, 0)
+        _settle(page)
+    openers = page.evaluate(
+        records.with_label(records.OPENERS_JS, LABEL_JS), CONTROL_CAP
+    )
+    for i, opener in enumerate(openers):
+        page.evaluate(records.OPENER_AT_JS, i)
+        key = (
+            shortcut_key(opener["shortcut"])
+            if opener["shortcut"]
+            else ("ArrowDown" if opener["combobox"] else "Enter")
+        )
+        if opener["shortcut"]:
+            page.evaluate("document.activeElement.blur()")
+        page.keyboard.press(key)
+        started = page.evaluate(records.OPENED_JS)
+        if started["motion"] != records.NO_MOTION:
+            changes.append({"label": opener["label"], "state": "keyboard", **started})
+        page.keyboard.press("Escape")
+        if page.evaluate(records.OPEN_JS, i):
+            page.evaluate(records.OPENER_AT_JS, i)
+            page.keyboard.press(key)
         _settle(page)
     faults = records.frequent_faults(changes, v)
     return {"frequent": records.Answer(faults, bool(changes), None)}

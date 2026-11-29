@@ -362,12 +362,19 @@ def drag_faults(got, v):
     return out
 
 
+FREQUENT_STATES = {
+    "hover": "its hover motion",
+    "press": "its press motion",
+    "keyboard": "opened from the keyboard, its motion",
+}
+
+
 def frequent_faults(changes, v):
     return [
         fault(
             "frequent",
             c["label"],
-            f"its {c['state']} motion runs "
+            f"{FREQUENT_STATES[c['state']]} runs "
             + ("without end" if c["motion"] == ENDLESS else f"{c['ms']:.0f} ms")
             + f", not under {v['under']:.0f} ms",
             f"end it under {v['under']:.0f} ms, or drop it",
@@ -700,7 +707,49 @@ CONTROL_AT_JS = r"""
 }
 """
 
+OPENERS_JS = (
+    "(cap) => {"
+    + "LABEL"
+    + r"""
+  const els = [...document.querySelectorAll('[aria-expanded], [aria-haspopup]:not([aria-haspopup=false]), [aria-keyshortcuts]')]
+    .filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; })
+    .slice(0, cap);
+  window.__openers = els;
+  return els.map((e) => ({ label: label(e), shortcut: (e.getAttribute('aria-keyshortcuts') || '').trim().split(/\s+/)[0] || null,
+    combobox: e.getAttribute('role') === 'combobox' }));
+}
+"""
+)
+
+OPENER_AT_JS = r"""
+(i) => {
+  const el = window.__openers[i];
+  el.scrollIntoView({ block: 'center', behavior: 'instant' });
+  window.__before = new WeakSet(document.getAnimations());
+  const ids = (el.getAttribute('aria-controls') || '').split(/\s+/).filter(Boolean);
+  const owned = ids.map((id) => document.getElementById(id)).filter(Boolean);
+  window.__opened = [el, ...(owned.length ? owned : [el.parentElement])];
+  el.focus();
+}
+"""
+
 NO_MOTION, ENDLESS, ENDS = "none", "endless", "ends"
+OPENED_JS = r"""
+async () => {
+  await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const ends = [];
+  for (const a of document.getAnimations()) {
+    if (window.__before.has(a) || !a.effect || !a.effect.target) continue;
+    if (!window.__opened.some((o) => o.contains(a.effect.target))) continue;
+    const end = a.effect.getComputedTiming().endTime;
+    if (!Number.isFinite(end)) return { motion: "endless" };
+    ends.push(end);
+  }
+  return ends.length ? { motion: "ends", ms: Math.max(...ends) } : { motion: "none" };
+}
+"""
+
+OPEN_JS = "(i) => window.__openers[i].getAttribute('aria-expanded') === 'true'"
 STARTED_JS = r"""
 async (i) => {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));

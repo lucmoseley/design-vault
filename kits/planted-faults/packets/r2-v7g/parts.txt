@@ -5,7 +5,7 @@ Static parts are listed only where they could look actable (pointer cursor, own 
 p1  "Mark M. Moseley"  static  (could look actable: draws its own box, a link's colour)
 p2  "MMM Infra, home"  acts: link -> #top
 p3  "Profile"  acts: link -> #article
-p4  "Articles and talks"  acts: link -> #article
+p4  "Articles and talks"  acts: button
 p5  "Blog"  acts: link -> #article
 p6  "In my view, we are at a turning point in the story of Public-Private …"  static  (could look actable: a link's colour)
 p7  "Public-Private"  static  (could look actable: a link's colour)

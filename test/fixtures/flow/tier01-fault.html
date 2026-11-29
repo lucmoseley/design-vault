@@ -17,6 +17,9 @@
   /* vault.motion-frequency: a button whose hover fades over 400 ms. */
   .buy { background: #1d4ed8; color: #fff; border: 0; padding: 12px 20px; transition: background-color 400ms; }
   .buy:hover { background-color: #1e3a8a; }
+  /* vault.motion-frequency: a menu and a palette, opened from the keyboard, that open over 400 ms. */
+  .menu-list, .palette { opacity: 0; transition: opacity 400ms; }
+  .menu-list.open, .palette.open { opacity: 1; }
   /* vault.slow-update: a transition outside @media (update: fast). */
   .note { transition: opacity 300ms; }
   .carousel { width: 600px; height: 200px; overflow: hidden; position: relative; }
@@ -36,6 +39,10 @@
   <div class="strobe" data-record="vault.flash-limit"></div>
   <p class="note" data-record="vault.slow-update">A note.</p>
   <button class="buy" data-record="vault.motion-frequency">Buy</button>
+  <div><button class="menu" aria-expanded="false" aria-controls="menu-list" data-record="vault.motion-frequency">More</button>
+  <ul id="menu-list" class="menu-list"><li>One</li><li>Two</li></ul></div>
+  <button class="search" aria-keyshortcuts="Control+K" aria-controls="palette" data-record="vault.motion-frequency">Search</button>
+  <div id="palette" class="palette">Search the site</div>
 </section>
 <!-- vault.carousel-timing: advances every 2 s at every width, and never pauses. -->
 <section>
@@ -71,6 +78,17 @@
   });
 
   new IntersectionObserver(([e]) => reveal.classList.toggle('in', e.isIntersecting)).observe(reveal);
+
+  // A menu its button opens and a palette Control+K opens; Escape closes both.
+  const menuButton = document.querySelector('.menu');
+  const menuList = document.getElementById('menu-list');
+  const palette = document.querySelector('.palette');
+  const setMenu = (on) => { menuButton.setAttribute('aria-expanded', String(on)); menuList.classList.toggle('open', on); };
+  menuButton.addEventListener('click', () => setMenu(menuButton.getAttribute('aria-expanded') !== 'true'));
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { setMenu(false); palette.classList.remove('open'); }
+    if (e.ctrlKey && e.key === 'k') { e.preventDefault(); palette.classList.add('open'); }
+  });
 
   const track = document.querySelector('.track');
   let at = 0;

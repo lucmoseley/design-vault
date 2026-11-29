@@ -375,7 +375,8 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
 .timeline tbody tr:nth-child(odd) td{background:#A8A8A8!important;color:#1a1a1a}.timeline tbody tr:nth-child(even) td{background:#E6E6E6!important}
 .article > p:not(.byline),.article ol li{font-family:'Roboto Condensed',sans-serif!important;font-weight:400}
 .part[aria-labelledby=h-texture]{padding-left:120px}@media (max-width:700px){.part[aria-labelledby=h-texture]{padding-left:40px}}
-.loadbar{position:fixed;left:0;right:0;top:0;height:14px;z-index:50;pointer-events:none}.loadbar i{position:absolute;inset:0;background:var(--paper);transform-origin:left top;transform:scaleX(0)}.loadbar b{position:absolute;right:40px;top:-34px;width:96px;height:96px;border-radius:50%;border:8px solid var(--paper);opacity:0}@keyframes load-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes load-squash{0%{transform:scaleY(1)}35%{transform:scaleY(2.6)}65%{transform:scaleY(.6)}100%{transform:scaleY(1)}}@keyframes load-out{from{opacity:1}to{opacity:0}}@keyframes load-pop{0%{opacity:1;transform:scale(.2)}60%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(1.8)}}@media (prefers-reduced-motion:no-preference){body.play .loadbar i{animation:load-fill 450ms var(--ease) both,load-squash 400ms var(--ease) 450ms,load-out 300ms linear 950ms forwards}body.play .loadbar b{animation:load-pop 450ms var(--ease) 450ms both}}@media (prefers-reduced-motion:reduce){.loadbar{display:none}}</style></head>
+.loadbar{position:fixed;left:0;right:0;top:0;height:14px;z-index:50;pointer-events:none}.loadbar i{position:absolute;inset:0;background:var(--paper);transform-origin:left top;transform:scaleX(0)}.loadbar b{position:absolute;right:40px;top:-34px;width:96px;height:96px;border-radius:50%;border:8px solid var(--paper);opacity:0}@keyframes load-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes load-squash{0%{transform:scaleY(1)}35%{transform:scaleY(2.6)}65%{transform:scaleY(.6)}100%{transform:scaleY(1)}}@keyframes load-out{from{opacity:1}to{opacity:0}}@keyframes load-pop{0%{opacity:1;transform:scale(.2)}60%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(1.8)}}@media (prefers-reduced-motion:no-preference){body.play .loadbar i{animation:load-fill 450ms var(--ease) both,load-squash 400ms var(--ease) 450ms,load-out 300ms linear 950ms forwards}body.play .loadbar b{animation:load-pop 450ms var(--ease) 450ms both}}@media (prefers-reduced-motion:reduce){.loadbar{display:none}}
+.links .sub{position:relative}.links .open-sub{font:500 0.9375rem/1.5rem var(--sans);color:var(--mist);background:none;border:0;padding:0;cursor:pointer}.sub-list{position:absolute;top:100%;left:0;margin:.5rem 0 0;padding:.75rem 1rem;list-style:none;background:#fff;opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity 450ms var(--ease),transform 450ms var(--ease),visibility 0s 450ms}.sub-list.open{opacity:1;visibility:visible;transform:none;transition:opacity 450ms var(--ease),transform 450ms var(--ease)}.sub-list a{color:#404040}</style></head>
 <body>
 <script>
   // hold the entrance until the fonts have arrived (at most 800 ms), so the line never fades in as Georgia and swaps face mid-move
@@ -430,7 +431,7 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
     </a>
     <ul class="links">
       <li><a href="#article">Profile</a></li>
-      <li><a href="#article">Articles and talks</a></li>
+      <li class="sub"><button type="button" class="open-sub" aria-expanded="false" aria-controls="sub-at">Articles and talks</button><ul id="sub-at" class="sub-list"><li><a href="#article">Articles</a></li><li><a href="#article">Talks</a></li></ul></li>
       <li><a href="#article">Blog</a></li>
     </ul>
   </nav>
@@ -593,5 +594,5 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
     b.classList.add('play');
   });
 </script>
-</body>
+<script>(function(){var b=document.querySelector('.open-sub'),m=document.getElementById('sub-at');function set(on){b.setAttribute('aria-expanded',String(on));m.classList.toggle('open',on);}b.addEventListener('click',function(){set(b.getAttribute('aria-expanded')!=='true');});addEventListener('keydown',function(e){if(e.key==='Escape')set(false);});})();</script></body>
 </html>
