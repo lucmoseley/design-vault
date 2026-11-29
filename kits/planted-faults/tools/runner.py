@@ -11,7 +11,8 @@
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
 or .claude/tmp/planted-faults/. Each critic runs in its own folder, runs/r<k>/<critic>/<cid>/; a gate critic answers
 for up to 6 candidates at once, in runs/r<k>/<load>/p<pass>-<a|b|c>/g-<ids>/. Finished children are skipped, so a
-rerun resumes. A usage-limit reply stops the run.
+rerun resumes. A usage-limit reply stops the run. A gate reply missing an answer is retried once, its transcript kept
+as transcript-<attempt>.jsonl.
 """
 
 import argparse
@@ -116,6 +117,8 @@ GATE = {
     },
     # #710
     "G-710": {"lists": "gate-710", "flags": ["--staged"], "facts": ["has-cta"]},
+    # #712
+    "G-712": {"lists": "gate-712", "flags": ["--staged"], "facts": ["has-cta"]},
 }
 SHEETS = (
     "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames every 0.25 s"
@@ -234,6 +237,7 @@ def run_child(folder, prompt, flags, expect, *, valid=None):
             valid(parsed) if valid and parsed is not None and expect in parsed else []
         )
         if missing:
+            (folder / "transcript.jsonl").rename(folder / f"transcript-{attempt}.jsonl")
             log(
                 "incomplete reply",
                 folder.relative_to(WORK),
@@ -647,7 +651,9 @@ def gate_unanswered(parsed, group, qids):
             else:
                 ok = isinstance(a, dict) and str(a.get("answer", "")).lower() in LOOKED
             if not ok:
-                missing.append(f"{cid} {q}")
+                missing.append(
+                    f"{cid} {q}: {'absent' if a is None else json.dumps(a)[:80]}"
+                )
     return missing
 
 
