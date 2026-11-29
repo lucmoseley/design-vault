@@ -1044,26 +1044,57 @@ def time_ms():
     return time.monotonic() * 1000
 
 
+# #696
+CLOCK_JS = r"""
+const clock = globalThis.__pwClock && globalThis.__pwClock.controller;
+if (!clock || typeof clock.runFor !== 'function') {
+  throw new Error("check-flow steps Playwright's in-page clock, globalThis.__pwClock.controller.runFor, which this Playwright lacks");
+}
+"""
+
+WATCH_JS = (
+    "async ([sel, steps, step]) => {"
+    + CLOCK_JS
+    + f"const frame = {records.FRAME_JS}; const finish = {records.FINISH_JS};"
+    + r"""
+  const changes = [];
+  let last = frame(sel);
+  for (let i = 0; i < steps; i++) {
+    await clock.runFor(step);
+    finish();
+    const now = frame(sel);
+    if (now.at !== last.at) changes.push([performance.now(), now]);
+    last = now;
+  }
+  return changes;
+}
+"""
+)
+
+BUILT_JS = (
+    "async ([sel, steps, step]) => {"
+    + CLOCK_JS
+    + f"const frame = {records.FRAME_JS};"
+    + r"""
+  let got = frame(sel);
+  for (let i = 0; i < steps && !(got && got.slides >= 2); i++) {
+    await clock.runFor(step);
+    got = frame(sel);
+  }
+  return got;
+}
+"""
+)
+
+
 def _watch(page, sel, ms):
-    changes, last = [], page.evaluate(records.FRAME_JS, sel)
-    for _ in range(math.ceil(ms / CLOCK_STEP_MS)):
-        page.clock.run_for(CLOCK_STEP_MS)
-        page.evaluate(records.FINISH_JS)
-        now = page.evaluate(records.FRAME_JS, sel)
-        if now["at"] != last["at"]:
-            changes.append((page.evaluate("performance.now()"), now))
-        last = now
-    return changes
+    return page.evaluate(WATCH_JS, [sel, math.ceil(ms / CLOCK_STEP_MS), CLOCK_STEP_MS])
 
 
 def _built_frame(page, sel):
-    frame = page.evaluate(records.FRAME_JS, sel)
-    for _ in range(math.ceil(SETTLE_MS / CLOCK_STEP_MS)):
-        if frame is not None and frame["slides"] >= 2:
-            break
-        page.clock.run_for(CLOCK_STEP_MS)
-        frame = page.evaluate(records.FRAME_JS, sel)
-    return frame
+    return page.evaluate(
+        BUILT_JS, [sel, math.ceil(SETTLE_MS / CLOCK_STEP_MS), CLOCK_STEP_MS]
+    )
 
 
 def carousel_check(open_page, at, values, phone):
