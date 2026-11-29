@@ -1,4 +1,5 @@
 import contextlib
+import tempfile
 import http.server
 import os
 import sys
@@ -20,11 +21,14 @@ probe = siblings.load(SCRIPTS, "probe.py")
 pointing = siblings.load(SCRIPTS, "access-pointer.py")
 dom = siblings.load(SCRIPTS, "check-dom.py")
 style = siblings.load(SCRIPTS, "check-style.py")
+state = siblings.load(SCRIPTS, "check-state.py")
 
 # guess: far under Playwright's 30 s default, long enough to open a context, #692
 TIMEOUT_MS = 1500
 # guess: well past TIMEOUT_MS, so a load the timeout misses ends in no timeout, #692
 HOLD_S = 8
+# guess: a check-state run on the one-element page, with room to spare, #692
+RUN_S = 120
 PAGE = b'<!doctype html><title>t</title><img src="/hang">'
 
 STACK = contextlib.ExitStack()
@@ -96,6 +100,41 @@ class TimeoutBoundsTheLoad(unittest.TestCase):
         block = types.SimpleNamespace(rules=[])
         self.assert_bounded(
             lambda: style._across(BROWSER, URL, block, parts={}, timeout=TIMEOUT_MS)
+        )
+
+    def checker(self):
+        return state.Run(
+            BROWSER, URL, parts={}, absent=[], handover=[], timeout=TIMEOUT_MS
+        )
+
+    def test_check_state_page(self):
+        def call():
+            with self.checker().page():
+                pass
+
+        self.assert_bounded(call)
+
+    def test_check_state_visited(self):
+        line = types.SimpleNamespace(value={"ratio": 3})
+        self.assert_bounded(lambda: state.check_visited(self.checker(), line, None))
+
+    def test_check_state_first_load(self):
+        script = os.path.join(SCRIPTS, "check-state.py")
+        with tempfile.TemporaryDirectory() as out:
+            r = child.run(
+                [
+                    sys.executable,
+                    script,
+                    URL,
+                    "--out",
+                    out,
+                    "--timeout",
+                    str(TIMEOUT_MS),
+                ],
+                timeout=RUN_S,
+            )
+        self.assertEqual(
+            (r.returncode, f"Timeout {TIMEOUT_MS}ms" in r.stderr), (4, True)
         )
 
 

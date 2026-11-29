@@ -549,6 +549,7 @@ class Run:
             url or self.url,
             init_scripts=(pointer.WATCH_JS, TAP_JS),
             viewport=VIEWPORT,
+            timeout=self.timeout,
             **cond,
         ) as page:
             page.set_default_timeout(overlay.ACTION_TIMEOUT_MS)
@@ -1845,6 +1846,7 @@ def check_visited(run, line, ans):
             context.add_init_script(TAP_JS)
             page = context.new_page()
             page.set_default_timeout(overlay.ACTION_TIMEOUT_MS)
+            page.set_default_navigation_timeout(run.timeout)
             page.goto(run.url)
             pointer.settle(page)
             links, seen = [], set()
@@ -3039,8 +3041,10 @@ def main(argv):
 
     def work():
         with runner.chromium() as browser:
-            with conditions.open_page(browser, at.url, viewport=VIEWPORT) as first:
-                first.set_default_navigation_timeout(at.timeout)
+            with conditions.open_page(
+                browser, at.url, viewport=VIEWPORT, timeout=at.timeout
+            ):
+                pass
             run = Run(
                 browser,
                 at.url,
