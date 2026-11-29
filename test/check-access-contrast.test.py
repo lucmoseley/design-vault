@@ -183,10 +183,10 @@ class Rungs(unittest.TestCase):
             "there, onto 4.5:1 (vault.contrast-ladder)",
         )
         self.assertEqual(photo["subject"], "button#share")
-        self.assertTrue(
-            photo["detail"].startswith(
-                "in the dark scheme, its contrast on its photo is 3.20:1, "
-            )
+        self.assertEqual(
+            photo["detail"],
+            "in the dark scheme, its contrast on its photo is 3.20:1, down from 5.00:1 on the light page: off the 4.5:1 "
+            "rung it holds there, onto 3:1 (vault.contrast-ladder)",
         )
 
     def test_a_part_is_compared_within_its_role(self):
