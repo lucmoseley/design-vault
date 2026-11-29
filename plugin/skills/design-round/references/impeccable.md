@@ -71,7 +71,7 @@ The precedence levels are the house's [source precedence](../../design-critique/
 
 ### Struck or corrected
 
-- **Weight on light text on dark** (`typeset`: "one step more weight"): `vault.type-weight`. Light text on dark under 24 px keeps its light-ground weight, and the weight step goes, since Material's 2022 grade study and CHI 2023 found no readability need for it. Line height stays the same on both grounds (`vault.type-leading`), since no source gives a reason to change it.
+- **Weight on light text on dark** (`typeset`: "one step more weight"): `vault.type-weight`, with line height left to `vault.type-leading`. The weight step goes, since Material's 2022 grade study and CHI 2023 found no readability need for it, and no source gives a reason to change line height on dark.
 - **The eyebrow above a heading** (`craft-floor`: "a ban, not a default"): `vault.ai-look`. GOV.UK sets a caption above a heading to say where the page belongs, so only a decorative eyebrow is an "AI look" default.
 - **Stopping a loop offscreen** (`animate`): `vault.pause`. Not enough on its own, since WCAG 2.2 SC 2.2.2 asks for a control on motion that starts by itself and runs over 5 s.
 - **Device-width breakpoints** (`adapt`: "Mobile: 320px-767px…", "640, 768, 1024px"): struck, for `vault.breakpoints`, as `adapt`'s own next line says.
@@ -80,10 +80,10 @@ The precedence levels are the house's [source precedence](../../design-critique/
 
 ### Conditions added
 
-- **Body measure** (`craft-floor` 65–75ch, `operate` the same; `typeset` 45–75): `vault.line-length`, counted in characters rather than `ch`, on Baymard's 50–75 for one column of body text, 40–50 a column for several, and WCAG 2.2 SC 1.4.8's ceiling.
+- **Body measure** (`craft-floor` 65–75ch, `operate` the same; `typeset` 45–75): `vault.line-length`, counted in characters rather than `ch`, by the text's role and column count.
 - **Line height under 1.3** (detector): `vault.type-leading`, a finding on running text only; one-line UI text and headings take their own bands.
 - **`flat-type-hierarchy`** (detector: heading and body under 1.25× in size): `vault.heading-step`, no finding where weight, space or tone carries the step, as `typeset` itself says.
-- **Display at most 6rem, tracking no tighter than -0.04em** (`craft-floor`): the 6rem cap is one author's number with no source found, and the project's type scale replaces it; tracking is `vault.type-tracking`, the face's own size curve, else USWDS's, never tighter than −0.03 em.
+- **Display at most 6rem, tracking no tighter than -0.04em** (`craft-floor`): the 6rem cap is one author's number with no source found, and the project's type scale replaces it; tracking is `vault.type-tracking`, the face's own size curve, else USWDS's.
 - **Light or dark picked from the use scene** (`craft-floor`): `vault.theme`. The visitor's system setting already says which they want, and most people read long text more easily light (NN/g 2020); shipping both themes doubles the colour work, which is why a one-theme project ships light unless its rules file rules dark.
 - **Touch targets of 44×44 px** (`adapt`, `audit`): `vault.target-size`, at WCAG 2.2 SC 2.5.8's 24×24 floor. 44 px (Apple 44 pt, Material 48 dp) is a target a project's rules file may set as its own question; the vault holds only the floor.
 - **A hamburger or drawer on mobile** (`adapt`): `vault.visible-nav`. Navigation out of sight is used less and found more slowly (NN/g 2016); keeping four links in view costs header room on a phone, which is why the menu takes over past four.
