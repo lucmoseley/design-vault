@@ -145,6 +145,24 @@ class WaitingCall(typing.NamedTuple):
     name: str
     where: str
     frame: object
+    owner: object
+
+
+# #739
+OWNER_LINKS = ("_impl_obj", "_event", "_sync_base", "_parent", "_frame")
+
+
+def owning_browser(owner, kind):
+    while owner is not None and not isinstance(owner, kind):
+        owner = next(
+            (
+                link
+                for a in OWNER_LINKS
+                if (link := getattr(owner, a, None)) is not None
+            ),
+            None,
+        )
+    return owner
 
 
 def playwright_call(stack, package_dir):
@@ -155,7 +173,10 @@ def playwright_call(stack, package_dir):
             if owner is not None:
                 name = f"{type(owner).__name__}.{name}"
             return WaitingCall(
-                name, f"{os.path.basename(caller.f_code.co_filename)}:{line}", frame
+                name,
+                f"{os.path.basename(caller.f_code.co_filename)}:{line}",
+                frame,
+                owner,
             )
     return None
 
@@ -175,19 +196,33 @@ def raising_call(exc, package_dir):
 
 
 class CallWatch:
-    def __init__(self, browser, main, package_dir):
+    def __init__(self, browser, browser_impl, main, package_dir):
         self.browser, self.driver = browser, driver_pid(browser)
+        self.browser_impl = browser_impl
         self.main, self.package_dir = main, package_dir
         self.fired = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
-    def _rendering(self):
-        # #727
+    def _owner(self, call):
+        # #739
+        return owning_browser(call.owner, type(self.browser_impl))
+
+    def _rendering(self, owner):
+        if owner is self.browser_impl:
+            roots = [self.browser]
+        elif owner is None:
+            # #727
+            roots = [self.driver or self.browser]
+        else:
+            roots = [
+                b for b in browser_pids(descendants(os.getpid())) if b != self.browser
+            ]
         return any(
             "--type=renderer" in process_args(p)
-            for p in descendants(self.driver or self.browser)
+            for root in roots
+            for p in descendants(root)
         )
 
     def _hung(self, call, since, began, now):
@@ -217,7 +252,7 @@ class CallWatch:
             now = time.monotonic()
             if held is None or call.frame is not held:
                 held, began = call.frame, now
-            if self._rendering():
+            if self._rendering(self._owner(call)):
                 since = None
             else:
                 since = now if since is None else since
@@ -241,10 +276,11 @@ class CallWatch:
         print(self.fired, file=sys.stderr, flush=True)
         os._exit(7)
 
-    def renderer_death(self, exc, page_open):
+    def renderer_death(self, exc):
         call = raising_call(exc, self.package_dir)
-        if call is None or self._rendering():
+        if call is None or self._rendering(owner := self._owner(call)):
             return None
+        page_open = any(c.pages for c in (owner or self.browser_impl).contexts)
         if not page_open and not call.name.endswith(".new_page"):
             return None
         return (
@@ -277,6 +313,7 @@ def chromium(args=()):
         if len(launched) == 1:
             watch = CallWatch(
                 launched[0],
+                browser._impl_obj,
                 greenlet.getcurrent(),
                 os.path.dirname(playwright.__file__) + os.sep,
             )
@@ -295,11 +332,7 @@ def chromium(args=()):
                 watch
                 and isinstance(exc, PlaywrightError)
                 and not isinstance(exc, PlaywrightTimeout)
-                and (
-                    why := watch.renderer_death(
-                        exc, any(c.pages for c in browser.contexts)
-                    )
-                )
+                and (why := watch.renderer_death(exc))
             ):
                 raise HungCallError(why) from exc
             if isinstance(exc, PlaywrightTimeout):
