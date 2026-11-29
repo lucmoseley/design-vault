@@ -93,7 +93,7 @@ test("a marketplace with no design-vault sha is reported, and the check still ex
   }
 });
 
-test("the pin read from gh is the design-vault entry's sha, and is the one counted past", () => {
+test("the pin read from gh is the design-vault entry's sha", () => {
   const marketplace = { plugins: [{ name: "other", source: { sha: shas[0] } }, { name: "design-vault", source: { sha: shas[1] } }] };
   const result = runWithMarketplace(marketplace);
   assert.equal(result.status, 0);
@@ -139,7 +139,7 @@ test("a failed fetch with a pin the checkout lacks names the failure, and exits 
   assert.match(result.stdout, /pin 0000000 is not in this checkout \(fetch failed: .+\)/);
 });
 
-test("a checkout with no origin/main is reported uncountable, not counted on its local main (#674)", () => {
+test("a checkout with no origin/main is reported uncountable (#674)", () => {
   const lone = path.join(scratch, "lone");
   fs.mkdirSync(lone);
   gitIn(lone, "init", "-q", "-b", "main");
