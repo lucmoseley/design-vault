@@ -26,10 +26,22 @@ import siblings  # noqa: E402
 
 if __name__ == "__main__":
     flow = siblings.load(SCRIPTS, "check-flow.py")
-    if flow.WATCH_JS.count(EDGE_READ) != 1:
+    if flow.CAROUSEL_WATCH_JS.count(EDGE_READ) != 1:
         sys.exit(
-            f"late-edge.py: check-flow's WATCH_JS no longer reads a frame edge as {EDGE_READ}"
+            f"late-edge.py: check-flow's CAROUSEL_WATCH_JS no longer reads a frame edge as {EDGE_READ}"
         )
-    flow.WATCH_JS = flow.WATCH_JS.replace(EDGE_READ, LATE_READ)
-    print(PLANTED, flush=True)
+    flow.CAROUSEL_WATCH_JS = flow.CAROUSEL_WATCH_JS.replace(
+        EDGE_READ, LATE_READ
+    )  # #697
+    watch = flow._watch
+
+    def watched(page, sel, ms):
+        changes = watch(page, sel, ms)
+        if page.evaluate("globalThis.__lateEdge === true") and not watched.told:
+            watched.told = True
+            print(PLANTED, flush=True)
+        return changes
+
+    watched.told = False
+    flow._watch = watched
     sys.exit(flow.main(sys.argv[1:]))

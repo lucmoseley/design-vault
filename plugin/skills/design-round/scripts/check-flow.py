@@ -903,6 +903,7 @@ CELL_PX = 4  # guess under WCAG's 0.1° fine-pattern limit, about 4 px at 60 cm,
 SETTLE_MS = 3000  # guess, #318
 CLOCK_STEP_MS = 100  # guess, #318
 STILL_MS = 300  # guess, #318
+SCROLL_QUIET_FRAMES = 10  # guess, #696
 SLOW_DRAGS = (-200, -80, 80, 200)  # guess, #318
 PROBE_DRAG = -80
 PATH_CAP_MS = 3000  # guess, #318
@@ -921,12 +922,13 @@ class Opener:
     def __call__(self, viewport, *, extra=None, init=(), clock=False):
         ctx = self.browser.new_context(viewport=viewport, **(extra or {}))
         self.contexts.append(ctx)
-        for js in init:
-            ctx.add_init_script(js)
         if clock:
             start = time.time()
             ctx.clock.install(time=start)
             ctx.clock.pause_at(start)
+            ctx.add_init_script(SCROLL_ASKED_INIT)
+        for js in init:
+            ctx.add_init_script(js)
         page = ctx.new_page()
         page.set_default_timeout(self.at.timeout)
         page.goto(self.at.url, wait_until="load", timeout=runner.LOAD_TIMEOUT_MS)
@@ -1045,22 +1047,61 @@ def time_ms():
 
 
 # #696
+SCROLL_ASKED_INIT = r"""
+(() => {
+  let asked = 0;
+  window.__scrollAsked = () => asked;
+  const count = (proto, name) => {
+    const d = Object.getOwnPropertyDescriptor(proto, name);
+    if (d.set) Object.defineProperty(proto, name, { ...d, set(v) { asked++; d.set.call(this, v); } });
+    else proto[name] = function (...a) { asked++; return d.value.apply(this, a); };
+  };
+  for (const name of ['scroll', 'scrollTo', 'scrollBy', 'scrollIntoView', 'scrollLeft', 'scrollTop']) count(Element.prototype, name);
+  for (const name of ['scroll', 'scrollTo', 'scrollBy']) count(window, name);
+})();
+"""
+
 CLOCK_JS = r"""
 const clock = globalThis.__pwClock && globalThis.__pwClock.controller;
 if (!clock || typeof clock.runFor !== 'function') {
   throw new Error("check-flow steps Playwright's in-page clock, globalThis.__pwClock.controller.runFor, which this Playwright lacks");
 }
+const real = globalThis.__pwClock.builtins;
 """
 
-WATCH_JS = (
-    "async ([sel, steps, step]) => {"
+# #696
+SCROLLED_JS = r"""
+const scrolled = async ([quiet, cap]) => {
+  let ended = false, still = 0;
+  const moved = () => { still = 0; };
+  const end = () => { ended = true; };
+  document.addEventListener('scroll', moved, true);
+  document.addEventListener('scrollend', end, true);
+  const stop = real.performance.now() + cap;
+  try {
+    while (!ended && still < quiet && real.performance.now() < stop) {
+      still++;
+      await new Promise((done) => real.requestAnimationFrame(done));
+    }
+  } finally {
+    document.removeEventListener('scroll', moved, true);
+    document.removeEventListener('scrollend', end, true);
+  }
+};
+"""
+
+CAROUSEL_WATCH_JS = (
+    "async ([sel, steps, step, still]) => {"
     + CLOCK_JS
+    + SCROLLED_JS
     + f"const frame = {records.FRAME_JS}; const finish = {records.FINISH_JS};"
     + r"""
   const changes = [];
   let last = frame(sel);
   for (let i = 0; i < steps; i++) {
+    const asked = window.__scrollAsked();
     await clock.runFor(step);
+    if (window.__scrollAsked() !== asked) await scrolled(still);
     finish();
     const now = frame(sel);
     if (now.at !== last.at) changes.push([performance.now(), now]);
@@ -1071,7 +1112,7 @@ WATCH_JS = (
 """
 )
 
-BUILT_JS = (
+CAROUSEL_BUILT_JS = (
     "async ([sel, steps, step]) => {"
     + CLOCK_JS
     + f"const frame = {records.FRAME_JS};"
@@ -1079,6 +1120,7 @@ BUILT_JS = (
   let got = frame(sel);
   for (let i = 0; i < steps && !(got && got.slides >= 2); i++) {
     await clock.runFor(step);
+    await new Promise((done) => real.setTimeout(done, step));
     got = frame(sel);
   }
   return got;
@@ -1087,14 +1129,18 @@ BUILT_JS = (
 )
 
 
+def _clock_steps(sel, ms):
+    return [sel, math.ceil(ms / CLOCK_STEP_MS), CLOCK_STEP_MS]
+
+
 def _watch(page, sel, ms):
-    return page.evaluate(WATCH_JS, [sel, math.ceil(ms / CLOCK_STEP_MS), CLOCK_STEP_MS])
+    return page.evaluate(
+        CAROUSEL_WATCH_JS, [*_clock_steps(sel, ms), [SCROLL_QUIET_FRAMES, SETTLE_MS]]
+    )
 
 
 def _built_frame(page, sel):
-    return page.evaluate(
-        BUILT_JS, [sel, math.ceil(SETTLE_MS / CLOCK_STEP_MS), CLOCK_STEP_MS]
-    )
+    return page.evaluate(CAROUSEL_BUILT_JS, _clock_steps(sel, SETTLE_MS))
 
 
 def carousel_check(open_page, at, values, phone):
