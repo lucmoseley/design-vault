@@ -10,8 +10,6 @@
 # suite starts where those seconds, laid longest first on the lanes open now, end past it. WFC_GATE_SEAT names
 # workflow-core's gate seat marker. VAULT_MEMINFO, VAULT_PS and VAULT_CGROUP stand in for /proc/meminfo, ps and the
 # run's cgroup directory.
-# Under the cgroup's limit and the seat's charge, each lane, the first included, is charged its suite's kept peak plus
-# a margin until its PSS outgrows that, and a second or third lane opens only where the charges fit.
 
 set -uo pipefail
 ceiling=3
