@@ -17,7 +17,7 @@ colour_space = siblings.load(
 
 NUMBER = r"(\d+(?:\.\d+)?)"
 Check = collections.namedtuple("Check", "pattern parse needs")
-Line = collections.namedtuple("Line", "id mode value")
+Line = collections.namedtuple("Line", "id mode value raw")
 Answer = collections.namedtuple("Answer", "faults seen unmet")
 
 
@@ -102,7 +102,7 @@ def parse_table(text):
                 f"line {n}: {fields[1]} is already given a different value on line {first_n}, "
                 "and a check runs once, at one value"
             )
-        lines.append(Line(fields[0], fields[1], value))
+        lines.append(Line(fields[0], fields[1], value, line))
     modes = {line.mode for line in lines}
     if "replay" in modes and "parallax" not in modes:
         raise TableError(

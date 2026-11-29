@@ -381,10 +381,10 @@ class Judgements(unittest.TestCase):
 
     def test_a_fault_outranks_not_judged_which_outranks_a_pass(self):
         lines = [
-            records.Line("r1", "frequent", None),
-            records.Line("r2", "carousel", None),
-            records.Line("r3", "flash", None),
-            records.Line("r4", "slow-update", None),
+            records.Line("r1", "frequent", None, "r1 | frequent"),
+            records.Line("r2", "carousel", None, "r2 | carousel"),
+            records.Line("r3", "flash", None, "r3 | flash"),
+            records.Line("r4", "slow-update", None, "r4 | slow-update"),
         ]
         answer = records.Answer
         got = records.answers(
@@ -400,8 +400,8 @@ class Judgements(unittest.TestCase):
             got, {"r1": "fail", "r2": "not judged", "r3": "pass", "r4": "no match"}
         )
         both = [
-            records.Line("r5", "parallax", None),
-            records.Line("r5", "replay", None),
+            records.Line("r5", "parallax", None, "r5 | parallax"),
+            records.Line("r5", "replay", None, "r5 | replay"),
         ]
         self.assertEqual(
             records.answers(
