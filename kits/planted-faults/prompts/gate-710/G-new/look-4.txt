@@ -10,7 +10,7 @@ Look questions, for the critics, pass 4 of 4, treatment and value, once the func
    Applies to: a full-bleed part or centred section among sections that share the page's alignment lines
 43. vault.optical-icon: Does each icon beside text look aligned with it, its drawn shape centred on the text's line and balanced in its box, the padding on a button's icon side trimmed, rather than aligned by its box alone?
    Applies to: an icon beside text: in a button, a link, a list item or a label
-47. vault.grid-ornament: Is a visible page frame, grid line or crosshair mark either one this candidate's direction card, the brief's ask of this candidate or the project's rules file asks for, or the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look, and in either case kept off working areas, save a ground asked for that lies beneath them?
+47. vault.grid-ornament: Is each visible page frame, grid line or crosshair mark either one this candidate's direction card, the brief's ask of this candidate or the project's rules file asks for, or else the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look; and is it kept off working areas, save a ground so asked for that lies beneath them?
    Applies to: every visible page frame, column rule, grid line or crosshair mark
 55. vault.inverse-surface-look: Is the action in each snackbar or toast set in the inverse primary, the theme's primary as it reads on the inverse surface?
    Applies to: every snackbar and toast that holds an action

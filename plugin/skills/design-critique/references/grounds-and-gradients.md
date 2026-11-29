@@ -111,4 +111,4 @@ Record: `vault.grid-ornament`.
 
 - **Why.** Vercel's frame earns its place: it is the brand's metaphor, "Having a consistent grid position across all pages" lets a visitor sees what changes, and its crosshairs mark chosen points. impeccable's calibration names "broadsheet-editorial hairlines" as a look generated interfaces cluster on, and its detector flags a grid-line background.
 - **Trade-off.** A frame held on every page constrains every layout to its columns.
-- **Clash.** Whether the frame is the site's one signature move is `vault.brand-layer`'s, and `vault.ai-look` holds the dated ban. A grid the project asks for, such as a blueprint-paper ground, wins on look at source precedence level 2 over both, since impeccable's ban is level 6.
+- **Clash.** Whether the frame is the site's one signature move is `vault.brand-layer`'s, and `vault.ai-look` holds the dated ban. A grid the candidate's own direction or the rules file asks for, such as a blueprint-paper ground, is the project's chosen look, which the house never overrules on look, and impeccable's ban sits lowest in the source precedence.

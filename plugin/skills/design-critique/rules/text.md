@@ -504,7 +504,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: role
-- target: Set one item apart from its equals by the step the direction card or rules file names, else by bold, its own fill, size or place; keep link and action hues and tags off it.
+- target: Set one item apart from its equals by the step the direction card, the brief or the rules file names, else by bold, its own fill, size or place; keep link and action hues and tags off it.
 - reasons: design-critique/references/text-presentation.md#one-among-equals
 - ledger: TXL-86
 - status: live
@@ -631,7 +631,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
-- target: Write headings, titles, buttons, links, tags, list items, menu items and tooltips in sentence case, capitalising only the first word, names and acronyms, and keep one case per kind of element across the site, unless the direction card or rules file names another case; quote the client's published titles as published.
+- target: Write headings, titles, buttons, links, tags, list items, menu items and tooltips in sentence case, capitalising only the first word, names and acronyms, and keep one case per kind of element across the site, unless the direction card, the brief or the rules file names another case; quote the client's published titles as published.
 - reasons: design-critique/references/text-presentation.md#sentence-case-by-element
 - ledger: TXL-95, TXL-96, TXL-97, BTN-51
 - status: live

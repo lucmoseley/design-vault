@@ -512,10 +512,10 @@ def gate_passes(load):
 
 
 def pass_plan(loads, spec):
-    plan = {load: gate_passes(load) for load in loads}
     for load in loads:
         if load not in GATE:
             raise ValueError(f"no gate load {load}: one of {', '.join(GATE)}")
+    plan = {load: gate_passes(load) for load in loads}
     named = {}
     for item in (spec or "").split(",") if spec else []:
         load, _, n = item.partition(":")

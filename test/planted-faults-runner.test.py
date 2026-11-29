@@ -54,6 +54,11 @@ class GateLists(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no frozen lists for G-new"):
             runner.pass_plan(["G-new"], None)
 
+    def test_a_load_the_kit_does_not_run_is_named_as_such(self):
+        runner = load_runner(self.work)
+        with self.assertRaisesRegex(ValueError, "no gate load G-typo"):
+            runner.pass_plan(["G-typo"], None)
+
 
 # #586
 class ChildTimeout(unittest.TestCase):
