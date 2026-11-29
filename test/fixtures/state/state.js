@@ -116,6 +116,16 @@
       const f = Math.max(0, Math.min(1, (x - r.left) / r.width));
       set(low + (rtl() ? 1 - f : f) * (high - low));
     };
+    if (faulty(t, "vault.slider-wheel")) {
+      t.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          set(+t.getAttribute("aria-valuenow") + Math.sign(e.deltaY));
+        },
+        { passive: false },
+      );
+    }
     const keys = !faulty(t, "vault.slider-keys");
     t.addEventListener("keydown", (e) => {
       const v = +t.getAttribute("aria-valuenow");
@@ -236,6 +246,21 @@
         boxes.forEach((x, i) => (x.value = text[i] || ""));
       }),
     );
+  });
+
+  $$("form").forEach((form, i) => {
+    const plant = faulty(form, "vault.answers-reload") ? form.dataset.keep : "";
+    if (plant === "none") return;
+    const store = `answers-${i}`;
+    const secret = (f) => plant !== "all" && (f.type === "password" || /\bcc-(number|csc)\b/.test(f.autocomplete));
+    const kept = [...form.elements].filter((f) => f.matches("input, select, textarea") && f.type !== "hidden" && !secret(f));
+    const ticked = (f) => f.type === "checkbox" || f.type === "radio";
+    const saved = JSON.parse(sessionStorage.getItem(store) || "null");
+    if (saved) kept.forEach((f, n) => (ticked(f) ? (f.checked = saved[n]) : (f.value = saved[n])));
+    const save = () => sessionStorage.setItem(store, JSON.stringify(kept.map((f) => (ticked(f) ? f.checked : f.value))));
+    form.addEventListener("input", save);
+    form.addEventListener("change", save);
+    if (plant !== "all") form.addEventListener("submit", (e) => e.defaultPrevented || sessionStorage.removeItem(store));
   });
 
   $$("[data-suggest]").forEach((input) => {
