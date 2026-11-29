@@ -611,7 +611,7 @@ class Read:
             list(carousels),
             motion,
         )
-        self.future = None
+        self.future, self.notes = None, []
 
     def answer(self):
         return self.future.result()
@@ -629,6 +629,9 @@ class Read:
             try:
                 context = browser.new_context()
                 if self.init:
+                    context.expose_function(
+                        "__note", lambda note: self.notes.append(note)
+                    )
                     context.add_init_script(self.init)
                 if self.motion:
                     return access.motion_answers(
@@ -912,14 +915,23 @@ class PauseClick(Browsed):
             context.close()
             ElementHandle.click = click
 
-    LATE_FRAMES = """
+    LATE_MS = 300
+    LATE_FRAMES = f"""
     const frame = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (step) => frame(() => setTimeout(() => frame(step), 300));
+    window.requestAnimationFrame = (step) => {{
+      const asked = performance.now();
+      return frame(() => setTimeout(() => frame((t) => {{
+        window.__note(performance.now() - asked);
+        step(t);
+      }}), {LATE_MS}));
+    }};
     """
 
     @reading(Read("clean.html", init=LATE_FRAMES))
     def test_a_clean_page_passes_when_each_frame_comes_late(self, read):
         self.assertEqual(read.answer(), ([], []))
+        self.assertTrue(read.notes, "no frame came late")
+        self.assertGreaterEqual(min(read.notes), self.LATE_MS)
 
     @reading(Read("settling.html"))
     def test_a_control_that_shifts_once_as_it_is_scrolled_to_is_clicked(self, read):
