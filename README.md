@@ -185,7 +185,7 @@ Before step 2, a change to a skill under `plugin/skills/` is pressure-tested wit
 2. In `lucmoseley/claude-plugins`, bump the `sha` in `.claude-plugin/marketplace.json`'s `design-vault` entry to the `origin/main` commit that carries the change, and push.
 3. Run `claude plugin marketplace update lucmoseley` then `claude plugin update design-vault@lucmoseley`. The plugin installs at user scope, so this updates every project on the machine, and each session started afterwards loads the new build. On this machine `~/.claude2/plugins` and `~/.claude3/plugins` are symlinks to `~/.claude/plugins`, so one run covers all three config dirs.
 
-A vault commit reaches no consumer until step 2. `node release-check.js` counts the `plugin/` commits on `main` past the pin, and runs at every session start in this repo (`.claude/settings.json`). The `lucmoseley` marketplace does not auto-update unless switched on under `/plugin` → Marketplaces, so the session that releases runs step 3 itself.
+A vault commit reaches no consumer until step 2. `node release-check.js` fetches `origin main` and counts the `plugin/` commits on `origin/main` past the pin, and runs at every session start in this repo (`.claude/settings.json`). The `lucmoseley` marketplace does not auto-update unless switched on under `/plugin` → Marketplaces, so the session that releases runs step 3 itself.
 
 Neither `plugin/.claude-plugin/plugin.json` nor the marketplace entry carries a `version`, and neither may: while one is set, a release that leaves it unchanged gets "already at the latest version" from step 3, whatever the sha, and no consumer moves. `claude plugin validate`'s missing-version warning is expected.
 
