@@ -224,7 +224,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 
 ### vault.local-nav-place
 - applies-when: web-surface; the secondary (local) navigation among one section's pages, on a site or product with five pages or more, at desktop width (1024 px and over) and below it
-- question: At 1024 px and over, does a section's secondary navigation sit below the main navigation, either as one horizontal row right under it where it has two or three tiers at most, or as a vertical column on the left beside the content where it has more than five links or deeper tiers; and under 1024 px, does it move below the main content or behind a labelled menu button rather than stay squeezed beside the content?
+- question: At 1024 px and over, does a section's secondary navigation sit below the main navigation, either as one horizontal row right under it where it has two or three tiers at most, or as a vertical column on the left beside the content where it has more than five links or deeper tiers; and under 1024 px, does it drop under the main content or behind a labelled menu button rather than stay squeezed beside the content?
 - answered-by: look
 - writes: secondary navigation placement
 - yields-to: vault.nav-by-width, vault.reflow, level 2
