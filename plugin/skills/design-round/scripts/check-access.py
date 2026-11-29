@@ -1183,10 +1183,18 @@ def loaded_page(context, url, *scripts):
     return page
 
 
-def drawn_unmeasured(context, url):
+def page_now(page):
+    return page.evaluate("() => performance.now()")
+
+
+def drawing(context, url):
     page = loaded_page(context, url)
     before = page.screenshot(full_page=True)
-    page.wait_for_timeout(WATCH_MS)
+    return page, before, page_now(page)
+
+
+def drawn_unmeasured(page, before, shot_at):
+    page.wait_for_timeout(max(0, shot_at + WATCH_MS - page_now(page)))
     after = page.screenshot(full_page=True)
     painted = page.evaluate(prelude.page_js(PAINTED_JS))
     page.close()
@@ -1205,7 +1213,7 @@ def pause_answer(context, url, carousels, spans):
     from playwright.sync_api import Error as PlaywrightError
 
     since, until = PAUSE_WINDOW
-    unmeasured = drawn_unmeasured(context, url)  # #646
+    drawn = drawing(context, url)  # #646, #694
     page = loaded_page(
         context,
         url,
@@ -1213,7 +1221,9 @@ def pause_answer(context, url, carousels, spans):
         flow.COLLECTOR_JS,
         TIMERS_JS,
     )
-    page.wait_for_timeout(WATCH_MS)
+    loaded_at = page_now(page)
+    unmeasured = drawn_unmeasured(*drawn)
+    page.wait_for_timeout(max(0, loaded_at + WATCH_MS - page_now(page)))
     got = page.evaluate(prelude.page_js(MOTION_JS))
     unmeasured += [
         f"{m['subject']} {m['what']} from the page's load and ended before a control could be tried on it"
@@ -1231,14 +1241,14 @@ def pause_answer(context, url, carousels, spans):
             declared.append(Carousel(c["subject"], el, span_of(spans, n, c["subject"])))
     turning, stilled, others, unseen, read = [], [], [], None, since
     if page.evaluate(prelude.page_js(TIMED_JS), len(carousels)):
-        page.wait_for_timeout(max(0, since - page.evaluate("() => performance.now()")))
+        page.wait_for_timeout(max(0, since - page_now(page)))
         turns, read = keys.turned(page, [c.el for c in declared], until)  # #642
         for c, m in zip(declared, turns, strict=True):
             if m:
                 turning.append(c)
             else:
                 stilled.append((c.subject, m is False))
-        page.wait_for_timeout(max(0, until - page.evaluate("() => performance.now()")))
+        page.wait_for_timeout(max(0, until - page_now(page)))
         others = page.evaluate(
             prelude.page_js(ROTATION_JS),
             [list(carousels), since, until],  # #628
@@ -1281,7 +1291,7 @@ def pause_answer(context, url, carousels, spans):
             ):
                 held.add(k)
         if len(held_others) < len(others):
-            clicked = page.evaluate("() => performance.now()")
+            clicked = page_now(page)
             page.wait_for_timeout(hold_ms(None))
             moved = page.evaluate(prelude.page_js(ROTATED_JS), clicked)
             held_others.update(set(range(len(others))) - set(moved))
