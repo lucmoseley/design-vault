@@ -200,8 +200,10 @@ class CallWatch:
         self._thread.start()
 
     def _rendering(self):
+        # #727
         return any(
-            "--type=renderer" in process_args(p) for p in descendants(self.browser)
+            "--type=renderer" in process_args(p)
+            for p in descendants(self.driver or self.browser)
         )
 
     def _hung(self, call, since, began, now):
