@@ -308,12 +308,15 @@ class Scripts(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.work)
         self.runner = load_runner(self.work)
 
-    def test_the_table_holds_only_the_script_plants_records(self):
-        lines = self.runner.script_table().read_text().splitlines()
-        self.assertEqual(
-            [line.split("|")[0].strip() for line in lines],
-            sorted({k["record"] for k in self.runner.script_plants()}),
-        )
+    def test_the_table_holds_only_the_script_plants_records_rows(self):
+        wanted = {k["record"] for k in self.runner.script_plants()}
+        source = [
+            line
+            for line in self.runner.FLOW_TABLE.read_text().splitlines()
+            if line.split("|")[0].strip() in wanted
+        ]
+        self.assertTrue(source)
+        self.assertEqual(self.runner.script_table().read_text().splitlines(), source)
 
     def seed(self, run, name, subjects):
         out = self.runner.script_folder(run, name)

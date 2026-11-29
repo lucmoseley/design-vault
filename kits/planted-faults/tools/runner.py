@@ -747,15 +747,7 @@ def script_plants():
 def script_table():
     wanted = {k["record"] for k in script_plants()}
     text = FLOW_TABLE.read_text()
-    kept = [
-        raw
-        for (_, raw), line in zip(
-            MOTION_RECORDS.rule_table.lines(text),
-            MOTION_RECORDS.parse_table(text),
-            strict=True,
-        )
-        if line.id in wanted
-    ]
+    kept = [line.raw for line in MOTION_RECORDS.parse_table(text) if line.id in wanted]
     table = WORK / "script.table"
     table.parent.mkdir(parents=True, exist_ok=True)
     table.write_text("\n".join(kept) + "\n")
