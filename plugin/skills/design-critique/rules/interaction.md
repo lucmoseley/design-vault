@@ -321,7 +321,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - answered-by: script
 - writes: slider wheel input
 - yields-to: vault.slider-keys, level 2
-- source: Mozilla Bug 1741469, "Consider disabling mousewheel-triggered value changes for <input type="number"> (and "range")" (fixed in Firefox 130, 2024, as read Nov 2026): "user-entered data is accidentally modified by the inadvertent scroll operation", off by default as "no other browser seems to modify these fields through mousewheel scrolling"; WAI-ARIA APG, Slider pattern (as read Nov 2026): keyboard and pointer input only, no wheel; NN/g, "Scrolljacking 101" (6 Aug 2023): "Users expect a consistent scroll rate"; strength: platform behaviour over W3C authoring practice
+- source: Mozilla Bug 1741469, "Consider disabling mousewheel-triggered value changes for <input type="number"> (and "range")" (fixed in Firefox 130, 2024, as read Nov 2026): "user-entered data is accidentally modified by the inadvertent scroll operation", off by default as "no other browser seems to modify these fields through mousewheel scrolling"; WAI-ARIA APG, Slider pattern (as read Nov 2026): keyboard keys only, naming no wheel; NN/g, "Scrolljacking 101" (6 Aug 2023): "Users expect a consistent scroll rate"; strength: platform behaviour over W3C authoring practice
 - era: timeless
 - owner: vault
 - stage: function

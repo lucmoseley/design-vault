@@ -368,8 +368,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - question: Does a plain text tooltip, like a text badge or status label, take the radius scale's low step with tags, below the controls, and a tooltip with a title, an image or actions the card step?
 - answered-by: look
 - writes: tooltip and badge radius
-- yields-to: vault.radius-scale, vault.tag-shape, level 2
-- source: Atlassian Design System, Foundations, Radius (as read Nov 2026): "Use the radius.small token for small elements like labels, lozenges, timestamps, tags, dates, tooltip containers", radius.medium for "buttons, inputs"; Atlassian Radius: radius.small 4px for "labels, lozenges, timestamps, tags, dates, tooltip containers"; material-web tokens 34.0.21 (as read Nov 2026): `md.comp.plain-tooltip.container.shape` `corner-extra-small` (4px), `md.comp.rich-tooltip.container.shape` `corner-medium` (12px), `md.comp.badge.shape` `corner-full`; Carbon `_tooltip.scss`, `popover-border-radius` 2px (v11), `$border-radius-04` (v12); strength: design-system guidance
+- yields-to: vault.tag-shape, level 2
+- source: Atlassian Design System, Foundations, Radius (as read Nov 2026): "Use the radius.small token for small elements like labels, lozenges, timestamps, tags, dates, tooltip containers", radius.medium for "buttons, inputs", the text badge's step resting on Atlassian alone; material-web tokens 34.0.21 (as read Nov 2026): `md.comp.plain-tooltip.container.shape` `corner-extra-small` (4px), `md.comp.rich-tooltip.container.shape` `corner-medium` (12px); Carbon `_tooltip.scss`, `popover-border-radius` 2px (v11), `$border-radius-04` (v12); strength: design-system guidance
 - era: dated 2027-11-30
 - owner: vault
 - stage: treatment
