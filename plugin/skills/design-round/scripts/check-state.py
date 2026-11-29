@@ -1845,6 +1845,7 @@ def check_visited(run, line, ans):
             context.add_init_script(TAP_JS)
             page = context.new_page()
             page.set_default_timeout(overlay.ACTION_TIMEOUT_MS)
+            page.set_default_navigation_timeout(run.timeout)
             page.goto(run.url)
             pointer.settle(page)
             links, seen = [], set()
@@ -1855,8 +1856,8 @@ def check_visited(run, line, ans):
             rest(page)
             before = {path: page.query_selector(path).screenshot() for _, path in links}
             for _, path in links:
-                page.query_selector(path).click()
-                page.wait_for_load_state()
+                with page.expect_navigation():
+                    page.query_selector(path).click(no_wait_after=True)
                 page.go_back()
                 pointer.settle(page)
             rest(page)

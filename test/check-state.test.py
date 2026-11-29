@@ -1,5 +1,7 @@
 import concurrent.futures
 import contextlib
+import functools
+import http.server
 import io
 import json
 import os
@@ -7,6 +9,8 @@ import pathlib
 import re
 import sys
 import tempfile
+import threading
+import time
 import types
 import unittest
 from unittest import mock
@@ -371,6 +375,45 @@ class OneCheckStopping(unittest.TestCase):
         self.assertEqual(
             err.getvalue(),
             "fail-open: reveal is said as not judged: Error: Target closed\n",
+        )
+
+
+@contextlib.contextmanager
+def served_late(late_s):
+    class Late(http.server.SimpleHTTPRequestHandler):
+        def do_GET(self):
+            if self.path.endswith(".html"):
+                time.sleep(late_s)
+            super().do_GET()
+
+        def log_message(self, *_):
+            pass
+
+    server = http.server.ThreadingHTTPServer(
+        ("127.0.0.1", 0), functools.partial(Late, directory=FIXTURES)
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        yield f"http://127.0.0.1:{server.server_port}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+class ASlowLoad(unittest.TestCase):
+    def test_visited_links_waits_out_a_load_past_the_action_timeout_727(self):
+        late_s = state.overlay.ACTION_TIMEOUT_MS / 1000 + 0.5
+        with served_late(late_s) as site, tempfile.TemporaryDirectory() as out:
+            table = pathlib.Path(out, "one.table")
+            table.write_text("vault.visited-links | visited | contrast >= 4.5\n")
+            done = child.run(
+                command(f"{site}/{FAULT.name}", out, "--table", table),
+                timeout=CLI_TIMEOUT_S,
+            )
+        self.assertIn(
+            'vault.visited-links: fail\n  - [visited] a "Porto in a weekend": once visited it looks as it did\n',
+            done.stdout,
+            done.stdout + done.stderr,
         )
 
 

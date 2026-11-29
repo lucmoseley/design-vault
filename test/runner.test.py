@@ -343,6 +343,22 @@ class HungCalls(unittest.TestCase):
 
         self.assertEqual(self.exits(work), ((2, None), ""))
 
+    def test_a_call_rendering_in_a_second_browser_is_left_to_finish_727(self):
+        def work():
+            with runner.chromium() as browser:
+                folder = tempfile.mkdtemp()
+                try:
+                    other = browser.browser_type.launch_persistent_context(folder)
+                    page = other.new_page()
+                    page.wait_for_timeout(PAST_WINDOW_S * 1000)
+                    got = page.evaluate("1 + 1")
+                    other.close()
+                    return got
+                finally:
+                    shutil.rmtree(folder, ignore_errors=True)
+
+        self.assertEqual(self.exits(work), ((2, None), ""))
+
     def test_with_no_browser_found_in_proc_it_says_no_watch_runs(self):
         def work():
             with mock.patch.object(runner, "browser_pids", return_value=[]):
