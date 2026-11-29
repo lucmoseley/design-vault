@@ -496,7 +496,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.sibling-emphasis
 - applies-when: web-surface; one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
-- question: Does an item set apart from its equal siblings differ by the step this candidate's direction card, the brief's ask of this candidate or the project's rules file names for it or, where none names one, by a step a glance catches (bold or heavier against regular, never semibold against regular; a fill on the item itself; its size or its position), and in either case not by a hue that marks links or actions, nor by a tag where buttons sit?
+- question: Does an item set apart from its equal siblings differ by the step named for it by its direction card, by what the brief asks of this candidate or by the project's rules file or, where none names one, by a step a glance catches (bold or heavier against regular, never semibold against regular; a fill on the item itself; its size or its position), and in either case not by a hue that marks links or actions, nor by a tag where buttons sit?
 - answered-by: look
 - writes: sibling emphasis
 - yields-to: vault.primary-action, level 2
@@ -623,7 +623,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.text-case
 - applies-when: web-surface; every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
-- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case this candidate's direction card, the brief's ask of this candidate or the project's rules file asks for, and the title of the client's own published article or work, quoted as published?
+- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case that the rules file, this candidate's own card or the brief's ask of it sets, and the title of the client's own published article or work, quoted as published?
 - answered-by: look
 - writes: letter case by element
 - yields-to: vault.label-case, vault.badge-case, vault.caps-extent, level 2

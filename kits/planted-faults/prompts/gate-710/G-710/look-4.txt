@@ -10,7 +10,7 @@ Look questions, for the critics, pass 4 of 4, treatment and value, once the func
    Applies to: a full-bleed part or centred section among sections that share the page's alignment lines
 43. vault.optical-icon: Does each icon beside text look aligned with it, its drawn shape centred on the text's line and balanced in its box, the padding on a button's icon side trimmed, rather than aligned by its box alone?
    Applies to: an icon beside text: in a button, a link, a list item or a label
-47. vault.grid-ornament: Is each visible page frame, grid line or crosshair mark either one this candidate's direction card, the brief's ask of this candidate or the project's rules file asks for, or else the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look; and is it kept off working areas, save a ground so asked for that lies beneath them?
+47. vault.grid-ornament: Is each visible page frame, grid line or crosshair mark either one called for by this candidate's direction card, the brief's request for this candidate or the project's rules file, or else the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look; and is it kept off working areas, save a ground so asked for that lies beneath them?
    Applies to: every visible page frame, column rule, grid line or crosshair mark
 55. vault.inverse-surface-look: Is the action in each snackbar or toast set in the inverse primary, the theme's primary as it reads on the inverse surface?
    Applies to: every snackbar and toast that holds an action
@@ -30,7 +30,7 @@ Look questions, for the critics, pass 4 of 4, treatment and value, once the func
    Applies to: every passage or phrase in a language other than the page's, save proper names, technical terms and words the surrounding language has taken in
 65. vault.kept-breaks: Does text whose line breaks carry meaning, and only that text, keep its typed breaks and repeated spaces, by `pre`, `white-space-collapse: preserve` or `preserve-breaks`?
    Applies to: code, poetry, addresses and other text whose line breaks carry meaning
-67. vault.text-case: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case this candidate's direction card, the brief's ask of this candidate or the project's rules file asks for, and the title of the client's own published article or work, quoted as published?
+67. vault.text-case: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case that the rules file, this candidate's own card or the brief's ask of it sets, and the title of the client's own published article or work, quoted as published?
    Applies to: every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
 68. vault.type-width: Is a narrow width kept to labels and dense cells, no condensed width in text read at a glance, and a wide width only in short headings and pull quotes with room for it?
    Applies to: every face with a width axis or width cuts
