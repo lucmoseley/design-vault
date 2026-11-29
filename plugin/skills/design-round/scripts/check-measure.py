@@ -16,8 +16,8 @@ rendered.
 A paragraph's last line, a line a <br> ends and a block of one line are not
 full, so only --max binds them. Headings, navigation, buttons, forms, tables,
 preformatted text and hidden text, a screen reader's clipped text included, are
-not running text. A line outside the range, 50–75 as the record vault.measure
-sets, is printed with its block and its first words.
+not running text. A line outside the range, 50–75 as the record vault.line-length
+sets for one column of body text, is printed with its block and its first words.
 
 A stylesheet the browser will not let a page script read, from another origin,
 is fetched from its address and its @media rules read; one that cannot be
@@ -282,14 +282,14 @@ def parse(argv):
         type=int,
         default=50,
         metavar="N",
-        help="the fewest characters a full line may hold; 50, as vault.measure sets (#270)",
+        help="the fewest characters a full line may hold; 50, as vault.line-length sets for one column of body text",
     )
     p.add_argument(
         "--max",
         type=int,
         default=75,
         metavar="N",
-        help="the most characters a line may hold; 75, as vault.measure sets (#270)",
+        help="the most characters a line may hold; 75, as vault.line-length sets for one column of body text",
     )
     p.add_argument(
         "--widths",

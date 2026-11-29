@@ -241,7 +241,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - parts: logo
 - reasons: design-critique/references/brand-palette.md#a-logos-version-follows-its-width
 - ledger: IMG-161
-- status: staged
+- status: live
 
 ### vault.logo-link-name
 - applies-when: web-surface; a logo that links to the home page
@@ -258,7 +258,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - parts: logo
 - reasons: design-critique/references/markup-and-navigation.md#names-match-what-is-shown
 - ledger: IMG-170
-- status: staged
+- status: live
 
 ### vault.logo-link-words
 - applies-when: web-surface; a logo that links to the home page
@@ -275,7 +275,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - parts: logo
 - reasons: design-critique/references/markup-and-navigation.md#names-match-what-is-shown
 - ledger: IMG-170
-- status: staged
+- status: live
 
 ### vault.native-html
 - applies-when: web-surface; every control: buttons, links, form fields, menus, tabs
@@ -291,7 +291,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/markup-and-navigation.md#native-elements-carry-their-role
 - ledger: OTH-19
-- status: staged
+- status: live
 
 ### vault.generated-content
 - applies-when: web-surface; the line numbers of every code block
@@ -307,7 +307,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/markup-and-navigation.md#decorative-generated-content
 - ledger: NEW2-35
-- status: staged
+- status: live
 
 ### vault.generated-content-look
 - applies-when: web-surface; every `::before` and `::after` whose `content` holds text or a symbol
@@ -322,7 +322,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - target: Give decorative generated content an empty alternative (`content: "→" / ""`) or put it on an `aria-hidden` element.
 - reasons: design-critique/references/markup-and-navigation.md#decorative-generated-content
 - ledger: NEW2-35
-- status: staged
+- status: live
 
 ### vault.delight-frequency
 - applies-when: any; the whole asset, its parts ranked by how often a visitor uses them

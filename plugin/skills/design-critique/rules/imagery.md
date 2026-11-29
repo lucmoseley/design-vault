@@ -226,7 +226,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Use an icon only for an action or a fact visitors look for, draw it with the conventional symbol and use that symbol for nothing else, and label it in text unless it is home, print or search.
 - reasons: design-critique/references/house-principles.md#icons-earn-their-place
 - ledger: IMG-18, IMG-22
-- status: staged
+- status: live
 
 ### vault.current-icon
 - applies-when: web-surface; every nav or tab set whose items carry icons and mark the current or selected one
@@ -243,7 +243,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/surface-styling.md#outline-and-filled-icons
 - ledger: IMG-29
-- status: staged
+- status: live
 
 ### vault.icon-fill
 - applies-when: web-surface; every interface icon with an outline and a filled form
@@ -259,7 +259,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/surface-styling.md#outline-and-filled-icons
 - ledger: IMG-29, NEW2-67
-- status: staged
+- status: live
 
 ### vault.icon-optical-size
 - applies-when: web-surface; every interface icon drawn at more than one size, or at a size other than its design size
@@ -291,7 +291,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Use an image only where it shows what the visitor came to judge or a feeling the brief names; prefer a real photo of the person, place or product to generic stock or AI art; leave the slot empty rather than fill it.
 - reasons: design-critique/references/house-principles.md#images-earn-their-place
 - ledger: IMG-74
-- status: staged
+- status: live
 
 ### vault.map-list
 - applies-when: web-surface; a results page for things a visitor compares by place (stays, venues, shops), at widths with room for two columns
@@ -306,7 +306,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: On a wide results page for things chosen by place, put the list and an interactive map side by side on the page; never put the map behind a tab or in an overlay at those widths.
 - reasons: design-critique/references/layout-and-data.md#list-beside-map
 - ledger: IMG-111
-- status: staged
+- status: live
 
 ### vault.icon-vector
 - applies-when: web-surface; every interface icon: icons in buttons, links, navigation and lists
@@ -323,7 +323,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/platform-defaults.md#icons-are-vector
 - ledger: IMG-16
-- status: staged
+- status: live
 
 ### vault.flat-art-vector
 - applies-when: web-surface; every simple flat illustration: spot art of a few flat shapes
@@ -339,7 +339,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: image
 - reasons: design-critique/references/platform-defaults.md#icons-are-vector
 - ledger: IMG-16
-- status: staged
+- status: live
 
 ### vault.favicon
 - applies-when: web-surface; the document head of every page
@@ -354,7 +354,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#favicon-and-touch-icon
 - ledger: IMG-37
-- status: staged
+- status: live
 
 ### vault.pinch-anchor
 - applies-when: web-surface; every image or surface with its own pinch zoom: a product gallery's zoom, a lightbox, a map or plan
@@ -420,7 +420,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/platform-defaults.md#right-to-left-icons
 - ledger: IMG-28
-- status: staged
+- status: live
 
 ### vault.rtl-icons
 - applies-when: web-surface; every icon on a page in a right-to-left language, rendered with `dir="rtl"`
@@ -436,7 +436,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/platform-defaults.md#right-to-left-icons
 - ledger: IMG-28
-- status: staged
+- status: live
 
 ### vault.rtl-images
 - applies-when: web-surface; every photograph, illustration and piece of art on a page in a right-to-left language
@@ -453,7 +453,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: image
 - reasons: design-critique/references/platform-defaults.md#right-to-left-images
 - ledger: IMG-146
-- status: staged
+- status: live
 
 ### vault.rtl-image-order
 - applies-when: web-surface; every set of images in a meaningful order (chronological, ranked, numbered steps, a gallery's sequence) on a page in a right-to-left language
@@ -470,7 +470,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: image
 - reasons: design-critique/references/platform-defaults.md#right-to-left-image-order
 - ledger: IMG-147
-- status: staged
+- status: live
 
 ### vault.video-captions
 - applies-when: web-surface; every `video` element not marked `muted`
@@ -486,7 +486,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#captions-transcripts-and-audio-description
 - ledger: IMG-154
-- status: staged
+- status: live
 
 ### vault.media-alternatives
 - applies-when: web-surface; every video, audio clip and podcast the page plays, save one that is itself an alternative to text on the page and is labelled so
@@ -517,7 +517,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#flashing-stays-below-three-a-second
 - ledger: IMG-157
-- status: staged
+- status: live
 
 ### vault.space-plays
 - applies-when: web-surface; every video and audio player
@@ -550,7 +550,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#content-images-are-elements
 - ledger: NEW2-70
-- status: staged
+- status: live
 
 ### vault.content-image
 - applies-when: web-surface; every image a visitor needs to understand the page: a product, a person, a place, a chart, a picture of text
@@ -580,7 +580,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Draw illustrations with the fewest elements that carry the message, flat palette fills, no decorative shadow or gradient, and one set of line widths and radii.
 - reasons: design-critique/references/interaction-and-forms.md#illustrations-stay-simple
 - ledger: IMG-80
-- status: staged
+- status: live
 
 ### vault.photo-text-fix
 - applies-when: web-surface; every piece of text set over a photograph, gradient or other varied image
@@ -613,7 +613,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#edges-and-text-over-images
 - ledger: SUR-43
-- status: staged
+- status: live
 
 ### vault.image-edge
 - applies-when: web-surface; every photo, avatar and thumbnail whose own edge can match the ground it sits on

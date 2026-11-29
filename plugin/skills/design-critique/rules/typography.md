@@ -2,34 +2,6 @@
 
 Typefaces and type settings: sizes, weights, line height, line length and font loading. The form is [rules.md](../rules.md)'s.
 
-### vault.measure
-- applies-when: web-surface; every full line of running text, at every width the page's breakpoints make
-- question: Does every full line of running text hold 50–75 characters, spaces included, counted as the page sets them rather than worked out from a CSS width?
-- answered-by: type
-- writes: measure
-- yields-to: level 2
-- source: Baymard Institute, "Readability: The Optimal Line Length" (2022), 50–75 for body text; WCAG 2.2 SC 1.4.8 Visual Presentation (AAA), 80 at most; strength: expert guidance under a WCAG 2.2 AAA ceiling
-- era: timeless
-- owner: vault
-- stage: value
-- reasons: design-round/references/impeccable.md#conditions-added
-- ledger: LAY-46, LAY-50, TYS-41
-- status: live
-
-### vault.body-size
-- applies-when: web-surface; body text, and all text at phone widths
-- question: Is body text 16 px or larger, smaller only in a dense role that justifies it, and is text at phone widths 16 px or larger?
-- answered-by: type
-- writes: body size
-- yields-to: level 2
-- source: Butterick, Practical Typography, 15–25 px; IBM Carbon's productive and expressive type sets; strength: expert craft range
-- era: timeless
-- owner: vault
-- stage: value
-- reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
-- ledger: FRM-77, TYS-7, TYS-8, TYS-9, TYS-41
-- status: live
-
 ### vault.dna-caps-label
 - applies-when: web-surface; every label of under one line set in capitals, on a project that takes the House DNA
 - question: Was each label the candidate sets in capitals asked for by the brief or the rules file?
@@ -45,22 +17,6 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - ledger: none
 - status: live
 
-### vault.leading
-- applies-when: web-surface; body text
-- question: Does body text take a line height of 1.3 or more that opens up as its line lengthens, with only headings and display type set tighter?
-- answered-by: type
-- writes: line height
-- yields-to: vault.dark-text-weight, level 2
-- source: Butterick, Practical Typography, 120–145% for most text and leading set by line length; strength: expert craft range
-- era: timeless
-- owner: vault
-- stage: value
-- inputs: the text's role (body, heading, display), its measure in characters
-- output: body 1.3 or more, higher as the measure lengthens toward 75; headings and display may run under 1.3
-- reasons: design-round/references/impeccable.md#conditions-added
-- ledger: TYS-39, TYS-40, TYS-41, TYS-42
-- status: live
-
 ### vault.heading-step
 - applies-when: web-surface; every heading against the body text below it
 - question: Does each heading stand apart from its body text by a step in size, weight, space or tone, any one of them carrying the step on its own?
@@ -74,21 +30,6 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Set each heading apart from its body by size, weight, space or tone; a size step under 1.25× is fine where another of these carries it.
 - reasons: design-round/references/impeccable.md#conditions-added
 - ledger: TYF-68, TYS-19
-- status: live
-
-### vault.dark-text-weight
-- applies-when: web-surface; light text on a dark ground
-- question: Does light text on a dark ground keep its weight at small sizes, large text being free to go one step lighter, while taking the extra line height and tracking impeccable `typeset` gives it?
-- answered-by: type
-- writes: weight on dark
-- yields-to: level 2
-- source: Material Design, "Adjusting Grade for Mode" (2022, 184 people; docs/research/house-audit-method.md, override 5); strength: design-system research
-- era: timeless
-- owner: vault
-- stage: treatment
-- target: On a dark ground keep small text's weight and add a little line height and tracking; large text may go one weight lighter.
-- reasons: design-round/references/impeccable.md#struck-or-corrected
-- ledger: TYF-54, TYS-46
 - status: live
 
 ### vault.font-display
@@ -119,7 +60,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#space-above-a-heading
 - ledger: LAY-15
-- status: staged
+- status: live
 
 ### vault.type-size
 - applies-when: web-surface; running body text, and text in a dense working role (tables, tool panels)
@@ -136,7 +77,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#size-from-x-height
 - ledger: TYS-7, TYS-10, TYF-19
-- status: staged
+- status: live
 
 ### vault.type-floor
 - applies-when: web-surface; fine print, captions, helper text and short labels of one to three words
@@ -152,8 +93,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - output: fine print, captions, helper text max(12, 12 × 0.52 ÷ xheight) px rounded up; short labels max(11, 11 × 0.52 ÷ xheight) px with the positive tracking `vault.type-tracking` gives; a face whose stem is under 0.06 em, thinner than a regular text weight draws, 1 px larger (the house's reading of Apple's "larger than the recommended sizes", a first guess, not measured); a public-service surface 16 px
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#size-from-x-height
-- ledger: TYS-8
-- status: staged
+- ledger: TYS-8, TYS-9
+- status: live
 
 ### vault.type-weight
 - applies-when: web-surface; all text, and light text on a dark ground
@@ -170,7 +111,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#weight-by-size-and-ground
 - ledger: TYF-13, TYF-54, TYF-55
-- status: staged
+- status: live
 
 ### vault.type-leading
 - applies-when: web-surface; running text, short UI copy, headings and display text, on light and dark grounds
@@ -187,7 +128,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#line-height-by-role-face-and-measure
 - ledger: TYS-11, TYS-39, TYS-40, TYS-41, TYS-42, TYS-45, TYS-48, TYS-50
-- status: staged
+- status: live
 
 ### vault.type-tracking
 - applies-when: web-surface; all text, headings and capitals included
@@ -204,7 +145,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#tracking-by-size-and-face
 - ledger: TYS-61, TYS-62, TYS-63, TYS-64, TYS-65, TYS-66, TYS-67
-- status: staged
+- status: live
 
 ### vault.type-axes
 - applies-when: web-surface; every web font the page loads
@@ -251,7 +192,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Set body text at normal width; use a narrow width for labels and dense cells, a wide one for a short heading with room; keep text read at a glance out of condensed widths.
 - reasons: design-critique/references/typeface-traits.md#width-by-role
 - ledger: NEW2-15
-- status: staged
+- status: live
 
 ### vault.prose-width
 - applies-when: web-surface; running text
@@ -267,7 +208,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#width-by-role
 - ledger: NEW2-15
-- status: staged
+- status: live
 
 ### vault.code-size
 - applies-when: web-surface; inline code, keyboard and sample text inside running text
@@ -284,7 +225,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#inline-code-beside-body-text
 - ledger: TYS-13
-- status: staged
+- status: live
 
 ### vault.emphasis-cues
 - applies-when: web-surface; any text ranked above or below the text around it: a key figure, an emphasised phrase, metadata, secondary lines, and the text styles of each view
@@ -330,7 +271,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#how-many-weights
 - ledger: TYF-14
-- status: staged
+- status: live
 
 ### vault.glyph-distinct
 - applies-when: web-surface; every face that sets text
@@ -395,7 +336,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#figures
 - ledger: TYF-24, TYF-40, TYF-41, TYF-43, TYF-44
-- status: staged
+- status: live
 
 ### vault.font-features
 - applies-when: web-surface; every OpenType feature the page switches on
@@ -475,7 +416,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#fluid-size
 - ledger: TYS-5
-- status: staged
+- status: live
 
 ### vault.glyph-coverage
 - applies-when: web-surface; all text, in every language and script the page carries
@@ -490,7 +431,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-load.py <page> --files --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#a-face-that-covers-the-text
 - ledger: TYF-21
-- status: staged
+- status: live
 
 ### vault.true-faces
 - applies-when: web-surface; every weight and style of a web font the page sets
@@ -587,7 +528,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/platform-defaults.md#fluid-type-that-still-zooms
 - ledger: TYS-6
-- status: staged
+- status: live
 
 ### vault.leading-unitless
 - applies-when: web-surface; every `line-height` declaration on text
@@ -602,7 +543,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#line-height-without-units
 - ledger: TYS-44
-- status: staged
+- status: live
 
 ### vault.text-spacing
 - applies-when: web-surface; all text in the page's markup, at every width the reflow sweep covers
@@ -617,7 +558,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-layout.py --text spacing
 - reasons: design-critique/references/platform-defaults.md#text-spacing-overrides
 - ledger: TYS-53
-- status: staged
+- status: live
 
 ### vault.text-spacing-reveal
 - applies-when: web-surface; each text `check-layout.py --text spacing` lists as hidden in a link or beside a control
@@ -631,7 +572,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - stage: value
 - reasons: design-critique/references/platform-defaults.md#text-spacing-overrides
 - ledger: TYS-53
-- status: staged
+- status: live
 
 ### vault.sentence-space
 - applies-when: web-surface; running text
@@ -680,7 +621,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#emphasis-takes-bold
 - ledger: BTN-74, TYF-58
-- status: staged
+- status: live
 
 ### vault.fallback-metrics
 - applies-when: web-surface; every web font loaded with `font-display: swap` or `fallback`
@@ -714,7 +655,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#line-length-by-role
 - ledger: LAY-46, LAY-47, LAY-48, TYS-56, TYS-60
-- status: staged
+- status: live
 
 ### vault.measure-unit
 - applies-when: web-surface; every text column whose line length the page caps
@@ -764,7 +705,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - parts: table
 - reasons: design-critique/references/responsive-structure.md#table-text-on-a-phone
 - ledger: TYS-37
-- status: staged
+- status: live
 
 ### vault.caps-extent
 - applies-when: web-surface; every text shown in capitals, by `text-transform`, `font-variant-caps` or as typed
@@ -780,7 +721,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/text-presentation.md#how-much-in-capitals
 - ledger: TXL-98, BTN-51
-- status: staged
+- status: live
 
 ### vault.text-style-count
 - applies-when: web-surface; all visible text on the page
@@ -794,4 +735,4 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - stage: value
 - reasons: design-critique/references/busyness.md#text-styles
 - ledger: NEW1-7
-- status: staged
+- status: live

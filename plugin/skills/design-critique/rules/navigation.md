@@ -47,7 +47,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-state.py, its exit line
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140
-- status: staged
+- status: live
 
 ### vault.exit-warning-look
 - applies-when: web-surface; every link or button that takes the visitor to another site
@@ -62,7 +62,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Name an external link's destination in its text and mark it with an external-link indicator.
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140
-- status: staged
+- status: live
 
 ### vault.nav-by-width
 - applies-when: web-surface; the main navigation, at each window width the round renders
@@ -78,7 +78,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records --brief kind=<app or site>
 - reasons: design-critique/references/layout-and-data.md#navigation-by-window-width
 - ledger: LAY-70, NAV-196
-- status: staged
+- status: live
 
 ### vault.carousel-use
 - applies-when: web-surface; every hero, and every set of like items shown on the page
@@ -93,7 +93,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Lead with one static hero; show a set of items as a grid or list; keep a carousel for a set the visitor flicks through one at a time, such as a listing's photos.
 - reasons: design-critique/references/page-behaviour.md#carousels
 - ledger: NAV-88
-- status: staged
+- status: live
 
 ### vault.filter-place
 - applies-when: web-surface; a results or listing page with filters or sort, at desktop and phone width
@@ -108,7 +108,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: With a map beside the list, put filters and sort in one horizontal bar above both; with no map, keep them in a persistent panel on desktop; on a phone, open them from one fixed button into a drawer; show applied filters above the results.
 - reasons: design-critique/references/layout-and-data.md#filters-and-sort
 - ledger: NAV-197
-- status: staged
+- status: live
 
 ### vault.label-in-name
 - applies-when: web-surface; every control with a visible text label: navigation items, links, buttons, tabs
@@ -124,7 +124,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-markup.py
 - reasons: design-critique/references/markup-and-navigation.md#names-match-what-is-shown
 - ledger: NAV-157
-- status: staged
+- status: live
 
 ### vault.flow-back
 - applies-when: web-surface; every flow of more than one step: a multi-page form, a booking, a sign-up
@@ -140,7 +140,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-cross.py <home page> --flow <first step> [--form <selector>]
 - reasons: design-critique/references/markup-and-navigation.md#back-works-in-a-flow
 - ledger: NAV-162
-- status: staged
+- status: live
 
 ### vault.once-only-back
 - applies-when: web-surface; every flow step that follows an action that must happen once: a payment taken, a booking or form sent
@@ -155,7 +155,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Answer Back after a once-only action with a message saying it is done.
 - reasons: design-critique/references/markup-and-navigation.md#back-works-in-a-flow
 - ledger: NAV-162
-- status: staged
+- status: live
 
 ### vault.multiple-ways
 - applies-when: web-surface; every page of a site of more than one page, save a page that is a step in a process
@@ -171,7 +171,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-cross.py <home page>
 - reasons: design-critique/references/markup-and-navigation.md#more-than-one-way-to-a-page
 - ledger: NAV-213
-- status: staged
+- status: live
 
 ### vault.skip-link
 - applies-when: web-surface; every page with navigation or another repeated block before its main content
@@ -187,7 +187,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/markup-and-navigation.md#the-skip-link
 - ledger: TXL-22
-- status: staged
+- status: live
 
 ### vault.suggestions-announced
 - applies-when: web-surface; a search box or text field that shows suggestions as the visitor types
@@ -204,7 +204,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - parts: combobox, textbox
 - reasons: design-critique/references/markup-and-navigation.md#suggestions-are-announced
 - ledger: NEW3-59
-- status: staged
+- status: live
 
 ### vault.nav-wide
 - applies-when: web-surface; the main navigation at desktop width, 1024 px and over
@@ -220,7 +220,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#desktop-navigation-stays-in-view
 - ledger: LAY-70, NAV-211, NAV-212
-- status: staged
+- status: live
 
 ### vault.nav-strip
 - applies-when: web-surface; a row of navigation links shown in view at phone width (a secondary nav, subcategory links, or the main links `vault.visible-nav` keeps in view) that does not fit one line
@@ -236,7 +236,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#a-long-link-row-scrolls-in-one-line
 - ledger: LAY-73
-- status: staged
+- status: live
 
 ### vault.breadcrumb-narrow
 - applies-when: web-surface; a breadcrumb trail, at phone width
@@ -252,7 +252,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#long-breadcrumbs-keep-first-and-last
 - ledger: LAY-72, NAV-160
-- status: staged
+- status: live
 
 ### vault.tabs-narrow
 - applies-when: web-surface; a set of tabs, at phone width and with script off
@@ -268,7 +268,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#tabs-become-sections
 - ledger: LAY-74
-- status: staged
+- status: live
 
 ### vault.footer-narrow
 - applies-when: web-surface; a large footer holding several groups of links
@@ -284,7 +284,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#a-big-footer-collapses
 - ledger: LAY-75
-- status: staged
+- status: live
 
 ### vault.bar-overflow
 - applies-when: web-surface; each bar of actions or tools (the header's end items, a toolbar, a drawing or editing bar) as the window narrows
@@ -299,7 +299,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Rank a bar's actions; as width narrows move the least used into one trailing "More" menu, so a phone shows only the most important.
 - reasons: design-critique/references/responsive-structure.md#bars-move-actions-into-more
 - ledger: LAY-71, NAV-39
-- status: staged
+- status: live
 ### vault.bar-fit
 - applies-when: web-surface; each bar of actions or tools (the header's end items, a toolbar, a drawing or editing bar), at every width
 - question: At each width, does each bar of actions fit the screen, none of its actions past its edge, save a bar standing on a side edge?
@@ -314,4 +314,4 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#bars-move-actions-into-more
 - ledger: LAY-71, NAV-39
-- status: staged
+- status: live

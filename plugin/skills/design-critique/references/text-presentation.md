@@ -70,7 +70,7 @@ Record: `vault.text-on-dark`.
 
 - **Why.** Pure white on near-black glares and makes letters seem to bloom, so off-white near 10:1 reads more calmly; colour in thin small text is hard to see, so status rides on a border, icon or chip.
 - **Trade-off.** Off-white gives up the last bit of contrast some low-vision readers want; a platform's increased-contrast setting can restore it.
-- **Clash.** `vault.dark-text-weight` and `vault.type-weight` set weight on dark; this record sets only colour.
+- **Clash.** `vault.type-weight` sets weight on dark; this record sets only colour.
 
 ### Controls on photos
 

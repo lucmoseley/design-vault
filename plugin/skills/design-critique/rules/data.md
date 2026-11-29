@@ -31,7 +31,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/layout-and-data.md#tables-hold-data
 - ledger: NAV-268
-- status: staged
+- status: live
 
 ### vault.table-markup
 - applies-when: web-surface; text aligned into columns, in a `pre` or in running text
@@ -47,7 +47,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/layout-and-data.md#tables-hold-data
 - ledger: LAY-191
-- status: staged
+- status: live
 
 ### vault.table-markup-look
 - applies-when: web-surface; content set in rows and columns a visitor reads across and down
@@ -62,7 +62,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - target: Build anything read across and down as a `table` of `tr`, `th` and `td`.
 - reasons: design-critique/references/layout-and-data.md#tables-hold-data
 - ledger: LAY-191
-- status: staged
+- status: live
 
 ### vault.table-headers
 - applies-when: web-surface; every data table
@@ -79,7 +79,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: table
 - reasons: design-critique/references/layout-and-data.md#table-headers
 - ledger: NAV-253
-- status: staged
+- status: live
 
 ### vault.table-header-cells
 - applies-when: web-surface; every data table
@@ -96,7 +96,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: table
 - reasons: design-critique/references/layout-and-data.md#table-headers
 - ledger: NAV-253
-- status: staged
+- status: live
 
 ### vault.table-print-header
 - applies-when: web-surface; every data table that can run past one printed page
@@ -130,7 +130,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: chart
 - reasons: design-critique/references/layout-and-data.md#chart-marks
 - ledger: COL-3
-- status: staged
+- status: live
 
 ### vault.chart-carried
 - applies-when: web-surface; every chart mark `vault.chart-contrast` finds under 3:1
@@ -146,7 +146,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: chart
 - reasons: design-critique/references/layout-and-data.md#chart-marks
 - ledger: COL-3
-- status: staged
+- status: live
 
 ### vault.zebra-rows
 - applies-when: web-surface; every data table
@@ -162,7 +162,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: table
 - reasons: design-critique/references/layout-and-data.md#striped-rows
 - ledger: SUR-16
-- status: staged
+- status: live
 
 ### vault.zebra-tint
 - applies-when: web-surface; every filled row or cell in a table body
@@ -179,7 +179,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/layout-and-data.md#striped-rows
 - ledger: SUR-16
-- status: staged
+- status: live
 
 ### vault.card-alignment
 - applies-when: web-surface; a row of sibling cards that share inner parts (title, caption, attribute rows, footer)
@@ -196,7 +196,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: card
 - reasons: design-critique/references/layout-and-data.md#sibling-cards-share-their-rows
 - ledger: NEW2-72
-- status: staged
+- status: live
 
 ### vault.table-align
 - applies-when: web-surface; every table
@@ -213,7 +213,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: table
 - reasons: design-critique/references/alignment-and-width.md#table-alignment
 - ledger: TXL-50, TXL-51, TXL-52
-- status: staged
+- status: live
 
 ### vault.table-width
 - applies-when: web-surface; every table and block of compact data
@@ -230,7 +230,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: table
 - reasons: design-critique/references/alignment-and-width.md#table-width
 - ledger: TYS-58
-- status: staged
+- status: live
 
 ### vault.table-narrow
 - applies-when: web-surface; each data table wider than the screen at phone width
@@ -246,7 +246,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#wide-tables-by-purpose
 - ledger: LAY-76
-- status: staged
+- status: live
 
 ### vault.table-narrow-form
 - applies-when: web-surface; each data table wider than the screen at phone width
@@ -261,7 +261,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - target: Pick each wide table's phone form by its use, keeping its headers at full size: scrolling for tables read across, label-value blocks for records, two items or one tab each for a comparison, collapsible sections for a spec sheet.
 - reasons: design-critique/references/responsive-structure.md#wide-tables-by-purpose
 - ledger: LAY-76
-- status: staged
+- status: live
 
 ### vault.stacked-row-header
 - applies-when: web-surface; a table stacked into blocks at a narrow width
@@ -278,7 +278,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: table
 - reasons: design-critique/references/responsive-structure.md#stacked-rows-keep-their-labels
 - ledger: NAV-247
-- status: staged
+- status: live
 
 ### vault.card-media-stack
 - applies-when: web-surface; each card or media object with an image beside its text
@@ -297,4 +297,4 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: card
 - reasons: design-critique/references/responsive-structure.md#cards-stack-by-their-container
 - ledger: NEW2-73
-- status: staged
+- status: live

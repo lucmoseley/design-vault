@@ -328,7 +328,7 @@ Record: `vault.rtl-sides`.
 
 - **Why.** In a right-to-left language text starts at the right and the layout mirrors; direction set in the markup and sides written as logical properties make that happen without a second stylesheet (W3C i18n; web.dev; Apple HIG).
 - **Trade-off.** Items that must stay fixed regardless of direction (a media player's controls, a map) keep physical sides.
-- **Clash.** Agrees with `vault.no-justify`, which decides justification; this record decides the sides.
+- **Clash.** Agrees with `vault.text-align`, which decides justification; this record decides the sides.
 
 ### Digits in right-to-left text
 

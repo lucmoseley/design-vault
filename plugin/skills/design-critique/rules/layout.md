@@ -122,7 +122,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/layout-and-data.md#source-order-is-visual-order
 - ledger: PAG-4
-- status: staged
+- status: live
 
 ### vault.safe-centre
 - applies-when: web-surface; centred content that can grow wider or taller than its box: a flex or grid row centring a fixed-size item at narrow widths
@@ -186,7 +186,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/layout-and-data.md#no-false-floor
 - ledger: LAY-93
-- status: staged
+- status: live
 
 ### vault.native-scroll
 - applies-when: web-surface; every page and scroll container
@@ -235,7 +235,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records --parts <declaration> [--brief page=<reading, default or canvas>]
 - reasons: design-critique/references/alignment-and-width.md#content-width-by-role
 - ledger: LAY-43, LAY-45, LAY-49
-- status: staged
+- status: live
 
 ### vault.capped-centre
 - applies-when: web-surface; the page's width-capped content container, the one `vault.content-width` caps, in a wider viewport; not a text column inside it, which `vault.alignment-lines` places
@@ -251,7 +251,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#capped-blocks-sit-centred
 - ledger: LAY-44
-- status: staged
+- status: live
 
 ### vault.alignment-lines
 - applies-when: web-surface; every top-level content container (text block, card, image, table, form) in a CSS grid of the main content area, and each section's main text edge; a container placed without a CSS grid is `vault.alignment-lines-look`'s
@@ -267,7 +267,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#alignment-lines-between-sections
 - ledger: LAY-24
-- status: staged
+- status: live
 
 ### vault.alignment-lines-look
 - applies-when: web-surface; every top-level content container (text block, card, image, table, form) in the main content area that no CSS grid places
@@ -282,7 +282,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Where the page's columns come from flex, widths or margins rather than a CSS grid, start and end each top-level container on one of those shared column lines.
 - reasons: design-critique/references/alignment-and-width.md#alignment-lines-between-sections
 - ledger: LAY-24
-- status: staged
+- status: live
 
 ### vault.alignment-break
 - applies-when: web-surface; a full-bleed part or centred section among sections that share the page's alignment lines
@@ -297,7 +297,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Break the page's alignment lines only where the break carries meaning: the leading part, a block set apart, an image band.
 - reasons: design-critique/references/alignment-and-width.md#alignment-lines-between-sections
 - ledger: LAY-24
-- status: staged
+- status: live
 
 ### vault.optical-alignment
 - applies-when: web-surface; text inside an unpainted padded column beside an unpadded one; not an icon beside text, which `vault.optical-icon` judges
@@ -313,7 +313,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#optical-alignment
 - ledger: LAY-88
-- status: staged
+- status: live
 
 ### vault.optical-icon
 - applies-when: web-surface; an icon beside text: in a button, a link, a list item or a label
@@ -329,7 +329,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - parts: icon
 - reasons: design-critique/references/alignment-and-width.md#optical-alignment
 - ledger: LAY-88
-- status: staged
+- status: live
 
 ### vault.tone-space
 - applies-when: any; the whole asset, every view, against the tone the brief or direction card states in its tone line
@@ -379,7 +379,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#panes-by-window-width
 - ledger: LAY-38, LAY-59, PAG-28
-- status: staged
+- status: live
 ### vault.pane-split
 - applies-when: web-surface; a page whose main and supporting panes sit side by side, at each width from 840 px the round renders
 - question: Where two panes sit side by side, does the main pane take about 70% and the supporting pane about 30%, and does each keep its minimum content width, the page showing one pane wherever both cannot?
@@ -393,7 +393,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Split side-by-side panes about 70/30, main first, and fall to one pane wherever either would drop below its minimum content width.
 - reasons: design-critique/references/responsive-structure.md#panes-by-window-width
 - ledger: PAG-28
-- status: staged
+- status: live
 
 ### vault.content-columns
 - applies-when: web-surface; every grid of like items (cards, tiles, a feed, a product or category grid); not the page's main and side columns, which `vault.panes-by-width` and `vault.pane-split` place
@@ -411,7 +411,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records --parts <declaration>
 - reasons: design-critique/references/responsive-structure.md#columns-by-width
 - ledger: LAY-37, LAY-60, LAY-61
-- status: staged
+- status: live
 
 ### vault.side-pane
 - applies-when: web-surface; each supporting or side pane (filters, details, a table of contents, a tool panel) at a width `vault.panes-by-width` gives one pane
@@ -427,7 +427,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#side-panes-move-below-or-into-a-sheet
 - ledger: LAY-62, PAG-2
-- status: staged
+- status: live
 
 ### vault.stack-order
 - applies-when: web-surface; the page at each width where it falls to one column, at phone width and at 200% text
@@ -442,7 +442,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Write the source in the page's priority order, main content before its supporting pane, so the one-column page reads in that order and each group stays together.
 - reasons: design-critique/references/responsive-structure.md#one-column-order
 - ledger: PAG-2
-- status: staged
+- status: live
 
 ### vault.component-swap
 - applies-when: web-surface; each part that changes component as the window narrows or widens
@@ -457,7 +457,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Swap a part for another only where both do the same job: a bottom bar for a rail, tabs for stacked sections, a popover for a sheet; keep the same items and the same order.
 - reasons: design-critique/references/responsive-structure.md#swap-parts-only-for-the-same-job
 - ledger: LAY-67
-- status: staged
+- status: live
 
 ### vault.row-wrap
 - applies-when: web-surface; every row of inline items (tags, chips, links, metadata items, buttons other than a button group) that may not fit one line
@@ -473,7 +473,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#rows-wrap
 - ledger: NEW3-72
-- status: staged
+- status: live
 
 ### vault.label-value-stack
 - applies-when: web-surface; every label beside its value (a definition or metadata list, a key-value row, a price beside its label) and every text beside a secondary item (an icon, a timestamp)
@@ -489,7 +489,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#label-and-value-stack
 - ledger: NEW3-70
-- status: staged
+- status: live
 
 ### vault.popover-sheet
 - applies-when: web-surface; each popover, and each menu opened as a popover, at widths under 600 px
@@ -505,7 +505,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#popovers-become-sheets
 - ledger: LAY-68
-- status: staged
+- status: live
 
 ### vault.grid-ornament
 - applies-when: web-surface; every visible page frame, column rule, grid line or crosshair mark
@@ -520,7 +520,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Draw a page frame, grid lines or crosshairs only as the site's signature move, in the decorative edge vault.border-roles sets, at the same position on every page, and never over a working area.
 - reasons: design-critique/references/grounds-and-gradients.md#page-frames-and-grid-marks
 - ledger: LAY-34
-- status: staged
+- status: live
 
 ### vault.busy-cues
 - applies-when: any; the whole asset, every view

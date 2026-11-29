@@ -63,7 +63,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/surface-styling.md#buttons-on-a-dark-ground
 - ledger: BTN-9
-- status: staged
+- status: live
 
 ### vault.disabled-look
 - applies-when: web-surface; every control that can be unavailable
@@ -79,7 +79,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button, textbox, combobox, checkbox, radio, switch, slider
 - reasons: design-critique/references/surface-styling.md#disabled-controls
 - ledger: BTN-70
-- status: staged
+- status: live
 
 ### vault.button-group-size
 - applies-when: web-surface; every group of two or more buttons offered together: a dialog's actions, a form's submit and cancel, a hero's pair, a segmented set
@@ -96,7 +96,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/surface-styling.md#one-size-in-a-button-group
 - ledger: BTN-41
-- status: staged
+- status: live
 
 ### vault.button-icon-side
 - applies-when: web-surface; every button that carries one icon and a label
@@ -113,7 +113,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/surface-styling.md#icons-on-buttons
 - ledger: BTN-54
-- status: staged
+- status: live
 
 ### vault.button-icon
 - applies-when: web-surface; every button that carries an icon and a label
@@ -129,7 +129,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/surface-styling.md#icons-on-buttons
 - ledger: BTN-54
-- status: staged
+- status: live
 
 ### vault.consistent-help
 - applies-when: web-surface; every help route a page repeats across the site's pages: contact details, a contact or help link, a chat, a self-help page or a help button
@@ -161,7 +161,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/page-behaviour.md#help-in-one-place
 - ledger: BTN-114
-- status: staged
+- status: live
 
 ### vault.help-button-target
 - applies-when: web-surface; every view with a help button
@@ -177,7 +177,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/page-behaviour.md#help-in-one-place
 - ledger: BTN-114
-- status: staged
+- status: live
 
 ### vault.bottom-safe-area
 - applies-when: web-surface; every control pinned to the bottom of a phone's viewport: a sticky call to action, a bottom nav, a bottom sheet's or a toast's buttons
@@ -194,7 +194,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button, nav, toast, bottom-sheet
 - reasons: design-critique/references/controls-and-feedback.md#clear-of-the-phones-edges
 - ledger: BTN-34
-- status: staged
+- status: live
 
 ### vault.button-group-stack
 - applies-when: web-surface; a group of two or more buttons side by side, at phone width
@@ -211,7 +211,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/responsive-structure.md#button-groups-stack
 - ledger: BTN-39
-- status: staged
+- status: live
 
 ### vault.destructive-action
 - applies-when: web-surface; every button that deletes data or does what a visitor cannot easily undo
@@ -226,7 +226,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - target: Give a destructive action a secondary or text button beside other actions, never the primary style; use a filled danger-hue button only on the final confirmation, its label saying what is lost.
 - reasons: design-critique/references/controls-and-feedback.md#destructive-actions
 - ledger: BTN-13, BTN-16, BTN-21
-- status: staged
+- status: live
 
 ### vault.destructive-fill
 - applies-when: web-surface; every button that deletes data or does what a visitor cannot easily undo
@@ -242,7 +242,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/controls-and-feedback.md#destructive-actions
 - ledger: BTN-21
-- status: staged
+- status: live
 
 ### vault.button-size
 - applies-when: web-surface; every button, and every link styled as one
@@ -259,7 +259,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button, link
 - reasons: design-critique/references/controls-and-feedback.md#button-size-by-place
 - ledger: BTN-20, BTN-52
-- status: staged
+- status: live
 
 ### vault.button-place
 - applies-when: web-surface; every button, and every link styled as one
@@ -276,4 +276,4 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - output: a standalone key action one step above the ordinary size (GOV.UK's start button 24 px type against 19 px); a dense row or toolbar the compact step; every other button the ordinary size; inside a group, the size `vault.button-group-size` gives
 - reasons: design-critique/references/controls-and-feedback.md#button-size-by-place
 - ledger: BTN-52
-- status: staged
+- status: live

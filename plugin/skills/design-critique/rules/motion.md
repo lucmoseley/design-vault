@@ -212,7 +212,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/page-behaviour.md#parallax
 - ledger: MOT-73
-- status: staged
+- status: live
 
 ### vault.carousel-timing
 - applies-when: web-surface and has-motion; every carousel that advances by itself
@@ -229,7 +229,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/page-behaviour.md#carousels
 - ledger: MOT-98
-- status: staged
+- status: live
 
 ### vault.motion-frequency
 - applies-when: web-surface and has-motion; every part that moves, by how often a visitor meets it
@@ -245,7 +245,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/house-principles.md#expression-by-frequency
 - ledger: MOT-10
-- status: staged
+- status: live
 
 ### vault.motion-purpose
 - applies-when: web-surface and has-motion; every motion that starts by itself: an idle float, a loop, a ring that pops out, drifting particles; not a status or progress indicator
@@ -291,4 +291,4 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/controls-and-feedback.md#motion-on-slow-screens
 - ledger: MOT-112
-- status: staged
+- status: live

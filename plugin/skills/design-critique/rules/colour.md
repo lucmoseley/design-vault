@@ -167,7 +167,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#near-black-body-text
 - ledger: COL-17
-- status: staged
+- status: live
 
 ### vault.text-steps
 - applies-when: web-surface; every ground that holds text
@@ -184,7 +184,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#two-text-colours-per-ground
 - ledger: COL-18, TYS-27
-- status: staged
+- status: live
 
 ### vault.text-on-dark
 - applies-when: web-surface; text on a dark ground: a dark theme, a night section, a dark nav or footer
@@ -201,7 +201,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#text-on-a-dark-ground
 - ledger: COL-52
-- status: staged
+- status: live
 
 ### vault.controls-on-photo
 - applies-when: web-surface; every control set over a photograph or video: carousel arrows and page dots, save and share buttons
@@ -218,7 +218,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - parts: image, video
 - reasons: design-critique/references/text-presentation.md#controls-on-photos
 - ledger: COL-77, BTN-10
-- status: staged
+- status: live
 
 ### vault.dark-ground
 - applies-when: web-surface; the base ground of a dark theme or a dark section
@@ -234,7 +234,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#a-dark-ground-is-near-black
 - ledger: COL-51
-- status: staged
+- status: live
 
 ### vault.colour-pair
 - applies-when: web-surface; every element whose text colour or background colour the page sets
@@ -249,7 +249,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#colour-pairs
 - ledger: COL-105
-- status: staged
+- status: live
 
 ### vault.image-fallback-colour
 - applies-when: web-surface; every element that sets text over a background image
@@ -264,7 +264,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#colour-pairs
 - ledger: COL-12
-- status: staged
+- status: live
 
 ### vault.color-scheme
 - applies-when: web-surface; the page's root and head
@@ -279,7 +279,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#browser-drawn-parts-follow-the-scheme
 - ledger: COL-99
-- status: staged
+- status: live
 
 ### vault.caption-colours
 - applies-when: web-surface and has-motion; every video with captions
@@ -342,7 +342,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Where two saturated colours of strongly different hue must touch, separate them in lightness to a contrast ratio of 3:1 or more, or set white or black between them.
 - reasons: design-critique/references/colour-interaction.md#vibrating-edges
 - ledger: COL-107
-- status: staged
+- status: live
 
 ### vault.imagery-colour
 - applies-when: web-surface; every part on or beside a photograph or artwork: a hero's text and buttons, a card over its image, a section beside its illustration
@@ -357,7 +357,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Choose the palette with the key photograph or artwork in view, drawing accents from it or checking them beside it, and keep controls over a colourful image neutral or clearly apart from its colours.
 - reasons: design-critique/references/colour-interaction.md#colour-from-imagery
 - ledger: COL-55
-- status: staged
+- status: live
 
 ### vault.contrast-ladder
 - applies-when: web-surface; every line of text, every icon and every edge, at desktop and phone width
@@ -374,7 +374,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#contrast-by-role
 - ledger: COL-1, COL-2
-- status: staged
+- status: live
 
 ### vault.theme-contrast
 - applies-when: web-surface; every colour scheme the page ships: light, dark, and `prefers-contrast: more` where the page styles it
@@ -389,7 +389,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#contrast-by-role
 - ledger: COL-53
-- status: staged
+- status: live
 
 ### vault.fill-text
 - applies-when: web-surface; every piece of text and every icon on a coloured or dark fill: a button, badge, banner, band or section ground
@@ -407,7 +407,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#text-on-a-fill
 - ledger: COL-14
-- status: staged
+- status: live
 
 ### vault.tone-colour-share
 - applies-when: any; the whole asset, every view, against the tone the brief or direction card states in its tone line
@@ -472,7 +472,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#washes-over-a-background-image
 - ledger: COL-13
-- status: staged
+- status: live
 
 ### vault.gradient-function
 - applies-when: web-surface; every gradient, glow or pattern drawn behind content, and every blurred or glowing orb wherever it sits
@@ -487,7 +487,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Give every gradient, glow, orb or pattern one job (a text scrim, a light cue, a brand ground where colour may lead, an ambient pattern on a promotion, a chart), and keep all of them out of working regions.
 - reasons: design-critique/references/grounds-and-gradients.md#when-a-gradient-has-a-function
 - ledger: COL-80
-- status: staged
+- status: live
 
 ### vault.gradient-place
 - applies-when: web-surface; every gradient, glow or pattern drawn behind content
@@ -503,7 +503,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#when-a-gradient-has-a-function
 - ledger: COL-80
-- status: staged
+- status: live
 
 ### vault.gradient-text
 - applies-when: web-surface; every heading or run of text filled with a gradient through `background-clip: text`
@@ -519,7 +519,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#gradient-text
 - ledger: COL-84
-- status: staged
+- status: live
 
 ### vault.gradient-space
 - applies-when: web-surface; every CSS gradient between two or more colours

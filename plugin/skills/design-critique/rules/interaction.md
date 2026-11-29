@@ -154,7 +154,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its states line
 - reasons: design-critique/references/surface-styling.md#hover-signals
 - ledger: BTN-70, OTH-20
-- status: staged
+- status: live
 
 ### vault.toggle-state
 - applies-when: web-surface; every toggle button (`aria-pressed`)
@@ -170,7 +170,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its toggle line
 - reasons: design-critique/references/typeface-traits.md#emphasis-takes-bold
 - ledger: BTN-74
-- status: staged
+- status: live
 
 ### vault.focus-ring
 - applies-when: web-surface; every focusable part
@@ -218,7 +218,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its whole line
 - reasons: design-critique/references/house-principles.md#whole-targets
 - ledger: STA-52
-- status: staged
+- status: live
 
 ### vault.whole-target-look
 - applies-when: web-surface; every composite part that does one thing and is no row, list item or article: an accordion heading, a chip
@@ -233,7 +233,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - target: Make a composite part with one action one target across its whole extent, label, icon, status and summary together; where it holds a second action, split it by vault.one-target.
 - reasons: design-critique/references/house-principles.md#whole-targets
 - ledger: STA-52
-- status: staged
+- status: live
 
 ### vault.hover-reflow
 - applies-when: web-surface; every hover, focus or selected state that changes text
@@ -249,7 +249,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its reflow line
 - reasons: design-critique/references/interaction-and-forms.md#states-change-no-widths
 - ledger: STA-28
-- status: staged
+- status: live
 
 ### vault.coarse-target
 - applies-when: web-surface; every target under `(pointer: coarse)`, as on a phone, and under `(pointer: fine)`
@@ -266,7 +266,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-access.py <page> --out <dir> --pointer [--pointer-table <file>]
 - reasons: design-critique/references/interaction-and-forms.md#targets-by-pointer
 - ledger: STA-49
-- status: staged
+- status: live
 
 ### vault.drag-buttons
 - applies-when: web-surface; every drop zone, and every carousel, map, drag item and pull-to-refresh the round declares
@@ -282,7 +282,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#every-drag-has-a-tap-path
 - ledger: BTN-120, FRM-120, NAV-87, NEW1-67
-- status: staged
+- status: live
 
 ### vault.drag-alternative
 - applies-when: web-surface; every part the page lets a visitor drag: a slider, a reorderable list, a drop zone, a swipe carousel or row, a map, a resizable sheet, a custom pull-to-refresh; and every multipoint gesture the page reads, such as a pinch zoom
@@ -297,7 +297,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - target: Give every drag a tap or click path that does the same: track taps on sliders, move buttons on sortable lists, a "Choose file" button with a drop zone, previous and next on swipe galleries, pan and zoom buttons on maps and wherever a pinch zooms, a refresh button beside a custom pull-to-refresh.
 - reasons: design-critique/references/interaction-and-forms.md#every-drag-has-a-tap-path
 - ledger: BTN-120, FRM-120, NAV-87, NEW1-67
-- status: staged
+- status: live
 
 ### vault.slider-keys
 - applies-when: web-surface; every slider, native or custom
@@ -313,7 +313,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its slider-keys line
 - reasons: design-critique/references/interaction-and-forms.md#every-drag-has-a-tap-path
 - ledger: NEW1-41
-- status: staged
+- status: live
 
 ### vault.drag-tracking
 - applies-when: web-surface; every custom slider thumb
@@ -395,7 +395,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/interaction-and-forms.md#focus-shows-for-the-keyboard
 - ledger: STA-10
-- status: staged
+- status: live
 
 ### vault.scroller-focus
 - applies-when: web-surface; every scrolling box (`overflow: auto` or `scroll`) that scrolls at the width checked
@@ -411,7 +411,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/interaction-and-forms.md#keyboard-paths-the-aria-patterns-fix
 - ledger: STA-15
-- status: staged
+- status: live
 
 ### vault.roving-focus
 - applies-when: web-surface; every composite widget: a tab list, radio group, chip set, toolbar, listbox, grid or segmented control
@@ -427,7 +427,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/interaction-and-forms.md#keyboard-paths-the-aria-patterns-fix
 - ledger: NAV-19, STA-65
-- status: staged
+- status: live
 
 ### vault.menu-focus
 - applies-when: web-surface; every menu a button opens (`role="menu"`), an action menu or a dropdown of commands
@@ -443,7 +443,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/interaction-and-forms.md#keyboard-paths-the-aria-patterns-fix
 - ledger: STA-56
-- status: staged
+- status: live
 
 ### vault.carousel-focus
 - applies-when: web-surface; every carousel or slideshow the round declares
@@ -459,7 +459,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-access.py <page> --out <dir> --parts <declaration>
 - reasons: design-critique/references/interaction-and-forms.md#keyboard-paths-the-aria-patterns-fix
 - ledger: STA-66
-- status: staged
+- status: live
 
 ### vault.on-focus
 - applies-when: web-surface; every part the Tab key reaches
@@ -475,7 +475,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its on-focus line
 - reasons: design-critique/references/interaction-and-forms.md#keyboard-paths-the-aria-patterns-fix
 - ledger: STA-68
-- status: staged
+- status: live
 
 ### vault.key-shortcuts
 - applies-when: web-surface; every keyboard shortcut the page adds
@@ -507,7 +507,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#every-drag-has-a-tap-path
 - ledger: NEW2-22
-- status: staged
+- status: live
 
 ### vault.motion-input
 - applies-when: web-surface; every feature worked by shaking, tilting or moving the device or the body
@@ -522,7 +522,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - target: Pair every shake or tilt feature with a button that does the same, and a setting that turns the motion response off.
 - reasons: design-critique/references/interaction-and-forms.md#every-drag-has-a-tap-path
 - ledger: NEW2-22
-- status: staged
+- status: live
 
 ### vault.touch-action
 - applies-when: web-surface; every `touch-action` the page sets, and every control a visitor may tap twice quickly
@@ -537,7 +537,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#pinch-zoom-stays-on
 - ledger: NEW2-65, VG-NEW-2
-- status: staged
+- status: live
 
 ### vault.hover-reveal
 - applies-when: web-surface; every part hover reveals or changes: a control shown on hover, a tooltip, an edit cue, a card's hidden action, a hover preview
@@ -570,7 +570,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - parts: editable-value
 - reasons: design-critique/references/page-behaviour.md#nothing-on-hover-alone
 - ledger: FRM-92
-- status: staged
+- status: live
 
 ### vault.hover-content
 - applies-when: web-surface; every tooltip, popover or other content that appears on hover or focus
@@ -602,7 +602,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its expanded line
 - reasons: design-critique/references/controls-and-feedback.md#controls-say-whether-they-are-open
 - ledger: BTN-59
-- status: staged
+- status: live
 
 ### vault.act-on-release
 - applies-when: web-surface; every control a single pointer operates
@@ -618,7 +618,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its release line
 - reasons: design-critique/references/controls-and-feedback.md#act-on-release
 - ledger: BTN-73
-- status: staged
+- status: live
 
 ### vault.ring-outline
 - applies-when: web-surface; every focus ring the page draws itself
@@ -649,7 +649,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - target: Choose one focus colour, use it for nothing else, and pair it with a second colour, or keep the browser's two-colour ring, so focus shows on every ground.
 - reasons: design-critique/references/edges-and-contrast.md#one-focus-colour
 - ledger: STA-7
-- status: staged
+- status: live
 
 ### vault.focus-colour-kept
 - applies-when: web-surface; every focus ring the page draws in a colour of its own
@@ -665,4 +665,4 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#one-focus-colour
 - ledger: STA-7
-- status: staged
+- status: live
