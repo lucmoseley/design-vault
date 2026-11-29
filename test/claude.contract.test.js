@@ -94,7 +94,10 @@ test("a stdin prompt under stream-json --verbose prints the system init first an
   assert.deepEqual(read(fake.at(-1), RESULT_READ), read(real.at(-1), RESULT_READ), stale);
 });
 
-test("the fake run with no arguments, as node --test loads it, exits 0 and prints nothing (#698)", () => {
-  const r = call(FAKE, { args: [] });
-  assert.deepEqual([r.status, r.stdout, r.stderr], [0, "", ""]);
+test("the fake run with no arguments, as node --test loads it, exits 0 and prints nothing, but with arguments and no format exits 2 naming both formats (#698)", () => {
+  const bare = call(FAKE, { args: [] });
+  assert.deepEqual([bare.status, bare.stdout, bare.stderr], [0, "", ""]);
+  const unformatted = call(FAKE, { args: ["-p", "x"] });
+  assert.equal(unformatted.status, 2);
+  assert.match(unformatted.stderr, /give json or stream-json/);
 });
