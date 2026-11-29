@@ -49,7 +49,7 @@ function unreleased(repo, pin) {
   git(["rev-parse", "--git-dir"]);
   let fetchError = null;
   try {
-    git(["fetch", "--quiet", "origin", `+refs/heads/main:${REMOTE_MAIN}`], { timeout: FETCH_TIMEOUT_MS });
+    git(["fetch", "--quiet", "origin", `+refs/heads/main:${REMOTE_MAIN}`], { timeout: FETCH_TIMEOUT_MS, env: { ...process.env, GIT_TERMINAL_PROMPT: "0" } });
   } catch (err) {
     fetchError = reason(err);
   }

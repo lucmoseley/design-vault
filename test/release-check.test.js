@@ -70,15 +70,12 @@ test("a pin this checkout does not hold after the fetch is reported, and the che
 });
 
 test("a pin only on the remote is found by the fetch and counted past (#674)", () => {
-  const ahead = cloneOf("pin-ahead");
-  const [onlyUpstream] = commitFiles(upstream, ["plugin/e"]);
-  try {
-    const result = runInProcess(SCRIPT, ["--repo", ahead, "--pin", onlyUpstream]);
-    assert.equal(result.status, 0);
-    assert.match(result.stdout, /: 0 unreleased plugin\/ commits on origin\/main past pin /);
-  } finally {
-    gitIn(upstream, "reset", "-q", "--hard", shas[3]);
-  }
+  const remote = cloneOf("pin-ahead-upstream");
+  const ahead = cloneOf("pin-ahead", remote);
+  const [onlyRemote] = commitFiles(remote, ["plugin/e"]);
+  const result = runInProcess(SCRIPT, ["--repo", ahead, "--pin", onlyRemote]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /: 0 unreleased plugin\/ commits on origin\/main past pin /);
 });
 
 
@@ -119,15 +116,27 @@ test("a local main behind its remote counts the remote's plugin/ commits (#674)"
   assert.doesNotMatch(result.stdout, /fetch failed/);
 });
 
-test("a failed fetch counts origin/main as last fetched, names the failure, and exits 0", () => {
+function offlineClone() {
   const remote = path.join(scratch, "gone.git");
-  gitIn(scratch, "clone", "-q", "--bare", upstream, remote);
-  const offline = cloneOf("offline", remote);
-  gitIn(offline, "reset", "-q", "--hard", shas[0]);
-  fs.rmSync(remote, { recursive: true, force: true });
-  const result = runInProcess(SCRIPT, ["--repo", offline, "--pin", shas[0]]);
+  if (!fs.existsSync(path.join(scratch, "offline"))) {
+    gitIn(scratch, "clone", "-q", "--bare", upstream, remote);
+    const offline = cloneOf("offline", remote);
+    gitIn(offline, "reset", "-q", "--hard", shas[0]);
+    fs.rmSync(remote, { recursive: true, force: true });
+  }
+  return path.join(scratch, "offline");
+}
+
+test("a failed fetch counts origin/main as last fetched, names the failure, and exits 0", () => {
+  const result = runInProcess(SCRIPT, ["--repo", offlineClone(), "--pin", shas[0]]);
   assert.equal(result.status, 0);
   assert.match(result.stdout, /: 2 unreleased plugin\/ commits on origin\/main past pin \w+ \(fetch failed: .+; counted origin\/main as last fetched\)/);
+});
+
+test("a failed fetch with a pin the checkout lacks names the failure, and exits 0", () => {
+  const result = runInProcess(SCRIPT, ["--repo", offlineClone(), "--pin", "0".repeat(40)]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /pin 0000000 is not in this checkout \(fetch failed: .+\)/);
 });
 
 test("a checkout with no origin/main is reported uncountable, not counted on its local main (#674)", () => {
