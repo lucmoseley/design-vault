@@ -279,6 +279,12 @@ class HungCalls(unittest.TestCase):
         )
 
     def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
+        self.waits_on_a_second_browser(runner.driver_pid)
+
+    def test_a_wait_on_a_second_browser_with_no_driver_found_exits_7_too_729(self):
+        self.waits_on_a_second_browser(lambda browser: None)
+
+    def waits_on_a_second_browser(self, driver_pid):
         answer = threading.Event()
 
         class Held(http.server.BaseHTTPRequestHandler):
@@ -312,7 +318,11 @@ class HungCalls(unittest.TestCase):
                     page.click("a", no_wait_after=True)
 
         call = {}
-        with mock.patch.object(runner.CallWatch, "_rendering", return_value=False):
+        # #729
+        with (
+            mock.patch.object(runner.CallWatch, "_rendering", return_value=False),
+            mock.patch.object(runner, "driver_pid", driver_pid),
+        ):
             got, err = self.exits(work)
         self.assertEqual(got, (None, 7), err)
         self.assertRegex(
@@ -451,6 +461,29 @@ class HungCalls(unittest.TestCase):
                 return browser.new_page().evaluate("1 + 1")
 
         self.assertEqual(self.exits(work), ((2, None), ""))
+
+
+class WatchEnd(unittest.TestCase):
+    def test_a_call_still_waiting_once_the_driver_is_killed_exits_7_naming_it_729(
+        self,
+    ):
+        driver = subprocess.Popen(["sleep", str(CASE_LIMIT_S)])
+        self.addCleanup(driver.wait)
+        self.addCleanup(driver.kill)
+        watch = runner.CallWatch.__new__(runner.CallWatch)
+        watch.fired, watch.driver = "Page.evaluate at x.py:1 waited", driver.pid
+        watch._stop = threading.Event()
+        err = io.StringIO()
+        with (
+            mock.patch.object(runner, "UNWOUND_S", 0),
+            mock.patch.object(runner.os, "_exit", side_effect=SystemExit) as exit_,
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit),
+        ):
+            watch._end()
+        exit_.assert_called_once_with(7)
+        self.assertEqual(err.getvalue(), "Page.evaluate at x.py:1 waited\n")
+        self.assertEqual(driver.wait(CASE_LIMIT_S), -signal.SIGKILL)
 
 
 class RendererDeath(unittest.TestCase):
