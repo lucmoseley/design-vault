@@ -4,15 +4,15 @@
  *   node plugin-deps.js                installs plugin/node_modules from plugin/package-lock.json where they do not stand,
  *                                      and prints nothing where they do
  *   node plugin-deps.js --check        installs nothing; exits 1 where they do not stand
- *   node plugin-deps.js --root <dir>   reads that checkout instead of this one
+ *   node plugin-deps.js --root <dir>   works on that checkout instead of this one
  *
- * They stand where every package npm ci installs from the lockfile is there at the lockfile's version and each
+ * They stand where every lockfile package that is not a link, optional or dev is there at the lockfile's version and each
  * dependency the lockfile's root package names loads. A checkout with no plugin/package.json needs none; one with a
  * plugin/package.json and no readable lockfile does not stand.
  *
  * The install runs `npm ci --ignore-scripts --prefix plugin`, or $WFC_NPM in place of npm, under
  * plugin/node_modules.lock, so two runs in one checkout install once. It replaces a plugin/node_modules that is a link
- * rather than writing through it. It reports and never refuses: every outcome exits 0. Either mode exits 2 on a usage
+ * rather than writing through it. Install mode reports and never refuses: it exits 0. Either mode exits 2 on a usage
  * error.
  */
 "use strict";

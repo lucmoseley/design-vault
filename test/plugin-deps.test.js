@@ -144,7 +144,7 @@ test("#707: an npm that cannot be started is named, and the run exits 0", () => 
   assert.match(r.stdout, new RegExp(`could not install them \\(.*ENOENT.*\\) — run ${INSTALL}`));
 });
 
-test("#707: a fault the install meets on the way is named, and the run exits 0", () => {
+test("#707: a fault the install meets is named, and the run exits 0", () => {
   const root = buildTree();
   fs.mkdirSync(path.join(root, "plugin", "node_modules.lock"));
   const r = run(root);
@@ -153,7 +153,7 @@ test("#707: a fault the install meets on the way is named, and the run exits 0",
   assert.deepEqual(r.calls, []);
 });
 
-test("#707: a lock left by a dead process is cleared, the install runs once, and the lock is gone after", () => {
+test("#707: a lock left by a dead process is cleared and the install runs once", () => {
   const root = buildTree();
   const lock = path.join(root, "plugin", "node_modules.lock");
   fs.writeFileSync(lock, "0\n");
@@ -171,7 +171,7 @@ for (const args of [["--frobnicate"], ["--root"]])
     assert.match(r.stderr, /usage: node plugin-deps\.js/);
   });
 
-test("#707: every session starts by running plugin-deps.js from the checkout it opens in, given time to wait out a neighbour's install and run its own", () => {
+test("#707: settings.json wires a SessionStart hook to run plugin-deps.js in the session's checkout, given time to wait out a neighbour's install and run its own", () => {
   const settings = JSON.parse(fs.readFileSync(path.join(ROOT, ".claude", "settings.json"), "utf8"));
   const hook = settings.hooks.SessionStart.flatMap((entry) => entry.hooks).find((h) => h.command === 'node "$CLAUDE_PROJECT_DIR/plugin-deps.js"');
   assert.ok(hook, "no SessionStart hook runs plugin-deps.js");
