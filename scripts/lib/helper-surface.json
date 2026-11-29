@@ -54,6 +54,7 @@
 		"plugin/skills/design-round/scripts/parts-map.py": {},
 		"plugin/skills/design-round/scripts/probe.py": {},
 		"plugin/skills/design-round/scripts/video-sheet.py": {},
+		"plugin-deps.js": {},
 		"release-check.js": {},
 		"round-log.js": {},
 		"rule-triggers.js": {},
