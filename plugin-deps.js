@@ -7,34 +7,35 @@
  *   node plugin-deps.js --root <dir>   reads that checkout instead of this one
  *
  * They stand where every package npm ci installs from the lockfile is there at the lockfile's version and each
- * dependency plugin/package.json names loads. A checkout with no plugin/package-lock.json needs none.
+ * dependency the lockfile's root package names loads. A checkout with no plugin/package.json needs none; one with a
+ * plugin/package.json and no readable lockfile does not stand.
  *
- * The install runs `npm ci --ignore-scripts --prefix plugin`, or $VAULT_NPM in place of npm, and replaces a
- * plugin/node_modules that is a link rather than writing through it. It reports and never refuses: every outcome
- * exits 0. Either mode exits 2 on a usage error.
+ * The install runs `npm ci --ignore-scripts --prefix plugin`, or $WFC_NPM in place of npm, under
+ * plugin/node_modules.lock, so two runs in one checkout install once. It replaces a plugin/node_modules that is a link
+ * rather than writing through it. It reports and never refuses: every outcome exits 0. Either mode exits 2 on a usage
+ * error.
  */
 "use strict";
 
 const { spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
+const { parseArgs } = require("util");
 
 const INSTALL = "npm ci --ignore-scripts --prefix plugin";
 // guess, #707
 const INSTALL_TIMEOUT_MS = 90_000;
+// guess, #707
+const LOCK_POLL_MS = 500;
 
 const report = (line) => console.log(`design-vault plugin packages: ${line}`);
+const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 function readLock(root) {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(root, "plugin", "package-lock.json"), "utf8"));
-  } catch (err) {
-    if (err.code === "ENOENT") return null;
-    throw err;
-  }
+  return JSON.parse(fs.readFileSync(path.join(root, "plugin", "package-lock.json"), "utf8"));
 }
 
-function installedVersion(root, at) {
+function readInstalledVersion(root, at) {
   try {
     return JSON.parse(fs.readFileSync(path.join(root, "plugin", at, "package.json"), "utf8")).version;
   } catch {
@@ -42,7 +43,7 @@ function installedVersion(root, at) {
   }
 }
 
-function loads(root, name) {
+function isLoadable(root, name) {
   try {
     require(path.join(root, "plugin", "node_modules", name));
     return true;
@@ -51,17 +52,49 @@ function loads(root, name) {
   }
 }
 
-function standing(root, lock) {
-  const packages = lock.packages || {};
+function isStanding(root) {
+  if (!fs.existsSync(path.join(root, "plugin", "package.json"))) return true;
+  let packages;
+  try {
+    packages = readLock(root).packages;
+  } catch {
+    return false;
+  }
+  if (packages === null || typeof packages !== "object") return false;
   for (const [at, entry] of Object.entries(packages))
-    if (at && !entry.link && !entry.optional && !entry.dev && installedVersion(root, at) !== entry.version) return false;
-  return Object.keys(packages[""]?.dependencies || {}).every((name) => loads(root, name));
+    if (at && !entry?.link && !entry?.optional && !entry?.dev && readInstalledVersion(root, at) !== entry?.version) return false;
+  return Object.keys(packages[""]?.dependencies || {}).every((name) => isLoadable(root, name));
 }
 
-function install(root) {
+function isAlive(pid) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return err.code === "EPERM";
+  }
+}
+
+function takeLock(lock) {
+  const deadline = Date.now() + INSTALL_TIMEOUT_MS;
+  for (;;) {
+    try {
+      fs.writeFileSync(lock, `${process.pid}\n`, { flag: "wx" });
+      return null;
+    } catch (err) {
+      if (err.code !== "EEXIST") throw err;
+    }
+    const holder = Number(fs.readFileSync(lock, "utf8").trim()) || 0;
+    if (!(holder > 0) || !isAlive(holder)) fs.rmSync(lock, { force: true });
+    else if (Date.now() > deadline) return `pid ${holder} has held ${lock} past ${INSTALL_TIMEOUT_MS / 1000} s`;
+    else sleep(LOCK_POLL_MS);
+  }
+}
+
+function runInstall(root) {
   const modules = path.join(root, "plugin", "node_modules");
   if (fs.lstatSync(modules, { throwIfNoEntry: false })?.isSymbolicLink()) fs.unlinkSync(modules);
-  const r = spawnSync(process.env.VAULT_NPM || "npm", ["ci", "--ignore-scripts", "--prefix", "plugin"], {
+  const r = spawnSync(process.env.WFC_NPM || "npm", ["ci", "--ignore-scripts", "--prefix", "plugin"], {
     cwd: root,
     encoding: "utf8",
     timeout: INSTALL_TIMEOUT_MS,
@@ -73,32 +106,38 @@ function install(root) {
   return said || `exit ${r.status ?? r.signal}`;
 }
 
-function main(argv) {
-  let check = false;
-  let root = __dirname;
-  for (let i = 0; i < argv.length; i++) {
-    if (argv[i] === "--check") check = true;
-    else if (argv[i] === "--root" && argv[i + 1]) root = path.resolve(argv[++i]);
-    else {
-      console.error(`plugin-deps.js: unknown argument ${argv[i]} — usage: node plugin-deps.js [--check] [--root <dir>]`);
-      return 2;
-    }
-  }
-  let lock;
+function install(root) {
+  const lock = path.join(root, "plugin", "node_modules.lock");
+  const held = takeLock(lock);
+  if (held !== null) return held;
   try {
-    lock = readLock(root);
-  } catch (err) {
-    if (check) return 1;
-    report(`could not read plugin/package-lock.json (${err.message}) — run ${INSTALL}`);
-    return 0;
+    return isStanding(root) ? undefined : runInstall(root);
+  } finally {
+    fs.rmSync(lock, { force: true });
   }
-  if (lock === null || standing(root, lock)) return 0;
-  if (check) return 1;
-  const fault = install(root);
-  report(fault === null ? `installed plugin/node_modules from plugin/package-lock.json` : `could not install them (${fault}) — run ${INSTALL}`);
+}
+
+function main(argv) {
+  let values;
+  try {
+    ({ values } = parseArgs({ args: argv, strict: true, options: { check: { type: "boolean" }, root: { type: "string" } } }));
+  } catch (err) {
+    console.error(`plugin-deps.js: ${err.message} — usage: node plugin-deps.js [--check] [--root <dir>]`);
+    return 2;
+  }
+  const root = values.root ? path.resolve(values.root) : __dirname;
+  if (values.check) return isStanding(root) ? 0 : 1;
+  try {
+    if (isStanding(root)) return 0;
+    const fault = install(root);
+    if (fault === null) report("installed plugin/node_modules from plugin/package-lock.json");
+    else if (fault !== undefined) report(`could not install them (${fault}) — run ${INSTALL}`);
+  } catch (err) {
+    report(`could not install them (${err.message}) — run ${INSTALL}`);
+  }
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { main, standing };
+module.exports = { INSTALL_TIMEOUT_MS, main };

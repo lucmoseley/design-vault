@@ -200,6 +200,7 @@ suites_needing() {
   printf '%s' "$out"
 }
 if [ -f plugin/package.json ] && for_npm="$(suites_needing npm)"; then
+  node "$vault/plugin-deps.js"
   need "the plugin's npm packages at plugin/package-lock.json's versions, for $for_npm" 'npm ci --ignore-scripts --prefix plugin' \
     node "$vault/plugin-deps.js" --check
 fi

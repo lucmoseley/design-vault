@@ -23,7 +23,7 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/plugin-deps.js\"",
-            "timeout": 120
+            "timeout": 200
           },
           {
             "type": "command",
