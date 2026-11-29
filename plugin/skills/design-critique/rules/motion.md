@@ -275,7 +275,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - target: Spend expressive motion only where the brief asks for it or on a rare moment it names, and keep the motion of every part met on every page view plain.
 - reasons: design-critique/references/house-principles.md#expression-by-frequency
 - ledger: MOT-10
-- status: staged
+- status: live
 
 ### vault.slow-update
 - applies-when: web-surface and has-motion; every animation and transition the page runs

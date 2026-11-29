@@ -303,6 +303,7 @@ test("a live record outside the pinned gate map and the pinned type-critic list 
     "vault.carousel-timing": "script",
     "vault.motion-frequency": "script",
     "vault.motion-purpose": "look",
+    "vault.motion-frequency-look": "look",
     "vault.slow-update": "script",
     "vault.exit-warning": "script",
     "vault.exit-warning-look": "look",
