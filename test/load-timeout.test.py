@@ -1,8 +1,8 @@
 import contextlib
-import tempfile
 import http.server
 import os
 import sys
+import tempfile
 import threading
 import time
 import types
@@ -22,19 +22,16 @@ pointing = siblings.load(SCRIPTS, "access-pointer.py")
 dom = siblings.load(SCRIPTS, "check-dom.py")
 style = siblings.load(SCRIPTS, "check-style.py")
 state = siblings.load(SCRIPTS, "check-state.py")
+cross = siblings.load(SCRIPTS, "check-cross.py")
 
-# guess: far under Playwright's 30 s default, long enough to open a context, #692
-TIMEOUT_MS = 1500
-# guess: well past TIMEOUT_MS, so a load the timeout misses ends in no timeout, #692
-HOLD_S = 8
-# guess: a check-state run on the one-element page, with room to spare, #692
-RUN_S = 120
+TIMEOUT_MS = 1500  # guess, #692
+HOLD_S = 8  # guess, #692
+RUN_S = 120  # guess, #692
 PAGE = b'<!doctype html><title>t</title><img src="/hang">'
 
 STACK = contextlib.ExitStack()
 BROWSER = None
 URL = None
-# #692
 FIRST = threading.Event()
 
 
@@ -43,7 +40,7 @@ class Hanging(http.server.BaseHTTPRequestHandler):
         if self.path == "/hang":
             if not FIRST.is_set():
                 FIRST.set()
-                time.sleep(HOLD_S)
+                time.sleep(HOLD_S)  # #692
             self.send_response(404)
             self.end_headers()
             return
@@ -79,16 +76,21 @@ class TimeoutBoundsTheLoad(unittest.TestCase):
         with self.assertRaisesRegex(Exception, f"Timeout {TIMEOUT_MS}ms"):
             call()
 
-    def test_probe(self):
+    def checker(self):
+        return state.Run(
+            BROWSER, URL, parts={}, absent=[], handover=[], timeout=TIMEOUT_MS
+        )
+
+    def test_692_probe_times_out_a_stalled_first_load_at_its_timeout(self):
         self.assert_bounded(
             lambda: probe.sweep(BROWSER, URL, [], widths=[320], timeout=TIMEOUT_MS)
         )
 
-    def test_access_pointer(self):
+    def test_692_the_pointer_mode_times_out_a_stalled_first_load_at_its_timeout(self):
         at = types.SimpleNamespace(url=URL, timeout=TIMEOUT_MS, pointer_floor={})
         self.assert_bounded(lambda: pointing.run(BROWSER, at))
 
-    def test_check_dom(self):
+    def test_692_check_dom_times_out_a_stalled_first_load_at_its_timeout(self):
         block = types.SimpleNamespace(load=dom.PAGE, when=None, rules=[])
         self.assert_bounded(
             lambda: dom.run(
@@ -96,29 +98,49 @@ class TimeoutBoundsTheLoad(unittest.TestCase):
             )
         )
 
-    def test_check_style_across(self):
-        block = types.SimpleNamespace(rules=[])
+    def test_692_an_across_block_times_out_a_stalled_first_load_at_its_timeout(self):
+        blocks = style.parse("across pages\nA | css:p | text | present")
         self.assert_bounded(
-            lambda: style._across(BROWSER, URL, block, parts={}, timeout=TIMEOUT_MS)
+            lambda: style.run(
+                BROWSER,
+                URL,
+                blocks,
+                widths=[320],
+                heights=(),
+                parts={},
+                brief={},
+                timeout=TIMEOUT_MS,
+            )
         )
 
-    def checker(self):
-        return state.Run(
-            BROWSER, URL, parts={}, absent=[], handover=[], timeout=TIMEOUT_MS
+    def test_692_the_crawl_times_out_a_stalled_first_load_at_its_timeout(self):
+        self.assert_bounded(lambda: cross.crawl(BROWSER, URL, timeout=TIMEOUT_MS))
+
+    def test_692_a_flow_walk_times_out_a_stalled_first_load_at_its_timeout(self):
+        self.assert_bounded(lambda: cross.walk(BROWSER, URL, timeout=TIMEOUT_MS))
+
+    def test_692_the_phone_read_times_out_a_stalled_load_at_its_timeout(self):
+        self.assert_bounded(
+            lambda: cross.phone_urls(BROWSER, [URL], {}, timeout=TIMEOUT_MS)
         )
 
-    def test_check_state_page(self):
+    def test_692_a_state_page_times_out_a_stalled_first_load_at_its_timeout(self):
         def call():
             with self.checker().page():
                 pass
 
         self.assert_bounded(call)
 
-    def test_check_state_visited(self):
+    def test_692_the_visited_check_times_out_a_stalled_load_at_its_timeout(self):
         line = types.SimpleNamespace(value={"ratio": 3})
         self.assert_bounded(lambda: state.check_visited(self.checker(), line, None))
 
-    def test_check_state_first_load(self):
+    def test_692_a_timed_state_times_out_a_stalled_load_at_its_timeout(self):
+        self.assert_bounded(lambda: state._timed(self.checker(), 1000))
+
+    def test_692_check_state_exits_4_naming_its_timeout_on_a_stalled_first_load(
+        self,
+    ):
         script = os.path.join(SCRIPTS, "check-state.py")
         with tempfile.TemporaryDirectory() as out:
             r = child.run(
@@ -133,8 +155,10 @@ class TimeoutBoundsTheLoad(unittest.TestCase):
                 ],
                 timeout=RUN_S,
             )
-        self.assertEqual(
-            (r.returncode, f"Timeout {TIMEOUT_MS}ms" in r.stderr), (4, True)
+        self.assertEqual(r.returncode, 4)
+        self.assertRegex(
+            r.stderr,
+            rf"timed out after {TIMEOUT_MS}ms on {URL}: .*Timeout {TIMEOUT_MS}ms",
         )
 
 

@@ -55,9 +55,9 @@ holds every finding and what each page read; an earlier run's is deleted.
 A family script loads it by path and calls the library:
 
     phone = cross.device("Pixel 7")
-    pages, unread = cross.crawl(browser, home)     # {url: read}, [(url, why)]
-    phones = cross.phone_urls(browser, list(pages), phone)
-    walks = [cross.walk(browser, first_step)]
+    pages, unread = cross.crawl(browser, home, timeout=ms)  # {url: read}, [(url, why)]
+    phones = cross.phone_urls(browser, list(pages), phone, timeout=ms)
+    walks = [cross.walk(browser, first_step, timeout=ms)]
     found = cross.findings(table, pages, walks, phones=phones, home=home)
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
@@ -179,14 +179,13 @@ def _open(page, url):
     return page.evaluate(PAGE_JS)
 
 
-def crawl(browser, home, read=None, timeout=None, **context):
+def crawl(browser, home, read=None, *, timeout, **context):
     from playwright.sync_api import Error as PlaywrightError
 
     pages, unread, queue, seen = {}, [], [_bare(home)], {_bare(home)}
     ctx = browser.new_context(**context)
     try:
-        if timeout is not None:
-            ctx.set_default_timeout(timeout)
+        ctx.set_default_timeout(timeout)
         page = ctx.new_page()
         while queue:
             url = queue.pop(0)
@@ -209,9 +208,10 @@ def crawl(browser, home, read=None, timeout=None, **context):
     return pages, unread
 
 
-def phone_urls(browser, urls, device):
+def phone_urls(browser, urls, device, *, timeout):
     ctx = browser.new_context(**device)
     try:
+        ctx.set_default_timeout(timeout)
         page = ctx.new_page()
         out = {}
         for url in urls:
@@ -222,9 +222,10 @@ def phone_urls(browser, urls, device):
         ctx.close()
 
 
-def walk(browser, start, selector=None):
+def walk(browser, start, selector=None, *, timeout):
     ctx = browser.new_context()
     try:
+        ctx.set_default_timeout(timeout)
         page = ctx.new_page()
         form.after(page, lambda: page.goto(start))
         steps, seen = [], set()
@@ -479,11 +480,15 @@ def main(argv):
     def run():
         phone = device(phone_line.value) if phone_line else None
         with runner.chromium() as browser:
-            pages, unread = crawl(browser, at.url)
+            pages, unread = crawl(browser, at.url, timeout=at.timeout)
             walks = []
             for start in at.flow:
-                walks.append(walk(browser, start, at.form))
-            phones = phone_urls(browser, list(pages), phone) if phone else None
+                walks.append(walk(browser, start, at.form, timeout=at.timeout))
+            phones = (
+                phone_urls(browser, list(pages), phone, timeout=at.timeout)
+                if phone
+                else None
+            )
             return pages, unread, walks, phones
 
     try:

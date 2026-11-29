@@ -2894,7 +2894,9 @@ def _timed(run, run_for, press=None, then=0):
     from playwright.sync_api import Error as PlaywrightError
 
     seen = {}
-    with conditions.open_page(run.browser, "about:blank", viewport=VIEWPORT) as page:
+    with conditions.open_page(
+        run.browser, "about:blank", viewport=VIEWPORT, timeout=run.timeout
+    ) as page:
         page.context.expose_binding(
             "__stTime", lambda _src, kind, t, extra: seen.setdefault(kind, (t, extra))
         )
