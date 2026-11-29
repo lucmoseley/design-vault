@@ -1799,7 +1799,8 @@ def check_target(run, line, ans):
 
 VISITED_JS = r"""() => {
   const page = location.href.split("#")[0];
-  const ok = (a) => __st.drawn(a) && !a.getAttribute("href").startsWith("#") && a.href.split("#")[0] !== page;
+  const visits = (a) => ["http:", "https:", "file:"].includes(a.protocol) && ["", "_self"].includes(a.target) && !a.hasAttribute("download");
+  const ok = (a) => __st.drawn(a) && visits(a) && !a.getAttribute("href").startsWith("#") && a.href.split("#")[0] !== page;
   const chrome = 'nav, [role=navigation], header, footer';
   const content = [...document.querySelectorAll("main li a[href]")]
     .filter((a) => ok(a) && !a.closest(chrome) && !a.querySelector("h1, h2, h3, h4, h5, h6, img, p") && !__st.edged(a.closest("li")));

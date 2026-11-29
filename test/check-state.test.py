@@ -379,10 +379,10 @@ class OneCheckStopping(unittest.TestCase):
 
 
 @contextlib.contextmanager
-def served_late(late_s):
+def served_late(late_s, ending=".html"):
     class Late(http.server.SimpleHTTPRequestHandler):
         def do_GET(self):
-            if self.path.endswith(".html"):
+            if self.path.endswith(ending):
                 time.sleep(late_s)
             super().do_GET()
 
@@ -400,21 +400,56 @@ def served_late(late_s):
         server.server_close()
 
 
+VISITED_LINE = "vault.visited-links | visited | contrast >= 4.5\n"
+# guess, #727
+LATE_PAST_ACTION_S = state.overlay.ACTION_TIMEOUT_MS / 1000 + 0.5
+
+
 class ASlowLoad(unittest.TestCase):
-    def test_visited_links_waits_out_a_load_past_the_action_timeout_727(self):
-        late_s = state.overlay.ACTION_TIMEOUT_MS / 1000 + 0.5
-        with served_late(late_s) as site, tempfile.TemporaryDirectory() as out:
+    def visited(self, page, *extra):
+        with tempfile.TemporaryDirectory() as out:
             table = pathlib.Path(out, "one.table")
-            table.write_text("vault.visited-links | visited | contrast >= 4.5\n")
+            table.write_text(VISITED_LINE)
             done = child.run(
-                command(f"{site}/{FAULT.name}", out, "--table", table),
+                command(page, out, "--table", table, *extra),
                 timeout=CLI_TIMEOUT_S,
             )
+        return done.returncode, done.stdout, done.stdout + done.stderr
+
+    def test_visited_links_waits_out_a_load_past_the_action_timeout_unlike_one_past_timeout_727(
+        self,
+    ):
+        with served_late(LATE_PAST_ACTION_S) as site:
+            code, printed, why = self.visited(f"{site}/{FAULT.name}")
+        self.assertEqual(code, 1, why)
         self.assertIn(
             'vault.visited-links: fail\n  - [visited] a "Porto in a weekend": once visited it looks as it did\n',
-            done.stdout,
-            done.stdout + done.stderr,
+            printed,
+            why,
         )
+
+    def test_visited_links_is_not_judged_when_a_load_runs_past_timeout_727(self):
+        with served_late(LATE_PAST_ACTION_S, "/pages/a.html") as site:
+            code, printed, why = self.visited(
+                f"{site}/{FAULT.name}", "--timeout", state.overlay.ACTION_TIMEOUT_MS
+            )
+        self.assertEqual(code, 0, why)
+        self.assertIn("vault.visited-links: not judged\n", printed, why)
+        self.assertIn(f"Timeout {state.overlay.ACTION_TIMEOUT_MS}ms exceeded", printed)
+
+    def test_links_that_cannot_visit_this_page_are_left_out_727(self):
+        folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        (folder / "b.html").write_text("<!doctype html><title>b</title>")
+        page = folder / "a.html"
+        page.write_text(
+            "<!doctype html><title>a</title>"
+            '<main><ul><li><a href="b.html">Go</a></li></ul></main>'
+            '<footer><a href="mailto:someone@example.com">Mail</a>'
+            '<a href="b.html" target="_blank">New tab</a>'
+            '<a href="b.html" download>Get</a></footer>'
+        )
+        _, printed, why = self.visited(page)
+        self.assertNotIn("not judged", printed, why)
 
 
 class TheTableForm(unittest.TestCase):

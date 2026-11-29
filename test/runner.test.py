@@ -343,7 +343,9 @@ class HungCalls(unittest.TestCase):
 
         self.assertEqual(self.exits(work), ((2, None), ""))
 
-    def test_a_call_rendering_in_a_second_browser_is_left_to_finish_727(self):
+    def test_a_call_rendering_in_a_second_browser_is_left_to_finish_unlike_a_dying_renderer_727(
+        self,
+    ):
         def work():
             with runner.chromium() as browser:
                 folder = tempfile.mkdtemp()
