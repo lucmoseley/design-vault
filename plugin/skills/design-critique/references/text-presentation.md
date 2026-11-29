@@ -94,7 +94,7 @@ Records: `vault.prose-emphasis`, `vault.emphasis-share`, `vault.emphasis-form`.
 
 - **Why.** Bold and italic stand out because they are rare; used often, nothing stands out. A sans serif's italic barely slants, so bold does the job there. Underline belongs to links.
 - **Trade-off.** In an interface already full of semibold labels, bold in prose loses some force.
-- **Clash.** `vault.link-style` owns the underline.
+- **Clash.** `vault.link-style` owns the underline. The GOV.UK style guide's A to Z (as read Nov 2026) rules out both cues: "Do not use italics", and bold only for interface elements in instructions, "Do not use bold in other situations, for example to emphasise text"; it emphasises by front-loading sentences, headings, bullets and callouts. The records keep bold or italic as the cue, because Butterick, MDN and USWDS accept it and GOV.UK's own Design System lets bold "emphasise particular words in a transaction" (font override classes), so GOV.UK splits between its content guide and its components. GOV.UK's no-italic agrees with this section's bold in a sans. The records ask for no emphasis, only its form where it is used: prose emphasised by structure alone passes, and a project whose rules file adopts the GOV.UK content guide keeps its running text free of bold and italic.
 
 ### One among equals
 
