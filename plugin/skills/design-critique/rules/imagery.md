@@ -228,6 +228,36 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - ledger: IMG-18, IMG-22
 - status: live
 
+### vault.icon-market
+- applies-when: web-surface; every icon on a page served in more than one language or market
+- question: Does each icon avoid hand gestures, body parts, flags, religious symbols and objects found in only one country (a US roadside mailbox rather than a letter), and where a mark reads otherwise in a target market (a check mark, which can mean incorrect in Japan), take that market's form or a text label?
+- answered-by: look
+- writes: icon symbol by market
+- yields-to: vault.icon-use, level 2
+- source: Microsoft Learn, Globalization, Using Images and Icons (26 Mar 2024, as read Nov 2026): "consider whether the symbol has the same meaning in all target markets", "where possible, avoid flags", "Avoid using gestures or anatomical symbols to represent concepts as the meaning might not be conveyed correctly in target markets", the US mailbox "superseded by the letter symbol"; W3C, Ishida, "Designing for International Users" (2007), slide 52: the check mark "In some countries, however, such as Japan, it can indicate 'incorrect'. Japanese often convert check marks to circles", slide 55: gestures "should be used with extreme care"; Apple HIG Right to left (as read Nov 2026): "Don't flip logos or universal signs and marks"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: On a page for several markets, draw no hand gesture, body part, flag, religious mark or single-country object as an icon; where a mark like the check reads otherwise in a target market, give that market its own form or a word.
+- reasons: design-critique/references/house-principles.md#icons-earn-their-place
+- ledger: IMG-18
+- status: staged
+
+### vault.rating-star
+- applies-when: web-surface; every rating shown as a row of symbols
+- question: Is each rating drawn as stars, with the star standing for no other meaning on the page, such as a favourite or a save?
+- answered-by: look
+- writes: rating symbol
+- yields-to: vault.icon-use, level 2
+- source: Apple HIG, Rating indicators (new 23 Sep 2022, as read Nov 2026): "The star is a very recognizable ranking symbol, and people may not associate other symbols with a rating scale"; Microsoft Learn, Globalization, Using Images and Icons (26 Mar 2024, as read Nov 2026): GUIs "have now settled on several symbols that are broadly understood, including ... a star for favorites"; GOV.UK Design System, Images, Icons (updated March 2023, as read Oct 2026): "Do not use a single icon to represent more than one thing"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Draw ratings as stars, and mark favourites or saves with another symbol.
+- reasons: design-critique/references/house-principles.md#icons-earn-their-place
+- ledger: IMG-18
+- status: staged
+
 ### vault.current-icon
 - applies-when: web-surface; every nav or tab set whose items carry icons and mark the current or selected one
 - question: Does the current or selected item's icon take its filled form, drawn with at least a quarter more ink than the median of the set's other icons?
@@ -260,6 +290,22 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - reasons: design-critique/references/surface-styling.md#outline-and-filled-icons
 - ledger: IMG-29, NEW2-67
 - status: live
+
+### vault.icon-fill-dark
+- applies-when: web-surface; every interface icon with an outline and a filled form on a page with a dark appearance or dark ground
+- question: On the dark appearance, does each icon keep the outline or filled form its role gives it on the light one, with any change for the dark ground made by colour or a lighter stroke rather than by switching outline icons to filled?
+- answered-by: look
+- writes: icon fill on dark
+- yields-to: vault.icon-fill, vault.stroke-weight, level 2
+- source: Apple HIG SF Symbols (as read Nov 2026): "the view that displays a symbol determines whether to use outline or fill", symbols "automatically adapt to ... appearance modes like vibrancy and Dark Mode" through system colours; Apple HIG Dark Mode (as read Nov 2026): "Symbols work well in both appearance modes when you use dynamic colors to tint them"; Google for Developers, Material Symbols guide (updated 26 Sep 2024): fill "To convey a state transition", and "To reduce glare for a light symbol on a dark background, use a low grade"; strength: design-system guidance
+- era: dated 2027-11-30
+- owner: vault
+- stage: treatment
+- target: Keep each icon's outline or filled form the same in dark mode as in light; adjust it for the dark ground by colour and a lighter stroke, not by filling it.
+- parts: icon
+- reasons: design-critique/references/surface-styling.md#outline-and-filled-icons
+- ledger: NEW2-67
+- status: staged
 
 ### vault.icon-optical-size
 - applies-when: web-surface; every interface icon drawn at more than one size, or at a size other than its design size
@@ -614,6 +660,22 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - reasons: design-critique/references/edges-and-contrast.md#edges-and-text-over-images
 - ledger: SUR-43
 - status: live
+
+### vault.card-over-image
+- applies-when: web-surface; every card set over a photograph, video or busy ground
+- question: Does each card over an image take an opaque fill, or a blur material thick enough that its text holds full contrast against the worst area behind it, rather than separating from the image by a hairline, a shadow or a thin translucent tint alone?
+- answered-by: look
+- writes: card over an image
+- yields-to: vault.text-on-photo, vault.contrast, vault.edge-over-image, level 2
+- source: W3C Understanding SC 1.4.11 (WCAG 2.2, as read Nov 2026): a component whose "visible content (such as text ...)" identifies it needs no boundary, and a varied ground is tested at "the least contrasting area"; Apple HIG Materials (as read Nov 2026): "Thicker materials, which are more opaque, can provide better contrast for text", the regular variant "when background content might create legibility issues", and "a dark dimming layer of 35% opacity" over bright content; strength: design-system guidance, applying WCAG 2.2 SC 1.4.11
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give a card that sits on a photo an opaque fill, or a blur thick enough for its text against the busiest part of the image; don't rely on a hairline or shadow to lift it off the image.
+- parts: card
+- reasons: design-critique/references/edges-and-contrast.md#edges-and-text-over-images
+- ledger: SUR-43
+- status: staged
 
 ### vault.image-edge
 - applies-when: web-surface; every photo, avatar and thumbnail whose own edge can match the ground it sits on

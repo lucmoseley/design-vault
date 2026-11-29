@@ -71,11 +71,12 @@ Records: `vault.chart-contrast`, `vault.chart-carried`.
 
 ### Navigation by window width
 
-Record: `vault.nav-by-width`.
+Records: `vault.nav-by-width`, `vault.local-nav-place`.
 
 - **Why.** A phone window under 600 px wide has room for a few destinations along one edge, and a tablet or desktop window has room beside the content (Android window size classes). Apps put their main destinations at the bottom on a phone, where the thumb reaches, and in a side rail on wider windows.
 - **Trade-off.** A web site's visitors look for its navigation in the top header, so a site keeps it there and follows `vault.visible-nav`'s four-link rule.
 - **Clash.** None beyond `vault.visible-nav`, which it yields to.
+- **Secondary navigation.** A section's own links sit under the main navigation, so the two bars' order shows their scope (NN/g). A shallow set takes one row under the header. A row holds two or three tiers before it eats into the content, so a deeper set or one of more than five links takes a left column beside the content, the inverted L that Carbon and USWDS both build. The trade-off is that the column takes width from the content, and each nested tier indents further into it. Below 1024 px the column cannot fit beside the content, so USWDS moves it under the content and Carbon puts it behind the header's menu button.
 
 ### Striped rows
 
@@ -111,8 +112,8 @@ Record: `vault.map-list`.
 
 ### Filters and sort
 
-Record: `vault.filter-place`.
+Records: `vault.filter-bar`, `vault.filter-panel`, `vault.filter-drawer`.
 
 - **Why.** Beside a map, a filter sidebar squeezes the list; a bar above both left room and tested well (Baymard 2022). Without a map, filters kept in view on desktop are used more than filters behind a button (Baymard 2026).
 - **Trade-off.** A horizontal bar holds fewer filters at once than a sidebar; the rest go behind a "More filters" control.
-- **Clash.** `vault.option-sets` decides which filters show and which are promoted; this record decides where they sit.
+- **Clash.** `vault.option-sets` decides which filters show and which are promoted; these records decide where they sit.
