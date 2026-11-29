@@ -4,6 +4,7 @@ import io
 import os
 import pathlib
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -100,6 +101,23 @@ class ClaudeBin(unittest.TestCase):
 
 
 # #711
+PLANTS = os.path.join(HERE, "../kits/planted-faults/tools/gate-plants.py")
+SCORE = os.path.join(HERE, "../kits/planted-faults/tools/score.py")
+PROMPT_STUB = (
+    "#!/usr/bin/env python3\n"
+    "import sys\n"
+    "open('prompt.txt', 'w').write(sys.stdin.read())\n"
+)
+
+
+def load_plants(work):
+    with mock.patch.dict(os.environ, {"KIT_WORK": work}):
+        spec = importlib.util.spec_from_file_location("planted_faults_plants", PLANTS)
+        plants = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(plants)
+    return plants
+
+
 class GateFacts(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp()
@@ -117,33 +135,97 @@ class GateFacts(unittest.TestCase):
             (packet / f).parent.mkdir(parents=True, exist_ok=True)
             (packet / f).write_text("x")
         (packet / "sheet").mkdir()
-        for f in ("sheet-desktop.png", "sheet-phone.png", "sheet.json"):
+        for f in self.runner.SHEET_FILES:
             (packet / "sheet" / f).write_text("x")
+        stub = pathlib.Path(self.work, "claude-stub")
+        stub.write_text(PROMPT_STUB)
+        stub.chmod(0o755)
         cid = self.runner.CID["r2-v7g"]
-        seen = {}
-
-        def child(folder, prompt, *a, **k):
-            seen["prompt"], seen["folder"] = prompt, folder / cid
-            return True
-
         with (
-            mock.patch.object(self.runner, "run_child", child),
+            mock.patch.dict(os.environ, {"WFC_CLAUDE_BIN": str(stub)}),
             contextlib.redirect_stdout(io.StringIO()),
+            contextlib.redirect_stderr(io.StringIO()),
         ):
             self.runner.gate_job(1, load, 3, critic="a", group=[cid])
-        return seen
+        folder = self.runner.gate_folder(1, load, 3, critic="a", group=[cid])
+        return folder / cid, (folder / "prompt.txt").read_text()
 
     def test_a_moving_load_hands_each_critic_the_contact_sheets_and_names_them(self):
-        seen = self.dispatch("M-new")
-        self.assertTrue((seen["folder"] / "sheet/sheet-desktop.png").exists())
-        self.assertIn("`sheet/`", seen["prompt"])
-        self.assertNotIn("{SHEETS}", seen["prompt"])
+        cand, prompt = self.dispatch("M-new")
+        self.assertTrue((cand / "sheet/sheet-desktop.png").exists())
+        self.assertIn("`sheet/`", prompt)
+        self.assertNotIn("{SHEETS}", prompt)
 
     def test_a_load_cut_without_has_motion_gets_no_sheets(self):
-        seen = self.dispatch("G-new")
-        self.assertFalse((seen["folder"] / "sheet").exists())
-        self.assertNotIn("`sheet/`", seen["prompt"])
-        self.assertNotIn("{SHEETS}", seen["prompt"])
+        cand, prompt = self.dispatch("G-new")
+        self.assertFalse((cand / "sheet").exists())
+        self.assertNotIn("`sheet/`", prompt)
+        self.assertNotIn("{SHEETS}", prompt)
+
+    def run_tool(self, *args):
+        return subprocess.run(
+            [sys.executable, *args],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "KIT_WORK": self.work},
+        )
+
+    def test_a_gate_run_or_cut_names_its_loads(self):
+        for mode in ("gate", "gate-lists"):
+            p = self.run_tool(SCRIPT, mode)
+            self.assertEqual(p.returncode, 2, mode)
+            self.assertIn(f"{mode} needs --loads", p.stderr)
+
+    def test_a_gate_run_refuses_where_no_candidate_has_the_loads_facts(self):
+        p = self.run_tool(SCRIPT, "gate", "--loads", "M-new", "--cands", "manta-rank")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("M-new: no candidate given has its facts", p.stderr)
+
+    def test_the_scorer_refuses_a_candidate_a_load_did_not_run_on(self):
+        p = self.run_tool(SCORE, "tally", "--critics", "M-old", "--cands", "manta-rank")
+        self.assertEqual(p.returncode, 2)
+        self.assertIn("not every load ran on manta-rank (M-old)", p.stderr)
+
+
+class GatePlantChecks(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.plants = load_plants(self.work)
+
+    def test_a_test_is_its_one_old_and_one_new_load(self):
+        self.assertEqual(self.plants.test_loads("gate-711"), ("M-old", "M-new"))
+        with self.assertRaisesRegex(SystemExit, "names no one old and one new load"):
+            self.plants.test_loads("gate-none")
+
+    def fault(self, **over):
+        return {
+            "faults": [
+                {
+                    "id": "t",
+                    "record": "vault.motion-purpose",
+                    "stage": "treatment",
+                    "area": "motion",
+                    "lists": "gate-711",
+                    **over,
+                }
+            ]
+        }
+
+    def test_a_plant_on_its_records_stage_and_asked_only_by_its_new_load_passes(self):
+        self.plants.check_store(self.fault())
+
+    def test_a_plant_naming_the_wrong_stage_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "is not a role record"):
+            self.plants.check_store(self.fault(stage="role"))
+
+    def test_a_plant_whose_record_its_old_load_asks_is_refused(self):
+        with self.assertRaisesRegex(SystemExit, "M-new asks and M-old does not"):
+            self.plants.check_store(
+                self.fault(
+                    record="vault.focus-colour", stage="treatment", area="interaction"
+                )
+            )
 
 
 if __name__ == "__main__":
