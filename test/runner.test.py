@@ -278,6 +278,50 @@ class HungCalls(unittest.TestCase):
             rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
         )
 
+    def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
+        answer = threading.Event()
+
+        class Held(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/held":
+                    answer.wait(CASE_LIMIT_S)
+                    return
+                self.send_response(200)
+                self.send_header("content-type", "text/html")
+                self.end_headers()
+                self.wfile.write(b'<a href="/held">held</a>')
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Held)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(answer.set)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+
+        def work():
+            with runner.chromium() as browser:
+                second = browser.browser_type.launch_persistent_context(folder)
+                page = second.new_page()
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                call["line"] = sys._getframe().f_lineno + 1
+                with page.expect_navigation():
+                    page.click("a", no_wait_after=True)
+
+        call = {}
+        with mock.patch.object(runner.CallWatch, "_rendering", return_value=False):
+            got, err = self.exits(work)
+        self.assertEqual(got, (None, 7), err)
+        self.assertRegex(
+            err,
+            rf"^EventContextManager\.__exit__ at runner\.test\.py:{call['line']} "
+            rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
+        )
+        self.assertEqual(runner.browser_pids(runner.descendants(os.getpid())), [])
+
     def test_a_call_on_a_page_whose_renderer_died_exits_7_naming_the_call_472(self):
         def work():
             with runner.chromium() as browser:

@@ -130,6 +130,20 @@ def driver_pid(browser):
     return parent if "run-driver" in process_args(parent) else None
 
 
+def until(done):
+    end = time.monotonic() + KILLED_GONE_S
+    while not done() and time.monotonic() < end:
+        time.sleep(WATCH_POLL_S)
+    return done()
+
+
+def killed(pids):
+    for p in pids:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(p, signal.SIGKILL)
+    until(lambda: not any(map(process_args, pids)))
+
+
 class WaitingCall(typing.NamedTuple):
     name: str
     where: str
@@ -210,16 +224,22 @@ class CallWatch:
                 since = now if since is None else since
             if why := self._hung(call, since, began, now):
                 self.fired = why
-                driver = [self.driver] if self.driver else []
-                killed = [self.browser, *descendants(self.browser), *driver]
-                for p in killed:
-                    with contextlib.suppress(ProcessLookupError):
-                        os.kill(p, signal.SIGKILL)
-                # #464
-                end = time.monotonic() + KILLED_GONE_S
-                while any(map(process_args, killed)) and time.monotonic() < end:
-                    time.sleep(WATCH_POLL_S)
+                self._end(call.frame)
                 return
+
+    def _end(self, frame):
+        # #729
+        browsers = descendants(self.driver or self.browser)
+        if not self.driver:
+            browsers.append(self.browser)
+        killed(browsers)
+        if self.driver and not until(lambda: not self._waits_in(frame)):
+            # #464
+            killed([self.driver])
+
+    def _waits_in(self, frame):
+        call = waiting_call(self.main, self.package_dir)
+        return call is not None and call.frame is frame
 
     def renderer_death(self, exc, page_open):
         call = raising_call(exc, self.package_dir)
