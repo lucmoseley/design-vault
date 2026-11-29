@@ -569,6 +569,11 @@ def page_runs(where):
             "--table",
             table_of(where, "carousel"),
         ),
+        "smooth": (
+            os.path.join(FIXTURES, "carousel-smooth.html"),
+            "--table",
+            table_of(where, "carousel"),
+        ),
         "slow": (
             os.path.join(FIXTURES, "slow-script.html"),
             "--table",
@@ -881,6 +886,15 @@ class Pages(unittest.TestCase):
         self.assertEqual(code, 1, out)
         self.assertIn(
             "holds a 2-word frame",
+            " | ".join(f["detail"] for f in got["vault.carousel-timing"]["faults"]),
+            out,
+        )
+
+    def test_a_carousel_turned_by_a_smooth_scroll_is_timed_696(self):
+        code, got, out = self.runs["smooth"]
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            "holds a 2-word frame 2.0 s",
             " | ".join(f["detail"] for f in got["vault.carousel-timing"]["faults"]),
             out,
         )
