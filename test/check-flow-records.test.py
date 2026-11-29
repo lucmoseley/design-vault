@@ -831,6 +831,10 @@ class Pages(unittest.TestCase):
         )
         self.assertIn("run_at", written)
         self.assertEqual(
+            written["url"], "file://" + os.path.join(FIXTURES, "tier01-fault.html")
+        )
+        self.assertEqual(written["table"], table)
+        self.assertEqual(
             got["vault.carousel-timing"]["not_judged"],
             ["carousel: no carousel part declared with a selector (--parts)"],
         )

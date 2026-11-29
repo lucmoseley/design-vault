@@ -1387,9 +1387,9 @@ def run_records(at):
 
 
 def records_main(at):
+    when, json_path = answers_file.start(at.out, "motion.json")
     importlib.import_module("numpy")
     importlib.import_module("PIL")
-    when, json_path = answers_file.start(at.out, "motion.json")
     got, code = runner.run_browser(lambda: run_records(at), at.timeout, at.url)
     if code:
         return code

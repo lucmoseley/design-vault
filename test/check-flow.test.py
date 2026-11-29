@@ -1603,29 +1603,37 @@ class Arguments(unittest.TestCase):
 
 
 class EarlierRun(unittest.TestCase):
-    def fails(self, *extra, outputs):
+    def plant_then_fail(self, page, *extra, outputs, code, why):
         with tempfile.TemporaryDirectory() as out:
             for name in outputs:
                 with open(os.path.join(out, name), "w", encoding="utf8") as fh:
                     fh.write("{}")
-            real = flow.runner.run_browser
-            flow.runner.run_browser = lambda *a: (None, 6)
-            try:
-                code = flow.main(
-                    [os.path.join(FIXTURES, "still.html"), "--out", out, *extra]
-                )
-            finally:
-                flow.runner.run_browser = real
-            self.assertEqual(code, 6)
+            proc = child.run(
+                [sys.executable, SCRIPT, page, "--out", out, *extra],
+                timeout=120,  # guess, #181
+            )
+            self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+            self.assertIn(why, proc.stdout + proc.stderr)
             self.assertEqual(
                 os.listdir(out), [], "an earlier run's files outlive a failed one"
             )
 
-    def test_a_failed_measure_leaves_no_earlier_flow_files(self):
-        self.fails(outputs=["flow.json", "speed.svg", "morph.svg"])
+    def test_a_measure_that_cannot_measure_leaves_no_earlier_flow_files_669(self):
+        self.plant_then_fail(
+            os.path.join(FIXTURES, "still.html"),
+            outputs=["flow.json", "speed.svg", "morph.svg"],
+            code=6,
+            why="cannot measure",
+        )
 
-    def test_a_failed_records_run_leaves_no_earlier_motion_json(self):
-        self.fails("--records", outputs=["motion.json"])
+    def test_a_records_run_on_a_refused_page_leaves_no_earlier_motion_json_669(self):
+        self.plant_then_fail(
+            "http://127.0.0.1:9/",
+            "--records",
+            outputs=["motion.json"],
+            code=5,
+            why="the browser could not load http://127.0.0.1:9/",
+        )
 
 
 class Sweep(unittest.TestCase):
