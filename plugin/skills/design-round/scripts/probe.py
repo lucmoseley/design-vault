@@ -1223,14 +1223,13 @@ def pages(browser, url, *, widths, heights, timeout, given):
     with contextlib.ExitStack() as stack:
         open_ = {}
         for width in widths:
-            options = conditions.device(width)
-            key = tuple(sorted(options.items()))
+            key = tuple(sorted(conditions.device(width).items()))
             if key not in open_:
-                page = stack.enter_context(
-                    conditions.open_page(browser, url, **given, **options)
+                open_[key] = stack.enter_context(
+                    conditions.open_page(
+                        browser, url, width=width, timeout=timeout, **given
+                    )
                 )
-                page.set_default_timeout(timeout)
-                open_[key] = page
             loops = layout.load(open_[key], url, width, heights)
             yield width, open_[key], loops
 

@@ -2561,6 +2561,10 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/load-timeout.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/load/check-overlay-shot.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
