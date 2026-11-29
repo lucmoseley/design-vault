@@ -95,17 +95,47 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - ledger: NAV-88
 - status: live
 
-### vault.filter-place
-- applies-when: web-surface; a results or listing page with filters or sort, at desktop and phone width
-- question: Beside a map, do filters and sort sit in a horizontal bar above the list and map, never a vertical sidebar; on a desktop listing with no map, do they stay visible in a persistent panel; on a phone, are they one fixed button opening a drawer, with the applied filters shown above the results?
+### vault.filter-bar
+- applies-when: web-surface; a results page with filters or sort and a map beside its list, at desktop width
+- question: Where a map sits beside the results list, do the filters and sort sit in one horizontal bar above both, never in a vertical sidebar?
 - answered-by: look
-- writes: filter placement
+- writes: filter placement beside a map
 - yields-to: none
-- source: Baymard, Collins, split-view results (8 Feb 2022): "Displaying filters in a vertical sidebar" crowded the list, and a "horizontal filtering and sorting bar" with a split view "performed very well"; Baymard, MacDonald, "Product Listing Page (PLP) UX" (20 Aug 2026, as read Oct 2026): "On desktop, keep filters visible in a persistent panel", a sticky drawer from a fixed button on mobile, applied filters above the list; strength: domain evidence
+- source: Baymard, Collins, split-view results (8 Feb 2022): "Displaying filters in a vertical sidebar" crowded the list, and a "horizontal filtering and sorting bar" with a split view "performed very well"; strength: domain evidence
 - era: dated 2027-10-19
 - owner: vault
 - stage: role
-- target: With a map beside the list, put filters and sort in one horizontal bar above both; with no map, keep them in a persistent panel on desktop; on a phone, open them from one fixed button into a drawer; show applied filters above the results.
+- target: With a map beside the list, put filters and sort in one horizontal bar above both.
+- reasons: design-critique/references/layout-and-data.md#filters-and-sort
+- ledger: NAV-197
+- status: live
+
+### vault.filter-panel
+- applies-when: web-surface; a results or listing page with filters and no map, at desktop width
+- question: On a desktop results or listing page with no map, do the filters stay visible in a persistent panel?
+- answered-by: look
+- writes: filter placement on desktop
+- yields-to: none
+- source: Baymard, MacDonald, "Product Listing Page (PLP) UX" (20 Aug 2026, as read Oct 2026): "On desktop, keep filters visible in a persistent panel"; strength: domain evidence
+- era: dated 2027-10-19
+- owner: vault
+- stage: role
+- target: With no map, keep the filters visible in a persistent panel on desktop.
+- reasons: design-critique/references/layout-and-data.md#filters-and-sort
+- ledger: NAV-197
+- status: live
+
+### vault.filter-drawer
+- applies-when: web-surface; a results or listing page with filters or sort, at phone width
+- question: On a phone, do the filters open from one fixed button into a drawer, with the applied filters shown above the results?
+- answered-by: look
+- writes: filter placement on a phone
+- yields-to: none
+- source: Baymard, MacDonald, "Product Listing Page (PLP) UX" (20 Aug 2026, as read Oct 2026): a sticky drawer from a fixed button on mobile, applied filters above the list; strength: domain evidence
+- era: dated 2027-10-19
+- owner: vault
+- stage: role
+- target: On a phone, open the filters from one fixed button into a drawer, and show the applied filters above the results.
 - reasons: design-critique/references/layout-and-data.md#filters-and-sort
 - ledger: NAV-197
 - status: live

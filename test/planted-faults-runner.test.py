@@ -44,6 +44,14 @@ class GateLists(unittest.TestCase):
         runner = load_runner(self.work)
         self.assertEqual(runner.pass_plan(["G-710"], None), {"G-710": [1, 2, 3, 4]})
 
+    def test_g_712_reads_its_own_frozen_lists(self):
+        runner = load_runner(self.work)
+        self.assertEqual(runner.pass_plan(["G-712"], None), {"G-712": [1, 2, 3, 4]})
+        self.assertIn(
+            "vault.filter-bar",
+            runner.gate_questions(runner.lists_dir("G-712") / "look-2.txt"),
+        )
+
     def test_a_load_whose_lists_were_never_cut_is_refused(self):
         runner = load_runner(self.work)
         with mock.patch.dict(runner.GATE["G-710"], {"lists": "gate-none"}):
@@ -84,6 +92,59 @@ class ChildTimeout(unittest.TestCase):
             err.getvalue(),
         )
         self.assertEqual((folder / "transcript.jsonl").read_text(), PARTIAL)
+        self.assertFalse((folder / "result.json").exists())
+
+
+# #712
+REPLY = (
+    '{"type":"result","result":"```json\\n'
+    '{\\"answers\\": {\\"c01\\": {\\"vault.map-list\\": {\\"answer\\": \\"yes\\"}}}}'
+    '\\n```"}\n'
+)
+
+
+class GateReplies(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.runner = load_runner(self.work)
+
+    def test_a_left_out_question_is_named_absent_and_a_bad_answer_is_quoted(self):
+        parsed = {"answers": {"c01": {"vault.map-list": {"answer": "n/a"}}}}
+        self.assertEqual(
+            self.runner.gate_unanswered(
+                parsed, ["c01"], ["vault.map-list", "vault.filter-place"]
+            ),
+            [
+                'c01 vault.map-list: {"answer": "n/a"}',
+                "c01 vault.filter-place: absent",
+            ],
+        )
+
+    def test_each_rejected_attempt_keeps_its_own_transcript(self):
+        stub = pathlib.Path(self.work, "claude-stub")
+        stub.write_text(
+            f"#!/usr/bin/env python3\nimport sys\nsys.stdout.write({REPLY!r})\n"
+        )
+        stub.chmod(0o755)
+        folder = pathlib.Path(self.runner.WORK, "runs/r1/G-new/p2-a/g-c01")
+        folder.mkdir(parents=True)
+        with (
+            mock.patch.dict(os.environ, {"WFC_CLAUDE_BIN": str(stub)}),
+            contextlib.redirect_stdout(io.StringIO()),
+        ):
+            ok = self.runner.run_child(
+                folder,
+                "prompt",
+                [],
+                "answers",
+                valid=lambda parsed: self.runner.gate_unanswered(
+                    parsed, ["c01"], ["vault.map-list", "vault.filter-place"]
+                ),
+            )
+        self.assertFalse(ok)
+        for n in (1, 2):
+            self.assertEqual((folder / f"transcript-{n}.jsonl").read_text(), REPLY)
         self.assertFalse((folder / "result.json").exists())
 
 
