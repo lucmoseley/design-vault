@@ -7,6 +7,8 @@ const VERSION = "2.1.299 (Claude Code)";
 const COST_USD = 0.01;
 
 const args = process.argv.slice(2);
+// https://nodejs.org/api/test.html#running-tests-from-the-command-line: node --test loads every .js under test/, with no arguments
+if (!args.length) process.exit(0);
 const value = (flag) => (args.includes(flag) ? args[args.indexOf(flag) + 1] : undefined);
 if (args[0] === "--version") {
   console.log(process.env.FAKE_CLAUDE_VERSION ?? VERSION);
