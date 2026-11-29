@@ -139,6 +139,16 @@ test("an unjudged reference's brief says so, and a moving one's carries its moti
   assert.ok(!moving.includes("Composition:"));
 });
 
+test("a javascript: or data: address gives no Site line and no Visit site link", () => {
+  for (const url of ["javascript:alert(1)", " JavaScript:alert(1)", "data:text/html,<script>alert(1)</script>"]) {
+    for (const entry of [{ ...DATA.entries[1], url }, { ...DATA.entries[1], url: undefined, site_url: url }]) {
+      assert.equal(V.siteAddress(entry), undefined, url);
+      assert.ok(!V.buildBrief(view(), [entry]).includes("Site:"), url);
+    }
+  }
+  assert.equal(V.siteAddress({ ...DATA.entries[1], url: "javascript:alert(1)", site_url: "https://b.example" }), "https://b.example");
+});
+
 test("a brief of several references asks for one direction per reference, and carries the preferences only when asked", () => {
   const one = V.buildBrief(view(), [DATA.entries[0]]), two = V.buildBrief(view(), DATA.entries.slice(0, 2));
   assert.ok(!one.includes("one direction per reference"));

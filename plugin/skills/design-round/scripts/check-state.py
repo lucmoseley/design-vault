@@ -549,6 +549,7 @@ class Run:
             url or self.url,
             init_scripts=(pointer.WATCH_JS, TAP_JS),
             viewport=VIEWPORT,
+            timeout=self.timeout,
             **cond,
         ) as page:
             page.set_default_timeout(overlay.ACTION_TIMEOUT_MS)
@@ -1798,7 +1799,8 @@ def check_target(run, line, ans):
 
 VISITED_JS = r"""() => {
   const page = location.href.split("#")[0];
-  const ok = (a) => __st.drawn(a) && !a.getAttribute("href").startsWith("#") && a.href.split("#")[0] !== page;
+  const visits = (a) => ["http:", "https:", "file:"].includes(a.protocol) && ["", "_self"].includes(a.target) && !a.hasAttribute("download");
+  const ok = (a) => __st.drawn(a) && visits(a) && !a.getAttribute("href").startsWith("#") && a.href.split("#")[0] !== page;
   const chrome = 'nav, [role=navigation], header, footer';
   const content = [...document.querySelectorAll("main li a[href]")]
     .filter((a) => ok(a) && !a.closest(chrome) && !a.querySelector("h1, h2, h3, h4, h5, h6, img, p") && !__st.edged(a.closest("li")));
@@ -1845,6 +1847,7 @@ def check_visited(run, line, ans):
             context.add_init_script(TAP_JS)
             page = context.new_page()
             page.set_default_timeout(overlay.ACTION_TIMEOUT_MS)
+            page.set_default_navigation_timeout(run.timeout)
             page.goto(run.url)
             pointer.settle(page)
             links, seen = [], set()
@@ -1855,8 +1858,8 @@ def check_visited(run, line, ans):
             rest(page)
             before = {path: page.query_selector(path).screenshot() for _, path in links}
             for _, path in links:
-                page.query_selector(path).click()
-                page.wait_for_load_state()
+                with page.expect_navigation():
+                    page.query_selector(path).click(no_wait_after=True)
                 page.go_back()
                 pointer.settle(page)
             rest(page)
@@ -2892,7 +2895,9 @@ def _timed(run, run_for, press=None, then=0):
     from playwright.sync_api import Error as PlaywrightError
 
     seen = {}
-    with conditions.open_page(run.browser, "about:blank", viewport=VIEWPORT) as page:
+    with conditions.open_page(
+        run.browser, "about:blank", viewport=VIEWPORT, timeout=run.timeout
+    ) as page:
         page.context.expose_binding(
             "__stTime", lambda _src, kind, t, extra: seen.setdefault(kind, (t, extra))
         )
@@ -3039,8 +3044,10 @@ def main(argv):
 
     def work():
         with runner.chromium() as browser:
-            with conditions.open_page(browser, at.url, viewport=VIEWPORT) as first:
-                first.set_default_navigation_timeout(at.timeout)
+            with conditions.open_page(
+                browser, at.url, viewport=VIEWPORT, timeout=at.timeout
+            ):
+                pass
             run = Run(
                 browser,
                 at.url,

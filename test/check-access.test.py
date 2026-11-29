@@ -572,6 +572,66 @@ class CarouselWatch(unittest.TestCase):
             keys._shot = shot
 
 
+class FakeClock:
+    def __init__(self):
+        self.t = 0.0
+
+    def monotonic(self):
+        return self.t
+
+
+class FakePage:
+    def __init__(self, clock):
+        self.clock, self.shots, self.waits = clock, 0, []
+
+    def new_page(self):
+        return self
+
+    def goto(self, url, wait_until):
+        pass
+
+    def evaluate(self, js):
+        pass
+
+    def screenshot(self, full_page):
+        self.shots += 1
+        return self.shots
+
+    def wait_for_timeout(self, ms):
+        self.waits.append(ms)
+        self.clock.t += ms / 1000
+
+
+class DrawnWatchSpan(unittest.TestCase):  # #694
+    def watch(self, loaded_s):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        clock = FakeClock()
+        page, real = FakePage(clock), access.time
+        access.time = clock
+        self.addCleanup(setattr, access, "time", real)
+        watch = access.DrawnWatch(page, "page")
+        clock.t += loaded_s
+        return access, page, watch
+
+    def test_a_watch_still_on_time_after_the_pause_page_loads_ends_watch_ms_after_its_first_shot(
+        self,
+    ):
+        access, page, watch = self.watch(0.4)
+        self.assertFalse(watch.overran())
+        watch.shoot_after()
+        self.assertEqual((watch.before, watch.after), (1, 2))
+        self.assertAlmostEqual(page.waits[-1], access.WATCH_MS - 400)
+
+    def test_a_watch_the_pause_page_load_overran_is_shot_again_and_watched_in_full(
+        self,
+    ):
+        access, page, watch = self.watch(1.5)
+        self.assertTrue(watch.overran())
+        watch.finish()
+        self.assertEqual((watch.before, watch.after), (2, 3))
+        self.assertAlmostEqual(page.waits[-1], access.WATCH_MS)
+
+
 class Browsed(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

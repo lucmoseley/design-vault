@@ -285,13 +285,13 @@ def _held(rule, subject, value, why, *, at):
 def _across(browser, url, block, *, parts, timeout):
 
     def read(page):
-        page.set_default_timeout(timeout)
         return [probe.values(page, rule, parts) for rule in block.rules]
 
     pages, _ = cross.crawl(
         browser,
         url,
         read=read,
+        timeout=timeout,
         viewport={"width": ACROSS_WIDTH, "height": conditions.HEIGHTS[-1]},
     )
     out = {}

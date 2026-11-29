@@ -45,9 +45,10 @@ def url(site, page):
 
 def run(site, browser):
     home = url(site, "index.html")
-    pages, unread = cross.crawl(browser, home, read=radius)
-    walks = [cross.walk(browser, url(site, "book.html"), "main form")]
-    phones = cross.phone_urls(browser, list(pages), DEVICES["phone"])
+    ms = cross.runner.LOAD_TIMEOUT_MS
+    pages, unread = cross.crawl(browser, home, read=radius, timeout=ms)
+    walks = [cross.walk(browser, url(site, "book.html"), "main form", timeout=ms)]
+    phones = cross.phone_urls(browser, list(pages), DEVICES["phone"], timeout=ms)
     return pages, unread, walks, phones
 
 

@@ -534,9 +534,12 @@ def run(browser, url, blocks, *, parts, unset, timeout):
         if target is None:
             continue
         with conditions.open_page(
-            browser, target, rtl=load == RTL, init_scripts=(LISTEN_JS,)
+            browser,
+            target,
+            rtl=load == RTL,
+            init_scripts=(LISTEN_JS,),
+            timeout=timeout,
         ) as page:
-            page.set_default_timeout(timeout)
             for width in WIDTHS:
                 layout.load(page, target, width, conditions.HEIGHTS)
                 stamp(page, parts)

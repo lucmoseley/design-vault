@@ -549,6 +549,18 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/claude-fake.js": [
+			"test/calibration-critic.test.js",
+			"test/claude.contract.test.js",
+			"test/ingest.test.js",
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/claude.contract.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/client-originals.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
@@ -946,10 +958,6 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/calibration/stub-claude/claude": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
 		"test/fixtures/check-seams/closed.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -980,6 +988,16 @@
 		],
 		"test/fixtures/check-seams/translucent.html": [
 			"test/check-curves.test.js",
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/claude/json-schema.json": [
+			"test/claude.contract.test.js",
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/claude/stream-json.jsonl": [
+			"test/claude.contract.test.js",
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1133,6 +1151,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/flow/carousel-late-built.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/carousel-smooth.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1645,10 +1667,6 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/ingest/claude.js": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
 		"test/fixtures/ingest/mislabelled.png": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1841,6 +1859,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/load/distinct.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/load/flex.woff": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1862,6 +1884,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/load/make-net-fonts.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/near.ttf": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2551,6 +2577,10 @@
 		"test/ledger-upkeep.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/load-timeout.test.py": [
+			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/load/check-overlay-shot.py": [

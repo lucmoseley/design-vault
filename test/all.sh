@@ -55,9 +55,40 @@ python3 test/check-markup.test.py	chromium
 python3 test/check-style.test.py	images chromium
 python3 test/check-state.test.py	images chromium
 python3 test/check-text.test.py	chromium
+python3 test/load-timeout.test.py	images chromium
 python3 test/drive-pointer.test.py	chromium
 python3 test/video-sheet.test.py	images video'
+PIP_INSTALL='python3 -m pip install --only-binary :all: -r plugin/requirements.txt'
+install_images() {
+  local module
+  for module in numpy PIL scipy; do
+    need "the Python package $module, for $1" "$PIP_INSTALL" python3 -c "import $module"
+  done
+}
+install_chromium() {
+  need "the Python package playwright, for $1" "$PIP_INSTALL && python3 -m playwright install chromium" \
+    python3 -c 'import playwright.sync_api'
+  python3 -c 'import playwright.sync_api' 2>/dev/null &&
+    need "Playwright's Chromium, for $1" 'python3 -m playwright install chromium' \
+      python3 -c 'from playwright.sync_api import sync_playwright
+with sync_playwright() as p: p.chromium.launch().close()'
+}
+install_openssl() {
+  need "the openssl command, for $1" 'sudo apt install openssl' command -v openssl
+}
+install_video() {
+  need "the Python package av, for $1" "$PIP_INSTALL" python3 -c "import av"
+}
+install_npm() {
+  [ -f plugin/package.json ] || return 0
+  node "$vault/plugin-deps.js"
+  need "the plugin's npm packages at plugin/package-lock.json's versions, for $1" 'npm ci --ignore-scripts --prefix plugin' \
+    node "$vault/plugin-deps.js" --check
+}
 known_needs=(images chromium openssl video npm)
+for word in "${known_needs[@]}"; do
+  declare -F "install_$word" >/dev/null || { echo "test/all.sh: known_needs holds '$word', which has no install_$word check" >&2 && exit 2; }
+done
 suites=()
 declare -A needs=()
 while IFS=$'\t' read -r suite need; do
@@ -199,38 +230,10 @@ suites_needing() {
   done
   printf '%s' "$out"
 }
-if [ -f plugin/package.json ] && for_npm="$(suites_needing npm)"; then
-  node "$vault/plugin-deps.js"
-  need "the plugin's npm packages at plugin/package-lock.json's versions, for $for_npm" 'npm ci --ignore-scripts --prefix plugin' \
-    node "$vault/plugin-deps.js" --check
-fi
-if [[ " ${run[*]} " == *" python3 "* ]]; then
-  pip_install='python3 -m pip install --only-binary :all: -r plugin/requirements.txt'
-  need python3 'Python 3, from miniforge (the machine-wide Python)' command -v python3
-  if for_images="$(suites_needing images)"; then
-    for module in numpy PIL scipy; do
-      need "the Python package $module, for $for_images" "$pip_install" \
-        python3 -c "import $module"
-    done
-  fi
-  if for_video="$(suites_needing video)"; then
-    need "the Python package av, for $for_video" "$pip_install" \
-      python3 -c "import av"
-  fi
-  if for_chromium="$(suites_needing chromium)"; then
-    need "the Python package playwright, for $for_chromium" \
-      "$pip_install && python3 -m playwright install chromium" \
-      python3 -c 'import playwright.sync_api'
-    python3 -c 'import playwright.sync_api' 2>/dev/null &&
-      need "Playwright's Chromium, for $for_chromium" \
-        'python3 -m playwright install chromium' \
-        python3 -c 'from playwright.sync_api import sync_playwright
-with sync_playwright() as p: p.chromium.launch().close()'
-  fi
-  if for_openssl="$(suites_needing openssl)"; then
-    need "the openssl command, for $for_openssl" 'sudo apt install openssl' command -v openssl
-  fi
-fi
+[[ " ${run[*]} " == *" python3 "* ]] && need python3 'Python 3, from miniforge (the machine-wide Python)' command -v python3
+for word in "${known_needs[@]}"; do
+  if for_word="$(suites_needing "$word")"; then "install_$word" "$for_word"; fi
+done
 if ((missing)); then
   echo "test/all.sh: $missing missing — no suite was run." >&2
   exit 1

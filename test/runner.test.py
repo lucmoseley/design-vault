@@ -278,6 +278,60 @@ class HungCalls(unittest.TestCase):
             rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
         )
 
+    def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
+        self.waits_on_a_second_browser(runner.driver_pid)
+
+    def test_a_wait_on_a_second_browser_with_no_driver_found_exits_7_too_729(self):
+        self.waits_on_a_second_browser(lambda browser: None)
+
+    def waits_on_a_second_browser(self, driver_pid):
+        answer = threading.Event()
+
+        class Held(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                if self.path == "/held":
+                    answer.wait(CASE_LIMIT_S)
+                    return
+                self.send_response(200)
+                self.send_header("content-type", "text/html")
+                self.end_headers()
+                self.wfile.write(b'<a href="/held">held</a>')
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Held)
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        self.addCleanup(answer.set)
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+
+        def work():
+            with runner.chromium() as browser:
+                second = browser.browser_type.launch_persistent_context(folder)
+                page = second.new_page()
+                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                call["line"] = sys._getframe().f_lineno + 1
+                with page.expect_navigation():
+                    page.click("a", no_wait_after=True)
+
+        call = {}
+        # #729
+        with (
+            mock.patch.object(runner.CallWatch, "_rendering", return_value=False),
+            mock.patch.object(runner, "driver_pid", driver_pid),
+        ):
+            got, err = self.exits(work)
+        self.assertEqual(got, (None, 7), err)
+        self.assertRegex(
+            err,
+            rf"^EventContextManager\.__exit__ at runner\.test\.py:{call['line']} "
+            rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
+        )
+        self.assertEqual(runner.browser_pids(runner.descendants(os.getpid())), [])
+
     def test_a_call_on_a_page_whose_renderer_died_exits_7_naming_the_call_472(self):
         def work():
             with runner.chromium() as browser:
@@ -340,6 +394,24 @@ class HungCalls(unittest.TestCase):
                 page = browser.new_page()
                 page.wait_for_timeout(PAST_WINDOW_S * 1000)
                 return page.evaluate("1 + 1")
+
+        self.assertEqual(self.exits(work), ((2, None), ""))
+
+    def test_a_call_rendering_in_a_second_browser_is_left_to_finish_unlike_a_dying_renderer_727(
+        self,
+    ):
+        def work():
+            with runner.chromium() as browser:
+                folder = tempfile.mkdtemp()
+                try:
+                    other = browser.browser_type.launch_persistent_context(folder)
+                    page = other.new_page()
+                    page.wait_for_timeout(PAST_WINDOW_S * 1000)
+                    got = page.evaluate("1 + 1")
+                    other.close()
+                    return got
+                finally:
+                    shutil.rmtree(folder, ignore_errors=True)
 
         self.assertEqual(self.exits(work), ((2, None), ""))
 
@@ -407,6 +479,29 @@ class HungCalls(unittest.TestCase):
                 return browser.new_page().evaluate("1 + 1")
 
         self.assertEqual(self.exits(work), ((2, None), ""))
+
+
+class WatchEnd(unittest.TestCase):
+    def test_a_call_still_waiting_once_the_driver_is_killed_exits_7_naming_it_729(
+        self,
+    ):
+        driver = subprocess.Popen(["sleep", str(CASE_LIMIT_S)])
+        self.addCleanup(driver.wait)
+        self.addCleanup(driver.kill)
+        watch = runner.CallWatch.__new__(runner.CallWatch)
+        watch.fired, watch.driver = "Page.evaluate at x.py:1 waited", driver.pid
+        watch._stop = threading.Event()
+        err = io.StringIO()
+        with (
+            mock.patch.object(runner, "UNWOUND_S", 0),
+            mock.patch.object(runner.os, "_exit", side_effect=SystemExit) as exit_,
+            contextlib.redirect_stderr(err),
+            self.assertRaises(SystemExit),
+        ):
+            watch._end()
+        exit_.assert_called_once_with(7)
+        self.assertEqual(err.getvalue(), "Page.evaluate at x.py:1 waited\n")
+        self.assertEqual(driver.wait(CASE_LIMIT_S), -signal.SIGKILL)
 
 
 class RendererDeath(unittest.TestCase):
