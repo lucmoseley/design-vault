@@ -1,8 +1,7 @@
 #!/usr/bin/env node
 /**
  * Prints how many commits touching plugin/ `origin/main` holds past the sha
- * the lucmoseley marketplace pins, fetching it first. A checkout with no
- * `origin/main` counts its local `main`.
+ * the lucmoseley marketplace pins, fetching it first.
  *
  * Usage:
  *   node release-check.js               reads the pin from lucmoseley/claude-plugins with gh, or $WFC_GH
@@ -34,29 +33,29 @@ function readPin() {
 }
 
 const REMOTE_MAIN = "refs/remotes/origin/main";
+// guess, #674
+const FETCH_TIMEOUT_MS = 8000;
 
 function unreleased(repo, pin) {
-  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
-  git("rev-parse", "--git-dir");
-  let fetchFailed = null;
+  const git = (args, options = {}) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options });
+  const hasCommit = (rev) => {
+    try {
+      git(["cat-file", "-e", `${rev}^{commit}`]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+  git(["rev-parse", "--git-dir"]);
+  let fetchError = null;
   try {
-    // guess, #674: beside readPin's 10 s, inside the session-start hook's 20 s
-    execFileSync("git", ["-C", repo, "fetch", "--quiet", "origin", `+refs/heads/main:${REMOTE_MAIN}`], { stdio: ["ignore", "ignore", "pipe"], timeout: 5000 });
+    git(["fetch", "--quiet", "origin", `+refs/heads/main:${REMOTE_MAIN}`], { timeout: FETCH_TIMEOUT_MS });
   } catch (err) {
-    fetchFailed = reason(err);
+    fetchError = reason(err);
   }
-  let ref = "main";
-  try {
-    git("rev-parse", "--verify", "--quiet", `${REMOTE_MAIN}^{commit}`);
-    ref = "origin/main";
-  } catch {}
-  const stale = fetchFailed && ref === "origin/main" ? fetchFailed : null;
-  try {
-    git("cat-file", "-e", `${pin}^{commit}`);
-  } catch {
-    return { count: null, ref, stale };
-  }
-  return { count: Number(git("rev-list", "--count", `${pin}..${ref}`, "--", "plugin/").trim()), ref, stale };
+  if (!hasCommit(REMOTE_MAIN)) return { status: "no-remote-main", fetchError };
+  if (!hasCommit(pin)) return { status: "no-pin", fetchError };
+  return { status: "counted", fetchError, count: Number(git(["rev-list", "--count", `${pin}..${REMOTE_MAIN}`, "--", "plugin/"]).trim()) };
 }
 
 function main(argv) {
@@ -81,11 +80,12 @@ function main(argv) {
   } catch (err) {
     return report(`could not count past pin ${short} (${reason(err)})`);
   }
-  const { count, ref, stale } = result;
-  const caveat = stale ? ` (fetch failed: ${stale}; ${ref} may be behind GitHub)` : "";
-  if (count === null) report(`pin ${short} is not in this checkout; run git fetch, then count again${caveat}`);
-  else if (count === 0) report(`0 unreleased plugin/ commits on ${ref} past pin ${short}${caveat}`);
-  else report(`${count} unreleased plugin/ commits on ${ref} past pin ${short}${caveat} — release them by README §Releasing a plugin change`);
+  const { status, fetchError, count } = result;
+  if (status === "no-remote-main") return report(`no ${REMOTE_MAIN} in this checkout${fetchError ? ` (fetch failed: ${fetchError})` : ""}; unreleased plugin/ commits past pin ${short} unknown`);
+  const caveat = fetchError ? ` (fetch failed: ${fetchError}; counted origin/main as last fetched)` : "";
+  if (status === "no-pin") report(`pin ${short} is not in this checkout ${fetchError ? `(fetch failed: ${fetchError})` : "after fetching origin main"}`);
+  else if (count === 0) report(`0 unreleased plugin/ commits on origin/main past pin ${short}${caveat}`);
+  else report(`${count} unreleased plugin/ commits on origin/main past pin ${short}${caveat} — release them by README §Releasing a plugin change`);
 }
 
 if (require.main === module) main(process.argv.slice(2));
