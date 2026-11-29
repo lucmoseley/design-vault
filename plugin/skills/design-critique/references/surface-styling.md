@@ -145,11 +145,12 @@ Records: `vault.forced-colour-edges`, `vault.shadow-meaning`.
 
 ### A radius scale by element size
 
-Record: `vault.radius-scale`.
+Records: `vault.radius-scale`, `vault.tooltip-radius`.
 
 - **Why.** One scale ties each corner to what the part is, so like parts match and a modal reads larger than a card. Atlassian and Material 3 both step radius up with element size.
 - **Trade-off.** Five steps is a lot of tokens to keep in step. One radius everywhere is simpler but loses the size relation (House DNA bans "one rounding applied to everything by habit").
 - **Clash.** `vault.radius-nesting` sets an inner shape's radius from its parent, and `vault.radius-meaning` keeps checkboxes square-ish and radios round; both win over the scale. The values are the project's.
+- **Tooltips and badges.** A plain tooltip is a line of supporting text, not a container, so it is not one of the popovers `vault.radius-scale` steps above controls. Material, Atlassian and Carbon all give it their smallest or small radius (4px, 4px, 2px), alongside tags and lozenges and below controls. A rich tooltip with a title or actions is a popover and takes the card step (Material medium). The trade-off: a tooltip rounded to match the menus looks softer but reads as a card, and loses its tie to the text it labels. Count badges are where the systems disagree (Material fully rounded, Atlassian 2px), so the project names whether a count badge takes the capsule.
 
 ### One shape family
 
@@ -193,10 +194,10 @@ Record: `vault.glass-dimming`.
 
 ### Outline and filled icons
 
-Records: `vault.icon-fill`, `vault.current-icon`.
+Records: `vault.icon-fill`, `vault.current-icon`, `vault.icon-fill-dark`.
 
 - **Why.** Outline icons sit lightly beside text; a filled one carries more weight, so filling the current tab marks it without colour alone (Apple SF Symbols, Material Symbols).
-- **Trade-off.** Filling too many icons spends that weight (Atlassian). Some craft sites fill icons on dark mode to hold their weight there (Devouring Details); a project may choose that.
+- **Trade-off.** Filling too many icons spends that weight (Atlassian). Some craft sites fill icons on dark mode to hold their weight there (Devouring Details), which spends the fill that marks the current item; Apple adapts symbols to Dark Mode by colour and Material Symbols by a lower grade, so `vault.icon-fill-dark` keeps each icon's form, and a project may still choose the fill.
 - **Clash.** `vault.carry-select` still asks for more than a tint on a selected item; the fill is one such cue.
 - **Why no script answers it.** A script tells a current item's filled icon from its set's outlines by their ink, and `vault.current-icon` does; elsewhere outline against filled does not show in the markup, since an outline icon is often drawn as filled paths, and which places and statuses earn a filled icon is judgement.
 

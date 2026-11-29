@@ -44,11 +44,12 @@ Record: `vault.type-tracking`.
 
 ### Variable fonts and axes
 
-Records: `vault.type-axes`, `vault.axis-properties`.
+Records: `vault.type-axes`, `vault.axis-properties`, `vault.optical-cut`.
 
 - **Why.** A weight-axis variable file weighs about two static weights (measured, #282), so it pays once a page uses three weights, a weight between two named ones, or grade or width. An opsz axis adds 1.5–2.4× more and pays where the face is used at both text and display sizes. Optical sizing is on by default and the browser sets opsz to the used size; setting it by hand is outdated advice (Web Almanac 2024).
 - **Trade-off.** A variable file is one request and many styles; at one or two weights it costs bytes. A variable file's default instance may not be 400 (Fira Code ships at 300), so the weight is always set.
 - **Clash.** The Typography Handbook makes variable fonts the default whatever the count; the byte measurement does not bear that out at one or two weights. A `font` shorthand resets `font-optical-sizing`, `font-size-adjust` and `font-variation-settings` (MDN), so they are set after it.
+- **Separate optical cuts.** An opsz axis makes the cut choice automatic; a static Text or Display cut is the choice only where the family ships no axis, the page does not load it, or a tool cannot drive it (Apple HIG). Each cut has a range its maker designed it for, given as recommended sizes (Type Network) or in the font's STAT table (OpenType). A display cut at body size "tend[s] to break up or clog" (Type Network), while a text cut set large only looks plain, so a doubtful size goes to the text cut. Where the maker states no range, Apple's split at 20 pt (a 17–28 pt band in its variable SF) is the one published line; Typekit warns that fixed screen rules are unlikely to hold, so the maker's range comes first.
 
 ### Width by role
 
