@@ -145,24 +145,34 @@ class WaitingCall(typing.NamedTuple):
     name: str
     where: str
     frame: object
-    owner: object
+    receiver: object
 
 
-# #739
-OWNER_LINKS = ("_impl_obj", "_event", "_sync_base", "_parent", "_frame")
+OWNER_LINKS = (
+    "_impl_obj",
+    "_event",
+    "_sync_base",
+    "_parent",
+    "_frame",
+    "_browser_context",
+    "_channel",
+    "_object",
+)
 
 
-def owning_browser(owner, kind):
-    while owner is not None and not isinstance(owner, kind):
-        owner = next(
+def owning_browser(obj, kind):
+    seen = set()
+    while obj is not None and not isinstance(obj, kind):
+        seen.add(id(obj))
+        obj = next(
             (
                 link
                 for a in OWNER_LINKS
-                if (link := getattr(owner, a, None)) is not None
+                if (link := getattr(obj, a, None)) is not None and id(link) not in seen
             ),
             None,
         )
-    return owner
+    return obj
 
 
 def playwright_call(stack, package_dir):
@@ -205,14 +215,13 @@ class CallWatch:
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
-    def _owner(self, call):
-        # #739
-        return owning_browser(call.owner, type(self.browser_impl))
+    def _browser_of(self, call):
+        return owning_browser(call.receiver, type(self.browser_impl))
 
-    def _rendering(self, owner):
-        if owner is self.browser_impl:
+    def _rendering(self, owning):
+        if owning is self.browser_impl:
             roots = [self.browser]
-        elif owner is None:
+        elif owning is None:
             # #727
             roots = [self.driver or self.browser]
         else:
@@ -252,7 +261,7 @@ class CallWatch:
             now = time.monotonic()
             if held is None or call.frame is not held:
                 held, began = call.frame, now
-            if self._rendering(self._owner(call)):
+            if self._rendering(self._browser_of(call)):
                 since = None
             else:
                 since = now if since is None else since
@@ -278,9 +287,9 @@ class CallWatch:
 
     def renderer_death(self, exc):
         call = raising_call(exc, self.package_dir)
-        if call is None or self._rendering(owner := self._owner(call)):
+        if call is None or self._rendering(owning := self._browser_of(call)):
             return None
-        page_open = any(c.pages for c in (owner or self.browser_impl).contexts)
+        page_open = any(c.pages for c in (owning or self.browser_impl).contexts)
         if not page_open and not call.name.endswith(".new_page"):
             return None
         return (

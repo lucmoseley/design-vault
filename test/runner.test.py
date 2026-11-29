@@ -198,6 +198,13 @@ def renderers_ended(root=None):
         time.sleep(KILL_POLL_S)
 
 
+def with_second_browser(browser, folder):
+    (first,) = runner.browser_pids(runner.descendants(os.getpid()))
+    other = browser.browser_type.launch_persistent_context(folder)
+    (second,) = {*runner.browser_pids(runner.descendants(os.getpid()))} - {first}
+    return first, second, other
+
+
 def renderers_frozen():
     for pid in renderer_pids():
         os.kill(pid, signal.SIGSTOP)
@@ -307,12 +314,8 @@ class HungCalls(unittest.TestCase):
 
         def work():
             with runner.chromium() as browser:
-                (first,) = runner.browser_pids(runner.descendants(os.getpid()))
                 first_page = browser.new_page()
-                other = browser.browser_type.launch_persistent_context(folder)
-                (second,) = {*runner.browser_pids(runner.descendants(os.getpid()))} - {
-                    first
-                }
+                first, second, other = with_second_browser(browser, folder)
                 second_page = other.new_page()
                 page, dying, alive = (
                     (second_page, second, first)
@@ -416,12 +419,8 @@ class HungCalls(unittest.TestCase):
 
         def work():
             with runner.chromium() as browser:
-                (first,) = runner.browser_pids(runner.descendants(os.getpid()))
                 first_page = None if second_raises else browser.new_page()
-                other = browser.browser_type.launch_persistent_context(folder)
-                (second,) = {*runner.browser_pids(runner.descendants(os.getpid()))} - {
-                    first
-                }
+                first, second, other = with_second_browser(browser, folder)
                 second_page = other.new_page()
                 page, dying = (
                     (second_page, second) if second_raises else (first_page, first)
@@ -590,6 +589,10 @@ class OwningBrowser(unittest.TestCase):
                         page.context,
                         page.locator("body"),
                         page.main_frame,
+                        page.mouse,
+                        page.keyboard,
+                        page.touchscreen,
+                        page.context.clock,
                         page.context.new_cdp_session(page),
                         waiting,
                     ):
