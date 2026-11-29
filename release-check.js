@@ -36,11 +36,12 @@ function readPin() {
 const REMOTE_MAIN = "refs/remotes/origin/main";
 
 function unreleased(repo, pin) {
-  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 10000 });
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
   git("rev-parse", "--git-dir");
   let fetchFailed = null;
   try {
-    git("fetch", "--quiet", "origin", `+refs/heads/main:${REMOTE_MAIN}`);
+    // guess, #674: beside readPin's 10 s, inside the session-start hook's 20 s
+    execFileSync("git", ["-C", repo, "fetch", "--quiet", "origin", `+refs/heads/main:${REMOTE_MAIN}`], { stdio: ["ignore", "ignore", "pipe"], timeout: 5000 });
   } catch (err) {
     fetchFailed = reason(err);
   }
