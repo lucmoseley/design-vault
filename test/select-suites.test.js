@@ -18,7 +18,6 @@ const parseRuns = (text) => text.split("\n").filter((l) => l.startsWith("RUN "))
 
 const byHand = allSh(["--plan"]);
 const SUITES = parseRuns(byHand.stdout);
-const PYTHON = SUITES.filter((s) => s.startsWith("python3 "));
 const NODE = SUITES.find((s) => s.startsWith("node "));
 const ALL_SH = fs.readFileSync(path.join(ROOT, "test", "all.sh"), "utf8");
 const ran = (staged) => {
@@ -26,8 +25,15 @@ const ran = (staged) => {
   return p.all ? SUITES : p.suites.filter((s) => !s.why).map((s) => s.suite);
 };
 
-const WIDE_LOADERS = ["python3 test/planted-faults-runner.test.py", "python3 test/planted-faults-score.test.py", "python3 test/check-flow-records.test.py"];
-const NO_FLOW = ["python3 test/cutout.test.py", "python3 test/check-render.test.py", "python3 test/check-clip.test.py", "python3 test/palette.test.py", "python3 test/colour-space.test.py", "python3 test/rule-table.test.py", "python3 test/answers-file.test.py", "python3 test/siblings.test.py", "python3 test/child.test.py", "python3 test/runner.test.py", "python3 test/drive-overlay.test.py", "python3 test/conditions.test.py", "python3 test/drive-form.test.py", "python3 test/check-cross.test.py", "python3 test/drive-pointer.test.py", "python3 test/video-sheet.test.py", "python3 test/check-logo.test.py", "python3 test/check-overlay.test.py", "python3 test/face-profile.test.py"];
+const FAST = [NODE, "bash test/design-round-pointer.test.sh"];
+const runsFor = (script) => ran([`${SCRIPTS}/${script}`]);
+const FLOW = runsFor("check-flow.py");
+const SHEET = runsFor("contact-sheet.py");
+const assertChooses = (chosen, { runs = [], skips = [] }, label) => {
+  for (const suite of runs) assert.ok(chosen.includes(suite), `${label} runs ${suite}`);
+  for (const suite of skips) assert.ok(!chosen.includes(suite), `${label} skips ${suite}`);
+};
+const within = (inner, outer, label) => assert.deepEqual(inner.filter((s) => !outer.includes(s)), [], label);
 
 test("the lander's --shard=k/n runs each suite in exactly one shard, every nth of the list from the kth (#462)", () => {
   const readShard = (k, n) => {
@@ -68,51 +74,52 @@ test("run by hand, all.sh runs every suite file git tracks in test/ and skips no
 
 test("a commit staging only docs/, data/ or images/ files runs the fast checks alone (#146)", () => {
   const p = plan(SUITES, ["docs/research/adopt-or-build.md", "data/gallery.json", "images/a.png"]);
-  assert.deepEqual(ran(["docs/research/adopt-or-build.md", "data/gallery.json", "images/a.png"]), [NODE, "bash test/design-round-pointer.test.sh"]);
+  assert.deepEqual(ran(["docs/research/adopt-or-build.md", "data/gallery.json", "images/a.png"]), FAST);
   assert.ok(p.suites.filter((s) => s.why).every((s) => /none of the 3 staged file\(s\) is one it reads/.test(s.why)));
 });
 
 test("a script a named directory holds is followed, so colour_space.py, which probe.py there loads, runs the suites naming design-round's scripts (#382)", () => {
   const staged = ["plugin/skills/design-project/scripts/colour_space.py"];
   assert.ok(!plan(SUITES, staged).all);
-  const got = ran(staged);
-  for (const suite of ["python3 test/check-dom.test.py", "python3 test/check-load-files.test.py"]) assert.ok(got.includes(suite), suite);
+  assertChooses(ran(staged), { runs: ["python3 test/check-dom.test.py", "python3 test/check-load-files.test.py"] }, "colour_space.py");
 });
 
-test("a directory named by a lone bare word is not followed: check-flow.test.py's \"load\" is a mock target, not test/load/ (#382)", () => {
-  assert.ok(SUITES.includes("python3 test/check-flow.test.py"));
-  assert.ok(!plan(SUITES, [`${SCRIPTS}/cutout.py`]).all);
-  assert.ok(!ran([`${SCRIPTS}/cutout.py`]).includes("python3 test/check-flow.test.py"));
+test("check-flow.py runs the suites that load it and skips those that do not; check-frames.py, which check-flow.py reaches back through probe.py, runs a subset of them, and contact-sheet.py a subset of check-frames.py's", () => {
+  within(FAST, FLOW, "check-flow.py");
+  assertChooses(FLOW, { runs: ["python3 test/check-flow.test.py", "python3 test/check-flow-records.test.py", "python3 test/check-frames.test.py"],
+    skips: ["python3 test/cutout.test.py", "python3 test/palette.test.py"] }, "check-flow.py");
+  const frames = runsFor("check-frames.py");
+  assertChooses(frames, { runs: ["python3 test/check-frames.test.py", "python3 test/look-renders.test.py", "python3 test/check-seams.test.py"],
+    skips: ["python3 test/check-flow.test.py"] }, "check-frames.py");
+  within(frames, FLOW, "check-frames.py");
+  assertChooses(SHEET, { runs: ["python3 test/contact-sheet.test.py", "python3 test/look.test.py"],
+    skips: ["python3 test/check-frames.test.py", "python3 test/check-flow.test.py"] }, "contact-sheet.py");
+  within(FAST, SHEET, "contact-sheet.py");
+  within(SHEET, frames, "contact-sheet.py");
+  assert.deepEqual(runsFor("check-layout.py"), FLOW);
 });
 
-test("check-flow.py runs every suite that loads it, as do check-frames.py and check-layout.py, which check-flow.py reaches back through probe.py; contact-sheet.py runs its own alone", () => {
-  const fast = [NODE, "bash test/design-round-pointer.test.sh"];
-  assert.deepEqual(ran([`${SCRIPTS}/check-flow.py`]), [...fast, ...PYTHON.filter((s) => !NO_FLOW.includes(s))]);
-  assert.deepEqual(ran([`${SCRIPTS}/contact-sheet.py`]), [...fast, ...WIDE_LOADERS, "python3 test/contact-sheet.test.py", "python3 test/crash-exit.test.py", "python3 test/look.test.py", "python3 test/check-load-files.test.py", "python3 test/check-dom.test.py"]);
-  assert.deepEqual(ran([`${SCRIPTS}/check-frames.py`]), [...fast, ...WIDE_LOADERS, "python3 test/check-frames.test.py", "python3 test/contact-sheet.test.py", "python3 test/crash-exit.test.py", "python3 test/look.test.py", "python3 test/check-load-files.test.py", "python3 test/look-renders.test.py", "python3 test/check-seams.test.py", "python3 test/check-dom.test.py"]);
-  assert.deepEqual(ran([`${SCRIPTS}/check-layout.py`]), ran([`${SCRIPTS}/check-flow.py`]));
-});
-
-test("runner.py runs every suite whose script loads it, to open Chromium or name a missing package, the check-flow loaders among them (#640, #556, #598)", () => {
-  const fast = [NODE, "bash test/design-round-pointer.test.sh"];
-  const viaRunner = ["python3 test/runner.test.py", "python3 test/drive-overlay.test.py", "python3 test/conditions.test.py", "python3 test/drive-form.test.py", "python3 test/check-cross.test.py", "python3 test/drive-pointer.test.py", "python3 test/check-logo.test.py", "python3 test/check-overlay.test.py", "python3 test/face-profile.test.py", "python3 test/cutout.test.py", "python3 test/check-render.test.py", "python3 test/video-sheet.test.py"];
-  assert.deepEqual(ran([`${SCRIPTS}/runner.py`]), [...fast, ...PYTHON.filter((s) => !NO_FLOW.includes(s) || viaRunner.includes(s))]);
+test("runner.py runs the suites whose scripts load it, to open Chromium or name a missing package: the check-flow loaders, its own, cutout's, check-render's and video-sheet's (#640, #556, #598)", () => {
+  const viaRunner = runsFor("runner.py");
+  within(FLOW, viaRunner, "runner.py");
+  assertChooses(viaRunner, { runs: ["python3 test/runner.test.py", "python3 test/cutout.test.py", "python3 test/check-render.test.py", "python3 test/video-sheet.test.py"],
+    skips: ["python3 test/palette.test.py", "python3 test/colour-space.test.py"] }, "runner.py");
 });
 
 test("a suite runs for its own test file, its fixtures, and a script its test runs", () => {
   assert.ok(ran(["test/cutout.test.py"]).includes("python3 test/cutout.test.py"));
-  assert.deepEqual(ran(["test/fixtures/flow/new-page.html"]).filter((s) => PYTHON.includes(s)), ["python3 test/check-flow.test.py", "python3 test/check-flow-records.test.py"]);
-  assert.deepEqual(ran([`${SCRIPTS}/fall.js`]).filter((s) => PYTHON.includes(s)), ["python3 test/check-flow.test.py", ...WIDE_LOADERS, "python3 test/crash-exit.test.py", "python3 test/check-load-files.test.py", "python3 test/check-dom.test.py"]);
+  assertChooses(ran(["test/fixtures/flow/new-page.html"]), { runs: ["python3 test/check-flow.test.py", "python3 test/check-flow-records.test.py"],
+    skips: ["python3 test/cutout.test.py", "python3 test/check-dom.test.py"] }, "a flow fixture");
+  within(FAST, runsFor("fall.js"), "fall.js");
+  assertChooses(runsFor("fall.js"), { runs: ["python3 test/check-flow.test.py", "python3 test/check-dom.test.py"],
+    skips: ["python3 test/cutout.test.py", "python3 test/contact-sheet.test.py"] }, "fall.js");
 });
 
 test("a suite runs for a module beside it that it imports by name, as every Chromium suite does test/child.py (#454)", () => {
   const p = plan(SUITES, ["test/child.py"]);
   assert.equal(p.all, undefined, p.all);
-  const chosen = ran(["test/child.py"]);
-  for (const suite of ["python3 test/child.test.py", "python3 test/check-access.test.py", "python3 test/check-seams.test.py"]) {
-    assert.ok(chosen.includes(suite), suite);
-  }
-  assert.ok(!chosen.includes("python3 test/cutout.test.py"));
+  assertChooses(ran(["test/child.py"]), { runs: ["python3 test/child.test.py", "python3 test/check-access.test.py", "python3 test/check-seams.test.py"],
+    skips: ["python3 test/cutout.test.py"] }, "test/child.py");
 });
 
 test("an unrecognised file under plugin/**/scripts/ or test/, or the runner itself, runs every suite", () => {
@@ -130,11 +137,11 @@ test("a file only the fast checks read is recognised, so it runs no Python suite
 });
 
 test("a script joined on from a directory a test named runs that test's suite (#486)", () => {
-  const dom = [...WIDE_LOADERS, "python3 test/crash-exit.test.py", "python3 test/check-load-files.test.py", "python3 test/check-dom.test.py"];
-  for (const file of ["check-dom.py", "check-dom.table"]) {
-    assert.equal(plan(SUITES, [`${SCRIPTS}/${file}`]).all, undefined, file);
-    assert.deepEqual(ran([`${SCRIPTS}/${file}`]).filter((s) => PYTHON.includes(s)), dom, file);
-  }
+  const dom = runsFor("check-dom.py");
+  within(FAST, dom, "check-dom.py");
+  assertChooses(dom, { runs: ["python3 test/check-dom.test.py", "python3 test/check-load-files.test.py"], skips: ["python3 test/check-flow.test.py"] }, "check-dom.py");
+  assert.equal(plan(SUITES, [`${SCRIPTS}/check-dom.table`]).all, undefined);
+  assert.deepEqual(runsFor("check-dom.table"), dom);
 });
 
 test("a file check-layout.py loads runs every suite that loads check-layout.py (#486)", () => {
@@ -142,7 +149,7 @@ test("a file check-layout.py loads runs every suite that loads check-layout.py (
   for (const file of ["layout-records.py", "check-measure.py", "drive-overlay.py", "probe.py"]) {
     assert.equal(plan(SUITES, [`${SCRIPTS}/${file}`]).all, undefined, file);
     const chosen = ran([`${SCRIPTS}/${file}`]);
-    assert.deepEqual(layout.filter((s) => !chosen.includes(s)), [], file);
+    within(layout, chosen, file);
   }
 });
 
@@ -162,8 +169,6 @@ const relist = (from, to) => {
   return ALL_SH.replace(from, to);
 };
 
-const FAST = [NODE, "bash test/design-round-pointer.test.sh"];
-const SHEET = [...FAST, ...WIDE_LOADERS, "python3 test/contact-sheet.test.py", "python3 test/crash-exit.test.py", "python3 test/look.test.py", "python3 test/check-load-files.test.py", "python3 test/check-dom.test.py"];
 const relisting = (after) => plan(SUITES, ["test/all.sh"], { before: ALL_SH, after });
 const runs = (p) => p.suites.filter((s) => !s.why).map((s) => s.suite);
 
@@ -242,6 +247,20 @@ test("a script a followed directory holds, named by no suite, still runs every s
   }
 });
 
+test("a directory named by a lone bare word is not followed: a suite whose only \"load\" is a word is not run for runner.py, which test/load/ loads (#382)", () => {
+  const word = "test/lone-word.test.py";
+  const suite = `python3 ${word}`;
+  fs.writeFileSync(path.join(repo, word), 'mode = "lo' + 'ad"\n');
+  try {
+    const scratchPlan = require(path.join(repo, "test", "select-suites.js")).plan;
+    assert.match(fs.readFileSync(path.join(repo, "test", "lo" + "ad", "renderer-kill.py"), "utf8"), /"runner\.py"/);
+    const chosen = runs(scratchPlan([...SUITES, suite], [`${SCRIPTS}/runner.py`]));
+    assertChooses(chosen, { runs: ["python3 test/runner.test.py"], skips: [suite] }, "runner.py");
+  } finally {
+    fs.rmSync(path.join(repo, word));
+  }
+});
+
 test("a commit through its own index file, as commit-paths.js makes, is judged on that index, not the shared one", () => {
   touch(`${SCRIPTS}/check-flow.py`);
   git(["add", `${SCRIPTS}/check-flow.py`]);
@@ -261,7 +280,7 @@ test("a plain commit is judged on the shared index, and VAULT_ALL_SUITES=1 runs 
   touch(`${SCRIPTS}/check-flow.py`);
   git(["add", `${SCRIPTS}/check-flow.py`]);
   git(["commit", "-q", "-m", "shared"]);
-  assert.deepEqual(readPlanRuns(), SUITES.filter((s) => !NO_FLOW.includes(s)));
+  assert.deepEqual(readPlanRuns(), FLOW);
 });
 
 test("in workflow-core's gate, which drops GIT_INDEX_FILE and sets WFC_GATE_SEAT, staged files choose; by hand they do not (#457)", () => {
