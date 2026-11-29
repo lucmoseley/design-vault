@@ -98,6 +98,39 @@ class ChildTimeout(unittest.TestCase):
         self.assertFalse((folder / "result.json").exists())
 
 
+# #693
+class UsageLimit(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.runner = load_runner(self.work)
+        replies = pathlib.Path(self.work, "replies.json")
+        replies.write_text(json.dumps([{"usageLimit": "You've hit your limit"}]))
+        self.calls = pathlib.Path(self.work, "calls.jsonl")
+        self.env = mock.patch.dict(
+            os.environ,
+            {
+                "WFC_CLAUDE_BIN": CLAUDE,
+                "FAKE_CLAUDE_REPLIES": str(replies),
+                "FAKE_CLAUDE_LOG": str(self.calls),
+            },
+        )
+        self.env.start()
+        self.addCleanup(self.env.stop)
+
+    def test_a_usage_limit_result_stops_the_run_without_a_second_attempt(self):
+        folder = pathlib.Path(self.runner.WORK, "runs/r1/W/c01")
+        folder.mkdir(parents=True)
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err), contextlib.redirect_stdout(err):
+            ok = self.runner.run_child(folder, "prompt", [], "findings")
+        self.assertFalse(ok)
+        self.assertTrue(self.runner.STOP.is_set())
+        self.assertEqual(len(self.calls.read_text().splitlines()), 1)
+        self.assertIn("USAGE LIMIT: You've hit your limit", err.getvalue())
+        self.assertFalse((folder / "result.json").exists())
+
+
 # #712
 REPLY = (
     '{"type":"result","result":"```json\\n'

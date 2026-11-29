@@ -24,7 +24,7 @@ const JSON_CALL = { args: ["-p", "Give the word OK as the answer field.", "--out
 const STREAM_CALL = { args: ["--print", "--output-format", "stream-json", "--verbose", ...BARE], input: "Reply with the single word OK.", reply: { text: "OK" } };
 const TYPE = "type";
 const RESULT_READ = {
-  type: TYPE, subtype: TYPE, is_error: TYPE, result: TYPE, structured_output: "skeleton", total_cost_usd: TYPE, num_turns: TYPE, modelUsage: TYPE,
+  type: TYPE, subtype: TYPE, is_error: TYPE, api_error_status: TYPE, api_error: TYPE, result: TYPE, structured_output: "skeleton", total_cost_usd: TYPE, num_turns: TYPE, modelUsage: TYPE,
   usage: { input_tokens: TYPE, output_tokens: TYPE, cache_read_input_tokens: TYPE, cache_creation_input_tokens: TYPE },
 };
 
@@ -92,6 +92,17 @@ test("a stdin prompt under stream-json --verbose prints the system init first an
   const [fake, real] = [events(r.stdout), recorded(STREAM_RECORDED)];
   for (const each of [fake, real]) assert.deepEqual([each[0].type, each[0].subtype, each.at(-1).type], ["system", "init", "result"]);
   assert.deepEqual(read(fake.at(-1), RESULT_READ), read(real.at(-1), RESULT_READ), stale);
+});
+
+// #693
+test("a usage-limit reply is a success-subtype result of the recorded shape that carries is_error, its 429 and api_error usage_limit_reached", () => {
+  const r = call(FAKE, { ...STREAM_CALL, reply: { usageLimit: "You've hit your limit" } });
+  assert.equal(r.status, 0, r.stderr);
+  const [fake, [real]] = [JSON.parse(r.stdout.trim().split("\n").at(-1)), recorded(JSON_RECORDED)];
+  const { structured_output: _, ...expected } = read(real, RESULT_READ);
+  const { structured_output: __, ...got } = read(skeleton(fake), RESULT_READ);
+  assert.deepEqual(got, { ...expected, api_error_status: "number", api_error: "string" }, stale);
+  assert.deepEqual([fake.subtype, fake.is_error, fake.api_error_status, fake.api_error], ["success", true, 429, "usage_limit_reached"]);
 });
 
 test("the fake run with no arguments, as node --test loads it, exits 0 and prints nothing, but with arguments and no format exits 2 naming both formats (#698)", () => {
