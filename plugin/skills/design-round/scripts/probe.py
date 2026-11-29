@@ -506,18 +506,13 @@ const rgba = (() => {
 
 ELEMENTS_JS = (
     flow.LABEL_JS
+    + flow.CLIP_JS
     + RGBA_JS
     + r"""
 (els, { reads, groups, all, stash, places }) => {
   const clipped = (el, cs, r) => {
     if (r.width <= 1 && r.height <= 1 && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) return true;
-    const rc = /^rect\((.*)\)$/.exec(cs.clip);
-    if (rc && (cs.position === 'absolute' || cs.position === 'fixed')) {
-      const [t, ri, b, l] = rc[1].split(/[\s,]+/).map((v, i) => (v === 'auto' ? [0, r.width, r.height, 0][i] : parseFloat(v)));
-      if (b <= t || ri <= l) return true;
-    }
-    const inset = /^inset\(\s*([\d.]+)%/.exec(cs.clipPath);
-    return !!inset && parseFloat(inset[1]) >= 50;
+    return clipRectGone(cs, r) || insetGone(el, cs);
   };
   const drawn = (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;

@@ -1,0 +1,34 @@
+<!doctype html>
+<html><head><style>
+body { margin: 0; overflow: hidden; }
+.box { position: absolute; top: 0; left: 0; width: 40px; height: 40px; background: #333; }
+#own { top: 100px; left: 40px; clip-path: inset(0 0 0 100%); }
+.holder { position: absolute; left: 40px; width: 400px; height: 40px; }
+#window { top: 200px; clip-path: inset(0 0 0 300px); }
+#open { top: 300px; }
+#circle { top: 400px; clip-path: circle(400px at 0 0); }
+#half { top: 500px; transform: scale(0.5); clip-path: inset(0 0 0 150px); }
+#half > .box { left: 160px; }
+#mirror { top: 600px; transform: scaleX(-1); clip-path: inset(0 0 0 300px); }
+#tilt { top: 700px; rotate: 180deg; clip-path: inset(0 0 0 300px); }
+#mirror > .box, #tilt > .box { left: 300px; }
+</style></head>
+<body>
+<div class="box" id="own"></div>
+<div class="holder" id="window"><div class="box" id="behind"></div></div>
+<div class="holder" id="open"><div class="box" id="bare"></div></div>
+<div class="holder" id="circle"><div class="box" id="round"></div></div>
+<div class="holder" id="half"><div class="box" id="scaled"></div></div>
+<div class="holder" id="mirror"><div class="box" id="flipped"></div></div>
+<div class="holder" id="tilt"><div class="box" id="turned"></div></div>
+<script>
+const timing = { duration: 400, easing: "cubic-bezier(0.33, 1, 0.68, 1)", fill: "forwards" };
+document.getElementById("own").animate(
+  [{ transform: "translateX(0)", clipPath: "inset(0 0 0 100%)" },
+   { transform: "translateX(300px)", clipPath: "inset(0)" }], timing);
+for (const id of ["behind", "bare", "round", "scaled", "flipped", "turned"]) {
+  document.getElementById(id).animate(
+    [{ transform: "translateX(0)" }, { transform: "translateX(300px)" }], timing);
+}
+</script>
+</body></html>
