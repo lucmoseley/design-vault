@@ -43,6 +43,12 @@ class GateLists(unittest.TestCase):
         runner = load_runner(self.work)
         self.assertEqual(runner.pass_plan(["G-710"], None), {"G-710": [1, 2, 3, 4]})
 
+    def test_a_load_whose_lists_were_never_cut_is_refused(self):
+        runner = load_runner(self.work)
+        with mock.patch.dict(runner.GATE["G-710"], {"lists": "gate-none"}):
+            with self.assertRaisesRegex(ValueError, "no frozen lists for G-710"):
+                runner.pass_plan(["G-710"], None)
+
     def test_a_load_the_kit_does_not_run_is_named_as_such(self):
         runner = load_runner(self.work)
         with self.assertRaisesRegex(ValueError, "no gate load G-typo"):

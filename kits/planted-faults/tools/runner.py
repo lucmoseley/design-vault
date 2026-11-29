@@ -535,6 +535,8 @@ def gate_lists(loads):
 
 
 def gate_passes(load):
+    if not lists_dir(load).is_dir():
+        raise ValueError(f"no frozen lists for {load} in {lists_dir(load)}")
     return sorted(int(f.stem.split("-")[1]) for f in lists_dir(load).glob("look-*.txt"))
 
 
