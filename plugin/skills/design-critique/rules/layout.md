@@ -509,7 +509,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.grid-ornament
 - applies-when: web-surface; every visible page frame, column rule, grid line or crosshair mark
-- question: Is a visible page frame, grid line or crosshair mark either one the brief, a direction card or the project's rules file asks for, or the site's own signature, drawn in vault.border-roles' decorative edge, held at one position on every page and kept off working areas, rather than a default ornament or the broadsheet-hairline look?
+- question: Is a visible page frame, grid line or crosshair mark either one this candidate's direction card, the brief's ask of this candidate or the project's rules file asks for, or the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look, and in either case kept off working areas, save a ground asked for that lies beneath them?
 - answered-by: look
 - writes: grid ornament
 - yields-to: vault.brand-layer, vault.ai-look, vault.decoration-place
@@ -517,7 +517,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
-- target: Draw a page frame, grid lines or crosshairs only as the site's signature move, in the decorative edge vault.border-roles sets, at the same position on every page, and never over a working area.
+- target: Draw a page frame, grid lines or crosshairs only where the direction card or rules file asks for them or as the site's signature move, in the decorative edge vault.border-roles sets, at the same position on every page, and never over a working area; a ground asked for may lie beneath one.
 - reasons: design-critique/references/grounds-and-gradients.md#page-frames-and-grid-marks
 - ledger: LAY-34
 - status: live

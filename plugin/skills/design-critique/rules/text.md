@@ -496,7 +496,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.sibling-emphasis
 - applies-when: web-surface; one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
-- question: Does an item set apart from its equal siblings differ by the step the brief, a direction card or the project's rules file names for it, or, where none names one, by a step a glance catches, bold or heavier against regular (never semibold against regular), a fill on the item itself, its size or its position, and not by a hue that marks links or actions, nor by a tag where buttons sit?
+- question: Does an item set apart from its equal siblings differ by the step this candidate's direction card, the brief's ask of this candidate or the project's rules file names for it or, where none names one, by a step a glance catches (bold or heavier against regular, never semibold against regular; a fill on the item itself; its size or its position), and in either case not by a hue that marks links or actions, nor by a tag where buttons sit?
 - answered-by: look
 - writes: sibling emphasis
 - yields-to: vault.primary-action, level 2
@@ -504,7 +504,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: role
-- target: Set one item apart from its equals by bold, its own fill, size or place; keep link and action hues and tags off it.
+- target: Set one item apart from its equals by the step the direction card or rules file names, else by bold, its own fill, size or place; keep link and action hues and tags off it.
 - reasons: design-critique/references/text-presentation.md#one-among-equals
 - ledger: TXL-86
 - status: live
@@ -623,7 +623,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.text-case
 - applies-when: web-surface; every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
-- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case the brief, a direction card or the project's rules file asks for and a title the brief's own copy gives as its owner wrote it?
+- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case this candidate's direction card, the brief's ask of this candidate or the project's rules file asks for, and the title of the client's own published article or work, quoted as published?
 - answered-by: look
 - writes: letter case by element
 - yields-to: vault.label-case, vault.badge-case, vault.caps-extent, level 2
@@ -631,7 +631,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
-- target: Write headings, titles, buttons, links, tags, list items, menu items and tooltips in sentence case, capitalising only the first word, names and acronyms, and keep one case per kind of element across the site.
+- target: Write headings, titles, buttons, links, tags, list items, menu items and tooltips in sentence case, capitalising only the first word, names and acronyms, and keep one case per kind of element across the site, unless the direction card or rules file names another case; quote the client's published titles as published.
 - reasons: design-critique/references/text-presentation.md#sentence-case-by-element
 - ledger: TXL-95, TXL-96, TXL-97, BTN-51
 - status: live

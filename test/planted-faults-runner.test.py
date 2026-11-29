@@ -49,6 +49,11 @@ class GateLists(unittest.TestCase):
         runner = load_runner(self.work, KIT_LISTS="gate-710")
         self.assertEqual(runner.pass_plan(["G-new"], None), {"G-new": [2, 4]})
 
+    def test_a_kit_lists_folder_that_does_not_exist_is_refused(self):
+        runner = load_runner(self.work, KIT_LISTS="gate-none")
+        with self.assertRaisesRegex(ValueError, "no frozen lists for G-new"):
+            runner.pass_plan(["G-new"], None)
+
 
 # #586
 class ChildTimeout(unittest.TestCase):
