@@ -326,7 +326,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - owner: vault
 - stage: function
 - target: Leave wheel and trackpad scrolling to the page: give a slider no `wheel` handler that changes its value or cancels the scroll, and keep any page-wide `wheel` listener off sliders.
-- script: owed
+- script: check-state.py, its slider-wheel line
 - reasons: design-critique/references/page-behaviour.md#native-scrolling
 - ledger: NEW1-41
 - status: staged

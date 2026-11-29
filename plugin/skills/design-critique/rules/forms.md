@@ -456,7 +456,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - owner: vault
 - stage: function
 - target: Save each answer to `sessionStorage` as it changes (and on `visibilitychange` to hidden), restore it on load, skip passwords, card numbers and security codes, and clear the store when the form is submitted.
-- script: owed
+- script: check-state.py, its reload line
 - reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
 - ledger: FRM-11
 - status: staged
