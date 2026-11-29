@@ -23,6 +23,7 @@ UNTIMED_CALLS = frozenset({"Page.set_viewport_size", "CDPSession.send"})
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
+UNWOUND_S = 10  # guess above a measured ~1 s unwind, #729
 
 REQUIREMENTS = crash_exit.REQUIREMENTS
 PIP_INSTALL = crash_exit.PIP_INSTALL
@@ -130,6 +131,16 @@ def driver_pid(browser):
     return parent if "run-driver" in process_args(parent) else None
 
 
+def kill_and_wait(pids):
+    for p in pids:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(p, signal.SIGKILL)
+    # #464
+    end = time.monotonic() + KILLED_GONE_S
+    while any(map(process_args, pids)) and time.monotonic() < end:
+        time.sleep(WATCH_POLL_S)
+
+
 class WaitingCall(typing.NamedTuple):
     name: str
     where: str
@@ -210,16 +221,23 @@ class CallWatch:
                 since = now if since is None else since
             if why := self._hung(call, since, began, now):
                 self.fired = why
-                driver = [self.driver] if self.driver else []
-                killed = [self.browser, *descendants(self.browser), *driver]
-                for p in killed:
-                    with contextlib.suppress(ProcessLookupError):
-                        os.kill(p, signal.SIGKILL)
-                # #464
-                end = time.monotonic() + KILLED_GONE_S
-                while any(map(process_args, killed)) and time.monotonic() < end:
-                    time.sleep(WATCH_POLL_S)
+                self._end()
                 return
+
+    def _end(self):
+        # #729
+        browsers = browser_pids(descendants(os.getpid()))
+        kill_and_wait([p for b in browsers for p in (b, *descendants(b))])
+        if self._stop.wait(UNWOUND_S):
+            return
+        if self.driver:
+            # #464
+            kill_and_wait([self.driver])
+            if self._stop.wait(UNWOUND_S):
+                return
+        # #729
+        print(self.fired, file=sys.stderr, flush=True)
+        os._exit(7)
 
     def renderer_death(self, exc, page_open):
         call = raising_call(exc, self.package_dir)
