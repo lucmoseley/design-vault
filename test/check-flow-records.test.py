@@ -822,9 +822,14 @@ class Pages(unittest.TestCase):
                 ]
             )
         with open(os.path.join(tmp, "motion.json"), encoding="utf8") as fh:
-            got = json.load(fh)["records"]
+            written = json.load(fh)
+        got = written["records"]
         self.assertEqual(code, 0)
         self.assertEqual({r["answer"] for r in got.values()}, {"not judged"})
+        self.assertEqual(
+            written["answers"], {rid: r["answer"] for rid, r in got.items()}
+        )
+        self.assertIn("run_at", written)
         self.assertEqual(
             got["vault.carousel-timing"]["not_judged"],
             ["carousel: no carousel part declared with a selector (--parts)"],

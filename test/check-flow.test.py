@@ -1602,6 +1602,32 @@ class Arguments(unittest.TestCase):
         self.assertIsNone(data)
 
 
+class EarlierRun(unittest.TestCase):
+    def fails(self, *extra, outputs):
+        with tempfile.TemporaryDirectory() as out:
+            for name in outputs:
+                with open(os.path.join(out, name), "w", encoding="utf8") as fh:
+                    fh.write("{}")
+            real = flow.runner.run_browser
+            flow.runner.run_browser = lambda *a: (None, 6)
+            try:
+                code = flow.main(
+                    [os.path.join(FIXTURES, "still.html"), "--out", out, *extra]
+                )
+            finally:
+                flow.runner.run_browser = real
+            self.assertEqual(code, 6)
+            self.assertEqual(
+                os.listdir(out), [], "an earlier run's files outlive a failed one"
+            )
+
+    def test_a_failed_measure_leaves_no_earlier_flow_files(self):
+        self.fails(outputs=["flow.json", "speed.svg", "morph.svg"])
+
+    def test_a_failed_records_run_leaves_no_earlier_motion_json(self):
+        self.fails("--records", outputs=["motion.json"])
+
+
 class Sweep(unittest.TestCase):
     def test_a_scroll_handler_writes_in_consecutive_frames(self):
         from playwright.sync_api import sync_playwright
