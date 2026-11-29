@@ -1344,7 +1344,7 @@ class Records(unittest.TestCase):
                 r = run_it(page, "--out", out, "--widths", "390-390", "--records")
             finally:
                 server.shutdown()
-            found = child.written(r, pathlib.Path(out, "layout.json"))
+            found = child.output_json(r, pathlib.Path(out, "layout.json"))
         for record in ("vault.fluid-zoom", "vault.bottom-safe-area"):
             self.assertEqual(
                 found["records"]["answers"][record], "not judged", r.stdout

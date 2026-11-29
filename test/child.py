@@ -22,7 +22,7 @@ SLACK_S = 1
 # guess, #431
 JOURNAL_S = 10
 # guess, #742
-STDERR_TAIL = 40
+STDERR_TAIL_LINES = 40
 # What `playwright==1.61.0` raises once a page's renderer dies, SIGTERM or SIGKILL alike, measured in #439.
 CRASHED = ("Target crashed", "Page crashed", "Navigation failed because page crashed!")
 RENDERER = b"--type=renderer"
@@ -198,15 +198,21 @@ def killed_renderers(lives, kills):
 RERUN_RENDERERS = set()
 
 
-def written(done, path):
+def output_json(done, path, before=None):
+    path = pathlib.Path(path)
     try:
-        return json.loads(pathlib.Path(path).read_text())
+        now = path.stat()
     except FileNotFoundError:
-        tail = "\n".join(text(done.stderr).splitlines()[-STDERR_TAIL:])
+        now = None
+    if now is None or (
+        before and (now.st_ino, now.st_mtime_ns) == (before.st_ino, before.st_mtime_ns)
+    ):
+        tail = "\n".join(text(done.stderr).splitlines()[-STDERR_TAIL_LINES:])
         raise AssertionError(
             f"{done.args} exited {done.returncode} and wrote no {path}; "
-            f"the last {STDERR_TAIL} lines of its stderr:\n{tail}"
-        ) from None
+            f"the last {STDERR_TAIL_LINES} lines of its stderr:\n{tail}"
+        )
+    return json.loads(path.read_text())
 
 
 def run(argv, *, timeout, kills=earlyoom_kills):

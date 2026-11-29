@@ -64,8 +64,10 @@ def setUpModule():
     stale.write_text("{}")
 
     def go(name, page):
+        out = folder / name / "state.json"
+        before = out.stat() if out.exists() else None
         done = child.run(command(page, folder / name), timeout=CLI_TIMEOUT_S)
-        written = child.written(done, folder / name / "state.json")
+        written = child.output_json(done, out, before)
         return name, (done.returncode, done.stdout, done.stderr, written)
 
     with concurrent.futures.ThreadPoolExecutor(2) as pool:

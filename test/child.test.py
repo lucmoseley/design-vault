@@ -208,11 +208,24 @@ class Run(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out:
             missing = os.path.join(out, "state.json")
             with self.assertRaises(AssertionError) as caught:
-                child.written(r, missing)
+                child.output_json(r, missing)
         said = str(caught.exception)
         self.assertIn(f"exited 4 and wrote no {missing}", said)
         self.assertIn("line 99", said)
-        self.assertNotIn(f"line {99 - child.STDERR_TAIL}\n", said)
+        self.assertIn(f"line {100 - child.STDERR_TAIL_LINES}\n", said)
+        self.assertNotIn(f"line {99 - child.STDERR_TAIL_LINES}\n", said)
+
+    def test_a_file_left_from_before_the_run_counts_as_not_written(self):
+        r = child.run(
+            [sys.executable, "-c", "import sys; sys.exit(2)"], timeout=FOREVER_S
+        )
+        with tempfile.TemporaryDirectory() as out:
+            stale = os.path.join(out, "state.json")
+            with open(stale, "w", encoding="utf8") as fh:
+                fh.write("{}")
+            with self.assertRaises(AssertionError) as caught:
+                child.output_json(r, stale, os.stat(stale))
+        self.assertIn(f"exited 2 and wrote no {stale}", str(caught.exception))
 
     def test_a_written_file_is_read_as_json(self):
         r = child.run([sys.executable, "-c", "pass"], timeout=FOREVER_S)
@@ -220,7 +233,11 @@ class Run(unittest.TestCase):
             path = os.path.join(out, "state.json")
             with open(path, "w", encoding="utf8") as fh:
                 fh.write('{"a": 1}')
-            self.assertEqual(child.written(r, path), {"a": 1})
+            before = os.stat(path)
+            os.remove(path)
+            with open(path, "w", encoding="utf8") as fh:
+                fh.write('{"a": 1}')
+            self.assertEqual(child.output_json(r, path, before), {"a": 1})
 
     def test_a_stall_is_a_timeout_to_code_that_catches_one(self):
         self.assertTrue(issubclass(child.StallError, child.subprocess.TimeoutExpired))
