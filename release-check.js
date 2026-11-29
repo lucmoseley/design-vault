@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Prints how many commits touching plugin/ `main` holds past the sha the
- * lucmoseley marketplace pins.
+ * Prints how many commits touching plugin/ `origin/main` holds past the sha
+ * the lucmoseley marketplace pins, fetching it first. A checkout with no
+ * `origin/main` counts its local `main`.
  *
  * Usage:
  *   node release-check.js               reads the pin from lucmoseley/claude-plugins with gh, or $WFC_GH
@@ -32,15 +33,29 @@ function readPin() {
   return parsePin(JSON.parse(Buffer.from(content, "base64").toString("utf8")));
 }
 
+const REMOTE_MAIN = "refs/remotes/origin/main";
+
 function unreleased(repo, pin) {
-  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  const git = (...args) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 10000 });
   git("rev-parse", "--git-dir");
+  let fetchFailed = null;
+  try {
+    git("fetch", "--quiet", "origin", `+refs/heads/main:${REMOTE_MAIN}`);
+  } catch (err) {
+    fetchFailed = reason(err);
+  }
+  let ref = "main";
+  try {
+    git("rev-parse", "--verify", "--quiet", `${REMOTE_MAIN}^{commit}`);
+    ref = "origin/main";
+  } catch {}
+  const stale = fetchFailed && ref === "origin/main" ? fetchFailed : null;
   try {
     git("cat-file", "-e", `${pin}^{commit}`);
   } catch {
-    return null;
+    return { count: null, ref, stale };
   }
-  return Number(git("rev-list", "--count", `${pin}..main`, "--", "plugin/").trim());
+  return { count: Number(git("rev-list", "--count", `${pin}..${ref}`, "--", "plugin/").trim()), ref, stale };
 }
 
 function main(argv) {
@@ -59,15 +74,17 @@ function main(argv) {
     if (!pin) return report("the marketplace carries no design-vault sha; unreleased plugin/ commits unknown");
   }
   const short = pin.slice(0, 7);
-  let count;
+  let result;
   try {
-    count = unreleased(repo, pin);
+    result = unreleased(repo, pin);
   } catch (err) {
     return report(`could not count past pin ${short} (${reason(err)})`);
   }
-  if (count === null) report(`pin ${short} is not in this checkout; run git fetch, then count again`);
-  else if (count === 0) report(`0 unreleased plugin/ commits past pin ${short}`);
-  else report(`${count} unreleased plugin/ commits on main past pin ${short} — release them by README §Releasing a plugin change`);
+  const { count, ref, stale } = result;
+  const caveat = stale ? ` (fetch failed: ${stale}; ${ref} may be behind GitHub)` : "";
+  if (count === null) report(`pin ${short} is not in this checkout; run git fetch, then count again${caveat}`);
+  else if (count === 0) report(`0 unreleased plugin/ commits on ${ref} past pin ${short}${caveat}`);
+  else report(`${count} unreleased plugin/ commits on ${ref} past pin ${short}${caveat} — release them by README §Releasing a plugin change`);
 }
 
 if (require.main === module) main(process.argv.slice(2));

@@ -82,3 +82,30 @@ test("a --repo that is not a checkout is reported as uncountable, not as a missi
   assert.equal(result.status, 0);
   assert.match(result.stdout, /could not count past pin .*not a git repository/);
 });
+
+function behindClone(name) {
+  const bare = path.join(scratch, `${name}.git`);
+  const clone = path.join(scratch, name);
+  git("clone", "-q", "--bare", scratch, bare);
+  git("clone", "-q", "-b", "main", bare, clone);
+  const inClone = (...args) => execFileSync("git", ["-C", clone, "-c", "core.hooksPath=/dev/null", ...args], { encoding: "utf8" }).trim();
+  inClone("reset", "-q", "--hard", shas[0]);
+  return { bare, clone, inClone };
+}
+
+test("a local main behind its remote counts the remote's plugin/ commits (#674)", () => {
+  const { clone, inClone } = behindClone("behind");
+  inClone("update-ref", "refs/remotes/origin/main", shas[0]);
+  const result = runInProcess(SCRIPT, ["--repo", clone, "--pin", shas[0]]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /: 2 unreleased plugin\/ commits on origin\/main past pin /);
+  assert.doesNotMatch(result.stdout, /fetch failed/);
+});
+
+test("a failed fetch still counts the remote-tracking main, and says it may be behind", () => {
+  const { clone, inClone } = behindClone("offline");
+  inClone("remote", "set-url", "origin", path.join(scratch, "gone.git"));
+  const result = runInProcess(SCRIPT, ["--repo", clone, "--pin", shas[0]]);
+  assert.equal(result.status, 0);
+  assert.match(result.stdout, /: 2 unreleased plugin\/ commits on origin\/main past pin \w+ \(fetch failed: .*; origin\/main may be behind GitHub\)/);
+});
