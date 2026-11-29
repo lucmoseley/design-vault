@@ -90,11 +90,12 @@ Record: `vault.visited-links`.
 
 ### Emphasis in running text
 
-Records: `vault.prose-emphasis`, `vault.emphasis-share`, `vault.emphasis-form`.
+Records: `vault.prose-emphasis`, `vault.emphasis-share`, `vault.emphasis-form`, `vault.quote-emphasis`.
 
 - **Why.** Bold and italic stand out because they are rare; used often, nothing stands out. A sans serif's italic barely slants, so bold does the job there. Underline belongs to links.
 - **Trade-off.** In an interface already full of semibold labels, bold in prose loses some force.
 - **Clash.** `vault.link-style` owns the underline.
+- **Quotation marks.** Quotation marks belong to someone else's words, a short work's title, or a term the reader may not know. Butterick and Splunk both rule them out for emphasis, and the Google and GOV.UK lists of what they are for leave emphasis out. The trade-off is the first-mention term, which looks like emphasis. It passes where the term is new to the reader and the quotes drop after first use (GOV.UK). Interface names split: GOV.UK quotes them in non-instructional text, and Splunk never does.
 
 ### One among equals
 

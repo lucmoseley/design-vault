@@ -179,6 +179,21 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - ledger: TYF-15, TYF-52, TYF-53
 - status: live
 
+### vault.optical-cut
+- applies-when: web-surface; every face set from a family whose optical sizes the page loads as separate cuts (Caption, Text, Subhead, Display and the like) rather than an opsz axis
+- question: Is each text set in the optical cut whose maker-stated size range holds its rendered size, with no display cut at body or caption size?
+- answered-by: type
+- writes: optical cut by size
+- yields-to: vault.type-axes, level 2
+- source: Apple HIG, Typography (as read Nov 2026), "you don't need to use discrete optical sizes unless you're working with a design tool that doesn't support all the features of the variable font format"; Apple WWDC 2020, "The details of UI typography", "SF Text for small sizes below 20 points and SF Display for 20 points and above", the variable SF Pro "transitions from Text to Display between 17 and 28 points"; Type Network, "Inside the fonts: optical sizes" (as read Nov 2026), "Type Network provides recommended size ranges for all fonts", "display fonts tend to break up or clog when used for small(er) body copy"; OpenType spec, 'opsz', a STAT format 2 axis value "to characterize the range of text sizes for which the optical-size variant is intended"; Typekit Blog, "Optical Sizes on the Web" (2010), fixed screen crossover rules "unlikely" to help; strength: platform documentation and foundry guidance, no study sets a threshold
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Where the family has an opsz axis the page loads, leave optical sizing to the browser; otherwise set each size in the cut whose maker-stated range holds it, Text for body and small text and Display only at heading sizes, and where the maker states no range take Display from about 20 px, never at body size.
+- reasons: design-critique/references/typeface-traits.md#variable-fonts-and-axes
+- ledger: TYF-15
+- status: staged
+
 ### vault.type-width
 - applies-when: web-surface; every face with a width axis or width cuts
 - question: Is a narrow width kept to labels and dense cells, no condensed width in text read at a glance, and a wide width only in short headings and pull quotes with room for it?
@@ -729,7 +744,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: look
 - writes: text style set
 - yields-to: vault.face-roles, vault.weight-count, vault.text-steps, vault.heading-step, level 2
-- source: Apple HIG, Typography (alert date 16 Dec 2025), "Minimize the number of typefaces" and use the built-in text styles; GOV.UK Design System styles (as read Nov 2026), a fixed type scale, bold "sparingly", the lead paragraph "only use it once per page"; USWDS Typography (2024), other sizes "sparingly"; NN/g, Gordon, "Visual Hierarchy in UX" (2021), "Use no more than 3 sizes" and "Limit how many elements are big to a maximum of 2"; NN/g, Nielsen, homepage guideline 63 (2001), "Limit font styles and other text formatting"; Polaris, Using type (2024), the same body size everywhere hides key elements; strength: design-system and expert guidance, no study sets a count
+- source: Apple HIG, Typography (alert date 16 Dec 2025), "Minimize the number of typefaces" and use the built-in text styles; GOV.UK Design System, Type scale (as read Nov 2026), "always start by using the existing typography styles. If you need to create a new style, align it with one of the points on the type scale", two of its eight points "Only used in exceptional circumstances"; GOV.UK Design System styles (as read Nov 2026), bold "sparingly", the lead paragraph "only use it once per page"; Android Developers, Material Design 3 in Compose (10 Nov 2026), "Your product will likely not need all 15 default styles from the Material Design type scale"; USWDS Typography (2024), other sizes "sparingly"; NN/g, Gordon, "Visual Hierarchy in UX" (2021), "Use no more than 3 sizes" and "Limit how many elements are big to a maximum of 2"; NN/g, Nielsen, homepage guideline 63 (2001), "Limit font styles and other text formatting"; Polaris, Using type (2024), the same body size everywhere hides key elements; strength: design-system and expert guidance, no study sets a count
 - era: timeless
 - owner: vault
 - stage: value

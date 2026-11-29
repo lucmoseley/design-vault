@@ -369,7 +369,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: script
 - writes: pane count and region placement by width
 - yields-to: vault.reflow, level 2
-- source: Android Developers, "Use window size classes" (as read Nov 2026; no page date): compact "width < 600dp", medium "600dp ≤ width < 840dp", expanded "840dp ≤ width < 1200dp"; "Use window size classes to make high-level application layout decisions"; compact height "height < 480dp", "99.78% of phones in landscape"; a landscape phone's "window height is compact, in which case two pane layouts are not practical"; Android Developers, "Adaptive apps" overview (as read Nov 2026): "On compact and medium window size classes, apps display a single pane", two panes in expanded; "Canonical layouts" (as read Nov 2026): list-detail "Medium- and compact-width displays show either the list or the detail"; supporting pane "For expanded width, give 70% of the space to the main content, 30% to the supporting content"; Apple HIG, Layout (updated 9 Sep 2026): "Determine layout based on size classes, not device type or orientation"; Apple HIG, Split views (updated 9 Jun 2025): "it's difficult to display multiple panes without wrapping or truncating the content"; web.dev Learn Design, "Macro layouts" (as read Nov 2026): header, main and footer in that order, `main` alone made a two-column grid at a breakpoint; strength: platform guidance
+- source: Android Developers, "Use window size classes" (as read Nov 2026; no page date): compact "width < 600dp", medium "600dp ≤ width < 840dp", expanded "840dp ≤ width < 1200dp"; "Use window size classes to make high-level application layout decisions"; compact height "height < 480dp", "99.78% of phones in landscape"; a landscape phone's "window height is compact, in which case two pane layouts are not practical"; Android Developers, "Adaptive apps" overview (as read Nov 2026): "On compact and medium window size classes, apps display a single pane", two panes in expanded; "Canonical layouts" (as read Nov 2026): list-detail "Medium- and compact-width displays show either the list or the detail"; supporting pane "For expanded width, give 70% of the space to the main content, 30% to the supporting content"; Apple HIG, Layout (updated 9 Sep 2026): "Determine layout based on size classes, not device type or orientation"; Apple HIG, Split views (updated 9 Jun 2025): "it's difficult to display multiple panes without wrapping or truncating the content"; web.dev Learn Design, "Macro layouts" (as read Nov 2026): header, main and footer in that order, `main` alone made a two-column grid at a breakpoint; GOV.UK Design System, Header (as read Nov 2026; changed Jun 2026): "You must use the GOV.UK header component at the top of every page"; GOV.UK Design System, Footer (as read Nov 2026; changed Feb 2026): "Use the footer at the bottom of every page of your service"; Carbon, UI shell header (updated 2 Oct 2026): "The header spans the full width of the viewport and is the topmost element in the browser window", "The header is persistent throughout the product experience"; Material 3, App bars (as read Nov 2026): "It should always span 100% of the window width", "Avoid changing the position or shape of the container"; strength: platform and design-system guidance
 - era: dated 2027-11-13
 - owner: vault
 - stage: role
@@ -380,6 +380,21 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - reasons: design-critique/references/responsive-structure.md#panes-by-window-width
 - ledger: LAY-38, LAY-59, PAG-28
 - status: live
+### vault.header-footer-place
+- applies-when: web-surface; the site header and site footer at each width the round renders
+- question: At every width, does the site header span the window across the top of the page and the site footer close its bottom, with the main content and any panes between them, neither moved to a side or into the middle?
+- answered-by: look
+- writes: header and footer position
+- yields-to: vault.panes-by-width, vault.nav-wide, vault.footer-narrow, level 2
+- source: GOV.UK Design System, Header (as read Nov 2026; changed Jun 2026): "You must use the GOV.UK header component at the top of every page"; GOV.UK Design System, Footer (as read Nov 2026; changed Feb 2026): "Use the footer at the bottom of every page of your service"; Carbon, UI shell header (updated 2 Oct 2026): "The header spans the full width of the viewport and is the topmost element in the browser window", "The header is persistent throughout the product experience"; Material 3, App bars (as read Nov 2026): "It should always span 100% of the window width", "Avoid changing the position or shape of the container"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Keep the site header full width across the top and the site footer at the bottom at every width, the content between them; change what they hold by width, never where they sit.
+- reasons: design-critique/references/responsive-structure.md#panes-by-window-width
+- ledger: LAY-38
+- status: staged
+
 ### vault.pane-split
 - applies-when: web-surface; a page whose main and supporting panes sit side by side, at each width from 840 px the round renders
 - question: Where two panes sit side by side, does the main pane take about 70% and the supporting pane about 30%, and does each keep its minimum content width, the page showing one pane wherever both cannot?
