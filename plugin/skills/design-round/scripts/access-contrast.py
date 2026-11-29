@@ -136,7 +136,7 @@ def _role_rungs(role, table):
         "control edge": (table.edge, table.more),
         "icon": (table.icon, table.more),
         "state mark": (table.state, table.more),
-        "control on a photo": (table.photo, table.more),
+        "contrast on its photo": (table.photo, table.more),
         "chart mark": (table.mark, table.more),
     }[role]
 
@@ -937,7 +937,7 @@ def _photo_verdict(photo, sightings, table):
                 }
             )
         else:
-            passed.append(PartReading(subject, "control on a photo", worst.ratio))
+            passed.append(PartReading(subject, "contrast on its photo", worst.ratio))
     return passed
 
 

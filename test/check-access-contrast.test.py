@@ -152,6 +152,11 @@ class Rungs(unittest.TestCase):
             with self.subTest(role=role, ratio=ratio):
                 self.assertEqual(contrasts.rung(ratio, role, TABLE), want)
 
+    def test_a_rung_is_read_from_its_own_role_alone(self):
+        table = TABLE._replace(more=6)
+        self.assertEqual(contrasts.rung(6.5, "text", table), 4.5)
+        self.assertEqual(contrasts.rung(5, "icon", table), 3)
+
     def test_a_drop_is_reported_and_a_rise_or_a_move_above_the_top_is_not(self):
         light = [
             contrasts.PartReading("p#drop", "text", 7.31),
@@ -159,6 +164,7 @@ class Rungs(unittest.TestCase):
             contrasts.PartReading("p#top", "text", 15),
             contrasts.PartReading("button#icon", "icon", 18),
             contrasts.PartReading("p#light-only", "text", 8),
+            contrasts.PartReading("button#share", "contrast on its photo", 5),
         ]
         dark = [
             contrasts.PartReading("p#drop", "text", 4.62),
@@ -167,13 +173,20 @@ class Rungs(unittest.TestCase):
             contrasts.PartReading("p#top", "text", 12),
             contrasts.PartReading("button#icon", "icon", 5),
             contrasts.PartReading("p#dark-only", "text", 4.6),
+            contrasts.PartReading("button#share", "contrast on its photo", 3.2),
         ]
-        (fault,) = contrasts.rung_drops(light, dark, TABLE)
+        fault, photo = contrasts.rung_drops(light, dark, TABLE)
         self.assertEqual(fault["subject"], "p#drop")
         self.assertEqual(
             fault["detail"],
             "in the dark scheme, its text is 4.62:1, down from 7.31:1 on the light page: off the 7:1 rung it holds "
             "there, onto 4.5:1 (vault.contrast-ladder)",
+        )
+        self.assertEqual(photo["subject"], "button#share")
+        self.assertTrue(
+            photo["detail"].startswith(
+                "in the dark scheme, its contrast on its photo is 3.20:1, "
+            )
         )
 
     def test_a_part_is_compared_within_its_role(self):
@@ -379,7 +392,7 @@ class SlidePassLimits(unittest.TestCase):  # #512
         (reading,) = [
             r
             for r in self.readings
-            if r[:2] == ("button#held-save", "control on a photo")
+            if r[:2] == ("button#held-save", "contrast on its photo")
         ]
         self.assertAlmostEqual(reading.ratio, 7.46, places=2)
 
