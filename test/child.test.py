@@ -201,6 +201,27 @@ class Run(unittest.TestCase):
             time.sleep(0.1)
         self.assertFalse(alive(grandchild), "the grandchild outlived the stall")
 
+    # #742
+    def test_a_child_that_writes_no_file_fails_naming_its_exit_and_stderr_tail(self):
+        noisy = "import sys; [print(f'line {i}', file=sys.stderr) for i in range(100)]; sys.exit(4)"
+        r = child.run([sys.executable, "-c", noisy], timeout=FOREVER_S)
+        with tempfile.TemporaryDirectory() as out:
+            missing = os.path.join(out, "state.json")
+            with self.assertRaises(AssertionError) as caught:
+                child.written(r, missing)
+        said = str(caught.exception)
+        self.assertIn(f"exited 4 and wrote no {missing}", said)
+        self.assertIn("line 99", said)
+        self.assertNotIn(f"line {99 - child.STDERR_TAIL}\n", said)
+
+    def test_a_written_file_is_read_as_json(self):
+        r = child.run([sys.executable, "-c", "pass"], timeout=FOREVER_S)
+        with tempfile.TemporaryDirectory() as out:
+            path = os.path.join(out, "state.json")
+            with open(path, "w", encoding="utf8") as fh:
+                fh.write('{"a": 1}')
+            self.assertEqual(child.written(r, path), {"a": 1})
+
     def test_a_stall_is_a_timeout_to_code_that_catches_one(self):
         self.assertTrue(issubclass(child.StallError, child.subprocess.TimeoutExpired))
 

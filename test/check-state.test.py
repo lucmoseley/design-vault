@@ -65,7 +65,7 @@ def setUpModule():
 
     def go(name, page):
         done = child.run(command(page, folder / name), timeout=CLI_TIMEOUT_S)
-        written = json.loads((folder / name / "state.json").read_text())
+        written = child.written(done, folder / name / "state.json")
         return name, (done.returncode, done.stdout, done.stderr, written)
 
     with concurrent.futures.ThreadPoolExecutor(2) as pool:

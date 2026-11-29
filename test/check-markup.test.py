@@ -216,7 +216,7 @@ class TheCommand(unittest.TestCase):
                 [sys.executable, SCRIPT, str(FAULT), "--out", out, *LOGO],
                 timeout=CLI_TIMEOUT_S,
             )
-            data = json.loads(pathlib.Path(out, "markup.json").read_text())
+            data = child.written(done, pathlib.Path(out, "markup.json"))
         self.assertEqual(done.returncode, 1)
         self.assertEqual(data["answers"], dict.fromkeys(RECORDS, "fail"))
         self.assertEqual(

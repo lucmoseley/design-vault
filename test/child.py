@@ -1,6 +1,8 @@
 import contextlib
 import functools
+import json
 import os
+import pathlib
 import re
 import signal
 import subprocess
@@ -19,6 +21,8 @@ WATCH_S = 0.1
 SLACK_S = 1
 # guess, #431
 JOURNAL_S = 10
+# guess, #742
+STDERR_TAIL = 40
 # What `playwright==1.61.0` raises once a page's renderer dies, SIGTERM or SIGKILL alike, measured in #439.
 CRASHED = ("Target crashed", "Page crashed", "Navigation failed because page crashed!")
 RENDERER = b"--type=renderer"
@@ -192,6 +196,17 @@ def killed_renderers(lives, kills):
 
 
 RERUN_RENDERERS = set()
+
+
+def written(done, path):
+    try:
+        return json.loads(pathlib.Path(path).read_text())
+    except FileNotFoundError:
+        tail = "\n".join(text(done.stderr).splitlines()[-STDERR_TAIL:])
+        raise AssertionError(
+            f"{done.args} exited {done.returncode} and wrote no {path}; "
+            f"the last {STDERR_TAIL} lines of its stderr:\n{tail}"
+        ) from None
 
 
 def run(argv, *, timeout, kills=earlyoom_kills):
