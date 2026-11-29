@@ -67,8 +67,9 @@ starting with # are skipped.
   drag            a drawn slider dragged past its end and off its track keeps
                   following to its top value, passes no pointerover to
                   another part and selects no text
-  slider-wheel    a wheel turn over each slider, focused and not, leaves its
-                  value and scrolls whatever scrolls beneath it
+  slider-wheel    a wheel turn each way over each slider, focused and not,
+                  leaves its value and scrolls whatever scrolls beneath it; a
+                  slider nothing scrolls beneath is not judged
   wheel           each horizontal scroller moves on a sideways wheel and on
                   Shift with the wheel, and a carousel holds a previous and a
                   next control that move it
@@ -100,7 +101,8 @@ starting with # are skipped.
   reload          a form of several fields or a free-text one brings each
                   answer back after a reload before it is sent, save a
                   password, card number or security code, which it does not
-                  bring back, and brings none back once it is sent
+                  bring back, and brings none back once it is sent; where no
+                  send goes through, the clear is not judged
   summary-focus   a submit with every field wrong focuses a part in main,
                   below any breadcrumbs or back link, above the h1, linking
                   to a field
@@ -189,7 +191,7 @@ TRACK_CLICK = 0.25  # guess, #312
 TRACK_ENDS = (0.03, 0.97)  # guess, #312
 DRAG_PAST = (40, 60)  # guess, #312
 WHEEL_MIN = 40  # guess, #312
-SLIDER_WHEEL = 100  # guess, #721: about one wheel notch
+SLIDER_WHEEL = 100  # guess, #721
 PINCH_AT = 0.3  # guess, #312
 PINCH_SPREAD = 0.25  # guess, #312
 PINCH_START, PINCH_STEPS = 10, 10  # guess, #312
@@ -1503,7 +1505,7 @@ def check_drag(run, line, ans):
 
 BENEATH_JS = r"""(el) => {
   const room = (s) => s.scrollHeight - s.clientHeight > 1;
-  for (let at = el.parentElement; at && at !== document.body && at !== document.documentElement; at = at.parentElement) {
+  for (let at = el.parentElement; at && at !== document.documentElement; at = at.parentElement) {
     if (/auto|scroll/.test(getComputedStyle(at).overflowY) && room(at)) return at;
   }
   const page = document.scrollingElement;
@@ -1515,7 +1517,7 @@ def check_slider_wheel(run, line, ans):
     find = "() => __st.sliders()"
     with run.page() as page:
         for i in range(len(elements(page, find))):
-            changed, still = [], []
+            changed, unscrolled = [], []
             for focused in (False, True):
                 reload(run, page)
                 found = elements(page, find)
@@ -1526,27 +1528,30 @@ def check_slider_wheel(run, line, ans):
                 if focused:
                     el.focus()
                 at = info(page, el)
-                box = page.evaluate_handle(BENEATH_JS, el).as_element()
-                if box is not None:
-                    top, room = page.evaluate(
-                        "(s) => [s.scrollTop, s.scrollHeight - s.clientHeight]", box
-                    )
-                    dy = SLIDER_WHEEL if top < room - 1 else -SLIDER_WHEEL
-                else:
-                    dy = SLIDER_WHEEL
+                beneath = page.evaluate_handle(BENEATH_JS, el).as_element()
+                if beneath is None:
+                    break
+                top, span = page.evaluate(
+                    "(s) => [s.scrollTop, s.scrollHeight - s.clientHeight]", beneath
+                )
+                dy = SLIDER_WHEEL if top < span - 1 else -SLIDER_WHEEL
                 was = _value(page, el)
                 try:
                     pointer.wheel(page, el, dy=dy)
+                    quick(page)
+                    turned = _value(page, el)
+                    scrolled = page.evaluate("(s) => s.scrollTop", beneath) != top
+                    pointer.wheel(page, el, dy=-dy)
+                    quick(page)
                 except pointer.PointerError as exc:
                     expected(exc, "said as not judged")
                     unreached(page, line, ans, el, exc=exc)
                     break
-                quick(page)
                 state = "focused" if focused else "unfocused"
-                if _value(page, el) != was:
+                if turned != was or _value(page, el) != turned:
                     changed.append(state)
-                if box is not None and page.evaluate("(s) => s.scrollTop", box) == top:
-                    still.append(state)
+                if not scrolled:
+                    unscrolled.append(state)
             else:
                 if changed:
                     ans.miss(
@@ -1554,11 +1559,11 @@ def check_slider_wheel(run, line, ans):
                         at,
                         f"a wheel turn over it changes its value ({' and '.join(changed)})",
                     )
-                if still:
+                if unscrolled:
                     ans.miss(
                         line,
                         at,
-                        f"a wheel turn over it does not scroll what lies beneath ({' and '.join(still)})",
+                        f"a wheel turn over it does not scroll what lies beneath ({' and '.join(unscrolled)})",
                     )
                 ans.met(line)
 
@@ -2231,10 +2236,13 @@ def check_kept(run, line, ans):
 
 
 SECRET_TOKENS = {"cc-number", "cc-csc"}
+SECRET_NAMES = re.compile(
+    r"card.?num|cc.?num|cvc|cvv|csc|security.?code", re.IGNORECASE
+)
 FREE_TEXT = {"text", "textarea"}
 
 
-def _fresh(run, page):
+def _cleared(run, page):
     reload(run, page)
     page.evaluate(
         "() => { try { sessionStorage.clear(); localStorage.clear(); } catch {} }"
@@ -2242,7 +2250,7 @@ def _fresh(run, page):
     reload(run, page)
 
 
-def _reloaded(page):
+def _reload_tab(page):
     page.reload()
     pointer.settle(page)
     sheets(page)
@@ -2256,10 +2264,26 @@ def _typed(page, sel, start):
     }
 
 
+def _called(page, key):
+    return page.locator(key).first.evaluate(
+        "(e) => [e.name, e.id, ...[...(e.labels || [])].map((l) => l.textContent)].join(' ')"
+    )
+
+
+def _same(now, was):
+    return now.strip() == was.strip() if isinstance(now, str) else now == was
+
+
+def _sent(got):
+    return got.submits > 0 and not any(
+        f["invalid"] or not f["valid"] for f in got.state["fields"]
+    )
+
+
 def check_reload(run, line, ans):
     with run.page() as page:
         for sel in page.evaluate(FORMS_JS):
-            _fresh(run, page)
+            _cleared(run, page)
             at = info(page, page.query_selector(sel))
             asked = form.fields(page, sel)
             if len(asked) < 2 and not any(f.type in FREE_TEXT for f in asked):
@@ -2268,13 +2292,19 @@ def check_reload(run, line, ans):
             secret = {
                 f.key
                 for f in asked
-                if f.type == "password" or form.name_of(f.token) in SECRET_TOKENS
+                if f.type == "password"
+                or form.name_of(f.token) in SECRET_TOKENS
+                or SECRET_NAMES.search(_called(page, f.key))
             }
             typed = _typed(page, sel, start)
-            _reloaded(page)
+            _reload_tab(page)
             now = _values(form.read(page))
-            lost = [k for k, v in typed.items() if k not in secret and now.get(k) != v]
-            back = [k for k, v in typed.items() if k in secret and now.get(k) == v]
+            lost = [
+                k
+                for k, v in typed.items()
+                if k not in secret and not _same(now.get(k), v)
+            ]
+            back = [k for k, v in typed.items() if k in secret and _same(now.get(k), v)]
             if lost:
                 ans.miss(
                     line,
@@ -2283,19 +2313,21 @@ def check_reload(run, line, ans):
                 )
             if back:
                 ans.miss(line, at, f"brings {', '.join(back)} back after a reload")
-            _fresh(run, page)
+            _cleared(run, page)
             typed = _typed(page, sel, start)
             got = _submit(page, sel)
-            if got is not None and got.navigated:
-                reload(run, page)
-                now = _values(form.read(page))
-                kept = [k for k, v in typed.items() if now.get(k) == v]
-                if kept:
-                    ans.miss(
-                        line,
-                        at,
-                        f"still brings {', '.join(kept)} back once it is sent",
-                    )
+            if got is None or not _sent(got):
+                ans.unjudged(line, at, "no send went through to read the clear after")
+                continue
+            reload(run, page)
+            now = _values(form.read(page))
+            kept = [k for k, v in typed.items() if _same(now.get(k), v)]
+            if kept:
+                ans.miss(
+                    line,
+                    at,
+                    f"still brings {', '.join(kept)} back once it is sent",
+                )
             ans.met(line)
 
 

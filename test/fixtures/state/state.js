@@ -121,7 +121,7 @@
         "wheel",
         (e) => {
           e.preventDefault();
-          set(+t.getAttribute("aria-valuenow") + Math.sign(e.deltaY));
+          if (e.deltaY < 0) set(+t.getAttribute("aria-valuenow") + 1);
         },
         { passive: false },
       );
@@ -252,7 +252,10 @@
     const plant = faulty(form, "vault.answers-reload") ? form.dataset.keep : "";
     if (plant === "none") return;
     const store = `answers-${i}`;
-    const secret = (f) => plant !== "all" && (f.type === "password" || /\bcc-(number|csc)\b/.test(f.autocomplete));
+    const called = (f) => [f.name, f.id, ...[...(f.labels || [])].map((l) => l.textContent)].join(" ");
+    const secret = (f) =>
+      plant !== "all" &&
+      (f.type === "password" || /\bcc-(number|csc)\b/.test(f.autocomplete) || /card.?num|cvc|cvv|csc|security.?code/i.test(called(f)));
     const kept = [...form.elements].filter((f) => f.matches("input, select, textarea") && f.type !== "hidden" && !secret(f));
     const ticked = (f) => f.type === "checkbox" || f.type === "radio";
     const saved = JSON.parse(sessionStorage.getItem(store) || "null");
