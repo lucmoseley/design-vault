@@ -260,7 +260,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - target: Let motion that starts by itself point only at the one thing the brief names, and leave everything else still until a visitor acts.
 - reasons: design-critique/references/house-principles.md#motion-that-starts-by-itself
 - ledger: MOT-5, MOT-6, MOT-89, MOT-99
-- status: staged
+- status: live
 
 ### vault.motion-frequency-look
 - applies-when: web-surface and has-motion; every part that moves, by how often a visitor meets it
@@ -275,7 +275,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - target: Spend longer, expressive motion only on rare moments, and open a list item, menu or command palette under 150 ms or with none.
 - reasons: design-critique/references/house-principles.md#expression-by-frequency
 - ledger: MOT-10
-- status: staged
+- status: live
 
 ### vault.slow-update
 - applies-when: web-surface and has-motion; every animation and transition the page runs
