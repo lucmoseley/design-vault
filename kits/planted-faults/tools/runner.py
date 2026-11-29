@@ -11,8 +11,7 @@
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
 or .claude/tmp/planted-faults/. Each critic runs in its own folder, runs/r<k>/<critic>/<cid>/; a gate critic answers
 for up to 6 candidates at once, in runs/r<k>/<load>/p<pass>-<a|b|c>/g-<ids>/. Finished children are skipped, so a
-rerun resumes. A usage-limit reply stops the run. A gate reply missing an answer is retried once, its transcript kept
-as transcript-<attempt>.jsonl.
+rerun resumes. A usage-limit reply stops the run.
 """
 
 import argparse

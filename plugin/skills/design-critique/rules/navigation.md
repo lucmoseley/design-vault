@@ -330,6 +330,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - reasons: design-critique/references/responsive-structure.md#bars-move-actions-into-more
 - ledger: LAY-71, NAV-39
 - status: live
+
 ### vault.bar-fit
 - applies-when: web-surface; each bar of actions or tools (the header's end items, a toolbar, a drawing or editing bar), at every width
 - question: At each width, does each bar of actions fit the screen, none of its actions past its edge, save a bar standing on a side edge?
