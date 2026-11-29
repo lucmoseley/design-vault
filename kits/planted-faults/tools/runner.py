@@ -114,6 +114,8 @@ GATE = {
         "flags": ["--staged"],
         "facts": ["has-cta", "has-motion"],
     },
+    # #710
+    "G-710": {"lists": "gate-710", "flags": ["--staged"], "facts": ["has-cta"]},
 }
 SHEETS = (
     "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames every 0.25 s"

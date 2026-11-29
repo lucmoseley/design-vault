@@ -509,15 +509,15 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.grid-ornament
 - applies-when: web-surface; every visible page frame, column rule, grid line or crosshair mark
-- question: Is a visible page frame, grid line or crosshair mark the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page, rather than a default ornament or the broadsheet-hairline look, and kept off working areas?
+- question: Is each visible page frame, grid line or crosshair mark either one called for by this candidate's direction card, the brief's request for this candidate or the project's rules file, or else the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look; and is it kept off working areas, save a ground so asked for that lies beneath them?
 - answered-by: look
 - writes: grid ornament
-- yields-to: vault.brand-layer, vault.ai-look, vault.decoration-place
+- yields-to: vault.brand-layer, vault.ai-look, vault.decoration-place, level 2
 - source: Rauno Freiberg, "What will you ship?" (the Vercel homepage, October 2023), "showing a literal frame on every page", "a consistent grid position across all pages", crosshairs "to help guide the eye at certain points"; impeccable 4.5.0 `new-work.md`, generated interfaces clustering on "broadsheet-editorial hairlines", and engine 0.1.11 rule codex-grid-background; strength: expert writing and impeccable "AI look" ban
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
-- target: Draw a page frame, grid lines or crosshairs only as the site's signature move, in the decorative edge vault.border-roles sets, at the same position on every page, and never over a working area.
+- target: Draw a page frame, grid lines or crosshairs only where the direction card, the brief or the rules file asks for them, or else as the site's signature move, in the decorative edge vault.border-roles sets and at the same position on every page; keep any off working areas, save a ground so asked for lying beneath them.
 - reasons: design-critique/references/grounds-and-gradients.md#page-frames-and-grid-marks
 - ledger: LAY-34
 - status: live

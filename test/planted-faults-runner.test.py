@@ -33,6 +33,22 @@ def load_runner(work):
     return runner
 
 
+# #710
+class GateLists(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+
+    def test_g_710_reads_its_own_frozen_lists(self):
+        runner = load_runner(self.work)
+        self.assertEqual(runner.pass_plan(["G-710"], None), {"G-710": [1, 2, 3, 4]})
+
+    def test_a_load_the_kit_does_not_run_is_named_as_such(self):
+        runner = load_runner(self.work)
+        with self.assertRaisesRegex(ValueError, "no gate load G-typo"):
+            runner.pass_plan(["G-typo"], None)
+
+
 # #586
 class ChildTimeout(unittest.TestCase):
     def setUp(self):

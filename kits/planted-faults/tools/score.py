@@ -87,6 +87,7 @@ SHAPES["415 gate, live"] = ["G-old"]
 SHAPES["415 gate, live and held"] = ["G-new"]
 SHAPES["711 gate, live"] = ["M-old"]
 SHAPES["711 gate, live and has-motion held"] = ["M-new"]
+SHAPES["710 gate, deferring to the brief"] = ["G-710"]
 GATE_VOTES = 2  # guess, #415
 KEY = json.load(open(ROOT / "fixtures/key.json"))
 B8 = (
