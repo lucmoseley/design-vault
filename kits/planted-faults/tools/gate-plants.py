@@ -410,7 +410,7 @@ def check_store(spec):
             sys.exit(
                 f"{f['id']}: {f['record']} is not a {f['stage']} record in {area}.md"
             )
-        if f.get("set") == "script":
+        if runner.is_script_plant(f):
             if f["record"] not in runner.script_records():
                 sys.exit(
                     f"{f['id']}: {f['record']} is not a record check-flow.table answers"
@@ -437,7 +437,9 @@ def main():
     meta = json.load(open(meta_file))
     key_file = ROOT / "fixtures/key.json"
     key = [
-        k for k in json.load(open(key_file)) if k.get("set") not in ("gate", "script")
+        k
+        for k in json.load(open(key_file))
+        if k.get("set") != "gate" and not runner.is_script_plant(k)
     ]
     for name, spec in PAGES.items():
         check_store(spec)
@@ -455,7 +457,7 @@ def main():
                     **{k: f[k] for k in ("id", "record", "stage", "area")},
                     **(
                         {"subject": f["subject"]}
-                        if f.get("set") == "script"
+                        if runner.is_script_plant(f)
                         else {"lists": f["lists"]}
                     ),
                     "what": f["what"],
@@ -466,7 +468,7 @@ def main():
     json.dump(meta, open(meta_file, "w"), indent=1, ensure_ascii=False)
     key_file.write_text(json.dumps(key, indent=1))
     faults = [f for s in PAGES.values() for f in s["faults"]]
-    scripted = sum(f.get("set") == "script" for f in faults)
+    scripted = sum(runner.is_script_plant(f) for f in faults)
     print(
         len(faults) - scripted,
         "gate faults and",

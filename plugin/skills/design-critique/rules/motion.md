@@ -263,8 +263,8 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - status: live
 
 ### vault.motion-frequency-look
-- applies-when: web-surface and has-motion; every part that moves, met as often as the motion brief says, else on every page view where it plays on load or sits in the page's chrome (a load bar, the header, the nav)
-- question: Does each longer, expressive motion (a run of moves, a bounce, a squash, a burst) play only on a rare moment the brief names, such as an intro, a first run, a finished booking or a milestone, and never on a part met on every page view?
+- applies-when: web-surface and has-motion; every part that moves, met as often as the motion brief says, else on every page view where it sits in the page's chrome or plays on a load the brief does not ask for
+- question: Is every expressive motion, one longer or busier than a plain fade or slide, either asked for by the brief or kept to a rare moment it names (an intro, a first run, a finished booking, a milestone), and never spent on a part a visitor meets on every page view?
 - answered-by: look
 - writes: motion amount by frequency
 - yields-to: vault.motion-frequency, vault.motion-duration, level 2
@@ -272,7 +272,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Spend longer, expressive motion only on rare moments the brief names, and keep the motion of every part met on every page view short and plain.
+- target: Spend expressive motion only where the brief asks for it or on a rare moment it names, and keep the motion of every part met on every page view plain.
 - reasons: design-critique/references/house-principles.md#expression-by-frequency
 - ledger: MOT-10
 - status: staged

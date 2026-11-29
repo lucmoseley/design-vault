@@ -82,10 +82,11 @@ Each declared bottom sheet and card is dragged slowly to find where it rests,
 then flung: it must settle on the rest its projection picks, set off the way
 it was thrown and not overshoot (vault.drag-release). Each link, button and
 menu item is hovered and pressed, and each control that opens a list, menu or
-palette (aria-expanded, aria-haspopup) is opened from the keyboard, by Enter or
-a combobox's Down, as is each control by the first shortcut its
-aria-keyshortcuts names; the motion each starts, on the control or on what its
-aria-controls names, else on its parent, must end inside the record's time
+palette (aria-expanded, aria-haspopup, a summary, a popovertarget) is opened
+from the keyboard, by Enter or a combobox's Down, as is each control by the
+first shortcut its aria-keyshortcuts names; the motion each starts, on the
+control or on what its aria-controls or popovertarget names, else on its
+parent, must end inside the record's time
 (vault.motion-frequency). Every animation and transition rule
 must sit inside @media (update: fast), and no script animation may run once
 matchMedia says the screen updates slowly (vault.slow-update). A record whose
@@ -1102,9 +1103,7 @@ def carousel_check(open_page, at, values, phone):
         page.mouse.move(0, 0)
         if page.evaluate(records.FOCUS_JS, sel):
             got["focused"] = bool(_watch(page, sel, watch))
-            page.evaluate(
-                "() => document.activeElement && document.activeElement.blur()"
-            )
+            page.evaluate(records.BLUR_JS)
         got["control"] = page.evaluate(
             records.with_label(records.CHANGE_JS, LABEL_JS), sel
         )
@@ -1310,7 +1309,7 @@ def frequent_check(open_page, at, values, phone):
                 page.mouse.move(x, y)
             else:
                 page.mouse.down()
-            started = page.evaluate(records.STARTED_JS, i)
+            started = page.evaluate(records.STARTED_JS)
             if state == "press":
                 page.mouse.move(0, 0)
                 page.mouse.up()
@@ -1329,13 +1328,13 @@ def frequent_check(open_page, at, values, phone):
             else ("ArrowDown" if opener["combobox"] else "Enter")
         )
         if opener["shortcut"]:
-            page.evaluate("document.activeElement.blur()")
+            page.evaluate(records.BLUR_JS)
         page.keyboard.press(key)
-        started = page.evaluate(records.OPENED_JS)
+        started = page.evaluate(records.STARTED_JS)
         if started["motion"] != records.NO_MOTION:
             changes.append({"label": opener["label"], "state": "keyboard", **started})
         page.keyboard.press("Escape")
-        if page.evaluate(records.OPEN_JS, i):
+        if page.evaluate(records.STILL_OPEN_JS, i):
             page.evaluate(records.OPENER_AT_JS, i)
             page.keyboard.press(key)
         _settle(page)

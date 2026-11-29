@@ -106,7 +106,6 @@ PROMPT = {
 }
 BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WM", "WV0", "WV1")}
 GATE = {
-    # #415
     "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
     "G-new": {
         "lists": "gate-415",
@@ -114,7 +113,6 @@ GATE = {
         "flags": ["--staged"],
         "facts": ["has-cta"],
     },
-    # #711
     "M-old": {
         "lists": "gate-711",
         "role": "old",
@@ -127,9 +125,7 @@ GATE = {
         "flags": ["--staged"],
         "facts": ["has-cta", "has-motion"],
     },
-    # #710
     "G-710": {"lists": "gate-710", "flags": ["--staged"], "facts": ["has-cta"]},
-    # #720
     "F-old": {
         "lists": "gate-720",
         "role": "old",
@@ -153,6 +149,8 @@ GATE_CRITICS = ("a", "b", "c")
 LOOK_LIMIT = 20
 # guess, #415
 RENDER_TIMEOUT = 300
+# guess, #720: one check-flow.py --records run of the plants' checks
+SCRIPT_TIMEOUT = 300
 GATE_GROUP = 6
 GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
 FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
@@ -726,22 +724,31 @@ def script_records():
     return {line.id for line in MOTION_RECORDS.parse_table(FLOW_TABLE.read_text())}
 
 
+def is_script_plant(k):
+    return k.get("set") == "script"
+
+
+def names_plant(k, f):
+    return k["subject"] in f["subject"]
+
+
 def script_plants():
     return [
-        k
-        for k in json.load(open(ROOT / "fixtures/key.json"))
-        if k.get("set") == "script"
+        k for k in json.load(open(ROOT / "fixtures/key.json")) if is_script_plant(k)
     ]
 
 
 def script_table():
     wanted = {k["record"] for k in script_plants()}
+    text = FLOW_TABLE.read_text()
     kept = [
-        line
-        for line in FLOW_TABLE.read_text().splitlines()
-        if line.strip()
-        and not line.startswith("#")
-        and line.split("|")[0].strip() in wanted
+        raw
+        for (_, raw), line in zip(
+            MOTION_RECORDS.rule_table.lines(text),
+            MOTION_RECORDS.parse_table(text),
+            strict=True,
+        )
+        if line.id in wanted
     ]
     table = WORK / "script.table"
     table.parent.mkdir(parents=True, exist_ok=True)
@@ -771,10 +778,11 @@ def script_job(run, name, table):
         capture_output=True,
         text=True,
         cwd=VAULT,
-        timeout=RENDER_TIMEOUT,
+        timeout=SCRIPT_TIMEOUT,
     )
     ok = p.returncode in (0, 1) and (out / "motion.json").exists()
-    log("done" if ok else f"FAILED {p.stderr.strip()[-300:]}", f"r{run} script {name}")
+    why = (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[-1]
+    log("done" if ok else f"FAILED {why}", f"r{run} script {name}")
     return ok
 
 
@@ -789,8 +797,7 @@ def script_tally(runs, names):
     for k in plants:
         caught = [
             any(
-                k["subject"] in f["subject"]
-                for f in script_faults(r, k["candidate"], k["record"])
+                names_plant(k, f) for f in script_faults(r, k["candidate"], k["record"])
             )
             for r in runs
         ]
@@ -801,7 +808,7 @@ def script_tally(runs, names):
             n = [
                 sum(
                     not any(
-                        k["subject"] in f["subject"]
+                        names_plant(k, f)
                         for k in plants
                         if k["candidate"] == name and k["record"] == record
                     )

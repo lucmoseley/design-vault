@@ -19,7 +19,12 @@
   .buy:hover { background-color: #1e3a8a; }
   /* vault.motion-frequency: a menu and a palette, opened from the keyboard, that open over 400 ms. */
   .menu-list, .palette { opacity: 0; transition: opacity 400ms; }
+  .faq { display: inline-block; vertical-align: top; }
+  .faq-body { position: absolute; margin: 0; }
   .menu-list.open, .palette.open { opacity: 1; }
+  /* vault.motion-frequency: a disclosure and a popover that open over 400 ms. */
+  details[open] .faq-body, #tip:popover-open { animation: open-in 400ms; }
+  @keyframes open-in { from { opacity: 0; } }
   /* vault.slow-update: a transition outside @media (update: fast). */
   .note { transition: opacity 300ms; }
   .carousel { width: 600px; height: 200px; overflow: hidden; position: relative; }
@@ -42,6 +47,8 @@
   <div><button class="menu" aria-expanded="false" aria-controls="menu-list" data-record="vault.motion-frequency">More</button>
   <ul id="menu-list" class="menu-list"><li>One</li><li>Two</li></ul></div>
   <button class="search" aria-keyshortcuts="Control+K" aria-controls="palette" data-record="vault.motion-frequency">Search</button>
+  <details class="faq" data-record="vault.motion-frequency"><summary>Why</summary><p class="faq-body">Because.</p></details>
+  <button class="tip-open" popovertarget="tip" data-record="vault.motion-frequency">Tip</button>
   <div id="palette" class="palette">Search the site</div>
 </section>
 <!-- vault.carousel-timing: advances every 2 s at every width, and never pauses. -->
@@ -122,5 +129,6 @@
   dragCard(document.querySelector('.card'), (x) => [nearest(x), 'transform 200ms ease-out']);
   dragCard(document.querySelector('.rest-card'), (x, v) => [nearest(x + (v / 1000) * (DECELERATION / (1 - DECELERATION))), 'transform 300ms ease-in']);
 </script>
+<div id="tip" popover>A tip.</div>
 </body>
 </html>

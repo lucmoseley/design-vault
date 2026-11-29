@@ -507,7 +507,13 @@ PLANTS = {
     "vault.carousel-timing": [".carousel"],
     "vault.flash-limit": ["div.strobe"],
     "vault.drag-release": [".card"],
-    "vault.motion-frequency": ["button.buy", "button.menu", "button.search"],
+    "vault.motion-frequency": [
+        "button.buy",
+        "button.menu",
+        "button.search",
+        "summary",
+        "button.tip-open",
+    ],
     "vault.slow-update": [".note"],
 }
 

@@ -12,8 +12,8 @@ Look questions, for the critics, pass 4 of 4, treatment and value, once the func
    Applies to: every visible page frame, column rule, grid line or crosshair mark
 48. vault.motion-purpose: Does every motion that starts by itself draw attention to one thing the brief names, with none on anything else?
    Applies to: every motion that starts by itself: an idle float, a loop, a ring that pops out, drifting particles; not a status or progress indicator
-49. vault.motion-frequency-look: Does each longer, expressive motion (a run of moves, a bounce, a squash, a burst) play only on a rare moment the brief names, such as an intro, a first run, a finished booking or a milestone, and never on a part met on every page view?
-   Applies to: every part that moves, met as often as the motion brief says, else on every page view where it plays on load or sits in the page's chrome (a load bar, the header, the nav)
+49. vault.motion-frequency-look: Is every expressive motion, one longer or busier than a plain fade or slide, either asked for by the brief or kept to a rare moment it names (an intro, a first run, a finished booking, a milestone), and never spent on a part a visitor meets on every page view?
+   Applies to: every part that moves, met as often as the motion brief says, else on every page view where it sits in the page's chrome or plays on a load the brief does not ask for
 57. vault.inverse-surface-look: Is the action in each snackbar or toast set in the inverse primary, the theme's primary as it reads on the inverse surface?
    Applies to: every snackbar and toast that holds an action
 58. vault.shadow-meaning: Is each edge outside the controls that carries meaning drawn as a `border` or `outline`, or as a `box-shadow` over a transparent `border` or `outline` of equal width, so no meaning rests on a shadow that forced-colours mode drops?
