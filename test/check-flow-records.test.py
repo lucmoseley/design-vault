@@ -23,6 +23,7 @@ ACCESS = os.path.join(
 FIXTURES = os.path.join(HERE, "fixtures", "flow")
 LATE_INPUT = os.path.join(HERE, "late-input.py")
 PAUSE_HELPER = os.path.join(HERE, "pause-answer.py")
+LATE_EDGE = os.path.join(HERE, "late-edge.py")
 
 
 SCRIPTS = os.path.dirname(FLOW)
@@ -547,6 +548,16 @@ def page_runs(where):
             "--table",
             table_of(where, "carousel"),
         ),
+        "late-edge": (
+            os.path.join(FIXTURES, "tier01-clean.html"),
+            "--table",
+            table_of(where, "carousel"),
+        ),
+        "late-built": (
+            os.path.join(FIXTURES, "carousel-late-built.html"),
+            "--table",
+            table_of(where, "carousel"),
+        ),
         "slow": (
             os.path.join(FIXTURES, "slow-script.html"),
             "--table",
@@ -567,6 +578,7 @@ def page_runs(where):
 
 PAGE_OPTIONS = {
     "late": {"script": LATE_INPUT},
+    "late-edge": {"script": LATE_EDGE},
     "rest": {"parts": "tier01-rest-parts.json"},
 }
 
@@ -833,6 +845,23 @@ class Pages(unittest.TestCase):
             [
                 "carousel: the viewport is 500 px wide, under the 600 px the wide load needs (--viewport)"
             ],
+            out,
+        )
+
+    def test_a_late_read_of_one_frame_edge_still_passes_the_clean_carousel_697_paired_with_test_a_carousel_built_after_load_is_still_timed_697(
+        self,
+    ):
+        code, got, out = self.runs["late-edge"]
+        self.assertIn("late edge planted", out)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(got["vault.carousel-timing"]["answer"], "pass", out)
+
+    def test_a_carousel_built_after_load_is_still_timed_697(self):
+        code, got, out = self.runs["late-built"]
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            "holds a 2-word frame",
+            " | ".join(f["detail"] for f in got["vault.carousel-timing"]["faults"]),
             out,
         )
 

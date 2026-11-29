@@ -69,14 +69,15 @@ down again: an element moving at a rate neither the page's nor none for the
 table's run of steps is parallax, a fault on text or a control, and a parallax
 layer whose animation or transition runs again on the second way down replays,
 unless it also runs with the page at rest (vault.parallax). The declared
-carousel is watched on the page's clock: it must not advance at phone width,
-under the record's, and at --viewport, which must be no narrower than that,
-each frame must hold the record's time for its words and stay put while
-hovered, while focused and after its next or previous control is clicked
-(vault.carousel-timing). Each screen is filmed by Chromium's screencast at the
-table's screen size, and a one-second window fails where the cells holding
-more than three flashes' transitions, general or red, cover more than a
-quarter of some 10° field (vault.flash-limit, WCAG 2.2's 2.3.1 thresholds).
+carousel is watched on the page's clock, which moves only by the check's
+own steps: it must not advance at phone width, under the record's, and at
+--viewport, which must be no narrower than that, each frame must hold the
+record's time for its words and stay put while hovered, while focused and
+after its next or previous control is clicked (vault.carousel-timing). Each
+screen is filmed by Chromium's screencast at the table's screen size, and a
+one-second window fails where the cells holding more than three flashes'
+transitions, general or red, cover more than a quarter of some 10° field
+(vault.flash-limit, WCAG 2.2's 2.3.1 thresholds).
 Each declared bottom sheet and card is dragged slowly to find where it rests,
 then flung: it must settle on the rest its projection picks, set off the way
 it was thrown and not overshoot (vault.drag-release). Each link, button and
@@ -918,7 +919,9 @@ class Opener:
         for js in init:
             ctx.add_init_script(js)
         if clock:
-            ctx.clock.install()
+            start = time.time()
+            ctx.clock.install(time=start)
+            ctx.clock.pause_at(start)
         page = ctx.new_page()
         page.set_default_timeout(self.at.timeout)
         page.goto(self.at.url, wait_until="load", timeout=runner.LOAD_TIMEOUT_MS)
@@ -1048,6 +1051,16 @@ def _watch(page, sel, ms):
     return changes
 
 
+def _built_frame(page, sel):
+    frame = page.evaluate(records.FRAME_JS, sel)
+    for _ in range(math.ceil(SETTLE_MS / CLOCK_STEP_MS)):
+        if frame is not None and frame["slides"] >= 2:
+            break
+        page.clock.run_for(CLOCK_STEP_MS)
+        frame = page.evaluate(records.FRAME_JS, sel)
+    return frame
+
+
 def carousel_check(open_page, at, values, phone):
     v = values["carousel"]
     sel = at.parts["carousel"]
@@ -1056,7 +1069,7 @@ def carousel_check(open_page, at, values, phone):
     if why:
         return {"carousel": records.Answer(None, False, why)}
     page = open_page({"width": width, "height": height}, extra=touch, clock=True)
-    first = page.evaluate(records.FRAME_JS, sel)
+    first = _built_frame(page, sel)
     if first is None:
         why = f"the carousel part's selector {sel} matches nothing"
         return {"carousel": records.Answer(None, False, why)}
@@ -1065,7 +1078,7 @@ def carousel_check(open_page, at, values, phone):
     watch = v["watch"] * 1000
     phone_advances = bool(_watch(page, sel, watch))
     page = open_page(at.viewport_size, clock=True)
-    first = page.evaluate(records.FRAME_JS, sel)
+    first = _built_frame(page, sel)
     frames = [{"from": 0, "words": first["words"]}] + [
         {"from": t, "words": f["words"]} for t, f in _watch(page, sel, watch)
     ]
