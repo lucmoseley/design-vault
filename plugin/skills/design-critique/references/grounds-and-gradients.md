@@ -20,7 +20,7 @@ The levels themselves are `vault.surface-layers`'s, in [named surface levels](su
 
 Records: `vault.region-ground`, `vault.region-fill`.
 
-- **Why.** Polaris lets several backgrounds share a view "only if they exist side by side", as the admin and its side navigation do. In Material, the navigation rail on a wide screen sits on the same surface as the content, and the bottom bar that replaces it on a phone takes a container tone. A drawer takes a tone of its own. So a region's ground follows the component it is, not the screen width. impeccable gives sidebars, toolbars and panels "a second neutral layer". Polaris bans bright or contrasting container fills in working areas because they pull the eye from the work.
+- **Why.** Polaris lets several backgrounds share a view "only if they exist side by side", as the admin and its side navigation do. In Material, the navigation rail on a wide screen sits on the same surface as the content, and the bottom bar that replaces it on a phone takes a container tone. A drawer takes a tone of its own. So a region's ground follows the component it is, not the screen width. Google's adaptive navigation scaffold does this in code: it swaps the bar for the rail by window size, each on its own default colour, and keeps one background for the content at every width. impeccable gives sidebars, toolbars and panels "a second neutral layer". Polaris bans bright or contrasting container fills in working areas because they pull the eye from the work.
 - **Trade-off.** A region on the content's own ground behind a divider looks calmer but reads less as a separate place. A second neutral layer marks the shell but adds one more tone to keep in step across themes.
 - **Clash.** A site header that carries the brand colour is `vault.bar-ground`'s to decide, and this record gives way to it.
 
@@ -66,7 +66,7 @@ Record: `vault.target-highlight`.
 
 Record: `vault.price-ground`.
 
-- **Why.** The one source found, a CXL summary, says studies found prices on light grounds look dearer, but it names no study. That is too weak to set a ground by. The house's high-stakes line already keeps a price plain: type, colour role and voice only (`vault.brand-layer`).
+- **Why.** CXL says studies found prices on light grounds look dearer, but it names none, and its one link goes to a brand-personality study. The studies that test it disagree: a bright ground made high prices read as a cost (Hsieh 2018), and produce looked dearest on the darkest grey (Howell 2019). Neither is strong enough to choose a ground by. The house's high-stakes line already keeps a price plain: type, colour role and voice only (`vault.brand-layer`).
 - **Trade-off.** A dark price band can still be right as a section ground. It is then `vault.section-ground`'s call, made for the section's function, not the price.
 
 ### A card tinted from its image

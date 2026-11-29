@@ -363,6 +363,21 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - ledger: OTH-11, SUR-22, SUR-27, SUR-28
 - status: live
 
+### vault.tooltip-radius
+- applies-when: web-surface; every tooltip, and every text badge or status label
+- question: Does a plain text tooltip, like a text badge or status label, take the radius scale's low step with tags, below the controls, and a tooltip with a title, an image or actions the card step?
+- answered-by: look
+- writes: tooltip and badge radius
+- yields-to: vault.radius-scale, vault.tag-shape, level 2
+- source: Atlassian Design System, Foundations, Radius (as read Nov 2026): "Use the radius.small token for small elements like labels, lozenges, timestamps, tags, dates, tooltip containers", radius.medium for "buttons, inputs"; Atlassian Radius: radius.small 4px for "labels, lozenges, timestamps, tags, dates, tooltip containers"; material-web tokens 34.0.21 (as read Nov 2026): `md.comp.plain-tooltip.container.shape` `corner-extra-small` (4px), `md.comp.rich-tooltip.container.shape` `corner-medium` (12px), `md.comp.badge.shape` `corner-full`; Carbon `_tooltip.scss`, `popover-border-radius` 2px (v11), `$border-radius-04` (v12); strength: design-system guidance
+- era: dated 2027-11-30
+- owner: vault
+- stage: treatment
+- target: Round a plain tooltip and a text badge at the tag step, below the controls, and a tooltip with a title, image or actions like a card.
+- reasons: design-critique/references/surface-styling.md#a-radius-scale-by-element-size
+- ledger: SUR-25
+- status: staged
+
 ### vault.shadow-form
 - applies-when: web-surface; every box shadow
 - question: Do all shadows cast from one light source, offset in the same direction with the vertical offset the larger, their offset and blur growing and their opacity falling as the level rises, each tinted a dark of the ground's hue rather than grey-black, and does no surface take an inset shadow?
@@ -615,7 +630,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - answered-by: look
 - writes: region ground
 - yields-to: vault.region-fill, vault.bar-ground, vault.surface-layers, level 2
-- source: material-components-android component docs (as read Nov 2026), NavigationRail on `colorSurface`, BottomNavigation on `colorSurfaceContainer`, NavigationDrawer on `colorSurfaceContainerLow`; impeccable 4.5.0 `operate.md`, "A second neutral layer for sidebars, toolbars, and panels"; Shopify Polaris, Creating depth (changed 15 Jan 2024), "Don't use bright or contrasting colors for container backgrounds or borders"; Polaris, Using color, "Multiple background colors can exist in the same viewport only if they exist side by side"; the breakpoint clause is the house's reading of these component colours; strength: design-system guidance
+- source: material-components-android component docs (as read Nov 2026), NavigationRail on `colorSurface`, BottomNavigation on `colorSurfaceContainer`, NavigationDrawer on `colorSurfaceContainerLow`; androidx Compose NavigationSuiteScaffold (source, Nov 2026; NavigationSuiteDefaults reference updated 18 Nov 2026): the scaffold swaps a NavigationBar at compact width for a NavigationRail above it, each on its own default, "NavigationSuiteColors with the provided colors for the container color, according to the Material specification", while the content keeps one `containerColor`, "the background of the navigation suite scaffold, including the passed [content] composable", `colorScheme.background` at every width; impeccable 4.5.0 `operate.md`, "A second neutral layer for sidebars, toolbars, and panels"; Shopify Polaris, Creating depth (changed 15 Jan 2024), "Don't use bright or contrasting colors for container backgrounds or borders"; Polaris, Using color, "Multiple background colors can exist in the same viewport only if they exist side by side"; strength: design-system guidance
 - era: dated 2027-11-13
 - owner: vault
 - stage: role
@@ -741,7 +756,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - answered-by: script
 - writes: price ground
 - yields-to: vault.brand-layer, vault.contrast
-- source: CXL, "Which Color Converts the Best?" (2025 capture, read Nov 2026), unnamed "studies" finding prices on light grounds look dearer, no study named or linked; vault.brand-layer's high-stakes line (Norman 2002), which keeps a price plain; strength: published research on high-stakes moments; the CXL claim is unchecked and sets nothing
+- source: vault.brand-layer's high-stakes line (Norman 2002), which keeps a price plain; CXL, "Which CTA Button Color Converts the Best?" (updated 11 Sep 2026, Wayback 11 Oct 2026, as read Nov 2026), "studies found that prices displayed on light-colored backgrounds ... were perceived as more expensive", no study named, its one link going to Labrecque and Milne (2011), a brand-personality study with no price test; the studies found point elsewhere: Hsieh et al. (J. Interactive Marketing, 2018), "red or high-brightness backgrounds make consumers use high price as a sign of high monetary sacrifice", and Howell and Schifferstein (Food Quality and Preference, 2019), produce rated most expensive on the darkest grey; so no ground is set by perceived price; strength: published research on high-stakes moments
 - era: timeless
 - owner: vault
 - stage: treatment

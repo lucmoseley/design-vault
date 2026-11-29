@@ -150,11 +150,12 @@ Records: `vault.dialog-default`, `vault.dialog-default-look`.
 
 ### Icons earn their place
 
-Record: `vault.icon-use`.
+Records: `vault.icon-use`, `vault.icon-market`, `vault.rating-star`.
 
 - **Why.** Few icons mean the same thing to everyone: home, print and the magnifier for search (NN/g). Any other icon is guessed at, so it needs words beside it, and one symbol used for two things breaks even the known ones (GOV.UK).
 - **Trade-off.** Labels take room. In a tool people return to every day, they learn its icons, and GOV.UK allows icons more freely there.
 - **Clash.** `vault.carry-act` allows an icon-only button whose glyph is clear, and wins there.
+- **Markets and ratings.** A symbol carries the experience of the culture that drew it. The US roadside mailbox gave way to the letter, and a check mark can mean *incorrect* in Japan, where localisers swap it for a circle (Microsoft, W3C). Gestures, body parts, flags and religious marks carry the most risk, so a page for several markets leaves them out. The trade-off is that the one market's form costs a variant or a text label per market. A page served in one market only does not need this. For ratings, the star is the one symbol people read as a rating scale (Apple), so a page that uses stars for ratings marks favourites with something else.
 
 ### Images earn their place
 
