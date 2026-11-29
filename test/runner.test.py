@@ -217,9 +217,8 @@ class HungCalls(unittest.TestCase):
             thread.start()
             thread.join(CASE_LIMIT_S)
         if thread.is_alive():
-            # #659
             self.fail(
-                f"still waiting after {CASE_LIMIT_S} s: the watch did not fire; "
+                f"run_browser still running after {CASE_LIMIT_S} s; "
                 f"stderr so far: {err.getvalue()!r}"
             )
         return done["got"], err.getvalue()
