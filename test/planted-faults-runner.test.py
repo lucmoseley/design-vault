@@ -47,10 +47,9 @@ class GateLists(unittest.TestCase):
     def test_g_712_reads_its_own_frozen_lists(self):
         runner = load_runner(self.work)
         self.assertEqual(runner.pass_plan(["G-712"], None), {"G-712": [1, 2, 3, 4]})
-        self.assertIn(
-            "vault.filter-bar",
-            runner.gate_questions(runner.lists_dir("G-712") / "look-2.txt"),
-        )
+        asked = runner.gate_questions(runner.lists_dir("G-712") / "look-2.txt")
+        for q in ("vault.filter-bar", "vault.filter-panel", "vault.filter-drawer"):
+            self.assertIn(q, asked)
 
     def test_a_load_whose_lists_were_never_cut_is_refused(self):
         runner = load_runner(self.work)
@@ -113,11 +112,11 @@ class GateReplies(unittest.TestCase):
         parsed = {"answers": {"c01": {"vault.map-list": {"answer": "n/a"}}}}
         self.assertEqual(
             self.runner.gate_unanswered(
-                parsed, ["c01"], ["vault.map-list", "vault.filter-place"]
+                parsed, ["c01"], ["vault.map-list", "vault.filter-bar"]
             ),
             [
                 'c01 vault.map-list: {"answer": "n/a"}',
-                "c01 vault.filter-place: absent",
+                "c01 vault.filter-bar: absent",
             ],
         )
 
@@ -139,7 +138,7 @@ class GateReplies(unittest.TestCase):
                 [],
                 "answers",
                 valid=lambda parsed: self.runner.gate_unanswered(
-                    parsed, ["c01"], ["vault.map-list", "vault.filter-place"]
+                    parsed, ["c01"], ["vault.map-list", "vault.filter-bar"]
                 ),
             )
         self.assertFalse(ok)

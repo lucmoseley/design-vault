@@ -146,6 +146,8 @@ GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
 STORE = VAULT / "plugin/skills/design-critique/rules"
 PARTS_QUESTION = "vault.affordance"
 LOOKED = ("yes", "no", "unsure")
+# guess, #712: enough of a bad answer to read what the critic gave
+BAD_ANSWER_SHOWN = 80
 QUESTION = re.compile(r"^\d+\. (vault\.[\w-]+)(?: \(script owed\))?: (.+)$", re.M)
 EXTRA = {
     "W3": "- `overview.png`: the whole desktop page at once, scaled down.\n",
@@ -667,7 +669,7 @@ def gate_unanswered(parsed, group, qids):
                 ok = isinstance(a, dict) and str(a.get("answer", "")).lower() in LOOKED
             if not ok:
                 missing.append(
-                    f"{cid} {q}: {'absent' if a is None else json.dumps(a)[:80]}"
+                    f"{cid} {q}: {'absent' if a is None else json.dumps(a)[:BAD_ANSWER_SHOWN]}"
                 )
     return missing
 
