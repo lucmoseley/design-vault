@@ -2,7 +2,7 @@
 
   python make-net-fonts.py <this directory>
 
-Writes good.woff2, plain.ttf and flex.woff into that directory.
+Writes good.woff2, plain.ttf, near.ttf and flex.woff into that directory.
 """
 
 import pathlib
@@ -37,13 +37,20 @@ NAMES = {
 STEM = 90
 
 
-def shape(*rects):
+def points(part):
+    if isinstance(part, list):
+        return part
+    x0, y0, x1, y1 = part
+    return [(x0, y0), (x0, y1), (x1, y1), (x1, y0)]
+
+
+def shape(*parts):
     pen = TTGlyphPen(None)
-    for x0, y0, x1, y1 in rects:
-        pen.moveTo((x0, y0))
-        pen.lineTo((x0, y1))
-        pen.lineTo((x1, y1))
-        pen.lineTo((x1, y0))
+    for part in parts:
+        first, *rest = points(part)
+        pen.moveTo(first)
+        for point in rest:
+            pen.lineTo(point)
         pen.closePath()
     return pen.glyph()
 
@@ -53,7 +60,7 @@ def bar(advance, height, left=None):
     return (x, 0, x + STEM, height)
 
 
-def outlines(*, distinct, tabular, accent):
+def outlines(*, distinct, tabular, accent, near=False):
     out = {".notdef": (500, []), "space": (250, [])}
     for i, c in enumerate(CAPS):
         w = 560 + (i % 4) * 40
@@ -72,6 +79,9 @@ def outlines(*, distinct, tabular, accent):
         out["I"] = (360, [bar(360, 700)])
         out["l"] = (360, [bar(360, 700)])
         out["one"] = (out["one"][0], [bar(out["one"][0], 700), (60, 560, 160, 640)])
+    if near:
+        # #689
+        out["l"] = (360, [[(135, 0), (135, 700), (225, 580), (225, 0)]])
     for name, rects in (
         ("period", [(100, 0, 200, 100)]),
         ("comma", [(100, -100, 200, 100)]),
@@ -88,8 +98,8 @@ def outlines(*, distinct, tabular, accent):
     return out
 
 
-def build(path, family, *, distinct, tabular, accent, features, axes=None):
-    glyphs = outlines(distinct=distinct, tabular=tabular, accent=accent)
+def build(path, family, *, distinct, tabular, accent, features, axes=None, near=False):
+    glyphs = outlines(distinct=distinct, tabular=tabular, accent=accent, near=near)
     if "smcp" in features:
         for c in LOWER:
             glyphs[f"{c}.sc"] = (520, [bar(520, 560), (60, 480, 460, 560)])
@@ -101,7 +111,13 @@ def build(path, family, *, distinct, tabular, accent, features, axes=None):
     fb.setupCharacterMap({ord(ch): n for ch, n in NAMES.items() if n in glyphs})
     fb.setupGlyf({n: shape(*glyphs[n][1]) for n in order})
     fb.setupHorizontalMetrics(
-        {n: (glyphs[n][0], min((r[0] for r in glyphs[n][1]), default=0)) for n in order}
+        {
+            n: (
+                glyphs[n][0],
+                min((x for r in glyphs[n][1] for x, _ in points(r)), default=0),
+            )
+            for n in order
+        }
     )
     fb.setupHorizontalHeader(ascent=900, descent=-250)
     fb.setupNameTable(
@@ -164,6 +180,15 @@ def main(where):
         tabular=False,
         accent=False,
         features=(),
+    )
+    build(
+        str(here / "near.ttf"),
+        "Net Near",
+        distinct=False,
+        tabular=False,
+        accent=False,
+        features=(),
+        near=True,
     )
     build(
         str(here / "flex.woff"),

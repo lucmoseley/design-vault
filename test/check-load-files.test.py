@@ -313,6 +313,35 @@ class Distinct(unittest.TestCase):
         self.assertEqual(answer(self._with(None), self.R), "not judged")
 
 
+class DistinctMeasure(unittest.TestCase):  # #689
+    @classmethod
+    def setUpClass(cls):
+        page = os.path.join(FIXTURES, "distinct.html")
+        cls.read = {}
+        with load.runner.chromium() as browser:
+            tab = browser.new_page()
+            tab.goto("file://" + os.path.abspath(page))
+            for family in ("Net Plain", "Net Near"):
+                cls.read[family] = tab.evaluate(
+                    load.DISTINCT_JS,
+                    {"family": f'"{family}"', "weight": "400", "style": "normal"},
+                )["Il"]
+
+    def test_one_bar_reads_under_the_tables_value_and_the_near_face_over_it(self):
+        cut = line("distinct").value
+        self.assertLess(self.read["Net Plain"], cut)
+        self.assertGreater(self.read["Net Near"], cut)
+
+    def test_the_near_face_reads_what_the_table_was_measured_at(self):
+        self.assertAlmostEqual(
+            self.read["Net Near"],
+            0.0781,
+            delta=0.001,
+            msg="DISTINCT_JS measures differently now: measure check-load.table's "
+            "distinct value again on the installed faces (#313), then this reading",
+        )
+
+
 class SmallCaps(unittest.TestCase):
     R = "vault.small-caps"
 
