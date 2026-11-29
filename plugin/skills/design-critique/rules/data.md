@@ -121,7 +121,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - answered-by: script
 - writes: chart mark contrast
 - yields-to: none
-- source: WCAG 2.2 success criterion 1.4.11 Non-text Contrast and its Understanding page: each line in a graph, and any gridline values are read against, takes 3:1 against adjacent colours, lines need not contrast with each other, and pie slices need 3:1 between them unless labels and values carry the data; strength: WCAG 2.2 AA
+- source: WCAG 2.2 success criterion 1.4.11 Non-text Contrast and its Understanding page: each line in a graph, and the background lines values are read against, takes 3:1 against adjacent colours, and lines need not contrast with each other; no part of a chart, a line, bar, point, slice or gridline alike, needs 3:1 where "text embedded or overlaid conveys the same information, such as labels and values on a chart"; strength: WCAG 2.2 AA
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -138,7 +138,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - answered-by: look
 - writes: chart mark contrast
 - yields-to: vault.chart-contrast
-- source: WCAG 2.2 success criterion 1.4.11 Non-text Contrast and its Understanding page: each line in a graph, and any gridline values are read against, takes 3:1 against adjacent colours, and pie slices need 3:1 between them unless labels and values carry the data; strength: WCAG 2.2 AA
+- source: WCAG 2.2 success criterion 1.4.11 Non-text Contrast and its Understanding page: each line in a graph, and the background lines values are read against, takes 3:1 against adjacent colours, and lines need not contrast with each other; no part of a chart, a line, bar, point, slice or gridline alike, needs 3:1 where "text embedded or overlaid conveys the same information, such as labels and values on a chart"; strength: WCAG 2.2 AA
 - era: timeless
 - owner: vault
 - stage: treatment
