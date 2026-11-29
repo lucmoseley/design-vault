@@ -21,6 +21,7 @@ vault.space-plays | space | part video
 vault.slider-keys | slider-keys
 vault.slider-direction | direction
 vault.drag-tracking | drag
+vault.slider-wheel | slider-wheel
 vault.scroller-input | wheel
 # measured guess: past a 2 px border and its anti-aliasing.
 vault.whole-target | whole | inset px 4
@@ -36,6 +37,7 @@ vault.auth-paste | auth-paste
 vault.on-input | on-input
 vault.enter-submits | enter
 vault.answers-kept | kept
+vault.answers-reload | reload
 vault.error-summary-focus | summary-focus
 vault.suggestions-announced | suggest | type a; axe aria-required-attr aria-valid-attr-value
 vault.mixed-check | mixed | part select-all

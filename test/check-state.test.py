@@ -103,6 +103,54 @@ class TheFixtures(unittest.TestCase):
             misses,
         )
 
+    def test_a_reload_fails_each_form_that_loses_keeps_a_secret_or_never_clears_721(
+        self,
+    ):
+        misses = {
+            (m["where"].split('"')[1], m["what"])
+            for m in found("fault")["vault.answers-reload"]["misses"]
+        }
+        self.assertEqual(
+            misses,
+            {
+                (
+                    "Name What went well Send",
+                    "loses #f-name, #f-note when the page reloads before it is sent",
+                ),
+                (
+                    "Email Password Card number Join",
+                    "brings #j-pass, #j-card back after a reload",
+                ),
+                (
+                    "Email Password Card number Join",
+                    "still brings #j-email, #j-pass, #j-card back once it is sent",
+                ),
+            },
+        )
+
+    def test_a_form_whose_send_never_goes_through_leaves_the_clear_not_judged_721(
+        self,
+    ):
+        self.assertIn(
+            (
+                "Card number PIN Check balance",
+                "no send went through to read the clear after",
+            ),
+            [
+                (u["where"].split('"')[1], u["what"])
+                for u in found("fault")["vault.answers-reload"]["unjudged"]
+            ],
+        )
+
+    def test_a_wheel_turn_that_moves_the_slider_and_not_the_page_fails_721(self):
+        self.assertEqual(
+            [m["what"] for m in found("fault")["vault.slider-wheel"]["misses"]],
+            [
+                "a wheel turn over it changes its value (unfocused and focused)",
+                "a wheel turn over it does not scroll what lies beneath (unfocused and focused)",
+            ],
+        )
+
     def test_the_page_s_own_timer_fails_with_no_warning(self):
         (miss,) = found("fault")["vault.time-limit"]["misses"]
         self.assertEqual(miss["where"], None)
@@ -284,6 +332,18 @@ class TheRulesExemptions(unittest.TestCase):
         self.assertIn('span "Rooms": a click on its track (leaves the page)', printed)
         self.assertIn('div "Floors": Home, End, ArrowUp', printed)
         self.assertNotIn("the check stopped", printed)
+
+    def test_a_one_field_form_that_is_not_free_text_need_keep_nothing_721(self):
+        code, printed, _ = self.run_line(EXEMPT, "vault.answers-reload | reload")
+        self.assertEqual(code, 0, printed)
+        self.assertIn("vault.answers-reload: no match", printed)
+
+    def test_a_slider_nothing_scrolls_beneath_is_not_asked_about_the_wheel_721(
+        self,
+    ):
+        code, printed, _ = self.run_line(EXEMPT, "vault.slider-wheel | slider-wheel")
+        self.assertEqual(code, 0, printed)
+        self.assertIn("vault.slider-wheel: no match", printed)
 
     def test_without_the_setting_s_word_the_single_key_fails(self):
         code, printed, _ = self.run_line(
