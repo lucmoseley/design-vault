@@ -11,7 +11,8 @@ __pycache__/
 !.claude/guard-fire-needles.json
 !.claude/implicit-behaviours.json
 !.claude/plugin-context-cost.json
-node_modules/
+node_modules
+node_modules.lock
 .impeccable/
 *.pyc
 .env

@@ -212,7 +212,7 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/page-behaviour.md#parallax
 - ledger: MOT-73
-- status: staged
+- status: live
 
 ### vault.carousel-timing
 - applies-when: web-surface and has-motion; every carousel that advances by itself
@@ -229,11 +229,11 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/page-behaviour.md#carousels
 - ledger: MOT-98
-- status: staged
+- status: live
 
 ### vault.motion-frequency
 - applies-when: web-surface and has-motion; every part that moves, by how often a visitor meets it
-- question: Does the motion each link, button and menu item starts when hovered or pressed end in under 150 ms, or is there none?
+- question: Does the motion each link, button and menu item starts when hovered or pressed, and each list, menu or command palette starts when opened from the keyboard, end in under 150 ms, or is there none?
 - answered-by: script
 - writes: motion length on frequent states
 - yields-to: vault.motion-duration, level 2
@@ -241,11 +241,11 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Keep each link's, button's and menu item's hover and press motion under 150 ms, or drop it.
+- target: Keep each link's, button's and menu item's hover and press motion, and each list's, menu's and command palette's opening from the keyboard, under 150 ms, or drop it.
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/house-principles.md#expression-by-frequency
 - ledger: MOT-10
-- status: staged
+- status: live
 
 ### vault.motion-purpose
 - applies-when: web-surface and has-motion; every motion that starts by itself: an idle float, a loop, a ring that pops out, drifting particles; not a status or progress indicator
@@ -260,11 +260,11 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - target: Let motion that starts by itself point only at the one thing the brief names, and leave everything else still until a visitor acts.
 - reasons: design-critique/references/house-principles.md#motion-that-starts-by-itself
 - ledger: MOT-5, MOT-6, MOT-89, MOT-99
-- status: staged
+- status: live
 
 ### vault.motion-frequency-look
-- applies-when: web-surface and has-motion; every part that moves, by how often a visitor meets it
-- question: Is longer, expressive motion kept for rare moments (a first run, a finished booking, a milestone), and does a list item, or a menu or command palette opened from the keyboard, open under 150 ms or with none?
+- applies-when: web-surface and has-motion; every part that moves, met as often as the motion brief says, else on every page view where it sits in the page's chrome or plays on a load the brief does not ask for
+- question: Is every expressive motion, one longer or busier than a plain fade or slide, either asked for by the brief or kept to a rare moment it names (an intro, a first run, a finished booking, a milestone), and never spent on a part a visitor meets on every page view?
 - answered-by: look
 - writes: motion amount by frequency
 - yields-to: vault.motion-frequency, vault.motion-duration, level 2
@@ -272,10 +272,10 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Spend longer, expressive motion only on rare moments, and open a list item, menu or command palette under 150 ms or with none.
+- target: Spend expressive motion only where the brief asks for it or on a rare moment it names, and keep the motion of every part met on every page view plain.
 - reasons: design-critique/references/house-principles.md#expression-by-frequency
 - ledger: MOT-10
-- status: staged
+- status: live
 
 ### vault.slow-update
 - applies-when: web-surface and has-motion; every animation and transition the page runs
@@ -291,4 +291,4 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/controls-and-feedback.md#motion-on-slow-screens
 - ledger: MOT-112
-- status: staged
+- status: live

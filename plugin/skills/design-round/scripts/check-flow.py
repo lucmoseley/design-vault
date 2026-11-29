@@ -69,19 +69,25 @@ down again: an element moving at a rate neither the page's nor none for the
 table's run of steps is parallax, a fault on text or a control, and a parallax
 layer whose animation or transition runs again on the second way down replays,
 unless it also runs with the page at rest (vault.parallax). The declared
-carousel is watched on the page's clock: it must not advance at phone width,
-under the record's, and at --viewport, which must be no narrower than that,
-each frame must hold the record's time for its words and stay put while
-hovered, while focused and after its next or previous control is clicked
-(vault.carousel-timing). Each screen is filmed by Chromium's screencast at the
-table's screen size, and a one-second window fails where the cells holding
-more than three flashes' transitions, general or red, cover more than a
-quarter of some 10° field (vault.flash-limit, WCAG 2.2's 2.3.1 thresholds).
+carousel is watched on the page's clock, which moves only by the check's
+own steps: it must not advance at phone width, under the record's, and at
+--viewport, which must be no narrower than that, each frame must hold the
+record's time for its words and stay put while hovered, while focused and
+after its next or previous control is clicked (vault.carousel-timing). Each
+screen is filmed by Chromium's screencast at the table's screen size, and a
+one-second window fails where the cells holding more than three flashes'
+transitions, general or red, cover more than a quarter of some 10° field
+(vault.flash-limit, WCAG 2.2's 2.3.1 thresholds).
 Each declared bottom sheet and card is dragged slowly to find where it rests,
 then flung: it must settle on the rest its projection picks, set off the way
 it was thrown and not overshoot (vault.drag-release). Each link, button and
-menu item is hovered and pressed, and the motion it starts must end inside the
-record's time (vault.motion-frequency). Every animation and transition rule
+menu item is hovered and pressed, and each control that opens a list, menu or
+palette (aria-expanded, aria-haspopup, a summary, a popovertarget) is opened
+from the keyboard, by Enter or a combobox's Down, as is each control by the
+first shortcut its aria-keyshortcuts names; the motion each starts, on the
+control or on what its aria-controls or popovertarget names, else on its
+parent, must end inside the record's time
+(vault.motion-frequency). Every animation and transition rule
 must sit inside @media (update: fast), and no script animation may run once
 matchMedia says the screen updates slowly (vault.slow-update). A record whose
 part the declaration does not give is not judged. It prints each fault with
@@ -113,7 +119,6 @@ import io  # noqa: E402
 import itertools  # noqa: E402
 import json  # noqa: E402
 import math  # noqa: E402
-import pathlib  # noqa: E402
 import re  # noqa: E402
 import time  # noqa: E402
 
@@ -237,7 +242,7 @@ COLLECTOR_JS = r"""
       if (!last || last.frame !== state.frame) {
         const prior = last && last.link;
         const chained = link && prior && link.from === prior.id && link.cb === prior.cb;
-        log.push({ frame: state.frame, at: performance.now(), frameAt: state.frameAt, link, chain: chained ? last.chain + 1 : 1 });
+        log.push({ frame: state.frame, frameAt: state.frameAt, link, chain: chained ? last.chain + 1 : 1 });
       }
       rewrites.set(m.target, log);
     }
@@ -295,7 +300,8 @@ const loop = (log) => log.some((w, i) => {
   // #617
   const linked = (x, prev) => x.link && prev.link && x.link.from === prev.link.id;
   const close = run.every((x, k) => k === 0 || x.frameAt - run[k - 1].frameAt < LOOP.span || linked(x, run[k - 1]));
-  return last && (last.at - w.at <= LOOP.span || (last.frame - w.frame === LOOP.frames - 1 && close));
+  // #658
+  return last && (last.frameAt - w.frameAt <= LOOP.span || (last.frame - w.frame === LOOP.frames - 1 && close));
 });
 """
 )
@@ -472,11 +478,60 @@ PREPARE_JS = (
 """
 )
 
-SEEN_JS = r"""
+CLIP_JS = r"""
+const clipRectGone = (cs, box) => {
+  const m = /^rect\((.*)\)$/.exec(cs.clip);
+  if (!m || (cs.position !== 'absolute' && cs.position !== 'fixed')) return false;
+  const [top, right, bottom, left] = m[1].split(/[\s,]+/)
+    .map((v, i) => (v === 'auto' ? [0, box.width, box.height, 0][i] : parseFloat(v)));
+  return bottom <= top || right <= left;
+};
+const insetSides = (el, cs) => {
+  const m = /^inset\(\s*(.*?)(?:\s+round\b.*)?\)$/.exec(cs.clipPath);
+  if (!m) return null;
+  const v = m[1].split(/\s+/);
+  const r = el.getBoundingClientRect();
+  const [w, h] = 'offsetWidth' in el ? [el.offsetWidth, el.offsetHeight] : [r.width, r.height];
+  const px = (s, size) => (s.endsWith('%') ? (parseFloat(s) / 100) * size : parseFloat(s));
+  const [t, rt, b, l] = [v[0], v[1] ?? v[0], v[2] ?? v[0], v[3] ?? v[1] ?? v[0]];
+  const out = { top: px(t, h), right: px(rt, w), bottom: px(b, h), left: px(l, w), w, h };
+  return Object.values(out).every(Number.isFinite) ? out : null;
+};
+const insetGone = (el, cs) => {
+  const s = insetSides(el, cs);
+  return !!s && (s.top + s.bottom >= s.h || s.left + s.right >= s.w);
+};
+const askew = (el) => {
+  for (let p = el; p; p = p.parentElement) {
+    const cs = getComputedStyle(p);
+    if (cs.rotate !== 'none' && parseFloat(cs.rotate) !== 0) return true;
+    if (cs.scale !== 'none' && cs.scale.split(/\s+/).some((v) => parseFloat(v) < 0)) return true;
+    if (cs.transform !== 'none') {
+      const m = new DOMMatrixReadOnly(cs.transform);
+      if (m.b || m.c || m.a < 0 || m.d < 0) return true;
+    }
+  }
+  return false;
+};
+const insetBox = (el, cs, box) => {
+  const s = insetSides(el, cs);
+  if (!s || askew(el)) return null;
+  const sx = s.w ? box.width / s.w : 1, sy = s.h ? box.height / s.h : 1;
+  return { left: box.left + s.left * sx, top: box.top + s.top * sy,
+    right: box.right - s.right * sx, bottom: box.bottom - s.bottom * sy };
+};
+"""
+
+SEEN_JS = (
+    CLIP_JS
+    + r"""
 const shown = (el) => {
   const r = el.getBoundingClientRect();
   let [l, t, rt, b] = [Math.max(r.left, 0), Math.max(r.top, 0), Math.min(r.right, innerWidth), Math.min(r.bottom, innerHeight)];
-  let pos = getComputedStyle(el).position;
+  const ecs = getComputedStyle(el);
+  const own = insetBox(el, ecs, r);
+  if (own) [l, t, rt, b] = [Math.max(l, own.left), Math.max(t, own.top), Math.min(rt, own.right), Math.min(b, own.bottom)];
+  let pos = ecs.position;
   for (let p = el.parentElement; p && p !== document.body && p !== document.documentElement; p = p.parentElement) {
     const cs = getComputedStyle(p);
     const holds = pos === 'fixed' ? cs.transform !== 'none'
@@ -486,7 +541,8 @@ const shown = (el) => {
     const cx = all || (holds && cs.overflowX !== 'visible');
     const cy = all || (holds && cs.overflowY !== 'visible');
     if (cx || cy) {
-      const c = p.getBoundingClientRect();
+      const box = p.getBoundingClientRect();
+      const c = insetBox(p, cs, box) || box;
       if (cx) { l = Math.max(l, c.left); rt = Math.min(rt, c.right); }
       if (cy) { t = Math.max(t, c.top); b = Math.min(b, c.bottom); }
     }
@@ -502,6 +558,7 @@ const seen = (el) => {
   return shown(el) || [...el.querySelectorAll('*')].some(shown);
 };
 """
+)
 
 SAMPLE_JS = (
     r"""
@@ -836,6 +893,7 @@ records = siblings.load(HERE, "motion-records.py")
 pointer = siblings.load(HERE, "drive-pointer.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
+answers_file = siblings.load(HERE, "answers-file.py")
 
 TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
@@ -866,7 +924,9 @@ class Opener:
         for js in init:
             ctx.add_init_script(js)
         if clock:
-            ctx.clock.install()
+            start = time.time()
+            ctx.clock.install(time=start)
+            ctx.clock.pause_at(start)
         page = ctx.new_page()
         page.set_default_timeout(self.at.timeout)
         page.goto(self.at.url, wait_until="load", timeout=runner.LOAD_TIMEOUT_MS)
@@ -996,6 +1056,16 @@ def _watch(page, sel, ms):
     return changes
 
 
+def _built_frame(page, sel):
+    frame = page.evaluate(records.FRAME_JS, sel)
+    for _ in range(math.ceil(SETTLE_MS / CLOCK_STEP_MS)):
+        if frame is not None and frame["slides"] >= 2:
+            break
+        page.clock.run_for(CLOCK_STEP_MS)
+        frame = page.evaluate(records.FRAME_JS, sel)
+    return frame
+
+
 def carousel_check(open_page, at, values, phone):
     v = values["carousel"]
     sel = at.parts["carousel"]
@@ -1004,7 +1074,7 @@ def carousel_check(open_page, at, values, phone):
     if why:
         return {"carousel": records.Answer(None, False, why)}
     page = open_page({"width": width, "height": height}, extra=touch, clock=True)
-    first = page.evaluate(records.FRAME_JS, sel)
+    first = _built_frame(page, sel)
     if first is None:
         why = f"the carousel part's selector {sel} matches nothing"
         return {"carousel": records.Answer(None, False, why)}
@@ -1013,7 +1083,7 @@ def carousel_check(open_page, at, values, phone):
     watch = v["watch"] * 1000
     phone_advances = bool(_watch(page, sel, watch))
     page = open_page(at.viewport_size, clock=True)
-    first = page.evaluate(records.FRAME_JS, sel)
+    first = _built_frame(page, sel)
     frames = [{"from": 0, "words": first["words"]}] + [
         {"from": t, "words": f["words"]} for t, f in _watch(page, sel, watch)
     ]
@@ -1033,9 +1103,7 @@ def carousel_check(open_page, at, values, phone):
         page.mouse.move(0, 0)
         if page.evaluate(records.FOCUS_JS, sel):
             got["focused"] = bool(_watch(page, sel, watch))
-            page.evaluate(
-                "() => document.activeElement && document.activeElement.blur()"
-            )
+            page.evaluate(records.BLUR_JS)
         got["control"] = page.evaluate(
             records.with_label(records.CHANGE_JS, LABEL_JS), sel
         )
@@ -1219,6 +1287,13 @@ def drag_check(open_page, at, values, phone):
     return {"drag-release": records.Answer(faults, seen, why)}
 
 
+def shortcut_key(shortcut):
+    *mods, key = shortcut.split("+")
+    if len(key) == 1 and "Shift" not in mods:
+        key = key.lower()
+    return "+".join([*mods, key])
+
+
 def frequent_check(open_page, at, values, phone):
     v = values["frequent"]
     page = open_page(at.viewport_size)
@@ -1234,13 +1309,34 @@ def frequent_check(open_page, at, values, phone):
                 page.mouse.move(x, y)
             else:
                 page.mouse.down()
-            started = page.evaluate(records.STARTED_JS, i)
+            started = page.evaluate(records.STARTED_JS)
             if state == "press":
                 page.mouse.move(0, 0)
                 page.mouse.up()
             if started["motion"] != records.NO_MOTION:
                 changes.append({"label": name, "state": state, **started})
         page.mouse.move(0, 0)
+        _settle(page)
+    openers = page.evaluate(
+        records.with_label(records.OPENERS_JS, LABEL_JS), CONTROL_CAP
+    )
+    for i, opener in enumerate(openers):
+        page.evaluate(records.OPENER_AT_JS, i)
+        key = (
+            shortcut_key(opener["shortcut"])
+            if opener["shortcut"]
+            else ("ArrowDown" if opener["combobox"] else "Enter")
+        )
+        if opener["shortcut"]:
+            page.evaluate(records.BLUR_JS)
+        page.keyboard.press(key)
+        started = page.evaluate(records.STARTED_JS)
+        if started["motion"] != records.NO_MOTION:
+            changes.append({"label": opener["label"], "state": "keyboard", **started})
+        page.keyboard.press("Escape")
+        if page.evaluate(records.STILL_OPEN_JS, i):
+            page.evaluate(records.OPENER_AT_JS, i)
+            page.keyboard.press(key)
         _settle(page)
     faults = records.frequent_faults(changes, v)
     return {"frequent": records.Answer(faults, bool(changes), None)}
@@ -1291,14 +1387,13 @@ def run_records(at):
 
 
 def records_main(at):
+    when, json_path = answers_file.start(at.out, "motion.json")
     importlib.import_module("numpy")
     importlib.import_module("PIL")
     got, code = runner.run_browser(lambda: run_records(at), at.timeout, at.url)
     if code:
         return code
     answer = records.answers(at.lines, got)
-    os.makedirs(at.out, exist_ok=True)
-    json_path = os.path.join(at.out, "motion.json")
     by_record = {}
     for line in at.lines:
         rec = by_record.setdefault(
@@ -1308,10 +1403,14 @@ def records_main(at):
         rec["faults"] += mode_answer.faults or []
         if mode_answer.unmet:
             rec["not_judged"].append(f"{line.mode}: {mode_answer.unmet}")
-    with open(json_path, "w", encoding="utf8") as fh:
-        json.dump(
-            {"url": at.url, "table": at.table, "records": by_record}, fh, indent=1
-        )
+    answers_file.write(
+        json_path,
+        at.url,
+        when,
+        answers={rid: rec["answer"] for rid, rec in by_record.items()},
+        table=at.table,
+        records=by_record,
+    )
     lines = [f"motion records, by {at.table}'s lines:"]
     for rid, rec in by_record.items():
         lines.append(f"  {rid}: {rec['answer']}")
@@ -1415,6 +1514,7 @@ def main(argv):
     at = parse(argv)
     if at.records:
         return records_main(at)
+    _, json_path = answers_file.start(at.out, "flow.json", "speed.svg", "morph.svg")
     sample, code = runner.run_browser(
         lambda: measure(at),
         at.timeout,
@@ -1427,9 +1527,7 @@ def main(argv):
     if code:
         return code
     result = pace.analyse(sample, at.pause_ms, at.jolt_ratio, at.view_cm, fps=at.fps)
-    os.makedirs(at.out, exist_ok=True)
     svg_path = os.path.join(at.out, "speed.svg")
-    json_path = os.path.join(at.out, "flow.json")
     with open(svg_path, "w", encoding="utf8") as fh:
         fh.write(chart(sample, result, at.pause_ms))
     with open(json_path, "w", encoding="utf8") as fh:
@@ -1454,13 +1552,11 @@ def main(argv):
             },
             fh,
         )
-    morph_path = os.path.join(at.out, "morph.svg")
+    morph_path = None
     if sample["morphs"]:
+        morph_path = os.path.join(at.out, "morph.svg")
         with open(morph_path, "w", encoding="utf8") as fh:
             fh.write(morph_svg(sample["morphs"]))
-    else:
-        pathlib.Path(morph_path).unlink(missing_ok=True)
-        morph_path = None
     print(
         report(
             at,

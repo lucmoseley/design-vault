@@ -4,7 +4,7 @@
 	"tracker": "lucmoseley/design-vault-tracker",
 	"codeRepo": "lucmoseley/design-vault",
 	"modules": ["comments"],
-	"walkedTo": "v3.2.4",
+	"walkedTo": "v3.2.6",
 	"refillPanel": true,
 	"admissionGate": true,
 	"commands": {
@@ -364,6 +364,7 @@
 		"plugin/skills/design-round/scripts/crash_exit.py": "library",
 		"plugin/skills/design-round/scripts/siblings.py": "library",
 		"plugin/skills/design-round/scripts/rule-table.py": "library",
+		"plugin/skills/design-round/scripts/answers-file.py": "library",
 		"plugin/skills/design-round/scripts/probe.py": "program",
 		"plugin/skills/design-round/scripts/layout-records.py": "library",
 		"plugin/skills/design-round/scripts/motion-records.py": "library",

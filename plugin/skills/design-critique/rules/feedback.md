@@ -61,7 +61,7 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#error-pages-are-plain
 - ledger: NEW1-5
-- status: staged
+- status: live
 
 ### vault.error-page
 - applies-when: web-surface; every whole-page error: page not found, a server error, planned downtime
@@ -93,7 +93,7 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 - parts: badge
 - reasons: design-critique/references/controls-and-feedback.md#counts-and-progress-are-named
 - ledger: NAV-1
-- status: staged
+- status: live
 
 ### vault.progress-name
 - applies-when: web-surface; every `role="progressbar"`: a progress bar, or a loading indicator built as one
@@ -109,7 +109,7 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 - script: check-markup.py
 - reasons: design-critique/references/controls-and-feedback.md#counts-and-progress-are-named
 - ledger: NAV-48
-- status: staged
+- status: live
 
 ### vault.progress-element-name
 - applies-when: web-surface; every `progress` element
@@ -125,7 +125,7 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/controls-and-feedback.md#counts-and-progress-are-named
 - ledger: NAV-48
-- status: staged
+- status: live
 
 ### vault.live-region-ready
 - applies-when: web-surface; every message the page shows after load in answer to a visitor or an event: an alert, a status line, an error summary, a toast
@@ -157,7 +157,7 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 - script: check-state.py, its toast line
 - reasons: design-critique/references/controls-and-feedback.md#toasts-never-take-focus
 - ledger: NAV-77
-- status: staged
+- status: live
 
 ### vault.badge-kind
 - applies-when: web-surface; every small label beside or on an item: a count, a status, a category or other metadata
@@ -172,7 +172,7 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 - target: Put a count in a badge, a status a visitor acts on in a status label named by an adjective, and plain metadata in a tag; never make any of them a link or a button.
 - reasons: design-critique/references/controls-and-feedback.md#badge-status-label-or-tag
 - ledger: NAV-4
-- status: staged
+- status: live
 
 ### vault.count-badge
 - applies-when: web-surface; every mark of new or waiting items (unread, new, pending), and every count shown beside an item it describes (comments, replies, items)
@@ -188,4 +188,4 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 - parts: badge, icon
 - reasons: design-critique/references/controls-and-feedback.md#dot-number-or-plain-count
 - ledger: NAV-5, SUR-87
-- status: staged
+- status: live

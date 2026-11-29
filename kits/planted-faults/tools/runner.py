@@ -4,8 +4,9 @@
   runner.py packets                                           render each candidate's packet into the work folder
   runner.py critics --runs 1,2,3 --critics W,W2,... [--cands c05,...] [--jobs 3]
   runner.py chain   --runs 1,2,3 [--cands ...] [--jobs 3]     shape 4: C1, fix, render, C2, fix, render, C3
-  runner.py gate-lists                                        freeze the gate trio's two look lists, cut from the rule store
-  runner.py gate    --runs 1,2,3 [--loads G-old,G-new] [--passes G-new:3,...] [--cands ...] [--jobs 3]
+  runner.py gate-lists --loads M-old,M-new                    freeze those loads' look lists, cut from the rule store
+  runner.py gate    --runs 1,2,3 --loads M-old,M-new [--passes M-new:3,...] [--cands ...] [--jobs 3]
+  runner.py scripts --runs 1,2,3 [--cands ...] [--jobs 3]     check-flow.py --records on the script plants' pages, tallied
   runner.py usage                                             token totals of every finished child
 
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
@@ -30,6 +31,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 VAULT = ROOT.parents[1]
 sys.path.append(str(VAULT / "plugin/skills/design-round/scripts"))
 from fail_open import expected, fail_open  # noqa: E402
+import siblings  # noqa: E402
 
 WORK = pathlib.Path(
     os.environ.get("KIT_WORK") or VAULT / ".claude/tmp/planted-faults"
@@ -103,19 +105,62 @@ PROMPT = {
     "WV1": "WM",
 }
 BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WM", "WV0", "WV1")}
-# #415
-GATE = {"G-old": [], "G-new": ["--staged"]}
-GATE_FACTS = ["has-cta"]
-GATE_LISTS = ROOT / "prompts/gate-415"
+GATE = {
+    "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
+    "G-new": {
+        "lists": "gate-415",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta"],
+    },
+    "M-old": {
+        "lists": "gate-711",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+    },
+    "M-new": {
+        "lists": "gate-711",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+    },
+    "G-710": {"lists": "gate-710", "flags": ["--staged"], "facts": ["has-cta"]},
+    "G-712": {"lists": "gate-712", "flags": ["--staged"], "facts": ["has-cta"]},
+    "F-old": {
+        "lists": "gate-720",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+    },
+    "F-new": {
+        "lists": "gate-720",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+    },
+}
+SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
+SHEETS = (
+    "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames from load to"
+    " its last frame, each labelled with its time, the step and window in each sheet's header; `sheet.json` names each"
+    " tile's time.\n"
+)
 GATE_CRITICS = ("a", "b", "c")
 LOOK_LIMIT = 20
 # guess, #415
 RENDER_TIMEOUT = 300
+# guess, #720: one check-flow.py --records run of the plants' checks
+SCRIPT_TIMEOUT = 300
 GATE_GROUP = 6
 GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
+FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
+MOTION_RECORDS = siblings.load(str(GATE_SCRIPTS), "motion-records.py")
 STORE = VAULT / "plugin/skills/design-critique/rules"
 PARTS_QUESTION = "vault.affordance"
 LOOKED = ("yes", "no", "unsure")
+# guess, #712: enough of a bad answer to read what the critic gave
+BAD_ANSWER_SHOWN = 80
 QUESTION = re.compile(r"^\d+\. (vault\.[\w-]+)(?: \(script owed\))?: (.+)$", re.M)
 EXTRA = {
     "W3": "- `overview.png`: the whole desktop page at once, scaled down.\n",
@@ -220,6 +265,7 @@ def run_child(folder, prompt, flags, expect, *, valid=None):
             valid(parsed) if valid and parsed is not None and expect in parsed else []
         )
         if missing:
+            (folder / "transcript.jsonl").rename(folder / f"transcript-{attempt}.jsonl")
             log(
                 "incomplete reply",
                 folder.relative_to(WORK),
@@ -473,14 +519,31 @@ def chain_job(run, cid):
     return True
 
 
-def gate_lists():
-    for load, flags in GATE.items():
-        out = GATE_LISTS / load
+def lists_dir(load):
+    return ROOT / "prompts" / GATE[load]["lists"] / load
+
+
+def page_facts(name):
+    return META["facts"][name]
+
+
+def suits(load, name):
+    return set(GATE[load]["facts"]) <= set(page_facts(name))
+
+
+def has_motion(load):
+    return "has-motion" in GATE[load]["facts"]
+
+
+def gate_lists(loads):
+    for load in loads:
+        out = lists_dir(load)
         out.mkdir(parents=True, exist_ok=True)
         for f in out.glob("look-*.txt"):
             f.unlink()
         cmd = ["node", str(GATE_SCRIPTS / "gate.js"), "list", "--asset", "web-surface"]
-        cmd += [x for fact in GATE_FACTS for x in ("--fact", fact)] + flags + ["--look"]
+        cmd += [x for fact in GATE[load]["facts"] for x in ("--fact", fact)]
+        cmd += GATE[load]["flags"] + ["--look"]
         whole = subprocess.run(
             [*cmd, str(STORE)], capture_output=True, text=True, check=True
         ).stdout
@@ -504,16 +567,16 @@ def gate_lists():
 
 
 def gate_passes(load):
-    return sorted(
-        int(f.stem.split("-")[1]) for f in (GATE_LISTS / load).glob("look-*.txt")
-    )
+    if not lists_dir(load).is_dir():
+        raise ValueError(f"no frozen lists for {load} in {lists_dir(load)}")
+    return sorted(int(f.stem.split("-")[1]) for f in lists_dir(load).glob("look-*.txt"))
 
 
 def pass_plan(loads, spec):
-    plan = {load: gate_passes(load) for load in loads}
     for load in loads:
         if load not in GATE:
             raise ValueError(f"no gate load {load}: one of {', '.join(GATE)}")
+    plan = {load: gate_passes(load) for load in loads}
     named = {}
     for item in (spec or "").split(",") if spec else []:
         load, _, n = item.partition(":")
@@ -575,6 +638,25 @@ def parts_key(name):
     return pm
 
 
+def motion_sheet(name):
+    sheet = WORK / "packets" / name / "sheet"
+    if not (sheet / "sheet.json").exists():
+        subprocess.run(
+            [
+                sys.executable,
+                str(GATE_SCRIPTS / "contact-sheet.py"),
+                str(ROOT / "fixtures" / name / "index.html"),
+                "--out",
+                str(sheet),
+            ],
+            check=True,
+            capture_output=True,
+            cwd=VAULT,
+            timeout=RENDER_TIMEOUT,
+        )
+    return sheet
+
+
 def part_ids(name):
     return [
         p["id"]
@@ -599,7 +681,9 @@ def gate_unanswered(parsed, group, qids):
             else:
                 ok = isinstance(a, dict) and str(a.get("answer", "")).lower() in LOOKED
             if not ok:
-                missing.append(f"{cid} {q}")
+                missing.append(
+                    f"{cid} {q}: {'absent' if a is None else json.dumps(a)[:BAD_ANSWER_SHOWN]}"
+                )
     return missing
 
 
@@ -611,7 +695,7 @@ def gate_job(run, load, n, *, critic, group):
     folder = gate_folder(run, load, n, critic=critic, group=group)
     if not (folder / "result.json").exists():
         folder.mkdir(parents=True, exist_ok=True)
-        shutil.copy(GATE_LISTS / load / f"look-{n}.txt", folder / "look.txt")
+        shutil.copy(lists_dir(load) / f"look-{n}.txt", folder / "look.txt")
         for cid in group:
             packet = WORK / "packets" / NAME[cid]
             (folder / cid).mkdir(exist_ok=True)
@@ -621,10 +705,16 @@ def gate_job(run, load, n, *, critic, group):
             )
             for f in (packet / "pm").glob("key*"):
                 shutil.copy(f, folder / cid / f.name)
+            if has_motion(load):
+                (folder / cid / "sheet").mkdir(exist_ok=True)
+                for f in SHEET_FILES:
+                    shutil.copy(packet / "sheet" / f, folder / cid / "sheet" / f)
     qids = list(gate_questions(folder / "look.txt"))
     ok = run_child(
         folder,
-        (ROOT / "prompts/gate.md").read_text(),
+        (ROOT / "prompts/gate.md")
+        .read_text()
+        .replace("{SHEETS}", SHEETS if has_motion(load) else ""),
         READ_ONLY,
         "answers",
         valid=lambda parsed: gate_unanswered(parsed, group, qids),
@@ -634,6 +724,100 @@ def gate_job(run, load, n, *, critic, group):
         f"r{run} {load} pass {n} critic {critic} {'-'.join(group)}",
     )
     return ok
+
+
+def script_records():
+    return {line.id for line in MOTION_RECORDS.parse_table(FLOW_TABLE.read_text())}
+
+
+def is_script_plant(k):
+    return k.get("set") == "script"
+
+
+def names_plant(plant, fault):
+    return plant["subject"] in fault["subject"]
+
+
+def script_plants():
+    return [
+        k for k in json.load(open(ROOT / "fixtures/key.json")) if is_script_plant(k)
+    ]
+
+
+def script_table():
+    wanted = {k["record"] for k in script_plants()}
+    text = FLOW_TABLE.read_text()
+    kept = [line.raw for line in MOTION_RECORDS.parse_table(text) if line.id in wanted]
+    table = WORK / "script.table"
+    table.parent.mkdir(parents=True, exist_ok=True)
+    table.write_text("\n".join(kept) + "\n")
+    return table
+
+
+def script_folder(run, name):
+    return WORK / f"runs/r{run}/script/{name}"
+
+
+def script_job(run, name, table):
+    out = script_folder(run, name)
+    if (out / "motion.json").exists():
+        return True
+    p = subprocess.run(
+        [
+            sys.executable,
+            str(GATE_SCRIPTS / "check-flow.py"),
+            str(ROOT / "fixtures" / name / "index.html"),
+            "--out",
+            str(out),
+            "--records",
+            "--table",
+            str(table),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=VAULT,
+        timeout=SCRIPT_TIMEOUT,
+    )
+    ok = p.returncode in (0, 1) and (out / "motion.json").exists()
+    why = (p.stderr.strip().splitlines() or [f"exit {p.returncode}"])[-1]
+    log("done" if ok else f"FAILED {why}", f"r{run} script {name}")
+    return ok
+
+
+def script_faults(run, name, record):
+    got = json.load(open(script_folder(run, name) / "motion.json"))["records"]
+    return got.get(record, {}).get("faults", [])
+
+
+def script_tally(runs, names):
+    plants = [k for k in script_plants() if k["candidate"] in names]
+    out = {"plants": {}, "pages": {}}
+    for k in plants:
+        caught = [
+            any(
+                names_plant(k, f) for f in script_faults(r, k["candidate"], k["record"])
+            )
+            for r in runs
+        ]
+        out["plants"][k["id"]] = caught
+        print(f"{k['id']} ({k['record']}): caught in {sum(caught)} of {len(runs)} runs")
+    for name in names:
+        for record in sorted({k["record"] for k in plants}):
+            n = [
+                sum(
+                    not any(
+                        names_plant(k, f)
+                        for k in plants
+                        if k["candidate"] == name and k["record"] == record
+                    )
+                    for f in script_faults(r, name, record)
+                )
+                for r in runs
+            ]
+            out["pages"].setdefault(name, {})[record] = n
+            print(f"{name} {record}: {'/'.join(map(str, n))} other fault(s) by run")
+    (WORK / "scripts.json").write_text(json.dumps(out, indent=1))
+    return out
 
 
 def usage():
@@ -671,7 +855,16 @@ def add_runs(ap):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument(
-        "mode", choices=["packets", "critics", "chain", "gate-lists", "gate", "usage"]
+        "mode",
+        choices=[
+            "packets",
+            "critics",
+            "chain",
+            "gate-lists",
+            "gate",
+            "scripts",
+            "usage",
+        ],
     )
     add_runs(ap)
     ap.add_argument(
@@ -681,7 +874,7 @@ def main():
         "--cands",
         help="candidate names or neutral ids; default every candidate, the gate pages only for gate",
     )
-    ap.add_argument("--loads", default=",".join(GATE))
+    ap.add_argument("--loads", help=f"gate loads, comma-joined: of {', '.join(GATE)}")
     ap.add_argument(
         "--passes", help="<load>:<pass>,...; default every pass of each load"
     )
@@ -689,11 +882,15 @@ def main():
     a = ap.parse_args()
     if a.mode == "usage":
         return usage()
+    if a.mode in ("gate-lists", "gate") and not a.loads:
+        ap.error(f"{a.mode} needs --loads, of {', '.join(GATE)}")
     if a.mode == "gate-lists":
-        return gate_lists()
+        loads = a.loads.split(",")
+        if any(load not in GATE for load in loads):
+            ap.error(f"--loads: one of {', '.join(GATE)}")
+        return gate_lists(loads)
     if a.mode == "packets":
         return render_packets()
-    require_canary()
     gate_pages = {CID[n] for n in META["gate_pages"]}
     cands = (
         [c if c in NAME else CID.get(c, c) for c in a.cands.split(",")]
@@ -704,6 +901,23 @@ def main():
         ap.error(
             f"--cands: no candidate {', '.join(c for c in cands if c not in NAME)}"
         )
+    if a.mode == "scripts":
+        names = [NAME[c] for c in cands] or sorted(
+            {
+                n
+                for k in script_plants()
+                for n in (k["candidate"], source(k["candidate"]))
+            }
+        )
+        table = script_table()
+        with ThreadPoolExecutor(a.jobs) as ex:
+            jobs = [ex.submit(script_job, r, n, table) for r in a.runs for n in names]
+            results = [j.result() for j in jobs]
+        if not all(results):
+            print(f"{sum(results)} of {len(results)} finished")
+            sys.exit(1)
+        script_tally(a.runs, names)
+        return
     cands = cands or [
         c for c in sorted(NAME) if a.mode == "gate" or c not in gate_pages
     ]
@@ -712,6 +926,13 @@ def main():
             plan = pass_plan(a.loads.split(","), a.passes)
         except ValueError as e:
             ap.error(str(e))
+        suited = {load: [c for c in cands if suits(load, NAME[c])] for load in plan}
+        for load, mine in suited.items():
+            if not mine:
+                ap.error(
+                    f"{load}: no candidate given has its facts, {', '.join(GATE[load]['facts'])}"
+                )
+    require_canary()
     with ThreadPoolExecutor(a.jobs) as ex:
         if a.mode == "critics":
             jobs = [
@@ -723,13 +944,16 @@ def main():
         elif a.mode == "gate":
             for cid in cands:
                 parts_key(NAME[cid])
+            for load in plan:
+                for cid in suited[load] if has_motion(load) else []:
+                    motion_sheet(NAME[cid])
             jobs = [
                 ex.submit(gate_job, r, load, n, critic=critic, group=group)
                 for r in a.runs
                 for load, passes in plan.items()
                 for n in passes
                 for critic in GATE_CRITICS
-                for group in gate_groups(cands)
+                for group in gate_groups(suited[load])
             ]
         else:
             jobs = [ex.submit(chain_job, r, cid) for r in a.runs for cid in cands]

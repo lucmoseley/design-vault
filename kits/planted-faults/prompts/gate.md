@@ -6,7 +6,7 @@ Your working folder holds:
   - `brief.md`: the dispatch (which candidate this is, and its stand-ins), the brief, and the project's rules file.
   - `shots/`: the page rendered after its scripts ran. `desktop-NN.png` are slices of the page at 1440 px wide, each 900 px of page height, top to bottom (`desktop-01.png` is the first screen). `phone-NN.png` are slices at 390 px wide, each two phone screens tall.
   - `key.txt` and `key-*.png`: the parts key, each part a visitor might act on numbered `p1` onwards on the page, for `vault.affordance`.
-
+{SHEETS}
 No look sheets were made for this round: every candidate has none for `vault.contacts-look` and `vault.curves-look`.
 
 Read `look.txt`, and every file in every candidate's folder, every image included, before you answer.

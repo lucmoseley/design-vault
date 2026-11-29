@@ -49,5 +49,67 @@
   "manta-rank-g": "manta-rank",
   "r1-v5g": "r1-v5",
   "r2-v7g": "r2-v7"
+ },
+ "facts": {
+  "manta-canggu-p": [
+   "has-cta"
+  ],
+  "manta-home-p": [
+   "has-cta"
+  ],
+  "manta-rank": [
+   "has-cta"
+  ],
+  "manta-rank-g": [
+   "has-cta"
+  ],
+  "r1-v1": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r1-v2": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r1-v3": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r1-v5": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r1-v5g": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r2-v1": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r2-v1p": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r2-v3p": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r2-v5p": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r2-v7": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r2-v7g": [
+   "has-cta",
+   "has-motion"
+  ],
+  "r2-v7p": [
+   "has-cta",
+   "has-motion"
+  ]
  }
 }

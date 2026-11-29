@@ -78,6 +78,7 @@
     <div class="track"><div class="thumb" role="slider" tabindex="0" aria-label="Beds" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5" data-fault="vault.slider-keys"></div></div>
     <div class="track"><div class="thumb" role="slider" tabindex="0" aria-label="Nights" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5" data-fault="vault.slider-direction"></div></div>
     <div class="track"><div class="thumb" role="slider" tabindex="0" aria-label="Guests" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5" data-fault="vault.drag-tracking"></div></div>
+    <div class="track"><div class="thumb" role="slider" tabindex="0" aria-label="Rooms" aria-valuemin="0" aria-valuemax="10" aria-valuenow="5" data-fault="vault.slider-wheel"></div></div>
   </section>
 
   <section>
@@ -172,6 +173,30 @@
       <input id="s-pass" name="password" type="password" autocomplete="current-password" required aria-describedby="s-pass-error" data-fault="vault.auth-paste">
       <span id="s-pass-error" class="error"></span>
       <button>Sign in</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Feedback</h2>
+    <form action="pages/b.html" data-fault="vault.answers-reload" data-keep="none">
+      <label for="f-name">Name</label>
+      <input id="f-name" name="name" autocomplete="name">
+      <label for="f-note">What went well</label>
+      <textarea id="f-note" name="note"></textarea>
+      <button>Send</button>
+    </form>
+  </section>
+
+  <section>
+    <h2>Join</h2>
+    <form action="pages/b.html" data-fault="vault.answers-reload" data-keep="all">
+      <label for="j-email">Email</label>
+      <input id="j-email" name="email" type="email" autocomplete="email">
+      <label for="j-pass">Password</label>
+      <input id="j-pass" name="password" type="password" autocomplete="new-password">
+      <label for="j-card">Card number</label>
+      <input id="j-card" name="card-number" inputmode="numeric">
+      <button>Join</button>
     </form>
   </section>
 

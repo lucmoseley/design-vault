@@ -31,7 +31,7 @@ Layers that open over the page: menus, dialogs, sheets and popovers, and the scr
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#every-drag-has-a-tap-path
 - ledger: NEW3-48
-- status: staged
+- status: live
 
 ### vault.sheet-grabber
 - applies-when: web-surface; every bottom sheet or panel a visitor can resize by dragging
@@ -46,7 +46,7 @@ Layers that open over the page: menus, dialogs, sheets and popovers, and the scr
 - target: Put a grabber on every resizable sheet, a button that cycles the sheet's heights on tap, at 3:1 against the sheet.
 - reasons: design-critique/references/interaction-and-forms.md#every-drag-has-a-tap-path
 - ledger: NEW3-48
-- status: staged
+- status: live
 ### vault.dialog-default
 - applies-when: web-surface; every dialog, alert or confirmation that offers two or more buttons
 - question: In each dialog, is the default button (the one Return activates or that takes focus when the dialog opens) never Cancel, Close, Dismiss, No or Not now?
@@ -107,7 +107,7 @@ Layers that open over the page: menus, dialogs, sheets and popovers, and the scr
 - script: check-state.py, its dialog-name line
 - reasons: design-critique/references/forms-and-overlays.md#dialog-role-and-name
 - ledger: NAV-151
-- status: staged
+- status: live
 
 ### vault.submenu-close
 - applies-when: web-surface; every menu that opens a submenu or a nested popover
@@ -154,7 +154,7 @@ Layers that open over the page: menus, dialogs, sheets and popovers, and the scr
 - script: check-cross.py <home page>
 - reasons: design-critique/references/forms-and-overlays.md#repeated-navigation-keeps-its-order
 - ledger: NAV-106
-- status: staged
+- status: live
 
 ### vault.menu-ellipsis
 - applies-when: web-surface; every menu item, and every label showing an action in progress
@@ -169,7 +169,7 @@ Layers that open over the page: menus, dialogs, sheets and popovers, and the scr
 - script: check-state.py, its ellipsis line
 - reasons: design-critique/references/forms-and-overlays.md#ellipses-on-menu-items
 - ledger: VG-NEW-1
-- status: staged
+- status: live
 
 ### vault.cookie-banner
 - applies-when: web-surface; the whole site: every cookie, local storage entry and other store it sets on a visitor's device, analytics and advertising storage counted as needing consent, as it does for EU visitors

@@ -10,6 +10,12 @@
 	"hooks": [
 		{
 			"event": "SessionStart",
+			"id": "node \"$CLAUDE_PROJECT_DIR/plugin-deps.js\"",
+			"matcher": "startup|resume|clear",
+			"covers": []
+		},
+		{
+			"event": "SessionStart",
 			"id": "node \"$CLAUDE_PROJECT_DIR/release-check.js\"",
 			"matcher": "startup|resume|clear",
 			"covers": []
@@ -19,6 +25,12 @@
 			"id": "node \"$CLAUDE_PROJECT_DIR/ledger-upkeep.js\"",
 			"matcher": "startup|resume|clear",
 			"covers": []
+		},
+		{
+			"event": "PreToolUse",
+			"id": "node \"$CLAUDE_PROJECT_DIR/rule-triggers.js\"",
+			"matcher": "Edit|Write|MultiEdit|Bash",
+			"covers": ["Edit", "Write", "MultiEdit", "Bash"]
 		}
 	],
 	"registeredElsewhere": {},

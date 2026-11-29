@@ -63,7 +63,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/surface-styling.md#buttons-on-a-dark-ground
 - ledger: BTN-9
-- status: staged
+- status: live
 
 ### vault.disabled-look
 - applies-when: web-surface; every control that can be unavailable
@@ -79,7 +79,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button, textbox, combobox, checkbox, radio, switch, slider
 - reasons: design-critique/references/surface-styling.md#disabled-controls
 - ledger: BTN-70
-- status: staged
+- status: live
 
 ### vault.button-group-size
 - applies-when: web-surface; every group of two or more buttons offered together: a dialog's actions, a form's submit and cancel, a hero's pair, a segmented set
@@ -96,7 +96,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/surface-styling.md#one-size-in-a-button-group
 - ledger: BTN-41
-- status: staged
+- status: live
 
 ### vault.button-icon-side
 - applies-when: web-surface; every button that carries one icon and a label
@@ -113,7 +113,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/surface-styling.md#icons-on-buttons
 - ledger: BTN-54
-- status: staged
+- status: live
 
 ### vault.button-icon
 - applies-when: web-surface; every button that carries an icon and a label
@@ -129,7 +129,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/surface-styling.md#icons-on-buttons
 - ledger: BTN-54
-- status: staged
+- status: live
 
 ### vault.consistent-help
 - applies-when: web-surface; every help route a page repeats across the site's pages: contact details, a contact or help link, a chat, a self-help page or a help button
@@ -161,7 +161,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/page-behaviour.md#help-in-one-place
 - ledger: BTN-114
-- status: staged
+- status: live
 
 ### vault.help-button-target
 - applies-when: web-surface; every view with a help button
@@ -177,7 +177,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/page-behaviour.md#help-in-one-place
 - ledger: BTN-114
-- status: staged
+- status: live
 
 ### vault.bottom-safe-area
 - applies-when: web-surface; every control pinned to the bottom of a phone's viewport: a sticky call to action, a bottom nav, a bottom sheet's or a toast's buttons
@@ -194,7 +194,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button, nav, toast, bottom-sheet
 - reasons: design-critique/references/controls-and-feedback.md#clear-of-the-phones-edges
 - ledger: BTN-34
-- status: staged
+- status: live
 
 ### vault.button-group-stack
 - applies-when: web-surface; a group of two or more buttons side by side, at phone width
@@ -211,7 +211,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button
 - reasons: design-critique/references/responsive-structure.md#button-groups-stack
 - ledger: BTN-39
-- status: staged
+- status: live
 
 ### vault.destructive-action
 - applies-when: web-surface; every button that deletes data or does what a visitor cannot easily undo
@@ -226,6 +226,21 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - target: Give a destructive action a secondary or text button beside other actions, never the primary style; use a filled danger-hue button only on the final confirmation, its label saying what is lost.
 - reasons: design-critique/references/controls-and-feedback.md#destructive-actions
 - ledger: BTN-13, BTN-16, BTN-21
+- status: live
+
+### vault.action-rung
+- applies-when: web-surface; every button that is not the view's main action: an alternative, a Cancel or Back, a same-page sub-task, an action inside a card, row, toolbar, dialog or side panel
+- question: Does each such button sit below the filled rung — an alternative on the tonal or outlined rung, a Cancel or Back beside a main action on the outlined rung (Cancel on the text rung where Back already holds it), a same-page sub-task on the outlined or text rung, and an action inside a card, row or toolbar on the text rung — with a filled button inside a dialog or side panel only for that surface's one main action?
+- answered-by: look
+- writes: emphasis rung per action kind
+- yields-to: vault.primary-action, vault.destructive-action, vault.carry-act
+- source: Carbon, Button usage (updated 15 Oct 2026, as read Nov 2026): secondary is "the negative action of the set, such as "Cancel" or "Back"", tertiary for "sub-tasks on a page where a primary button for the main and final action is present", ghost "ideal for supplementary actions" and "work well as a cancel button in progressive flows", "Primary buttons should only appear once per screen (not including the application header, modal dialog, or side panel)"; Atlassian, Button (as read Nov 2026): "Use a subtle button with a primary button for secondary actions", "Primary buttons should only appear once per area"; Material 3 via Material Web, Button (as read Nov 2026): outlined for "actions that are important, but aren't the primary action", text for "the lowest priority actions, especially when presenting multiple options"; Apple HIG, Buttons (updated 16 Dec 2025): "a less prominent style for the remaining ones"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Put every button but the main action below the filled rung: an alternative tonal or outlined, Cancel or Back outlined (Cancel as text where Back is already outlined), a same-page sub-task outlined or text, a card's, row's or toolbar's action text; give a dialog or side panel one filled button only for its own main action.
+- reasons: design-critique/references/house-principles.md#rungs-by-action-kind
+- ledger: BTN-16
 - status: staged
 
 ### vault.destructive-fill
@@ -242,7 +257,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/controls-and-feedback.md#destructive-actions
 - ledger: BTN-21
-- status: staged
+- status: live
 
 ### vault.button-size
 - applies-when: web-surface; every button, and every link styled as one
@@ -259,7 +274,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - parts: button, link
 - reasons: design-critique/references/controls-and-feedback.md#button-size-by-place
 - ledger: BTN-20, BTN-52
-- status: staged
+- status: live
 
 ### vault.button-place
 - applies-when: web-surface; every button, and every link styled as one
@@ -276,4 +291,4 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - output: a standalone key action one step above the ordinary size (GOV.UK's start button 24 px type against 19 px); a dense row or toolbar the compact step; every other button the ordinary size; inside a group, the size `vault.button-group-size` gives
 - reasons: design-critique/references/controls-and-feedback.md#button-size-by-place
 - ledger: BTN-52
-- status: staged
+- status: live

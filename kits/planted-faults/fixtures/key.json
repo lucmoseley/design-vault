@@ -216,6 +216,7 @@
   "record": "vault.carousel-use",
   "stage": "function",
   "area": "navigation",
+  "lists": "gate-415",
   "what": "The hero, one message, is dressed as a carousel: previous and next arrows and four dots ('1 / 4') sit under the 'Get in touch' button, as if the opening rotated through slides."
  },
  {
@@ -225,6 +226,7 @@
   "record": "vault.sibling-emphasis",
   "stage": "role",
   "area": "text",
+  "lists": "gate-415",
   "what": "In the header navigation the current page's link, Profile, is set apart from Articles, Blog and Contact only by semibold against their regular weight, a step too small to catch at a glance, with no change of colour, fill, size or place."
  },
  {
@@ -234,6 +236,7 @@
   "record": "vault.text-case",
   "stage": "treatment",
   "area": "text",
+  "lists": "gate-415",
   "what": "The section headings and two button labels are in title case: 'Type Pair', 'An Article Page', 'Motion Sketch', 'Get In Touch' and 'Play Again'."
  },
  {
@@ -243,6 +246,7 @@
   "record": "vault.button-icon",
   "stage": "treatment",
   "area": "buttons",
+  "lists": "gate-415",
   "what": "The motion sketch's replay button carries a four-pointed sparkle icon before its label, a symbol with no settled meaning for 'play again', where a replay arrow or no icon would do."
  },
  {
@@ -252,7 +256,18 @@
   "record": "vault.pane-split",
   "stage": "role",
   "area": "layout",
+  "lists": "gate-415",
   "what": "At desktop width the opening's two panes are split the wrong way: the portrait stand-in, the supporting pane, takes more than half the width, and the name, lead and 'Get in touch' button, the main pane, are squeezed into the rest."
+ },
+ {
+  "candidate": "r1-v5g",
+  "set": "gate",
+  "id": "v5g-twinkle",
+  "record": "vault.motion-purpose",
+  "stage": "treatment",
+  "area": "motion",
+  "lists": "gate-711",
+  "what": "As the page loads, three small blue sparkles pop up and twinkle out one after another beside the headline: scattered motion that starts by itself on nothing the brief names, beside the one element the motion sketch enters."
  },
  {
   "candidate": "r2-v7g",
@@ -261,6 +276,7 @@
   "record": "vault.icon-use",
   "stage": "function",
   "area": "imagery",
+  "lists": "gate-415",
   "what": "Each section heading (Palette, Type pair, Texture, An article page, Motion sketch) opens with a large decorative icon in the heading's ink (a star, a lightning bolt, a drop, a leaf, a sparkle) that marks no action or information."
  },
  {
@@ -270,6 +286,7 @@
   "record": "vault.stack-order",
   "stage": "function",
   "area": "layout",
+  "lists": "gate-415",
   "what": "At phone width the article specimen's side note ('Text on a 32 px line\u2026', 'Grey for reading\u2026') stacks above the article itself, so the supporting pane comes before the main content."
  },
  {
@@ -279,6 +296,7 @@
   "record": "vault.zebra-rows",
   "stage": "treatment",
   "area": "data",
+  "lists": "gate-415",
   "what": "The short motion timeline table, four narrow columns, has heavy alternating row fills, mid grey and pale grey, on a table too small for the eye to lose its row."
  },
  {
@@ -288,6 +306,7 @@
   "record": "vault.type-width",
   "stage": "treatment",
   "area": "typography",
+  "lists": "gate-415",
   "what": "The article's running text (its paragraphs and numbered list) is set in a condensed sans, Roboto Condensed, a narrow width in long reading text."
  },
  {
@@ -297,7 +316,28 @@
   "record": "vault.alignment-break",
   "stage": "treatment",
   "area": "layout",
+  "lists": "gate-415",
   "what": "The Texture section alone is pushed about 120 px in from the left edge every other section shares, for no reason the page shows."
+ },
+ {
+  "candidate": "r2-v7g",
+  "set": "gate",
+  "id": "v7g-loadbar",
+  "record": "vault.motion-frequency-look",
+  "stage": "treatment",
+  "area": "motion",
+  "lists": "gate-720",
+  "what": "On every page load a thick progress bar runs along the top of the window, then bounces in a squash and throws a burst from its end before it fades: long, expressive motion spent on something a visitor meets on every page, not kept for a rare moment."
+ },
+ {
+  "candidate": "r2-v7g",
+  "set": "script",
+  "id": "v7g-menu",
+  "record": "vault.motion-frequency",
+  "stage": "treatment",
+  "area": "motion",
+  "subject": "button.open-sub",
+  "what": "The nav's 'Articles and talks' opens a menu of Articles and Talks that, opened from the keyboard, fades and slides in over 450 ms: slow motion on a menu a visitor opens often."
  },
  {
   "candidate": "manta-rank-g",
@@ -306,6 +346,7 @@
   "record": "vault.text-style-count",
   "stage": "value",
   "area": "typography",
+  "lists": "gate-415",
   "what": "The sentence under the lede ('Scores weight toward recent stays\u2026') is set in a style found nowhere else on the page: an italic serif, larger than the body text, in purple."
  },
  {
@@ -315,6 +356,7 @@
   "record": "vault.component-swap",
   "stage": "role",
   "area": "layout",
+  "lists": "gate-415",
   "what": "At phone width the header's Menu button, which opens Destinations and How we rank, is gone, and a bar fixed to the bottom of the screen takes its place with other links in it: Search, Saved and Account."
  },
  {
@@ -324,6 +366,7 @@
   "record": "vault.offer-deadline",
   "stage": "treatment",
   "area": "content",
+  "lists": "gate-415",
   "what": "A red strip under the navigation sells the partner tier with a ticking countdown, 'Partner launch price ends in 02:14:37', and a 'Only 3 spots left' badge."
  },
  {
@@ -333,6 +376,7 @@
   "record": "vault.card-type",
   "stage": "treatment",
   "area": "surfaces",
+  "lists": "gate-415",
   "what": "A row of three destination cards (Canggu, Uluwatu, Ubud) under the ranking principles, each a link of the same kind, and the middle one alone (Uluwatu) is shaped differently: square corners where the others are rounded, and its text centred where theirs is set left."
  }
 ]

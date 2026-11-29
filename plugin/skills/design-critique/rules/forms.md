@@ -121,7 +121,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Give a one-answer question radios or a select box, a several-answer question checkboxes, and a single on-or-off choice one checkbox.
 - reasons: design-critique/references/platform-defaults.md#one-answer-or-several
 - ledger: FCH-1
-- status: staged
+- status: live
 
 ### vault.mixed-check
 - applies-when: web-surface; every checkbox that selects or clears a group of other checkboxes
@@ -137,7 +137,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its mixed line
 - reasons: design-critique/references/platform-defaults.md#a-partly-checked-group
 - ledger: FCH-32
-- status: staged
+- status: live
 
 ### vault.auth-paste
 - applies-when: web-surface; every field in a sign-in, sign-up or verification step: username, email, password and one-time code
@@ -153,7 +153,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its auth-paste line
 - reasons: design-critique/references/platform-defaults.md#paste-is-never-blocked
 - ledger: FRM-18
-- status: staged
+- status: live
 
 ### vault.auth-paste-look
 - applies-when: web-surface; every sign-in, sign-up or verification step
@@ -168,7 +168,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Ask for a whole password, never chosen characters of it; where a field cannot take paste, offer a sign-in needing no remembering.
 - reasons: design-critique/references/platform-defaults.md#paste-is-never-blocked
 - ledger: FRM-18
-- status: staged
+- status: live
 
 ### vault.field-paste
 - applies-when: web-surface; every text field and text area outside an authentication step, a confirm-email field included
@@ -184,7 +184,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its paste line
 - reasons: design-critique/references/platform-defaults.md#paste-is-never-blocked
 - ledger: FRM-18
-- status: staged
+- status: live
 
 ### vault.password-empty
 - applies-when: web-surface; every password field
@@ -200,7 +200,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#password-fields-load-empty
 - ledger: FRM-23
-- status: staged
+- status: live
 
 ### vault.on-input
 - applies-when: web-surface; every radio, checkbox, select box, slider and text field, and every quiz or step that moves on
@@ -232,8 +232,8 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: textbox, combobox, button, form
 - reasons: design-critique/references/platform-defaults.md#controls-take-the-page-font
-- ledger: FRM-78
-- status: staged
+- ledger: FRM-78, FRM-77
+- status: live
 
 ### vault.caret-shape
 - applies-when: web-surface; every text field, text area and editable region
@@ -267,7 +267,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - parts: textbox
 - reasons: design-critique/references/platform-defaults.md#text-areas-stay-resizable
 - ledger: FRM-96
-- status: staged
+- status: live
 
 ### vault.edit-wrap
 - applies-when: web-surface; every `textarea` and `contenteditable` region, where a `text-wrap` of `pretty` or `balance` is set on it or an ancestor
@@ -300,7 +300,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#each-field-brings-up-its-keyboard
 - ledger: FRM-99
-- status: staged
+- status: live
 
 ### vault.autocomplete
 - applies-when: web-surface; every field collecting information about the visitor whose purpose WCAG 2.2 §7 lists: name, email, phone, address, birthday, card and account fields
@@ -316,7 +316,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#fields-name-their-purpose
 - ledger: FRM-102
-- status: staged
+- status: live
 
 ### vault.enter-key
 - applies-when: web-surface; every single-line field in a form of several fields or a search box, at phone width
@@ -332,7 +332,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#the-enter-key-names-its-action
 - ledger: NEW1-33
-- status: staged
+- status: live
 
 ### vault.slider-direction
 - applies-when: web-surface; every horizontal slider, in left-to-right and right-to-left layouts
@@ -365,7 +365,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its enter line
 - reasons: design-critique/references/platform-defaults.md#enter-submits-the-form
 - ledger: VG-NEW-8
-- status: staged
+- status: live
 
 ### vault.prefilled-repeat
 - applies-when: web-surface; every process of more than one step where a later step asks again for an answer an earlier step took
@@ -381,7 +381,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-cross.py <home page> --flow <first step> [--form <selector>]
 - reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
 - ledger: FRM-21
-- status: staged
+- status: live
 
 ### vault.same-address
 - applies-when: web-surface; every form asking for a delivery and a billing address
@@ -397,7 +397,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
 - ledger: FCH-19
-- status: staged
+- status: live
 
 ### vault.redundant-entry
 - applies-when: web-surface; every process that asks a visitor for the same information twice: a second address, a repeated upload, a later step needing an earlier answer
@@ -412,7 +412,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Fill in, or offer to pick, any answer a visitor already gave in the same process: a "same as" checkbox for a second address, a list of earlier uploads.
 - reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
 - ledger: FCH-19, FRM-21
-- status: staged
+- status: live
 
 ### vault.keep-answers
 - applies-when: web-surface; every form, above all a long or multi-step one
@@ -427,7 +427,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Give a long form save and resume, and say on a problem page what happened to the answers.
 - reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
 - ledger: FFB-12, FRM-11
-- status: staged
+- status: live
 
 ### vault.answers-kept
 - applies-when: web-surface; every form
@@ -443,6 +443,22 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its kept line
 - reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
 - ledger: FFB-12, FRM-11
+- status: live
+
+### vault.answers-reload
+- applies-when: web-surface; every form with more than one field or a free-text field, above all a long or multi-step one
+- question: After the visitor types into the form and the page reloads before they submit, does every answer but a password, a card number or a security code come back, kept in that tab's `sessionStorage` (or saved on the server) and cleared once the form is sent?
+- answered-by: script
+- writes: answer retention on reload
+- yields-to: vault.answers-kept, level 2
+- source: HTML Living Standard, Browsing the web (as read Nov 2026): a browser "Optionally" persists "the values of form fields", and resets them where `autocomplete` is "off"; MDN, Window.sessionStorage (modified 12 Oct 2026): a page session "survives over page reloads and restores", its example restoring a text field "if the browser is refreshed ... so that no writing is lost"; Chrome for Developers, Page Lifecycle API (updated 16 Oct 2026): "discarded pages must be reloaded to use again", "persist unsaved application state" on going passive; MDN, beforeunload (modified 26 Oct 2026): "not reliably fired, especially on mobile platforms"; strength: platform guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Save each answer to `sessionStorage` as it changes (and on `visibilitychange` to hidden), restore it on load, skip passwords, card numbers and security codes, and clear the store when the form is submitted.
+- script: check-state.py, its reload line
+- reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
+- ledger: FRM-11
 - status: staged
 
 ### vault.form-help-link
@@ -459,7 +475,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#long-forms-offer-help-in-place
 - ledger: FFB-33
-- status: staged
+- status: live
 
 ### vault.form-help
 - applies-when: web-surface; every long or complex form
@@ -474,7 +490,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Give a long form a help route that opens beside it, and more help where the same error comes back.
 - reasons: design-critique/references/interaction-and-forms.md#long-forms-offer-help-in-place
 - ledger: FFB-33
-- status: staged
+- status: live
 
 ### vault.paste-allowed
 - applies-when: web-surface; every username, password and one-time code field
@@ -490,7 +506,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#signing-in-takes-no-memory-test
 - ledger: FRM-16
-- status: staged
+- status: live
 
 ### vault.sign-in
 - applies-when: web-surface; every sign-in, sign-up and verification step
@@ -505,7 +521,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Let password managers and paste fill every sign-in field, offer show-password, and offer a passkey, an email link or a third-party sign-in beside any puzzle or retyped code.
 - reasons: design-critique/references/interaction-and-forms.md#signing-in-takes-no-memory-test
 - ledger: FRM-16
-- status: staged
+- status: live
 
 ### vault.time-limit
 - applies-when: web-surface; every time limit the page sets: a session timeout, an automatic redirect, a timed step
@@ -521,7 +537,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its time-limit line
 - reasons: design-critique/references/interaction-and-forms.md#time-limits-can-be-stopped
 - ledger: NAV-154
-- status: staged
+- status: live
 
 ### vault.time-limit-look
 - applies-when: web-surface; every time limit the page sets: a session timeout, an automatic redirect, a timed step
@@ -536,7 +552,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Give an automatic redirect "Go now" and "Stay" buttons; where a limit cannot warn, let the visitor turn it off or lengthen it.
 - reasons: design-critique/references/interaction-and-forms.md#time-limits-can-be-stopped
 - ledger: NAV-154
-- status: staged
+- status: live
 
 ### vault.one-thing-per-page
 - applies-when: web-surface; every form longer than one screen of questions, checkout included
@@ -551,7 +567,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Split a long form into pages of one thing each, one question, decision or piece of information; merge pages only where research shows visitors answer them together, and cut needless fields before adding steps.
 - reasons: design-critique/references/forms-and-overlays.md#one-thing-per-page
 - ledger: FRM-7
-- status: staged
+- status: live
 
 ### vault.questions-per-page
 - applies-when: web-surface; every page of a form that runs over several pages
@@ -566,7 +582,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/forms-and-overlays.md#one-thing-per-page
 - ledger: FRM-8
-- status: staged
+- status: live
 
 ### vault.question-heading
 - applies-when: web-surface; every form page that asks one question
@@ -581,7 +597,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/forms-and-overlays.md#the-question-is-the-heading
 - ledger: FRM-29
-- status: staged
+- status: live
 
 ### vault.error-summary-focus
 - applies-when: web-surface; every form that checks its answers on submit
@@ -596,7 +612,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its summary-focus line
 - reasons: design-critique/references/forms-and-overlays.md#focus-on-the-error-summary
 - ledger: STA-63
-- status: staged
+- status: live
 
 ### vault.disabled-legibility
 - applies-when: web-surface; every control a visitor cannot use right now, not content shown as unavailable, such as a full hostel's row, which keeps `vault.contrast`
@@ -611,7 +627,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - target: Give disabled controls their own solid grey fill, edge and label tokens, the label near 3:1 and below the live state, keep a control whose reason the visitor needs focusable with `aria-disabled`, and never grey out content that is only unavailable.
 - reasons: design-critique/references/edges-and-contrast.md#disabled-controls
 - ledger: COL-65
-- status: staged
+- status: live
 
 ### vault.disabled-dim
 - applies-when: web-surface; every control a visitor cannot use right now, not content shown as unavailable, such as a full hostel's row, which keeps `vault.contrast`
@@ -627,4 +643,4 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#disabled-controls
 - ledger: COL-65
-- status: staged
+- status: live

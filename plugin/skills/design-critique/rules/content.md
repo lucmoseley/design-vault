@@ -240,7 +240,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - target: State a true offer's end as a plain date, time and time zone in the body text style; never a countdown, a resetting timer or urgency styling.
 - reasons: design-critique/references/interaction-and-forms.md#deadlines-are-plain-dates
 - ledger: NEW1-74
-- status: staged
+- status: live
 ### vault.offer-end-date
 - applies-when: web-surface; every offer, price or availability shown as ending at a time, declared as the round's `offer-deadline` part
 - question: Does each declared deadline show its end as a date, a time and a time zone, in text that does not tick down while the page is open?
@@ -255,7 +255,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/interaction-and-forms.md#deadlines-are-plain-dates
 - ledger: NEW1-74
-- status: staged
+- status: live
 
 ### vault.landmarks
 - applies-when: web-surface; every page
@@ -271,7 +271,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - script: check-markup.py
 - reasons: design-critique/references/markup-and-navigation.md#native-elements-carry-their-role
 - ledger: OTH-19, PAG-6
-- status: staged
+- status: live
 
 ### vault.landmark-elements
 - applies-when: web-surface; every page
@@ -287,7 +287,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/markup-and-navigation.md#native-elements-carry-their-role
 - ledger: OTH-19, PAG-6
-- status: staged
+- status: live
 
 ### vault.element-count
 - applies-when: any; every element on the page

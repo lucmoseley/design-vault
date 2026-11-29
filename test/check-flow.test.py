@@ -1160,6 +1160,29 @@ class UnseenPageHeld(UnseenPage):
             cls.proc, cls.data, cls.svg = run(path)
 
 
+class InsetRevealPage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.proc, cls.data, _ = run("inset-reveal.html")
+
+    def test_a_start_outside_an_inset_clip_is_not_judged_684(self):
+        self.assertEqual(
+            sorted((u["element"], u["edge"]) for u in self.data["unseen"]),
+            [("div#behind", "starts"), ("div#own", "starts")],
+        )
+
+    def test_a_start_inside_any_other_clip_is_still_judged_684(self):
+        self.assertEqual(self.proc.returncode, 1, self.proc.stdout + self.proc.stderr)
+        judged = sorted(
+            ["div#bare", "div#round", "div#scaled", "div#flipped", "div#turned"]
+        )
+        self.assertEqual(
+            sorted((j["element"], j["edge"]) for j in self.data["jolts"]),
+            [(label, "starts") for label in judged],
+        )
+        self.assertEqual(sorted(j["element"] for j in self.data["jumps"]), judged)
+
+
 WORD_PAGE = """<!doctype html><style>body { margin: 0; }
 #line { position: absolute; top: 200px; width: 200px; height: 40px; overflow: hidden; }
 #word { width: 40px; height: 40px; background: #333; }</style>
@@ -1199,11 +1222,11 @@ box.animate([{ transform: "translateX(0)" }, { transform: "translateX(300px)" }]
         self.assertEqual(data["jumps"], [], proc.stdout + proc.stderr)
 
 
-def loops(*gaps):
+def loops(*gaps, every=1):
     log, at = [], 0
     for k, gap in enumerate((0, *gaps)):
         at += gap
-        log.append({"frame": k, "at": at, "frameAt": at, "chain": 1})
+        log.append({"frame": k * every, "frameAt": at, "chain": 1})
     proc = subprocess.run(
         ["node", "-e", flow.LOOP_JS + f"console.log(loop({json.dumps(log)}))"],
         capture_output=True,
@@ -1222,12 +1245,29 @@ class LoopRule(unittest.TestCase):
     ):  # #617
         self.assertFalse(loops(300, 300, 300, 300))
 
+    def test_five_writes_within_a_span_by_their_frames_are_a_loop_in_any_frames(
+        self,
+    ):  # #658
+        self.assertTrue(loops(60, 60, 60, 60, every=4))
+
+    def test_five_writes_past_a_span_by_their_frames_are_not_a_loop_in_spaced_frames(
+        self,
+    ):  # #658
+        self.assertFalse(loops(67, 67, 67, 67, every=4))
+
 
 class Pages(unittest.TestCase):
     def test_a_frame_loop_cycling_its_writes_over_four_elements_is_measured(
         self,
     ):  # #469
         proc, data, _ = run("cycle-loop.html", "--timeout", "5000")
+        self.assertIsNotNone(data, proc.stdout + proc.stderr)
+        self.assertEqual([e["label"] for e in data["elements"]], ["div#waapi"])
+
+    def test_a_frame_loop_cycling_its_writes_is_timed_by_its_frames_as_script_loop_late_is_refused(
+        self,
+    ):  # #658
+        proc, data, _ = run("cycle-loop-late.html", "--timeout", "5000")
         self.assertIsNotNone(data, proc.stdout + proc.stderr)
         self.assertEqual([e["label"] for e in data["elements"]], ["div#waapi"])
 
@@ -1560,6 +1600,40 @@ class Arguments(unittest.TestCase):
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertIn("--viewport wants WxH, e.g. 1920x945 — got '1280'", proc.stderr)
         self.assertIsNone(data)
+
+
+class EarlierRun(unittest.TestCase):
+    def plant_then_fail(self, page, *extra, outputs, code, why):
+        with tempfile.TemporaryDirectory() as out:
+            for name in outputs:
+                with open(os.path.join(out, name), "w", encoding="utf8") as fh:
+                    fh.write("{}")
+            proc = child.run(
+                [sys.executable, SCRIPT, page, "--out", out, *extra],
+                timeout=120,  # guess, #181
+            )
+            self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+            self.assertIn(why, proc.stdout + proc.stderr)
+            self.assertEqual(
+                os.listdir(out), [], "an earlier run's files outlive a failed one"
+            )
+
+    def test_a_measure_that_cannot_measure_leaves_no_earlier_flow_files_669(self):
+        self.plant_then_fail(
+            os.path.join(FIXTURES, "still.html"),
+            outputs=["flow.json", "speed.svg", "morph.svg"],
+            code=6,
+            why="cannot measure",
+        )
+
+    def test_a_records_run_on_a_refused_page_leaves_no_earlier_motion_json_669(self):
+        self.plant_then_fail(
+            "http://127.0.0.1:9/",
+            "--records",
+            outputs=["motion.json"],
+            code=5,
+            why="the browser could not load http://127.0.0.1:9/",
+        )
 
 
 class Sweep(unittest.TestCase):

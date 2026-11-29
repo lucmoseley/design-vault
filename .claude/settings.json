@@ -22,12 +22,29 @@
         "hooks": [
           {
             "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/plugin-deps.js\"",
+            "timeout": 200
+          },
+          {
+            "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/release-check.js\"",
             "timeout": 20
           },
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/ledger-upkeep.js\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/rule-triggers.js\"",
             "timeout": 10
           }
         ]
@@ -46,7 +63,7 @@
       "source": {
         "source": "git",
         "url": "https://github.com/lucmoseley/workflow-core.git",
-        "ref": "v3.2.4"
+        "ref": "v3.2.6"
       }
     }
   },

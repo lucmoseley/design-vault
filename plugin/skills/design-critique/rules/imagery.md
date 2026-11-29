@@ -226,6 +226,36 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Use an icon only for an action or a fact visitors look for, draw it with the conventional symbol and use that symbol for nothing else, and label it in text unless it is home, print or search.
 - reasons: design-critique/references/house-principles.md#icons-earn-their-place
 - ledger: IMG-18, IMG-22
+- status: live
+
+### vault.icon-market
+- applies-when: web-surface; every icon on a page served in more than one language or market
+- question: Does each icon avoid hand gestures, body parts, flags, religious symbols and objects found in only one country (a US roadside mailbox rather than a letter), and where a mark reads otherwise in a target market (a check mark, which can mean incorrect in Japan), take that market's form or a text label?
+- answered-by: look
+- writes: icon symbol by market
+- yields-to: vault.icon-use, level 2
+- source: Microsoft Learn, Globalization, Using Images and Icons (26 Mar 2024, as read Nov 2026): "consider whether the symbol has the same meaning in all target markets", "where possible, avoid flags", "Avoid using gestures or anatomical symbols to represent concepts as the meaning might not be conveyed correctly in target markets", the US mailbox "superseded by the letter symbol"; W3C, Ishida, "Designing for International Users" (2007), slide 52: the check mark "In some countries, however, such as Japan, it can indicate 'incorrect'. Japanese often convert check marks to circles", slide 55: gestures "should be used with extreme care"; Apple HIG Right to left (as read Nov 2026): "Don't flip logos or universal signs and marks"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: On a page for several markets, draw no hand gesture, body part, flag, religious mark or single-country object as an icon; where a mark like the check reads otherwise in a target market, give that market its own form or a word.
+- reasons: design-critique/references/house-principles.md#icons-earn-their-place
+- ledger: IMG-18
+- status: staged
+
+### vault.rating-star
+- applies-when: web-surface; every rating shown as a row of symbols
+- question: Is each rating drawn as stars, with the star standing for no other meaning on the page, such as a favourite or a save?
+- answered-by: look
+- writes: rating symbol
+- yields-to: vault.icon-use, level 2
+- source: Apple HIG, Rating indicators (new 23 Sep 2022, as read Nov 2026): "The star is a very recognizable ranking symbol, and people may not associate other symbols with a rating scale"; Microsoft Learn, Globalization, Using Images and Icons (26 Mar 2024, as read Nov 2026): GUIs "have now settled on several symbols that are broadly understood, including ... a star for favorites"; GOV.UK Design System, Images, Icons (updated March 2023, as read Oct 2026): "Do not use a single icon to represent more than one thing"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Draw ratings as stars, and mark favourites or saves with another symbol.
+- reasons: design-critique/references/house-principles.md#icons-earn-their-place
+- ledger: IMG-18
 - status: staged
 
 ### vault.current-icon
@@ -243,7 +273,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/surface-styling.md#outline-and-filled-icons
 - ledger: IMG-29
-- status: staged
+- status: live
 
 ### vault.icon-fill
 - applies-when: web-surface; every interface icon with an outline and a filled form
@@ -259,6 +289,22 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/surface-styling.md#outline-and-filled-icons
 - ledger: IMG-29, NEW2-67
+- status: live
+
+### vault.icon-fill-dark
+- applies-when: web-surface; every interface icon with an outline and a filled form on a page with a dark appearance or dark ground
+- question: On the dark appearance, does each icon keep the outline or filled form its role gives it on the light one, with any change for the dark ground made by colour or a lighter stroke rather than by switching outline icons to filled?
+- answered-by: look
+- writes: icon fill on dark
+- yields-to: vault.icon-fill, vault.stroke-weight, level 2
+- source: Apple HIG SF Symbols (as read Nov 2026): "the view that displays a symbol determines whether to use outline or fill", symbols "automatically adapt to ... appearance modes like vibrancy and Dark Mode" through system colours; Apple HIG Dark Mode (as read Nov 2026): "Symbols work well in both appearance modes when you use dynamic colors to tint them"; Google for Developers, Material Symbols guide (updated 26 Sep 2024): fill "To convey a state transition", and "To reduce glare for a light symbol on a dark background, use a low grade"; strength: design-system guidance
+- era: dated 2027-11-30
+- owner: vault
+- stage: treatment
+- target: Keep each icon's outline or filled form the same in dark mode as in light; adjust it for the dark ground by colour and a lighter stroke, not by filling it.
+- parts: icon
+- reasons: design-critique/references/surface-styling.md#outline-and-filled-icons
+- ledger: NEW2-67
 - status: staged
 
 ### vault.icon-optical-size
@@ -291,7 +337,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Use an image only where it shows what the visitor came to judge or a feeling the brief names; prefer a real photo of the person, place or product to generic stock or AI art; leave the slot empty rather than fill it.
 - reasons: design-critique/references/house-principles.md#images-earn-their-place
 - ledger: IMG-74
-- status: staged
+- status: live
 
 ### vault.map-list
 - applies-when: web-surface; a results page for things a visitor compares by place (stays, venues, shops), at widths with room for two columns
@@ -306,7 +352,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: On a wide results page for things chosen by place, put the list and an interactive map side by side on the page; never put the map behind a tab or in an overlay at those widths.
 - reasons: design-critique/references/layout-and-data.md#list-beside-map
 - ledger: IMG-111
-- status: staged
+- status: live
 
 ### vault.icon-vector
 - applies-when: web-surface; every interface icon: icons in buttons, links, navigation and lists
@@ -323,7 +369,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/platform-defaults.md#icons-are-vector
 - ledger: IMG-16
-- status: staged
+- status: live
 
 ### vault.flat-art-vector
 - applies-when: web-surface; every simple flat illustration: spot art of a few flat shapes
@@ -339,7 +385,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: image
 - reasons: design-critique/references/platform-defaults.md#icons-are-vector
 - ledger: IMG-16
-- status: staged
+- status: live
 
 ### vault.favicon
 - applies-when: web-surface; the document head of every page
@@ -354,7 +400,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#favicon-and-touch-icon
 - ledger: IMG-37
-- status: staged
+- status: live
 
 ### vault.pinch-anchor
 - applies-when: web-surface; every image or surface with its own pinch zoom: a product gallery's zoom, a lightbox, a map or plan
@@ -420,7 +466,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/platform-defaults.md#right-to-left-icons
 - ledger: IMG-28
-- status: staged
+- status: live
 
 ### vault.rtl-icons
 - applies-when: web-surface; every icon on a page in a right-to-left language, rendered with `dir="rtl"`
@@ -436,7 +482,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/platform-defaults.md#right-to-left-icons
 - ledger: IMG-28
-- status: staged
+- status: live
 
 ### vault.rtl-images
 - applies-when: web-surface; every photograph, illustration and piece of art on a page in a right-to-left language
@@ -453,7 +499,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: image
 - reasons: design-critique/references/platform-defaults.md#right-to-left-images
 - ledger: IMG-146
-- status: staged
+- status: live
 
 ### vault.rtl-image-order
 - applies-when: web-surface; every set of images in a meaningful order (chronological, ranked, numbered steps, a gallery's sequence) on a page in a right-to-left language
@@ -470,7 +516,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: image
 - reasons: design-critique/references/platform-defaults.md#right-to-left-image-order
 - ledger: IMG-147
-- status: staged
+- status: live
 
 ### vault.video-captions
 - applies-when: web-surface; every `video` element not marked `muted`
@@ -486,7 +532,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#captions-transcripts-and-audio-description
 - ledger: IMG-154
-- status: staged
+- status: live
 
 ### vault.media-alternatives
 - applies-when: web-surface; every video, audio clip and podcast the page plays, save one that is itself an alternative to text on the page and is labelled so
@@ -517,7 +563,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#flashing-stays-below-three-a-second
 - ledger: IMG-157
-- status: staged
+- status: live
 
 ### vault.space-plays
 - applies-when: web-surface; every video and audio player
@@ -550,7 +596,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#content-images-are-elements
 - ledger: NEW2-70
-- status: staged
+- status: live
 
 ### vault.content-image
 - applies-when: web-surface; every image a visitor needs to understand the page: a product, a person, a place, a chart, a picture of text
@@ -580,7 +626,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Draw illustrations with the fewest elements that carry the message, flat palette fills, no decorative shadow or gradient, and one set of line widths and radii.
 - reasons: design-critique/references/interaction-and-forms.md#illustrations-stay-simple
 - ledger: IMG-80
-- status: staged
+- status: live
 
 ### vault.photo-text-fix
 - applies-when: web-surface; every piece of text set over a photograph, gradient or other varied image
@@ -611,6 +657,22 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Put a control or chip that sits on a photo on its own solid or near-solid plate, not on a hairline or shadow.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/edges-and-contrast.md#edges-and-text-over-images
+- ledger: SUR-43
+- status: live
+
+### vault.card-over-image
+- applies-when: web-surface; every card set over a photograph, video or busy ground
+- question: Does each card over an image take an opaque fill, or a blur material thick enough that its text holds full contrast against the worst area behind it, rather than separating from the image by a hairline, a shadow or a thin translucent tint alone?
+- answered-by: look
+- writes: card over an image
+- yields-to: vault.text-on-photo, vault.contrast, vault.edge-over-image, level 2
+- source: W3C Understanding SC 1.4.11 (WCAG 2.2, as read Nov 2026): a component whose "visible content (such as text ...)" identifies it needs no boundary, and a varied ground is tested at "the least contrasting area"; Apple HIG Materials (as read Nov 2026): "Thicker materials, which are more opaque, can provide better contrast for text", the regular variant "when background content might create legibility issues", and "a dark dimming layer of 35% opacity" over bright content; strength: design-system guidance, applying WCAG 2.2 SC 1.4.11
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give a card that sits on a photo an opaque fill, or a blur thick enough for its text against the busiest part of the image; don't rely on a hairline or shadow to lift it off the image.
+- parts: card
 - reasons: design-critique/references/edges-and-contrast.md#edges-and-text-over-images
 - ledger: SUR-43
 - status: staged

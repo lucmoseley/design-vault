@@ -266,7 +266,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - parts: badge
 - reasons: design-critique/references/surface-styling.md#tag-fills
 - ledger: SUR-85
-- status: staged
+- status: live
 
 ### vault.inverse-surface
 - applies-when: web-surface; every snackbar, toast and plain tooltip: a short message laid over the page
@@ -282,7 +282,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-state.py, its inverse line
 - reasons: design-critique/references/surface-styling.md#inverse-surfaces-for-passing-messages
 - ledger: SUR-69
-- status: staged
+- status: live
 
 ### vault.inverse-surface-look
 - applies-when: web-surface; every snackbar and toast that holds an action
@@ -297,7 +297,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - target: Set a snackbar's or toast's action in the inverse primary.
 - reasons: design-critique/references/surface-styling.md#inverse-surfaces-for-passing-messages
 - ledger: SUR-69
-- status: staged
+- status: live
 
 ### vault.joined-fills
 - applies-when: web-surface; adjacent columns, stripes or cells whose fills must read as one unbroken surface, at every display scale
@@ -361,6 +361,21 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#a-radius-scale-by-element-size
 - ledger: OTH-11, SUR-22, SUR-27, SUR-28
+- status: live
+
+### vault.tooltip-radius
+- applies-when: web-surface; every tooltip, and every text badge or status label
+- question: Does a plain text tooltip, like a text badge or status label, take the radius scale's low step with tags, below the controls, and a tooltip with a title, an image or actions the card step?
+- answered-by: look
+- writes: tooltip and badge radius
+- yields-to: vault.tag-shape, level 2
+- source: Atlassian Design System, Foundations, Radius (as read Nov 2026): "Use the radius.small token for small elements like labels, lozenges, timestamps, tags, dates, tooltip containers", radius.medium for "buttons, inputs", the text badge's step resting on Atlassian alone; material-web tokens 34.0.21 (as read Nov 2026): `md.comp.plain-tooltip.container.shape` `corner-extra-small` (4px), `md.comp.rich-tooltip.container.shape` `corner-medium` (12px); Carbon `_tooltip.scss`, `popover-border-radius` 2px (v11), `$border-radius-04` (v12); strength: design-system guidance
+- era: dated 2027-11-30
+- owner: vault
+- stage: treatment
+- target: Round a plain tooltip and a text badge at the tag step, below the controls, and a tooltip with a title, image or actions like a card.
+- reasons: design-critique/references/surface-styling.md#a-radius-scale-by-element-size
+- ledger: SUR-25
 - status: staged
 
 ### vault.shadow-form
@@ -379,7 +394,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#one-light-source
 - ledger: SUR-35
-- status: staged
+- status: live
 
 ### vault.surface-layers
 - applies-when: web-surface; every container fill: page ground, card, panel, well
@@ -394,7 +409,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - target: Name a few surface levels (ground, container, nested container, well), give each nested container the next level, put a sunken well only on the default level as a backdrop for grouped content, and pair each level with its own border.
 - reasons: design-critique/references/surface-styling.md#named-surface-levels
 - ledger: SUR-40, SUR-52, SUR-62, COL-78
-- status: staged
+- status: live
 
 ### vault.card-type
 - applies-when: web-surface; every set of like cards: one list, grid or carousel
@@ -410,7 +425,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - parts: card
 - reasons: design-critique/references/surface-styling.md#one-card-type-per-set
 - ledger: SUR-42
-- status: staged
+- status: live
 
 ### vault.card-treatment
 - applies-when: web-surface; every set of like cards: one list, grid or carousel
@@ -426,7 +441,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#one-card-type-per-set
 - ledger: SUR-42
-- status: staged
+- status: live
 
 ### vault.glass-dimming
 - applies-when: web-surface; every clear, highly translucent glass layer over photos, video or other bright media
@@ -443,7 +458,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - target: Put a dark layer of about 35% opacity under clear glass that floats over bright media; leave it out over dark media.
 - reasons: design-critique/references/surface-styling.md#dimming-under-clear-glass
 - ledger: SUR-59
-- status: staged
+- status: live
 
 ### vault.hr-break
 - applies-when: web-surface; every separating line
@@ -474,7 +489,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#hr-for-a-thematic-break
 - ledger: SUR-3
-- status: staged
+- status: live
 
 ### vault.forced-colours-edge
 - applies-when: web-surface; every control, card or chip whose edge or shape shows only by a `box-shadow`, a fill different from its ground, or a gradient
@@ -490,7 +505,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#edges-in-forced-colours
 - ledger: BTN-11
-- status: staged
+- status: live
 
 ### vault.edge-alpha
 - applies-when: web-surface; every border, divider and hairline
@@ -542,7 +557,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#width-and-style-of-a-line
 - ledger: SUR-2
-- status: staged
+- status: live
 
 ### vault.border-image
 - applies-when: web-surface; every border drawn from an image or a gradient
@@ -558,7 +573,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#width-and-style-of-a-line
 - ledger: SUR-4
-- status: staged
+- status: live
 
 ### vault.heading-rule
 - applies-when: web-surface; every heading that carries a rule
@@ -574,7 +589,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#width-and-style-of-a-line
 - ledger: SUR-12
-- status: staged
+- status: live
 
 ### vault.side-accent
 - applies-when: web-surface; every block marked by a border on one side
@@ -590,7 +605,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#side-accents
 - ledger: SUR-15
-- status: staged
+- status: live
 
 ### vault.ground-step
 - applies-when: web-surface; every pair of neighbouring grounds: the page ground, surface levels, a section band, a region
@@ -607,7 +622,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#the-step-between-neighbouring-grounds
 - ledger: COL-78, SUR-62
-- status: staged
+- status: live
 
 ### vault.region-ground
 - applies-when: web-surface; every persistent region of an app or signed-in tool: sidebar, rail, toolbar, panel, and the frame around the content
@@ -615,14 +630,14 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - answered-by: look
 - writes: region ground
 - yields-to: vault.region-fill, vault.bar-ground, vault.surface-layers, level 2
-- source: material-components-android component docs (as read Nov 2026), NavigationRail on `colorSurface`, BottomNavigation on `colorSurfaceContainer`, NavigationDrawer on `colorSurfaceContainerLow`; impeccable 4.5.0 `operate.md`, "A second neutral layer for sidebars, toolbars, and panels"; Shopify Polaris, Creating depth (changed 15 Jan 2024), "Don't use bright or contrasting colors for container backgrounds or borders"; Polaris, Using color, "Multiple background colors can exist in the same viewport only if they exist side by side"; the breakpoint clause is the house's reading of these component colours; strength: design-system guidance
+- source: material-components-android component docs (as read Nov 2026), NavigationRail on `colorSurface`, BottomNavigation on `colorSurfaceContainer`, NavigationDrawer on `colorSurfaceContainerLow`; androidx Compose NavigationSuiteScaffold (source, Nov 2026; NavigationSuiteDefaults reference updated 18 Nov 2026): the scaffold swaps a NavigationBar at compact width for a NavigationRail above it, each on its own default, "NavigationSuiteColors with the provided colors for the container color, according to the Material specification", while the content keeps one `containerColor`, "the background of the navigation suite scaffold, including the passed [content] composable", `colorScheme.background` at every width; impeccable 4.5.0 `operate.md`, "A second neutral layer for sidebars, toolbars, and panels"; Shopify Polaris, Creating depth (changed 15 Jan 2024), "Don't use bright or contrasting colors for container backgrounds or borders"; Polaris, Using color, "Multiple background colors can exist in the same viewport only if they exist side by side"; strength: design-system guidance
 - era: dated 2027-11-13
 - owner: vault
 - stage: role
 - target: Put content on the default surface; give each persistent sidebar, rail, toolbar or panel the same ground behind a divider or one neutral level apart; change a region's ground at a breakpoint only where it becomes a different component.
 - reasons: design-critique/references/grounds-and-gradients.md#regions-in-an-app
 - ledger: SUR-63, SUR-64
-- status: staged
+- status: live
 
 ### vault.region-fill
 - applies-when: web-surface; every persistent region of an app or signed-in tool: sidebar, rail, toolbar, panel, and the frame around the content
@@ -638,7 +653,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#regions-in-an-app
 - ledger: SUR-63
-- status: staged
+- status: live
 
 ### vault.bar-ground
 - applies-when: web-surface; every bar: the site header, a service or section bar, a toolbar, a banner
@@ -654,7 +669,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#bars
 - ledger: SUR-66, SUR-67
-- status: staged
+- status: live
 
 ### vault.section-ground
 - applies-when: web-surface; every page section and full-width band
@@ -685,7 +700,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#the-last-footer-block
 - ledger: SUR-70
-- status: staged
+- status: live
 
 ### vault.card-image-tint
 - applies-when: web-surface; every set of repeated cards that each carry an image
@@ -701,7 +716,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - target: Tint a card from its image only where the image is the item's identity: take its source colour at low chroma as a container tone, measure the text on it, and keep tints off anything that could read as a status.
 - reasons: design-critique/references/grounds-and-gradients.md#a-card-tinted-from-its-image
 - ledger: SUR-71
-- status: staged
+- status: live
 
 ### vault.list-header-fill
 - applies-when: web-surface; every long list or table grouped under section headers
@@ -717,7 +732,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#section-headers-in-long-lists
 - ledger: SUR-72
-- status: staged
+- status: live
 
 ### vault.target-highlight
 - applies-when: web-surface; every section or element a fragment link reaches on a long page
@@ -733,7 +748,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-state.py, its target line
 - reasons: design-critique/references/grounds-and-gradients.md#the-section-a-link-reached
 - ledger: SUR-74
-- status: staged
+- status: live
 
 ### vault.price-ground
 - applies-when: web-surface; every price and the ground behind it
@@ -741,7 +756,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - answered-by: script
 - writes: price ground
 - yields-to: vault.brand-layer, vault.contrast
-- source: CXL, "Which Color Converts the Best?" (2025 capture, read Nov 2026), unnamed "studies" finding prices on light grounds look dearer, no study named or linked; vault.brand-layer's high-stakes line (Norman 2002), which keeps a price plain; strength: published research on high-stakes moments; the CXL claim is unchecked and sets nothing
+- source: vault.brand-layer's high-stakes line (Norman 2002), which keeps a price plain; CXL, "Which CTA Button Color Converts the Best?" (updated 11 Sep 2026, Wayback 11 Oct 2026, as read Nov 2026), "studies found that prices displayed on light-colored backgrounds ... were perceived as more expensive", no study named, its one link going to Labrecque and Milne (2011), a brand-personality study with no price test; the studies found point elsewhere: Hsieh et al. (J. Interactive Marketing, 2018), "red or high-brightness backgrounds make consumers use high price as a sign of high monetary sacrifice", and Howell and Schifferstein (Food Quality and Preference, 2019), produce rated most expensive on the darkest grey; so no ground is set by perceived price; strength: published research on high-stakes moments
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -749,4 +764,4 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#prices
 - ledger: SUR-75
-- status: staged
+- status: live

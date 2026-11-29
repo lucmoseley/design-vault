@@ -70,7 +70,7 @@ Record: `vault.text-on-dark`.
 
 - **Why.** Pure white on near-black glares and makes letters seem to bloom, so off-white near 10:1 reads more calmly; colour in thin small text is hard to see, so status rides on a border, icon or chip.
 - **Trade-off.** Off-white gives up the last bit of contrast some low-vision readers want; a platform's increased-contrast setting can restore it.
-- **Clash.** `vault.dark-text-weight` and `vault.type-weight` set weight on dark; this record sets only colour.
+- **Clash.** `vault.type-weight` sets weight on dark; this record sets only colour.
 
 ### Controls on photos
 
@@ -90,11 +90,12 @@ Record: `vault.visited-links`.
 
 ### Emphasis in running text
 
-Records: `vault.prose-emphasis`, `vault.emphasis-share`, `vault.emphasis-form`.
+Records: `vault.prose-emphasis`, `vault.emphasis-share`, `vault.emphasis-form`, `vault.quote-emphasis`.
 
 - **Why.** Bold and italic stand out because they are rare; used often, nothing stands out. A sans serif's italic barely slants, so bold does the job there. Underline belongs to links.
 - **Trade-off.** In an interface already full of semibold labels, bold in prose loses some force.
-- **Clash.** `vault.link-style` owns the underline.
+- **Clash.** `vault.link-style` owns the underline. The GOV.UK style guide's A to Z (as read Nov 2026) rules out both cues for emphasis: "Do not use italics", and bold only for interface elements in instructions, "Do not use bold in other situations, for example to emphasise text". Source precedence does not settle it, because GOV.UK sits on both sides: its Design System's font override classes (as read Nov 2026) let bold "emphasise particular words in a transaction". The records keep bold or italic as the cue, as that Design System, Butterick, MDN and USWDS do. They do not require emphasis; they judge its form and amount where it is used, so prose emphasised by structure alone passes, and a project whose rules file adopts the A to Z keeps bold to interface elements in instructions and uses no italic.
+- **Quotation marks.** Quotation marks belong to someone else's words, a short work's title, or a term the reader may not know. Butterick and Splunk both rule them out for emphasis, and the Google and GOV.UK lists of what they are for leave emphasis out. The trade-off is the first-mention term, which looks like emphasis. It passes where the term is new to the reader and the quotes drop after first use (GOV.UK). Interface names split: GOV.UK quotes them in non-instructional text, and Splunk never does.
 
 ### One among equals
 
@@ -102,7 +103,7 @@ Record: `vault.sibling-emphasis`.
 
 - **Why.** Semibold beside regular is too small a step to see; bold, a fill on the item, size or position are seen at a glance. A link or action colour on a static item makes it look clickable, and a tag beside buttons gets pressed.
 - **Trade-off.** A fill on the item adds colour to a calm list; weight alone is quieter but can be missed.
-- **Clash.** `vault.primary-action` wins: the item set apart must not outweigh the view's main action.
+- **Clash.** `vault.primary-action` wins: the item set apart must not outweigh the view's main action. A step the candidate's own direction card, the brief's ask of it or the rules file names is the project's chosen look, which the house never overrules on look, even where it is smaller than this record's glance test asks.
 
 ### Ranking text
 
@@ -126,7 +127,7 @@ Records: `vault.text-case`, `vault.label-case`, `vault.badge-case`.
 
 - **Why.** Every design system checked sets headings, buttons, tags and list items in sentence case (GOV.UK, Atlassian, USWDS), and GOV.UK moved its tags off uppercase in 2023 because capitals read worse in longer tags. Title case marks words as a title when a heading is a statement (Butterick). An odd case among its siblings reads as emphasis nobody meant (NN/g).
 - **Trade-off.** Title case reads as formal and sentence case as casual (Apple), so a brand that wants a formal voice gives up a little of it.
-- **Clash.** Apple leaves the case to each app, so long as each kind of element keeps one; the house takes the design systems' sentence case and a project's rules file may name another. Atlassian's typography page lists capitals for the lozenge and its lozenge page sentence case; the house follows the component page.
+- **Clash.** Apple leaves the case to each app, so long as each kind of element keeps one; the house takes the design systems' sentence case, and the candidate's own direction card, the brief's ask of it or the rules file may name another, the project's chosen look. A published title is the client's text, not the page's label, so its case is not the page's to change. Atlassian's typography page lists capitals for the lozenge and its lozenge page sentence case; the house follows the component page.
 
 ### How much in capitals
 

@@ -204,13 +204,11 @@ def renderers_frozen():
 
 class HungCalls(unittest.TestCase):
     def exits(self, work):
-        done = {}
+        done, err = {}, io.StringIO()
 
         def run():
-            err = io.StringIO()
             with contextlib.redirect_stderr(err):
                 done["got"] = runner.run_browser(work, runner.LOAD_TIMEOUT_MS)
-            done["err"] = err.getvalue()
 
         thread = threading.Thread(target=run, daemon=True)
         with mock.patch.multiple(
@@ -219,8 +217,11 @@ class HungCalls(unittest.TestCase):
             thread.start()
             thread.join(CASE_LIMIT_S)
         if thread.is_alive():
-            self.fail(f"still waiting after {CASE_LIMIT_S} s: the watch did not fire")
-        return done["got"], done["err"]
+            self.fail(
+                f"run_browser still running after {CASE_LIMIT_S} s; "
+                f"stderr so far: {err.getvalue()!r}"
+            )
+        return done["got"], err.getvalue()
 
     def test_a_renderer_killed_as_it_starts_exits_7_naming_the_call_432_472(self):
         def work():

@@ -48,21 +48,6 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - ledger: TXL-53
 - status: live
 
-### vault.no-justify
-- applies-when: web-surface; every block of running text
-- question: Is running text set flush to its reading side and ragged at the other, never justified?
-- answered-by: type
-- writes: text alignment
-- yields-to: level 2
-- source: WCAG 2.2 SC 1.4.8 Visual Presentation (AAA); Butterick, Practical Typography; strength: expert craft range over WCAG 2.2 AAA
-- era: timeless
-- owner: vault
-- stage: treatment
-- target: Set running text flush left (flush right in a right-to-left language), never justified.
-- reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
-- ledger: TXL-44
-- status: live
-
 ### vault.prose-quotes
 - applies-when: web-surface; every quotation mark and apostrophe in prose, headings, labels and alt text, outside code
 - question: Does every quotation mark and apostrophe outside code use the curly character (‘ ’ “ ”), each apostrophe the closing single quote ’ even at a word's start (’70s), never a straight ' or "?
@@ -77,7 +62,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/platform-defaults.md#curly-quotes-and-apostrophes
 - ledger: TXL-101, TXL-103
-- status: staged
+- status: live
 
 ### vault.code-quotes
 - applies-when: web-surface; every code sample, inline code, command or value a visitor may copy, in `code`, `pre`, `kbd` or `samp`
@@ -93,7 +78,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/platform-defaults.md#straight-quotes-in-code
 - ledger: TXL-102
-- status: staged
+- status: live
 
 ### vault.prime-marks
 - applies-when: web-surface; every foot, inch, arcminute or arcsecond mark after a number
@@ -109,7 +94,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/platform-defaults.md#prime-marks
 - ledger: TXL-104
-- status: staged
+- status: live
 
 ### vault.dashes
 - applies-when: web-surface; every hyphen and dash in prose, headings and labels
@@ -156,7 +141,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/platform-defaults.md#times-and-minus-signs
 - ledger: NEW2-1
-- status: staged
+- status: live
 
 ### vault.leading-zero
 - applies-when: web-surface; every number between −1 and 1 written with a decimal marker, outside code
@@ -172,7 +157,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/platform-defaults.md#leading-zero
 - ledger: NEW3-83
-- status: staged
+- status: live
 
 ### vault.locale-numbers
 - applies-when: web-surface; every number of four or more digits or with a decimal part shown as data (a price, count or measurement), outside code and identifiers such as years, phone and order numbers
@@ -188,7 +173,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/platform-defaults.md#numbers-in-the-locale-format
 - ledger: OTH-2
-- status: staged
+- status: live
 
 ### vault.week-hour
 - applies-when: web-surface; every calendar, date picker, schedule or clock time shown
@@ -220,7 +205,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-markup.py
 - reasons: design-critique/references/platform-defaults.md#headings-and-lists-are-markup
 - ledger: PAG-8
-- status: staged
+- status: live
 
 ### vault.heading-markup-div
 - applies-when: web-surface; every `div` or `span` styled as a section title, card title or other text that heads the content after it
@@ -236,7 +221,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#headings-and-lists-are-markup
 - ledger: PAG-8
-- status: staged
+- status: live
 
 ### vault.list-markup
 - applies-when: web-surface; every run of items set one under another with bullets, numbers, icons or rules between them
@@ -252,7 +237,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#headings-and-lists-are-markup
 - ledger: TXL-73
-- status: staged
+- status: live
 
 ### vault.lang-parts
 - applies-when: web-surface; the page, and every element with a `lang` or `xml:lang`
@@ -268,7 +253,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-markup.py
 - reasons: design-critique/references/platform-defaults.md#the-language-of-each-passage
 - ledger: TXL-33
-- status: staged
+- status: live
 
 ### vault.lang-parts-look
 - applies-when: web-surface; every passage or phrase in a language other than the page's, save proper names, technical terms and words the surrounding language has taken in
@@ -283,7 +268,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Put `lang` on the element around any quotation, title or phrase in another language.
 - reasons: design-critique/references/platform-defaults.md#the-language-of-each-passage
 - ledger: TXL-33
-- status: staged
+- status: live
 
 ### vault.typed-case
 - applies-when: web-surface; every text shown in capitals or small capitals for style (a label, button, heading or eyebrow), save acronyms and initialisms
@@ -299,7 +284,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/platform-defaults.md#capitals-set-by-style
 - ledger: TXL-99
-- status: staged
+- status: live
 
 ### vault.skip-ink
 - applies-when: web-surface; every underlined text
@@ -460,7 +445,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/text-presentation.md#visited-links
 - ledger: TXL-5
-- status: staged
+- status: live
 
 ### vault.prose-emphasis
 - applies-when: web-surface; emphasis inside running text
@@ -509,9 +494,24 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - ledger: TYF-57
 - status: live
 
+### vault.quote-emphasis
+- applies-when: web-surface; quotation marks inside running text
+- question: Are quotation marks in running text kept to direct quotations, titles of short works or sections, and an unfamiliar or metaphorical term at its first mention, never set round a word to emphasise it?
+- answered-by: type
+- writes: quotation-mark use
+- yields-to: level 2
+- source: Butterick, Practical Typography, "Straight and curly quotes" (as read Nov 2026): "Don't use quotation marks for emphasis. Use bold or italic."; Splunk Style Guide, Quotation marks (17 Mar 2026): "Don't use quotation marks for emphasis"; Google developer documentation style guide, Quotation marks (14 May 2025): "titles of shorter works, references to sections of documents, direct quotes, or metaphorical terms not established in the domain"; GOV.UK style guide A to Z, Quotes and speech marks (as read Nov 2026): single quotes for "unusual terms that users might not recognise", "Only use the quotes for the term's first mention", double quotes "for direct quotations"; strength: expert craft and style-guide guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Set quotation marks only round a direct quotation, a short work's or section's title, or an unfamiliar term at its first mention; emphasise with bold or italic, or by rewording, never with quotation marks.
+- reasons: design-critique/references/text-presentation.md#emphasis-in-running-text
+- ledger: TYF-57
+- status: staged
+
 ### vault.sibling-emphasis
 - applies-when: web-surface; one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
-- question: Does an item set apart from its equal siblings differ by a step a glance catches, bold or heavier against regular (never semibold against regular), a fill on the item itself, its size or its position, and not by a hue that marks links or actions, nor by a tag where buttons sit?
+- question: Does an item set apart from its equal siblings differ by the step named for it by its direction card, by what the brief asks of this candidate or by the project's rules file or, where none names one, by a step a glance catches (bold or heavier against regular, never semibold against regular; a fill on the item itself; its size or its position), and in either case not by a hue that marks links or actions, nor by a tag where buttons sit?
 - answered-by: look
 - writes: sibling emphasis
 - yields-to: vault.primary-action, level 2
@@ -519,10 +519,10 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: role
-- target: Set one item apart from its equals by bold, its own fill, size or place; keep link and action hues and tags off it.
+- target: Set one item apart from its equals by the step the direction card, the brief or the rules file names, else by bold, its own fill, size or place; keep link and action hues and tags off it.
 - reasons: design-critique/references/text-presentation.md#one-among-equals
 - ledger: TXL-86
-- status: staged
+- status: live
 
 ### vault.list-marker
 - applies-when: web-surface; every bulleted list
@@ -538,7 +538,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#list-markers
 - ledger: TXL-66
-- status: staged
+- status: live
 
 ### vault.text-align
 - applies-when: web-surface; every block of running text, a table's text cells included
@@ -554,7 +554,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#ragged-not-justified
 - ledger: TXL-44
-- status: staged
+- status: live
 
 ### vault.justify-space
 - applies-when: web-surface; a block the project's rules file allows to be justified
@@ -586,7 +586,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#centre-only-short-text
 - ledger: TXL-45
-- status: staged
+- status: live
 
 ### vault.alignment-count
 - applies-when: web-surface; every section, and every component with more than one text block
@@ -602,7 +602,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#one-alignment-a-section
 - ledger: TXL-46
-- status: staged
+- status: live
 
 ### vault.text-columns
 - applies-when: web-surface; running text set in CSS columns (`column-count` or `column-width`)
@@ -610,7 +610,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: multi-column text
 - yields-to: level 2
-- source: Butterick, Practical Typography, "Columns" ("Fine in print, not on the web"): "a web page has an indefinite bottom edge", columns help "where you have a small amount of text or a list of links that can fit on a browser single screen"; MDN, "Multiple-column layout" (modified Oct 2026): `column-span: all` makes an element span every column, content "continues below the element, creating a new set of columns", with a spanning subhead as the example; impeccable 4.5.0, distill.md: "Use available space generously instead of complex multi-column layouts"; that a heading over the block spans it is the house's, as no source read says when a heading must span; strength: expert craft range and platform documentation, with a house rule for headings
+- source: Butterick, Practical Typography, "Columns" ("Fine in print, not on the web"): "a web page has an indefinite bottom edge", columns help "where you have a small amount of text or a list of links that can fit on a browser single screen"; MDN, "Multiple-column layout" (modified Oct 2026): `column-span: all` makes an element span every column, content "continues below the element, creating a new set of columns", with a spanning subhead as the example; impeccable 4.5.0, distill.md: "Use available space generously instead of complex multi-column layouts"; Harrower, The Newspaper Designer's Handbook, 6th ed., ch. 1 (McGraw-Hill sample chapter, as read Nov 2026): "Headlines for news stories usually run on top of the text. That means a wide story needs a wide headline", "Most headlines cover all the text below", text wrapping alongside "a risky idea"; W3C CSS Multi-column Layout 1 (CR, 16 May 2024): "h2 elements are set to span across all columns", every spanner example a heading; strength: expert craft range and platform documentation
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
@@ -618,7 +618,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#text-in-columns
 - ledger: LAY-50, LAY-51
-- status: staged
+- status: live
 
 ### vault.side-indent
 - applies-when: web-surface; running text set narrower than its column by side padding or margin on the paragraph
@@ -634,11 +634,11 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#margins-set-the-measure
 - ledger: TXL-60
-- status: staged
+- status: live
 
 ### vault.text-case
 - applies-when: web-surface; every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
-- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, unless the project's rules file names another case?
+- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case that the rules file, this candidate's own card or the brief's ask of it sets, and the title of the client's own published article or work, quoted as published?
 - answered-by: look
 - writes: letter case by element
 - yields-to: vault.label-case, vault.badge-case, vault.caps-extent, level 2
@@ -646,10 +646,10 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
-- target: Write headings, titles, buttons, links, tags, list items, menu items and tooltips in sentence case, capitalising only the first word, names and acronyms, and keep one case per kind of element across the site.
+- target: Write headings, titles, buttons, links, tags, list items, menu items and tooltips in sentence case, capitalising only the first word, names and acronyms, and keep one case per kind of element across the site, unless the direction card, the brief or the rules file names another case; quote the client's published titles as published.
 - reasons: design-critique/references/text-presentation.md#sentence-case-by-element
 - ledger: TXL-95, TXL-96, TXL-97, BTN-51
-- status: staged
+- status: live
 
 ### vault.label-case
 - applies-when: web-surface; every heading, button label, link, list item and menu item shown on the page
@@ -665,7 +665,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>] [--own-case]
 - reasons: design-critique/references/text-presentation.md#sentence-case-by-element
 - ledger: TXL-95, TXL-97, BTN-51
-- status: staged
+- status: live
 
 ### vault.badge-case
 - applies-when: web-surface; every badge the building session declares
@@ -681,7 +681,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#sentence-case-by-element
 - ledger: TXL-96
-- status: staged
+- status: live
 
 ### vault.name-case
 - applies-when: web-surface; every place the asset shows a name a person entered: a profile, a greeting, a list of people, a confirmation page
@@ -715,7 +715,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#hyphenate-by-measure
 - ledger: TXL-28, TXL-29
-- status: staged
+- status: live
 
 ### vault.hyphen-chars
 - applies-when: web-surface; every block set to `hyphens: auto`
@@ -731,7 +731,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#hyphenation-limits
 - ledger: TXL-30
-- status: staged
+- status: live
 
 ### vault.hyphen-lines
 - applies-when: web-surface; every block set to `hyphens: auto`, as rendered
@@ -747,7 +747,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#hyphenation-limits
 - ledger: TXL-31
-- status: staged
+- status: live
 
 ### vault.soft-hyphens
 - applies-when: web-surface; every word the browser's hyphenation breaks wrongly or cannot break (a trade name, a jargon word, an unusual proper name)
@@ -763,7 +763,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/line-breaks.md#soft-hyphens-by-hand
 - ledger: TXL-34
-- status: staged
+- status: live
 
 ### vault.heading-hyphens
 - applies-when: web-surface; every heading, title and display line
@@ -779,7 +779,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#headings-are-not-hyphenated
 - ledger: TXL-35
-- status: staged
+- status: live
 
 ### vault.text-wrap
 - applies-when: web-surface; every heading, caption, block quotation and pull quote, every paragraph and list item of running text
@@ -797,7 +797,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#balance-headings-pretty-paragraphs
 - ledger: TXL-36, TXL-37
-- status: staged
+- status: live
 
 ### vault.nonbreaking
 - applies-when: web-surface; every number with its unit or label, every short reference, short expression, honorific or phrase read as one unit, in prose, headings and labels
@@ -813,4 +813,4 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>]
 - reasons: design-critique/references/line-breaks.md#groups-that-never-split
 - ledger: NEW2-36
-- status: staged
+- status: live

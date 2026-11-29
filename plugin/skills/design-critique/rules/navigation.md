@@ -47,7 +47,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-state.py, its exit line
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140
-- status: staged
+- status: live
 
 ### vault.exit-warning-look
 - applies-when: web-surface; every link or button that takes the visitor to another site
@@ -62,7 +62,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Name an external link's destination in its text and mark it with an external-link indicator.
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140
-- status: staged
+- status: live
 
 ### vault.nav-by-width
 - applies-when: web-surface; the main navigation, at each window width the round renders
@@ -78,7 +78,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records --brief kind=<app or site>
 - reasons: design-critique/references/layout-and-data.md#navigation-by-window-width
 - ledger: LAY-70, NAV-196
-- status: staged
+- status: live
 
 ### vault.carousel-use
 - applies-when: web-surface; every hero, and every set of like items shown on the page
@@ -93,22 +93,52 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Lead with one static hero; show a set of items as a grid or list; keep a carousel for a set the visitor flicks through one at a time, such as a listing's photos.
 - reasons: design-critique/references/page-behaviour.md#carousels
 - ledger: NAV-88
-- status: staged
+- status: live
 
-### vault.filter-place
-- applies-when: web-surface; a results or listing page with filters or sort, at desktop and phone width
-- question: Beside a map, do filters and sort sit in a horizontal bar above the list and map, never a vertical sidebar; on a desktop listing with no map, do they stay visible in a persistent panel; on a phone, are they one fixed button opening a drawer, with the applied filters shown above the results?
+### vault.filter-bar
+- applies-when: web-surface; a results page with filters or sort and a map beside its list, at desktop width
+- question: Where a map sits beside the results list, do the filters and sort sit in one horizontal bar above both, never in a vertical sidebar?
 - answered-by: look
-- writes: filter placement
+- writes: filter placement beside a map
 - yields-to: none
-- source: Baymard, Collins, split-view results (8 Feb 2022): "Displaying filters in a vertical sidebar" crowded the list, and a "horizontal filtering and sorting bar" with a split view "performed very well"; Baymard, MacDonald, "Product Listing Page (PLP) UX" (20 Aug 2026, as read Oct 2026): "On desktop, keep filters visible in a persistent panel", a sticky drawer from a fixed button on mobile, applied filters above the list; strength: domain evidence
+- source: Baymard, Collins, split-view results (8 Feb 2022): "Displaying filters in a vertical sidebar" crowded the list, and a "horizontal filtering and sorting bar" with a split view "performed very well"; strength: domain evidence
 - era: dated 2027-10-19
 - owner: vault
 - stage: role
-- target: With a map beside the list, put filters and sort in one horizontal bar above both; with no map, keep them in a persistent panel on desktop; on a phone, open them from one fixed button into a drawer; show applied filters above the results.
+- target: With a map beside the list, put filters and sort in one horizontal bar above both.
 - reasons: design-critique/references/layout-and-data.md#filters-and-sort
 - ledger: NAV-197
-- status: staged
+- status: live
+
+### vault.filter-panel
+- applies-when: web-surface; a results or listing page with filters and no map, at desktop width
+- question: On a desktop results or listing page with no map, do the filters stay visible in a persistent panel?
+- answered-by: look
+- writes: filter placement on desktop
+- yields-to: none
+- source: Baymard, MacDonald, "Product Listing Page (PLP) UX" (20 Aug 2026, as read Oct 2026): "On desktop, keep filters visible in a persistent panel"; strength: domain evidence
+- era: dated 2027-10-19
+- owner: vault
+- stage: role
+- target: With no map, keep the filters visible in a persistent panel on desktop.
+- reasons: design-critique/references/layout-and-data.md#filters-and-sort
+- ledger: NAV-197
+- status: live
+
+### vault.filter-drawer
+- applies-when: web-surface; a results or listing page with filters or sort, at phone width
+- question: On a phone, do the filters open from one fixed button into a drawer, with the applied filters shown above the results?
+- answered-by: look
+- writes: filter placement on a phone
+- yields-to: none
+- source: Baymard, MacDonald, "Product Listing Page (PLP) UX" (20 Aug 2026, as read Oct 2026): a sticky drawer from a fixed button on mobile, applied filters above the list; strength: domain evidence
+- era: dated 2027-10-19
+- owner: vault
+- stage: role
+- target: On a phone, open the filters from one fixed button into a drawer, and show the applied filters above the results.
+- reasons: design-critique/references/layout-and-data.md#filters-and-sort
+- ledger: NAV-197
+- status: live
 
 ### vault.label-in-name
 - applies-when: web-surface; every control with a visible text label: navigation items, links, buttons, tabs
@@ -124,7 +154,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-markup.py
 - reasons: design-critique/references/markup-and-navigation.md#names-match-what-is-shown
 - ledger: NAV-157
-- status: staged
+- status: live
 
 ### vault.flow-back
 - applies-when: web-surface; every flow of more than one step: a multi-page form, a booking, a sign-up
@@ -140,7 +170,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-cross.py <home page> --flow <first step> [--form <selector>]
 - reasons: design-critique/references/markup-and-navigation.md#back-works-in-a-flow
 - ledger: NAV-162
-- status: staged
+- status: live
 
 ### vault.once-only-back
 - applies-when: web-surface; every flow step that follows an action that must happen once: a payment taken, a booking or form sent
@@ -155,7 +185,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Answer Back after a once-only action with a message saying it is done.
 - reasons: design-critique/references/markup-and-navigation.md#back-works-in-a-flow
 - ledger: NAV-162
-- status: staged
+- status: live
 
 ### vault.multiple-ways
 - applies-when: web-surface; every page of a site of more than one page, save a page that is a step in a process
@@ -171,7 +201,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-cross.py <home page>
 - reasons: design-critique/references/markup-and-navigation.md#more-than-one-way-to-a-page
 - ledger: NAV-213
-- status: staged
+- status: live
 
 ### vault.skip-link
 - applies-when: web-surface; every page with navigation or another repeated block before its main content
@@ -187,7 +217,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/markup-and-navigation.md#the-skip-link
 - ledger: TXL-22
-- status: staged
+- status: live
 
 ### vault.suggestions-announced
 - applies-when: web-surface; a search box or text field that shows suggestions as the visitor types
@@ -204,7 +234,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - parts: combobox, textbox
 - reasons: design-critique/references/markup-and-navigation.md#suggestions-are-announced
 - ledger: NEW3-59
-- status: staged
+- status: live
 
 ### vault.nav-wide
 - applies-when: web-surface; the main navigation at desktop width, 1024 px and over
@@ -219,7 +249,22 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Show every top-level link of the main navigation in the header at 1024 px and over; keep the menu button for narrower widths.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#desktop-navigation-stays-in-view
-- ledger: LAY-70, NAV-211, NAV-212
+- ledger: LAY-38, LAY-70, NAV-211, NAV-212
+- status: live
+
+### vault.local-nav-place
+- applies-when: web-surface; the secondary (local) navigation among one section's pages, on a site or product with five pages or more, at desktop width (1024 px and over) and below it
+- question: At 1024 px and over, does a section's secondary navigation sit below the main navigation, either as one horizontal row right under it where it has two or three tiers at most, or as a vertical column on the left beside the content where it has more than five links or deeper tiers; and under 1024 px, does it drop under the main content or behind a labelled menu button rather than stay squeezed beside the content?
+- answered-by: look
+- writes: secondary navigation placement
+- yields-to: vault.nav-by-width, vault.reflow, level 2
+- source: NN/g, Laubheimer, "Local Navigation Is a Valuable Orientation and Wayfinding Aid" (4 Jul 2021): "On the desktop, local navigation is typically placed in one of two locations", "either horizontally, right below the global navigation at the top of the page", "or on the left side of the page, creating (together with the global navigation) an inverted-L shape"; horizontal "realistically can support only 2–3 tiers before it intrudes too much upon the main content space"; Carbon, UI shell left panel (updated 2 Oct 2026): "The left panel contains secondary navigation and is positioned below the header and fixed to the left", "Use the left panel if there are more than five secondary navigation items"; Carbon, UI shell header (updated 2 Oct 2026): "The hamburger menu is only needed when there is a collapsable left navigation"; USWDS, Side navigation (as read Nov 2026; latest update 16 Oct 2024): "Hierarchical, vertical navigation to place at the side of a page", for "the “sub-navigation” within a section of the website", "If the site has fewer than five pages, consider organizing the page without a navigational hierarchy"; USWDS, Documentation page template (3.8.0, as read Nov 2026): the side nav `desktop:grid-col-3` left of `desktop:grid-col-9` content, and a `desktop:display-none` copy after the content below 1024px; strength: design-system guidance and domain evidence
+- era: timeless
+- owner: vault
+- stage: role
+- target: Put a section's secondary navigation under the main navigation: a single row under the header for a shallow set, or a left column beside the content for more than five links or nested tiers; below 1024 px move it under the content or behind a labelled menu button.
+- reasons: design-critique/references/layout-and-data.md#navigation-by-window-width
+- ledger: NAV-197
 - status: staged
 
 ### vault.nav-strip
@@ -236,7 +281,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#a-long-link-row-scrolls-in-one-line
 - ledger: LAY-73
-- status: staged
+- status: live
 
 ### vault.breadcrumb-narrow
 - applies-when: web-surface; a breadcrumb trail, at phone width
@@ -252,7 +297,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#long-breadcrumbs-keep-first-and-last
 - ledger: LAY-72, NAV-160
-- status: staged
+- status: live
 
 ### vault.tabs-narrow
 - applies-when: web-surface; a set of tabs, at phone width and with script off
@@ -268,7 +313,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#tabs-become-sections
 - ledger: LAY-74
-- status: staged
+- status: live
 
 ### vault.footer-narrow
 - applies-when: web-surface; a large footer holding several groups of links
@@ -283,35 +328,36 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: On a phone, show a big footer's link groups as headings that toggle their links; set the groups two across from 480 px and four from 1024 px.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#a-big-footer-collapses
-- ledger: LAY-75
-- status: staged
+- ledger: LAY-38, LAY-75
+- status: live
 
 ### vault.bar-overflow
 - applies-when: web-surface; each bar of actions or tools (the header's end items, a toolbar, a drawing or editing bar) as the window narrows
-- question: As the window narrows, does each bar keep its most-used actions in view and move the rest, least used first, into one "More" menu at its trailing end, so that on a phone a wide toolbar never runs off the screen (standing on a side edge, as one practitioner's demo does, is allowed)?
+- question: As the window narrows, does each bar keep its most-used actions in view and move the rest, least used first, into one "More" menu at its trailing end, so that on a phone a wide toolbar never runs off the screen?
 - answered-by: look
 - writes: bar actions at narrow widths
 - yields-to: vault.bar-fit, vault.reflow, level 2
-- source: Apple HIG, Toolbars (updated 16 Dec 2025): "define which items move to the overflow menu as the toolbar becomes narrower"; "Prioritize less important actions for inclusion in the More menu"; "Try to include all actions in the toolbar if possible"; for iOS, "Prioritize only the most important items for inclusion in the main toolbar area", "Create a More menu to include additional items"; Atlassian Design System, Top nav items examples (as read Nov 2026): "At `xs` breakpoints and below (less than 768px), these buttons collapse into a single 'More' button"; Apple HIG, Pull-down buttons (as read Nov 2026): a More button "can also hinder discoverability"; Benji Taylor, "Drawesome" (29 Jul 2026): on a phone "the default set runs off both sides of the screen", "under 680px the demo stands the bar up on the left edge and trims the toolset", the one source for the side-edge clause, a practitioner's demo; strength: platform and design-system guidance
+- source: Apple HIG, Toolbars (updated 16 Dec 2025): "define which items move to the overflow menu as the toolbar becomes narrower"; "Prioritize less important actions for inclusion in the More menu"; "Try to include all actions in the toolbar if possible"; for iOS, "Prioritize only the most important items for inclusion in the main toolbar area", "Create a More menu to include additional items"; Atlassian Design System, Top nav items examples (as read Nov 2026): "At `xs` breakpoints and below (less than 768px), these buttons collapse into a single 'More' button"; Material 3, Toolbars (as read Nov 2026): "If there’s not enough space for all items, put them in an overflow menu in the trailing slot. As the breakpoint expands, more actions can be revealed", "Vertical toolbars aren’t recommended for compact windows"; Apple HIG, Pull-down buttons (as read Nov 2026): a More button "can also hinder discoverability"; strength: platform and design-system guidance
 - era: dated 2027-11-13
 - owner: vault
 - stage: role
 - target: Rank a bar's actions; as width narrows move the least used into one trailing "More" menu, so a phone shows only the most important.
 - reasons: design-critique/references/responsive-structure.md#bars-move-actions-into-more
 - ledger: LAY-71, NAV-39
-- status: staged
+- status: live
+
 ### vault.bar-fit
 - applies-when: web-surface; each bar of actions or tools (the header's end items, a toolbar, a drawing or editing bar), at every width
-- question: At each width, does each bar of actions fit the screen, none of its actions past its edge, save a bar standing on a side edge?
+- question: At each width, does each bar of actions fit the screen, none of its actions past its edge?
 - answered-by: script
 - writes: bar fit
 - yields-to: vault.reflow, level 2
-- source: Apple HIG, Toolbars (updated 16 Dec 2025): "Try to include all actions in the toolbar if possible", "Create a More menu to include additional items"; Benji Taylor, "Drawesome" (29 Jul 2026): on a phone "the default set runs off both sides of the screen", "under 680px the demo stands the bar up on the left edge and trims the toolset", the one source for the side-edge clause, a practitioner's demo; strength: platform guidance
+- source: Apple HIG, Toolbars (updated 16 Dec 2025): "Try to include all actions in the toolbar if possible", "Create a More menu to include additional items"; Material 3, Toolbars (as read Nov 2026): "Floating toolbars shouldn’t exceed the edge of the window or pane", "If there’s not enough space for all items, put them in an overflow menu in the trailing slot"; strength: platform guidance
 - era: dated 2027-11-13
 - owner: vault
 - stage: role
-- target: Keep every action of a bar on the screen at every width, moving the rest into a trailing "More" menu or standing the bar on a side edge.
+- target: Keep every action of a bar on the screen at every width, moving the rest into a trailing "More" menu.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#bars-move-actions-into-more
 - ledger: LAY-71, NAV-39
-- status: staged
+- status: live

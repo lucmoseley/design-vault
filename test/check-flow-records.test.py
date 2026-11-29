@@ -7,7 +7,6 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 import numpy as np
 
@@ -23,6 +22,8 @@ ACCESS = os.path.join(
 )
 FIXTURES = os.path.join(HERE, "fixtures", "flow")
 LATE_INPUT = os.path.join(HERE, "late-input.py")
+PAUSE_HELPER = os.path.join(HERE, "pause-answer.py")
+LATE_EDGE = os.path.join(HERE, "late-edge.py")
 
 
 SCRIPTS = os.path.dirname(FLOW)
@@ -31,6 +32,7 @@ import siblings  # noqa: E402
 
 records = siblings.load(SCRIPTS, "motion-records.py")
 flow = siblings.load(SCRIPTS, os.path.basename(FLOW))
+access = siblings.load(SCRIPTS, os.path.basename(ACCESS))
 with open(flow.TABLE, encoding="utf8") as fh:
     LINES = records.parse_table(fh.read())
 V = {line.mode: line.value for line in LINES}
@@ -360,10 +362,15 @@ class Judgements(unittest.TestCase):
                 {"label": "a", "state": "hover", "motion": records.ENDS, "ms": 149},
                 {"label": "b", "state": "press", "motion": records.ENDS, "ms": 150},
                 {"label": "c", "state": "hover", "motion": records.ENDLESS},
+                {"label": "d", "state": "keyboard", "motion": records.ENDS, "ms": 400},
             ],
             v,
         )
-        self.assertEqual([f["subject"] for f in faults], ["b", "c"])
+        self.assertEqual([f["subject"] for f in faults], ["b", "c", "d"])
+        self.assertEqual(
+            faults[2]["detail"],
+            "opened from the keyboard, its motion runs 400 ms, not under 150 ms",
+        )
 
     def test_each_rule_and_script_animation_outside_update_fast_fails(self):
         got = {
@@ -374,10 +381,10 @@ class Judgements(unittest.TestCase):
 
     def test_a_fault_outranks_not_judged_which_outranks_a_pass(self):
         lines = [
-            records.Line("r1", "frequent", None),
-            records.Line("r2", "carousel", None),
-            records.Line("r3", "flash", None),
-            records.Line("r4", "slow-update", None),
+            records.Line("r1", "frequent", None, "r1 | frequent"),
+            records.Line("r2", "carousel", None, "r2 | carousel"),
+            records.Line("r3", "flash", None, "r3 | flash"),
+            records.Line("r4", "slow-update", None, "r4 | slow-update"),
         ]
         answer = records.Answer
         got = records.answers(
@@ -393,8 +400,8 @@ class Judgements(unittest.TestCase):
             got, {"r1": "fail", "r2": "not judged", "r3": "pass", "r4": "no match"}
         )
         both = [
-            records.Line("r5", "parallax", None),
-            records.Line("r5", "replay", None),
+            records.Line("r5", "parallax", None, "r5 | parallax"),
+            records.Line("r5", "replay", None, "r5 | replay"),
         ]
         self.assertEqual(
             records.answers(
@@ -500,7 +507,13 @@ PLANTS = {
     "vault.carousel-timing": [".carousel"],
     "vault.flash-limit": ["div.strobe"],
     "vault.drag-release": [".card"],
-    "vault.motion-frequency": ["button.buy"],
+    "vault.motion-frequency": [
+        "button.buy",
+        "button.menu",
+        "button.search",
+        "summary",
+        "button.tip-open",
+    ],
     "vault.slow-update": [".note"],
 }
 
@@ -525,65 +538,196 @@ FIXES = {
 }
 
 
+def page_runs(where):
+    return {
+        "fault": (os.path.join(FIXTURES, "tier01-fault.html"),),
+        "clean": (os.path.join(FIXTURES, "tier01-clean.html"),),
+        "keys": (
+            os.path.join(FIXTURES, "scrolljack-keys.html"),
+            "--table",
+            table_of(where, "native-scroll"),
+        ),
+        "map": (
+            os.path.join(FIXTURES, "touch-map.html"),
+            "--table",
+            table_of(where, "native-scroll"),
+        ),
+        "narrow": (
+            os.path.join(FIXTURES, "tier01-clean.html"),
+            "--viewport",
+            "500x800",
+            "--table",
+            table_of(where, "carousel"),
+        ),
+        "late-edge": (
+            os.path.join(FIXTURES, "tier01-clean.html"),
+            "--table",
+            table_of(where, "carousel"),
+        ),
+        "late-built": (
+            os.path.join(FIXTURES, "carousel-late-built.html"),
+            "--table",
+            table_of(where, "carousel"),
+        ),
+        "slow": (
+            os.path.join(FIXTURES, "slow-script.html"),
+            "--table",
+            table_of(where, "slow-update"),
+        ),
+        "late": (
+            os.path.join(FIXTURES, "tier01-clean.html"),
+            "--table",
+            table_of(where, "drag-release"),
+        ),
+        "rest": (
+            os.path.join(FIXTURES, "tier01-fault.html"),
+            "--table",
+            table_of(where, "drag-release"),
+        ),
+    }
+
+
+PAGE_OPTIONS = {
+    "late": {"script": LATE_INPUT},
+    "late-edge": {"script": LATE_EDGE},
+    "rest": {"parts": "tier01-rest-parts.json"},
+}
+
+
+def fixture_url(name):
+    return "file://" + os.path.abspath(os.path.join(FIXTURES, f"tier01-{name}.html"))
+
+
+def pause_job(url, init=None, watch_ms=access.WATCH_MS, carousels=()):
+    return {
+        "url": url,
+        "init": init,
+        "watch_ms": watch_ms,
+        "carousels": list(carousels),
+    }
+
+
+def without_pause(script):
+    return f"addEventListener('DOMContentLoaded', () => {{ document.querySelector('.pause').remove(); {script} }});"
+
+
+PAST_MS = 500  # guess, #628
+LATE_MS = access.prelude.LONG_MS + PAST_MS
+PAST_ROTATE_MS = access.PAUSE_WINDOW[1] + PAST_MS
+LATER_MS = access.prelude.LONG_MS + access.keys.ROTATE_MS + 4 * PAST_MS
+DEBOUNCED = "addEventListener('resize', () => setTimeout(() => requestAnimationFrame(() => %s.setAttribute('data-w', String(Math.random()))), 50));"  # guess, #646
+TALL_PX = 3000  # guess, #647: past the 720 px window of a default context
+TALL = f"document.head.insertAdjacentHTML('beforeend', '<style>.carousel {{ height: {TALL_PX}px; }}</style>');"
+STOPS_EVERYTHING = """
+  const intervals = [], set = window.setInterval;
+  window.setInterval = function (...a) { const id = set.apply(this, a); intervals.push(id); return id; };
+  addEventListener('DOMContentLoaded', () => document.querySelector('.pause').addEventListener('click', () => {
+    intervals.forEach((id) => clearInterval(id));
+    document.querySelector('.carousel').dispatchEvent(new Event('focusin'));
+  }));
+"""
+CLEAN_FIRST_SLIDE_HOLD_MS = 5000
+FIRST_SLIDE_TURN_MS = access.prelude.LONG_MS + PAST_MS // 2
+FIRST_SLIDE_HELD = f"""const wait = window.setTimeout;
+window.setTimeout = function (fn, t, ...a) {{ return wait.call(this, fn, t === {CLEAN_FIRST_SLIDE_HOLD_MS} ? {FIRST_SLIDE_TURN_MS} : t, ...a); }};"""
+PAUSE_JOBS = {
+    "fault": pause_job(fixture_url("fault")),
+    "clean": pause_job(fixture_url("clean")),
+    "stops": pause_job(fixture_url("clean"), STOPS_EVERYTHING),
+    "late": pause_job(fixture_url("clean"), watch_ms=LATE_MS),
+    "debounced": pause_job(
+        fixture_url("clean"),
+        without_pause(DEBOUNCED % "document.querySelector('.lane')"),
+        LATE_MS,
+    ),
+    "onresize": pause_job(
+        fixture_url("clean"),
+        without_pause(
+            "document.body.onresize = () => document.querySelector('.lane').setAttribute('data-w', String(Math.random()));"
+        ),
+        LATE_MS,
+    ),
+    "past-rotate": pause_job(
+        fixture_url("clean"),
+        without_pause(
+            f"setTimeout(() => {{ document.querySelector('.lane').setAttribute('data-late', 'on'); console.log('late'); }}, {PAST_ROTATE_MS});"
+        ),
+        LATER_MS,
+    ),
+    "tall": pause_job(
+        fixture_url("clean"), without_pause(TALL), carousels=[".carousel"]
+    ),
+    "tall-handler": pause_job(
+        fixture_url("clean"),
+        without_pause(TALL + DEBOUNCED % "document.body"),
+        carousels=[".carousel"],
+    ),
+    "turning": pause_job(
+        fixture_url("clean"), FIRST_SLIDE_HELD, LATE_MS, carousels=[".carousel"]
+    ),
+    "interval": pause_job(
+        "data:text/html,"
+        + f"<p>Hostel</p><script>setInterval(() => {{}}, {PAST_ROTATE_MS});</script>",
+        watch_ms=LATER_MS,
+    ),
+}
+PARALLEL = 4  # measured 156 s, #654
+SCRATCH = tempfile.TemporaryDirectory()
+FUTURES = {}
+
+
+def start_runs():
+    if not FUTURES:
+        runs = page_runs(SCRATCH.name)
+
+        def page(name):
+            fixture, *extra = runs[name]
+            return run(
+                fixture,
+                os.path.join(SCRATCH.name, name),
+                *extra,
+                **PAGE_OPTIONS.get(name, {}),
+            )
+
+        def pause(name):
+            return child.run(
+                [sys.executable, PAUSE_HELPER, json.dumps(PAUSE_JOBS[name])],
+                timeout=RUN_TIMEOUT_S,
+            )
+
+        longest = ["fault", "clean"]
+        jobs = (
+            [(page, "page", name) for name in longest]
+            + [(pause, "pause", name) for name in PAUSE_JOBS]
+            + [(page, "page", name) for name in runs if name not in longest]
+        )
+        pool = concurrent.futures.ThreadPoolExecutor(PARALLEL)
+        for go, kind, name in jobs:
+            FUTURES[kind, name] = pool.submit(go, name)
+        pool.shutdown(wait=False)
+    return FUTURES
+
+
+def results(kind):
+    return {
+        name: future.result()
+        for (of, name), future in start_runs().items()
+        if of == kind
+    }
+
+
+def tearDownModule():
+    for future in FUTURES.values():
+        future.cancel()
+    concurrent.futures.wait(FUTURES.values())
+    SCRATCH.cleanup()
+
+
 class Pages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.tmp = tempfile.TemporaryDirectory()
-        where = cls.tmp.name
-        runs = {
-            "fault": (os.path.join(FIXTURES, "tier01-fault.html"),),
-            "clean": (os.path.join(FIXTURES, "tier01-clean.html"),),
-            "keys": (
-                os.path.join(FIXTURES, "scrolljack-keys.html"),
-                "--table",
-                table_of(where, "native-scroll"),
-            ),
-            "map": (
-                os.path.join(FIXTURES, "touch-map.html"),
-                "--table",
-                table_of(where, "native-scroll"),
-            ),
-            "narrow": (
-                os.path.join(FIXTURES, "tier01-clean.html"),
-                "--viewport",
-                "500x800",
-                "--table",
-                table_of(where, "carousel"),
-            ),
-            "slow": (
-                os.path.join(FIXTURES, "slow-script.html"),
-                "--table",
-                table_of(where, "slow-update"),
-            ),
-            "late": (
-                os.path.join(FIXTURES, "tier01-clean.html"),
-                "--table",
-                table_of(where, "drag-release"),
-            ),
-            "rest": (
-                os.path.join(FIXTURES, "tier01-fault.html"),
-                "--table",
-                table_of(where, "drag-release"),
-            ),
-        }
-        options = {
-            "late": {"script": LATE_INPUT},
-            "rest": {"parts": "tier01-rest-parts.json"},
-        }
-
-        def go(name):
-            page, *extra = runs[name]
-            return name, run(
-                page, os.path.join(where, name), *extra, **options.get(name, {})
-            )
-
-        with concurrent.futures.ThreadPoolExecutor(2) as pool:
-            cls.runs = dict(pool.map(go, runs))
+        cls.runs = results("page")
         cls.fault, cls.clean = cls.runs["fault"], cls.runs["clean"]
-
-    @classmethod
-    def tearDownClass(cls):
-        cls.tmp.cleanup()
 
     def test_the_fault_page_names_every_plant(self):
         code, got, out = self.fault
@@ -656,8 +800,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(got["vault.drag-release"]["answer"], "pass", out)
 
     def test_a_part_record_without_parts_is_not_judged(self):
-        tmp = os.path.join(self.tmp.name, "bare")
-        table = os.path.join(self.tmp.name, "parts.table")
+        tmp = os.path.join(SCRATCH.name, "bare")
+        table = os.path.join(SCRATCH.name, "parts.table")
         with open(table, "w", encoding="utf8") as fh:
             fh.write(
                 "vault.carousel-timing | carousel | "
@@ -678,9 +822,18 @@ class Pages(unittest.TestCase):
                 ]
             )
         with open(os.path.join(tmp, "motion.json"), encoding="utf8") as fh:
-            got = json.load(fh)["records"]
+            written = json.load(fh)
+        got = written["records"]
         self.assertEqual(code, 0)
         self.assertEqual({r["answer"] for r in got.values()}, {"not judged"})
+        self.assertEqual(
+            written["answers"], {rid: r["answer"] for rid, r in got.items()}
+        )
+        self.assertIn("run_at", written)
+        self.assertEqual(
+            written["url"], "file://" + os.path.join(FIXTURES, "tier01-fault.html")
+        )
+        self.assertEqual(written["table"], table)
         self.assertEqual(
             got["vault.carousel-timing"]["not_judged"],
             ["carousel: no carousel part declared with a selector (--parts)"],
@@ -715,6 +868,23 @@ class Pages(unittest.TestCase):
             out,
         )
 
+    def test_a_late_read_of_one_frame_edge_still_passes_the_clean_carousel_697_paired_with_test_a_carousel_built_after_load_is_still_timed_697(
+        self,
+    ):
+        code, got, out = self.runs["late-edge"]
+        self.assertIn("late edge planted", out)
+        self.assertEqual(code, 0, out)
+        self.assertEqual(got["vault.carousel-timing"]["answer"], "pass", out)
+
+    def test_a_carousel_built_after_load_is_still_timed_697(self):
+        code, got, out = self.runs["late-built"]
+        self.assertEqual(code, 1, out)
+        self.assertIn(
+            "holds a 2-word frame",
+            " | ".join(f["detail"] for f in got["vault.carousel-timing"]["faults"]),
+            out,
+        )
+
     def test_a_script_animation_a_slow_screen_still_runs_fails(self):
         code, got, out = self.runs["slow"]
         self.assertEqual(code, 1, out)
@@ -725,47 +895,20 @@ class Pages(unittest.TestCase):
 
 
 class Pause(unittest.TestCase):
-    PAST_MS = 500  # guess, #628
-    DEBOUNCED = "addEventListener('resize', () => setTimeout(() => requestAnimationFrame(() => %s.setAttribute('data-w', String(Math.random()))), 50));"  # guess, #646
-    TALL_PX = 3000  # guess, #647: past the 720 px window of a default context
     TRIED = "changes what it shows more than 5 s after the page's load, and none of the 1 control(s) named for pausing it stops it, clicked; no carousel was declared, so whether the change shows cannot be told"
 
     @classmethod
     def setUpClass(cls):
-        from playwright.sync_api import sync_playwright
+        cls.done = results("pause")
 
-        cls.access = siblings.load(SCRIPTS, os.path.basename(ACCESS))
-        cls.playwright = sync_playwright().start()
-        cls.browser = cls.playwright.chromium.launch()
+    def read(self, name):
+        done = self.done[name]
+        self.assertEqual(done.returncode, 0, done.stderr)
+        return json.loads(done.stdout)
 
-    @classmethod
-    def tearDownClass(cls):
-        cls.browser.close()
-        cls.playwright.stop()
-
-    def pause_answer(self, name, init=None, logged=None, carousels=()):
-        return self.answer_at(
-            "file://" + os.path.abspath(os.path.join(FIXTURES, f"tier01-{name}.html")),
-            init,
-            logged,
-            carousels,
-        )
-
-    def answer_at(self, url, init=None, logged=None, carousels=()):
-        ctx = self.browser.new_context()
-        if logged is not None:
-            ctx.on("console", lambda m: logged.append(m.text))
-        try:
-            if init:
-                ctx.add_init_script(init)
-            return self.access.pause_answer(ctx, url, list(carousels), [])
-        finally:
-            ctx.close()
-
-    def late(self, past_ms=PAST_MS):
-        return mock.patch.object(
-            self.access, "WATCH_MS", self.access.prelude.LONG_MS + past_ms
-        )
+    def pause_answer(self, name):
+        got = self.read(name)
+        return got["faults"], got["unmeasured"]
 
     def clean_answer(self):
         return (
@@ -784,36 +927,18 @@ class Pause(unittest.TestCase):
         )
         self.assertEqual(self.pause_answer("clean"), self.clean_answer())
 
-    STOPS_EVERYTHING = """
-      const intervals = [], set = window.setInterval;
-      window.setInterval = function (...a) { const id = set.apply(this, a); intervals.push(id); return id; };
-      addEventListener('DOMContentLoaded', () => document.querySelector('.pause').addEventListener('click', () => {
-        intervals.forEach((id) => clearInterval(id));
-        document.querySelector('.carousel').dispatchEvent(new Event('focusin'));
-      }));
-    """
-
     def test_the_clean_page_passes_where_its_pause_control_also_stops_the_dot_and_the_carousel_paired_with_test_check_access_answers_the_pause_plant_545(
         self,
     ):
-        self.assertEqual(self.pause_answer("clean", self.STOPS_EVERYTHING), ([], []))
+        self.assertEqual(self.pause_answer("stops"), ([], []))
 
     def test_a_read_reaching_5_s_late_still_sees_the_carousel_turn_628_paired_with_test_check_access_answers_the_pause_plant_545(
         self,
     ):
-        with self.late():
-            got = self.pause_answer("clean")
-        self.assertEqual(got, self.clean_answer())
+        self.assertEqual(self.pause_answer("late"), self.clean_answer())
 
-    def unwatched_after_5_s(self, script, past_ms=PAST_MS, logged=None):
-        init = f"""
-          addEventListener('DOMContentLoaded', () => {{
-            document.querySelector('.pause').remove();
-            {script}
-          }});
-        """
-        with self.late(past_ms):
-            faults, unmeasured = self.pause_answer("clean", init, logged)
+    def unwatched_after_5_s(self, name):
+        faults, unmeasured = self.pause_answer(name)
         self.assertEqual(
             [f["subject"] for f in faults],
             ["section:nth-of-type(1) > div.spinner:nth-of-type(1)"],
@@ -833,60 +958,33 @@ class Pause(unittest.TestCase):
     def test_a_change_a_debounced_resize_handler_makes_past_5_s_is_no_rotation_646_paired_with_test_check_access_answers_the_pause_plant_545(
         self,
     ):
-        self.unwatched_after_5_s(self.DEBOUNCED % "document.querySelector('.lane')")
+        self.unwatched_after_5_s("debounced")
 
     def test_a_change_a_body_onresize_handler_makes_past_5_s_is_no_rotation_646_paired_with_test_check_access_answers_the_pause_plant_545(
         self,
     ):
-        self.unwatched_after_5_s(
-            "document.body.onresize = () => document.querySelector('.lane').setAttribute('data-w', String(Math.random()));"
-        )
+        self.unwatched_after_5_s("onresize")
 
     def test_a_change_past_rotate_ms_from_5_s_is_not_read_628_paired_with_test_check_access_answers_the_pause_plant_545(
         self,
     ):
-        window_ms = self.access.PAUSE_WINDOW[1]
-        logged = []
-        self.unwatched_after_5_s(
-            f"setTimeout(() => {{ document.querySelector('.lane').setAttribute('data-late', 'on'); console.log('late'); }}, {window_ms + self.PAST_MS});",
-            self.access.keys.ROTATE_MS + 4 * self.PAST_MS,
-            logged,
-        )
-        self.assertIn("late", logged)
+        self.unwatched_after_5_s("past-rotate")
+        self.assertIn("late", self.read("past-rotate")["logged"])
 
     def test_a_change_a_debounced_resize_handler_makes_past_5_s_beside_a_declared_carousel_taller_than_the_window_is_no_rotation_647_paired_with_test_check_access_answers_the_pause_plant_545(
         self,
     ):
-        tall = f"document.head.insertAdjacentHTML('beforeend', '<style>.carousel {{ height: {self.TALL_PX}px; }}</style>');"
-        handler = self.DEBOUNCED % "document.body"
-        answers = [
-            self.pause_answer(
-                "clean",
-                f"addEventListener('DOMContentLoaded', () => {{ document.querySelector('.pause').remove(); {script} }});",
-                carousels=[".carousel"],
-            )
-            for script in (tall, tall + handler)
-        ]
+        tall, handled = self.pause_answer("tall"), self.pause_answer("tall-handler")
         self.assertIn(
             "section:nth-of-type(2) > div.carousel",
-            [f["subject"] for f in answers[0][0]],
+            [f["subject"] for f in tall[0]],
         )
-        self.assertEqual(answers[1], answers[0])
-
-    CLEAN_FIRST_SLIDE_HOLD_MS = 5000
-
-    def first_slide_held(self, ms):
-        return f"""const wait = window.setTimeout;
-        window.setTimeout = function (fn, t, ...a) {{ return wait.call(this, fn, t === {self.CLEAN_FIRST_SLIDE_HOLD_MS} ? {ms} : t, ...a); }};"""
+        self.assertEqual(handled, tall)
 
     def test_a_declared_carousel_turning_between_5_s_and_a_late_read_fails_642_paired_with_test_check_access_answers_the_pause_plant_545(
         self,
     ):
-        turn_ms = self.access.prelude.LONG_MS + self.PAST_MS // 2
-        with self.late():
-            faults, _ = self.pause_answer(
-                "clean", self.first_slide_held(turn_ms), carousels=[".carousel"]
-            )
+        faults, _ = self.pause_answer("turning")
         self.assertEqual(
             [f["subject"] for f in faults],
             ["section:nth-of-type(2) > div.carousel"],
@@ -895,12 +993,8 @@ class Pause(unittest.TestCase):
     def test_an_interval_first_run_past_rotate_ms_from_5_s_is_unwatched_642_paired_with_test_a_change_past_rotate_ms_from_5_s_is_not_read_628(
         self,
     ):
-        window_ms = self.access.PAUSE_WINDOW[1]
-        page = f"<p>Hostel</p><script>setInterval(() => {{}}, {window_ms + self.PAST_MS});</script>"
-        with self.late(self.access.keys.ROTATE_MS + 4 * self.PAST_MS):
-            _, unmeasured = self.answer_at("data:text/html," + page)
         self.assertEqual(
-            unmeasured,
+            self.pause_answer("interval")[1],
             [
                 (
                     "the page still ran a timer that did not run in the 6 s watched past 5 s from its load, "

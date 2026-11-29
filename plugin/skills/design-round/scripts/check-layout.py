@@ -275,6 +275,7 @@ def parse_table(text):
 
 MEASURE_JS = (
     flow.LABEL_JS
+    + flow.CLIP_JS
     + r"""
 async ({ cta, focal }) => {
   const EDGE = 1, CROSS = 2, HIDDEN = 2, EMPTY = 0.5, MIN_IMAGE = 4; // guess, #501
@@ -291,25 +292,9 @@ async ({ cta, focal }) => {
   const rootClips = hides(html.overflowX) || hides(body.overflowX);
   const rootHidesY = hides(html.overflowY) || hides(body.overflowY);
 
-  const toPx = (v, size) => (v.endsWith('%') ? (parseFloat(v) / 100) * size : parseFloat(v));
-  const clipRectGone = (cs, box) => {
-    const m = /^rect\((.*)\)$/.exec(cs.clip);
-    if (!m || (cs.position !== 'absolute' && cs.position !== 'fixed')) return false;
-    const [top, right, bottom, left] = m[1].split(/[\s,]+/)
-      .map((v, i) => (v === 'auto' ? [0, box.width, box.height, 0][i] : parseFloat(v)));
-    return bottom <= top || right <= left;
-  };
-  const insetGone = (cs, box) => {
-    const m = /^inset\(\s*(.*?)(?:\s+round\b.*)?\)$/.exec(cs.clipPath);
-    if (!m) return false;
-    const v = m[1].split(/\s+/);
-    const [top, right, bottom, left] = [v[0], v[1] ?? v[0], v[2] ?? v[0], v[3] ?? v[1] ?? v[0]];
-    return toPx(top, box.height) + toPx(bottom, box.height) >= box.height
-      || toPx(left, box.width) + toPx(right, box.width) >= box.width;
-  };
   const clippedAway = (el, cs) => {
     const box = el.getBoundingClientRect();
-    return (box.width <= 1 && box.height <= 1 && clips(cs)) || clipRectGone(cs, box) || insetGone(cs, box);
+    return (box.width <= 1 && box.height <= 1 && clips(cs)) || clipRectGone(cs, box) || insetGone(el, cs);
   };
   const shownCache = new Map();
   const shown = (el) => {

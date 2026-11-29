@@ -1,18 +1,8 @@
 #!/usr/bin/env python3
-"""The gate trio's planted faults, each one a fault only a held gate record asks about.
+"""Usage: python3 kits/planted-faults/tools/gate-plants.py
 
-  python3 kits/planted-faults/tools/gate-plants.py
-
-Copies three clean pages of the kit (r1-v5, r2-v7, manta-rank) to r1-v5g, r2-v7g and manta-rank-g with 14 faults
-planted, spread over the held look records' stages and areas, and none that a live record of any reader asks. It
-writes each copy's fixture, its packet (the clean page's brief.md, and parts.txt read afresh by parts-map.py), its
-neutral id and source page in packets/meta.json, and its faults into fixtures/key.json as the `gate` set, replacing
-any gate set already there. It exits where a plant's record is not held in the store under the stage and area given. The
-critic set's faults are left as they are. Unlike plants.py, it leaves no comment in the page naming a plant.
-
-Each fault: id, record (the held record it breaks), stage and area (the record's, from the rule store), what (the
-fault in plain words, for the scorer), edits (old -> new, each old must occur exactly once), css (appended in one
-<style> before </head>), font (an extra stylesheet <link>).
+Writes the gate copies' fixtures, packets, ids, sources and facts, and fixtures/key.json's gate set, as the kit's
+README, Testing the gate trio, gives them.
 """
 
 import json
@@ -21,6 +11,9 @@ import re
 import subprocess
 import sys
 import tempfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import runner
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VAULT = ROOT.parents[1]
@@ -46,6 +39,7 @@ PAGES = {
                 "record": "vault.carousel-use",
                 "stage": "function",
                 "area": "navigation",
+                "lists": "gate-415",
                 "what": "The hero, one message, is dressed as a carousel: previous and next arrows and four dots ('1 / 4') sit under the 'Get in touch' button, as if the opening rotated through slides.",
                 "edits": [
                     (
@@ -64,6 +58,7 @@ PAGES = {
                 "record": "vault.sibling-emphasis",
                 "stage": "role",
                 "area": "text",
+                "lists": "gate-415",
                 "what": "In the header navigation the current page's link, Profile, is set apart from Articles, Blog and Contact only by semibold against their regular weight, a step too small to catch at a glance, with no change of colour, fill, size or place.",
                 "edits": [
                     (
@@ -78,6 +73,7 @@ PAGES = {
                 "record": "vault.text-case",
                 "stage": "treatment",
                 "area": "text",
+                "lists": "gate-415",
                 "what": "The section headings and two button labels are in title case: 'Type Pair', 'An Article Page', 'Motion Sketch', 'Get In Touch' and 'Play Again'.",
                 "edits": [
                     (
@@ -104,6 +100,7 @@ PAGES = {
                 "record": "vault.button-icon",
                 "stage": "treatment",
                 "area": "buttons",
+                "lists": "gate-415",
                 "what": "The motion sketch's replay button carries a four-pointed sparkle icon before its label, a symbol with no settled meaning for 'play again', where a replay arrow or no icon would do.",
                 "edits": [
                     (
@@ -118,8 +115,31 @@ PAGES = {
                 "record": "vault.pane-split",
                 "stage": "role",
                 "area": "layout",
+                "lists": "gate-415",
                 "what": "At desktop width the opening's two panes are split the wrong way: the portrait stand-in, the supporting pane, takes more than half the width, and the name, lead and 'Get in touch' button, the main pane, are squeezed into the rest.",
                 "css": "@media (min-width:761px){.hero{grid-template-columns:minmax(0,1fr) 55%!important}h1 .ln>span{white-space:normal}}",
+            },
+            {
+                "id": "v5g-twinkle",
+                "record": "vault.motion-purpose",
+                "stage": "treatment",
+                "area": "motion",
+                "lists": "gate-711",
+                "what": "As the page loads, three small blue sparkles pop up and twinkle out one after another beside the headline: scattered motion that starts by itself on nothing the brief names, beside the one element the motion sketch enters.",
+                "edits": [
+                    (
+                        '<div class="hero-copy">',
+                        '<div class="hero-copy"><span class="twinkle" aria-hidden="true">'
+                        + 3 * ICON.replace(' class="deco"', "").format(d=SPARK)
+                        + "</span>",
+                    )
+                ],
+                "css": ".hero-copy{position:relative}.twinkle svg{position:absolute;width:64px;height:64px;color:#0070c0;opacity:0;pointer-events:none}"
+                ".twinkle svg:nth-child(1){left:58%;top:24px}.twinkle svg:nth-child(2){left:76%;top:120px;width:48px;height:48px}"
+                ".twinkle svg:nth-child(3){left:46%;top:196px;width:52px;height:52px}"
+                "@keyframes twinkle{0%{opacity:0;transform:scale(0) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}100%{opacity:0;transform:scale(0) rotate(90deg)}}"
+                "@media (prefers-reduced-motion:no-preference){.play .twinkle svg{animation:twinkle 450ms var(--quick) both}"
+                ".play .twinkle svg:nth-child(1){animation-delay:25ms}.play .twinkle svg:nth-child(2){animation-delay:275ms}.play .twinkle svg:nth-child(3){animation-delay:525ms}}",
             },
         ],
     },
@@ -131,6 +151,7 @@ PAGES = {
                 "record": "vault.icon-use",
                 "stage": "function",
                 "area": "imagery",
+                "lists": "gate-415",
                 "what": "Each section heading (Palette, Type pair, Texture, An article page, Motion sketch) opens with a large decorative icon in the heading's ink (a star, a lightning bolt, a drop, a leaf, a sparkle) that marks no action or information.",
                 "edits": [
                     (f'<h2 id="h-{h}">', f'<h2 id="h-{h}">' + ICON.format(d=d))
@@ -149,6 +170,7 @@ PAGES = {
                 "record": "vault.stack-order",
                 "stage": "function",
                 "area": "layout",
+                "lists": "gate-415",
                 "what": "At phone width the article specimen's side note ('Text on a 32 px line…', 'Grey for reading…') stacks above the article itself, so the supporting pane comes before the main content.",
                 "css": "@media (max-width:900px){.article-wrap .aside{order:-1}}",
             },
@@ -157,6 +179,7 @@ PAGES = {
                 "record": "vault.zebra-rows",
                 "stage": "treatment",
                 "area": "data",
+                "lists": "gate-415",
                 "what": "The short motion timeline table, four narrow columns, has heavy alternating row fills, mid grey and pale grey, on a table too small for the eye to lose its row.",
                 "css": ".timeline tbody tr:nth-child(odd) td{background:#A8A8A8!important;color:#1a1a1a}.timeline tbody tr:nth-child(even) td{background:#E6E6E6!important}",
             },
@@ -165,6 +188,7 @@ PAGES = {
                 "record": "vault.type-width",
                 "stage": "treatment",
                 "area": "typography",
+                "lists": "gate-415",
                 "what": "The article's running text (its paragraphs and numbered list) is set in a condensed sans, Roboto Condensed, a narrow width in long reading text.",
                 "font": CONDENSED,
                 "css": ".article > p:not(.byline),.article ol li{font-family:'Roboto Condensed',sans-serif!important;font-weight:400}",
@@ -174,8 +198,62 @@ PAGES = {
                 "record": "vault.alignment-break",
                 "stage": "treatment",
                 "area": "layout",
+                "lists": "gate-415",
                 "what": "The Texture section alone is pushed about 120 px in from the left edge every other section shares, for no reason the page shows.",
                 "css": ".part[aria-labelledby=h-texture]{padding-left:120px}@media (max-width:700px){.part[aria-labelledby=h-texture]{padding-left:40px}}",
+            },
+            {
+                "id": "v7g-loadbar",
+                "record": "vault.motion-frequency-look",
+                "stage": "treatment",
+                "area": "motion",
+                "lists": "gate-720",
+                "what": "On every page load a thick progress bar runs along the top of the window, then bounces in a squash and throws a burst from its end before it fades: long, expressive motion spent on something a visitor meets on every page, not kept for a rare moment.",
+                "edits": [
+                    (
+                        '<header class="hero" id="top">',
+                        '<div class="loadbar" aria-hidden="true"><i></i><b></b></div><header class="hero" id="top">',
+                    )
+                ],
+                "css": ".loadbar{position:fixed;left:0;right:0;top:0;height:14px;z-index:50;pointer-events:none}"
+                ".loadbar i{position:absolute;inset:0;background:var(--paper);transform-origin:left top;transform:scaleX(0)}"
+                ".loadbar b{position:absolute;right:40px;top:-34px;width:96px;height:96px;border-radius:50%;border:8px solid var(--paper);opacity:0}"
+                "@keyframes load-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}"
+                "@keyframes load-squash{0%{transform:scaleY(1)}35%{transform:scaleY(2.6)}65%{transform:scaleY(.6)}100%{transform:scaleY(1)}}"
+                "@keyframes load-out{from{opacity:1}to{opacity:0}}"
+                "@keyframes load-pop{0%{opacity:1;transform:scale(.2)}60%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(1.8)}}"
+                "@media (prefers-reduced-motion:no-preference){body.play .loadbar i{animation:load-fill 450ms var(--ease) both,load-squash 400ms var(--ease) 450ms,load-out 300ms linear 950ms forwards}"
+                "body.play .loadbar b{animation:load-pop 450ms var(--ease) 450ms both}}"
+                "@media (prefers-reduced-motion:reduce){.loadbar{display:none}}",
+            },
+            {
+                "id": "v7g-menu",
+                "record": "vault.motion-frequency",
+                "stage": "treatment",
+                "area": "motion",
+                "set": "script",
+                "subject": "button.open-sub",
+                "what": "The nav's 'Articles and talks' opens a menu of Articles and Talks that, opened from the keyboard, fades and slides in over 450 ms: slow motion on a menu a visitor opens often.",
+                "edits": [
+                    (
+                        '<li><a href="#article">Articles and talks</a></li>',
+                        '<li class="sub"><button type="button" class="open-sub" aria-expanded="false" aria-controls="sub-at">Articles and talks</button>'
+                        '<ul id="sub-at" class="sub-list"><li><a href="#article">Articles</a></li><li><a href="#article">Talks</a></li></ul></li>',
+                    ),
+                    (
+                        "</body>",
+                        "<script>(function(){var b=document.querySelector('.open-sub'),m=document.getElementById('sub-at');"
+                        "function set(on){b.setAttribute('aria-expanded',String(on));m.classList.toggle('open',on);}"
+                        "b.addEventListener('click',function(){set(b.getAttribute('aria-expanded')!=='true');});"
+                        "addEventListener('keydown',function(e){if(e.key==='Escape')set(false);});})();</script></body>",
+                    ),
+                ],
+                "css": ".links .sub{position:relative}"
+                ".links .open-sub{font:500 0.9375rem/1.5rem var(--sans);color:var(--mist);background:none;border:0;padding:0;cursor:pointer}"
+                ".sub-list{position:absolute;top:100%;left:0;margin:.5rem 0 0;padding:.75rem 1rem;list-style:none;background:#fff;"
+                "opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity 450ms var(--ease),transform 450ms var(--ease),visibility 0s 450ms}"
+                ".sub-list.open{opacity:1;visibility:visible;transform:none;transition:opacity 450ms var(--ease),transform 450ms var(--ease)}"
+                ".sub-list a{color:#404040}",
             },
         ],
     },
@@ -187,6 +265,7 @@ PAGES = {
                 "record": "vault.text-style-count",
                 "stage": "value",
                 "area": "typography",
+                "lists": "gate-415",
                 "what": "The sentence under the lede ('Scores weight toward recent stays…') is set in a style found nowhere else on the page: an italic serif, larger than the body text, in purple.",
                 "edits": [
                     (
@@ -201,6 +280,7 @@ PAGES = {
                 "record": "vault.component-swap",
                 "stage": "role",
                 "area": "layout",
+                "lists": "gate-415",
                 "what": "At phone width the header's Menu button, which opens Destinations and How we rank, is gone, and a bar fixed to the bottom of the screen takes its place with other links in it: Search, Saved and Account.",
                 "edits": [
                     (
@@ -217,6 +297,7 @@ PAGES = {
                 "record": "vault.offer-deadline",
                 "stage": "treatment",
                 "area": "content",
+                "lists": "gate-415",
                 "what": "A red strip under the navigation sells the partner tier with a ticking countdown, 'Partner launch price ends in 02:14:37', and a 'Only 3 spots left' badge.",
                 "edits": [
                     (
@@ -234,6 +315,7 @@ PAGES = {
                 "record": "vault.card-type",
                 "stage": "treatment",
                 "area": "surfaces",
+                "lists": "gate-415",
                 "what": "A row of three destination cards (Canggu, Uluwatu, Ubud) under the ranking principles, each a link of the same kind, and the middle one alone (Uluwatu) is shaped differently: square corners where the others are rounded, and its text centred where theirs is set left.",
                 "edits": [
                     (
@@ -302,7 +384,7 @@ def packet(name, spec, page):
 
 
 def asked(load):
-    lists = ROOT / "prompts/gate-415" / load
+    lists = runner.lists_dir(load)
     return set(
         re.findall(
             r"^\d+\. (vault\.[\w-]+)",
@@ -324,21 +406,41 @@ def check_store(spec):
             rf"^### {re.escape(f['record'])}\n(.*?)(?=^### |\Z)", text, re.S | re.M
         )
         fields = dict(re.findall(r"^- ([\w-]+): (.*)$", m.group(1), re.M)) if m else {}
-        if fields.get("status") != "staged" or fields.get("stage") != f["stage"]:
+        if fields.get("stage") != f["stage"]:
             sys.exit(
-                f"{f['id']}: {f['record']} is not a held {f['stage']} record in {area}.md"
+                f"{f['id']}: {f['record']} is not a {f['stage']} record in {area}.md"
             )
-        if f["record"] not in asked("G-new") or f["record"] in asked("G-old"):
+        if runner.is_script_plant(f):
+            if f["record"] not in runner.script_records():
+                sys.exit(
+                    f"{f['id']}: {f['record']} is not a record check-flow.table answers"
+                )
+            continue
+        old, new = test_loads(f["lists"])
+        if f["record"] not in asked(new) or f["record"] in asked(old):
             sys.exit(
-                f"{f['id']}: {f['record']} is not a question the held look list alone asks; re-cut the lists with runner.py gate-lists"
+                f"{f['id']}: {f['record']} is not a question {new} asks and {old} does not; cut the lists with runner.py gate-lists"
             )
+
+
+def test_loads(lists):
+    loads = [load for load, g in runner.GATE.items() if g["lists"] == lists]
+    old = [load for load in loads if runner.GATE[load].get("role") == "old"]
+    new = [load for load in loads if runner.GATE[load].get("role") == "new"]
+    if len(old) != 1 or len(new) != 1:
+        sys.exit(f"{lists}: runner.GATE names no one old and one new load for it")
+    return old[0], new[0]
 
 
 def main():
     meta_file = ROOT / "packets/meta.json"
     meta = json.load(open(meta_file))
     key_file = ROOT / "fixtures/key.json"
-    key = [k for k in json.load(open(key_file)) if k.get("set") != "gate"]
+    key = [
+        k
+        for k in json.load(open(key_file))
+        if k.get("set") != "gate" and not runner.is_script_plant(k)
+    ]
     for name, spec in PAGES.items():
         check_store(spec)
         page = apply(name, spec)
@@ -346,21 +448,32 @@ def main():
         if name not in meta["ids"]:
             meta["ids"][name] = f"c{len(meta['ids']) + 1:02d}"
         meta["project"][name] = meta["project"][spec["src"]]
+        meta["facts"][name] = meta["facts"][spec["src"]]
         for f in spec["faults"]:
             key.append(
                 {
                     "candidate": name,
-                    "set": "gate",
-                    **{k: f[k] for k in ("id", "record", "stage", "area", "what")},
+                    "set": f.get("set", "gate"),
+                    **{k: f[k] for k in ("id", "record", "stage", "area")},
+                    **(
+                        {"subject": f["subject"]}
+                        if runner.is_script_plant(f)
+                        else {"lists": f["lists"]}
+                    ),
+                    "what": f["what"],
                 }
             )
     meta["gate_pages"] = sorted(PAGES)
     meta["sources"] = {name: spec["src"] for name, spec in sorted(PAGES.items())}
     json.dump(meta, open(meta_file, "w"), indent=1, ensure_ascii=False)
     key_file.write_text(json.dumps(key, indent=1))
+    faults = [f for s in PAGES.values() for f in s["faults"]]
+    scripted = sum(runner.is_script_plant(f) for f in faults)
     print(
-        sum(len(s["faults"]) for s in PAGES.values()),
-        "gate faults on",
+        len(faults) - scripted,
+        "gate faults and",
+        scripted,
+        "script plant(s) on",
         len(PAGES),
         "pages",
     )

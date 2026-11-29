@@ -14,13 +14,22 @@ after(() => fs.rmSync(dir, { recursive: true, force: true }));
 const INSTALL = "npm ci --ignore-scripts --prefix plugin";
 const MISSING = new RegExp(`MISSING the plugin's npm packages at plugin/package-lock.json's versions.*install: ${INSTALL}`);
 const LOADS = "module.exports = {};";
+const NPM_FAILS = path.join(dir, "npm-fails.sh");
+fs.writeFileSync(NPM_FAILS, "#!/bin/sh\necho 'npm error network' >&2\nexit 1\n");
+fs.chmodSync(NPM_FAILS, 0o755);
+const NPM_INSTALLS = path.join(dir, "npm-installs.sh");
+fs.writeFileSync(
+  NPM_INSTALLS,
+  `#!/bin/sh\nmkdir -p plugin/node_modules/parse5\necho '{"version":"8.1.1"}' > plugin/node_modules/parse5/package.json\necho '${LOADS}' > plugin/node_modules/parse5/index.js\n`,
+);
+fs.chmodSync(NPM_INSTALLS, 0o755);
 const lockfile = (extra = {}) => ({
   lockfileVersion: 3,
   packages: { "": { dependencies: { parse5: "8.1.1" } }, "node_modules/parse5": { version: "8.1.1" }, ...extra },
 });
 
 let vaults = 0;
-function runAllShIn({ lock, parse5 } = {}) {
+function runAllShIn({ lock, parse5, npm = NPM_FAILS } = {}) {
   const root = buildScratchVault(path.join(dir, String(++vaults)), {
     "run-lanes.sh": "echo lanes\n",
     "select-suites.js": "",
@@ -37,7 +46,7 @@ function runAllShIn({ lock, parse5 } = {}) {
     fs.writeFileSync(path.join(at, "package.json"), JSON.stringify({ version: parse5.version }));
     fs.writeFileSync(path.join(at, "index.js"), parse5.body);
   }
-  return spawnSync("bash", ["test/all.sh", "test/named.test.js"], { cwd: root, encoding: "utf8", env: allShEnv({}) });
+  return spawnSync("bash", ["test/all.sh", "test/named.test.js"], { cwd: root, encoding: "utf8", env: allShEnv({ WFC_NPM: npm }) });
 }
 
 const passes = (r) => {
@@ -61,6 +70,12 @@ for (const [why, parse5] of [
     assert.match(r.stderr, MISSING);
   });
 }
+
+test("#707: packages missing where test/all.sh runs are installed there before the check, which then passes", () => {
+  const r = runAllShIn({ lock: lockfile(), npm: NPM_INSTALLS });
+  passes(r);
+  assert.match(r.stdout, /installed plugin\/node_modules from plugin\/package-lock\.json/);
+});
 
 test("the lockfile's versions installed, and loading, pass the check", () => {
   passes(runAllShIn({ lock: lockfile(), parse5: { version: "8.1.1", body: LOADS } }));

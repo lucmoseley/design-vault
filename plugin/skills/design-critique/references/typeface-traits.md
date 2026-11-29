@@ -16,7 +16,7 @@ Records: `vault.type-size`, `vault.type-floor`.
 
 - **Why.** Apparent size follows x-height, not the CSS size: Verdana's x-height is about 55% of its em and Baskerville's about 40%, so Baskerville must be set larger to look the same size (Google Fonts Knowledge, 2024). Reading slows below a critical print size of about 0.2° of x-height (Legge and Bigelow 2011). 16 px at x-height 0.52, the sans faces the 16 px floor was set with (Arial, Roboto, Helvetica; APCA's reference), already gives about 0.18° at the CSS reference distance, so a smaller x-height is scaled up by 0.52 over it and a larger one is never scaled down.
 - **Trade-off.** A face scaled up by x-height sets fewer characters a line at one column width, so the column widens with it (`vault.type-leading`'s order). Too large an x-height crowds accents (CSS Fonts 4 on `font-size-adjust`).
-- **Clash.** USWDS normalizes by cap height and lets a face go under 16 px (Roboto Mono 0.95); the house scales by x-height, which reading speed follows, and only up. `vault.body-size` asks for 16 px on all phone text; Apple (11 pt), Material 3 (11–12 sp) and Atlassian (12 px fine print) allow smaller labels and fine print, and only GOV.UK (16 px smallest) backs the phone floor. The founder ruled for the platforms (#362): `vault.type-floor` sets 11–12 px for labels and fine print, and `vault.body-size`'s phone clause retires when its successor goes live (#416).
+- **Clash.** USWDS normalizes by cap height and lets a face go under 16 px (Roboto Mono 0.95); the house scales by x-height, which reading speed follows, and only up. Apple (11 pt), Material 3 (11–12 sp) and Atlassian (12 px fine print) allow labels and fine print under 16 px on a phone, and only GOV.UK (16 px smallest) holds all phone text to 16 px. The founder ruled for the platforms (#362): `vault.type-floor` sets 11–12 px for labels and fine print.
 
 ### Weight by size and ground
 
@@ -24,7 +24,7 @@ Record: `vault.type-weight`.
 
 - **Why.** Thin strokes render fainter and are hard to see at small sizes (WCAG 2.2 Understanding 1.4.3; Apple HIG: avoid Ultralight, Thin and Light "especially when text is small"); black and ultra weights are for headlines (Butterick), and excess weight at small sizes hurts too (Material 3). The stem measures what the weight number does not: a 400 in a light design draws a thin stroke, and `vault.type-floor` sets such a face larger. On a dark ground, light text looks heavier (irradiation), but no study finds a reading need to change weight or grade by mode (Material 2022; Palmén, Gilbert and Crossland, CHI 2023, 459 readers), so a lighter weight or grade there is a look choice for large text only. Some platforms render thin strokes lighter than others; Butterick serves Windows a heavier body weight by script, but the 400 floor already keeps text above the weights that fade, so one weight serves every platform without detecting the device.
 - **Trade-off.** Lowering grade on dark keeps line breaks, as grade leaves widths alone; lowering wght reflows. Below 400, de-emphasis costs legibility; a lighter colour or smaller size does that job instead (Refactoring UI).
-- **Clash.** The Typography Handbook (2026, uncited) takes weight up on dark; Material, Argyle and Google Fonts Knowledge take it down. Both sides agree small light text must not get thinner. Supersedes the live `vault.dark-text-weight`'s extra line height and tracking, which no source backs, when this record goes live (#416). The size split at WCAG's large-text sizes is the house's mapping, not a finding.
+- **Clash.** The Typography Handbook (2026, uncited) takes weight up on dark; Material, Argyle and Google Fonts Knowledge take it down. Both sides agree small light text must not get thinner. The size split at WCAG's large-text sizes is the house's mapping, not a finding.
 
 ### Line height by role, face and measure
 
@@ -32,7 +32,7 @@ Record: `vault.type-leading`.
 
 - **Why.** Body text takes about 1.5 (Material 3, USWDS, Atlassian), headings about 1.2, and display under 1 at 72 px (Google Fonts Knowledge). A face that runs large, by x-height or weight, needs more line height and one that runs small less (Butterick; Latin; Google Fonts Knowledge). Longer lines need more: the Typography Handbook gives about 0.1 per 10 characters past 65, and Refactoring UI 1.5 narrow to 2 wide. Size, measure and line height are set in that order, since each follows the one before (Latin).
 - **Trade-off.** More line height keeps a reader's place on long lines and costs height; short UI copy of one or two lines takes 1.3–1.43 (Carbon, Atlassian). Diacritic-rich and non-Latin scripts need more (Material 3 language height; web.dev, Internationalization), and so does a language of long compound words such as German (Latin 2023). A one-line label or row may run tight, but three or more lines never do, even where height is short (Apple HIG Typography); captions and text under a paragraph take about 1.35 (USWDS token 3).
-- **Clash.** `vault.leading` cites Butterick for leading set by line length; his pages do not say it, and impeccable's "inversely with measure" contradicts its own "wider lines need more". No design system changes line height between light and dark mode, and the one source that does calls it minor and cites nothing, so line height stays the same on both. WCAG 1.4.8 (AAA) asks 1.5 in paragraphs and 1.4.12 that text survive 1.5; the 1.3 floor is AA practice.
+- **Clash.** impeccable's "inversely with measure" contradicts its own "wider lines need more". No design system changes line height between light and dark mode, and the one source that does calls it minor and cites nothing, so line height stays the same on both. WCAG 1.4.8 (AAA) asks 1.5 in paragraphs and 1.4.12 that text survive 1.5; the 1.3 floor is AA practice.
 
 ### Tracking by size and face
 
@@ -44,11 +44,12 @@ Record: `vault.type-tracking`.
 
 ### Variable fonts and axes
 
-Records: `vault.type-axes`, `vault.axis-properties`.
+Records: `vault.type-axes`, `vault.axis-properties`, `vault.optical-cut`.
 
 - **Why.** A weight-axis variable file weighs about two static weights (measured, #282), so it pays once a page uses three weights, a weight between two named ones, or grade or width. An opsz axis adds 1.5–2.4× more and pays where the face is used at both text and display sizes. Optical sizing is on by default and the browser sets opsz to the used size; setting it by hand is outdated advice (Web Almanac 2024).
 - **Trade-off.** A variable file is one request and many styles; at one or two weights it costs bytes. A variable file's default instance may not be 400 (Fira Code ships at 300), so the weight is always set.
 - **Clash.** The Typography Handbook makes variable fonts the default whatever the count; the byte measurement does not bear that out at one or two weights. A `font` shorthand resets `font-optical-sizing`, `font-size-adjust` and `font-variation-settings` (MDN), so they are set after it.
+- **Separate optical cuts.** An opsz axis makes the cut choice automatic; a static Text or Display cut is the choice only where the family ships no axis, the page does not load it, or a tool cannot drive it (Apple HIG). Each cut has a range its maker designed it for, given as recommended sizes (Type Network) or in the font's STAT table (OpenType). A display cut at body size "tend[s] to break up or clog" (Type Network), while a text cut set large only looks plain, so a doubtful size goes to the text cut. Where the maker states no range, Apple's split at 20 pt (a 17–28 pt band in its variable SF) is the one published line; Typekit warns that fixed screen rules are unlikely to hold, so the maker's range comes first.
 
 ### Width by role
 

@@ -85,6 +85,11 @@ SHAPES["502 visible-nav whole-page"] = ["WV0"]
 SHAPES["502 visible-nav script"] = ["WV1"]
 SHAPES["415 gate, live"] = ["G-old"]
 SHAPES["415 gate, live and held"] = ["G-new"]
+SHAPES["711 gate, live"] = ["M-old"]
+SHAPES["711 gate, live and the two has-motion look records"] = ["M-new"]
+SHAPES["710 gate, deferring to the brief"] = ["G-710"]
+SHAPES["720 gate, live"] = ["F-old"]
+SHAPES["720 gate, live and the reworded frequency look record"] = ["F-new"]
 GATE_VOTES = 2  # guess, #415
 KEY = json.load(open(ROOT / "fixtures/key.json"))
 B8 = (
@@ -140,7 +145,9 @@ def gate_run():
 
 
 def in_play(k):
-    return k["candidate"] in CANDS and (k.get("set") != "gate" or gate_run())
+    return k["candidate"] in CANDS and (
+        "set" not in k or (k["set"] == "gate" and gate_run())
+    )
 
 
 def planted():
@@ -466,7 +473,9 @@ def tally():
         if in_play(k):
             gate = k.get("set") == "gate"
             for label in (
-                (f"gate {k['stage']}", "gate all") if gate else (k["kind"], "all")
+                (f"gate {k['stage']}", f"gate for {k['lists']}", "gate all")
+                if gate
+                else (k["kind"], "all")
             ):
                 rows.setdefault(label, []).append((k["candidate"], k["id"]))
     order = sorted(r for r in rows if r != "all" and not r.startswith("gate ")) + [
@@ -614,6 +623,11 @@ def main():
     if unknown:
         ap.error(f"--cands: no candidate {', '.join(unknown)}")
     loads = [c for c in CRITICS if c in runner.GATE]
+    unsuited = [
+        f"{c} ({load})" for load in loads for c in CANDS if not runner.suits(load, c)
+    ]
+    if unsuited:
+        ap.error(f"--cands: not every load ran on {', '.join(unsuited)}")
     global PASSES
     try:
         PASSES = runner.pass_plan(loads, a.passes)
