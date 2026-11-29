@@ -22,6 +22,11 @@
   .lane { width: 800px; height: 120px; }
   .tick { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
   .tick.off { opacity: 0.4; }
+  .menu-list, .palette { opacity: 0; }
+  .faq { display: inline-block; vertical-align: top; }
+  .faq-body { position: absolute; margin: 0; }
+  .menu-list.open, .palette.open { opacity: 1; }
+  @keyframes open-in { from { opacity: 0; } }
   .backdrop { height: 300px; background-image: linear-gradient(#bfdbfe, #1e3a8a); }
   /* Every animation and transition runs only on a screen that updates fast. */
   @media (update: fast) {
@@ -32,6 +37,8 @@
     /* The parallax layer's own scroll motion, smoothed on every sweep. */
     .backdrop.reveal { transition: opacity 300ms, transform 100ms; }
     .tick { transition: opacity 200ms; }
+    .menu-list, .palette { transition: opacity 100ms; }
+    details[open] .faq-body, #tip:popover-open { animation: open-in 100ms; }
   }
 </style>
 </head>
@@ -41,6 +48,12 @@
   <div class="spinner"></div>
   <button class="pause" aria-pressed="false">Pause animation</button>
   <button class="buy">Buy</button>
+  <div><button class="menu" aria-expanded="false" aria-controls="menu-list">More</button>
+  <ul id="menu-list" class="menu-list"><li>One</li><li>Two</li></ul></div>
+  <button class="search" aria-keyshortcuts="Control+K" aria-controls="palette">Search</button>
+  <details class="faq"><summary>Why</summary><p class="faq-body">Because.</p></details>
+  <button class="tip-open" popovertarget="tip">Tip</button>
+  <div id="palette" class="palette">Search the site</div>
   <div class="tick" title="Live"></div>
 </section>
 <section>
@@ -62,6 +75,18 @@
 <div class="spacer"></div>
 <script>
   const fast = matchMedia('(update: fast)').matches;
+
+  // A menu its button opens and a palette Control+K opens; Escape closes both.
+  const menuButton = document.querySelector('.menu');
+  const menuList = document.getElementById('menu-list');
+  const palette = document.querySelector('.palette');
+  const setMenu = (on) => { menuButton.setAttribute('aria-expanded', String(on)); menuList.classList.toggle('open', on); };
+  menuButton.addEventListener('click', () => setMenu(menuButton.getAttribute('aria-expanded') !== 'true'));
+  addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { setMenu(false); palette.classList.remove('open'); }
+    if (e.ctrlKey && e.key === 'k') { e.preventDefault(); palette.classList.add('open'); }
+  });
+
 
   const spinner = document.querySelector('.spinner');
   // A script animation, run only on a screen that updates fast.
@@ -144,5 +169,6 @@
     spring = requestAnimationFrame(step);
   });
 </script>
+<div id="tip" popover>A tip.</div>
 </body>
 </html>

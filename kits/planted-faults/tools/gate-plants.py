@@ -207,7 +207,7 @@ PAGES = {
                 "record": "vault.motion-frequency-look",
                 "stage": "treatment",
                 "area": "motion",
-                "lists": "gate-711",
+                "lists": "gate-720",
                 "what": "On every page load a thick progress bar runs along the top of the window, then bounces in a squash and throws a burst from its end before it fades: long, expressive motion spent on something a visitor meets on every page, not kept for a rare moment.",
                 "edits": [
                     (
@@ -225,6 +225,35 @@ PAGES = {
                 "@media (prefers-reduced-motion:no-preference){body.play .loadbar i{animation:load-fill 450ms var(--ease) both,load-squash 400ms var(--ease) 450ms,load-out 300ms linear 950ms forwards}"
                 "body.play .loadbar b{animation:load-pop 450ms var(--ease) 450ms both}}"
                 "@media (prefers-reduced-motion:reduce){.loadbar{display:none}}",
+            },
+            {
+                "id": "v7g-menu",
+                "record": "vault.motion-frequency",
+                "stage": "treatment",
+                "area": "motion",
+                "set": "script",
+                "subject": "button.open-sub",
+                "what": "The nav's 'Articles and talks' opens a menu of Articles and Talks that, opened from the keyboard, fades and slides in over 450 ms: slow motion on a menu a visitor opens often.",
+                "edits": [
+                    (
+                        '<li><a href="#article">Articles and talks</a></li>',
+                        '<li class="sub"><button type="button" class="open-sub" aria-expanded="false" aria-controls="sub-at">Articles and talks</button>'
+                        '<ul id="sub-at" class="sub-list"><li><a href="#article">Articles</a></li><li><a href="#article">Talks</a></li></ul></li>',
+                    ),
+                    (
+                        "</body>",
+                        "<script>(function(){var b=document.querySelector('.open-sub'),m=document.getElementById('sub-at');"
+                        "function set(on){b.setAttribute('aria-expanded',String(on));m.classList.toggle('open',on);}"
+                        "b.addEventListener('click',function(){set(b.getAttribute('aria-expanded')!=='true');});"
+                        "addEventListener('keydown',function(e){if(e.key==='Escape')set(false);});})();</script></body>",
+                    ),
+                ],
+                "css": ".links .sub{position:relative}"
+                ".links .open-sub{font:500 0.9375rem/1.5rem var(--sans);color:var(--mist);background:none;border:0;padding:0;cursor:pointer}"
+                ".sub-list{position:absolute;top:100%;left:0;margin:.5rem 0 0;padding:.75rem 1rem;list-style:none;background:#fff;"
+                "opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity 450ms var(--ease),transform 450ms var(--ease),visibility 0s 450ms}"
+                ".sub-list.open{opacity:1;visibility:visible;transform:none;transition:opacity 450ms var(--ease),transform 450ms var(--ease)}"
+                ".sub-list a{color:#404040}",
             },
         ],
     },
@@ -381,6 +410,12 @@ def check_store(spec):
             sys.exit(
                 f"{f['id']}: {f['record']} is not a {f['stage']} record in {area}.md"
             )
+        if runner.is_script_plant(f):
+            if f["record"] not in runner.script_records():
+                sys.exit(
+                    f"{f['id']}: {f['record']} is not a record check-flow.table answers"
+                )
+            continue
         old, new = test_loads(f["lists"])
         if f["record"] not in asked(new) or f["record"] in asked(old):
             sys.exit(
@@ -401,7 +436,11 @@ def main():
     meta_file = ROOT / "packets/meta.json"
     meta = json.load(open(meta_file))
     key_file = ROOT / "fixtures/key.json"
-    key = [k for k in json.load(open(key_file)) if k.get("set") != "gate"]
+    key = [
+        k
+        for k in json.load(open(key_file))
+        if k.get("set") != "gate" and not runner.is_script_plant(k)
+    ]
     for name, spec in PAGES.items():
         check_store(spec)
         page = apply(name, spec)
@@ -414,9 +453,13 @@ def main():
             key.append(
                 {
                     "candidate": name,
-                    "set": "gate",
+                    "set": f.get("set", "gate"),
                     **{k: f[k] for k in ("id", "record", "stage", "area")},
-                    "lists": f["lists"],
+                    **(
+                        {"subject": f["subject"]}
+                        if runner.is_script_plant(f)
+                        else {"lists": f["lists"]}
+                    ),
                     "what": f["what"],
                 }
             )
@@ -424,9 +467,13 @@ def main():
     meta["sources"] = {name: spec["src"] for name, spec in sorted(PAGES.items())}
     json.dump(meta, open(meta_file, "w"), indent=1, ensure_ascii=False)
     key_file.write_text(json.dumps(key, indent=1))
+    faults = [f for s in PAGES.values() for f in s["faults"]]
+    scripted = sum(runner.is_script_plant(f) for f in faults)
     print(
-        sum(len(s["faults"]) for s in PAGES.values()),
-        "gate faults on",
+        len(faults) - scripted,
+        "gate faults and",
+        scripted,
+        "script plant(s) on",
         len(PAGES),
         "pages",
     )

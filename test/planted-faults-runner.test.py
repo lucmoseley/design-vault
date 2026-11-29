@@ -1,6 +1,7 @@
 import contextlib
 import importlib.util
 import io
+import json
 import os
 import pathlib
 import shutil
@@ -286,6 +287,57 @@ class GatePlantChecks(unittest.TestCase):
                     record="vault.focus-colour", stage="treatment", area="interaction"
                 )
             )
+
+    # #720
+    def test_a_script_plant_on_a_record_check_flow_answers_passes(self):
+        self.plants.check_store(
+            self.fault(record="vault.motion-frequency", set="script", lists=None)
+        )
+
+    def test_a_script_plant_on_a_look_record_is_refused(self):
+        with self.assertRaisesRegex(
+            SystemExit, "not a record check-flow.table answers"
+        ):
+            self.plants.check_store(self.fault(set="script", lists=None))
+
+
+# #720
+class Scripts(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.runner = load_runner(self.work)
+
+    def test_the_table_holds_only_the_script_plants_records(self):
+        lines = self.runner.script_table().read_text().splitlines()
+        self.assertEqual(
+            [line.split("|")[0].strip() for line in lines],
+            sorted({k["record"] for k in self.runner.script_plants()}),
+        )
+
+    def seed(self, run, name, subjects):
+        out = self.runner.script_folder(run, name)
+        out.mkdir(parents=True)
+        faults = [{"subject": s} for s in subjects]
+        (out / "motion.json").write_text(
+            json.dumps({"records": {"vault.motion-frequency": {"faults": faults}}})
+        )
+
+    def test_a_plant_is_caught_only_in_a_run_whose_faults_name_its_subject(self):
+        self.seed(1, "r2-v7g", ["nav > button.open-sub", "a.other"])
+        self.seed(2, "r2-v7g", ["a.other"])
+        self.seed(1, "r2-v7", ["a.other"])
+        self.seed(2, "r2-v7", [])
+        with contextlib.redirect_stdout(io.StringIO()):
+            got = self.runner.script_tally([1, 2], ["r2-v7g", "r2-v7"])
+        self.assertEqual(got["plants"]["v7g-menu"], [True, False])
+        self.assertEqual(
+            got["pages"],
+            {
+                "r2-v7g": {"vault.motion-frequency": [1, 1]},
+                "r2-v7": {"vault.motion-frequency": [1, 0]},
+            },
+        )
 
 
 if __name__ == "__main__":

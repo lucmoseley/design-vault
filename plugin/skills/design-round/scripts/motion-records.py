@@ -362,12 +362,19 @@ def drag_faults(got, v):
     return out
 
 
+FREQUENT_STATES = {
+    "hover": "its hover motion",
+    "press": "its press motion",
+    "keyboard": "opened from the keyboard, its motion",
+}
+
+
 def frequent_faults(changes, v):
     return [
         fault(
             "frequent",
             c["label"],
-            f"its {c['state']} motion runs "
+            f"{FREQUENT_STATES[c['state']]} runs "
             + ("without end" if c["motion"] == ENDLESS else f"{c['ms']:.0f} ms")
             + f", not under {v['under']:.0f} ms",
             f"end it under {v['under']:.0f} ms, or drop it",
@@ -676,18 +683,23 @@ FOCUS_JS = r"""
 }
 """
 
+VISIBLE_JS = (
+    "(e) => { const r = e.getBoundingClientRect(); "
+    "return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; }"
+)
+
 CONTROLS_JS = (
     "(cap) => {"
     + "LABEL"
     + r"""
   const els = [...document.querySelectorAll('a[href], button, [role=button], [role=menuitem], summary, input[type=submit], input[type=button]')]
-    .filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.height && getComputedStyle(e).visibility !== 'hidden'; })
+    .filter(VISIBLE)
     .slice(0, cap);
   window.__controls = els;
   window.__before = new WeakSet();
   return els.map((e) => label(e));
 }
-"""
+""".replace("VISIBLE", VISIBLE_JS)
 )
 
 CONTROL_AT_JS = r"""
@@ -695,19 +707,58 @@ CONTROL_AT_JS = r"""
   const el = window.__controls[i];
   el.scrollIntoView({ block: 'center', behavior: 'instant' });
   document.getAnimations().forEach((a) => window.__before.add(a));
+  window.__watched = [el];
   const r = el.getBoundingClientRect();
   return [r.left + r.width / 2, r.top + r.height / 2];
 }
 """
 
+OPENERS_JS = (
+    "(cap) => {"
+    + "LABEL"
+    + r"""
+  const els = [...document.querySelectorAll('[aria-expanded], [aria-haspopup]:not([aria-haspopup=false]), [aria-keyshortcuts], summary, [popovertarget]')]
+    .filter(VISIBLE)
+    .slice(0, cap);
+  window.__openers = els;
+  return els.map((e) => ({ label: label(e), shortcut: (e.getAttribute('aria-keyshortcuts') || '').trim().split(/\s+/)[0] || null,
+    combobox: e.getAttribute('role') === 'combobox' }));
+}
+""".replace("VISIBLE", VISIBLE_JS)
+)
+
+OPENER_AT_JS = r"""
+(i) => {
+  const el = window.__openers[i];
+  el.scrollIntoView({ block: 'center', behavior: 'instant' });
+  window.__before = new WeakSet(document.getAnimations());
+  const ids = [...(el.getAttribute('aria-controls') || '').split(/\s+/), el.getAttribute('popovertarget')].filter(Boolean);
+  const owned = ids.map((id) => document.getElementById(id)).filter(Boolean);
+  window.__watched = [el, ...(owned.length ? owned : [el.parentElement])];
+  el.focus();
+}
+"""
+
+STILL_OPEN_JS = r"""
+(i) => {
+  const el = window.__openers[i];
+  const pop = el.getAttribute('popovertarget') && document.getElementById(el.getAttribute('popovertarget'));
+  return el.getAttribute('aria-expanded') === 'true'
+    || (el.localName === 'summary' && !!el.parentElement && el.parentElement.open)
+    || (!!pop && pop.matches(':popover-open'));
+}
+"""
+
+BLUR_JS = "() => document.activeElement && document.activeElement.blur()"
+
 NO_MOTION, ENDLESS, ENDS = "none", "endless", "ends"
 STARTED_JS = r"""
-async (i) => {
+async () => {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const el = window.__controls[i];
   const ends = [];
   for (const a of document.getAnimations()) {
-    if (window.__before.has(a) || !a.effect || !a.effect.target || !el.contains(a.effect.target)) continue;
+    if (window.__before.has(a) || !a.effect || !a.effect.target) continue;
+    if (!window.__watched.some((w) => w.contains(a.effect.target))) continue;
     const end = a.effect.getComputedTiming().endTime;
     if (!Number.isFinite(end)) return { motion: "endless" };
     ends.push(end);

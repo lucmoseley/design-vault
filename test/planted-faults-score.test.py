@@ -56,6 +56,23 @@ class Tally(unittest.TestCase):
         res = json.loads((self.work / "results.json").read_text())
         self.assertEqual(res["judged"], {})
 
+    # #720
+    def test_a_script_plant_is_left_out_of_the_critics_recall(self):
+        key = json.load(open(KEY))
+        gate = [k for k in key if k["candidate"] == "r2-v7g" and k.get("set") == "gate"]
+        self.assertTrue(
+            any(k["candidate"] == "r2-v7g" and k.get("set") == "script" for k in key)
+        )
+        for s in (1, 2, 3):
+            seed(
+                self.work / f"runs/score/match/r2-v7g-r1-s{s}",
+                {"matches": {}},
+                {"faults": {}, "findings": {}},
+            )
+        p = tally(self.work, "r2-v7g")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(f"gate all=0 of {len(gate)}", p.stdout)
+
     def test_a_run_with_a_clean_page_tallies_its_judged_rate(self):
         for s in (1, 2):
             seed(

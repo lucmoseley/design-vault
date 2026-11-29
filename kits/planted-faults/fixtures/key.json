@@ -326,8 +326,18 @@
   "record": "vault.motion-frequency-look",
   "stage": "treatment",
   "area": "motion",
-  "lists": "gate-711",
+  "lists": "gate-720",
   "what": "On every page load a thick progress bar runs along the top of the window, then bounces in a squash and throws a burst from its end before it fades: long, expressive motion spent on something a visitor meets on every page, not kept for a rare moment."
+ },
+ {
+  "candidate": "r2-v7g",
+  "set": "script",
+  "id": "v7g-menu",
+  "record": "vault.motion-frequency",
+  "stage": "treatment",
+  "area": "motion",
+  "subject": "button.open-sub",
+  "what": "The nav's 'Articles and talks' opens a menu of Articles and Talks that, opened from the keyboard, fades and slides in over 450 ms: slow motion on a menu a visitor opens often."
  },
  {
   "candidate": "manta-rank-g",

@@ -88,6 +88,8 @@ SHAPES["415 gate, live and held"] = ["G-new"]
 SHAPES["711 gate, live"] = ["M-old"]
 SHAPES["711 gate, live and the two has-motion look records"] = ["M-new"]
 SHAPES["710 gate, deferring to the brief"] = ["G-710"]
+SHAPES["720 gate, live"] = ["F-old"]
+SHAPES["720 gate, live and the reworded frequency look record"] = ["F-new"]
 GATE_VOTES = 2  # guess, #415
 KEY = json.load(open(ROOT / "fixtures/key.json"))
 B8 = (
@@ -143,7 +145,9 @@ def gate_run():
 
 
 def in_play(k):
-    return k["candidate"] in CANDS and (k.get("set") != "gate" or gate_run())
+    return k["candidate"] in CANDS and (
+        "set" not in k or (k["set"] == "gate" and gate_run())
+    )
 
 
 def planted():
