@@ -11,7 +11,8 @@
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
 or .claude/tmp/planted-faults/. Each critic runs in its own folder, runs/r<k>/<critic>/<cid>/; a gate critic answers
 for up to 6 candidates at once, in runs/r<k>/<load>/p<pass>-<a|b|c>/g-<ids>/. Finished children are skipped, so a
-rerun resumes. A usage-limit reply stops the run.
+rerun resumes. A usage-limit reply stops the run. A gate reply missing an answer is retried once, its transcript kept
+as transcript-<attempt>.jsonl.
 """
 
 import argparse
@@ -127,6 +128,8 @@ GATE = {
     },
     # #710
     "G-710": {"lists": "gate-710", "flags": ["--staged"], "facts": ["has-cta"]},
+    # #712
+    "G-712": {"lists": "gate-712", "flags": ["--staged"], "facts": ["has-cta"]},
 }
 SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
 SHEETS = (
@@ -143,6 +146,8 @@ GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
 STORE = VAULT / "plugin/skills/design-critique/rules"
 PARTS_QUESTION = "vault.affordance"
 LOOKED = ("yes", "no", "unsure")
+# guess, #712: enough of a bad answer to read what the critic gave
+BAD_ANSWER_SHOWN = 80
 QUESTION = re.compile(r"^\d+\. (vault\.[\w-]+)(?: \(script owed\))?: (.+)$", re.M)
 EXTRA = {
     "W3": "- `overview.png`: the whole desktop page at once, scaled down.\n",
@@ -247,6 +252,7 @@ def run_child(folder, prompt, flags, expect, *, valid=None):
             valid(parsed) if valid and parsed is not None and expect in parsed else []
         )
         if missing:
+            (folder / "transcript.jsonl").rename(folder / f"transcript-{attempt}.jsonl")
             log(
                 "incomplete reply",
                 folder.relative_to(WORK),
@@ -662,7 +668,9 @@ def gate_unanswered(parsed, group, qids):
             else:
                 ok = isinstance(a, dict) and str(a.get("answer", "")).lower() in LOOKED
             if not ok:
-                missing.append(f"{cid} {q}")
+                missing.append(
+                    f"{cid} {q}: {'absent' if a is None else json.dumps(a)[:BAD_ANSWER_SHOWN]}"
+                )
     return missing
 
 

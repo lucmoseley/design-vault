@@ -111,8 +111,8 @@ Record: `vault.map-list`.
 
 ### Filters and sort
 
-Record: `vault.filter-place`.
+Records: `vault.filter-bar`, `vault.filter-panel`, `vault.filter-drawer`.
 
 - **Why.** Beside a map, a filter sidebar squeezes the list; a bar above both left room and tested well (Baymard 2022). Without a map, filters kept in view on desktop are used more than filters behind a button (Baymard 2026).
 - **Trade-off.** A horizontal bar holds fewer filters at once than a sidebar; the rest go behind a "More filters" control.
-- **Clash.** `vault.option-sets` decides which filters show and which are promoted; this record decides where they sit.
+- **Clash.** `vault.option-sets` decides which filters show and which are promoted; these records decide where they sit.
