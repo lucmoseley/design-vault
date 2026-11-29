@@ -81,6 +81,9 @@ function run(args, env, opts) {
   });
 }
 
+const MARGIN_PCT = Number(fs.readFileSync(LANES, "utf8").match(/^margin_pct=(\d+)$/m)[1]);
+const keptFor = (chargeMb) => Math.ceil((chargeMb * 100) / (100 + MARGIN_PCT));
+
 function keepPeaks(d, suites, mb) {
   const times = path.join(d, "times");
   fs.mkdirSync(times, { recursive: true });
@@ -239,7 +242,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
   };
   for (const [room, peak] of [[1900, 1], [2100, 2], [2900, 2], [3100, 3]]) {
     test(`with ${room} MB left under this run's cgroup limit and 1,000 MB charged a suite, the first included, ${peak} suite(s) run at once (#728)`, async () => {
-      await lanes(3, { env: { VAULT_CGROUP: cgroupWithRoom(`room-${room}`, room) }, keptMb: 870, peak });
+      await lanes(3, { env: { VAULT_CGROUP: cgroupWithRoom(`room-${room}`, room) }, keptMb: keptFor(1000), peak });
     });
   }
   for (const [room, peak] of [[3400, 1], [3550, 2]]) {
@@ -271,13 +274,13 @@ describe("run-lanes.sh", { concurrency: true }, () => {
 
     test("a seat this run sits under sizes its lanes by its charge alone: no ps count or MemAvailable is read", async () => {
       const env = { ...ladderHoldsAll(), WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 3350 }) };
-      await lanes(3, { env, keptMb: 435, peak: 3 });
+      await lanes(3, { env, keptMb: keptFor(500), peak: 3 });
     });
 
     for (const [chargeMb, peak] of [[999, 1], [1000, 2], [1499, 2], [1500, 3]]) {
       test(`a seat charged ${chargeMb} MB runs ${peak} suite(s) charged 500 MB each at once`, async () => {
         const env = { ...ladderHoldsAll(), WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb }) };
-        await lanes(3, { env, keptMb: 435, peak });
+        await lanes(3, { env, keptMb: keptFor(500), peak });
       });
     }
 
@@ -289,7 +292,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
       fs.writeFileSync(wrap, '"$@"\n');
       const suites = [`sh ${wrap} python3 ${FAKE} ${d} s1 0 4 300`, `python3 ${FAKE} ${d} s0 0`, `python3 ${FAKE} ${d} s2 0 0.1`];
       const proc = await run(suites, {
-        ...ladderHoldsAll(), VAULT_SUITE_LANES: "2", LANE_PEERS: "2", VAULT_SUITE_TIMES: keepPeaks(d, suites, 87),
+        ...ladderHoldsAll(), VAULT_SUITE_LANES: "2", LANE_PEERS: "2", VAULT_SUITE_TIMES: keepPeaks(d, suites, keptFor(100)),
         WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 300 }),
       });
       assert.equal(proc.status, 0, proc.stderr + proc.stdout);
@@ -323,7 +326,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     }
 
     test("the budget counts the lanes the charge opens, not the machine's", async () => {
-      const proc = await underBudget(8, { ...ladderHoldsAll(), WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 3350 }) }, { keptMb: 435 });
+      const proc = await underBudget(8, { ...ladderHoldsAll(), WFC_GATE_SEAT: gateSeatMarker({ pid: process.pid, chargeMb: 3350 }) }, { keptMb: keptFor(500) });
       assert.equal(proc.status, 0, proc.stderr);
       assert.equal(proc.ran, true);
     });
@@ -359,7 +362,7 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     assert.equal(fs.readFileSync(file(suite("red", 1)), "utf8"), "77000\n");
   });
 
-  test("a green suite's sampled peak PSS, with every process under it, is kept beside its seconds; a red keeps its old figure (#728)", async () => {
+  test("a green suite's sampled peak PSS, with every process under it, is kept beside its seconds where it tops the kept one; a red keeps its old figure (#728)", async () => {
     const d = path.join(dir, "peaked");
     const kept = path.join(d, "times");
     fs.mkdirSync(kept, { recursive: true });
@@ -368,12 +371,15 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     // a 3 s hold, past the 1 s sample: guess, #728
     const green = `sh ${wrap} python3 ${FAKE} ${d} green 0 3 200`;
     const red = `python3 ${FAKE} ${d} red 1 3 200`;
+    const lighter = `python3 ${FAKE} ${d} lighter 0 0.1`;
     fs.writeFileSync(`${keptFile(kept, red)}.mb`, "77\n");
-    const proc = await run([green, red], { VAULT_SUITE_TIMES: kept });
+    fs.writeFileSync(`${keptFile(kept, lighter)}.mb`, "9999\n");
+    const proc = await run([green, red, lighter], { VAULT_SUITE_TIMES: kept });
     assert.equal(proc.status, 1, proc.stderr);
     const peak = Number(fs.readFileSync(`${keptFile(kept, green)}.mb`, "utf8"));
     assert.ok(peak >= 200 && peak < 300, `${peak} MB kept for a suite holding 200 MB`);
     assert.equal(fs.readFileSync(`${keptFile(kept, red)}.mb`, "utf8"), "77\n");
+    assert.equal(fs.readFileSync(`${keptFile(kept, lighter)}.mb`, "utf8"), "9999\n");
   });
 
   test("without VAULT_SUITE_TIMES, suites start in the order given", async () => {
@@ -448,8 +454,9 @@ describe("run-lanes.sh", { concurrency: true }, () => {
         { LANE_SLEEP: String(5 * (START_S + GONE_S)), LANE_KID: "1" });
       t.after(() => spawnSync("pkill", ["-KILL", "-f", d]));
       const kids = path.join(d, "kids");
-      const alive = () => spawnSync("pgrep", ["-af", d], { encoding: "utf8" }).stdout.trim().split("\n")
-        .filter((line) => line && !line.includes(LANES));
+      const procs = () => spawnSync("pgrep", ["-af", d], { encoding: "utf8" }).stdout.trim().split("\n")
+        .filter((line) => line && Number(line.split(" ")[0]) !== child.pid);
+      const alive = () => procs().filter((line) => !line.includes(LANES));
       for (let i = 0; i < START_S * 10 && !(fs.existsSync(kids) && fs.readdirSync(kids).length === 2); i++) {
         await new Promise((r) => setTimeout(r, 100));
       }
@@ -458,8 +465,8 @@ describe("run-lanes.sh", { concurrency: true }, () => {
       const code = new Promise((r) => child.on("exit", r));
       child.kill(signal);
       assert.equal(await code, status);
-      for (let i = 0; i < GONE_S * 10 && alive().length; i++) await new Promise((r) => setTimeout(r, 100));
-      assert.deepEqual(alive(), [], "a suite or its child outlived the run");
+      for (let i = 0; i < GONE_S * 10 && procs().length; i++) await new Promise((r) => setTimeout(r, 100));
+      assert.deepEqual(procs(), [], "a suite, its child or a sampler outlived the run");
     });
   }
 
