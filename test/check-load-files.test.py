@@ -313,6 +313,10 @@ class Distinct(unittest.TestCase):
         self.assertEqual(answer(self._with(None), self.R), "not judged")
 
 
+# measured: Net Near's I/l reading in playwright 1.61.0's Chromium, #689
+NEAR_IL = 0.078125
+
+
 class DistinctMeasure(unittest.TestCase):  # #689
     @classmethod
     def setUpClass(cls):
@@ -333,10 +337,9 @@ class DistinctMeasure(unittest.TestCase):  # #689
         self.assertGreater(self.read["Net Near"], cut)
 
     def test_the_near_face_reads_what_the_table_was_measured_at(self):
-        self.assertAlmostEqual(
+        self.assertEqual(
             self.read["Net Near"],
-            0.0781,
-            delta=0.001,
+            NEAR_IL,
             msg="DISTINCT_JS measures differently now: measure check-load.table's "
             "distinct value again on the installed faces (#313), then this reading",
         )

@@ -516,33 +516,42 @@ class Checkerboard(unittest.TestCase):
                 )
 
 
+def model_ids(text, models):
+    return {
+        t
+        for t in re.findall(r"`([^`\s]+)`", text)
+        if t in models
+        or re.fullmatch(r"[a-z0-9-]+(/[a-z0-9.\-]+)+", t)
+        and not t.endswith(".js")
+    }
+
+
 class Data(unittest.TestCase):
-    def test_every_image_model_on_the_roster_has_a_row_and_every_size_a_source(self):
+    @classmethod
+    def setUpClass(cls):
         with open(SIZES, encoding="utf8") as f:
-            models = json.load(f)["models"]
+            cls.models = json.load(f)["models"]
         with open(ROSTER, encoding="utf8") as f:
             roster = f.read()
-        section = roster.split("## Image generation")[1].split("\n## ")[0]
-        table = section.split("\n### ")[0]
-        rows = [
+        cls.section = roster.split("## Image generation")[1].split("\n## ")[0]
+        header, _, *body = [
             [c.strip() for c in line.strip().strip("|").split("|")]
-            for line in table.splitlines()
+            for line in cls.section.split("\n### ")[0].splitlines()
             if line.startswith("|")
-        ][2:]
-        ids = set()
-        for row in rows:
-            self.assertEqual(len(row), 7, row[0])
-            if "prompts.md" not in row[6]:
-                continue
-            found = {
-                t
-                for t in re.findall(r"`([^`\s]+)`", " ".join(row))
-                if t in models
-                or re.fullmatch(r"[a-z0-9-]+(/[a-z0-9.\-]+)+", t)
-                and not t.endswith(".js")
-            }
-            self.assertTrue(found, f"{row[0]}: no backticked model id on its row")
-            ids |= found
+        ]
+        cls.rows = [dict(zip(header, row, strict=True)) for row in body]
+
+    def test_every_roster_row_with_a_prompt_dialect_backticks_its_model_id(self):
+        for row in self.rows:
+            if "prompts.md" in row["Dialect"]:
+                self.assertTrue(
+                    model_ids(" | ".join(row.values()), self.models),
+                    f"{row['Tool']}: no backticked model id on its row",
+                )
+
+    def test_every_image_model_on_the_roster_has_a_row_and_every_size_a_source(self):
+        models, section = self.models, self.section
+        ids = model_ids(section, models)
         self.assertTrue(
             {GROK, QWEN, "ideogram/v4.0", "marketing-studio/image/sunburst"} <= ids, ids
         )

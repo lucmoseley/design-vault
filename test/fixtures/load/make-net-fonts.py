@@ -35,6 +35,8 @@ NAMES = {
     "é": "eacute",
 }
 STEM = 90
+# measured: drawn to read 0.078125 in DISTINCT_JS, by the least real pair 0.079, #689
+NEAR_TOP = 580
 
 
 def points(part):
@@ -80,8 +82,7 @@ def outlines(*, distinct, tabular, accent, near=False):
         out["l"] = (360, [bar(360, 700)])
         out["one"] = (out["one"][0], [bar(out["one"][0], 700), (60, 560, 160, 640)])
     if near:
-        # #689
-        out["l"] = (360, [[(135, 0), (135, 700), (225, 580), (225, 0)]])
+        out["l"] = (360, [[(135, 0), (135, 700), (225, NEAR_TOP), (225, 0)]])
     for name, rects in (
         ("period", [(100, 0, 200, 100)]),
         ("comma", [(100, -100, 200, 100)]),
