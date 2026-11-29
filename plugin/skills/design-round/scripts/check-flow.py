@@ -119,7 +119,6 @@ import io  # noqa: E402
 import itertools  # noqa: E402
 import json  # noqa: E402
 import math  # noqa: E402
-import pathlib  # noqa: E402
 import re  # noqa: E402
 import time  # noqa: E402
 
@@ -894,6 +893,7 @@ records = siblings.load(HERE, "motion-records.py")
 pointer = siblings.load(HERE, "drive-pointer.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
+answers_file = siblings.load(HERE, "answers-file.py")
 
 TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
@@ -1387,14 +1387,13 @@ def run_records(at):
 
 
 def records_main(at):
+    when, json_path = answers_file.start(at.out, "motion.json")
     importlib.import_module("numpy")
     importlib.import_module("PIL")
     got, code = runner.run_browser(lambda: run_records(at), at.timeout, at.url)
     if code:
         return code
     answer = records.answers(at.lines, got)
-    os.makedirs(at.out, exist_ok=True)
-    json_path = os.path.join(at.out, "motion.json")
     by_record = {}
     for line in at.lines:
         rec = by_record.setdefault(
@@ -1404,10 +1403,14 @@ def records_main(at):
         rec["faults"] += mode_answer.faults or []
         if mode_answer.unmet:
             rec["not_judged"].append(f"{line.mode}: {mode_answer.unmet}")
-    with open(json_path, "w", encoding="utf8") as fh:
-        json.dump(
-            {"url": at.url, "table": at.table, "records": by_record}, fh, indent=1
-        )
+    answers_file.write(
+        json_path,
+        at.url,
+        when,
+        answers={rid: rec["answer"] for rid, rec in by_record.items()},
+        table=at.table,
+        records=by_record,
+    )
     lines = [f"motion records, by {at.table}'s lines:"]
     for rid, rec in by_record.items():
         lines.append(f"  {rid}: {rec['answer']}")
@@ -1511,6 +1514,7 @@ def main(argv):
     at = parse(argv)
     if at.records:
         return records_main(at)
+    _, json_path = answers_file.start(at.out, "flow.json", "speed.svg", "morph.svg")
     sample, code = runner.run_browser(
         lambda: measure(at),
         at.timeout,
@@ -1523,9 +1527,7 @@ def main(argv):
     if code:
         return code
     result = pace.analyse(sample, at.pause_ms, at.jolt_ratio, at.view_cm, fps=at.fps)
-    os.makedirs(at.out, exist_ok=True)
     svg_path = os.path.join(at.out, "speed.svg")
-    json_path = os.path.join(at.out, "flow.json")
     with open(svg_path, "w", encoding="utf8") as fh:
         fh.write(chart(sample, result, at.pause_ms))
     with open(json_path, "w", encoding="utf8") as fh:
@@ -1550,13 +1552,11 @@ def main(argv):
             },
             fh,
         )
-    morph_path = os.path.join(at.out, "morph.svg")
+    morph_path = None
     if sample["morphs"]:
+        morph_path = os.path.join(at.out, "morph.svg")
         with open(morph_path, "w", encoding="utf8") as fh:
             fh.write(morph_svg(sample["morphs"]))
-    else:
-        pathlib.Path(morph_path).unlink(missing_ok=True)
-        morph_path = None
     print(
         report(
             at,

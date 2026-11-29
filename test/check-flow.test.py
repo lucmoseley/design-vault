@@ -1602,6 +1602,40 @@ class Arguments(unittest.TestCase):
         self.assertIsNone(data)
 
 
+class EarlierRun(unittest.TestCase):
+    def plant_then_fail(self, page, *extra, outputs, code, why):
+        with tempfile.TemporaryDirectory() as out:
+            for name in outputs:
+                with open(os.path.join(out, name), "w", encoding="utf8") as fh:
+                    fh.write("{}")
+            proc = child.run(
+                [sys.executable, SCRIPT, page, "--out", out, *extra],
+                timeout=120,  # guess, #181
+            )
+            self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+            self.assertIn(why, proc.stdout + proc.stderr)
+            self.assertEqual(
+                os.listdir(out), [], "an earlier run's files outlive a failed one"
+            )
+
+    def test_a_measure_that_cannot_measure_leaves_no_earlier_flow_files_669(self):
+        self.plant_then_fail(
+            os.path.join(FIXTURES, "still.html"),
+            outputs=["flow.json", "speed.svg", "morph.svg"],
+            code=6,
+            why="cannot measure",
+        )
+
+    def test_a_records_run_on_a_refused_page_leaves_no_earlier_motion_json_669(self):
+        self.plant_then_fail(
+            "http://127.0.0.1:9/",
+            "--records",
+            outputs=["motion.json"],
+            code=5,
+            why="the browser could not load http://127.0.0.1:9/",
+        )
+
+
 class Sweep(unittest.TestCase):
     def test_a_scroll_handler_writes_in_consecutive_frames(self):
         from playwright.sync_api import sync_playwright
