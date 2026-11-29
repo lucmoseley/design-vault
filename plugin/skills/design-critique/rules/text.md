@@ -494,6 +494,21 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - ledger: TYF-57
 - status: live
 
+### vault.quote-emphasis
+- applies-when: web-surface; quotation marks inside running text
+- question: Are quotation marks in running text kept to direct quotations, titles of short works or sections, and an unfamiliar or metaphorical term at its first mention, never set round a word to emphasise it?
+- answered-by: type
+- writes: quotation-mark use
+- yields-to: level 2
+- source: Butterick, Practical Typography, "Straight and curly quotes" (as read Nov 2026): "Don't use quotation marks for emphasis. Use bold or italic."; Splunk Style Guide, Quotation marks (17 Mar 2026): "Don't use quotation marks for emphasis"; Google developer documentation style guide, Quotation marks (14 May 2025): "titles of shorter works, references to sections of documents, direct quotes, or metaphorical terms not established in the domain"; GOV.UK style guide A to Z, Quotes and speech marks (as read Nov 2026): single quotes for "unusual terms that users might not recognise", "Only use the quotes for the term's first mention", double quotes "for direct quotations"; strength: expert craft and style-guide guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Set quotation marks only round a direct quotation, a short work's or section's title, or an unfamiliar term at its first mention; emphasise with bold or italic, or by rewording, never with quotation marks.
+- reasons: design-critique/references/text-presentation.md#emphasis-in-running-text
+- ledger: TYF-57
+- status: staged
+
 ### vault.sibling-emphasis
 - applies-when: web-surface; one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
 - question: Does an item set apart from its equal siblings differ by the step named for it by its direction card, by what the brief asks of this candidate or by the project's rules file or, where none names one, by a step a glance catches (bold or heavier against regular, never semibold against regular; a fill on the item itself; its size or its position), and in either case not by a hue that marks links or actions, nor by a tag where buttons sit?
