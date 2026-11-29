@@ -1841,6 +1841,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/load/distinct.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/load/flex.woff": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1862,6 +1866,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/load/make-net-fonts.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/near.ttf": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
