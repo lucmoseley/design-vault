@@ -82,13 +82,13 @@ test("#718: a .test.js file that loads no plugin package runs with none installe
   assert.doesNotMatch(r.stderr, MISSING);
 });
 
-test("#718: the whole node suite runs check-curves.test.js, so it still checks the packages", () => {
+test("#718: the whole node suite runs check-curves.test.js, so it checks the packages", () => {
   const r = runAllShIn({ lock: lockfile(), files: [] });
   assert.notEqual(r.status, 0, r.stdout);
   assert.match(r.stderr, /MISSING the plugin's npm packages at plugin\/package-lock\.json's versions, for node --test .*install: npm ci/);
 });
 
-test("#718: check-curves.test.js named by an absolute or a dotted path is still checked", () => {
+test("#718: check-curves.test.js named by an absolute or a dotted path is checked", () => {
   for (const file of ["ROOT/test/check-curves.test.js", "test/../test/check-curves.test.js"]) {
     const r = runAllShIn({ lock: lockfile(), files: [file] });
     assert.notEqual(r.status, 0, file + r.stdout);
@@ -108,12 +108,12 @@ test("#718: an empty node_file_needs runs the named file with no npm check", () 
   assert.equal(r.stderr, "");
 });
 
-test("#718: every file node_file_needs names is a test file in this repo", () => {
+test("#718: every file node_file_needs names is on disk", () => {
   const table = fs.readFileSync(path.join(__dirname, "all.sh"), "utf8").match(/^node_file_needs='([^']*)'$/m)[1];
   for (const row of table.split("\n")) assert.ok(fs.existsSync(path.join(__dirname, "..", row.split("\t")[0])), row);
 });
 
-test("#707: packages missing where test/all.sh runs are installed there before the check, which then passes", () => {
+test("#707: packages missing where test/all.sh runs are installed before the check, which then passes", () => {
   const r = runAllShIn({ lock: lockfile(), npm: NPM_INSTALLS });
   passes(r);
   assert.match(r.stdout, /installed plugin\/node_modules from plugin\/package-lock\.json/);
