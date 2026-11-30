@@ -51,6 +51,7 @@ class BrowserPids(unittest.TestCase):
             stdout=subprocess.PIPE,
             start_new_session=True,
         )
+        self.addCleanup(proc.stdout.close)
         self.addCleanup(proc.wait)
         self.addCleanup(lambda: os.killpg(proc.pid, signal.SIGKILL))
         proc.stdout.readline()
