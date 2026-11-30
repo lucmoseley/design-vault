@@ -257,7 +257,7 @@ class Enter(OnThePage):
             driver.submit(self.page, "#bare")
 
 
-class Late(localhost.Quiet):
+class Late(localhost.QuietFiles):
     @typing.override
     def do_POST(self):
         self.rfile.read(int(self.headers["Content-Length"]))
