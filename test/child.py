@@ -129,9 +129,9 @@ def tree(root):
     )
 
 
-def kill_tree(root, first):
-    now = starts_under(root) if started(root) == first.get(root) else {}
-    for pid, start in {**first, **now}.items():
+def kill_tree(root, began, first):
+    later = starts_under(root) if started(root) == began else {}
+    for pid, start in {**first, **later}.items():
         if pid != root and started(pid) == start:
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
@@ -142,7 +142,7 @@ def text(got):
 
 
 def stalled(child, argv, timeout):
-    first = {}
+    began, first = started(child.pid), {}
     try:
         first, table = tree(child.pid)
         child.send_signal(signal.SIGUSR2)
@@ -150,7 +150,7 @@ def stalled(child, argv, timeout):
         time.sleep(DUMP_S)
     finally:
         # #430, #690
-        kill_tree(child.pid, first)
+        kill_tree(child.pid, began, first)
         child.kill()
     try:
         out, err = child.communicate(timeout=GRACE_S)
