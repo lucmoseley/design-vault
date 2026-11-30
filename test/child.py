@@ -437,9 +437,6 @@ def spread(module, workers, tests):
             "move it into setUpClass, or run this file with workers=1"
         )
     queue = collections.deque(work_items(tests))
-    if not queue:
-        sys.stderr.write("\nRan 0 tests\n\nNO TESTS RAN\n")
-        return 5
     lock, failed, began = threading.Lock(), [], time.time()
     counts = collections.Counter()
     env = {**os.environ, WORKER: "1"}
@@ -489,6 +486,9 @@ def spread(module, workers, tests):
         failed.append(f"no worker left to run {sum(map(len, queue))} tests\n")
     for out in failed:
         sys.stderr.write(out)
+    if not counts["ran"] and not failed:
+        sys.stderr.write("\nRan 0 tests\n\nNO TESTS RAN\n")
+        return 5
     extra = ", ".join(f"{k}={n}" for k, n in counts.items() if k != "ran" and n)
     sys.stderr.write(
         f"\nRan {counts['ran']} tests in {time.time() - began:.3f}s on {workers} workers\n\n"
@@ -499,12 +499,13 @@ def spread(module, workers, tests):
     return 1 if failed else 0
 
 
-def main(*, workers=1, **kwargs):
+def main(*, workers=1, tests=None, **kwargs):
     module = sys.modules["__main__"]
     if os.environ.get(WORKER):
         serve(module)
     elif workers > 1 and len(sys.argv) == 1:
-        tests = unittest.TestLoader().loadTestsFromModule(module)
+        if tests is None:
+            tests = unittest.TestLoader().loadTestsFromModule(module)
         sys.exit(spread(module, workers, tests))
     else:
         unittest.main(module="__main__", testRunner=Runner, **kwargs)

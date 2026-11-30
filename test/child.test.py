@@ -716,25 +716,19 @@ WORKERS = 12
 
 
 def spread_cases():
-    spread = [
-        c
-        for c in globals().values()
-        if isinstance(c, type) and issubclass(c, unittest.TestCase) and c is not Workers
-    ]
+    by_class = unittest.TestLoader().loadTestsFromModule(sys.modules[__name__])
+    classes = [s for s in by_class if not isinstance(next(iter(s), None), Workers)]
     # #751
-    spread.sort(key=lambda c: c is not Run)
-    return unittest.TestSuite(map(unittest.TestLoader().loadTestsFromTestCase, spread))
+    classes.sort(key=lambda s: not isinstance(next(iter(s), None), Run))
+    return unittest.TestSuite(classes)
 
 
 if __name__ == "__main__":
-    if os.environ.get(child.WORKER):
-        child.serve(sys.modules[__name__])
-    elif len(sys.argv) > 1:
-        unittest.main()
-    else:
+    if len(sys.argv) == 1 and not os.environ.get(child.WORKER):
         # #751
         graded = unittest.TextTestRunner().run(
             unittest.TestLoader().loadTestsFromTestCase(Workers)
         )
-        failed = child.spread(sys.modules[__name__], WORKERS, spread_cases())
-        sys.exit(failed or not graded.wasSuccessful())
+        if not graded.wasSuccessful():
+            sys.exit(1)
+    child.main(workers=WORKERS, tests=spread_cases())
