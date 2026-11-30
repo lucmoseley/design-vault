@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>A carousel built 300 ms after load, turning every 2 s</title>
+<title>A carousel built 300 ms after load, holding 22 s, then turning every 2 s</title>
 <style>
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
   .carousel { width: 600px; height: 200px; overflow: hidden; }
@@ -19,7 +19,8 @@
     track.innerHTML = '<div class="slide">Two words</div><div class="slide">Two more</div>';
     if (matchMedia('(max-width: 599px)').matches) return;
     let at = 0;
-    setInterval(() => { at = 1 - at; track.style.transform = `translateX(${-600 * at}px)`; }, 2000);
+    const turn = () => { at = 1 - at; track.style.transform = `translateX(${-600 * at}px)`; };
+    setTimeout(() => { turn(); setInterval(turn, 2000); }, 22000);
   }, 300);
 </script>
 </body>

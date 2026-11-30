@@ -882,10 +882,11 @@ class Pages(unittest.TestCase):
         self.assertEqual(got["vault.carousel-timing"]["answer"], "pass", out)
 
     def test_a_carousel_built_after_load_is_still_timed_697(self):
+        # #731
         code, got, out = self.runs["late-built"]
         self.assertEqual(code, 1, out)
         self.assertIn(
-            "holds a 2-word frame",
+            "holds a 2-word frame 2.0 s",
             " | ".join(f["detail"] for f in got["vault.carousel-timing"]["faults"]),
             out,
         )
