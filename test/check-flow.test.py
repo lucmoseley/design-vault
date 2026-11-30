@@ -1,3 +1,4 @@
+# #749
 import itertools
 import json
 import math
@@ -2212,4 +2213,4 @@ class MorphPages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=4)  # measured 39 s, #725
