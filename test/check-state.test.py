@@ -1,4 +1,3 @@
-import concurrent.futures
 import contextlib
 import functools
 import http.server
@@ -46,8 +45,8 @@ PARTS = {
 PAGE_FAULTS = {"vault.time-limit"}
 # guess, #312
 CLI_TIMEOUT_S = 2400
-RUNS = {}
-OPEN = contextlib.ExitStack()
+# measured, #737: the longest third stays under the work spread over 4 workers
+SHARES = 3
 
 
 def command(page, out, *extra):
@@ -57,64 +56,84 @@ def command(page, out, *extra):
     return argv
 
 
-def setUpModule():
-    folder = pathlib.Path(OPEN.enter_context(tempfile.TemporaryDirectory()))
-    stale = folder / "fault" / "state.json"
-    stale.parent.mkdir()
-    stale.write_text("{}")
-
-    def go(name, page):
-        out = folder / name / "state.json"
-        before = out.stat() if out.exists() else None
-        done = child.run(command(page, folder / name), timeout=CLI_TIMEOUT_S)
-        written = child.output_json(done, out, before)
-        return name, (done.returncode, done.stdout, done.stderr, written)
-
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
-        RUNS.update(pool.map(lambda a: go(*a), (("fault", FAULT), ("clean", CLEAN))))
-
-
-def tearDownModule():
-    OPEN.close()
-
-
-def found(name):
-    return {f["id"]: f for f in RUNS[name][3]["findings"]}
+def table_for(records):
+    with open(state.TABLE, encoding="utf8") as fh:
+        lines = fh.read().splitlines()
+    return "".join(f"{x}\n" for x in lines if x.split("|")[0].strip() in records)
 
 
 def marked(page):
     return set(re.findall(r'data-fault="([^"]+)"', page.read_text()))
 
 
-class TheFixtures(unittest.TestCase):
-    def test_the_fault_page_plants_one_fault_for_each_record_the_table_checks(self):
-        self.assertEqual(marked(FAULT), set(RECORDS))
-        self.assertEqual(marked(CLEAN), set())
+def on(record):
+    def mark(test):
+        test.record = record
+        return test
+
+    return mark
+
+
+class PageRun:
+    page = None
+    records = ()
+
+    @classmethod
+    def setUpClass(cls):
+        folder = pathlib.Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
+        table = folder / "share.table"
+        table.write_text(table_for(cls.records))
+        out = folder / "out" / "state.json"
+        out.parent.mkdir()
+        out.write_text("{}")
+        before = out.stat()
+        done = child.run(
+            command(cls.page, out.parent, "--table", table), timeout=CLI_TIMEOUT_S
+        )
+        written = child.output_json(done, out, before)
+        cls.code, cls.printed, cls.err = done.returncode, done.stdout, done.stderr
+        cls.written = written
+        cls.found = {f["id"]: f for f in written["findings"]}
+
+    def test_the_answers_file_keeps_its_keys_in_order(self):
+        self.assertEqual(list(self.written), ["url", "run_at", "answers", "findings"])
+
+
+class OnTheFaultPage:
+    page = FAULT
 
     def test_every_record_fails_on_the_fault_page_naming_its_own_plant_312(self):
-        got = found("fault")
-        for record in RECORDS:
+        for record in self.records:
             with self.subTest(record):
-                f = got[record]
+                f = self.found[record]
                 self.assertEqual(f["answer"], "fail", f)
                 own = record if record not in PAGE_FAULTS else None
                 self.assertIn(own, [m["fault"] for m in f["misses"]], f["misses"])
 
+    def test_the_fault_page_exits_1_and_replaces_an_earlier_run_s_findings(self):
+        self.assertEqual(self.code, 1)
+        self.assertEqual(self.written["answers"], dict.fromkeys(self.records, "fail"))
+        self.assertEqual(self.written["url"], FAULT.as_uri())
+        for record in self.records:
+            self.assertIn(f"{record}: fail", self.printed)
+
+    @on("vault.act-on-release")
     def test_an_undo_that_restores_nothing_fails_the_press_it_follows(self):
         # #423
-        misses = found("fault")["vault.act-on-release"]["misses"]
+        misses = self.found["vault.act-on-release"]["misses"]
         self.assertIn(
             'pressing the button "Undo" it shows does not undo it',
             " ".join(m["what"] for m in misses if "#discard" in str(m["where"])),
             misses,
         )
 
+    @on("vault.answers-reload")
     def test_a_reload_fails_each_form_that_loses_keeps_a_secret_or_never_clears_721(
         self,
     ):
         misses = {
             (m["where"].split('"')[1], m["what"])
-            for m in found("fault")["vault.answers-reload"]["misses"]
+            for m in self.found["vault.answers-reload"]["misses"]
         }
         self.assertEqual(
             misses,
@@ -134,6 +153,7 @@ class TheFixtures(unittest.TestCase):
             },
         )
 
+    @on("vault.answers-reload")
     def test_a_form_whose_send_never_goes_through_leaves_the_clear_not_judged_721(
         self,
     ):
@@ -144,38 +164,48 @@ class TheFixtures(unittest.TestCase):
             ),
             [
                 (u["where"].split('"')[1], u["what"])
-                for u in found("fault")["vault.answers-reload"]["unjudged"]
+                for u in self.found["vault.answers-reload"]["unjudged"]
             ],
         )
 
+    @on("vault.slider-wheel")
     def test_a_wheel_turn_that_moves_the_slider_and_not_the_page_fails_721(self):
         self.assertEqual(
-            [m["what"] for m in found("fault")["vault.slider-wheel"]["misses"]],
+            [m["what"] for m in self.found["vault.slider-wheel"]["misses"]],
             [
                 "a wheel turn over it changes its value (unfocused and focused)",
                 "a wheel turn over it does not scroll what lies beneath (unfocused and focused)",
             ],
         )
 
+    @on("vault.time-limit")
     def test_the_page_s_own_timer_fails_with_no_warning(self):
-        (miss,) = found("fault")["vault.time-limit"]["misses"]
+        (miss,) = self.found["vault.time-limit"]["misses"]
         self.assertEqual(miss["where"], None)
         self.assertRegex(
             miss["what"], r"leaves itself 1800 s after load, with no warning"
         )
 
+
+class OnTheCleanPage:
+    page = CLEAN
+
     def test_the_clean_page_passes_every_record_307(self):
-        got = found("clean")
         self.assertEqual(
-            {r: f["answer"] for r, f in got.items()}, dict.fromkeys(RECORDS, "pass")
+            {r: f["answer"] for r, f in self.found.items()},
+            dict.fromkeys(self.records, "pass"),
         )
-        for f in got.values():
+        for f in self.found.values():
             self.assertEqual((f["misses"], f["unjudged"]), ([], []), f["id"])
             for r in f["review"]:
                 self.assertRegex(r["what"], r"^axe \S+ could not decide: ", f["id"])
 
+    def test_the_clean_page_exits_0(self):
+        self.assertEqual(self.code, 0, self.printed + self.err)
+
+    @on("vault.expanded-state")
     def test_what_axe_cannot_decide_is_put_to_review_and_the_answer_stays_pass(self):
-        f = found("clean")["vault.expanded-state"]
+        f = self.found["vault.expanded-state"]
         self.assertEqual(f["answer"], "pass")
         self.assertIn(
             "axe aria-valid-attr-value could not decide",
@@ -183,24 +213,47 @@ class TheFixtures(unittest.TestCase):
         )
 
 
-class TheCommandLine(unittest.TestCase):
-    def test_the_answers_file_keeps_its_keys_in_order(self):
-        self.assertEqual(
-            list(RUNS["fault"][3]), ["url", "run_at", "answers", "findings"]
+def shares(on_page, prefix):
+    for n in range(SHARES):
+        records = tuple(RECORDS[n::SHARES])
+        tests = {
+            name: test
+            for name, test in vars(on_page).items()
+            if name.startswith("test_")
+            and getattr(test, "record", records[0]) in records
+        }
+        name = f"{prefix}{n + 1}"
+        globals()[name] = type(
+            name,
+            (PageRun, unittest.TestCase),
+            {**tests, "page": on_page.page, "records": records, "__module__": __name__},
         )
 
-    def test_the_fault_page_exits_1_and_replaces_an_earlier_run_s_findings(self):
-        code, printed, _, written = RUNS["fault"]
-        self.assertEqual(code, 1)
-        self.assertEqual(written["answers"], dict.fromkeys(RECORDS, "fail"))
-        self.assertEqual(written["url"], FAULT.as_uri())
-        for record in RECORDS:
-            self.assertIn(f"{record}: fail", printed)
 
-    def test_the_clean_page_exits_0(self):
-        code, printed, err, _ = RUNS["clean"]
-        self.assertEqual(code, 0, printed + err)
+# #737
+shares(OnTheFaultPage, "AFaultPageShare")
+shares(OnTheCleanPage, "ACleanPageShare")
 
+
+class TheFixtures(unittest.TestCase):
+    def test_the_fault_page_plants_one_fault_for_each_record_the_table_checks(self):
+        self.assertEqual(marked(FAULT), set(RECORDS))
+        self.assertEqual(marked(CLEAN), set())
+
+    def test_the_shares_run_every_record_once_and_each_record_test_s_record(self):
+        runs = [
+            c.records
+            for c in globals().values()
+            if isinstance(c, type) and issubclass(c, PageRun) and c is not PageRun
+        ]
+        self.assertEqual(sorted(sum(runs, ())), sorted(RECORDS * 2))
+        for on_page in (OnTheFaultPage, OnTheCleanPage):
+            for test in vars(on_page).values():
+                if hasattr(test, "record"):
+                    self.assertIn(test.record, RECORDS, test.__name__)
+
+
+class TheCommandLine(unittest.TestCase):
     def run_line(self, page, line, *extra):
         with tempfile.TemporaryDirectory() as out:
             table = pathlib.Path(out, "one.table")
@@ -483,4 +536,4 @@ class TheTableForm(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=4)
