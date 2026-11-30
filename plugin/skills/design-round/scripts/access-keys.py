@@ -634,14 +634,14 @@ STILL_JS = (
     + r"""
   const box = e.getBoundingClientRect();
   const over = (r) => r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom;
-  const covering = () => document.getAnimations().some((a) => a.playState === 'running' &&
+  const drawnOver = () => document.getAnimations().some((a) => a.playState === 'running' &&
     Number.isFinite(a.effect?.getComputedTiming().endTime) && a.effect.target &&
-    !e.contains(a.effect.target) && over(a.effect.target.getBoundingClientRect()));
+    !e.contains(a.effect.target) && !a.effect.target.contains(e) && over(a.effect.target.getBoundingClientRect()));
   let last = sig(), since = performance.now();
   const began = since;
   const tick = (now) => {
     const s = sig();
-    if (s !== last || covering()) { last = s; since = now; }
+    if (s !== last || drawnOver()) { last = s; since = now; }
     else if (now - since >= ms) return done(true);
     if (now - began >= within) return done(false);
     requestAnimationFrame(tick);

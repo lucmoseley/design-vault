@@ -1221,8 +1221,9 @@ class DrawnWatch:
         self.due = watched_from_now(self.page, self.watch_ms)
 
     def beside(self, page, read):
-        due = watched_from_now(page, self.watch_ms)
-        if prelude.clock(page.context).now(self.page) <= self.due:
+        clock = prelude.clock(page.context)
+        due = clock.now(page) + self.watch_ms
+        if clock.now(self.page) <= self.due:
             self.shoot_after()
         wait_until(page, due)
         got = read()
