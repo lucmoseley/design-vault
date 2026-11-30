@@ -141,6 +141,14 @@ class Drag(OnThePage):
         pointer.release(self.page)
         self.assertEqual(self.knob_x(), 100)
 
+    def test_a_drag_told_not_to_wait_returns_while_the_knob_still_snaps_730(self):
+        # guess, #730: far past any wait, so a drag that waited would read the knob at rest
+        self.page.add_style_tag(content="#knob.snapping { transition-duration: 60s; }")
+        moved = pointer.drag(self.page, "#knob", (130, 0), wait=False)
+        self.assertIsNone(moved.settled)
+        # guess, #730: one pixel past the 100 px snap it rests at
+        self.assertGreater(self.knob_x(), 101)
+
     def test_a_drag_to_an_element_ends_on_its_centre(self):
         moved = pointer.drag(self.page, "#knob", "#covered", hold=True)
         box = self.page.locator("#covered").bounding_box()

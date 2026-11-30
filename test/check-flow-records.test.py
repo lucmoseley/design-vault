@@ -589,6 +589,11 @@ def page_runs(where):
             "--table",
             table_of(where, "drag-release"),
         ),
+        "lag": (
+            os.path.join(FIXTURES, "tier01-fault.html"),
+            "--table",
+            table_of(where, "drag-release"),
+        ),
     }
 
 
@@ -596,6 +601,7 @@ PAGE_OPTIONS = {
     "late": {"script": LATE_INPUT},
     "late-edge": {"script": LATE_EDGE},
     "rest": {"parts": "tier01-rest-parts.json"},
+    "lag": {"parts": "tier01-lag-parts.json"},
 }
 
 
@@ -803,6 +809,14 @@ class Pages(unittest.TestCase):
         code, got, out = self.runs["rest"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.drag-release"]["answer"], "pass", out)
+
+    def test_a_card_following_the_pointer_late_is_read_at_its_held_rest_730_paired_with_test_a_settle_from_rest_on_the_projected_snap_passes_the_script_428_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = self.runs["lag"]
+        self.assertEqual(code, 1, out)
+        faults = got["vault.drag-release"]["faults"]
+        self.assertTrue(any(".lag-card" in f["subject"] for f in faults), out)
 
     def test_a_part_record_without_parts_is_not_judged(self):
         tmp = os.path.join(SCRATCH.name, "bare")

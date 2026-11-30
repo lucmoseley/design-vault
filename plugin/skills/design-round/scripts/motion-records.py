@@ -626,6 +626,23 @@ TOPS_JS = r"""
 }
 """
 
+SWEEP_JS = (
+    "async ([ys, phase, cap]) => { const settle = "
+    + SETTLE_JS
+    + "; const tops = "
+    + TOPS_JS
+    + r""";
+  window.__phase = phase;
+  const out = [];
+  for (const y of ys) {
+    scrollTo({ top: y, behavior: 'instant' });
+    await settle(cap);
+    out.push(tops());
+  }
+  return out;
+}"""
+)
+
 FRAME_JS = r"""
 (sel) => {
   const box = document.querySelector(sel);
