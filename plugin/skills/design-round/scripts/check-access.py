@@ -156,9 +156,10 @@ conditions.py does, and measures each question at both:
   or holds a pending timeout cannot be measured, as it may turn more slowly.
   Where no declared carousel holds still so, nor can a page that still runs
   an interval which did not fire in that ROTATE_MS watch, or holds a pending
-  timeout set for longer than ROTATE_MS, unless such a control, clicked,
-  clears it and sets no other timer of either kind; a timeout that fires
-  while the controls are tried was not watched, so is not cleared. Outside a
+  timeout set for longer than ROTATE_MS or ran one after that watch, unless
+  such a control, clicked, clears it and sets no other timer of either kind;
+  a timeout that fires while the controls are tried was not watched, so is
+  not cleared. Outside a
   declared carousel, where in that window a script changes an attribute, past
   the caret style a screenshot writes, adds or removes nodes, changes text or
   scrolls a box, or an animation or transition starts, the changed element's
@@ -793,7 +794,15 @@ TIMERS_JS = r"""
   };
   window.clearInterval = function (id) { live.delete(id); return clear.call(this, id); };
   const waits = new Map(), cleared = new Set(), setT = window.setTimeout, clearT = window.clearTimeout;
-  window.setTimeout = function (fn, ms, ...a) { const id = setT.call(this, fn, ms, ...a); waits.set(id, Number(ms) || 0); return id; };
+  const fired = new Map();
+  window.setTimeout = function (fn, ms, ...a) {
+    const id = setT.call(this, function (...b) {
+      fired.set(id, performance.now());
+      return typeof fn === 'function' ? fn.apply(this, b) : (0, eval)(String(fn));
+    }, ms, ...a);
+    waits.set(id, Number(ms) || 0);
+    return id;
+  };
   window.clearTimeout = function (id) { cleared.add(id); return clearT.call(this, id); };
   const changed = new Map();
   const note = (el) => {
@@ -813,7 +822,7 @@ TIMERS_JS = r"""
   });
   watch.observe(document, { subtree: true, childList: true, characterData: true, attributes: true, attributeOldValue: true });
   addEventListener('scroll', (e) => note(e.target), true);
-  window.__timers = { live, ran, waits, cleared, changed };
+  window.__timers = { live, ran, waits, cleared, changed, fired };
 })();
 """
 
@@ -828,7 +837,9 @@ LIVE_JS = "() => window.__timers.live.size > 0 || window.__flow.pending.size > 0
 
 UNSEEN_JS = r"""
 ([since, until]) => {
-  const t = window.__timers, pending = [...window.__flow.pending.keys()], watch = until - since;
+  const t = window.__timers, watch = until - since;
+  // #730
+  const pending = [...new Set([...window.__flow.pending.keys(), ...[...t.fired].filter(([, at]) => at > until).map(([id]) => id)])];
   const watched = (at) => at >= since && at <= until;
   return {
     intervals: [...t.live].filter((id) => !(t.ran.get(id) || []).some(watched)),
@@ -1196,8 +1207,8 @@ def wait_until(page, due):
     clock.wait(page, due - clock.now(page))
 
 
-def watched_from_now(page):
-    return prelude.clock(page.context).now(page) + WATCH_MS
+def watched_from_now(page, watch_ms):
+    return prelude.clock(page.context).now(page) + watch_ms
 
 
 def full_shot(page):
@@ -1205,16 +1216,16 @@ def full_shot(page):
 
 
 class DrawnWatch:
-    def __init__(self, page, url):
-        self.page, self.url, self.after = page, url, None
+    def __init__(self, page, url, watch_ms=WATCH_MS):
+        self.page, self.url, self.watch_ms, self.after = page, url, watch_ms, None
 
     def start(self):
         load(self.page, self.url)
         self.before = full_shot(self.page)
-        self.due = watched_from_now(self.page)
+        self.due = watched_from_now(self.page, self.watch_ms)
 
     def beside(self, page, read):
-        due = watched_from_now(page)
+        due = watched_from_now(page, self.watch_ms)
         if prelude.clock(self.page.context).now(self.page) <= self.due:
             self.shoot_after()
         wait_until(page, due)
@@ -1245,12 +1256,12 @@ def drawn_unmeasured(painted, before, after):
     return drawn
 
 
-def pause_answer(context, url, carousels, spans):
+def pause_answer(context, url, carousels, spans, *, watch_ms=WATCH_MS):
     from playwright.sync_api import Error as PlaywrightError
 
     since, until = PAUSE_WINDOW
     clock = prelude.clock(context)
-    drawn = DrawnWatch(context.new_page(), url)  # #646, #694
+    drawn = DrawnWatch(context.new_page(), url, watch_ms)  # #646, #694
     try:
         drawn.start()
         page = loaded_page(

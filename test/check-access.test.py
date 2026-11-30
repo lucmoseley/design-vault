@@ -1,6 +1,5 @@
 import concurrent.futures
 import functools
-import importlib.util
 import json
 import os
 import pathlib
@@ -668,14 +667,6 @@ def fixture_page(name, **query):
     )
 
 
-def access_watching(watch_ms):
-    spec = importlib.util.spec_from_file_location(f"check-access-{watch_ms}", SCRIPT)
-    access = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(access)
-    access.WATCH_MS = watch_ms
-    return access
-
-
 class Read:
     def __init__(
         self,
@@ -688,6 +679,8 @@ class Read:
         wall=False,
         **query,
     ):
+        if motion and watch_ms is not None:
+            raise ValueError("watch_ms reaches pause_answer only, not motion_answers")
         self.url = fixture_page(fixture, **query)
         self.watch_ms, self.init, self.carousels, self.motion, self.wall = (
             watch_ms,
@@ -704,11 +697,7 @@ class Read:
     def run(self):
         from playwright.sync_api import sync_playwright
 
-        access = (
-            siblings.load(SCRIPTS, "check-access.py")
-            if self.watch_ms is None
-            else access_watching(self.watch_ms)
-        )
+        access = siblings.load(SCRIPTS, "check-access.py")
         with sync_playwright() as p:
             browser = p.chromium.launch()
             try:
@@ -724,7 +713,15 @@ class Read:
                     return access.motion_answers(
                         context, self.url, self.carousels, mouse=False
                     )
-                return access.pause_answer(context, self.url, self.carousels, [])
+                return access.pause_answer(
+                    context,
+                    self.url,
+                    self.carousels,
+                    [],
+                    watch_ms=access.WATCH_MS
+                    if self.watch_ms is None
+                    else self.watch_ms,
+                )
             finally:
                 browser.close()
 
@@ -975,6 +972,34 @@ class TimedChange(unittest.TestCase):  # #545
             read.answer(),
             ([{"subject": "main > div.slides", "detail": self.CHANGING_TRIED}], []),
         )
+
+
+class LateTimerRead(Browsed):  # #730
+    # guess, #730: a watch ending 1 ms after load, and a timeout past it
+    WATCH = (0, 1)
+    PAST_WATCH_MS = 50
+
+    def unseen(self, ms):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        for script in (access.flow.COLLECTOR_JS, access.TIMERS_JS):
+            page.add_init_script(script)
+        page.goto(
+            f"data:text/html,<script>setTimeout(() => {{ window.done = 1; }}, {ms});</script>"
+        )
+        page.wait_for_function("() => window.done")
+        return page.evaluate(access.UNSEEN_JS, list(self.WATCH))["timeouts"]
+
+    def test_a_timeout_longer_than_the_watch_that_fired_before_a_late_read_is_unseen(
+        self,
+    ):
+        self.assertEqual(len(self.unseen(self.PAST_WATCH_MS)), 1)
+
+    def test_a_timeout_within_the_watch_that_fired_before_the_read_is_not_unseen_paired_with_test_a_timeout_longer_than_the_watch_that_fired_before_a_late_read_is_unseen(
+        self,
+    ):
+        self.assertEqual(self.unseen(0), [])
 
 
 class PauseClick(Browsed):

@@ -770,7 +770,7 @@ def _carousels(page, carousels):
             pointer.blur(page)
             still(handle)
             try:
-                pointer.hover(page, handle, settle=False)  # #732
+                pointer.hover(page, handle, wait=False)  # #732
                 still(handle)
                 if change(page, handle, hold) is not None:
                     faults.append(

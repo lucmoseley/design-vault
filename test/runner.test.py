@@ -1,4 +1,4 @@
-# #432
+# #432 #733
 import contextlib
 import http.server
 import importlib.util
@@ -51,6 +51,7 @@ class BrowserPids(unittest.TestCase):
             stdout=subprocess.PIPE,
             start_new_session=True,
         )
+        self.addCleanup(proc.stdout.close)
         self.addCleanup(proc.wait)
         self.addCleanup(lambda: os.killpg(proc.pid, signal.SIGKILL))
         proc.stdout.readline()
@@ -154,6 +155,7 @@ class RunBrowser(unittest.TestCase):
 
 
 TEST_WINDOW_S = 1  # guess, #459
+TEST_UNWOUND_S = 2.5  # guess above a measured under-0.3 s unwind, #733
 PAST_WINDOW_S = 2.5  # guess, #432
 KILL_POLL_S = 0.05  # guess, #432
 CASE_LIMIT_S = 60  # guess, #432
@@ -220,7 +222,10 @@ class HungCalls(unittest.TestCase):
 
         thread = threading.Thread(target=run, daemon=True)
         with mock.patch.multiple(
-            runner, RENDERER_GONE_S=TEST_WINDOW_S, UNANSWERED_S=TEST_WINDOW_S
+            runner,
+            RENDERER_GONE_S=TEST_WINDOW_S,
+            UNANSWERED_S=TEST_WINDOW_S,
+            UNWOUND_S=TEST_UNWOUND_S,
         ):
             thread.start()
             thread.join(CASE_LIMIT_S)

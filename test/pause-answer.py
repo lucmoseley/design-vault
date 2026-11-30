@@ -13,7 +13,6 @@ import siblings  # noqa: E402
 if __name__ == "__main__":
     job = json.loads(sys.argv[1])
     access = siblings.load(SCRIPTS, "check-access.py")
-    access.WATCH_MS = job["watch_ms"]
     logged = []
     with sync_playwright() as pw:
         browser = pw.chromium.launch()
@@ -21,7 +20,9 @@ if __name__ == "__main__":
         ctx.on("console", lambda m: logged.append(m.text))
         if job["init"]:
             ctx.add_init_script(job["init"])
-        faults, unmeasured = access.pause_answer(ctx, job["url"], job["carousels"], [])
+        faults, unmeasured = access.pause_answer(
+            ctx, job["url"], job["carousels"], [], watch_ms=job["watch_ms"]
+        )
         ctx.close()
         browser.close()
     json.dump(

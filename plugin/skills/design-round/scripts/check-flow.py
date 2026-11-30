@@ -1015,13 +1015,7 @@ def parallax_check(open_page, at, values, phone):
     )[:STOP_CAP]
 
     def sweep(ys, phase):
-        page.evaluate("(p) => { window.__phase = p; }", phase)
-        tops = []
-        for y in ys:
-            page.evaluate("(y) => scrollTo({ top: y, behavior: 'instant' })", y)
-            _settle(page)
-            tops.append(page.evaluate(records.TOPS_JS))
-        return tops
+        return page.evaluate(records.SWEEP_JS, [ys, phase, SETTLE_MS])
 
     started = time_ms()
     tops = sweep(stops, "down")
@@ -1334,15 +1328,18 @@ def drag_check(open_page, at, values, phone):
             if not page.query_selector(sel):
                 continue
             start = page.evaluate(records.WHERE_JS, [sel, axis])
-            pointer.drag(page, sel, (dx * PROBE_DRAG, dy * PROBE_DRAG), hold=True)
-            held = page.evaluate(records.WHERE_JS, [sel, axis])
+            pointer.drag(
+                page, sel, (dx * PROBE_DRAG, dy * PROBE_DRAG), hold=True, wait=False
+            )
+            held = _rest(page, sel, axis)[-1]
             page.mouse.up()
             if abs(held - start) <= v["slack"]:
                 continue
             seen = True
             rests = [start, _rest(page, sel, axis)[-1]]
             for off in SLOW_DRAGS:
-                pointer.drag(page, sel, (dx * off, dy * off), hold=True)
+                pointer.drag(page, sel, (dx * off, dy * off), hold=True, wait=False)
+                _rest(page, sel, axis)
                 page.mouse.up()
                 rests.append(_rest(page, sel, axis)[-1])
             snaps = records.snap_points(rests, v["slack"])
