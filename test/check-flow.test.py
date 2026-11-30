@@ -10,8 +10,10 @@ import random
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
@@ -1029,26 +1031,62 @@ class PageQuiet(unittest.TestCase):
             flow.settle(page, types.SimpleNamespace(quiet=300, timeout=1000))
 
 
-STACK = contextlib.ExitStack()
-atexit.register(STACK.close)
-LAUNCH = None
+SHARED = None
+RUN_S = 120  # guess, #181
 
 
-def launch():
-    global LAUNCH
-    LAUNCH = LAUNCH or STACK.enter_context(runner.launched())
-    return LAUNCH
+def shared_launch():
+    global SHARED
+    if SHARED and (SHARED[1].hung or not SHARED[1].browser.is_connected()):
+        stack, SHARED = SHARED[0], None
+        stack.close()
+    if SHARED is None:
+        stack = contextlib.ExitStack()
+        SHARED = stack, stack.enter_context(runner.launched())
+    return SHARED[1]
+
+
+atexit.register(lambda: SHARED and SHARED[0].close())
+
+
+def bounded(work, seconds=RUN_S):
+    shared = shared_launch()
+    fired = threading.Event()
+
+    def stall():
+        fired.set()
+        runner.kill_browsers()
+
+    timer = threading.Timer(seconds, stall)
+    timer.start()
+    try:
+        got = work(shared)
+    except Exception as exc:
+        if fired.is_set():
+            raise AssertionError(
+                f"ran past {seconds} s, so its browser was killed"
+            ) from exc
+        raise
+    finally:
+        timer.cancel()
+    if fired.is_set():
+        raise AssertionError(f"ran past {seconds} s, so its browser was killed")
+    return got
 
 
 def in_process(argv):
-    shared = launch()
-    out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-        try:
-            code = flow.main(argv, launch=shared)
-        except SystemExit as exc:
-            code = exc.code
-    return subprocess.CompletedProcess(argv, code, out.getvalue(), err.getvalue())
+    def work(shared):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = flow.main(argv, launch=shared)
+            except SystemExit as exc:
+                code = exc.code
+        return subprocess.CompletedProcess(argv, code, out.getvalue(), err.getvalue())
+
+    proc = bounded(work)
+    child.raise_if_crashed(proc.stderr)
+    return proc
 
 
 def run(page, *extra, out=None, process=False):
@@ -1624,19 +1662,66 @@ requestAnimationFrame(() => tick());
 
 
 class GivenBrowser(unittest.TestCase):
+    def own_launch_refused(self):
+        shared_launch()
+        return unittest.mock.patch.object(
+            runner, "launched", side_effect=AssertionError("launched its own browser")
+        )
+
     def test_a_measure_on_a_given_browser_leaves_it_open_with_no_context_749(self):
         for page, code in (("canvas.html", 6), ("smooth.html", 0)):
-            proc, _, _ = run(page)
+            with self.own_launch_refused():
+                proc, _, _ = run(page)
             self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
-            self.assertTrue(launch().browser.is_connected(), page)
-            self.assertEqual(launch().browser.contexts, [], page)
+            self.assertTrue(shared_launch().browser.is_connected(), page)
+            self.assertEqual(shared_launch().browser.contexts, [], page)
+
+    def test_a_records_run_on_a_given_browser_leaves_it_with_no_context_749(self):
+        with tempfile.TemporaryDirectory() as out, self.own_launch_refused():
+            proc = in_process(["http://127.0.0.1:9/", "--out", out, "--records"])
+        self.assertEqual(proc.returncode, 5, proc.stdout + proc.stderr)
+        self.assertEqual(shared_launch().browser.contexts, [])
 
     def test_a_given_browser_with_launch_args_is_refused_749(self):
         with (
             self.assertRaisesRegex(ValueError, "already carries its args"),
-            runner.chromium(["--mute-audio"], launch=launch()),
+            runner.chromium(["--mute-audio"], launch=shared_launch()),
         ):
             pass
+
+    def test_a_run_past_its_bound_is_failed_and_the_next_gets_a_fresh_browser_749(
+        self,
+    ):
+        def never(shared):
+            with (
+                runner.chromium(launch=shared) as browser,
+                browser.new_context() as context,
+            ):
+                context.new_page().evaluate("new Promise(() => {})")
+
+        def answered(shared):
+            try:
+                never(shared)
+            except runner.RefusedError:
+                return 5
+
+        for work in (never, answered):
+            stuck = shared_launch()
+            with self.assertRaisesRegex(AssertionError, "ran past 1 s"):
+                bounded(work, seconds=1)
+            self.assertIsNot(shared_launch(), stuck, work.__name__)
+            self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
+
+    def test_a_crash_a_run_prints_is_raised_for_the_rerun_to_see_749(self):
+        def crashed(argv, launch):
+            print("Error: Page crashed", file=sys.stderr)
+            return 5
+
+        with (
+            unittest.mock.patch.object(flow, "main", crashed),
+            self.assertRaisesRegex(RuntimeError, "Page crashed"),
+        ):
+            in_process(["page.html"])
 
 
 class Arguments(unittest.TestCase):
@@ -1684,7 +1769,7 @@ class EarlierRun(unittest.TestCase):
 class Sweep(unittest.TestCase):
     def test_a_scroll_handler_writes_in_consecutive_frames(self):
         with (
-            runner.chromium(launch=launch()) as browser,
+            runner.chromium(launch=shared_launch()) as browser,
             browser.new_context() as context,
         ):
             context.add_init_script(flow.COLLECTOR_JS)

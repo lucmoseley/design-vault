@@ -84,10 +84,14 @@ def kill_and_wait(pids):
         time.sleep(WATCH_POLL_S)
 
 
-def end_hung(why, driver, unwound, wait_s):
-    # #729
+def kill_browsers():
     browsers = proc_tree.browsers_under(os.getpid())
     kill_and_wait([p for b in browsers for p in (b, *proc_tree.descendants(b))])
+
+
+def end_hung(why, driver, unwound, wait_s):
+    # #729
+    kill_browsers()
     if unwound.wait(wait_s):
         return
     if driver:
