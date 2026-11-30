@@ -1,6 +1,7 @@
 import json
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -205,3 +206,32 @@ def page_js(body):
 
 def labelled_js(body):
     return page_js(flow.LABEL_JS + body)
+
+
+def page_now(page):
+    return page.evaluate("() => performance.now()")
+
+
+class WallClock:
+    origin_js = "0"
+    page_scripts = ()
+
+    def install(self, context):
+        pass
+
+    def now(self, page):
+        return time.monotonic() * 1000
+
+    def wait(self, page, ms):
+        page.wait_for_timeout(max(0, ms))
+
+    def origin(self, page):
+        return 0
+
+
+WALL = WallClock()
+CLOCK = WALL  # #732
+
+
+def clock(context):
+    return getattr(context, "access_clock", WALL)
