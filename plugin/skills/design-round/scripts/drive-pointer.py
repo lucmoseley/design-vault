@@ -241,10 +241,10 @@ def _move(page, x, y):
     page._drive_pointer_at = (x, y)
 
 
-def _resting(page):
+def _resting(page, wait=True):
     x, y = getattr(page, "_drive_pointer_at", (0, 0))
     still = page.__dict__.pop("_drive_pointer_still", True)
-    return Pointer(x, y, settle(page) and still)
+    return Pointer(x, y, (settle(page) and still) if wait else None)
 
 
 def blur(target):
@@ -279,7 +279,7 @@ def click(page, target, at=CENTRE, button="left"):
     return _resting(page)
 
 
-def drag(page, source, to, at=CENTRE, *, duration_ms=DRAG_MS, hold=False):
+def drag(page, source, to, at=CENTRE, *, duration_ms=DRAG_MS, hold=False, wait=True):
     x0, y0 = _point(page, source, at)
     if isinstance(to, tuple):
         x1, y1 = x0 + to[0], y0 + to[1]
@@ -293,7 +293,7 @@ def drag(page, source, to, at=CENTRE, *, duration_ms=DRAG_MS, hold=False):
         _move(page, x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps)
     if not hold:
         page.mouse.up()
-    return _resting(page)
+    return _resting(page, wait)
 
 
 def wheel(page, target=None, *, dx=0, dy=0, at=CENTRE):

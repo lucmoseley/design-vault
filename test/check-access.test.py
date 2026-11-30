@@ -946,6 +946,34 @@ class TimedChange(unittest.TestCase):  # #545
         )
 
 
+class LateTimerRead(Browsed):  # #730
+    # guess, #730: a watch ending 1 ms after load, and a timeout past it
+    WATCH = (0, 1)
+    PAST_WATCH_MS = 50
+
+    def unseen(self, ms):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        for script in (access.flow.COLLECTOR_JS, access.TIMERS_JS):
+            page.add_init_script(script)
+        page.goto(
+            f"data:text/html,<script>setTimeout(() => {{ window.done = 1; }}, {ms});</script>"
+        )
+        page.wait_for_function("() => window.done")
+        return page.evaluate(access.UNSEEN_JS, list(self.WATCH))["timeouts"]
+
+    def test_a_timeout_longer_than_the_watch_that_fired_before_a_late_read_is_unseen(
+        self,
+    ):
+        self.assertEqual(len(self.unseen(self.PAST_WATCH_MS)), 1)
+
+    def test_a_timeout_within_the_watch_that_fired_before_the_read_is_not_unseen_paired_with_test_a_timeout_longer_than_the_watch_that_fired_before_a_late_read_is_unseen(
+        self,
+    ):
+        self.assertEqual(self.unseen(0), [])
+
+
 class PauseClick(Browsed):
     def test_a_clean_page_passes_when_every_actionability_wait_outruns_its_budget_536(
         self,
