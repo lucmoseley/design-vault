@@ -1,4 +1,7 @@
-# #749
+# #759
+import atexit
+import contextlib
+import io
 import itertools
 import json
 import math
@@ -7,8 +10,10 @@ import random
 import subprocess
 import sys
 import tempfile
+import threading
 import types
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
@@ -1026,22 +1031,75 @@ class PageQuiet(unittest.TestCase):
             flow.settle(page, types.SimpleNamespace(quiet=300, timeout=1000))
 
 
-def run(page, *extra, out=None):
+SHARED = None
+RUN_S = 120  # guess, #181
+
+
+def shared_launch():
+    global SHARED
+    if SHARED and (SHARED[1].hung or not SHARED[1].browser.is_connected()):
+        stack, SHARED = SHARED[0], None
+        stack.close()
+    if SHARED is None:
+        stack = contextlib.ExitStack()
+        SHARED = stack, stack.enter_context(runner.launched())
+    return SHARED[1]
+
+
+atexit.register(lambda: SHARED and SHARED[0].close())
+
+
+def bounded(work, seconds=RUN_S):
+    shared = shared_launch()
+    fired = threading.Event()
+
+    def stall():
+        fired.set()
+        runner.kill_browsers()
+
+    timer = threading.Timer(seconds, stall)
+    timer.start()
+    try:
+        got = work(shared)
+    except Exception as exc:
+        if fired.is_set():
+            raise AssertionError(
+                f"ran past {seconds} s, so its browser was killed"
+            ) from exc
+        raise
+    finally:
+        timer.cancel()
+    if fired.is_set():
+        raise AssertionError(f"ran past {seconds} s, so its browser was killed")
+    return got
+
+
+def in_process(argv):
+    def work(shared):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            try:
+                code = flow.main(argv, launch=shared)
+            except SystemExit as exc:
+                code = exc.code
+        return subprocess.CompletedProcess(argv, code, out.getvalue(), err.getvalue())
+
+    proc = bounded(work)
+    child.raise_if_crashed(proc.stderr)
+    return proc
+
+
+def run(page, *extra, out=None, process=False):
     with tempfile.TemporaryDirectory() as scratch:
         out = out or scratch
-        proc = child.run(
-            [
-                sys.executable,
-                SCRIPT,
-                os.path.join(FIXTURES, page),
-                "--out",
-                out,
-                "--quiet",
-                "300",
-                *extra,
-            ],
-            timeout=120,  # guess, #181
-        )
+        argv = [os.path.join(FIXTURES, page), "--out", out, "--quiet", "300", *extra]
+        if process:
+            proc = child.run(
+                [sys.executable, SCRIPT, *argv],
+                timeout=120,  # guess, #181
+            )
+        else:
+            proc = in_process(argv)
         if not os.path.exists(os.path.join(out, "flow.json")):
             return proc, None, None
         with open(os.path.join(out, "flow.json"), encoding="utf8") as fh:
@@ -1062,7 +1120,7 @@ def run_page(html):
 class Measured(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.proc, cls.data, cls.svg = run("pause-and-jolt.html")
+        cls.proc, cls.data, cls.svg = run("pause-and-jolt.html", process=True)
         cls.start = cls.data["edges_ms"][0]
 
     def test_it_exits_1_on_a_pause_or_jolt(self):
@@ -1273,7 +1331,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([e["label"] for e in data["elements"]], ["div#waapi"])
 
     def test_eased_moves_placed_at_their_real_starts_pass_135(self):
-        proc, data, _ = run("smooth.html")
+        proc, data, _ = run("smooth.html", process=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(data["pauses"], [])
         self.assertEqual(data["jolts"], [])
@@ -1603,9 +1661,72 @@ requestAnimationFrame(() => tick());
         self.refuses("still.html", "no Web Animations API animation")
 
 
+class GivenBrowser(unittest.TestCase):
+    def own_launch_refused(self):
+        shared_launch()
+        return unittest.mock.patch.object(
+            runner, "launched", side_effect=AssertionError("launched its own browser")
+        )
+
+    def test_a_measure_on_a_given_browser_leaves_it_open_with_no_context_749(self):
+        for page, code in (("canvas.html", 6), ("smooth.html", 0)):
+            with self.own_launch_refused():
+                proc, _, _ = run(page)
+            self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+            self.assertTrue(shared_launch().browser.is_connected(), page)
+            self.assertEqual(shared_launch().browser.contexts, [], page)
+
+    def test_a_records_run_on_a_given_browser_leaves_it_with_no_context_749(self):
+        with tempfile.TemporaryDirectory() as out, self.own_launch_refused():
+            proc = in_process(["http://127.0.0.1:9/", "--out", out, "--records"])
+        self.assertEqual(proc.returncode, 5, proc.stdout + proc.stderr)
+        self.assertEqual(shared_launch().browser.contexts, [])
+
+    def test_a_given_browser_with_launch_args_is_refused_749(self):
+        with (
+            self.assertRaisesRegex(ValueError, "already carries its args"),
+            runner.chromium(["--mute-audio"], launch=shared_launch()),
+        ):
+            pass
+
+    def test_a_run_past_its_bound_is_failed_and_the_next_gets_a_fresh_browser_749(
+        self,
+    ):
+        def never(shared):
+            with (
+                runner.chromium(launch=shared) as browser,
+                browser.new_context() as context,
+            ):
+                context.new_page().evaluate("new Promise(() => {})")
+
+        def answered(shared):
+            try:
+                never(shared)
+            except runner.RefusedError:
+                return 5
+
+        for work in (never, answered):
+            stuck = shared_launch()
+            with self.assertRaisesRegex(AssertionError, "ran past 1 s"):
+                bounded(work, seconds=1)
+            self.assertIsNot(shared_launch(), stuck, work.__name__)
+            self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
+
+    def test_a_crash_a_run_prints_is_raised_for_the_rerun_to_see_749(self):
+        def crashed(argv, launch):
+            print("Error: Page crashed", file=sys.stderr)
+            return 5
+
+        with (
+            unittest.mock.patch.object(flow, "main", crashed),
+            self.assertRaisesRegex(RuntimeError, "Page crashed"),
+        ):
+            in_process(["page.html"])
+
+
 class Arguments(unittest.TestCase):
     def test_a_viewport_that_is_not_w_by_h_is_a_usage_error(self):
-        proc, data, _ = run("still.html", "--viewport", "1280")
+        proc, data, _ = run("still.html", "--viewport", "1280", process=True)
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertIn("--viewport wants WxH, e.g. 1920x945 — got '1280'", proc.stderr)
         self.assertIsNone(data)
@@ -1647,24 +1768,20 @@ class EarlierRun(unittest.TestCase):
 
 class Sweep(unittest.TestCase):
     def test_a_scroll_handler_writes_in_consecutive_frames(self):
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as play:
-            browser = play.chromium.launch()
-            try:
-                context = browser.new_context()
-                context.add_init_script(flow.COLLECTOR_JS)
-                page = context.new_page()
-                page.goto(
-                    "file://"
-                    + os.path.abspath(os.path.join(FIXTURES, "scroll-handler.html"))
-                )
-                flow.sweep(page)
-                [log] = page.evaluate(
-                    "() => [...window.__flow.rewrites.values()].map((log) => log.map((w) => w.frame))"
-                )
-            finally:
-                browser.close()
+        with (
+            runner.chromium(launch=shared_launch()) as browser,
+            browser.new_context() as context,
+        ):
+            context.add_init_script(flow.COLLECTOR_JS)
+            page = context.new_page()
+            page.goto(
+                "file://"
+                + os.path.abspath(os.path.join(FIXTURES, "scroll-handler.html"))
+            )
+            flow.sweep(page)
+            [log] = page.evaluate(
+                "() => [...window.__flow.rewrites.values()].map((log) => log.map((w) => w.frame))"
+            )
         self.assertGreaterEqual(len(log), 10)
         self.assertEqual(
             [b - a for a, b in itertools.pairwise(log)], [1] * (len(log) - 1)
@@ -2213,4 +2330,4 @@ class MorphPages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main(workers=4)  # measured 39 s, #725
+    child.main(workers=4)  # measured 27 s, #749

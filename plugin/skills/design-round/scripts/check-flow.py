@@ -749,12 +749,14 @@ def sweep(page):
     page.wait_for_timeout(300)
 
 
-def measure(at):
-    with runner.chromium() as browser:
-        context = browser.new_context(
+def measure(at, launch=None):
+    with (
+        runner.chromium(launch=launch) as browser,
+        browser.new_context(
             viewport=at.viewport_size,
             reduced_motion="reduce" if at.reduced_motion else "no-preference",
-        )
+        ) as context,
+    ):
         context.set_default_timeout(at.timeout)
         context.add_init_script(COLLECTOR_JS)
         for attempt in range(ATTEMPTS):
@@ -902,6 +904,9 @@ TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
 CONTROL_CAP = 30  # guess, #318
 SCREEN_CAP = 6  # guess, #318
+FILM_AT_ONCE = (
+    3  # measured: 3 screencasts at once keep 60 fps each, 6 drop to about 35, #750
+)
 CELL_PX = 4  # guess under WCAG's 0.1° fine-pattern limit, about 4 px at 60 cm, #318
 SETTLE_MS = 3000  # guess, #318
 CLOCK_STEP_MS = 100  # guess, #318
@@ -1188,66 +1193,86 @@ def carousel_check(open_page, at, values, phone):
     return {"carousel": records.Answer(faults, True, None)}
 
 
-def _film(page, cdp, seconds):
-    import numpy as np
-    from PIL import Image
+class _Film:
+    def __init__(self, page):
+        self.page, self.frames = page, []
+        self.cdp = page.context.new_cdp_session(page)
+        self.cdp.on("Page.screencastFrame", self._got)
 
-    frames = []
+    def _got(self, e):
+        self.frames.append((e["metadata"]["timestamp"], e["data"]))
+        self.cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
 
-    def got(e):
-        frames.append((e["metadata"]["timestamp"], e["data"]))
-        cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
+    def start(self):
+        size = self.page.viewport_size
+        self.cdp.send(
+            "Page.startScreencast",
+            {
+                "format": "png",
+                "everyNthFrame": 1,
+                "maxWidth": size["width"],
+                "maxHeight": size["height"],
+            },
+        )
 
-    size = page.viewport_size
-    cdp.on("Page.screencastFrame", got)
-    cdp.send(
-        "Page.startScreencast",
-        {
-            "format": "png",
-            "everyNthFrame": 1,
-            "maxWidth": size["width"],
-            "maxHeight": size["height"],
-        },
-    )
-    page.wait_for_timeout(seconds * 1000)
-    cdp.send("Page.stopScreencast")
-    cdp.remove_listener("Page.screencastFrame", got)
-    if not frames:
-        return np.zeros((0,)), []
-    cells = (size["width"] // CELL_PX, size["height"] // CELL_PX)
-    rgb = np.stack(
-        [
-            np.asarray(
-                Image.open(io.BytesIO(base64.b64decode(d)))
-                .convert("RGB")
-                .resize(cells, Image.BOX),
-                dtype=np.float64,
-            )
-            / 255
-            for _, d in frames
-        ]
-    )
-    t0 = frames[0][0]
-    return rgb, [t - t0 for t, _ in frames]
+    def stop(self):
+        self.cdp.send("Page.stopScreencast")
+        self.cdp.remove_listener("Page.screencastFrame", self._got)
+
+    def read(self, seconds):
+        import numpy as np
+        from PIL import Image
+
+        if not self.frames:
+            return np.zeros((0,)), []
+        t0 = self.frames[0][0]
+        self.frames = [(t, d) for t, d in self.frames if t - t0 <= seconds]
+        size = self.page.viewport_size
+        cells = (size["width"] // CELL_PX, size["height"] // CELL_PX)
+        rgb = np.stack(
+            [
+                np.asarray(
+                    Image.open(io.BytesIO(base64.b64decode(d)))
+                    .convert("RGB")
+                    .resize(cells, Image.BOX),
+                    dtype=np.float64,
+                )
+                / 255
+                for _, d in self.frames
+            ]
+        )
+        return rgb, [t - t0 for t, _ in self.frames]
 
 
+# #750
 def flash_check(open_page, at, values, phone):
     v = values["flash"]
-    page = open_page({"width": int(v["screen_w"]), "height": int(v["screen_h"])})
-    cdp = page.context.new_cdp_session(page)
+    size = {"width": int(v["screen_w"]), "height": int(v["screen_h"])}
+    top = open_page(size)
     screens = min(
         SCREEN_CAP,
-        page.evaluate(
+        top.evaluate(
             "() => Math.ceil(document.scrollingElement.scrollHeight / innerHeight)"
         ),
     )
+    scroll = "(k) => scrollTo({ top: k * innerHeight, behavior: 'instant' })"
+    films = []
+    for first in range(0, screens, FILM_AT_ONCE):
+        batch = []
+        for k in range(first, min(screens, first + FILM_AT_ONCE)):
+            page = top if k == 0 else open_page(size)
+            page.evaluate(scroll, k)
+            batch.append(_Film(page))
+            batch[-1].start()
+        batch[-1].page.wait_for_timeout(v["watch"] * 1000)
+        for film in batch:
+            film.stop()
+        films += batch
     point = records.with_label(records.POINT_JS, LABEL_JS)
     faults, moved = [], False
-    for k in range(screens):
-        page.evaluate(
-            "(k) => scrollTo({ top: k * innerHeight, behavior: 'instant' })", k
-        )
-        rgb, times = _film(page, cdp, v["watch"])
+    for k, film in enumerate(films):
+        page = film.page
+        rgb, times = film.read(v["watch"])
         if len(times) < 2:
             continue
         if float(abs(rgb[1:] - rgb[:-1]).max()) > 0:
@@ -1442,11 +1467,11 @@ RUNS = {
 }
 
 
-def run_records(at):
+def run_records(at, launch=None):
     phone = (conditions.PHONE_WIDTH, conditions.HEIGHTS[0], conditions.PHONE)
     values = {line.mode: line.value for line in at.lines}
     out = {}
-    with runner.chromium() as browser:
+    with runner.chromium(launch=launch) as browser:
         open_page = Opener(browser, at)
         try:
             for mode in values:
@@ -1463,11 +1488,11 @@ def run_records(at):
     return out
 
 
-def records_main(at):
+def records_main(at, launch=None):
     when, json_path = answers_file.start(at.out, "motion.json")
     importlib.import_module("numpy")
     importlib.import_module("PIL")
-    got, code = runner.run_browser(lambda: run_records(at), at.timeout, at.url)
+    got, code = runner.run_browser(lambda: run_records(at, launch), at.timeout, at.url)
     if code:
         return code
     answer = records.answers(at.lines, got)
@@ -1587,13 +1612,13 @@ def parse(argv):
     return at
 
 
-def main(argv):
+def main(argv, launch=None):
     at = parse(argv)
     if at.records:
-        return records_main(at)
+        return records_main(at, launch)
     _, json_path = answers_file.start(at.out, "flow.json", "speed.svg", "morph.svg")
     sample, code = runner.run_browser(
-        lambda: measure(at),
+        lambda: measure(at, launch),
         at.timeout,
         at.url,
         (
