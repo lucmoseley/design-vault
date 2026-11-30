@@ -1,7 +1,10 @@
+# #763
+import atexit
 import contextlib
 import os
 import pathlib
 import sys
+import traceback
 import unittest
 
 HERE = os.path.dirname(__file__)
@@ -23,22 +26,36 @@ import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
+# guess, #501
+TEST_CAP_MS = 1500
 OPEN = contextlib.ExitStack()
 BROWSER = None
 
 
-def setUpModule():
+@atexit.register
+def close_browser():
+    if BROWSER is None:
+        return
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        OPEN.close()
+    except (runner.HungCallError, PlaywrightError):
+        traceback.print_exc()
+        os._exit(1)
+
+
+def browser():
+    # #752
     global BROWSER
-    BROWSER = OPEN.enter_context(runner.chromium())
-
-
-def tearDownModule():
-    OPEN.close()
+    if BROWSER is None:
+        BROWSER = OPEN.enter_context(runner.chromium())
+    return BROWSER
 
 
 class OnThePage(unittest.TestCase):
     def setUp(self):
-        self.page = BROWSER.new_page()
+        self.page = browser().new_page()
         self.addCleanup(self.page.close)
         self.page.goto(PAGE)
 
@@ -247,23 +264,25 @@ class Refusals(OnThePage):
 
 
 class Settle(OnThePage):
+    def short_cap(self):
+        self.addCleanup(setattr, pointer, "SETTLE_CAP_MS", pointer.SETTLE_CAP_MS)
+        pointer.SETTLE_CAP_MS = TEST_CAP_MS
+
     def test_a_target_that_never_holds_still_is_pointed_at_once_the_cap_passes_unsettled(
         self,
     ):
-        # guess, #501
-        self.addCleanup(setattr, pointer, "SETTLE_CAP_MS", pointer.SETTLE_CAP_MS)
-        pointer.SETTLE_CAP_MS = 1500
+        self.short_cap()
         self.assertFalse(pointer.hover(self.page, "#crawler").settled)
         self.assertTrue(pointer.hover(self.page, "#count").settled)
 
     def test_a_target_under_an_animation_that_waits_for_ever_to_start_reads_settled(
         self,
     ):
-        self.addCleanup(setattr, pointer, "SETTLE_CAP_MS", pointer.SETTLE_CAP_MS)
-        pointer.SETTLE_CAP_MS = 1500
+        self.short_cap()
         self.assertTrue(pointer.hover(self.page, "#pinned").settled)
 
     def test_a_page_still_moving_at_the_cap_reads_unsettled(self):
+        self.short_cap()
         self.page.evaluate(
             "() => setInterval(() => { document.body.dataset.tick = performance.now(); }, 100)"
         )
@@ -283,12 +302,12 @@ class Settle(OnThePage):
 
 class Watched(OnThePage):
     def setUp(self):
-        self.page = BROWSER.new_page()
+        self.page = browser().new_page()
         self.addCleanup(self.page.close)
         self.page.add_init_script(pointer.WATCH_JS)
         self.page.goto(PAGE)
         # guess, #501
-        for name, value in (("QUIET_MS", 60000), ("SETTLE_CAP_MS", 1500)):
+        for name, value in (("QUIET_MS", 60000), ("SETTLE_CAP_MS", TEST_CAP_MS)):
             self.addCleanup(setattr, pointer, name, getattr(pointer, name))
             setattr(pointer, name, value)
 
@@ -434,4 +453,5 @@ class Watched(OnThePage):
 
 
 if __name__ == "__main__":
-    child.main()
+    # 4 as check-flow and check-state: 8 measured past run-lanes.sh's lane room, #656
+    child.main(workers=4)
