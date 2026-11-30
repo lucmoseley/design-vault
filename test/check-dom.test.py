@@ -2,19 +2,19 @@ import collections
 import contextlib
 import glob
 import hashlib
-import http.server
 import json
 import os
 import pathlib
 import re
 import sys
 import tempfile
-import threading
+import typing
 import unittest
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+import localhost  # noqa: E402
 
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
 RULES = os.path.join(HERE, "..", "plugin", "skills", "design-critique", "rules")
@@ -49,13 +49,8 @@ PROGRAM_S = 60
 
 def site(page, missing, status):
 
-    class Handler(http.server.SimpleHTTPRequestHandler):
-        def __init__(self, *a, **k):
-            super().__init__(*a, directory=str(FIXTURES), **k)
-
-        def log_message(self, *a):
-            pass
-
+    class Handler(localhost.Quiet):
+        @typing.override
         def do_GET(self):
             path = self.path.split("?")[0]
             if path != "/" and (FIXTURES / path.lstrip("/")).is_file():
@@ -66,10 +61,7 @@ def site(page, missing, status):
             self.end_headers()
             self.wfile.write(body)
 
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    OPEN.callback(server.shutdown)
-    return f"http://127.0.0.1:{server.server_port}/"
+    return OPEN.enter_context(localhost.served(Handler, FIXTURES)) + "/"
 
 
 def setUpModule():
