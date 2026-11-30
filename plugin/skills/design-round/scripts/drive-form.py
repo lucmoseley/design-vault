@@ -374,7 +374,7 @@ def fill(page, form=None, *, bad=(), values=None, timeout=TIMEOUT_MS):
                 out.append(Filled(field.key, value, planted, None, moved))
                 break
             valid, message = page.locator(field.key).first.evaluate(
-                "(el) => [el.validity.valid, el.validationMessage]"
+                "(el) => [el.validity.valid, el.validationMessage]", timeout=timeout
             )
             if not valid and value is not None and planted is None and note is None:
                 note = f"the browser refuses this value: {message}"
@@ -432,16 +432,18 @@ def _set_field(page, field, value, timeout):
         return
     element = page.locator(field.key).first
     if field.type == "checkbox":
-        element.set_checked(value, force=True)
+        element.set_checked(value, force=True, timeout=timeout)
     elif field.type == "radio":
         quoted = value.replace("\\", "\\\\").replace('"', '\\"')
-        page.locator(f'{field.key}[value="{quoted}"]').set_checked(True, force=True)
+        page.locator(f'{field.key}[value="{quoted}"]').set_checked(
+            True, force=True, timeout=timeout
+        )
     elif field.type == "select":
-        element.select_option(value=value)
+        element.select_option(value=value, timeout=timeout)
     elif field.type in PICKED:
-        element.fill(value)
+        element.fill(value, timeout=timeout)
     else:
-        element.fill("")
+        element.fill("", timeout=timeout)
         element.press_sequentially(value, timeout=timeout)
 
 

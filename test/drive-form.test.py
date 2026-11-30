@@ -24,6 +24,7 @@ import siblings  # noqa: E402
 
 driver = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
+overlay = siblings.load(SCRIPTS, "drive-overlay.py")
 PAGE_FILE = pathlib.Path(HERE, "fixtures", "drivers", "form.html").resolve()
 PAGE = PAGE_FILE.as_uri()
 OPEN = contextlib.ExitStack()
@@ -155,22 +156,35 @@ class Fill(OnThePage):
 
 
 class SlowKeys(unittest.TestCase):
-    def test_typing_outlasts_a_short_default_action_timeout_747(self):
-        # #747
-        action_ms = 2000
-        value = "Ada Lovelace"
-        per_key_ms = 2 * action_ms // len(value)
-        page = BROWSER.new_page()
-        self.addCleanup(page.close)
-        page.set_content(
+    VALUE = "Ada Lovelace"
+
+    def setUp(self):
+        self.page = BROWSER.new_page()
+        self.addCleanup(self.page.close)
+        # guess, #747: typing takes twice the default action timeout
+        per_key_ms = 2 * overlay.ACTION_TIMEOUT_MS // len(self.VALUE)
+        self.page.set_content(
             '<form id="slow"><input id="slow-name" name="name"></form><script>'
             "document.getElementById('slow-name').addEventListener('keydown', () => {"
             f" const end = performance.now() + {per_key_ms};"
             " while (performance.now() < end); });</script>"
         )
-        page.set_default_timeout(action_ms)
-        driver.fill(page, "#slow", values={"#slow-name": value})
-        self.assertEqual(page.input_value("#slow-name"), value)
+        self.page.set_default_timeout(overlay.ACTION_TIMEOUT_MS)
+
+    def test_typing_outlasts_a_short_default_action_timeout_747(self):
+        driver.fill(self.page, "#slow", values={"#slow-name": self.VALUE})
+        self.assertEqual(self.page.input_value("#slow-name"), self.VALUE)
+
+    def test_a_timeout_shorter_than_the_typing_stops_it_747(self):
+        from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+        with self.assertRaisesRegex(PlaywrightTimeout, "press_sequentially"):
+            driver.fill(
+                self.page,
+                "#slow",
+                values={"#slow-name": self.VALUE},
+                timeout=overlay.ACTION_TIMEOUT_MS,
+            )
 
 
 class BadSubmit(OnThePage):
