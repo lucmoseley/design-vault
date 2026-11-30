@@ -749,12 +749,14 @@ def sweep(page):
     page.wait_for_timeout(300)
 
 
-def measure(at):
-    with runner.chromium() as browser:
-        context = browser.new_context(
+def measure(at, launch=None):
+    with (
+        runner.chromium(launch=launch) as browser,
+        browser.new_context(
             viewport=at.viewport_size,
             reduced_motion="reduce" if at.reduced_motion else "no-preference",
-        )
+        ) as context,
+    ):
         context.set_default_timeout(at.timeout)
         context.add_init_script(COLLECTOR_JS)
         for attempt in range(ATTEMPTS):
@@ -1442,11 +1444,11 @@ RUNS = {
 }
 
 
-def run_records(at):
+def run_records(at, launch=None):
     phone = (conditions.PHONE_WIDTH, conditions.HEIGHTS[0], conditions.PHONE)
     values = {line.mode: line.value for line in at.lines}
     out = {}
-    with runner.chromium() as browser:
+    with runner.chromium(launch=launch) as browser:
         open_page = Opener(browser, at)
         try:
             for mode in values:
@@ -1463,11 +1465,11 @@ def run_records(at):
     return out
 
 
-def records_main(at):
+def records_main(at, launch=None):
     when, json_path = answers_file.start(at.out, "motion.json")
     importlib.import_module("numpy")
     importlib.import_module("PIL")
-    got, code = runner.run_browser(lambda: run_records(at), at.timeout, at.url)
+    got, code = runner.run_browser(lambda: run_records(at, launch), at.timeout, at.url)
     if code:
         return code
     answer = records.answers(at.lines, got)
@@ -1587,13 +1589,13 @@ def parse(argv):
     return at
 
 
-def main(argv):
+def main(argv, launch=None):
     at = parse(argv)
     if at.records:
-        return records_main(at)
+        return records_main(at, launch)
     _, json_path = answers_file.start(at.out, "flow.json", "speed.svg", "morph.svg")
     sample, code = runner.run_browser(
-        lambda: measure(at),
+        lambda: measure(at, launch),
         at.timeout,
         at.url,
         (

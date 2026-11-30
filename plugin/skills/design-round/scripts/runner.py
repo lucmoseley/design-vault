@@ -220,12 +220,14 @@ class CallWatch:
         self._thread.join()
 
 
+class Launch:
+    def __init__(self, browser, pid):
+        self.browser, self.pid, self.hung = browser, pid, False
+
+
 @contextlib.contextmanager
-def chromium(args=()):
-    import greenlet
-    import playwright
+def launched(args=()):
     from playwright.sync_api import Error as PlaywrightError
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
@@ -234,49 +236,70 @@ def chromium(args=()):
             browser = play.chromium.launch(args=list(args))
         except PlaywrightError as exc:
             raise NoBrowserError(first_line(exc)) from exc
-        launched = proc_tree.browser_pids(
-            set(proc_tree.descendants(os.getpid())) - before
-        )
-        watch = None
-        if len(launched) == 1:
-            watch = CallWatch(
-                launched[0],
-                browser._impl_obj,
-                greenlet.getcurrent(),
-                os.path.dirname(playwright.__file__) + os.sep,
-            )
-        else:
+        pids = proc_tree.browser_pids(set(proc_tree.descendants(os.getpid())) - before)
+        if len(pids) != 1:
             print(
-                f"no call watch: /proc shows {len(launched)} new browser processes, "
+                f"no call watch: /proc shows {len(pids)} new browser processes, "
                 "not one, so a hung call can wait for ever (#432, #459)",
                 file=sys.stderr,
             )
+        launch = Launch(browser, pids[0] if len(pids) == 1 else None)
         try:
-            yield browser
-        except Exception as exc:
-            if watch and watch.fired:
-                raise HungCallError(watch.fired) from exc
-            if (
-                watch
-                and isinstance(exc, PlaywrightError)
-                and not isinstance(exc, PlaywrightTimeout)
-                and (why := watch.renderer_death(exc))
-            ):
-                raise HungCallError(why) from exc
-            if isinstance(exc, PlaywrightTimeout):
-                raise PageTimeoutError(first_line(exc)) from exc
-            if isinstance(exc, PlaywrightError):
-                raise RefusedError(first_line(exc)) from exc
-            raise
-        else:
-            if watch and watch.fired:
-                raise HungCallError(watch.fired)
+            yield launch
         finally:
-            if watch:
-                watch.stop()
             # #464
-            if not (watch and watch.fired):
+            if not launch.hung:
                 browser.close()
+
+
+@contextlib.contextmanager
+def guarded(launch):
+    import greenlet
+    import playwright
+    from playwright.sync_api import Error as PlaywrightError
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    watch = None
+    if launch.pid is not None:
+        watch = CallWatch(
+            launch.pid,
+            launch.browser._impl_obj,
+            greenlet.getcurrent(),
+            os.path.dirname(playwright.__file__) + os.sep,
+        )
+    try:
+        yield launch.browser
+    except Exception as exc:
+        if watch and watch.fired:
+            raise HungCallError(watch.fired) from exc
+        if (
+            watch
+            and isinstance(exc, PlaywrightError)
+            and not isinstance(exc, PlaywrightTimeout)
+            and (why := watch.renderer_death(exc))
+        ):
+            raise HungCallError(why) from exc
+        if isinstance(exc, PlaywrightTimeout):
+            raise PageTimeoutError(first_line(exc)) from exc
+        if isinstance(exc, PlaywrightError):
+            raise RefusedError(first_line(exc)) from exc
+        raise
+    else:
+        if watch and watch.fired:
+            raise HungCallError(watch.fired)
+    finally:
+        if watch:
+            watch.stop()
+            launch.hung = launch.hung or bool(watch.fired)
+
+
+@contextlib.contextmanager
+def chromium(args=(), launch=None):
+    if launch is not None and args:
+        raise ValueError("a launch given to chromium() already carries its args")
+    with contextlib.ExitStack() as stack:
+        launch = launch or stack.enter_context(launched(args))
+        yield stack.enter_context(guarded(launch))
 
 
 def run_browser(work, timeout, url=None, unmeasurable=None):

@@ -1,4 +1,7 @@
-# #749
+# #759
+import atexit
+import contextlib
+import io
 import itertools
 import json
 import math
@@ -1026,22 +1029,39 @@ class PageQuiet(unittest.TestCase):
             flow.settle(page, types.SimpleNamespace(quiet=300, timeout=1000))
 
 
-def run(page, *extra, out=None):
+STACK = contextlib.ExitStack()
+atexit.register(STACK.close)
+LAUNCH = None
+
+
+def launch():
+    global LAUNCH
+    LAUNCH = LAUNCH or STACK.enter_context(runner.launched())
+    return LAUNCH
+
+
+def in_process(argv):
+    shared = launch()
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = flow.main(argv, launch=shared)
+        except SystemExit as exc:
+            code = exc.code
+    return subprocess.CompletedProcess(argv, code, out.getvalue(), err.getvalue())
+
+
+def run(page, *extra, out=None, process=False):
     with tempfile.TemporaryDirectory() as scratch:
         out = out or scratch
-        proc = child.run(
-            [
-                sys.executable,
-                SCRIPT,
-                os.path.join(FIXTURES, page),
-                "--out",
-                out,
-                "--quiet",
-                "300",
-                *extra,
-            ],
-            timeout=120,  # guess, #181
-        )
+        argv = [os.path.join(FIXTURES, page), "--out", out, "--quiet", "300", *extra]
+        if process:
+            proc = child.run(
+                [sys.executable, SCRIPT, *argv],
+                timeout=120,  # guess, #181
+            )
+        else:
+            proc = in_process(argv)
         if not os.path.exists(os.path.join(out, "flow.json")):
             return proc, None, None
         with open(os.path.join(out, "flow.json"), encoding="utf8") as fh:
@@ -1062,7 +1082,7 @@ def run_page(html):
 class Measured(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.proc, cls.data, cls.svg = run("pause-and-jolt.html")
+        cls.proc, cls.data, cls.svg = run("pause-and-jolt.html", process=True)
         cls.start = cls.data["edges_ms"][0]
 
     def test_it_exits_1_on_a_pause_or_jolt(self):
@@ -1273,7 +1293,7 @@ class Pages(unittest.TestCase):
         self.assertEqual([e["label"] for e in data["elements"]], ["div#waapi"])
 
     def test_eased_moves_placed_at_their_real_starts_pass_135(self):
-        proc, data, _ = run("smooth.html")
+        proc, data, _ = run("smooth.html", process=True)
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(data["pauses"], [])
         self.assertEqual(data["jolts"], [])
@@ -1603,9 +1623,25 @@ requestAnimationFrame(() => tick());
         self.refuses("still.html", "no Web Animations API animation")
 
 
+class GivenBrowser(unittest.TestCase):
+    def test_a_measure_on_a_given_browser_leaves_it_open_with_no_context_749(self):
+        for page, code in (("canvas.html", 6), ("smooth.html", 0)):
+            proc, _, _ = run(page)
+            self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
+            self.assertTrue(launch().browser.is_connected(), page)
+            self.assertEqual(launch().browser.contexts, [], page)
+
+    def test_a_given_browser_with_launch_args_is_refused_749(self):
+        with (
+            self.assertRaisesRegex(ValueError, "already carries its args"),
+            runner.chromium(["--mute-audio"], launch=launch()),
+        ):
+            pass
+
+
 class Arguments(unittest.TestCase):
     def test_a_viewport_that_is_not_w_by_h_is_a_usage_error(self):
-        proc, data, _ = run("still.html", "--viewport", "1280")
+        proc, data, _ = run("still.html", "--viewport", "1280", process=True)
         self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
         self.assertIn("--viewport wants WxH, e.g. 1920x945 — got '1280'", proc.stderr)
         self.assertIsNone(data)
@@ -1647,24 +1683,20 @@ class EarlierRun(unittest.TestCase):
 
 class Sweep(unittest.TestCase):
     def test_a_scroll_handler_writes_in_consecutive_frames(self):
-        from playwright.sync_api import sync_playwright
-
-        with sync_playwright() as play:
-            browser = play.chromium.launch()
-            try:
-                context = browser.new_context()
-                context.add_init_script(flow.COLLECTOR_JS)
-                page = context.new_page()
-                page.goto(
-                    "file://"
-                    + os.path.abspath(os.path.join(FIXTURES, "scroll-handler.html"))
-                )
-                flow.sweep(page)
-                [log] = page.evaluate(
-                    "() => [...window.__flow.rewrites.values()].map((log) => log.map((w) => w.frame))"
-                )
-            finally:
-                browser.close()
+        with (
+            runner.chromium(launch=launch()) as browser,
+            browser.new_context() as context,
+        ):
+            context.add_init_script(flow.COLLECTOR_JS)
+            page = context.new_page()
+            page.goto(
+                "file://"
+                + os.path.abspath(os.path.join(FIXTURES, "scroll-handler.html"))
+            )
+            flow.sweep(page)
+            [log] = page.evaluate(
+                "() => [...window.__flow.rewrites.values()].map((log) => log.map((w) => w.frame))"
+            )
         self.assertGreaterEqual(len(log), 10)
         self.assertEqual(
             [b - a for a, b in itertools.pairwise(log)], [1] * (len(log) - 1)
@@ -2213,4 +2245,4 @@ class MorphPages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main(workers=4)  # measured 39 s, #725
+    child.main(workers=4)  # measured 27 s, #749
