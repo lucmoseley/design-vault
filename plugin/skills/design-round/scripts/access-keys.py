@@ -632,11 +632,16 @@ STILL_JS = (
     "(e, [limit, ms, within]) => new Promise((done) => {"
     + SIG_JS
     + r"""
+  const box = e.getBoundingClientRect();
+  const over = (r) => r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom;
+  const covering = () => document.getAnimations().some((a) => a.playState === 'running' &&
+    Number.isFinite(a.effect?.getComputedTiming().endTime) && a.effect.target &&
+    !e.contains(a.effect.target) && over(a.effect.target.getBoundingClientRect()));
   let last = sig(), since = performance.now();
   const began = since;
   const tick = (now) => {
     const s = sig();
-    if (s !== last) { last = s; since = now; }
+    if (s !== last || covering()) { last = s; since = now; }
     else if (now - since >= ms) return done(true);
     if (now - began >= within) return done(false);
     requestAnimationFrame(tick);
@@ -725,17 +730,16 @@ TURNED_JS = r"""
 
 
 def turned(page, handles, until):
-    def now():
-        return page.evaluate("() => performance.now()")
-
-    starts, read = [_shot(page, h, True) for h in handles], min(now(), until)
+    clock = prelude.clock(page.context)
+    starts = [_shot(page, h, True) for h in handles]
+    read = min(prelude.page_now(page), until)
     moved = [False] * len(handles)
 
     def judged():
         return [m or h.evaluate(TURNED_JS) for h, m in zip(handles, moved, strict=True)]
 
-    while not all(judged()) and (left := until - now()) > 0:
-        prelude.clock(page.context).wait(page, min(ROTATE_POLL_MS, left))
+    while not all(judged()) and (left := until - prelude.page_now(page)) > 0:
+        clock.wait(page, min(ROTATE_POLL_MS, left))
         moved = [
             m or _differs(s, _shot(page, h, True))
             for h, s, m in zip(handles, starts, moved, strict=True)

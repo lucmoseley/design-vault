@@ -1198,10 +1198,6 @@ def loaded_page(context, url, *scripts):
     return page
 
 
-def page_now(page):
-    return page.evaluate("() => performance.now()")
-
-
 def wait_until(page, due):
     clock = prelude.clock(page.context)
     clock.wait(page, due - clock.now(page))
@@ -1226,7 +1222,7 @@ class DrawnWatch:
 
     def beside(self, page, read):
         due = watched_from_now(page, self.watch_ms)
-        if prelude.clock(self.page.context).now(self.page) <= self.due:
+        if prelude.clock(page.context).now(self.page) <= self.due:
             self.shoot_after()
         wait_until(page, due)
         got = read()
@@ -1293,25 +1289,24 @@ def pause_answer(context, url, carousels, spans, *, watch_ms=WATCH_MS):
             declared.append(Carousel(c["subject"], el, span_of(spans, n, c["subject"])))
     turning, stilled, others, unseen, read = [], [], [], None, since
     if page.evaluate(prelude.page_js(TIMED_JS), len(carousels)):
-        clock.wait(page, origin + since - page_now(page))
-        turns, read = keys.turned(
-            page, [c.el for c in declared], origin + until
-        )  # #642
+        opens, closes = origin + since, origin + until
+        clock.wait(page, opens - prelude.page_now(page))
+        turns, read = keys.turned(page, [c.el for c in declared], closes)  # #642
         read -= origin
         for c, m in zip(declared, turns, strict=True):
             if m:
                 turning.append(c)
             else:
                 stilled.append((c.subject, m is False))
-        clock.wait(page, origin + until - page_now(page))
+        clock.wait(page, closes - prelude.page_now(page))
         others = page.evaluate(
             prelude.page_js(ROTATION_JS),
-            [list(carousels), origin + since, origin + until],  # #628
+            [list(carousels), opens, closes],  # #628
         )
         if not page.evaluate(LIVE_JS):
             stilled = []
         if not stilled:
-            timers = page.evaluate(UNSEEN_JS, [origin + since, origin + until])
+            timers = page.evaluate(UNSEEN_JS, [opens, closes])
             if timers["intervals"] or timers["timeouts"]:
                 unseen = timers
     stopped, held, held_others, unclickable = set(), set(), set(), 0
@@ -1346,7 +1341,7 @@ def pause_answer(context, url, carousels, spans, *, watch_ms=WATCH_MS):
             ):
                 held.add(k)
         if len(held_others) < len(others):
-            clicked = page_now(page)
+            clicked = prelude.page_now(page)
             clock.wait(page, hold_ms(None))
             moved = page.evaluate(prelude.page_js(ROTATED_JS), clicked)
             held_others.update(set(range(len(others))) - set(moved))

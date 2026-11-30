@@ -6,6 +6,7 @@ import pathlib
 import re
 import sys
 import tempfile
+import time
 import types
 import unittest
 import urllib.parse
@@ -19,6 +20,7 @@ SCRIPT = os.path.join(
 FIXTURES = os.path.join(HERE, "fixtures", "access")
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+import page_clock  # noqa: E402
 
 REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements.txt"))
 
@@ -98,7 +100,7 @@ READS = []
 
 def setUpModule():
     siblings.load(SCRIPTS, "check-access.py")
-    wall, prelude.CLOCK = prelude.CLOCK, prelude.PageClock()
+    wall, prelude.CLOCK = prelude.CLOCK, page_clock.PageClock()
     try:
         with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
             runs = [pool.submit(check, name) for name in RUNS]
@@ -118,15 +120,15 @@ def script(*args, timeout):
 
 # #732
 CLOCKED = (
-    "import runpy, sys; sys.path.insert(0, sys.argv[1]); import siblings; "
-    "prelude = siblings.load(sys.argv[1], 'access-page.py'); prelude.CLOCK = prelude.PageClock(); "
-    "sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+    "import runpy, sys; sys.path[:0] = sys.argv[1:3]; import siblings, page_clock; "
+    "prelude = siblings.load(sys.argv[1], 'access-page.py'); prelude.CLOCK = page_clock.PageClock(); "
+    "sys.argv = sys.argv[3:]; runpy.run_path(sys.argv[0], run_name='__main__')"
 )
 
 
 def clocked(*args, timeout):
     return child.run(
-        [sys.executable, "-c", CLOCKED, SCRIPTS, SCRIPT, *args], timeout=timeout
+        [sys.executable, "-c", CLOCKED, SCRIPTS, HERE, SCRIPT, *args], timeout=timeout
     )
 
 
@@ -588,6 +590,22 @@ class CarouselWatch(unittest.TestCase):
                     browser.close()
         finally:
             keys._shot = shot
+
+
+class WallClockUnits(unittest.TestCase):
+    def test_the_wall_clock_reads_and_waits_in_milliseconds_and_never_a_negative_wait_732(
+        self,
+    ):
+        waits = []
+        page = types.SimpleNamespace(wait_for_timeout=waits.append)
+        before = time.monotonic() * 1000
+        read = prelude.WALL.now(page)
+        self.assertLessEqual(before, read)
+        self.assertLessEqual(read, time.monotonic() * 1000)
+        prelude.WALL.wait(page, 250)
+        prelude.WALL.wait(page, -40)
+        self.assertEqual(waits, [250, 0])
+        self.assertIs(prelude.clock(types.SimpleNamespace()), prelude.WALL)
 
 
 class FakeClock:
