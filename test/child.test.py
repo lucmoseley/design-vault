@@ -711,7 +711,7 @@ class Workers(unittest.TestCase):
         self.assertNotIn("workers", done.stderr)
 
 
-# measured 43 s on one, 7 s on 12, #751
+# measured 43 s on one, 8 s on 12, #751
 WORKERS = 12
 
 
