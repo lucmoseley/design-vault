@@ -6,7 +6,9 @@
 <!-- Two rotating carousels for vault.carousel-focus (#315), run with keyboard-tier01-parts.json.
      spin-on: rotates while focus or the pointer is in it, its Next button sends focus to the slide, and its
        Next button comes before its Pause button.
-     spin-held: built right, rotating until focus or the pointer is in it, Pause first. -->
+     spin-held: built right, rotating until focus or the pointer is in it, Pause first; its border fades
+       darker under the pointer, and spin-veil, its sibling drawn over its foot, fades in over 1.5 s, past still's 250 ms
+       quiet (a guess), neither a turn (#732). -->
 <style>
   body { margin: 0; font: 16px/1.5 sans-serif; color: #222; background: #fff }
   :focus-visible { outline: 3px solid #b3261e; outline-offset: 2px }
@@ -15,6 +17,10 @@
   .carousel { overflow: hidden; width: 300px; border: 1px solid #767676; margin: 8px 0 }
   .track { display: flex; width: 600px }
   .slide { width: 300px; flex: none; padding: 16px; box-sizing: border-box }
+  #spin-held { transition: border-color 0.3s }
+  #spin-held:hover { border-color: #0a3542 }
+  #spin-veil { position: relative; height: 48px; margin-top: -56px; background: #0a3542; opacity: 0; pointer-events: none; transition: opacity 1.5s }
+  #spin-held:hover + #spin-veil { opacity: 0.6 }
 </style>
 <main>
   <div class="carousel" id="spin-on">
@@ -32,6 +38,7 @@
     </div>
     <button class="next">Next</button>
   </div>
+  <div id="spin-veil"></div>
 </main>
 <script>
   for (const c of document.querySelectorAll('.carousel')) {

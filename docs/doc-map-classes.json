@@ -779,7 +779,7 @@
 		"class": "generated-only",
 		"classQualifier": null,
 		"role": "Which test files read which tracked files; workflow-core keeps it fresh, and no selector here reads it (README §Validating the library)",
-		"route": "node <workflow-core>/scripts/generate-test-read-edges.js; never hand-edited",
+		"route": "`npm run gen:test-read-edges`; never hand-edited",
 		"consumes": null
 	}
 }
