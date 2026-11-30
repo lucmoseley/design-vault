@@ -1096,7 +1096,7 @@ def run(page, *extra, out=None, process=False):
         if process:
             proc = child.run(
                 [sys.executable, SCRIPT, *argv],
-                timeout=120,  # guess, #181
+                timeout=RUN_S,
             )
         else:
             proc = in_process(argv)
@@ -1740,7 +1740,7 @@ class EarlierRun(unittest.TestCase):
                     fh.write("{}")
             proc = child.run(
                 [sys.executable, SCRIPT, page, "--out", out, *extra],
-                timeout=120,  # guess, #181
+                timeout=RUN_S,
             )
             self.assertEqual(proc.returncode, code, proc.stdout + proc.stderr)
             self.assertIn(why, proc.stdout + proc.stderr)
