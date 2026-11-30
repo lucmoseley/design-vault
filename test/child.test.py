@@ -36,8 +36,15 @@ def alive(pid):
         return False
 
 
+def kill(pid):
+    with contextlib.suppress(ProcessLookupError):
+        os.kill(pid, signal.SIGKILL)
+
+
 # guess, #438
 RENDERER_S, HELD_S = 30, 10 * child.WATCH_S
+# guess, #690
+BEFORE_S, WALL_OFF_S = child.SLACK_S / 2, 0.25
 # What `playwright==1.61.0` raised for a killed renderer, measured in #439; the trailing space is its own.
 SAID = {
     "Page.evaluate: Target crashed ": "Target crashed",
@@ -50,10 +57,11 @@ CRASHES = f"""
 import subprocess, sys, time
 runs, crash_on, kind, said = sys.argv[1], sys.argv[2].split(","), sys.argv[3], sys.argv[4]
 flag = ["headless_shell " + {child.RENDERER.decode()!r}] if kind == "renderer" else []
+began = time.time()
 grandchild = subprocess.Popen([sys.executable, "-c", "import time; time.sleep({RENDERER_S})", *flag])
 time.sleep({HELD_S})
 with open(runs, "a") as fh:
-    print(grandchild.pid, time.time(), file=fh)
+    print(grandchild.pid, time.time(), began, file=fh)
 grandchild.kill()
 with open(runs) as fh:
     n = len(fh.read().splitlines())
@@ -74,7 +82,11 @@ class Kills:
 
     def killed(self):
         with open(self.runs, encoding="utf8") as fh:
-            return [(float(t), int(pid)) for pid, t in map(str.split, fh)]
+            return [(float(t), int(pid)) for pid, t, *_ in map(str.split, fh)]
+
+    def began(self):
+        with open(self.runs, encoding="utf8") as fh:
+            return [(float(b), int(pid)) for pid, _, b in map(str.split, fh)]
 
 
 class Rerun(Kills, unittest.TestCase):
@@ -129,6 +141,15 @@ class Rerun(Kills, unittest.TestCase):
     def test_a_kill_of_its_pid_after_the_renderer_ended_is_not_run_again(self):
         r, _ = self.run_with(
             "1", lambda since: [(t + 60, pid) for t, pid in self.killed()]
+        )
+        self.assertIn(DEFAULT_SAID, r.stderr)
+        self.assertEqual(len(self.killed()), 1)
+
+    def test_a_kill_of_its_pid_before_the_renderer_began_is_not_run_again_690_paired_with_test_a_crash_after_earlyoom_killed_its_renderer_is_run_once_more_431(
+        self,
+    ):
+        r, _ = self.run_with(
+            "1", lambda since: [(b - BEFORE_S, pid) for b, pid in self.began()]
         )
         self.assertIn(DEFAULT_SAID, r.stderr)
         self.assertEqual(len(self.killed()), 1)
@@ -239,8 +260,129 @@ class Run(unittest.TestCase):
                 fh.write('{"a": 1}')
             self.assertEqual(child.output_json(r, path, before), {"a": 1})
 
+    def test_a_descendant_begun_in_the_dump_wait_is_killed_690_paired_with_test_a_stall_leaves_with_its_stack_and_tree_and_the_tree_killed_430(
+        self,
+    ):
+        with self.assertRaises(child.StallError) as caught:
+            child.run([sys.executable, "-c", SPAWNS_IN_THE_WAIT], timeout=STALL_S)
+        out = caught.exception.output
+        self.assertTrue(out, "the child printed no late pid")
+        late = int(out.split()[0])
+        self.addCleanup(kill, late)
+        deadline = time.monotonic() + child.GRACE_S
+        while alive(late) and time.monotonic() < deadline:
+            time.sleep(child.WATCH_S)
+        self.assertFalse(
+            alive(late), "a descendant begun in the dump wait outlived the stall"
+        )
+
     def test_a_stall_is_a_timeout_to_code_that_catches_one(self):
         self.assertTrue(issubclass(child.StallError, child.subprocess.TimeoutExpired))
+
+
+SPAWNS_IN_THE_WAIT = f"""
+import signal, subprocess, time
+def late(*_):
+    time.sleep({child.DUMP_S / 2})
+    p = subprocess.Popen(["sleep", "{FOREVER_S}"], start_new_session=True)
+    print(p.pid, flush=True)
+signal.signal(signal.SIGUSR1, late)
+time.sleep({FOREVER_S})
+"""
+# A process may rename only itself: https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html
+NAMES_ITSELF = f"""
+import time
+with open("/proc/self/comm", "wb") as fh:
+    fh.write(b"\\xff\\xfe")
+print(flush=True)
+time.sleep({FOREVER_S})
+"""
+SPAWNS_LATE = f"""
+import subprocess, sys
+sys.stdin.readline()
+late = subprocess.Popen(["sleep", "{FOREVER_S}"], start_new_session=True)
+print(late.pid, flush=True)
+sys.stdin.readline()
+"""
+
+
+class KillTree(unittest.TestCase):
+    def sleeper(self):
+        p = subprocess.Popen(["sleep", str(FOREVER_S)])
+        self.addCleanup(p.wait)
+        self.addCleanup(p.kill)
+        return p
+
+    def test_a_descendant_begun_after_the_first_read_is_killed_690(self):
+        root = subprocess.Popen(
+            [sys.executable, "-c", SPAWNS_LATE],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        self.addCleanup(root.__exit__, None, None, None)
+        self.addCleanup(root.kill)
+        first, _ = child.tree(root.pid)
+        root.stdin.write("\n")
+        root.stdin.flush()
+        late = int(root.stdout.readline())
+        self.assertNotIn(late, first)
+        child.kill_tree(root.pid, first)
+        deadline = time.monotonic() + child.GRACE_S
+        while alive(late) and time.monotonic() < deadline:
+            time.sleep(child.WATCH_S)
+        self.assertFalse(alive(late), "the late descendant outlived the kill")
+        self.assertTrue(alive(root.pid), "the root is the caller's to kill")
+
+    def test_a_descendant_of_a_reused_root_pid_is_not_killed_690_paired_with_test_a_descendant_begun_after_the_first_read_is_killed_690(
+        self,
+    ):
+        root = subprocess.Popen(
+            [sys.executable, "-c", SPAWNS_LATE],
+            stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE,
+            text=True,
+        )
+        self.addCleanup(root.__exit__, None, None, None)
+        self.addCleanup(root.kill)
+        first, _ = child.tree(root.pid)
+        root.stdin.write("\n")
+        root.stdin.flush()
+        late = int(root.stdout.readline())
+        self.addCleanup(kill, late)
+        child.kill_tree(root.pid, {**first, root.pid: first[root.pid] - 1})
+        time.sleep(child.WATCH_S)
+        self.assertTrue(alive(late), "a descendant of a reused root pid was killed")
+
+    def test_a_recorded_pid_whose_start_time_differs_is_not_killed_690_paired_with_test_a_recorded_pid_that_left_the_tree_is_killed_by_its_start_time_690(
+        self,
+    ):
+        root, other = self.sleeper(), self.sleeper()
+        child.kill_tree(root.pid, {other.pid: child.started(other.pid) - 1})
+        time.sleep(child.WATCH_S)
+        self.assertTrue(alive(other.pid), "a reused pid was killed")
+
+    def test_a_recorded_pid_that_left_the_tree_is_killed_by_its_start_time_690(self):
+        root, other = self.sleeper(), self.sleeper()
+        child.kill_tree(root.pid, {other.pid: child.started(other.pid)})
+        self.assertEqual(other.wait(timeout=child.GRACE_S), -signal.SIGKILL)
+
+    def test_a_process_named_in_bytes_that_are_not_utf8_is_read_690_paired_with_test_a_recorded_pid_that_left_the_tree_is_killed_by_its_start_time_690(
+        self,
+    ):
+        p = subprocess.Popen(
+            [sys.executable, "-c", NAMES_ITSELF], stdout=subprocess.PIPE, text=True
+        )
+        self.addCleanup(p.__exit__, None, None, None)
+        self.addCleanup(p.kill)
+        p.stdout.readline()
+        self.assertIsInstance(child.started(p.pid), int)
+
+    def test_a_wall_clock_start_is_when_it_began_690(self):
+        before = time.time()
+        p = self.sleeper()
+        start = child.wall(child.started(p.pid))
+        self.assertTrue(before - WALL_OFF_S <= start <= time.time(), (before, start))
 
 
 class RaiseIfCrashed(unittest.TestCase):

@@ -1,4 +1,5 @@
 import contextlib
+import dataclasses
 import functools
 import json
 import os
@@ -46,12 +47,16 @@ class StallError(subprocess.TimeoutExpired):
         )
 
 
+# Field 22 of /proc/<pid>/stat, in clock ticks since boot: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+STARTED = 19
+
+
 def listed():
     return (int(name) for name in os.listdir("/proc") if name.isdigit())
 
 
 def stat(pid):
-    with open(f"/proc/{pid}/stat", encoding="utf8") as fh:
+    with open(f"/proc/{pid}/stat", encoding="utf8", errors="replace") as fh:
         # comm may hold spaces and parentheses: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
         return fh.read().rsplit(")", 1)[1].split()
 
@@ -71,7 +76,7 @@ def proc(pid):
         int(fields[11]) + int(fields[12]),
         fields[21],
     )
-    return ppid, f"{pid} {ppid} {state} {cpu} {rss} {wchan} {args}"
+    return f"{pid} {ppid} {state} {cpu} {rss} {wchan} {args}"
 
 
 def subtree(root, ppid_of):
@@ -83,12 +88,28 @@ def subtree(root, ppid_of):
     return under
 
 
-def ppids():
+def started(pid):
+    try:
+        return int(stat(pid)[STARTED])
+    except OSError:
+        return None
+
+
+def starts_under(root):
     got = {}
     for pid in listed():
         with contextlib.suppress(OSError):
-            got[pid] = int(stat(pid)[1])
-    return got
+            got[pid] = stat(pid)
+    ppid_of = {pid: int(fields[1]) for pid, fields in got.items()}
+    return {pid: int(got[pid][STARTED]) for pid in subtree(root, ppid_of) if pid in got}
+
+
+def wall(ticks):
+    return (
+        time.time()
+        - time.clock_gettime(time.CLOCK_BOOTTIME)
+        + ticks / os.sysconf("SC_CLK_TCK")
+    )
 
 
 def renderer(pid):
@@ -101,21 +122,19 @@ def renderer(pid):
 
 
 def tree(root):
-    rows = {}
-    for pid in listed():
-        if row := proc(pid):
-            rows[pid] = row
-    under = subtree(root, {pid: ppid for pid, (ppid, _) in rows.items()})
-    pids = sorted(pid for pid in under if pid in rows)
-    return pids, "PID PPID STATE CPU_TICKS RSS_PAGES WCHAN ARGS\n" + "\n".join(
-        rows[p][1] for p in pids
+    starts = starts_under(root)
+    rows = {pid: row for pid in sorted(starts) if (row := proc(pid))}
+    return {pid: starts[pid] for pid in rows}, (
+        "PID PPID STATE CPU_TICKS RSS_PAGES WCHAN ARGS\n" + "\n".join(rows.values())
     )
 
 
-def kill(pids):
-    for pid in pids:
-        with contextlib.suppress(ProcessLookupError):
-            os.kill(pid, signal.SIGKILL)
+def kill_tree(root, first):
+    now = starts_under(root) if started(root) == first.get(root) else {}
+    for pid, start in {**first, **now}.items():
+        if pid != root and started(pid) == start:
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGKILL)
 
 
 def text(got):
@@ -123,15 +142,15 @@ def text(got):
 
 
 def stalled(child, argv, timeout):
-    pids = []
+    first = {}
     try:
-        pids, table = tree(child.pid)
+        first, table = tree(child.pid)
         child.send_signal(signal.SIGUSR2)
         child.send_signal(signal.SIGUSR1)
         time.sleep(DUMP_S)
     finally:
-        # #430
-        kill(pid for pid in pids if pid != child.pid)
+        # #430, #690
+        kill_tree(child.pid, first)
         child.kill()
     try:
         out, err = child.communicate(timeout=GRACE_S)
@@ -143,20 +162,27 @@ def stalled(child, argv, timeout):
     return StallError(argv, timeout, out, err, tree=table)
 
 
+@dataclasses.dataclass
+class Life:
+    seen: float
+    gone: float | None
+    began: float
+
+
 def watch(root, lives, done):
     while True:
         now = time.time()
-        here = {pid for pid in subtree(root, ppids()) if renderer(pid)}
-        for pid in here:
-            lives.setdefault(pid, [now, None])
+        here = {pid: s for pid, s in starts_under(root).items() if renderer(pid)}
+        for pid, start in here.items():
+            lives.setdefault(pid, Life(now, None, wall(start)))
         for pid, life in lives.items():
-            if life[1] is None and pid not in here:
-                life[1] = now
+            if life.gone is None and pid not in here:
+                life.gone = now
         if done.wait(WATCH_S):
             break
     for life in lives.values():
-        if life[1] is None:
-            life[1] = time.time()
+        if life.gone is None:
+            life.gone = time.time()
 
 
 def earlyoom_kills(since, tag=EARLYOOM):
@@ -191,7 +217,10 @@ def killed_renderers(lives, kills):
     return {
         pid
         for t, pid in kills
-        if pid in lives and lives[pid][0] - SLACK_S <= t <= lives[pid][1] + SLACK_S
+        if pid in lives
+        and max(lives[pid].seen - SLACK_S, lives[pid].began)
+        <= t
+        <= lives[pid].gone + SLACK_S
     }
 
 
