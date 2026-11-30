@@ -141,7 +141,7 @@ def kill_and_wait(pids):
         time.sleep(WATCH_POLL_S)
 
 
-def end_hung(why, driver, unwound, wait_s=UNWOUND_S):
+def end_hung(why, driver, unwound, wait_s):
     # #729
     browsers = browser_pids(descendants(os.getpid()))
     kill_and_wait([p for b in browsers for p in (b, *descendants(b))])
@@ -283,7 +283,7 @@ class CallWatch:
                 since = now if since is None else since
             if why := self._hung(call, since, began, now):
                 self.fired = why
-                end_hung(why, self.driver, self._stop)
+                end_hung(why, self.driver, self._stop, UNWOUND_S)
                 return
 
     def renderer_death(self, exc):
