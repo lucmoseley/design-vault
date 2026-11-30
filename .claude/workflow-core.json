@@ -4,7 +4,7 @@
 	"tracker": "lucmoseley/design-vault-tracker",
 	"codeRepo": "lucmoseley/design-vault",
 	"modules": ["comments"],
-	"walkedTo": "v4.0.0",
+	"walkedTo": "v4.0.1",
 	"refillPanel": true,
 	"admissionGate": true,
 	"commands": {
