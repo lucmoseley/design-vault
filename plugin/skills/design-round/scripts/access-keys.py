@@ -358,16 +358,13 @@ PRESSABLE_JS = (
 )
 
 
-BLUR_JS = "() => document.activeElement && document.activeElement.blur()"
-
-
 def mark(page, carousels):
     page.evaluate(prelude.labelled_js(MARK_JS), list(carousels))
 
 
 def ring(frame, i):
     on = frame.evaluate(prelude.labelled_js(RING_JS), i)
-    frame.evaluate(BLUR_JS)
+    pointer.blur(frame)
     off = frame.evaluate(prelude.labelled_js(RING_JS), i)
     frame.evaluate("(i) => window.__walk.els[i].focus({ preventScroll: true })", i)
     return {
@@ -484,7 +481,7 @@ def kept(colours, uses):
 def walked(page, readings, unseen):
     out = {qid: answering.unjudged() for qid in WALKED}
     full = {str(r["i"]): r["full"] for r in readings if r["main"]}
-    page.evaluate(BLUR_JS)
+    pointer.blur(page)
     got = page.evaluate(prelude.labelled_js(WALKED_JS), full)
     out["vault.skip-link"].faults.extend(got["skip"]["faults"])
     out["vault.skip-link"].unmeasured.extend(got["skip"]["unmeasured"])
@@ -768,7 +765,7 @@ def _carousels(page, carousels):
                         "detail": "keeps rotating while focus is inside it",
                     }
                 )
-            page.evaluate(BLUR_JS)
+            pointer.blur(page)
             still(handle)
             try:
                 pointer.hover(page, handle)
@@ -827,7 +824,7 @@ def _presses(page):
     away = False
     for n, p in enumerate(pressed):
         el = page.evaluate_handle("(n) => window.__drive.press[n][1]", n).as_element()
-        page.evaluate(BLUR_JS)
+        pointer.blur(page)
         try:
             if not away:
                 pointer.leave(page, el)
@@ -852,7 +849,7 @@ def _presses(page):
             faults.append(
                 {"subject": p["subject"], "detail": "shows no focus when clicked into"}
             )
-    page.evaluate(BLUR_JS)
+    pointer.blur(page)
     page.evaluate(BLOCK_JS, False)
     return faults, unmeasured
 

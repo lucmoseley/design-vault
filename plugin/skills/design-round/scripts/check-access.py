@@ -290,6 +290,7 @@ pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 keys = siblings.load(HERE, "access-keys.py")
 contrasts = siblings.load(HERE, "access-contrast.py")
 pointing = siblings.load(HERE, "access-pointer.py")
+drive_pointer = siblings.load(HERE, "drive-pointer.py")
 
 WATCH_MS = 1000  # guess, #164
 PAUSE_WINDOW = (prelude.LONG_MS, prelude.LONG_MS + keys.ROTATE_MS)  # #628
@@ -899,8 +900,6 @@ CAROUSEL_JS = (
 """
 )
 
-BLUR_JS = "() => document.activeElement && document.activeElement.blur()"
-
 
 def text_css(fill):
     return f"""
@@ -949,7 +948,7 @@ FILLS = ("rgba(0, 0, 0, 0)", "rgb(0, 0, 0)", "rgb(255, 255, 255)")
 
 
 def screenshot(page, controls, covered):
-    page.evaluate(BLUR_JS)
+    drive_pointer.blur(page)
     groups = maths.hide_groups(controls)
 
     def shoot():
@@ -1063,7 +1062,7 @@ def focus_fault(page, stop, key):
     shots = []
     for _ in range(2):
         shots.append(viewport_shot(page))
-        stop["at"].evaluate(BLUR_JS)
+        drive_pointer.blur(stop["at"])
         shots.append(viewport_shot(page))
         stop["at"].evaluate(REFOCUS_JS, stop["i"])
     on, off, on_again, off_again = shots
@@ -1103,7 +1102,7 @@ def tab_walk(page, carousels):
     page.add_style_tag(content="*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
-    page.evaluate(BLUR_JS)
+    drive_pointer.blur(page)
     page.evaluate("() => scrollTo(0, 0)")
     faults, notes, cut, entered, readings, unseen = {}, [], [], {}, [], set()
     for key in ("Tab", "Shift+Tab"):

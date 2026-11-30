@@ -247,6 +247,10 @@ def _resting(page):
     return Pointer(x, y, settle(page) and still)
 
 
+def blur(target):
+    target.evaluate("() => document.activeElement && document.activeElement.blur()")
+
+
 def hover(page, target, at=CENTRE):
     _move(page, *_point(page, target, at))
     return _resting(page)

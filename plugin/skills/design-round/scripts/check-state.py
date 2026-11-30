@@ -602,13 +602,9 @@ def quick(page):
     )
 
 
-def blur(page):
-    page.evaluate("() => document.activeElement?.blur()")
-
-
 def rest(page):
     page.mouse.move(0, 0)
-    blur(page)
+    pointer.blur(page)
     quick(page)
 
 
@@ -723,7 +719,7 @@ def check_reveal(run, line, ans):
                         at,
                         f"focus does not show {', '.join(missing)}, which hover shows",
                     )
-                blur(page)
+                pointer.blur(page)
             found.append((at, [info(page, s)["path"] for s in shown]))
     if not found:
         return
@@ -871,7 +867,7 @@ def check_editable(run, line, ans):
                 pointer.settle(page)
                 if not (_differs(page, el, rest, kids) or style(page, target) != own):
                     ans.miss(line, at, "focus leaves its look as it was")
-                blur(page)
+                pointer.blur(page)
             ans.met(line)
 
 
@@ -930,7 +926,7 @@ def check_reflow(run, line, ans):
                 ans.miss(
                     line, at, f"focus moves it or its neighbours by {worst:.1f} px"
                 )
-            blur(page)
+            pointer.blur(page)
             if page.evaluate(
                 "(el) => el.getAttribute('role') === 'tab' && el.getAttribute('aria-selected') !== 'true'",
                 el,
@@ -992,14 +988,14 @@ def check_states(run, line, ans):
                 el.focus()
                 pointer.settle(page)
                 seen["focus"] = style(page, el)
-                blur(page)
+                pointer.blur(page)
                 if kind != "field":
                     pointer.hover(page, el)
                     pointer.press(page, el)
                     seen["press"] = style(page, el)
                     pointer.leave(page, el)
                     pointer.release(page)
-                    blur(page)
+                    pointer.blur(page)
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
@@ -1121,11 +1117,11 @@ def check_toggle(run, line, ans):
             at = info(page, el)
             try:
                 pointer.leave(page, el)
-                blur(page)
+                pointer.blur(page)
                 off = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS])
                 pointer.click(page, el)
                 pointer.leave(page, el)
-                blur(page)
+                pointer.blur(page)
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
@@ -1236,7 +1232,7 @@ def check_single_key(run, line, ans):
     with run.page() as page:
         url0 = page.url
         for key in KEYS:
-            blur(page)
+            pointer.blur(page)
             page.evaluate("() => __st.watch()")
             run.popups.clear()
             page.keyboard.press(key)
@@ -1336,7 +1332,7 @@ def check_space(run, line, ans):
             page.evaluate("(m) => m.pause()", media)
             ans.met(line)
         if pairs:
-            blur(page)
+            pointer.blur(page)
             before = [page.evaluate("(m) => m.paused", m) for m, _ in pairs]
             page.keyboard.press(" ")
             pointer.settle(page)

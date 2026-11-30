@@ -1183,7 +1183,7 @@ def carousel_check(open_page, at, values, phone):
         page.mouse.move(0, 0)
         if page.evaluate(records.FOCUS_JS, sel):
             got["focused"] = bool(_watch(page, sel, watch))
-            page.evaluate(records.BLUR_JS)
+            pointer.blur(page)
         got["control"] = page.evaluate(
             records.with_label(records.CHANGE_JS, LABEL_JS), sel
         )
@@ -1408,7 +1408,7 @@ def frequent_check(open_page, at, values, phone):
             else ("ArrowDown" if opener["combobox"] else "Enter")
         )
         if opener["shortcut"]:
-            page.evaluate(records.BLUR_JS)
+            pointer.blur(page)
         page.keyboard.press(key)
         started = page.evaluate(records.STARTED_JS)
         if started["motion"] != records.NO_MOTION:

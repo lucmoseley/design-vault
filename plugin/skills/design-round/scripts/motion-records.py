@@ -749,8 +749,6 @@ STILL_OPEN_JS = r"""
 }
 """
 
-BLUR_JS = "() => document.activeElement && document.activeElement.blur()"
-
 NO_MOTION, ENDLESS, ENDS = "none", "endless", "ends"
 STARTED_JS = r"""
 async () => {
