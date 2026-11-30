@@ -705,4 +705,4 @@ class Workers(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    child.main(workers=12)  # measured 43 s on one, 7 s on 12, #751
