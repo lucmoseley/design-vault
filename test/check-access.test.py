@@ -1,6 +1,5 @@
 import concurrent.futures
 import functools
-import importlib.util
 import json
 import os
 import pathlib
@@ -651,18 +650,12 @@ def fixture_page(name, **query):
     )
 
 
-def access_watching(watch_ms):
-    spec = importlib.util.spec_from_file_location(f"check-access-{watch_ms}", SCRIPT)
-    access = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(access)
-    access.WATCH_MS = watch_ms
-    return access
-
-
 class Read:
     def __init__(
         self, fixture, *, watch_ms=None, init=None, carousels=(), motion=False, **query
     ):
+        if motion and watch_ms is not None:
+            raise ValueError("watch_ms reaches pause_answer only, not motion_answers")
         self.url = fixture_page(fixture, **query)
         self.watch_ms, self.init, self.carousels, self.motion = (
             watch_ms,
@@ -678,11 +671,7 @@ class Read:
     def run(self):
         from playwright.sync_api import sync_playwright
 
-        access = (
-            siblings.load(SCRIPTS, "check-access.py")
-            if self.watch_ms is None
-            else access_watching(self.watch_ms)
-        )
+        access = siblings.load(SCRIPTS, "check-access.py")
         with sync_playwright() as p:
             browser = p.chromium.launch()
             try:
@@ -696,7 +685,15 @@ class Read:
                     return access.motion_answers(
                         context, self.url, self.carousels, mouse=False
                     )
-                return access.pause_answer(context, self.url, self.carousels, [])
+                return access.pause_answer(
+                    context,
+                    self.url,
+                    self.carousels,
+                    [],
+                    watch_ms=access.WATCH_MS
+                    if self.watch_ms is None
+                    else self.watch_ms,
+                )
             finally:
                 browser.close()
 
