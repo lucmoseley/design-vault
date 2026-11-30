@@ -138,7 +138,7 @@ COLLECTOR_JS = r"""
   const pending = new Map();
   const repeats = new Map();
   const state = { seen, rewrites, morphs, pending, repeats, frame: 0, firstFrame: null, frameAt: null, prevFrameAt: null,
-    lastNew: 0, lastPageFrame: -1, stopped: false, link: null, links: 0 };
+    lastNew: 0, lastPageFrame: -1, stopped: false, link: null, links: 0, sweptFrom: Infinity };
   window.__flow = state;
   const [setT, setI, clearT] = [window.setTimeout, window.setInterval, window.clearTimeout];
   const run = (fn, self, a) => (typeof fn === 'function' ? fn.apply(self, a) : (0, eval)(String(fn)));
@@ -174,7 +174,9 @@ COLLECTOR_JS = r"""
     });
   };
   state.raf = raf;
-  state.neverStarted = () => [...seen].filter(([a, rec]) => a.startTime === null && rec.start === null && a.playState === 'paused').map(([a]) => a);
+  // #652
+  state.neverStarted = () => [...seen].filter(([a, rec]) => a.startTime === null && rec.start === null && a.playState === 'paused'
+    && rec.ran < state.sweptFrom).map(([a]) => a);
   state.markSweep = () => {
     state.scan();
     state.sweptFrom = performance.now();
@@ -184,7 +186,7 @@ COLLECTOR_JS = r"""
   // #368
   const keep = (a) => {
     if (!seen.has(a)) {
-      const rec = { start: null, held: null, ended: false };
+      const rec = { start: null, held: null, ended: false, ran: -Infinity };
       seen.set(a, rec);
       a.addEventListener('finish', () => { rec.ended = true; });
       state.lastNew = performance.now();
@@ -195,6 +197,7 @@ COLLECTOR_JS = r"""
   state.scan = (at) => {
     for (const a of document.getAnimations()) {
       const rec = keep(a);
+      if (a.playState === 'running') rec.ran = performance.now();
       if (a.startTime !== null) rec.start = a.startTime;
       else if (at !== undefined && rec.held === null && a.pending && a.playState === 'running') rec.held = at;
     }
@@ -387,7 +390,7 @@ UNSEEKABLE_JS = (
   f.morphing = looping(f.morphs);
   const scrollMorphed = f.morphing.filter((e) => f.morphs.get(e).some((w) => w.at >= f.sweptFrom));
   if (scrollMorphed.length) reasons.push('rewrites the d of ' + scrollMorphed.length + ' path(s) when the page is scrolled (' + listing(scrollMorphed, shown) + ')');
-  const started = before === null ? 0 : f.seen.size - before + f.pausedAtSweep.filter((a) => a.playState !== 'paused' || f.seen.get(a).start !== null).length;
+  const started = before === null ? 0 : f.seen.size - before + f.pausedAtSweep.filter((a) => !paused.includes(a)).length;
   if (started) reasons.push('starts ' + started + ' animation(s) when the page is scrolled');
   return reasons;
 }
