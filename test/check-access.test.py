@@ -7,6 +7,7 @@ import pathlib
 import re
 import sys
 import tempfile
+import types
 import unittest
 import urllib.parse
 
@@ -98,10 +99,14 @@ READS = []
 
 def setUpModule():
     siblings.load(SCRIPTS, "check-access.py")
-    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
-        runs = [pool.submit(check, name) for name in RUNS]
-        for read in READS:
-            read.future = pool.submit(read.run)
+    wall, prelude.CLOCK = prelude.CLOCK, prelude.PageClock()
+    try:
+        with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
+            runs = [pool.submit(check, name) for name in RUNS]
+            for read in READS:
+                read.future = pool.submit(read.run)
+    finally:
+        prelude.CLOCK = wall
     DONE.update(zip(RUNS, (run.result() for run in runs), strict=True))
 
 
@@ -112,9 +117,23 @@ def script(*args, timeout):
     return child.run([sys.executable, SCRIPT, *args], timeout=timeout)
 
 
+# #732
+CLOCKED = (
+    "import runpy, sys; sys.path.insert(0, sys.argv[1]); import siblings; "
+    "prelude = siblings.load(sys.argv[1], 'access-page.py'); prelude.CLOCK = prelude.PageClock(); "
+    "sys.argv = sys.argv[2:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+)
+
+
+def clocked(*args, timeout):
+    return child.run(
+        [sys.executable, "-c", CLOCKED, SCRIPTS, SCRIPT, *args], timeout=timeout
+    )
+
+
 def check(name):
     out = os.path.join(SCRATCH.name, name)
-    r = script(
+    r = clocked(
         os.path.join(FIXTURES, f"{name}.html"),
         "--out",
         out,
@@ -576,13 +595,18 @@ class FakeClock:
     def __init__(self):
         self.t = 0.0
 
-    def monotonic(self):
+    def now(self, page):
         return self.t
+
+    def wait(self, page, ms):
+        page.waits.append(ms)
+        self.t += max(0, ms)
 
 
 class FakePage:
     def __init__(self, clock):
-        self.clock, self.loads, self.shots, self.waits = clock, 0, 0, []
+        self.context = types.SimpleNamespace(access_clock=clock)
+        self.loads, self.shots, self.waits = 0, 0, []
 
     def goto(self, url, wait_until):
         self.loads += 1
@@ -594,30 +618,23 @@ class FakePage:
         self.shots += 1
         return self.shots
 
-    def wait_for_timeout(self, ms):
-        self.waits.append(ms)
-        self.clock.t += ms / 1000
-
 
 class DrawnWatchBeside(unittest.TestCase):  # #694
-    def watched(self, pause_load_s):
+    def watched(self, pause_load_ms):
         access = siblings.load(SCRIPTS, "check-access.py")
         clock = FakeClock()
-        real = access.time
-        access.time = clock
-        self.addCleanup(setattr, access, "time", real)
         drawn, pause = FakePage(clock), FakePage(clock)
         watch = access.DrawnWatch(drawn, "page")
         watch.start()
-        clock.t += pause_load_s
-        read_at = clock.t + access.WATCH_MS / 1000
+        clock.t += pause_load_ms
+        read_at = clock.t + access.WATCH_MS
         got = watch.beside(pause, lambda: clock.t)
         return access, drawn, watch, got, read_at
 
     def test_a_drawn_watch_on_time_ends_watch_ms_after_its_shot_and_the_read_keeps_its_own_second(
         self,
     ):
-        access, drawn, watch, got, read_at = self.watched(0.4)
+        access, drawn, watch, got, read_at = self.watched(400)
         self.assertAlmostEqual(got, read_at)
         self.assertEqual((drawn.loads, watch.before, watch.after), (1, 1, 2))
         self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS - 400)
@@ -625,7 +642,7 @@ class DrawnWatchBeside(unittest.TestCase):  # #694
     def test_a_drawn_watch_the_pause_load_overran_reloads_after_the_read_and_watches_its_first_second_again(
         self,
     ):
-        access, drawn, watch, got, read_at = self.watched(1.5)
+        access, drawn, watch, got, read_at = self.watched(1500)
         self.assertAlmostEqual(got, read_at)
         self.assertEqual((drawn.loads, watch.before, watch.after), (2, 2, 3))
         self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS)
@@ -661,14 +678,23 @@ def access_watching(watch_ms):
 
 class Read:
     def __init__(
-        self, fixture, *, watch_ms=None, init=None, carousels=(), motion=False, **query
+        self,
+        fixture,
+        *,
+        watch_ms=None,
+        init=None,
+        carousels=(),
+        motion=False,
+        wall=False,
+        **query,
     ):
         self.url = fixture_page(fixture, **query)
-        self.watch_ms, self.init, self.carousels, self.motion = (
+        self.watch_ms, self.init, self.carousels, self.motion, self.wall = (
             watch_ms,
             init,
             list(carousels),
             motion,
+            wall,
         )
         self.future, self.frames_late_ms = None, []
 
@@ -687,6 +713,8 @@ class Read:
             browser = p.chromium.launch()
             try:
                 context = browser.new_context()
+                if not (self.motion or self.wall):
+                    prelude.CLOCK.install(context)
                 if self.init:
                     context.expose_function(
                         "__frameLate", lambda ms: self.frames_late_ms.append(ms)
@@ -996,7 +1024,8 @@ class PauseClick(Browsed):
     def test_a_control_that_shifts_once_as_it_is_scrolled_to_is_clicked(self, read):
         self.assertEqual(read.answer(), ([], []))
 
-    @reading(Read("unclickable.html"))
+    # #732
+    @reading(Read("unclickable.html", wall=True))
     def test_a_covered_control_a_moving_one_and_one_disabled_once_scrolled_to_cannot_be_clicked(
         self, read
     ):

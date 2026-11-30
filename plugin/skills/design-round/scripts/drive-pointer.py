@@ -241,19 +241,19 @@ def _move(page, x, y):
     page._drive_pointer_at = (x, y)
 
 
-def _resting(page):
+def _resting(page, settled=True):
     x, y = getattr(page, "_drive_pointer_at", (0, 0))
     still = page.__dict__.pop("_drive_pointer_still", True)
-    return Pointer(x, y, settle(page) and still)
+    return Pointer(x, y, settled and settle(page) and still)
 
 
 def blur(target):
     target.evaluate("() => document.activeElement && document.activeElement.blur()")
 
 
-def hover(page, target, at=CENTRE):
+def hover(page, target, at=CENTRE, *, settle=True):
     _move(page, *_point(page, target, at))
-    return _resting(page)
+    return _resting(page, settle)
 
 
 def leave(page, target):

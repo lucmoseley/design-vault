@@ -270,7 +270,6 @@ import argparse  # noqa: E402
 import collections  # noqa: E402
 import io  # noqa: E402
 import itertools  # noqa: E402
-import time  # noqa: E402
 import json  # noqa: E402
 
 import siblings  # noqa: E402
@@ -1155,6 +1154,7 @@ def hold_ms(span):
 
 
 def motion_answers(context, url, carousels, *, mouse):
+    prelude.CLOCK.install(context)
     driven = keys.driven(context, url, carousels, mouse=mouse)
     return driven.answers, answering.Judged(
         *pause_answer(context, url, carousels, driven.spans), [], []
@@ -1192,11 +1192,12 @@ def page_now(page):
 
 
 def wait_until(page, due):
-    page.wait_for_timeout(max(0, (due - time.monotonic()) * 1000))
+    clock = prelude.clock(page.context)
+    clock.wait(page, due - clock.now(page))
 
 
-def watched_from_now():
-    return time.monotonic() + WATCH_MS / 1000
+def watched_from_now(page):
+    return prelude.clock(page.context).now(page) + WATCH_MS
 
 
 def full_shot(page):
@@ -1210,11 +1211,11 @@ class DrawnWatch:
     def start(self):
         load(self.page, self.url)
         self.before = full_shot(self.page)
-        self.due = watched_from_now()
+        self.due = watched_from_now(self.page)
 
     def beside(self, page, read):
-        due = watched_from_now()
-        if time.monotonic() <= self.due:
+        due = watched_from_now(page)
+        if prelude.clock(self.page.context).now(self.page) <= self.due:
             self.shoot_after()
         wait_until(page, due)
         got = read()
@@ -1248,17 +1249,20 @@ def pause_answer(context, url, carousels, spans):
     from playwright.sync_api import Error as PlaywrightError
 
     since, until = PAUSE_WINDOW
+    clock = prelude.clock(context)
     drawn = DrawnWatch(context.new_page(), url)  # #646, #694
     try:
         drawn.start()
         page = loaded_page(
             context,
             url,
-            keys.turns_js(carousels, since, until),
+            *clock.page_scripts,
+            keys.turns_js(carousels, since, until, clock.origin_js),
             flow.COLLECTOR_JS,
             TIMERS_JS,
         )
         got = drawn.beside(page, lambda: page.evaluate(prelude.page_js(MOTION_JS)))
+        origin = clock.origin(page)
         unmeasured = drawn.unmeasured()
     finally:
         drawn.page.close()
@@ -1278,22 +1282,25 @@ def pause_answer(context, url, carousels, spans):
             declared.append(Carousel(c["subject"], el, span_of(spans, n, c["subject"])))
     turning, stilled, others, unseen, read = [], [], [], None, since
     if page.evaluate(prelude.page_js(TIMED_JS), len(carousels)):
-        page.wait_for_timeout(max(0, since - page_now(page)))
-        turns, read = keys.turned(page, [c.el for c in declared], until)  # #642
+        clock.wait(page, origin + since - page_now(page))
+        turns, read = keys.turned(
+            page, [c.el for c in declared], origin + until
+        )  # #642
+        read -= origin
         for c, m in zip(declared, turns, strict=True):
             if m:
                 turning.append(c)
             else:
                 stilled.append((c.subject, m is False))
-        page.wait_for_timeout(max(0, until - page_now(page)))
+        clock.wait(page, origin + until - page_now(page))
         others = page.evaluate(
             prelude.page_js(ROTATION_JS),
-            [list(carousels), since, until],  # #628
+            [list(carousels), origin + since, origin + until],  # #628
         )
         if not page.evaluate(LIVE_JS):
             stilled = []
         if not stilled:
-            timers = page.evaluate(UNSEEN_JS, [since, until])
+            timers = page.evaluate(UNSEEN_JS, [origin + since, origin + until])
             if timers["intervals"] or timers["timeouts"]:
                 unseen = timers
     stopped, held, held_others, unclickable = set(), set(), set(), 0
@@ -1329,7 +1336,7 @@ def pause_answer(context, url, carousels, spans):
                 held.add(k)
         if len(held_others) < len(others):
             clicked = page_now(page)
-            page.wait_for_timeout(hold_ms(None))
+            clock.wait(page, hold_ms(None))
             moved = page.evaluate(prelude.page_js(ROTATED_JS), clicked)
             held_others.update(set(range(len(others))) - set(moved))
         if unseen is not None and not page.evaluate(UNSEEN_RUNNING_JS, unseen):

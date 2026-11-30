@@ -6,7 +6,8 @@
 <!-- Two rotating carousels for vault.carousel-focus (#315), run with keyboard-tier01-parts.json.
      spin-on: rotates while focus or the pointer is in it, its Next button sends focus to the slide, and its
        Next button comes before its Pause button.
-     spin-held: built right, rotating until focus or the pointer is in it, Pause first. -->
+     spin-held: built right, rotating until focus or the pointer is in it, Pause first; its border fades
+       darker under the pointer, which is not a turn (#732). -->
 <style>
   body { margin: 0; font: 16px/1.5 sans-serif; color: #222; background: #fff }
   :focus-visible { outline: 3px solid #b3261e; outline-offset: 2px }
@@ -15,6 +16,8 @@
   .carousel { overflow: hidden; width: 300px; border: 1px solid #767676; margin: 8px 0 }
   .track { display: flex; width: 600px }
   .slide { width: 300px; flex: none; padding: 16px; box-sizing: border-box }
+  #spin-held { transition: border-color 0.3s }
+  #spin-held:hover { border-color: #0a3542 }
 </style>
 <main>
   <div class="carousel" id="spin-on">
