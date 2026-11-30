@@ -49,7 +49,7 @@ PROGRAM_S = 60
 
 def site(page, missing, status):
 
-    class Handler(localhost.Quiet):
+    class Handler(localhost.QuietFiles):
         @typing.override
         def do_GET(self):
             path = self.path.split("?")[0]
