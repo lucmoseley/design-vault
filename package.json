@@ -4,6 +4,7 @@
     "js-yaml": "4.3.2"
   },
   "scripts": {
+    "gen:test-read-edges": "node scripts/lib/resolve-core.js scripts/generate-test-read-edges.js",
     "status": "node scripts/lib/resolve-core.js scripts/status-report.js"
   }
 }
