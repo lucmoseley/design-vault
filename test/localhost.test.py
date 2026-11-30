@@ -63,7 +63,7 @@ class Served(unittest.TestCase):
         with self.assertRaises(ConnectionRefusedError):
             socket.create_connection(("127.0.0.1", port), timeout=REQUEST_S).close()
 
-    def test_a_handler_on_quiet_serves_no_file_it_does_not_answer_itself(self):
+    def test_a_handler_on_quiet_serves_no_file_it_does_not_answer_itself_736(self):
         class Own(localhost.Quiet):
             @typing.override
             def do_GET(self):
