@@ -1,18 +1,18 @@
 import argparse
 import contextlib
-import http.server
 import io
 import os
 import pathlib
 import re
 import sys
 import tempfile
-import threading
+import typing
 import unittest
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-measure.py"
@@ -228,7 +228,8 @@ class Breakpoints(unittest.TestCase):
 def sheet_read_once(css):
     served = []
 
-    class Once(http.server.BaseHTTPRequestHandler):
+    class Once(localhost.Quiet):
+        @typing.override
         def do_GET(self):
             ok = not served
             served.append(self.path)
@@ -238,16 +239,8 @@ def sheet_read_once(css):
             if ok:
                 self.wfile.write(css.encode())
 
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Once)
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        yield f"http://127.0.0.1:{server.server_port}/site.css"
-    finally:
-        server.shutdown()
-        server.server_close()
+    with localhost.served(Once) as origin:
+        yield f"{origin}/site.css"
 
 
 class UnreadSheet(unittest.TestCase):

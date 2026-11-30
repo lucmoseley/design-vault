@@ -39,6 +39,7 @@ python3 test/answers-file.test.py
 python3 test/siblings.test.py
 python3 test/crash-exit.test.py	images
 python3 test/child.test.py	chromium
+python3 test/localhost.test.py
 python3 test/probe.test.py	chromium
 python3 test/parts-map.test.py	images chromium
 python3 test/look.test.py	images chromium

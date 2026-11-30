@@ -1,16 +1,17 @@
 import contextlib
-import http.server
 import os
 import sys
 import tempfile
 import threading
 import time
 import types
+import typing
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
 sys.path.insert(0, SCRIPTS)
@@ -35,7 +36,8 @@ URL = None
 FIRST = threading.Event()
 
 
-class Hanging(http.server.BaseHTTPRequestHandler):
+class Hanging(localhost.Quiet):
+    @typing.override
     def do_GET(self):
         if self.path == "/hang":
             if not FIRST.is_set():
@@ -49,18 +51,10 @@ class Hanging(http.server.BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(PAGE)
 
-    def log_message(self, *args):
-        pass
-
 
 def setUpModule():
     global BROWSER, URL
-    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Hanging)
-    server.daemon_threads = True
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    STACK.callback(server.server_close)
-    STACK.callback(server.shutdown)
-    URL = f"http://127.0.0.1:{server.server_address[1]}/"
+    URL = STACK.enter_context(localhost.served(Hanging)) + "/"
     BROWSER = STACK.enter_context(runner.chromium())
 
 
