@@ -1,6 +1,5 @@
 import concurrent.futures
 import datetime
-import functools
 import html.parser
 import json
 import os
@@ -13,6 +12,7 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+import localhost  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-layout.py"
@@ -1321,29 +1321,19 @@ class Records(unittest.TestCase):
         )
 
     def test_a_style_sheet_from_another_origin_leaves_its_readers_not_judged(self):
-        import http.server
-        import threading
-
         with tempfile.TemporaryDirectory() as out:
             pathlib.Path(out, "x.css").write_text("p { color: #333; }\n")
-            handler = functools.partial(
-                http.server.SimpleHTTPRequestHandler, directory=out
-            )
-            server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
-            threading.Thread(target=server.serve_forever, daemon=True).start()
-            try:
+            with localhost.served(directory=out) as origin:
                 page = pathlib.Path(out, "page.html")
                 page.write_text(
                     pathlib.Path(FIXTURES, "tier01-clean.html")
                     .read_text()
                     .replace(
                         "</head>",
-                        f'<link rel="stylesheet" href="http://127.0.0.1:{server.server_port}/x.css">\n</head>',
+                        f'<link rel="stylesheet" href="{origin}/x.css">\n</head>',
                     )
                 )
                 r = run_it(page, "--out", out, "--widths", "390-390", "--records")
-            finally:
-                server.shutdown()
             found = child.output_json(r, pathlib.Path(out, "layout.json"))
         for record in ("vault.fluid-zoom", "vault.bottom-safe-area"):
             self.assertEqual(

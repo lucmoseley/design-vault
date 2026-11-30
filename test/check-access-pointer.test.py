@@ -1,10 +1,9 @@
 import concurrent.futures
-import http.server
+import contextlib
 import json
 import os
 import sys
 import tempfile
-import threading
 import unittest
 
 HERE = os.path.dirname(__file__)
@@ -18,6 +17,7 @@ SHEETS = os.path.join(FIXTURES, "target-pointer-sheets.html")
 
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 
 SCRIPTS = os.path.dirname(SCRIPT)
 sys.path.insert(0, SCRIPTS)
@@ -30,15 +30,7 @@ RUN_S = 300  # guess, #317
 SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 SITE = tempfile.TemporaryDirectory()
-SERVERS = []
-
-
-class Quiet(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=SITE.name, **kwargs)
-
-    def log_message(self, *args):
-        pass
+SERVERS = contextlib.ExitStack()
 
 
 def run(name, page, *args):
@@ -63,11 +55,9 @@ def table(name, text):
 
 
 def serve():
-    for _ in range(2):
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Quiet)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        SERVERS.append(server)
-    page, sheet = (f"http://127.0.0.1:{s.server_address[1]}" for s in SERVERS)
+    page, sheet = (
+        SERVERS.enter_context(localhost.served(directory=SITE.name)) for _ in range(2)
+    )
     with open(os.path.join(SITE.name, "sheet.css"), "w", encoding="utf8") as fh:
         fh.write("@media (hover: hover) { button { width: 20px; height: 20px } }\n")
     with open(os.path.join(SITE.name, "page.html"), "w", encoding="utf8") as fh:
@@ -102,8 +92,7 @@ def setUpModule():
 
 
 def tearDownModule():
-    for server in SERVERS:
-        server.shutdown()
+    SERVERS.close()
     SITE.cleanup()
     SCRATCH.cleanup()
 

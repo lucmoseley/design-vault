@@ -1,6 +1,4 @@
 import contextlib
-import functools
-import http.server
 import io
 import json
 import os
@@ -8,15 +6,16 @@ import pathlib
 import re
 import sys
 import tempfile
-import threading
 import time
 import types
+import typing
 import unittest
 from unittest import mock
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+import localhost  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-state.py"
@@ -449,26 +448,15 @@ class OneCheckStopping(unittest.TestCase):
         )
 
 
-@contextlib.contextmanager
 def served_late(late_s, ending=".html"):
-    class Late(http.server.SimpleHTTPRequestHandler):
+    class Late(localhost.Quiet):
+        @typing.override
         def do_GET(self):
             if self.path.endswith(ending):
                 time.sleep(late_s)
             super().do_GET()
 
-        def log_message(self, *_):
-            pass
-
-    server = http.server.ThreadingHTTPServer(
-        ("127.0.0.1", 0), functools.partial(Late, directory=FIXTURES)
-    )
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    try:
-        yield f"http://127.0.0.1:{server.server_port}"
-    finally:
-        server.shutdown()
-        server.server_close()
+    return localhost.served(Late, FIXTURES)
 
 
 VISITED_LINE = "vault.visited-links | visited | contrast >= 4.5\n"

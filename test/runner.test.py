@@ -1,6 +1,5 @@
-# #432
+# #432 #733
 import contextlib
-import http.server
 import importlib.util
 import io
 import os
@@ -12,12 +11,14 @@ import tempfile
 import threading
 import time
 import types
+import typing
 import unittest
 from unittest import mock
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 
 RUNNER = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "runner.py"
@@ -51,6 +52,7 @@ class BrowserPids(unittest.TestCase):
             stdout=subprocess.PIPE,
             start_new_session=True,
         )
+        self.addCleanup(proc.stdout.close)
         self.addCleanup(proc.wait)
         self.addCleanup(lambda: os.killpg(proc.pid, signal.SIGKILL))
         proc.stdout.readline()
@@ -154,6 +156,7 @@ class RunBrowser(unittest.TestCase):
 
 
 TEST_WINDOW_S = 1  # guess, #459
+TEST_UNWOUND_S = 2.5  # guess above a measured under-0.3 s unwind, #733
 PAST_WINDOW_S = 2.5  # guess, #432
 KILL_POLL_S = 0.05  # guess, #432
 CASE_LIMIT_S = 60  # guess, #432
@@ -220,7 +223,10 @@ class HungCalls(unittest.TestCase):
 
         thread = threading.Thread(target=run, daemon=True)
         with mock.patch.multiple(
-            runner, RENDERER_GONE_S=TEST_WINDOW_S, UNANSWERED_S=TEST_WINDOW_S
+            runner,
+            RENDERER_GONE_S=TEST_WINDOW_S,
+            UNANSWERED_S=TEST_WINDOW_S,
+            UNWOUND_S=TEST_UNWOUND_S,
         ):
             thread.start()
             thread.join(CASE_LIMIT_S)
@@ -249,21 +255,15 @@ class HungCalls(unittest.TestCase):
     def ran_server(self):
         ran = threading.Event()
 
-        class Seen(http.server.BaseHTTPRequestHandler):
+        class Seen(localhost.Quiet):
+            @typing.override
             def do_GET(self):
                 if self.path == "/ran":
                     ran.set()
                 self.send_response(200)
                 self.end_headers()
 
-            def log_message(self, *args):
-                pass
-
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Seen)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
-        return f"http://127.0.0.1:{server.server_port}", ran
+        return self.enterContext(localhost.served(Seen)), ran
 
     def assert_waited_as_renderers_died(self, work, call):
         got, err = self.exits(work)
@@ -334,7 +334,8 @@ class HungCalls(unittest.TestCase):
     def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
         answer = threading.Event()
 
-        class Held(http.server.BaseHTTPRequestHandler):
+        class Held(localhost.Quiet):
+            @typing.override
             def do_GET(self):
                 if self.path == "/held":
                     answer.wait(CASE_LIMIT_S)
@@ -344,13 +345,7 @@ class HungCalls(unittest.TestCase):
                 self.end_headers()
                 self.wfile.write(b'<a href="/held">held</a>')
 
-            def log_message(self, *args):
-                pass
-
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Held)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
+        origin = self.enterContext(localhost.served(Held))
         self.addCleanup(answer.set)
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
@@ -359,7 +354,7 @@ class HungCalls(unittest.TestCase):
             with runner.chromium() as browser:
                 second = browser.browser_type.launch_persistent_context(folder)
                 page = second.new_page()
-                page.goto(f"http://127.0.0.1:{server.server_port}/")
+                page.goto(f"{origin}/")
                 call["line"] = sys._getframe().f_lineno + 1
                 with page.expect_navigation():
                     page.click("a", no_wait_after=True)

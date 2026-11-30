@@ -1,15 +1,15 @@
 import contextlib
-import http.server
 import os
 import pathlib
 import sys
-import threading
 import time
+import typing
 import unittest
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 
 
 RUNNER = os.path.join(
@@ -257,10 +257,8 @@ class Enter(OnThePage):
             driver.submit(self.page, "#bare")
 
 
-class Late(http.server.SimpleHTTPRequestHandler):
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, directory=os.path.dirname(PAGE_FILE), **kwargs)
-
+class Late(localhost.Quiet):
+    @typing.override
     def do_POST(self):
         self.rfile.read(int(self.headers["Content-Length"]))
         time.sleep(2 * driver.QUIET_MS / 1000)
@@ -270,19 +268,13 @@ class Late(http.server.SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def log_message(self, *args):
-        pass
-
 
 class InFlight(unittest.TestCase):
     def test_a_request_still_in_flight_is_waited_for(self):
-        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Late)
-        threading.Thread(target=server.serve_forever, daemon=True).start()
-        self.addCleanup(server.server_close)
-        self.addCleanup(server.shutdown)
+        origin = self.enterContext(localhost.served(Late, PAGE_FILE.parent))
         page = BROWSER.new_page()
         self.addCleanup(page.close)
-        page.goto(f"http://127.0.0.1:{server.server_port}/form.html")
+        page.goto(f"{origin}/form.html")
         driver.fill(page, "#remote")
         settled = driver.submit(page, "#remote")
         self.assertIn("Thanks, you are signed up.", settled.state["live"])
