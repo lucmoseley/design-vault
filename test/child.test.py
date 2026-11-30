@@ -697,6 +697,13 @@ class Workers(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("ResourceWarning: planted resource", done.stderr)
 
+    def test_a_spread_with_no_cases_fails_as_unittest_does_751(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = child.spread(sys.modules[__name__], 2, unittest.TestSuite())
+        self.assertEqual(code, 5)
+        self.assertIn("NO TESTS RAN", err.getvalue())
+
     def test_named_cases_run_in_one_process_725(self):
         done, noted = self.spread("", "Held")
         self.assertEqual(done.returncode, 0, done.stderr)
@@ -704,5 +711,30 @@ class Workers(unittest.TestCase):
         self.assertNotIn("workers", done.stderr)
 
 
+# measured 43 s on one, 7 s on 12, #751
+WORKERS = 12
+
+
+def spread_cases():
+    spread = [
+        c
+        for c in globals().values()
+        if isinstance(c, type) and issubclass(c, unittest.TestCase) and c is not Workers
+    ]
+    # #751
+    spread.sort(key=lambda c: c is not Run)
+    return unittest.TestSuite(map(unittest.TestLoader().loadTestsFromTestCase, spread))
+
+
 if __name__ == "__main__":
-    unittest.main()
+    if os.environ.get(child.WORKER):
+        child.serve(sys.modules[__name__])
+    elif len(sys.argv) > 1:
+        unittest.main()
+    else:
+        # #751
+        graded = unittest.TextTestRunner().run(
+            unittest.TestLoader().loadTestsFromTestCase(Workers)
+        )
+        failed = child.spread(sys.modules[__name__], WORKERS, spread_cases())
+        sys.exit(failed or not graded.wasSuccessful())
