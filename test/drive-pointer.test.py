@@ -1,3 +1,5 @@
+# #763
+import atexit
 import contextlib
 import os
 import pathlib
@@ -24,21 +26,21 @@ import siblings  # noqa: E402
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 OPEN = contextlib.ExitStack()
+atexit.register(OPEN.close)
 BROWSER = None
 
 
-def setUpModule():
+def browser():
+    # #752
     global BROWSER
-    BROWSER = OPEN.enter_context(runner.chromium())
-
-
-def tearDownModule():
-    OPEN.close()
+    if BROWSER is None:
+        BROWSER = OPEN.enter_context(runner.chromium())
+    return BROWSER
 
 
 class OnThePage(unittest.TestCase):
     def setUp(self):
-        self.page = BROWSER.new_page()
+        self.page = browser().new_page()
         self.addCleanup(self.page.close)
         self.page.goto(PAGE)
 
@@ -264,6 +266,9 @@ class Settle(OnThePage):
         self.assertTrue(pointer.hover(self.page, "#pinned").settled)
 
     def test_a_page_still_moving_at_the_cap_reads_unsettled(self):
+        # guess, #501
+        self.addCleanup(setattr, pointer, "SETTLE_CAP_MS", pointer.SETTLE_CAP_MS)
+        pointer.SETTLE_CAP_MS = 1500
         self.page.evaluate(
             "() => setInterval(() => { document.body.dataset.tick = performance.now(); }, 100)"
         )
@@ -283,7 +288,7 @@ class Settle(OnThePage):
 
 class Watched(OnThePage):
     def setUp(self):
-        self.page = BROWSER.new_page()
+        self.page = browser().new_page()
         self.addCleanup(self.page.close)
         self.page.add_init_script(pointer.WATCH_JS)
         self.page.goto(PAGE)
@@ -434,4 +439,5 @@ class Watched(OnThePage):
 
 
 if __name__ == "__main__":
-    child.main()
+    # 4 as the other Chromium suites: 8 measured past run-lanes.sh's lane room, #656
+    child.main(workers=4)
