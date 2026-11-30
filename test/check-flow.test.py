@@ -1,3 +1,4 @@
+# #749
 import itertools
 import json
 import math
@@ -2212,5 +2213,4 @@ class MorphPages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    # 4 as the other Chromium suites: 8 measured past run-lanes.sh's lane room, #656; 39 s, #725
-    child.main(workers=4)
+    child.main(workers=4)  # measured 39 s, #725

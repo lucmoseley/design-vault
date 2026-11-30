@@ -387,7 +387,7 @@ def cases(suite):
             yield test
 
 
-def name(case):
+def case_name(case):
     return case.id().split(".", 1)[1]
 
 
@@ -398,10 +398,10 @@ def has_fixture(cls):
     )
 
 
-def items(suite):
+def work_items(suite):
     by_class = collections.defaultdict(list)
     for case in cases(suite):
-        by_class[type(case)].append(name(case))
+        by_class[type(case)].append(case_name(case))
     for cls, names in by_class.items():
         if has_fixture(cls):
             yield names
@@ -415,23 +415,35 @@ def serve(module):
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
     os.dup2(2, 1)
     loader = unittest.TestLoader()
+    warnings = None if sys.warnoptions else "default"
     for line in orders:
         stream = io.StringIO()
-        result = Runner(stream=stream).run(
+        result = Runner(stream=stream, warnings=warnings).run(
             loader.loadTestsFromNames(json.loads(line), module)
         )
-        told = {"ran": result.testsRun, "ok": result.wasSuccessful()}
+        counts = {
+            "ran": result.testsRun,
+            "skipped": len(result.skipped),
+            "expected failures": len(result.expectedFailures),
+        }
+        told = {"counts": counts, "ok": result.wasSuccessful()}
         print(json.dumps({**told, "out": stream.getvalue()}), file=reply, flush=True)
 
 
 def spread(module, workers):
     if hasattr(module, "setUpModule") or hasattr(module, "tearDownModule"):
-        raise ValueError("a module fixture would run once per item a worker takes")
-    queue = collections.deque(items(unittest.TestLoader().loadTestsFromModule(module)))
-    lock, ran, failed, began = threading.Lock(), [0], [], time.time()
+        raise ValueError(
+            "a module fixture would run once per item a worker takes: "
+            "move it into setUpClass, or run this file with workers=1"
+        )
+    queue = collections.deque(
+        work_items(unittest.TestLoader().loadTestsFromModule(module))
+    )
+    lock, failed, began = threading.Lock(), [], time.time()
+    counts = collections.Counter()
     env = {**os.environ, WORKER: "1"}
 
-    def lane():
+    def feed():
         argv = [sys.executable, module.__file__]
         with subprocess.Popen(
             argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
@@ -446,6 +458,8 @@ def spread(module, workers):
                     worker.stdin.flush()
                     got = json.loads(worker.stdout.readline())
                 except (OSError, ValueError):
+                    with contextlib.suppress(BrokenPipeError):
+                        worker.stdin.close()
                     try:
                         code = worker.wait(GRACE_S)
                     except subprocess.TimeoutExpired:
@@ -457,23 +471,29 @@ def spread(module, workers):
                         )
                     return
                 with lock:
-                    ran[0] += got["ran"]
+                    counts.update(got["counts"])
                     if not got["ok"]:
                         failed.append(got["out"])
             worker.stdin.close()
+            if code := worker.wait():
+                with lock:
+                    failed.append(f"a worker exited {code} after its last case\n")
 
-    lanes = [threading.Thread(target=lane) for _ in range(workers)]
-    for t in lanes:
+    feeds = [threading.Thread(target=feed) for _ in range(workers)]
+    for t in feeds:
         t.start()
-    for t in lanes:
+    for t in feeds:
         t.join()
     if queue:
         failed.append(f"no worker left to run {sum(map(len, queue))} tests\n")
     for out in failed:
         sys.stderr.write(out)
+    extra = ", ".join(f"{k}={n}" for k, n in counts.items() if k != "ran" and n)
     sys.stderr.write(
-        f"\nRan {ran[0]} tests in {time.time() - began:.3f}s on {workers} workers\n\n"
-        + (f"FAILED (items={len(failed)})\n" if failed else "OK\n")
+        f"\nRan {counts['ran']} tests in {time.time() - began:.3f}s on {workers} workers\n\n"
+        + (f"FAILED (items={len(failed)})" if failed else "OK")
+        + (f" ({extra})" if extra else "")
+        + "\n"
     )
     return 1 if failed else 0
 

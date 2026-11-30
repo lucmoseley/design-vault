@@ -528,6 +528,7 @@ import os, sys, time, unittest
 sys.path.insert(0, {here!r})
 import child
 LOG, MEET = {log!r}, {meet!r}
+MEET_S = 10  # guess, #725
 
 
 def note(what):
@@ -537,7 +538,8 @@ def note(what):
 
 def meet(me, other):
     open(os.path.join(MEET, me), "w").close()
-    for _ in range(100):  # a lone worker never meets the other case, #725
+    deadline = time.time() + MEET_S
+    while time.time() < deadline:
         if os.path.exists(os.path.join(MEET, other)):
             return
         time.sleep(0.1)
@@ -591,9 +593,30 @@ class Dies(unittest.TestCase):
     def test_it(self):
         os._exit(3)
 """
+DIES_LAST = """
+import atexit
+if os.environ.get(child.WORKER):
+    atexit.register(os._exit, 4)
+"""
 MODULE_FIXTURE = """
 def tearDownModule():
     note("tearDownModule")
+"""
+
+
+# guess, #725
+WORKERS_RUN_S = 60
+SKIPS = """
+class Skips(unittest.TestCase):
+    def test_it(self):
+        self.skipTest("planted skip")
+"""
+
+WARNS = """
+import warnings
+class Warns(unittest.TestCase):
+    def test_it(self):
+        warnings.warn("planted resource", ResourceWarning)
 """
 
 
@@ -613,7 +636,7 @@ class Workers(unittest.TestCase):
                 [sys.executable, module, *names],
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=WORKERS_RUN_S,
                 check=False,
             )
             noted = []
@@ -650,9 +673,29 @@ class Workers(unittest.TestCase):
 
     def test_a_module_fixture_is_refused_725(self):
         done, noted = self.spread(MODULE_FIXTURE)
-        self.assertNotEqual(done.returncode, 0)
-        self.assertIn("a module fixture would run once per item", done.stderr)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn(
+            "move it into setUpClass, or run this file with workers=1", done.stderr
+        )
         self.assertEqual(noted, [])
+
+    def test_a_skip_is_counted_beside_ok_725(self):
+        done, _ = self.spread(SKIPS)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertRegex(
+            done.stderr, r"Ran 6 tests in [\d.]+s on 2 workers\n\nOK \(skipped=1\)\n$"
+        )
+
+    def test_a_worker_that_dies_after_its_last_case_fails_the_run_725(self):
+        done, noted = self.spread(DIES_LAST)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("a worker exited 4 after its last case", done.stderr)
+        self.assertEqual(noted, PASSED)
+
+    def test_a_resource_warning_prints_as_under_unittest_main_725(self):
+        done, _ = self.spread(WARNS)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("ResourceWarning: planted resource", done.stderr)
 
     def test_named_cases_run_in_one_process_725(self):
         done, noted = self.spread("", "Held")
