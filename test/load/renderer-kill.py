@@ -34,6 +34,7 @@ RUNNER = os.path.join(
 )
 SCRIPTS = os.path.dirname(RUNNER)  # #562
 sys.path.insert(0, SCRIPTS)
+import proc_tree  # noqa: E402
 import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, "runner.py")
@@ -47,8 +48,8 @@ def run():
 
     def kill():
         while not stop.wait(KILL_POLL_S):
-            for pid in runner.descendants(os.getpid()):
-                if "--type=renderer" in runner.process_args(pid):
+            for pid in proc_tree.descendants(os.getpid()):
+                if "--type=renderer" in proc_tree.process_args(pid):
                     with contextlib.suppress(ProcessLookupError):
                         os.kill(pid, signal.SIGTERM)
 

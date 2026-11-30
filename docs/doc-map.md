@@ -32,7 +32,7 @@ v1.0 · 28 September 2026
 | `docs/doc-map-retired-vocabulary.json` | Doc map retired vocabulary — data file | `source-of-truth` | Direct | — |
 | `docs/doc-map-superseded.json` | Doc map superseded — data file | `source-of-truth` | Direct | — |
 | `docs/doc-map.md` | Doc map | `source-of-truth` | Direct | — |
-| `docs/test-read-edges.json` | Which test files read which tracked files; workflow-core keeps it fresh, and no selector here reads it (README §Validating the library) | `generated-only` | node <workflow-core>/scripts/generate-test-read-edges.js; never hand-edited | — |
+| `docs/test-read-edges.json` | Which test files read which tracked files; workflow-core keeps it fresh, and no selector here reads it (README §Validating the library) | `generated-only` | `npm run gen:test-read-edges`; never hand-edited | — |
 
 ### Skills & settings
 

@@ -269,6 +269,17 @@ class Settle(OnThePage):
         )
         self.assertFalse(pointer.hover(self.page, "#tip-trigger").settled)
 
+    def test_a_hover_told_not_to_wait_leaves_the_page_unsettled_and_says_so_732(
+        self,
+    ):
+        settled, pointer.settle = pointer.settle, self.fail
+        self.addCleanup(setattr, pointer, "settle", settled)
+        moved = pointer.hover(self.page, "#tip-trigger", wait=False)
+        self.assertIsNone(moved.settled)
+        self.assertTrue(
+            self.page.eval_on_selector("#tip-trigger", "el => el.matches(':hover')")
+        )
+
 
 class Watched(OnThePage):
     def setUp(self):

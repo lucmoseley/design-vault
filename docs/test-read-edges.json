@@ -2654,6 +2654,10 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/page_clock.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/palette.test.py": [
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
