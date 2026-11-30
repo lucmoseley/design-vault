@@ -584,6 +584,11 @@ def page_runs(where):
             "--table",
             table_of(where, "drag-release"),
         ),
+        "drift": (
+            os.path.join(FIXTURES, "scroll-smoothed-drift.html"),
+            "--table",
+            table_of(where, "parallax"),
+        ),
         "rest": (
             os.path.join(FIXTURES, "tier01-fault.html"),
             "--table",
@@ -817,6 +822,14 @@ class Pages(unittest.TestCase):
         self.assertEqual(code, 1, out)
         faults = got["vault.drag-release"]["faults"]
         self.assertTrue(any(".lag-card" in f["subject"] for f in faults), out)
+
+    def test_a_drift_the_scroll_starts_late_is_read_once_it_settles_750_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = self.runs["drift"]
+        self.assertEqual(code, 1, out)
+        faults = got["vault.parallax"]["faults"]
+        self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)
 
     def test_a_part_record_without_parts_is_not_judged(self):
         tmp = os.path.join(SCRATCH.name, "bare")
