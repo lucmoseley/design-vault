@@ -33,7 +33,8 @@ FAULT = FIXTURES / "tier01-fault.html"
 CLEAN = FIXTURES / "tier01-clean.html"
 EXEMPT = FIXTURES / "tier01-exempt.html"
 with open(state.TABLE, encoding="utf8") as fh:
-    TABLE = state.parse(fh.read())
+    TABLE_TEXT = fh.read()
+TABLE = state.parse(TABLE_TEXT)
 RECORDS = list(dict.fromkeys(line.id for line in TABLE))
 PARTS = {
     "editable-value": ".editable",
@@ -45,7 +46,7 @@ PARTS = {
 PAGE_FAULTS = {"vault.time-limit"}
 # guess, #312
 CLI_TIMEOUT_S = 2400
-# measured, #737: the longest third stays under the work spread over 4 workers
+# measured, #737: the longest third took 115 s, inside the 169 s the file took
 SHARES = 3
 
 
@@ -57,8 +58,7 @@ def command(page, out, *extra):
 
 
 def table_for(records):
-    with open(state.TABLE, encoding="utf8") as fh:
-        lines = fh.read().splitlines()
+    lines = TABLE_TEXT.splitlines()
     return "".join(f"{x}\n" for x in lines if x.split("|")[0].strip() in records)
 
 
@@ -77,6 +77,7 @@ def on(record):
 class PageRun:
     page = None
     records = ()
+    stale = False
 
     @classmethod
     def setUpClass(cls):
@@ -85,8 +86,9 @@ class PageRun:
         table.write_text(table_for(cls.records))
         out = folder / "out" / "state.json"
         out.parent.mkdir()
-        out.write_text("{}")
-        before = out.stat()
+        if cls.stale:
+            out.write_text("{}")
+        before = out.stat() if cls.stale else None
         done = child.run(
             command(cls.page, out.parent, "--table", table), timeout=CLI_TIMEOUT_S
         )
@@ -101,6 +103,7 @@ class PageRun:
 
 class OnTheFaultPage:
     page = FAULT
+    stale = True
 
     def test_every_record_fails_on_the_fault_page_naming_its_own_plant_312(self):
         for record in self.records:
@@ -226,7 +229,13 @@ def shares(on_page, prefix):
         globals()[name] = type(
             name,
             (PageRun, unittest.TestCase),
-            {**tests, "page": on_page.page, "records": records, "__module__": __name__},
+            {
+                **tests,
+                "page": on_page.page,
+                "stale": getattr(on_page, "stale", False),
+                "records": records,
+                "__module__": __name__,
+            },
         )
 
 
@@ -240,7 +249,9 @@ class TheFixtures(unittest.TestCase):
         self.assertEqual(marked(FAULT), set(RECORDS))
         self.assertEqual(marked(CLEAN), set())
 
-    def test_the_shares_run_every_record_once_and_each_record_test_s_record(self):
+    def test_the_shares_run_every_record_once_and_each_record_test_s_record_is_in_the_table(
+        self,
+    ):
         runs = [
             c.records
             for c in globals().values()
@@ -254,6 +265,11 @@ class TheFixtures(unittest.TestCase):
 
 
 class TheCommandLine(unittest.TestCase):
+    def test_with_no_table_named_the_shipped_table_is_checked_whole(self):
+        with tempfile.TemporaryDirectory() as out:
+            _, at = state.parse_args([str(CLEAN), "--out", out])
+        self.assertEqual(at.lines, TABLE)
+
     def run_line(self, page, line, *extra):
         with tempfile.TemporaryDirectory() as out:
             table = pathlib.Path(out, "one.table")
@@ -536,4 +552,5 @@ class TheTableForm(unittest.TestCase):
 
 
 if __name__ == "__main__":
+    # measured 169 s, #737
     child.main(workers=4)
