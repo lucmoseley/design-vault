@@ -12,7 +12,7 @@ set -u
 vault="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 cd "$vault" || exit 1
 # code-edges loads: failed-files.js
-registry='node --test --test-reporter=./test/failed-files.js	npm
+registry='node --test --test-reporter=./test/failed-files.js
 bash test/design-round-pointer.test.sh
 python3 test/cutout.test.py	images
 python3 test/check-render.test.py	images
@@ -58,6 +58,8 @@ python3 test/check-text.test.py	chromium
 python3 test/load-timeout.test.py	images chromium
 python3 test/drive-pointer.test.py	chromium
 python3 test/video-sheet.test.py	images video'
+# #718
+node_file_needs='test/check-curves.test.js	npm'
 PIP_INSTALL='python3 -m pip install --only-binary :all: -r plugin/requirements.txt'
 install_images() {
   local module
@@ -99,6 +101,14 @@ while IFS=$'\t' read -r suite need; do
   needs[$suite]=${need:-}
   [[ $suite == 'node '* ]] && node_suite=$suite
 done <<<"$registry"
+declare -A node_needs=()
+while IFS=$'\t' read -r file need; do
+  for word in $need; do
+    [[ " ${known_needs[*]} " == *" $word "* ]] || { echo "test/all.sh: $file needs '$word', which is none of ${known_needs[*]}" >&2 && exit 2; }
+    [[ " ${needs[$node_suite]} " == *" $word "* ]] || needs[$node_suite]+=" $word"
+  done
+  node_needs[$file]=$need
+done <<<"$node_file_needs"
 plan_only=0
 shard=''
 while [[ ${1:-} == --plan || ${1:-} == --shard=* ]]; do
@@ -133,7 +143,13 @@ for file in "$@"; do
 done
 if ((${#node_files[@]})); then
   named=("$node_suite ${node_files[*]}" "${named[@]}")
-  needs["$node_suite ${node_files[*]}"]=${needs[$node_suite]}
+  node_files_need=''
+  for file in "${node_files[@]}"; do
+    for word in ${node_needs[$file]:-}; do
+      [[ " $node_files_need " == *" $word "* ]] || node_files_need+=" $word"
+    done
+  done
+  needs["$node_suite ${node_files[*]}"]=$node_files_need
 fi
 if (($#)) && ((!${#named[@]})); then
   echo "no named file has a suite to run"

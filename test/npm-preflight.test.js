@@ -29,10 +29,11 @@ const lockfile = (extra = {}) => ({
 });
 
 let vaults = 0;
-function runAllShIn({ lock, parse5, npm = NPM_FAILS } = {}) {
+function runAllShIn({ lock, parse5, npm = NPM_FAILS, files = ["test/check-curves.test.js"] } = {}) {
   const root = buildScratchVault(path.join(dir, String(++vaults)), {
     "run-lanes.sh": "echo lanes\n",
     "select-suites.js": "",
+    "check-curves.test.js": "",
     "named.test.js": "",
   });
   if (lock) {
@@ -46,7 +47,7 @@ function runAllShIn({ lock, parse5, npm = NPM_FAILS } = {}) {
     fs.writeFileSync(path.join(at, "package.json"), JSON.stringify({ version: parse5.version }));
     fs.writeFileSync(path.join(at, "index.js"), parse5.body);
   }
-  return spawnSync("bash", ["test/all.sh", "test/named.test.js"], { cwd: root, encoding: "utf8", env: allShEnv({ WFC_NPM: npm }) });
+  return spawnSync("bash", ["test/all.sh", ...files], { cwd: root, encoding: "utf8", env: allShEnv({ WFC_NPM: npm }) });
 }
 
 const passes = (r) => {
@@ -70,6 +71,18 @@ for (const [why, parse5] of [
     assert.match(r.stderr, MISSING);
   });
 }
+
+test("#718: a .test.js file that loads no plugin package runs with none installed", () => {
+  const r = runAllShIn({ lock: lockfile(), files: ["test/named.test.js"] });
+  passes(r);
+  assert.doesNotMatch(r.stderr, MISSING);
+});
+
+test("#718: the whole node suite runs check-curves.test.js, so it still checks the packages", () => {
+  const r = runAllShIn({ lock: lockfile(), files: [] });
+  assert.notEqual(r.status, 0, r.stdout);
+  assert.match(r.stderr, /MISSING the plugin's npm packages at plugin\/package-lock\.json's versions, for node --test /);
+});
 
 test("#707: packages missing where test/all.sh runs are installed there before the check, which then passes", () => {
   const r = runAllShIn({ lock: lockfile(), npm: NPM_INSTALLS });
