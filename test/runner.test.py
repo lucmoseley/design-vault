@@ -155,7 +155,7 @@ class RunBrowser(unittest.TestCase):
 
 
 TEST_WINDOW_S = 1  # guess, #459
-TEST_UNWOUND_S = 2.5  # guess above a measured ~1 s unwind, #729
+TEST_UNWOUND_S = 2.5  # guess above a measured under-0.3 s unwind, #733
 PAST_WINDOW_S = 2.5  # guess, #432
 KILL_POLL_S = 0.05  # guess, #432
 CASE_LIMIT_S = 60  # guess, #432
