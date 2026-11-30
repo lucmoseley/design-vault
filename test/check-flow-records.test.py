@@ -899,7 +899,7 @@ class Pages(unittest.TestCase):
         code, got, out = self.runs["late-built"]
         self.assertEqual(code, 1, out)
         self.assertIn(
-            "holds a 2-word frame",
+            "holds a 2-word frame 2.0 s",
             " | ".join(f["detail"] for f in got["vault.carousel-timing"]["faults"]),
             out,
         )

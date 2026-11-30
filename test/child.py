@@ -1,6 +1,8 @@
+import collections
 import contextlib
 import dataclasses
 import functools
+import io
 import json
 import os
 import pathlib
@@ -374,5 +376,133 @@ class Runner(unittest.TextTestRunner):
         return super().run(rerunning(test))
 
 
-def main(**kwargs):
-    unittest.main(module="__main__", testRunner=Runner, **kwargs)
+WORKER = "VAULT_TEST_WORKER"
+
+
+def cases(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from cases(test)
+        else:
+            yield test
+
+
+def case_name(case):
+    return case.id().split(".", 1)[1]
+
+
+def has_fixture(cls):
+    return any(
+        getattr(cls, hook).__func__ is not getattr(unittest.TestCase, hook).__func__
+        for hook in ("setUpClass", "tearDownClass")
+    )
+
+
+def work_items(suite):
+    by_class = collections.defaultdict(list)
+    for case in cases(suite):
+        by_class[type(case)].append(case_name(case))
+    for cls, names in by_class.items():
+        if has_fixture(cls):
+            yield names
+        else:
+            yield from ([n] for n in names)
+
+
+def serve(module):
+    del os.environ[WORKER]
+    orders, reply = os.fdopen(os.dup(0)), os.fdopen(os.dup(1), "w")
+    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+    os.dup2(2, 1)
+    loader = unittest.TestLoader()
+    warnings = None if sys.warnoptions else "default"
+    for line in orders:
+        stream = io.StringIO()
+        result = Runner(stream=stream, warnings=warnings).run(
+            loader.loadTestsFromNames(json.loads(line), module)
+        )
+        counts = {
+            "ran": result.testsRun,
+            "skipped": len(result.skipped),
+            "expected failures": len(result.expectedFailures),
+        }
+        told = {"counts": counts, "ok": result.wasSuccessful()}
+        print(json.dumps({**told, "out": stream.getvalue()}), file=reply, flush=True)
+
+
+def spread(module, workers):
+    if hasattr(module, "setUpModule") or hasattr(module, "tearDownModule"):
+        raise ValueError(
+            "a module fixture would run once per item a worker takes: "
+            "move it into setUpClass, or run this file with workers=1"
+        )
+    queue = collections.deque(
+        work_items(unittest.TestLoader().loadTestsFromModule(module))
+    )
+    lock, failed, began = threading.Lock(), [], time.time()
+    counts = collections.Counter()
+    env = {**os.environ, WORKER: "1"}
+
+    def feed():
+        argv = [sys.executable, module.__file__]
+        with subprocess.Popen(
+            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
+        ) as worker:
+            while True:
+                with lock:
+                    if not queue:
+                        break
+                    names = queue.popleft()
+                try:
+                    worker.stdin.write(json.dumps(names) + "\n")
+                    worker.stdin.flush()
+                    got = json.loads(worker.stdout.readline())
+                except (OSError, ValueError):
+                    with contextlib.suppress(BrokenPipeError):
+                        worker.stdin.close()
+                    try:
+                        code = worker.wait(GRACE_S)
+                    except subprocess.TimeoutExpired:
+                        worker.kill()
+                        code = worker.wait()
+                    with lock:
+                        failed.append(
+                            f"its worker exited {code} running {', '.join(names)}\n"
+                        )
+                    return
+                with lock:
+                    counts.update(got["counts"])
+                    if not got["ok"]:
+                        failed.append(got["out"])
+            worker.stdin.close()
+            if code := worker.wait():
+                with lock:
+                    failed.append(f"a worker exited {code} after its last case\n")
+
+    feeds = [threading.Thread(target=feed) for _ in range(workers)]
+    for t in feeds:
+        t.start()
+    for t in feeds:
+        t.join()
+    if queue:
+        failed.append(f"no worker left to run {sum(map(len, queue))} tests\n")
+    for out in failed:
+        sys.stderr.write(out)
+    extra = ", ".join(f"{k}={n}" for k, n in counts.items() if k != "ran" and n)
+    sys.stderr.write(
+        f"\nRan {counts['ran']} tests in {time.time() - began:.3f}s on {workers} workers\n\n"
+        + (f"FAILED (items={len(failed)})" if failed else "OK")
+        + (f" ({extra})" if extra else "")
+        + "\n"
+    )
+    return 1 if failed else 0
+
+
+def main(*, workers=1, **kwargs):
+    module = sys.modules["__main__"]
+    if os.environ.get(WORKER):
+        serve(module)
+    elif workers > 1 and len(sys.argv) == 1:
+        sys.exit(spread(module, workers))
+    else:
+        unittest.main(module="__main__", testRunner=Runner, **kwargs)
