@@ -430,15 +430,16 @@ def serve(module):
         print(json.dumps({**told, "out": stream.getvalue()}), file=reply, flush=True)
 
 
-def spread(module, workers):
+def spread(module, workers, tests):
     if hasattr(module, "setUpModule") or hasattr(module, "tearDownModule"):
         raise ValueError(
             "a module fixture would run once per item a worker takes: "
             "move it into setUpClass, or run this file with workers=1"
         )
-    queue = collections.deque(
-        work_items(unittest.TestLoader().loadTestsFromModule(module))
-    )
+    queue = collections.deque(work_items(tests))
+    if not queue:
+        sys.stderr.write("\nRan 0 tests\n\nNO TESTS RAN\n")
+        return 5
     lock, failed, began = threading.Lock(), [], time.time()
     counts = collections.Counter()
     env = {**os.environ, WORKER: "1"}
@@ -503,6 +504,7 @@ def main(*, workers=1, **kwargs):
     if os.environ.get(WORKER):
         serve(module)
     elif workers > 1 and len(sys.argv) == 1:
-        sys.exit(spread(module, workers))
+        tests = unittest.TestLoader().loadTestsFromModule(module)
+        sys.exit(spread(module, workers, tests))
     else:
         unittest.main(module="__main__", testRunner=Runner, **kwargs)
