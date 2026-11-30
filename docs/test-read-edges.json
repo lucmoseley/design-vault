@@ -1326,6 +1326,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/flow/tier01-lag-parts.json": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/flow/tier01-parts.json": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2604,6 +2608,14 @@
 			"test/select-suites.test.js"
 		],
 		"test/load/sibling-shots.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/localhost.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/localhost.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

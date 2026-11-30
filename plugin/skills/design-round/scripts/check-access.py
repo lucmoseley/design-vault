@@ -1206,8 +1206,8 @@ def wait_until(page, due):
     page.wait_for_timeout(max(0, (due - time.monotonic()) * 1000))
 
 
-def watched_from_now():
-    return time.monotonic() + WATCH_MS / 1000
+def watched_from_now(watch_ms):
+    return time.monotonic() + watch_ms / 1000
 
 
 def full_shot(page):
@@ -1215,16 +1215,16 @@ def full_shot(page):
 
 
 class DrawnWatch:
-    def __init__(self, page, url):
-        self.page, self.url, self.after = page, url, None
+    def __init__(self, page, url, watch_ms=WATCH_MS):
+        self.page, self.url, self.watch_ms, self.after = page, url, watch_ms, None
 
     def start(self):
         load(self.page, self.url)
         self.before = full_shot(self.page)
-        self.due = watched_from_now()
+        self.due = watched_from_now(self.watch_ms)
 
     def beside(self, page, read):
-        due = watched_from_now()
+        due = watched_from_now(self.watch_ms)
         if time.monotonic() <= self.due:
             self.shoot_after()
         wait_until(page, due)
@@ -1255,11 +1255,11 @@ def drawn_unmeasured(painted, before, after):
     return drawn
 
 
-def pause_answer(context, url, carousels, spans):
+def pause_answer(context, url, carousels, spans, *, watch_ms=WATCH_MS):
     from playwright.sync_api import Error as PlaywrightError
 
     since, until = PAUSE_WINDOW
-    drawn = DrawnWatch(context.new_page(), url)  # #646, #694
+    drawn = DrawnWatch(context.new_page(), url, watch_ms)  # #646, #694
     try:
         drawn.start()
         page = loaded_page(
