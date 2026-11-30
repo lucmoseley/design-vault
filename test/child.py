@@ -1,6 +1,8 @@
+import collections
 import contextlib
 import dataclasses
 import functools
+import io
 import json
 import os
 import pathlib
@@ -374,5 +376,113 @@ class Runner(unittest.TextTestRunner):
         return super().run(rerunning(test))
 
 
-def main(**kwargs):
-    unittest.main(module="__main__", testRunner=Runner, **kwargs)
+WORKER = "VAULT_TEST_WORKER"
+
+
+def cases(suite):
+    for test in suite:
+        if isinstance(test, unittest.TestSuite):
+            yield from cases(test)
+        else:
+            yield test
+
+
+def name(case):
+    return case.id().split(".", 1)[1]
+
+
+def has_fixture(cls):
+    return any(
+        getattr(cls, hook).__func__ is not getattr(unittest.TestCase, hook).__func__
+        for hook in ("setUpClass", "tearDownClass")
+    )
+
+
+def items(suite):
+    by_class = collections.defaultdict(list)
+    for case in cases(suite):
+        by_class[type(case)].append(name(case))
+    for cls, names in by_class.items():
+        if has_fixture(cls):
+            yield names
+        else:
+            yield from ([n] for n in names)
+
+
+def serve(module):
+    del os.environ[WORKER]
+    orders, reply = os.fdopen(os.dup(0)), os.fdopen(os.dup(1), "w")
+    os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
+    os.dup2(2, 1)
+    loader = unittest.TestLoader()
+    for line in orders:
+        stream = io.StringIO()
+        result = Runner(stream=stream).run(
+            loader.loadTestsFromNames(json.loads(line), module)
+        )
+        told = {"ran": result.testsRun, "ok": result.wasSuccessful()}
+        print(json.dumps({**told, "out": stream.getvalue()}), file=reply, flush=True)
+
+
+def spread(module, workers):
+    if hasattr(module, "setUpModule") or hasattr(module, "tearDownModule"):
+        raise ValueError("a module fixture would run once per item a worker takes")
+    queue = collections.deque(items(unittest.TestLoader().loadTestsFromModule(module)))
+    lock, ran, failed, began = threading.Lock(), [0], [], time.time()
+    env = {**os.environ, WORKER: "1"}
+
+    def lane():
+        argv = [sys.executable, module.__file__]
+        with subprocess.Popen(
+            argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, env=env
+        ) as worker:
+            while True:
+                with lock:
+                    if not queue:
+                        break
+                    names = queue.popleft()
+                try:
+                    worker.stdin.write(json.dumps(names) + "\n")
+                    worker.stdin.flush()
+                    got = json.loads(worker.stdout.readline())
+                except (OSError, ValueError):
+                    try:
+                        code = worker.wait(GRACE_S)
+                    except subprocess.TimeoutExpired:
+                        worker.kill()
+                        code = worker.wait()
+                    with lock:
+                        failed.append(
+                            f"its worker exited {code} running {', '.join(names)}\n"
+                        )
+                    return
+                with lock:
+                    ran[0] += got["ran"]
+                    if not got["ok"]:
+                        failed.append(got["out"])
+            worker.stdin.close()
+
+    lanes = [threading.Thread(target=lane) for _ in range(workers)]
+    for t in lanes:
+        t.start()
+    for t in lanes:
+        t.join()
+    if queue:
+        failed.append(f"no worker left to run {sum(map(len, queue))} tests\n")
+    for out in failed:
+        sys.stderr.write(out)
+    sys.stderr.write(
+        f"\nRan {ran[0]} tests in {time.time() - began:.3f}s on {workers} workers\n\n"
+        + (f"FAILED (items={len(failed)})\n" if failed else "OK\n")
+    )
+    return 1 if failed else 0
+
+
+def main(*, workers=1, **kwargs):
+    module = sys.modules["__main__"]
+    if os.environ.get(WORKER):
+        serve(module)
+    elif workers > 1 and len(sys.argv) == 1:
+        sys.exit(spread(module, workers))
+    else:
+        unittest.main(module="__main__", testRunner=Runner, **kwargs)

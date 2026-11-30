@@ -523,5 +523,143 @@ class InProcess(Kills, unittest.TestCase):
         self.assertEqual(shown.count(" ... "), 1, shown)
 
 
+WORKERS_MODULE = """
+import os, sys, time, unittest
+sys.path.insert(0, {here!r})
+import child
+LOG, MEET = {log!r}, {meet!r}
+
+
+def note(what):
+    with open(LOG, "a", encoding="utf8") as fh:
+        print(what, file=fh)
+
+
+def meet(me, other):
+    open(os.path.join(MEET, me), "w").close()
+    for _ in range(100):  # a lone worker never meets the other case, #725
+        if os.path.exists(os.path.join(MEET, other)):
+            return
+        time.sleep(0.1)
+    raise AssertionError(me + " ran alone")
+
+
+class Held(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        note("setUpClass")
+
+    def test_one(self):
+        note("Held.test_one")
+
+    def test_two(self):
+        note("Held.test_two")
+
+
+class Free(unittest.TestCase):
+    def test_a(self):
+        meet("a", "b")
+        note("Free.test_a")
+
+    def test_b(self):
+        meet("b", "a")
+        note("Free.test_b")
+
+    def test_c(self):
+        print("a case's own stdout", flush=True)
+        note(f"Free.test_c {{sys.stdin.read()!r}} {{os.environ.get(child.WORKER)!r}}")
+{extra}
+
+if __name__ == "__main__":
+    child.main(workers={workers})
+"""
+PASSED = [
+    "Free.test_a",
+    "Free.test_b",
+    "Free.test_c '' None",
+    "Held.test_one",
+    "Held.test_two",
+    "setUpClass",
+]
+FAILS = """
+class Fails(unittest.TestCase):
+    def test_it(self):
+        self.fail("planted fault")
+"""
+DIES = """
+class Dies(unittest.TestCase):
+    def test_it(self):
+        os._exit(3)
+"""
+MODULE_FIXTURE = """
+def tearDownModule():
+    note("tearDownModule")
+"""
+
+
+class Workers(unittest.TestCase):
+    def spread(self, extra="", *names, workers=2):
+        with tempfile.TemporaryDirectory() as d:
+            log, meet = os.path.join(d, "log"), os.path.join(d, "meet")
+            os.mkdir(meet)
+            module = os.path.join(d, "cases.py")
+            with open(module, "w", encoding="utf8") as fh:
+                fh.write(
+                    WORKERS_MODULE.format(
+                        here=HERE, log=log, meet=meet, extra=extra, workers=workers
+                    )
+                )
+            done = subprocess.run(
+                [sys.executable, module, *names],
+                capture_output=True,
+                text=True,
+                timeout=60,
+                check=False,
+            )
+            noted = []
+            if os.path.exists(log):
+                with open(log, encoding="utf8") as fh:
+                    noted = sorted(fh.read().splitlines())
+            return done, noted
+
+    def test_each_case_runs_once_side_by_side_and_a_fixture_class_sets_up_once_725(
+        self,
+    ):
+        done, noted = self.spread()
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(noted, PASSED, done.stderr)
+        self.assertRegex(done.stderr, r"Ran 5 tests in [\d.]+s on 2 workers\n\nOK\n$")
+
+    def test_a_failure_fails_the_run_with_its_traceback_and_the_rest_still_run_725(
+        self,
+    ):
+        done, noted = self.spread(FAILS)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("AssertionError: planted fault", done.stderr)
+        self.assertIn("Ran 6 tests", done.stderr)
+        self.assertIn("FAILED (items=1)", done.stderr)
+        self.assertEqual(noted, PASSED)
+
+    def test_a_worker_that_dies_fails_the_run_naming_its_case_and_the_rest_still_run_725(
+        self,
+    ):
+        done, noted = self.spread(DIES, workers=3)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("its worker exited 3 running Dies.test_it", done.stderr)
+        self.assertEqual(noted, PASSED)
+
+    def test_a_module_fixture_is_refused_725(self):
+        done, noted = self.spread(MODULE_FIXTURE)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("a module fixture would run once per item", done.stderr)
+        self.assertEqual(noted, [])
+
+    def test_named_cases_run_in_one_process_725(self):
+        done, noted = self.spread("", "Held")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(noted, ["Held.test_one", "Held.test_two", "setUpClass"])
+        self.assertNotIn("workers", done.stderr)
+
+
 if __name__ == "__main__":
     unittest.main()

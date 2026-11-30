@@ -2212,4 +2212,5 @@ class MorphPages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    # 4 as the other Chromium suites: 8 measured past run-lanes.sh's lane room, #656; 39 s, #725
+    child.main(workers=4)
