@@ -26,6 +26,8 @@ RUNNER = os.path.join(
 SCRIPTS = os.path.dirname(RUNNER)
 REQUIREMENTS = os.path.join(HERE, "..", "plugin", "requirements.txt")
 sys.path.insert(0, SCRIPTS)
+import call_owner  # noqa: E402
+import proc_tree  # noqa: E402
 import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
@@ -35,9 +37,9 @@ class GoneProcess(unittest.TestCase):
     def test_an_exited_process_reads_as_empty_432_464(self):
         gone = subprocess.Popen(["true"])
         gone.wait()
-        self.assertEqual(runner.process_args(gone.pid), [])
-        self.assertEqual(runner.descendants(gone.pid), [])
-        self.assertIsNone(runner.driver_pid(gone.pid))
+        self.assertEqual(proc_tree.process_args(gone.pid), [])
+        self.assertEqual(proc_tree.descendants(gone.pid), [])
+        self.assertIsNone(proc_tree.driver_pid(gone.pid))
 
 
 class BrowserPids(unittest.TestCase):
@@ -62,13 +64,13 @@ class BrowserPids(unittest.TestCase):
         browser = self.alive(
             f"if os.fork() == 0:\n    time.sleep({CASE_LIMIT_S})\n    os._exit(0)\n"
         )
-        (fork,) = runner.descendants(browser)
-        self.assertIn("--remote-debugging-pipe", runner.process_args(fork))
-        self.assertEqual(runner.browser_pids([browser, fork]), [browser])
+        (fork,) = proc_tree.descendants(browser)
+        self.assertIn("--remote-debugging-pipe", proc_tree.process_args(fork))
+        self.assertEqual(proc_tree.browser_pids([browser, fork]), [browser])
 
     def test_two_browsers_neither_the_others_child_are_both_kept_662(self):
         browsers = [self.alive(""), self.alive("")]
-        self.assertEqual(runner.browser_pids(browsers), browsers)
+        self.assertEqual(proc_tree.browser_pids(browsers), browsers)
 
 
 def raises(exc):
@@ -166,8 +168,8 @@ PAUSED_AT_START = ["--renderer-startup-dialog"]
 def renderer_pids(root=None):
     return [
         pid
-        for pid in runner.descendants(root or os.getpid())
-        if "--type=renderer" in runner.process_args(pid)
+        for pid in proc_tree.descendants(root or os.getpid())
+        if "--type=renderer" in proc_tree.process_args(pid)
     ]
 
 
@@ -202,9 +204,9 @@ def renderers_ended(root=None):
 
 
 def with_second_browser(browser, folder):
-    (first,) = runner.browser_pids(runner.descendants(os.getpid()))
+    (first,) = proc_tree.browser_pids(proc_tree.descendants(os.getpid()))
     other = browser.browser_type.launch_persistent_context(folder)
-    (second,) = {*runner.browser_pids(runner.descendants(os.getpid()))} - {first}
+    (second,) = {*proc_tree.browser_pids(proc_tree.descendants(os.getpid()))} - {first}
     return first, second, other
 
 
@@ -369,7 +371,7 @@ class HungCalls(unittest.TestCase):
             rf"^EventContextManager\.__exit__ at runner\.test\.py:{call['line']} "
             rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
         )
-        self.assertEqual(runner.browser_pids(runner.descendants(os.getpid())), [])
+        self.assertEqual(proc_tree.browser_pids(proc_tree.descendants(os.getpid())), [])
 
     def test_a_call_on_a_page_whose_renderer_died_exits_7_naming_the_call_472(self):
         def work():
@@ -438,10 +440,10 @@ class HungCalls(unittest.TestCase):
         def work():
             with runner.chromium() as browser:
                 page = browser.new_page()
-                (pid,) = runner.browser_pids(runner.descendants(os.getpid()))
+                (pid,) = proc_tree.browser_pids(proc_tree.descendants(os.getpid()))
                 os.kill(pid, signal.SIGKILL)
                 end = time.monotonic() + CASE_LIMIT_S
-                while runner.process_args(pid):
+                while proc_tree.process_args(pid):
                     if time.monotonic() > end:
                         raise AssertionError(f"browser {pid} still running")
                     time.sleep(KILL_POLL_S)
@@ -492,7 +494,7 @@ class HungCalls(unittest.TestCase):
 
     def test_with_no_browser_found_in_proc_it_says_no_watch_runs(self):
         def work():
-            with mock.patch.object(runner, "browser_pids", return_value=[]):
+            with mock.patch.object(proc_tree, "browser_pids", return_value=[]):
                 with runner.chromium() as browser:
                     return browser.new_page().evaluate("1 + 1")
 
@@ -584,13 +586,13 @@ class OwningBrowser(unittest.TestCase):
                     ):
                         with self.subTest(owner=owner, obj=type(obj).__name__):
                             self.assertIs(
-                                runner.owning_browser(obj, kind),
+                                call_owner.owning_browser(obj, kind),
                                 page.context.browser._impl_obj,
                             )
                     with waiting:
                         page.evaluate("console.log(1)")
                 self.assertIsNot(other.browser, browser)
-                self.assertIsNone(runner.owning_browser(play.chromium, kind))
+                self.assertIsNone(call_owner.owning_browser(play.chromium, kind))
             finally:
                 other.close()
                 browser.close()

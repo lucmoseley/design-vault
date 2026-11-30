@@ -377,6 +377,8 @@
 		"plugin/skills/design-round/scripts/look-renders.py": "program",
 		"plugin/skills/design-round/scripts/check-state.py": "program",
 		"plugin/skills/design-round/scripts/runner.py": "library",
+		"plugin/skills/design-round/scripts/proc_tree.py": "library",
+		"plugin/skills/design-round/scripts/call_owner.py": "library",
 		"plugin/skills/design-round/scripts/conditions.py": "library",
 		"plugin/skills/design-round/scripts/drive-overlay.py": "library",
 		"plugin/skills/design-round/scripts/drive-form.py": "library",

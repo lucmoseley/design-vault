@@ -14,7 +14,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import crash_exit  # noqa: E402
-from fail_open import expected  # noqa: E402
+import proc_tree  # noqa: E402
+from call_owner import owning_browser  # noqa: E402
 
 PLAY_TIMEOUT_MS = 60000  # guess, #141
 LOAD_TIMEOUT_MS = 30000  # measured: Playwright's own default, #141
@@ -73,78 +74,20 @@ def page_url(p, url):
     return path.resolve().as_uri()
 
 
-def descendants(pid):
-    found, todo = [], [pid]
-    while todo:
-        parent = todo.pop()
-        try:
-            tasks = os.listdir(f"/proc/{parent}/task")
-        except FileNotFoundError as exc:  # #432
-            expected(exc, "no children")
-            continue
-        for task in tasks:
-            try:
-                with open(f"/proc/{parent}/task/{task}/children") as f:
-                    kids = [int(k) for k in f.read().split()]
-            except (FileNotFoundError, ProcessLookupError) as exc:  # #432
-                expected(exc, "no children")
-                continue
-            found += kids
-            todo += kids
-    return found
-
-
-def process_args(pid):
-    try:
-        with open(f"/proc/{pid}/cmdline", "rb") as f:
-            return f.read().decode(errors="replace").replace("\0", " ").split()
-    except (FileNotFoundError, ProcessLookupError) as exc:  # #432
-        expected(exc, "no command line")
-        return []
-
-
-def parent_pid(pid):
-    try:
-        with open(f"/proc/{pid}/stat") as f:
-            # comm may hold spaces: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
-            return int(f.read().rsplit(")", 1)[1].split()[1])
-    except (FileNotFoundError, ProcessLookupError) as exc:  # #464
-        expected(exc, "no parent")
-        return None
-
-
-def browser_pids(pids):
-    found = [
-        pid
-        for pid in pids
-        if "--remote-debugging-pipe" in (args := process_args(pid))
-        and not any(a.startswith("--type=") for a in args)
-    ]
-    # #662
-    return [pid for pid in found if parent_pid(pid) not in found]
-
-
-def driver_pid(browser):
-    parent = parent_pid(browser)
-    if parent is None:
-        return None
-    return parent if "run-driver" in process_args(parent) else None
-
-
 def kill_and_wait(pids):
     for p in pids:
         with contextlib.suppress(ProcessLookupError):
             os.kill(p, signal.SIGKILL)
     # #464
     end = time.monotonic() + KILLED_GONE_S
-    while any(map(process_args, pids)) and time.monotonic() < end:
+    while any(map(proc_tree.process_args, pids)) and time.monotonic() < end:
         time.sleep(WATCH_POLL_S)
 
 
 def end_hung(why, driver, unwound, wait_s):
     # #729
-    browsers = browser_pids(descendants(os.getpid()))
-    kill_and_wait([p for b in browsers for p in (b, *descendants(b))])
+    browsers = proc_tree.browser_pids(proc_tree.descendants(os.getpid()))
+    kill_and_wait([p for b in browsers for p in (b, *proc_tree.descendants(b))])
     if unwound.wait(wait_s):
         return
     if driver:
@@ -162,33 +105,6 @@ class WaitingCall(typing.NamedTuple):
     where: str
     frame: object
     receiver: object
-
-
-OWNER_LINKS = (
-    "_impl_obj",
-    "_event",
-    "_sync_base",
-    "_parent",
-    "_frame",
-    "_browser_context",
-    "_channel",
-    "_object",
-)
-
-
-def owning_browser(obj, kind):
-    seen = set()
-    while obj is not None and not isinstance(obj, kind):
-        seen.add(id(obj))
-        obj = next(
-            (
-                link
-                for a in OWNER_LINKS
-                if (link := getattr(obj, a, None)) is not None and id(link) not in seen
-            ),
-            None,
-        )
-    return obj
 
 
 def playwright_call(stack, package_dir):
@@ -223,7 +139,7 @@ def raising_call(exc, package_dir):
 
 class CallWatch:
     def __init__(self, browser, browser_impl, main, package_dir):
-        self.browser, self.driver = browser, driver_pid(browser)
+        self.browser, self.driver = browser, proc_tree.driver_pid(browser)
         self.browser_impl = browser_impl
         self.main, self.package_dir = main, package_dir
         self.fired = None
@@ -242,12 +158,14 @@ class CallWatch:
             roots = [self.driver or self.browser]
         else:
             roots = [
-                b for b in browser_pids(descendants(os.getpid())) if b != self.browser
+                b
+                for b in proc_tree.browser_pids(proc_tree.descendants(os.getpid()))
+                if b != self.browser
             ]
         return any(
-            "--type=renderer" in process_args(p)
+            "--type=renderer" in proc_tree.process_args(p)
             for root in roots
-            for p in descendants(root)
+            for p in proc_tree.descendants(root)
         )
 
     def _hung(self, call, since, began, now):
@@ -313,12 +231,14 @@ def chromium(args=()):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
-        before = set(descendants(os.getpid()))
+        before = set(proc_tree.descendants(os.getpid()))
         try:
             browser = play.chromium.launch(args=list(args))
         except PlaywrightError as exc:
             raise NoBrowserError(first_line(exc)) from exc
-        launched = browser_pids(set(descendants(os.getpid())) - before)
+        launched = proc_tree.browser_pids(
+            set(proc_tree.descendants(os.getpid())) - before
+        )
         watch = None
         if len(launched) == 1:
             watch = CallWatch(
