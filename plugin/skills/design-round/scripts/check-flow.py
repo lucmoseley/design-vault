@@ -1188,66 +1188,79 @@ def carousel_check(open_page, at, values, phone):
     return {"carousel": records.Answer(faults, True, None)}
 
 
-def _film(page, cdp, seconds):
-    import numpy as np
-    from PIL import Image
+class _Film:
+    def __init__(self, page):
+        self.page, self.frames = page, []
+        self.cdp = page.context.new_cdp_session(page)
+        self.cdp.on("Page.screencastFrame", self._got)
 
-    frames = []
+    def _got(self, e):
+        self.frames.append((e["metadata"]["timestamp"], e["data"]))
+        self.cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
 
-    def got(e):
-        frames.append((e["metadata"]["timestamp"], e["data"]))
-        cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
+    def start(self):
+        size = self.page.viewport_size
+        self.cdp.send(
+            "Page.startScreencast",
+            {
+                "format": "png",
+                "everyNthFrame": 1,
+                "maxWidth": size["width"],
+                "maxHeight": size["height"],
+            },
+        )
 
-    size = page.viewport_size
-    cdp.on("Page.screencastFrame", got)
-    cdp.send(
-        "Page.startScreencast",
-        {
-            "format": "png",
-            "everyNthFrame": 1,
-            "maxWidth": size["width"],
-            "maxHeight": size["height"],
-        },
-    )
-    page.wait_for_timeout(seconds * 1000)
-    cdp.send("Page.stopScreencast")
-    cdp.remove_listener("Page.screencastFrame", got)
-    if not frames:
-        return np.zeros((0,)), []
-    cells = (size["width"] // CELL_PX, size["height"] // CELL_PX)
-    rgb = np.stack(
-        [
-            np.asarray(
-                Image.open(io.BytesIO(base64.b64decode(d)))
-                .convert("RGB")
-                .resize(cells, Image.BOX),
-                dtype=np.float64,
-            )
-            / 255
-            for _, d in frames
-        ]
-    )
-    t0 = frames[0][0]
-    return rgb, [t - t0 for t, _ in frames]
+    def stop(self):
+        import numpy as np
+        from PIL import Image
+
+        self.cdp.send("Page.stopScreencast")
+        self.cdp.remove_listener("Page.screencastFrame", self._got)
+        if not self.frames:
+            return np.zeros((0,)), []
+        size = self.page.viewport_size
+        cells = (size["width"] // CELL_PX, size["height"] // CELL_PX)
+        rgb = np.stack(
+            [
+                np.asarray(
+                    Image.open(io.BytesIO(base64.b64decode(d)))
+                    .convert("RGB")
+                    .resize(cells, Image.BOX),
+                    dtype=np.float64,
+                )
+                / 255
+                for _, d in self.frames
+            ]
+        )
+        t0 = self.frames[0][0]
+        return rgb, [t - t0 for t, _ in self.frames]
 
 
+# #750
 def flash_check(open_page, at, values, phone):
     v = values["flash"]
-    page = open_page({"width": int(v["screen_w"]), "height": int(v["screen_h"])})
-    cdp = page.context.new_cdp_session(page)
+    size = {"width": int(v["screen_w"]), "height": int(v["screen_h"])}
+    pages = [open_page(size)]
     screens = min(
         SCREEN_CAP,
-        page.evaluate(
+        pages[0].evaluate(
             "() => Math.ceil(document.scrollingElement.scrollHeight / innerHeight)"
         ),
     )
-    point = records.with_label(records.POINT_JS, LABEL_JS)
-    faults, moved = [], False
-    for k in range(screens):
+    pages += [open_page(size) for _ in range(1, screens)]
+    films = []
+    for k, page in enumerate(pages):
         page.evaluate(
             "(k) => scrollTo({ top: k * innerHeight, behavior: 'instant' })", k
         )
-        rgb, times = _film(page, cdp, v["watch"])
+        films.append(_Film(page))
+    for film in films:
+        film.start()
+    pages[0].wait_for_timeout(v["watch"] * 1000)
+    point = records.with_label(records.POINT_JS, LABEL_JS)
+    faults, moved = [], False
+    for k, (page, film) in enumerate(zip(pages, films, strict=True)):
+        rgb, times = film.stop()
         if len(times) < 2:
             continue
         if float(abs(rgb[1:] - rgb[:-1]).max()) > 0:

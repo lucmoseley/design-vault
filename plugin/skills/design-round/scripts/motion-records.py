@@ -566,13 +566,15 @@ async ([still, cap]) => {
 }
 """
 
+# #750
 SETTLE_JS = r"""
-async (cap) => {
+async (cap, before) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   await frame(); await frame();
+  const started = before && document.getAnimations().filter((a) => !before.has(a));
   const end = performance.now() + cap;
   while (performance.now() < end) {
-    const busy = document.getAnimations().some((a) => a.playState === 'running' &&
+    const busy = (started || document.getAnimations()).some((a) => a.playState === 'running' &&
       a.timeline === document.timeline && Number.isFinite(a.effect.getComputedTiming().endTime));
     if (!busy) break;
     await frame();
@@ -635,8 +637,9 @@ SWEEP_JS = (
   window.__phase = phase;
   const out = [];
   for (const y of ys) {
+    const before = new Set(document.getAnimations());
     scrollTo({ top: y, behavior: 'instant' });
-    await settle(cap);
+    await settle(cap, before);
     out.push(tops());
   }
   return out;
