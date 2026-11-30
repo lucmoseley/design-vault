@@ -251,9 +251,9 @@ def blur(target):
     target.evaluate("() => document.activeElement && document.activeElement.blur()")
 
 
-def hover(page, target, at=CENTRE):
+def hover(page, target, at=CENTRE, *, wait=True):
     _move(page, *_point(page, target, at))
-    return _resting(page)
+    return _resting(page, wait)
 
 
 def leave(page, target):

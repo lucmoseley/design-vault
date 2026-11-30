@@ -2,7 +2,6 @@ import collections
 import json
 import os
 import sys
-import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -633,11 +632,16 @@ STILL_JS = (
     "(e, [limit, ms, within]) => new Promise((done) => {"
     + SIG_JS
     + r"""
+  const box = e.getBoundingClientRect();
+  const over = (r) => r.left < box.right && box.left < r.right && r.top < box.bottom && box.top < r.bottom;
+  const drawnOver = () => document.getAnimations().some((a) => a.playState === 'running' &&
+    Number.isFinite(a.effect?.getComputedTiming().endTime) && a.effect.target &&
+    !e.contains(a.effect.target) && !a.effect.target.contains(e) && over(a.effect.target.getBoundingClientRect()));
   let last = sig(), since = performance.now();
   const began = since;
   const tick = (now) => {
     const s = sig();
-    if (s !== last) { last = s; since = now; }
+    if (s !== last || drawnOver()) { last = s; since = now; }
     else if (now - since >= ms) return done(true);
     if (now - began >= within) return done(false);
     requestAnimationFrame(tick);
@@ -675,10 +679,11 @@ def _differs(a, b):
 
 def change(page, handle, within_ms, in_window=False):
     handle.evaluate(WATCH_JS, WATCH_LIMIT)
-    start, began = _shot(page, handle, in_window), time.monotonic()
+    clock = prelude.clock(page.context)
+    start, began = _shot(page, handle, in_window), clock.now(page)
     try:
-        while (waited := (time.monotonic() - began) * 1000) < within_ms:
-            page.wait_for_timeout(ROTATE_POLL_MS)
+        while (waited := clock.now(page) - began) < within_ms:
+            clock.wait(page, ROTATE_POLL_MS)
             if handle.evaluate("(e) => e.__watch.moved") or _differs(
                 start, _shot(page, handle, in_window)
             ):
@@ -688,12 +693,14 @@ def change(page, handle, within_ms, in_window=False):
         handle.evaluate("(e) => { e.__watch.on = false; }")
 
 
-def turns_js(selectors, since, until):
+def turns_js(selectors, since, until, origin_js):
     return (
         "(([selectors, since, until, limit]) => {"
         + r"""
   const frame = window.requestAnimationFrame.bind(window), wait = window.setTimeout.bind(window);
-  const turns = window.__turns = [];
+  const turns = window.__turns = [], origin = """
+        + origin_js
+        + r""";
   wait(() => {
     for (const e of selectors.flatMap((s) => [...document.querySelectorAll(s)])) {
 """
@@ -702,13 +709,13 @@ def turns_js(selectors, since, until):
       const first = sig(true), turn = { el: e, at: null };
       turns.push(turn);
       const tick = (now) => {
-        if (now > until) return;
+        if (now > origin + until) return;
         if (sig(true) !== first) turn.at = now;
         else frame(tick);
       };
       frame(tick);
     }
-  }, Math.max(0, since - performance.now()));
+  }, Math.max(0, origin + since - performance.now()));
 })"""
         + f"({json.dumps([list(selectors), since, until, WATCH_LIMIT])});"
     )
@@ -723,17 +730,16 @@ TURNED_JS = r"""
 
 
 def turned(page, handles, until):
-    def now():
-        return page.evaluate("() => performance.now()")
-
-    starts, read = [_shot(page, h, True) for h in handles], min(now(), until)
+    clock = prelude.clock(page.context)
+    starts = [_shot(page, h, True) for h in handles]
+    read = min(prelude.page_now(page), until)
     moved = [False] * len(handles)
 
     def judged():
         return [m or h.evaluate(TURNED_JS) for h, m in zip(handles, moved, strict=True)]
 
-    while not all(judged()) and (left := until - now()) > 0:
-        page.wait_for_timeout(min(ROTATE_POLL_MS, left))
+    while not all(judged()) and (left := until - prelude.page_now(page)) > 0:
+        clock.wait(page, min(ROTATE_POLL_MS, left))
         moved = [
             m or _differs(s, _shot(page, h, True))
             for h, s, m in zip(handles, starts, moved, strict=True)
@@ -768,7 +774,8 @@ def _carousels(page, carousels):
             pointer.blur(page)
             still(handle)
             try:
-                pointer.hover(page, handle)
+                pointer.hover(page, handle, wait=False)  # #732
+                still(handle)
                 if change(page, handle, hold) is not None:
                     faults.append(
                         {
