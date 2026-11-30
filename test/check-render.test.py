@@ -13,21 +13,6 @@ HERE = os.path.dirname(__file__)
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-render.py"
 )
-SPEND_LOG = os.path.join(
-    HERE, "..", "plugin", "skills", "design-round", "scripts", "spend-log.py"
-)
-SIBLINGS = os.path.join(
-    HERE, "..", "plugin", "skills", "design-round", "scripts", "siblings.py"
-)
-CRASH_EXIT = os.path.join(
-    HERE, "..", "plugin", "skills", "design-round", "scripts", "crash_exit.py"
-)
-RUNNER = os.path.join(
-    HERE, "..", "plugin", "skills", "design-round", "scripts", "runner.py"
-)
-FAIL_OPEN = os.path.join(
-    HERE, "..", "plugin", "skills", "design-round", "scripts", "fail_open.py"
-)
 SIZES = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "references", "render-sizes.json"
 )
@@ -285,14 +270,9 @@ class Size(unittest.TestCase):
     def test_a_missing_or_broken_sizes_file_exits_2_not_1(self):
         scripts = os.path.join(self.tmp.name, "plugin", "scripts")
         references = os.path.join(self.tmp.name, "plugin", "references")
-        os.makedirs(scripts)
+        shutil.copytree(os.path.dirname(SCRIPT), scripts)
         os.makedirs(references)
-        copy = shutil.copy(SCRIPT, scripts)
-        shutil.copy(SPEND_LOG, scripts)
-        shutil.copy(SIBLINGS, scripts)
-        shutil.copy(CRASH_EXIT, scripts)
-        shutil.copy(RUNNER, scripts)
-        shutil.copy(FAIL_OPEN, scripts)
+        copy = os.path.join(scripts, os.path.basename(SCRIPT))
         render = self.render("v1-a", (10, 10))
         for broken in (
             None,
