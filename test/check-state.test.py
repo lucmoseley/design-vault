@@ -449,7 +449,7 @@ class OneCheckStopping(unittest.TestCase):
 
 
 def served_late(late_s, ending=".html"):
-    class Late(localhost.Quiet):
+    class Late(localhost.QuietFiles):
         @typing.override
         def do_GET(self):
             if self.path.endswith(ending):
