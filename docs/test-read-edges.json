@@ -1191,6 +1191,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/flow/held-reveal-flicker.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/flow/held-reveal-toggle.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"

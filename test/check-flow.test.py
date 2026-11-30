@@ -1562,6 +1562,14 @@ requestAnimationFrame(() => tick());
             "held-reveal-toggle.html", "starts 1 animation(s) when the page is scrolled"
         )
 
+    def test_a_reveal_paused_again_before_its_play_starts_is_refused_as_released_not_held(
+        self,
+    ):  # #652
+        proc, _, _ = run("held-reveal-flicker.html")
+        self.assertEqual(proc.returncode, 6, proc.stdout + proc.stderr)
+        self.assertIn("starts 1 animation(s) when the page is scrolled", proc.stdout)
+        self.assertNotIn("keeps paused", proc.stdout)
+
     def test_a_reveal_css_holds_paused_that_nothing_releases_is_named_apart_from_a_script_seeked_one(
         self,
     ):  # #615
