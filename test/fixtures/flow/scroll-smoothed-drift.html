@@ -6,6 +6,7 @@
 <title>A heading whose drift the scroll starts after a delay</title>
 <style>
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+  /* guess, #750: the 100 ms delay outlasts the two frames a settle reads its started animations in. */
   .drift { margin: 400px 0 0; transition: transform 50ms linear 100ms; }
   .spacer { height: 100vh; }
   .tick { width: 8px; height: 8px; background: #16a34a; transition: opacity 200ms; }
@@ -20,6 +21,7 @@
 <script>
   const drift = document.querySelector('.drift');
   addEventListener('scroll', () => { drift.style.transform = `translateY(${scrollY * 0.4}px)`; });
+  // guess, #750: tier01-clean.html's blinker, a transition the clock restarts every 400 ms.
   const tick = document.querySelector('.tick');
   setInterval(() => tick.classList.toggle('off'), 400);
 </script>

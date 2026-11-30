@@ -587,7 +587,7 @@ def page_runs(where):
         "drift": (
             os.path.join(FIXTURES, "scroll-smoothed-drift.html"),
             "--table",
-            table_of(where, "parallax", "replay"),
+            table_of(where, "parallax"),
         ),
         "rest": (
             os.path.join(FIXTURES, "tier01-fault.html"),

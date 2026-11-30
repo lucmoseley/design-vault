@@ -902,6 +902,9 @@ TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
 CONTROL_CAP = 30  # guess, #318
 SCREEN_CAP = 6  # guess, #318
+FILM_AT_ONCE = (
+    3  # measured: 3 screencasts at once keep 60 fps each, 6 drop to about 35, #750
+)
 CELL_PX = 4  # guess under WCAG's 0.1° fine-pattern limit, about 4 px at 60 cm, #318
 SETTLE_MS = 3000  # guess, #318
 CLOCK_STEP_MS = 100  # guess, #318
@@ -1211,13 +1214,17 @@ class _Film:
         )
 
     def stop(self):
+        self.cdp.send("Page.stopScreencast")
+        self.cdp.remove_listener("Page.screencastFrame", self._got)
+
+    def read(self, seconds):
         import numpy as np
         from PIL import Image
 
-        self.cdp.send("Page.stopScreencast")
-        self.cdp.remove_listener("Page.screencastFrame", self._got)
         if not self.frames:
             return np.zeros((0,)), []
+        t0 = self.frames[0][0]
+        self.frames = [(t, d) for t, d in self.frames if t - t0 <= seconds]
         size = self.page.viewport_size
         cells = (size["width"] // CELL_PX, size["height"] // CELL_PX)
         rgb = np.stack(
@@ -1232,7 +1239,6 @@ class _Film:
                 for _, d in self.frames
             ]
         )
-        t0 = self.frames[0][0]
         return rgb, [t - t0 for t, _ in self.frames]
 
 
@@ -1240,27 +1246,31 @@ class _Film:
 def flash_check(open_page, at, values, phone):
     v = values["flash"]
     size = {"width": int(v["screen_w"]), "height": int(v["screen_h"])}
-    pages = [open_page(size)]
+    top = open_page(size)
     screens = min(
         SCREEN_CAP,
-        pages[0].evaluate(
+        top.evaluate(
             "() => Math.ceil(document.scrollingElement.scrollHeight / innerHeight)"
         ),
     )
-    pages += [open_page(size) for _ in range(1, screens)]
+    scroll = "(k) => scrollTo({ top: k * innerHeight, behavior: 'instant' })"
     films = []
-    for k, page in enumerate(pages):
-        page.evaluate(
-            "(k) => scrollTo({ top: k * innerHeight, behavior: 'instant' })", k
-        )
-        films.append(_Film(page))
-    for film in films:
-        film.start()
-    pages[0].wait_for_timeout(v["watch"] * 1000)
+    for first in range(0, screens, FILM_AT_ONCE):
+        batch = []
+        for k in range(first, min(screens, first + FILM_AT_ONCE)):
+            page = top if k == 0 else open_page(size)
+            page.evaluate(scroll, k)
+            batch.append(_Film(page))
+            batch[-1].start()
+        batch[-1].page.wait_for_timeout(v["watch"] * 1000)
+        for film in batch:
+            film.stop()
+        films += batch
     point = records.with_label(records.POINT_JS, LABEL_JS)
     faults, moved = [], False
-    for k, (page, film) in enumerate(zip(pages, films, strict=True)):
-        rgb, times = film.stop()
+    for k, film in enumerate(films):
+        page = film.page
+        rgb, times = film.read(v["watch"])
         if len(times) < 2:
             continue
         if float(abs(rgb[1:] - rgb[:-1]).max()) > 0:
