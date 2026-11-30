@@ -297,7 +297,7 @@ def late(*_):
 signal.signal(signal.SIGUSR1, late)
 time.sleep({FOREVER_S})
 """
-# A process may rename only itself: https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html
+# Only a process's own threads may write its comm: https://man7.org/linux/man-pages/man5/proc_pid_comm.5.html
 NAMES_ITSELF = f"""
 import time
 with open("/proc/self/comm", "wb") as fh:
