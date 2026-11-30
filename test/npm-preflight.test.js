@@ -29,13 +29,17 @@ const lockfile = (extra = {}) => ({
 });
 
 let vaults = 0;
-function runAllShIn({ lock, parse5, npm = NPM_FAILS, files = ["test/check-curves.test.js"] } = {}) {
+function runAllShIn({ lock, parse5, npm = NPM_FAILS, files = ["test/check-curves.test.js"], fileNeeds } = {}) {
   const root = buildScratchVault(path.join(dir, String(++vaults)), {
     "run-lanes.sh": "echo lanes\n",
     "select-suites.js": "",
     "check-curves.test.js": "",
     "named.test.js": "",
   });
+  if (fileNeeds !== undefined) {
+    const allSh = path.join(root, "test", "all.sh");
+    fs.writeFileSync(allSh, fs.readFileSync(allSh, "utf8").replace(/^node_file_needs='[^']*'$/m, `node_file_needs='${fileNeeds}'`));
+  }
   if (lock) {
     fs.mkdirSync(path.join(root, "plugin"));
     fs.writeFileSync(path.join(root, "plugin", "package.json"), JSON.stringify({ private: true, dependencies: { parse5: "8.1.1" } }));
@@ -47,7 +51,7 @@ function runAllShIn({ lock, parse5, npm = NPM_FAILS, files = ["test/check-curves
     fs.writeFileSync(path.join(at, "package.json"), JSON.stringify({ version: parse5.version }));
     fs.writeFileSync(path.join(at, "index.js"), parse5.body);
   }
-  return spawnSync("bash", ["test/all.sh", ...files], { cwd: root, encoding: "utf8", env: allShEnv({ WFC_NPM: npm }) });
+  return spawnSync("bash", ["test/all.sh", ...files.map((file) => file.replace(/^ROOT\//, `${root}/`))], { cwd: root, encoding: "utf8", env: allShEnv({ WFC_NPM: npm }) });
 }
 
 const passes = (r) => {
@@ -81,7 +85,32 @@ test("#718: a .test.js file that loads no plugin package runs with none installe
 test("#718: the whole node suite runs check-curves.test.js, so it still checks the packages", () => {
   const r = runAllShIn({ lock: lockfile(), files: [] });
   assert.notEqual(r.status, 0, r.stdout);
-  assert.match(r.stderr, /MISSING the plugin's npm packages at plugin\/package-lock\.json's versions, for node --test /);
+  assert.match(r.stderr, /MISSING the plugin's npm packages at plugin\/package-lock\.json's versions, for node --test .*install: npm ci/);
+});
+
+test("#718: check-curves.test.js named by an absolute or a dotted path is still checked", () => {
+  for (const file of ["ROOT/test/check-curves.test.js", "test/../test/check-curves.test.js"]) {
+    const r = runAllShIn({ lock: lockfile(), files: [file] });
+    assert.notEqual(r.status, 0, file + r.stdout);
+    assert.match(r.stderr, MISSING, file);
+  }
+});
+
+test("#718: a node_file_needs need that names no known check refuses the run", () => {
+  const r = runAllShIn({ lock: lockfile(), fileNeeds: "test/named.test.js\tnmp" });
+  assert.equal(r.status, 2, r.stdout);
+  assert.match(r.stderr, /test\/named\.test\.js needs 'nmp', which is none of/);
+});
+
+test("#718: an empty node_file_needs runs the named file with no npm check", () => {
+  const r = runAllShIn({ lock: lockfile(), fileNeeds: "" });
+  passes(r);
+  assert.equal(r.stderr, "");
+});
+
+test("#718: every file node_file_needs names is a test file in this repo", () => {
+  const table = fs.readFileSync(path.join(__dirname, "all.sh"), "utf8").match(/^node_file_needs='([^']*)'$/m)[1];
+  for (const row of table.split("\n")) assert.ok(fs.existsSync(path.join(__dirname, "..", row.split("\t")[0])), row);
 });
 
 test("#707: packages missing where test/all.sh runs are installed there before the check, which then passes", () => {

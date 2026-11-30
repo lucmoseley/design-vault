@@ -91,24 +91,31 @@ known_needs=(images chromium openssl video npm)
 for word in "${known_needs[@]}"; do
   declare -F "install_$word" >/dev/null || { echo "test/all.sh: known_needs holds '$word', which has no install_$word check" >&2 && exit 2; }
 done
+known_need() {
+  [[ " ${known_needs[*]} " == *" $2 "* ]] || { echo "test/all.sh: $1 needs '$2', which is none of ${known_needs[*]}" >&2 && exit 2; }
+}
+add_need() {
+  [[ " ${!1} " == *" $2 "* ]] || printf -v "$1" '%s' "${!1} $2"
+}
 suites=()
 declare -A needs=()
 while IFS=$'\t' read -r suite need; do
-  for word in ${need:-}; do
-    [[ " ${known_needs[*]} " == *" $word "* ]] || { echo "test/all.sh: $suite needs '$word', which is none of ${known_needs[*]}" >&2 && exit 2; }
-  done
+  for word in ${need:-}; do known_need "$suite" "$word"; done
   suites+=("$suite")
   needs[$suite]=${need:-}
   [[ $suite == 'node '* ]] && node_suite=$suite
 done <<<"$registry"
 declare -A node_needs=()
+node_suite_need=${needs[$node_suite]}
 while IFS=$'\t' read -r file need; do
-  for word in $need; do
-    [[ " ${known_needs[*]} " == *" $word "* ]] || { echo "test/all.sh: $file needs '$word', which is none of ${known_needs[*]}" >&2 && exit 2; }
-    [[ " ${needs[$node_suite]} " == *" $word "* ]] || needs[$node_suite]+=" $word"
+  [[ -n $file ]] || continue
+  for word in ${need:-}; do
+    known_need "$file" "$word"
+    add_need node_suite_need "$word"
   done
-  node_needs[$file]=$need
+  node_needs[$file]=${need:-}
 done <<<"$node_file_needs"
+needs[$node_suite]=$node_suite_need
 plan_only=0
 shard=''
 while [[ ${1:-} == --plan || ${1:-} == --shard=* ]]; do
@@ -130,6 +137,7 @@ for file in "$@"; do
   suite=''
   if [[ $file == *.test.js ]]; then
     [[ -f $file ]] || { echo "test/all.sh: no $file — name a test file on disk" >&2 && exit 2; }
+    file="$(realpath -m --relative-to="$vault" "$file")"
     [[ " ${node_files[*]} " == *" $file "* ]] || node_files+=("$file")
     continue
   fi
@@ -145,9 +153,7 @@ if ((${#node_files[@]})); then
   named=("$node_suite ${node_files[*]}" "${named[@]}")
   node_files_need=''
   for file in "${node_files[@]}"; do
-    for word in ${node_needs[$file]:-}; do
-      [[ " $node_files_need " == *" $word "* ]] || node_files_need+=" $word"
-    done
+    for word in ${node_needs[$file]:-}; do add_need node_files_need "$word"; done
   done
   needs["$node_suite ${node_files[*]}"]=$node_files_need
 fi
