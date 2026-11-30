@@ -350,7 +350,7 @@ def _bad_value(field):
     return None, "it is optional and sets no constraint to break"
 
 
-def fill(page, form=None, *, bad=(), values=None):
+def fill(page, form=None, *, bad=(), values=None, timeout=TIMEOUT_MS):
     if isinstance(bad, str) and bad != ALL:
         raise TypeError(f"bad is a list of keys or ALL, not the string {bad!r}")
     found = fields(page, form)
@@ -368,7 +368,7 @@ def fill(page, form=None, *, bad=(), values=None):
             value, planted, note = _choose(page, field, bad, values)
             before = submits.count
             if value is not None:
-                _set_field(page, field, value)
+                _set_field(page, field, value, timeout)
             moved = _moved(page, submits.count > before, flying)
             if moved:
                 out.append(Filled(field.key, value, planted, None, moved))
@@ -425,7 +425,7 @@ def _matches(page, field, value):
     return page.evaluate(MATCHES_JS, [field.pattern, value])
 
 
-def _set_field(page, field, value):
+def _set_field(page, field, value, timeout):
     if (field.type == "radio" and value == "") or (
         field.type == "select" and value == field.value
     ):
@@ -442,7 +442,7 @@ def _set_field(page, field, value):
         element.fill(value)
     else:
         element.fill("")
-        element.press_sequentially(value)
+        element.press_sequentially(value, timeout=timeout)
 
 
 def submit(page, form=None, *, by="button", timeout=TIMEOUT_MS):

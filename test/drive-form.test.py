@@ -154,6 +154,25 @@ class Fill(OnThePage):
         )
 
 
+class SlowKeys(unittest.TestCase):
+    def test_typing_outlasts_a_short_default_action_timeout_747(self):
+        # #747
+        action_ms = 2000
+        value = "Ada Lovelace"
+        per_key_ms = 2 * action_ms // len(value)
+        page = BROWSER.new_page()
+        self.addCleanup(page.close)
+        page.set_content(
+            '<form id="slow"><input id="slow-name" name="name"></form><script>'
+            "document.getElementById('slow-name').addEventListener('keydown', () => {"
+            f" const end = performance.now() + {per_key_ms};"
+            " while (performance.now() < end); });</script>"
+        )
+        page.set_default_timeout(action_ms)
+        driver.fill(page, "#slow", values={"#slow-name": value})
+        self.assertEqual(page.input_value("#slow-name"), value)
+
+
 class BadSubmit(OnThePage):
     def setUp(self):
         super().setUp()
