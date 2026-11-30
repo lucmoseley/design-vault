@@ -13,9 +13,9 @@ import typing
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import call_owner  # noqa: E402
 import crash_exit  # noqa: E402
 import proc_tree  # noqa: E402
-from call_owner import owning_browser  # noqa: E402
 
 PLAY_TIMEOUT_MS = 60000  # guess, #141
 LOAD_TIMEOUT_MS = 30000  # measured: Playwright's own default, #141
@@ -86,7 +86,7 @@ def kill_and_wait(pids):
 
 def end_hung(why, driver, unwound, wait_s):
     # #729
-    browsers = proc_tree.browser_pids(proc_tree.descendants(os.getpid()))
+    browsers = proc_tree.browsers_under(os.getpid())
     kill_and_wait([p for b in browsers for p in (b, *proc_tree.descendants(b))])
     if unwound.wait(wait_s):
         return
@@ -148,7 +148,7 @@ class CallWatch:
         self._thread.start()
 
     def _browser_of(self, call):
-        return owning_browser(call.receiver, type(self.browser_impl))
+        return call_owner.owning_browser(call.receiver, type(self.browser_impl))
 
     def _rendering(self, owning):
         if owning is self.browser_impl:
@@ -158,9 +158,7 @@ class CallWatch:
             roots = [self.driver or self.browser]
         else:
             roots = [
-                b
-                for b in proc_tree.browser_pids(proc_tree.descendants(os.getpid()))
-                if b != self.browser
+                b for b in proc_tree.browsers_under(os.getpid()) if b != self.browser
             ]
         return any(
             "--type=renderer" in proc_tree.process_args(p)

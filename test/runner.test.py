@@ -204,9 +204,9 @@ def renderers_ended(root=None):
 
 
 def with_second_browser(browser, folder):
-    (first,) = proc_tree.browser_pids(proc_tree.descendants(os.getpid()))
+    (first,) = proc_tree.browsers_under(os.getpid())
     other = browser.browser_type.launch_persistent_context(folder)
-    (second,) = {*proc_tree.browser_pids(proc_tree.descendants(os.getpid()))} - {first}
+    (second,) = {*proc_tree.browsers_under(os.getpid())} - {first}
     return first, second, other
 
 
@@ -371,7 +371,7 @@ class HungCalls(unittest.TestCase):
             rf"^EventContextManager\.__exit__ at runner\.test\.py:{call['line']} "
             rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
         )
-        self.assertEqual(proc_tree.browser_pids(proc_tree.descendants(os.getpid())), [])
+        self.assertEqual(proc_tree.browsers_under(os.getpid()), [])
 
     def test_a_call_on_a_page_whose_renderer_died_exits_7_naming_the_call_472(self):
         def work():
@@ -440,7 +440,7 @@ class HungCalls(unittest.TestCase):
         def work():
             with runner.chromium() as browser:
                 page = browser.new_page()
-                (pid,) = proc_tree.browser_pids(proc_tree.descendants(os.getpid()))
+                (pid,) = proc_tree.browsers_under(os.getpid())
                 os.kill(pid, signal.SIGKILL)
                 end = time.monotonic() + CASE_LIMIT_S
                 while proc_tree.process_args(pid):
@@ -494,6 +494,7 @@ class HungCalls(unittest.TestCase):
 
     def test_with_no_browser_found_in_proc_it_says_no_watch_runs(self):
         def work():
+            # #741
             with mock.patch.object(proc_tree, "browser_pids", return_value=[]):
                 with runner.chromium() as browser:
                     return browser.new_page().evaluate("1 + 1")

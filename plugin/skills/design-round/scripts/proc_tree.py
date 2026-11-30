@@ -58,6 +58,10 @@ def browser_pids(pids):
     return [pid for pid in found if parent_pid(pid) not in found]
 
 
+def browsers_under(pid):
+    return browser_pids(descendants(pid))
+
+
 def driver_pid(browser):
     parent = parent_pid(browser)
     if parent is None:
