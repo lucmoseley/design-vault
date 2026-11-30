@@ -6,7 +6,7 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { after, describe, test } = require("node:test");
-const { idleMachine } = require("./idle-machine");
+const { idleMachine, MARGIN_PCT } = require("./idle-machine");
 const { fakeMeminfo } = require("./meminfo-fake");
 const { fakePs, realPsMatching } = require("./ps-fake");
 
@@ -81,7 +81,6 @@ function run(args, env, opts) {
   });
 }
 
-const MARGIN_PCT = Number(fs.readFileSync(LANES, "utf8").match(/^margin_pct=(\d+)$/m)[1]);
 const keptFor = (chargeMb) => Math.ceil((chargeMb * 100) / (100 + MARGIN_PCT));
 
 function keepPeaks(d, suites, mb) {
@@ -195,10 +194,20 @@ describe("run-lanes.sh", { concurrency: true }, () => {
   });
 
   for (const [mb, peak] of [[2500, 1], [3399, 1], [3400, 2], [4049, 2], [4050, 3]]) {
-    test(`at ${mb} MB available, ${peak} suite(s) run at once: a first waits for 2,500 MB, a second for 3,400 MB and a third for 4,050 MB`, async () => {
-      await lanes(3, { env: { VAULT_MEMINFO: meminfo(mb) }, peak });
+    test(`at ${mb} MB available and peaks kept too small to bind, ${peak} suite(s) run at once: a first waits for 2,500 MB, a second for 3,400 MB and a third for 4,050 MB`, async () => {
+      await lanes(3, { env: { VAULT_MEMINFO: meminfo(mb) }, keptMb: 1, peak });
     });
   }
+  for (const [mb, peak] of [[3900, 1], [4100, 2]]) {
+    test(`at ${mb} MB available and 2,000 MB charged a suite, ${peak} run at once: a second waits for the first's outstanding charge plus its own (#734)`, async () => {
+      await lanes(2, { env: { VAULT_MEMINFO: meminfo(mb) }, keptMb: keptFor(2000), peak });
+    });
+  }
+  test("the budget counts only the lanes MemAvailable covers at their charges, two where the rungs alone open three (#734)", async () => {
+    const proc = await underBudget(8, { VAULT_MEMINFO: meminfo(4050) }, { keptMb: keptFor(2000) });
+    assert.equal(proc.status, 1, proc.stderr);
+    assert.match(proc.stderr, /on the 2 lane\(s\) the machine opens now/);
+  });
 
   // #434
   for (const [why, env] of [
