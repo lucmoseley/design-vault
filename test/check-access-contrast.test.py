@@ -343,6 +343,46 @@ def photo_answer(fixture, carousel, fresh=None):
     return out["vault.controls-on-photo"], readings
 
 
+class Signature(unittest.TestCase):  # #756
+    def test_an_endless_animation_is_read_held_and_left_as_it_was_and_a_colour_change_still_shows(
+        self,
+    ):
+        from playwright.sync_api import sync_playwright
+
+        url = pathlib.Path(FIXTURES, "held.html").resolve().as_uri()
+        seek = "(t) => { const [a] = document.getAnimations(); if (t !== null) a.currentTime = t; return [a.currentTime, a.playState]; }"
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(url)
+                page.evaluate(seek, 0)
+                first = contrasts.signature(page)
+                page.evaluate(seek, 1000)
+                self.assertEqual(contrasts.signature(page), first)
+                t, state = page.evaluate(seek, None)
+                self.assertGreaterEqual(t, 1000)
+                self.assertEqual(state, "running")
+                page.evaluate("() => document.getAnimations()[0].pause()")
+                page.evaluate(seek, 500)
+                self.assertEqual(contrasts.signature(page), first)
+                self.assertEqual(page.evaluate(seek, None), [500, "paused"])
+                page.evaluate(
+                    "() => { document.getElementById('dusk').style.color = '#fff'; }"
+                )
+                self.assertNotEqual(contrasts.signature(page), first)
+                page.evaluate(
+                    "() => document.getElementById('dusk').animate([{ color: '#000' }, { color: 'rgb(1, 2, 3)' }], { duration: 10000, fill: 'forwards' })"
+                )
+                finishing = contrasts.signature(page)
+                page.evaluate(
+                    "() => { const p = document.getElementById('dusk'); p.getAnimations()[0].cancel(); p.style.color = 'rgb(1, 2, 3)'; }"
+                )
+                self.assertEqual(finishing, contrasts.signature(page))
+            finally:
+                browser.close()
+
+
 class SlidePassErrors(unittest.TestCase):  # #528
     def photo_answer(self, fresh):
         return photo_answer("contrast-tier01-later.html", "#deck", fresh)[0]

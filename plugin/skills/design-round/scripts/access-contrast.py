@@ -482,11 +482,23 @@ SETTINGS_JS = r"""
 """
 
 SIGNATURE_JS = r"""
-() => [document.documentElement, ...document.querySelectorAll('body, body *')].map((el) => {
-  const s = css(el);
-  return [s.color, s.backgroundColor, s.backgroundImage, s.borderTopColor, s.borderRightColor, s.borderBottomColor,
-    s.borderLeftColor, s.outlineColor, s.fill, s.stroke, s.boxShadow].join(' ');
-}).join('|')
+() => {
+  const live = document.getAnimations().filter((a) => a.playState === 'running' || a.playState === 'paused');
+  const endless = (a) => a.effect && a.effect.getComputedTiming().iterations === Infinity;
+  for (const a of live) if (!endless(a)) a.finish();
+  const held = live.filter(endless).map((a) => [a, a.currentTime, a.playState]);
+  for (const [a] of held) a.cancel();
+  const out = [document.documentElement, ...document.querySelectorAll('body, body *')].map((el) => {
+    const s = css(el);
+    return [s.color, s.backgroundColor, s.backgroundImage, s.borderTopColor, s.borderRightColor, s.borderBottomColor,
+      s.borderLeftColor, s.outlineColor, s.fill, s.stroke, s.boxShadow].join(' ');
+  }).join('|');
+  for (const [a, t, state] of held) {
+    a.currentTime = t;
+    if (state === 'running') a.play();
+  }
+  return out;
+}
 """
 
 
@@ -576,7 +588,7 @@ def state_figure(on, off, rect):
     left, top, right, bottom = _clip(on.shape, rect)
     a = on[top:bottom, left:right].astype(int)
     b = off[top:bottom, left:right].astype(int)
-    changed = (np.abs(a - b) > maths.PAINT_NOISE).any(axis=-1)
+    changed = maths.changed(a, b)
     if not changed.any():
         return None
     return float(np.median(colour_space.contrast(a[changed], b[changed])))
