@@ -35,9 +35,12 @@ It loads the page once, unthrottled, reads every font, image, stylesheet and
 script file the page fetches, and answers the rule records that turn on what
 those files hold (font-file.py reads the fonts). Which face draws each text
 is the browser's own answer (CDP CSS.getPlatformFontsForNode), matched to a
-loaded file by its PostScript name. --parts is the building session's parts
-declaration: it names the cookie-banner, without which vault.cookie-banner
-is not judged, and any icon parts beyond those found by size.
+loaded file by its PostScript name. A stylesheet from another site whose rules
+the page may not read, such as a Google Fonts link, is fetched from its
+address for its @font-face rules; one that cannot be fetched is named.
+--parts is the building session's parts declaration: it names the
+cookie-banner, without which vault.cookie-banner is not judged, and any icon
+parts beyond those found by size.
 
 THE TABLE, by default check-load.table beside this script, gives each line as
 fields split by " | ": the record id, the check, and the value it reads,
@@ -115,6 +118,7 @@ answers_file = siblings.load(HERE, "answers-file.py")
 fontfile = siblings.load(HERE, "font-file.py")
 probe = siblings.load(HERE, "probe.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 # web.dev's "good" LCP, at the 75th percentile of page loads: https://web.dev/articles/lcp
 LIMIT_MS = 2500
@@ -348,7 +352,27 @@ def _line_value(n, check, m):
         ) from exc
 
 
-READ_JS = r"""
+FACES_JS = r"""
+(rules, base) => {
+  const faces = [];
+  const unquote = (v) => v.trim().replace(/^(["'])(.*)\1$/, "$2");
+  const walk = (list) => {
+    for (const r of list) {
+      if (r instanceof CSSFontFaceRule) {
+        const src = [...r.style.getPropertyValue("src").matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)]
+          .map((m) => new URL(m[2], base).href);
+        faces.push({ family: unquote(r.style.getPropertyValue("font-family")),
+          style: r.style.getPropertyValue("font-style") || "normal", src });
+      } else if (r.cssRules) walk(r.cssRules);
+    }
+  };
+  walk(rules);
+  return faces;
+}
+"""
+
+READ_JS = (
+    r"""
 ({ icon, banner }) => {
   const drawn = (el) => el.getClientRects().length > 0
     && getComputedStyle(el).visibility !== "hidden";
@@ -363,20 +387,14 @@ READ_JS = r"""
     }
     return parts.join(" > ");
   };
-  const faces = [];
-  const unquote = (v) => v.trim().replace(/^(["'])(.*)\1$/, "$2");
-  const walk = (rules, base) => {
-    for (const r of rules) {
-      if (r instanceof CSSFontFaceRule) {
-        const src = [...r.style.getPropertyValue("src").matchAll(/url\(\s*(["']?)(.*?)\1\s*\)/g)]
-          .map((m) => new URL(m[2], base).href);
-        faces.push({ family: unquote(r.style.getPropertyValue("font-family")),
-          style: r.style.getPropertyValue("font-style") || "normal", src });
-      } else if (r.cssRules) walk(r.cssRules, base);
-    }
-  };
+  const facesIn = """
+    + FACES_JS
+    + r""";
+  const faces = [], sheets = [];
   for (const sheet of document.styleSheets) {
-    try { walk(sheet.cssRules, sheet.href || location.href); } catch (e) { continue; }
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { sheets.push(sheet.href); continue; }
+    faces.push(...facesIn(rules, sheet.href || location.href));
   }
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TITLE"]);
   const NUMBERS = 'td, th, output, [aria-live]:not([aria-live="off"]), [role="status"], [role="timer"], [role="log"], [role="marquee"]';
@@ -422,7 +440,7 @@ READ_JS = r"""
   const local = keys(() => localStorage), session = keys(() => sessionStorage);
   const footer = [...document.querySelectorAll('footer, [role="contentinfo"]')];
   return {
-    faces, texts, images,
+    faces, sheets, texts, images,
     stores: local && session ? [...local, ...session] : null,
     scripts: [...document.scripts].filter((s) => !s.src).map((s) => s.textContent),
     styles: [...document.querySelectorAll("style")].map((s) => s.textContent),
@@ -433,6 +451,7 @@ READ_JS = r"""
   };
 }
 """
+)
 
 DISTINCT_JS = r"""
 async ({ family, weight, style }) => {
@@ -528,6 +547,13 @@ def read_files(browser, url, *, declared, timeout):
             READ_JS,
             {"icon": declared.get("icon"), "banner": declared.get("cookie-banner")},
         )
+        unread = []
+        for href in read.pop("sheets"):
+            got = sheets.read(page, href, FACES_JS)
+            if got is None:
+                unread.append((href, "stylesheet", "its @font-face rules are unknown"))
+            else:
+                read["faces"] += got
         cdp = context.new_cdp_session(page)
         cdp.send("DOM.enable")
         cdp.send("CSS.enable")
@@ -542,7 +568,7 @@ def read_files(browser, url, *, declared, timeout):
             ]
         from playwright.sync_api import Error as PlaywrightError
 
-        bodies, unread = {}, []
+        bodies = {}
         for r in responses:
             if r.request.resource_type in ("font", "image", "stylesheet", "script"):
                 try:
