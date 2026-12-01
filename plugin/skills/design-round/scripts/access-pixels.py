@@ -229,6 +229,14 @@ def still_pixels(on, off, on_again, off_again):
     return mask
 
 
+def still_window(region, width, height):
+    left, top = max(region[0] - STILL_MARGIN, 0), max(region[1] - STILL_MARGIN, 0)
+    right = min(region[2] + STILL_MARGIN, width)
+    bottom = min(region[3] + STILL_MARGIN, height)
+    clip = {"x": left, "y": top, "width": right - left, "height": bottom - top}
+    return clip, [region[0] - left, region[1] - top, region[2] - left, region[3] - top]
+
+
 def _shrunk(mask):
     edged = np.pad(mask, 1, constant_values=True)
     h, w = mask.shape
