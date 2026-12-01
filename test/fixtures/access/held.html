@@ -3,16 +3,34 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>held</title>
-<!-- No fault while CSS animations are held (#252): the band's endless loop keeps its ground too dark for its text
-     for as long as it runs, and is read as the page draws it without the loop, white. The button pauses the loop,
-     so vault.pause passes. -->
+<!-- Two faults of vault.contrast, each read at the one point of an endless loop where its ground turns dark (#685).
+     The band's ground is white at each end of its loop and darkens to dusk.html's ground halfway. The shaded band's
+     ground is drawn inside a shadow root by a loop begun half a second (a quarter loop) before the page loaded: dark
+     only at the start of each loop, which the page never shows from its start. The bar under them grows as the page scrolls, an animation tied
+     to scroll rather than time, which is not held. The button pauses both loops, so vault.pause passes. -->
 <style>
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fff }
-  .band { padding: 24px 32px; animation: dusk 2s linear infinite alternate }
-  @keyframes dusk { from { background: #333 } to { background: #444 } }
+  .band { padding: 24px 32px; animation: dusk 2s linear infinite; animation-play-state: var(--play, running) }
+  @keyframes dusk { 0%, 100% { background: #fff } 50% { background: #333 } }
+  x-shade { padding: 24px 32px }
+  .bar { height: 4px; background: #888; transform-origin: left; animation: grow linear both; animation-timeline: scroll() }
+  @keyframes grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 </style>
 <section class="band">
-  <p id="dusk">Dark text on a ground that darkens for ever.</p>
-  <button type="button" onclick="this.parentNode.style.animationPlayState = 'paused'">Pause the motion</button>
+  <p id="dusk">Dark text on a ground that darkens and lightens for ever.</p>
+  <button type="button" onclick="document.documentElement.style.setProperty('--play', 'paused')">Pause the motion</button>
 </section>
+<x-shade>
+  <template shadowrootmode="open">
+    <style>
+      :host { display: block; position: relative; isolation: isolate }
+      .ground { position: absolute; inset: 0; z-index: -1; animation: shade 2s linear -0.5s infinite; animation-play-state: var(--play, running) }
+      @keyframes shade { 0%, 100% { background: #333 } 50% { background: #fff } }
+    </style>
+    <div class="ground"></div>
+    <slot></slot>
+  </template>
+  <p id="shade">Dark text on a ground a hidden loop darkens.</p>
+</x-shade>
+<div class="bar"></div>
 </html>

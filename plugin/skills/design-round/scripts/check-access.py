@@ -40,7 +40,10 @@ conditions.py does, and measures each question at both:
   drawn. Text in a Tab stop hidden at rest, as a skip link is, in a box under
   2 px each way or laid off the page until focus brings it on, is read as it
   shows once focused, from window shots with the window scrolled to it; its
-  generated text cannot be measured.
+  generated text cannot be measured. On a page with an endless animation
+  running, every such loop is held still at the same point of its own loop
+  for all of a reading's shots, and text at rest is read at each of PHASES: the
+  worst reading is the figure, and a fault names the point it was read at.
   4.5:1 is needed, or 3:1 for large text, 24 px or 18.66 px bold (WCAG's
   18 pt and 14 pt). Text in a disabled control is exempt, and text under a
   --logotype selector, a logotype the project's rules file names, which WCAG
@@ -958,9 +961,38 @@ HIDE_JS = r"""
 
 Shots = collections.namedtuple("Shots", "shot ink held sizes behind again clear")
 FILLS = ("rgba(0, 0, 0, 0)", "rgb(0, 0, 0)", "rgb(255, 255, 255)")
+PhaseReading = collections.namedtuple("PhaseReading", "phase fault why worst")
+PHASES = (0, 0.25, 0.5, 0.75)  # guess, #685
+# animations="disabled" skips a playbackRate 0 animation:
+# https://github.com/microsoft/playwright/blob/v1.61.0/packages/playwright-core/src/server/screenshotter.ts
+PHASE_JS = r"""
+(phase) => {
+  if (phase === null) {
+    for (const [a, rate, at] of window.__phased ?? []) {
+      a.currentTime = at;
+      a.playbackRate = rate;
+    }
+    delete window.__phased;
+    return 0;
+  }
+  const roots = [document];
+  for (let i = 0; i < roots.length; i++)
+    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+  window.__phased ??= [...new Set(roots.flatMap((r) => r.getAnimations()))]
+    .filter((a) => a.effect && a.playState === 'running' && a.effect.getComputedTiming().endTime === Infinity)
+    .map((a) => [a, a.playbackRate, a.currentTime]);
+  for (const [a] of window.__phased) {
+    const { delay } = a.effect.getTiming(), { duration } = a.effect.getComputedTiming();
+    const skipped = delay < 0 && duration > 0 ? Math.ceil(-delay / duration) : 0;
+    a.playbackRate = 0;
+    a.currentTime = delay + (phase + skipped) * duration;
+  }
+  return window.__phased.length;
+}
+"""
 
 
-def screenshot(page, controls, covered):
+def screenshot(page, controls, covered, *, recheck=True):
     drive_pointer.blur(page)
     groups = maths.hide_groups(controls)
 
@@ -995,9 +1027,18 @@ def screenshot(page, controls, covered):
                         if groups[i] == g and len(c) > k
                     ]
                     hidden[k, g] = shoot_hidden([k, which])
-                again = shoot()
+                again = shoot() if recheck else None
             style.evaluate("(el) => el.remove()")
-        if len({s.shape for s in [*shots, *clear, *hidden.values(), again]}) == 1:
+        if (
+            len(
+                {
+                    s.shape
+                    for s in [*shots, *clear, *hidden.values(), again]
+                    if s is not None
+                }
+            )
+            == 1
+        ):
             break
     behind = [
         [hidden[k, g] for k in range(len(c))]
@@ -1409,29 +1450,57 @@ def pause_answer(context, url, carousels, spans, *, watch_ms=WATCH_MS):
     return found, sorted(unmeasured)
 
 
+def phased_reading(text, phased, floors):
+    readings = [
+        PhaseReading(
+            phase,
+            *maths.text_reading(
+                *(s.clear if text["under"] else (s.shot, s.ink)),
+                text,
+                floors,
+                held=s.held,
+            ),
+        )
+        for phase, s in phased
+    ]
+    return text, *worst_phase(readings)
+
+
+def worst_phase(readings):
+    phase, fault, why, worst = min(
+        readings, key=lambda r: (r.worst is None, r.worst or 0)
+    )
+    if not fault and worst is None:
+        why = next((r.why for r in readings if r.why), None)
+    if fault and phase is not None:
+        fault += f", with the page's endless animations held {phase:.0%} of the way through each loop"
+    return fault, why, worst
+
+
 def judge(got, shots, measured, table):
     readings = []
     out = {qid: answering.unjudged() for qid, _ in answering.QUESTIONS}
-    shot, ink, held, sizes = shots.shot, shots.ink, shots.held, shots.sizes
+    shot = shots.shot
+    phased = got["phased"] or [(None, shots)]
     # #290
-    if len(set(sizes)) > 1:
-        shown = ", ".join(f"{w}x{h}" for h, w in sizes)
+    changed = [s.sizes for _, s in [(None, shots), *phased] if len(set(s.sizes)) > 1]
+    if changed:
+        shown = ", ".join(f"{w}x{h}" for h, w in changed[0])
         out["vault.contrast"].notes.append(
             f"the page changed size between its contrast shots, taken twice ({shown} px the second time), "
             "so each text's whole box was read, not only the pixels under its letters: "
             "a fault may be a line beside the text, not behind it"
         )
     under = {}
-    read = [
-        (text, shots.clear if text["under"] else (shot, ink), held)
-        for text in got["texts"]
-    ]
-    for text, read_on, held_on in read + got["focused"]:
+    for text in got["texts"] + [t for t, _, _ in got["focused"]]:
         if text.get("under"):
             under.setdefault(text["under"], []).append(text["subject"])
-        fault, why, worst = maths.text_reading(
-            *read_on, text, table.floors, held=held_on
-        )
+    for text, fault, why, worst in [
+        phased_reading(text, phased, table.floors) for text in got["texts"]
+    ] + [
+        (text, *maths.text_reading(*read_on, text, table.floors, held=held_on))
+        for text, read_on, held_on in got["focused"]
+    ]:
         if text["logotype"]:
             if fault or why:
                 out["vault.contrast"].exempt.append(
@@ -1448,7 +1517,7 @@ def judge(got, shots, measured, table):
             )
         if why:
             out["vault.contrast"].unmeasured.append(why)
-        if worst is not None:
+        if worst is not None and not fault:
             big = maths.large(text["size"], text["weight"], table.floors)
             readings.append(
                 contrasts.PartReading(
@@ -1533,9 +1602,23 @@ def read_texts(page, logotype):
         strict=True,
     ):
         text["under"], text["why"] = under, why
-    shots = screenshot(page, got["controls"], any(t["under"] for t in got["texts"]))
+    covered = any(t["under"] for t in got["texts"])
+    shots = screenshot(page, got["controls"], covered)
+    got["phased"] = phased_shots(page, covered)
     got["focused"] = focused_texts(page, got["hiddenStops"])
     return got, shots
+
+
+def phased_shots(page, covered):
+    out = []
+    try:
+        for phase in PHASES:
+            if not page.evaluate(PHASE_JS, phase):
+                break
+            out.append((phase, screenshot(page, [], covered, recheck=False)))
+    finally:
+        page.evaluate(PHASE_JS, None)
+    return out
 
 
 def contrast_answers(page, at, texts, table):

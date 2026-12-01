@@ -15,6 +15,11 @@ class _Handler(localhost.QuietFiles):
         if self.refuse_fetch and "Sec-Fetch-Dest" not in self.headers:
             self.send_error(403)
             return None
+        if self.path.startswith("/moved/"):
+            self.send_response(302)
+            self.send_header("Location", self.path.removeprefix("/moved"))
+            self.end_headers()
+            return None
         if self.path.split("?")[0].endswith(".html"):
             body = (
                 pathlib.Path(self.translate_path(self.path))
