@@ -87,12 +87,7 @@ runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 UnmeasurableError = runner.UnmeasurableError
 
-NAME_JS = (
-    flow.LABEL_JS
-    + r"""
-const name = (a) => a.effect && a.effect.target ? label(a.effect.target, a.effect.pseudoElement) : 'an animation with no target';
-"""
-)
+ANIMATION_NAMES_JS = flow.LABEL_JS + flow.NAMING_JS
 FINISH_ROUNDS = 20  # guess, #501
 QUIET_MS = 500  # guess, #240
 SETTLE_CAP_MS = 5000  # guess, #240
@@ -102,7 +97,7 @@ PREPARE_JS = (
     r"""
 async ({ quiet, cap, shown, timeline }) => {
   """
-    + NAME_JS
+    + ANIMATION_NAMES_JS
     + flow.CSS_PAUSED_JS
     + r"""
   await document.fonts.ready;
@@ -130,13 +125,12 @@ async ({ quiet, cap, shown, timeline }) => {
     await new Promise((next) => requestAnimationFrame(next));
   }
   const reasons = [];
-  const names = (as) => [...new Set(as.map(name))].sort().slice(0, shown).join(', ');
-  if (!quietNow) reasons.push('is still starting animations ' + cap + ' ms after it loaded and its fonts were ready (' + names(latest) + '), so its frames have no fixed timeline; start its motion once and let it end');
-  if (held.length) reasons.push('holds ' + held.length + ' animation(s) a script paused (' + names(held) + '), which a seek would move as if playing');
+  if (!quietNow) reasons.push('is still starting animations ' + cap + ' ms after it loaded and its fonts were ready (' + animationNames(latest, shown) + '), so its frames have no fixed timeline; start its motion once and let it end');
+  if (held.length) reasons.push('holds ' + held.length + ' animation(s) a script paused (' + animationNames(held, shown) + '), which a seek would move as if playing');
   const anims = [...starts.keys()];
   const rows = [];
   for (const a of anims) {
-    const who = ' (' + name(a) + ')';
+    const who = ' (' + animationName(a) + ')';
     const t = a.effect ? a.effect.getComputedTiming() : null;
     if (a.timeline !== document.timeline) reasons.push('drives an animation by scroll position, not time' + who);
     else if (a.playbackRate <= 0) reasons.push('plays an animation in reverse' + who);
@@ -145,14 +139,14 @@ async ({ quiet, cap, shown, timeline }) => {
   }
   const t0 = rows.reduce((m, r) => Math.min(m, r.start), rows.length ? Infinity : 0);
   // #619
-  const listed = new Map(document.getAnimations().map((a, i) => [a, i]));
-  const unlisted = new Map(anims.map((a, i) => [a, listed.size + i]));
-  const place = (r) => (listed.has(r.a) ? listed.get(r.a) : unlisted.get(r.a));
+  const order = new Map(document.getAnimations().map((a, i) => [a, i]));
+  const unlisted = new Map(anims.map((a, i) => [a, order.size + i]));
+  const place = (r) => (order.has(r.a) ? order.get(r.a) : unlisted.get(r.a));
   rows.sort((p, q) => place(p) - place(q));
   if (timeline && !reasons.length) {
     const keyed = (names) => { const seen = {}; return names.map((n) => n + ' ' + (seen[n] = (seen[n] || 0) + 1)); };
     const was = new Map(keyed(timeline.map((s) => s.name)).map((k, i) => [k, timeline[i].ms]));
-    const own = keyed(rows.map((r) => name(r.a)));
+    const own = keyed(rows.map((r) => animationName(r.a)));
     const extra = own.find((k) => !was.has(k));
     const lost = [...was.keys()].find((k) => !own.includes(k));
     const bare = (k) => k.replace(/ \d+$/, '');
@@ -171,7 +165,7 @@ async ({ quiet, cap, shown, timeline }) => {
     }
   }
   window.__frames = { anims: new Set(anims), rows, t0 };
-  return { reasons, end, keys, timeline: rows.map((r) => ({ name: name(r.a), ms: r.start - t0 })) };
+  return { reasons, end, keys, timeline: rows.map((r) => ({ name: animationName(r.a), ms: r.start - t0 })) };
 }
 """
 )
@@ -180,7 +174,7 @@ SCRIPTED_JS = (
     r"""
 ({ shown }) => {
   """
-    + flow.LABEL_JS
+    + ANIMATION_NAMES_JS
     + flow.LOOP_JS
     + flow.DRAWN_JS
     + r"""
@@ -196,7 +190,7 @@ CHAIN_JS = (
     r"""
 async ({ quiet, cap }) => {
   """
-    + NAME_JS
+    + ANIMATION_NAMES_JS
     + r"""
   const f = window.__frames;
   const flow = window.__flow;
@@ -214,11 +208,11 @@ async ({ quiet, cap }) => {
       const timer = repeating ? { kind: 'repeats', ms: repeating.ms }
         : last && (capped || last.due - began > cap) ? { kind: last.ms > cap ? 'long' : 'held', ms: last.ms }
         : null;
-      if (timer) return { found: [...found].map(name), timer };
+      if (timer) return { found: [...found].map(animationName), timer };
       if (capped || (!timers.length && now - Math.max(began, flow.lastNew) >= quiet)) break;
       await new Promise((next) => requestAnimationFrame(next));
     }
-    return { found: [...found].map(name), timer: null };
+    return { found: [...found].map(animationName), timer: null };
   };
   const late = await watch();
   if (late.found.length || late.timer) return { late: late.found, chained: [], timer: late.timer };
@@ -233,13 +227,13 @@ SEEK_JS = (
     r"""
 async (t) => {
   """
-    + NAME_JS
+    + ANIMATION_NAMES_JS
     + r"""
   const f = window.__frames;
   for (const r of f.rows) r.a.currentTime = (t + f.t0 - r.start) * r.rate;
   await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
   return document.getAnimations().filter((a) => !f.anims.has(a))
-    .map(name);
+    .map(animationName);
 }
 """
 )
@@ -248,7 +242,7 @@ FINISH_JS = (
     r"""
 async (rounds) => {
   """
-    + NAME_JS
+    + ANIMATION_NAMES_JS
     + r"""
   const done = new Set();
   for (let round = 0; round < rounds; round++) {
@@ -257,8 +251,8 @@ async (rounds) => {
     for (const a of todo) { done.add(a); a.finish(); }
     await new Promise((next) => requestAnimationFrame(() => requestAnimationFrame(next)));
   }
-  const late = document.getAnimations().filter((a) => !done.has(a)).map(name);
-  const held = document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().progress !== null).map(name);
+  const late = document.getAnimations().filter((a) => !done.has(a)).map(animationName);
+  const held = document.getAnimations().filter((a) => a.effect && a.effect.getComputedTiming().progress !== null).map(animationName);
   return { late, held };
 }
 """
@@ -473,7 +467,7 @@ def refuse_chain(page):
     if found["chained"]:
         raise UnmeasurableError(
             [
-                f"starts animations when others finish ({listed(found['chained'])}), "
+                f"starts animations when others finish ({flow.animation_names(found['chained'])}), "
                 "so a seek draws its build only to where the first link ends; start every link "
                 "when the page loads, held back by its delay"
             ]
@@ -492,14 +486,10 @@ def timer_reason(timer):
     )
 
 
-def listed(found):
-    return ", ".join(sorted(set(found))[: flow.NAMES_SHOWN])
-
-
 def late_error(found):
     return UnmeasurableError(
         [
-            f"starts animations after its frames were read ({listed(found)}), "
+            f"starts animations after its frames were read ({flow.animation_names(found)}), "
             "so a seek cannot fix its frames; make them when the page loads, or pass --wait"
         ]
     )
@@ -538,7 +528,7 @@ def check_last(browser, blank, load, assets, *, at):
         if end["late"]:
             raise UnmeasurableError(
                 [
-                    f"keeps starting animations as its build ends ({listed(end['late'])}), "
+                    f"keeps starting animations as its build ends ({flow.animation_names(end['late'])}), "
                     "so it has no last frame"
                 ]
             )
@@ -612,7 +602,7 @@ def check_hash(browser, blank, load, *, at):
             ]
             if moved:
                 note = (
-                    f"this load started animations away from the file's moments ({', '.join(moved[: flow.NAMES_SHOWN])}); "
+                    f"this load started animations away from the file's moments ({flow.listed(moved)}); "
                     "every frame is drawn at the file's, so a start the page moved shows only here"
                 )
     times = [f["ms"] for f in stored["frames"]] if stored else key_times(prep, at.times)
@@ -694,7 +684,7 @@ def report_last(at, assets, results):
     held = results[0]["held"]
     if held and any(r.get("count") != 0 for r in results):
         lines.append(
-            f"{len(held)} animation(s) still hold their end state ({', '.join(held[: flow.NAMES_SHOWN])}{', …' if len(held) > flow.NAMES_SHOWN else ''}). "
+            f"{len(held)} animation(s) still hold their end state ({flow.listed(held)}). "
             "Chrome draws an element an animation still holds on a layer of its own, with different edges: "
             "where the shapes are right, cancel every animation as the build ends and set each end state in "
             "the element's own style (not by commitStyles(), which can commit a fade's start at its exact end)."

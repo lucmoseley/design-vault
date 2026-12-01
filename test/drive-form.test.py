@@ -1,3 +1,4 @@
+# #767
 import contextlib
 import os
 import pathlib
@@ -5,6 +6,7 @@ import sys
 import time
 import typing
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
@@ -24,20 +26,38 @@ import siblings  # noqa: E402
 
 driver = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
-overlay = siblings.load(SCRIPTS, "drive-overlay.py")
 PAGE_FILE = pathlib.Path(HERE, "fixtures", "drivers", "form.html").resolve()
 PAGE = PAGE_FILE.as_uri()
 OPEN = contextlib.ExitStack()
 BROWSER = None
+SHIPPED_QUIET_MS = driver.QUIET_MS
+# guess, #758: over twice the 100 ms between form.html's own timed changes
+QUIET_MS = 250
 
 
 def setUpModule():
     global BROWSER
     BROWSER = OPEN.enter_context(runner.chromium())
+    OPEN.enter_context(unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS))
 
 
 def tearDownModule():
     OPEN.close()
+
+
+def shared_page(case):
+    page = BROWSER.new_page()
+    case.addClassCleanup(page.close)
+    page.goto(PAGE)
+    return page
+
+
+def filled(page, form, **kwargs):
+    return {t.key: t for t in driver.fill(page, form, **kwargs)}
+
+
+def field(state, key):
+    return next(f for f in state["fields"] if f["key"] == key)
 
 
 class OnThePage(unittest.TestCase):
@@ -45,9 +65,6 @@ class OnThePage(unittest.TestCase):
         self.page = BROWSER.new_page()
         self.addCleanup(self.page.close)
         self.page.goto(PAGE)
-
-    def field(self, state, key):
-        return next(f for f in state["fields"] if f["key"] == key)
 
 
 class Fields(OnThePage):
@@ -89,41 +106,28 @@ class Fields(OnThePage):
             driver.fields(self.page, "#summary")
 
 
-class Fill(OnThePage):
-    def test_types_key_by_key(self):
-        driver.fill(self.page, "#book")
-        self.assertEqual(self.page.locator("#given").get_attribute("data-inputs"), "3")
-
-    def test_plants_only_where_asked(self):
-        typed = {t.key: t for t in driver.fill(self.page, "#book", bad=["#email"])}
-        self.assertEqual(typed["#email"].value, "ada.lovelace@")
-        self.assertEqual(typed["#email"].planted, "malformed email")
-        self.assertFalse(typed["#email"].valid)
-        self.assertEqual(
-            typed["#given"], driver.Filled("#given", "Ada", None, True, None)
-        )
+class BookFilled(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = shared_page(cls)
+        cls.typed = filled(cls.page, "#book", bad=["#tel"])
 
     def test_a_token_with_section_and_detail_words_gives_its_field_name(self):
-        typed = {t.key: t for t in driver.fill(self.page, "#book", bad=["#tel"])}
-        self.assertEqual(typed["#tel"].value, "call me")
+        self.assertEqual(self.typed["#tel"].value, "call me")
+
+    def test_types_key_by_key(self):
+        self.assertEqual(self.page.locator("#given").get_attribute("data-inputs"), "3")
 
     def test_a_pattern_no_known_value_meets_is_left_and_said(self):
-        typed = {t.key: t for t in driver.fill(self.page, "#book")}
-        self.assertIsNone(typed["#ref"].value)
-        self.assertIn("pass one in values", typed["#ref"].note)
+        self.assertIsNone(self.typed["#ref"].value)
+        self.assertIn("pass one in values", self.typed["#ref"].note)
         self.assertEqual(self.page.input_value("#ref"), "")
 
-    def test_values_fill_what_the_driver_cannot(self):
-        typed = {
-            t.key: t for t in driver.fill(self.page, "#book", values={"#ref": "AB1234"})
-        }
-        self.assertEqual(typed["#ref"].value, "AB1234")
-        self.assertTrue(typed["#ref"].valid)
-
     def test_values_are_fitted_to_a_maximum_length(self):
-        typed = {t.key: t for t in driver.fill(self.page, "#book")}
-        self.assertEqual(typed["#note"].value, "A short message for")
+        self.assertEqual(self.typed["#note"].value, "A short message for")
 
+
+class Fill(OnThePage):
     def test_refuses_a_key_the_form_does_not_have_and_names_it(self):
         with self.assertRaisesRegex(
             driver.FormError, "no field #native-name"
@@ -134,14 +138,6 @@ class Fill(OnThePage):
     def test_refuses_one_key_given_as_a_bare_string(self):
         with self.assertRaisesRegex(TypeError, "not the string '#email'"):
             driver.fill(self.page, "#book", bad="#email")
-
-    def test_a_value_the_browser_refuses_is_said(self):
-        filled = {
-            t.key: t
-            for t in driver.fill(self.page, "#values", values={"#v-guests": "99"})
-        }
-        self.assertFalse(filled["#v-guests"].valid)
-        self.assertIn("the browser refuses this value", filled["#v-guests"].note)
 
     def test_a_field_that_submits_on_change_ends_the_fill_there(self):
         filled = driver.fill(self.page, "#jumpy")
@@ -157,19 +153,21 @@ class Fill(OnThePage):
 
 class SlowKeys(unittest.TestCase):
     VALUE = "Ada Lovelace"
+    # guess, #758: a default action timeout short enough that outlasting it costs little
+    TIMEOUT_MS = 300
 
     def setUp(self):
         self.page = BROWSER.new_page()
         self.addCleanup(self.page.close)
-        # guess, #747: typing takes twice the default action timeout
-        per_key_ms = 2 * overlay.ACTION_TIMEOUT_MS // len(self.VALUE)
+        # guess, #747: typing takes twice that timeout
+        per_key_ms = 2 * self.TIMEOUT_MS // len(self.VALUE)
         self.page.set_content(
             '<form id="slow"><input id="slow-name" name="name"></form><script>'
             "document.getElementById('slow-name').addEventListener('keydown', () => {"
             f" const end = performance.now() + {per_key_ms};"
             " while (performance.now() < end); });</script>"
         )
-        self.page.set_default_timeout(overlay.ACTION_TIMEOUT_MS)
+        self.page.set_default_timeout(self.TIMEOUT_MS)
 
     def test_typing_outlasts_a_short_default_action_timeout_747(self):
         driver.fill(self.page, "#slow", values={"#slow-name": self.VALUE})
@@ -183,16 +181,34 @@ class SlowKeys(unittest.TestCase):
                 self.page,
                 "#slow",
                 values={"#slow-name": self.VALUE},
-                timeout=overlay.ACTION_TIMEOUT_MS,
+                timeout=self.TIMEOUT_MS,
             )
 
 
-class BadSubmit(OnThePage):
-    def setUp(self):
-        super().setUp()
-        driver.fill(self.page, "#book", bad=["#email"], values={"#ref": "AB1234"})
-        self.settled = driver.submit(self.page, "#book")
-        self.state = self.settled.state
+class BadSubmit(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = shared_page(cls)
+        cls.typed = filled(cls.page, "#book", bad=["#email"], values={"#ref": "AB1234"})
+        with unittest.mock.patch.object(driver, "QUIET_MS", SHIPPED_QUIET_MS):
+            cls.settled = driver.submit(cls.page, "#book")
+        cls.state = cls.settled.state
+
+    def test_plants_only_where_asked(self):
+        self.assertEqual(self.typed["#email"].value, "ada.lovelace@")
+        self.assertEqual(self.typed["#email"].planted, "malformed email")
+        self.assertFalse(self.typed["#email"].valid)
+        self.assertEqual(
+            self.typed["#given"], driver.Filled("#given", "Ada", None, True, None)
+        )
+
+    def test_values_fill_what_the_driver_cannot(self):
+        self.assertEqual(self.typed["#ref"].value, "AB1234")
+        self.assertTrue(self.typed["#ref"].valid)
+
+    def test_a_second_submit_counts_from_itself(self):
+        driver.fill(self.page, "#book", values={"#ref": "AB1234"})
+        self.assertEqual(driver.submit(self.page, "#book").submits, 1)
 
     def test_stays_on_the_page_after_one_submit_event(self):
         self.assertFalse(self.settled.navigated)
@@ -200,7 +216,7 @@ class BadSubmit(OnThePage):
         self.assertEqual(self.settled.url, PAGE)
 
     def test_the_error_state_is_readable_302(self):
-        email = self.field(self.state, "#email")
+        email = field(self.state, "#email")
         self.assertTrue(email["invalid"])
         self.assertFalse(email["valid"])
         self.assertEqual(email["described"], [email["message"]])
@@ -211,36 +227,31 @@ class BadSubmit(OnThePage):
         self.assertIsNone(self.state["focus"]["key"])
 
     def test_the_typed_values_are_readable(self):
-        self.assertEqual(self.field(self.state, "#email")["value"], "ada.lovelace@")
-        self.assertEqual(self.field(self.state, "#given")["value"], "Ada")
-        self.assertEqual(
-            self.field(self.state, 'input[name="contact"]')["value"], "email"
-        )
-        self.assertIs(self.field(self.state, "#terms")["value"], True)
+        self.assertEqual(field(self.state, "#email")["value"], "ada.lovelace@")
+        self.assertEqual(field(self.state, "#given")["value"], "Ada")
+        self.assertEqual(field(self.state, 'input[name="contact"]')["value"], "email")
+        self.assertIs(field(self.state, "#terms")["value"], True)
 
 
-class GoodSubmit(OnThePage):
+class GoodSubmit(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = shared_page(cls)
+        driver.fill(cls.page, "#book", values={"#ref": "AB1234"})
+        cls.settled = driver.submit(cls.page, "#book")
+
     def test_reaches_the_next_page(self):
-        driver.fill(self.page, "#book", values={"#ref": "AB1234"})
-        settled = driver.submit(self.page, "#book")
-        self.assertTrue(settled.navigated)
-        self.assertEqual(settled.submits, 1)
+        self.assertTrue(self.settled.navigated)
+        self.assertEqual(self.settled.submits, 1)
         self.assertEqual(
-            settled.url.split("?")[0], PAGE.replace("form.html", "form-next.html")
+            self.settled.url.split("?")[0],
+            PAGE.replace("form.html", "form-next.html"),
         )
-        self.assertEqual(settled.state["live"], ["We have your booking."])
+        self.assertEqual(self.settled.state["live"], ["We have your booking."])
 
     def test_a_submit_in_the_next_document_is_counted(self):
-        driver.fill(self.page, "#book", values={"#ref": "AB1234"})
-        driver.submit(self.page, "#book")
         driver.fill(self.page, "#more")
         self.assertEqual(driver.submit(self.page, "#more").submits, 1)
-
-    def test_a_second_submit_counts_from_itself(self):
-        driver.fill(self.page, "#book", bad=["#email"])
-        driver.submit(self.page, "#book")
-        driver.fill(self.page, "#book", values={"#ref": "AB1234"})
-        self.assertEqual(driver.submit(self.page, "#book").submits, 1)
 
 
 class BrowserChecks(OnThePage):
@@ -254,7 +265,7 @@ class BrowserChecks(OnThePage):
         self.assertEqual(settled.submits, 0)
         self.assertEqual(settled.state["focus"]["key"], "#native-name")
         self.assertEqual(
-            self.field(settled.state, "#native-email")["value"], "ada.lovelace@"
+            field(settled.state, "#native-email")["value"], "ada.lovelace@"
         )
 
 
@@ -323,12 +334,17 @@ class Unsettled(OnThePage):
             driver.submit(self.page, "#busy", timeout=limit)
 
 
-class Values(OnThePage):
-    def setUp(self):
-        super().setUp()
-        self.good = {t.key: t for t in driver.fill(self.page, "#values")}
-        self.page.reload()
-        self.bad = {t.key: t for t in driver.fill(self.page, "#values", bad=driver.ALL)}
+class Values(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = shared_page(cls)
+        cls.good = filled(cls.page, "#values", values={"#v-nights": "1"})
+        cls.page.reload()
+        cls.bad = filled(cls.page, "#values", bad=driver.ALL)
+
+    def test_a_value_the_browser_refuses_is_said(self):
+        self.assertFalse(self.good["#v-nights"].valid)
+        self.assertIn("the browser refuses this value", self.good["#v-nights"].note)
 
     def test_read_only_and_undrawn_fields_are_left_out(self):
         keys = [f.key for f in driver.fields(self.page, "#book")]

@@ -278,6 +278,21 @@ const label = (el, pseudo) => {
 };
 """
 
+NAMING_JS = r"""
+const listed = (names, shown) => names.slice(0, shown).join(', ') + (names.length > shown ? ', …' : '');
+const animationName = (a) => a.effect && a.effect.target ? label(a.effect.target, a.effect.pseudoElement) : 'an animation with no target';
+const animationNames = (as, shown) => listed([...new Set(as.map(animationName))].sort(), shown);
+"""
+
+
+def listed(names):
+    return ", ".join(names[:NAMES_SHOWN]) + (", …" if len(names) > NAMES_SHOWN else "")
+
+
+def animation_names(found):
+    return listed(sorted(set(found)))
+
+
 # #610
 CSS_PAUSED_JS = r"""
 const cssPaused = (a) => {
@@ -339,7 +354,6 @@ STATUS_JS = (
 )
 
 DRAWN_JS = r"""
-const listed = (names, shown) => names.slice(0, shown).join(', ') + (names.length > shown ? ', …' : '');
 const listing = (els, shown) => listed(els.map((e) => label(e)), shown);
 const looping = (logs) => [...logs].filter(([, log]) => loop(log)).map(([e]) => e);
 const drawn = (f, { shown, morphs }) => {
@@ -370,6 +384,7 @@ UNSEEKABLE_JS = (
 ({ before, shown }) => {
   """
     + LABEL_JS
+    + NAMING_JS
     + LOOP_JS
     + DRAWN_JS
     + CSS_PAUSED_JS
@@ -386,7 +401,7 @@ UNSEEKABLE_JS = (
   const held = paused.filter(cssPaused);
   const seeked = paused.filter((a) => !held.includes(a));
   if (seeked.length) reasons.push('holds ' + seeked.length + ' paused animation(s) that a script seeks by hand');
-  if (held.length) reasons.push('holds ' + held.length + ' animation(s) CSS animation-play-state keeps paused (' + listed([...new Set(held.map((a) => label(a.effect.target, a.effect.pseudoElement)))].sort(), shown) + '), which play only once something such as a scroll or a click releases them');
+  if (held.length) reasons.push('holds ' + held.length + ' animation(s) CSS animation-play-state keeps paused (' + animationNames(held, shown) + '), which play only once something such as a scroll or a click releases them');
   f.morphing = looping(f.morphs);
   const scrollMorphed = f.morphing.filter((e) => f.morphs.get(e).some((w) => w.at >= f.sweptFrom));
   if (scrollMorphed.length) reasons.push('rewrites the d of ' + scrollMorphed.length + ' path(s) when the page is scrolled (' + listing(scrollMorphed, shown) + ')');

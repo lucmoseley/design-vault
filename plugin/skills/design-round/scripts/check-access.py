@@ -43,7 +43,7 @@ conditions.py does, and measures each question at both:
   generated text cannot be measured. On a page with an endless animation
   running, every such loop is held still at the same point of its own loop
   for all of a reading's shots, and text at rest is read at each of PHASES: the
-  worst reading is the figure, and a fault names the point it was read at.
+  worst reading is the figure.
   4.5:1 is needed, or 3:1 for large text, 24 px or 18.66 px bold (WCAG's
   18 pt and 14 pt). Text in a disabled control is exempt, and text under a
   --logotype selector, a logotype the project's rules file names, which WCAG
