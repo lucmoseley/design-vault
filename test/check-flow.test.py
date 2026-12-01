@@ -2329,5 +2329,37 @@ class MorphPages(unittest.TestCase):
         )
 
 
+class Naming(unittest.TestCase):  # #631
+    ANIMS = [
+        {"effect": {"target": t, "pseudoElement": p}}
+        for t, p in [
+            ("b", None),
+            ("a", None),
+            ("b", None),
+            ("a", "::before"),
+            ("c", None),
+        ]
+    ] + [{"effect": None}]
+
+    def names_js(self, anims, shown):
+        script = (
+            "const label = (el, pseudo) => el + (pseudo || '');"
+            + flow.NAMING_JS
+            + f"process.stdout.write(animationNames({json.dumps(anims)}, {shown}));"
+        )
+        return child.run(["node", "-e", script], timeout=RUN_S).stdout
+
+    def test_an_animation_list_past_shown_ends_on_one_tail_in_both_languages(self):
+        self.assertEqual(
+            self.names_js(self.ANIMS, 3), "a, a::before, an animation with no target, …"
+        )
+        self.assertEqual(flow.animation_names(["b", "a", "b", "c"]), "a, b, c")
+        self.assertEqual(flow.animation_names(["d", "b", "a", "b", "c"]), "a, b, c, …")
+        self.assertEqual(flow.listed(["d", "b", "b", "a"]), "d, b, b, …")
+
+    def test_an_animation_list_within_shown_has_no_tail(self):
+        self.assertEqual(self.names_js(self.ANIMS[:3], 3), "a, b")
+
+
 if __name__ == "__main__":
     child.main(workers=4)  # measured 27 s, #749

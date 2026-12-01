@@ -427,10 +427,7 @@ def report_contacts(args, result):
     if left:
         lines.append(
             f"{len(left)} contact frame(s) left off the sheets, the same as the last sheet's: "
-            + ", ".join(
-                f"{n} at {frames.ms(t)} ms" for n, t in left[: flow.NAMES_SHOWN]
-            )
-            + (", …" if len(left) > flow.NAMES_SHOWN else "")
+            + flow.listed([f"{n} at {frames.ms(t)} ms" for n, t in left])
         )
     return "\n".join(lines), 0
 
