@@ -1,3 +1,4 @@
+# #767
 import contextlib
 import os
 import pathlib
@@ -29,6 +30,7 @@ PAGE_FILE = pathlib.Path(HERE, "fixtures", "drivers", "form.html").resolve()
 PAGE = PAGE_FILE.as_uri()
 OPEN = contextlib.ExitStack()
 BROWSER = None
+SHIPPED_QUIET_MS = driver.QUIET_MS
 # guess, #758: over twice the 100 ms between form.html's own timed changes
 QUIET_MS = 250
 
@@ -48,6 +50,10 @@ def shared_page(case):
     case.addClassCleanup(page.close)
     page.goto(PAGE)
     return page
+
+
+def filled(page, form, **kwargs):
+    return {t.key: t for t in driver.fill(page, form, **kwargs)}
 
 
 def field(state, key):
@@ -100,11 +106,11 @@ class Fields(OnThePage):
             driver.fields(self.page, "#summary")
 
 
-class Typed(unittest.TestCase):
+class BookFilled(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.page = shared_page(cls)
-        cls.typed = {t.key: t for t in driver.fill(cls.page, "#book", bad=["#tel"])}
+        cls.typed = filled(cls.page, "#book", bad=["#tel"])
 
     def test_a_token_with_section_and_detail_words_gives_its_field_name(self):
         self.assertEqual(self.typed["#tel"].value, "call me")
@@ -183,13 +189,9 @@ class BadSubmit(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.page = shared_page(cls)
-        cls.typed = {
-            t.key: t
-            for t in driver.fill(
-                cls.page, "#book", bad=["#email"], values={"#ref": "AB1234"}
-            )
-        }
-        cls.settled = driver.submit(cls.page, "#book")
+        cls.typed = filled(cls.page, "#book", bad=["#email"], values={"#ref": "AB1234"})
+        with unittest.mock.patch.object(driver, "QUIET_MS", SHIPPED_QUIET_MS):
+            cls.settled = driver.submit(cls.page, "#book")
         cls.state = cls.settled.state
 
     def test_plants_only_where_asked(self):
@@ -336,12 +338,9 @@ class Values(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.page = shared_page(cls)
-        cls.good = {
-            t.key: t
-            for t in driver.fill(cls.page, "#values", values={"#v-nights": "1"})
-        }
+        cls.good = filled(cls.page, "#values", values={"#v-nights": "1"})
         cls.page.reload()
-        cls.bad = {t.key: t for t in driver.fill(cls.page, "#values", bad=driver.ALL)}
+        cls.bad = filled(cls.page, "#values", bad=driver.ALL)
 
     def test_a_value_the_browser_refuses_is_said(self):
         self.assertFalse(self.good["#v-nights"].valid)
