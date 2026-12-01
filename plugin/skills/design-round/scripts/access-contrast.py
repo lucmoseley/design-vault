@@ -207,8 +207,14 @@ BACK_JS = "([x, y]) => scrollTo({ left: x, top: y, behavior: 'instant' })"
 STRAY_CHART_PX = 48  # guess, #501
 STRAY_CHART_MARKS = 3  # guess, #501
 
+PAINT_JS = r"""
+const SHAPES = 'path, rect, circle, ellipse, line, polyline, polygon';
+const solid = (p) => p !== 'none' && !/url\(/.test(p);
+"""
+
 MARK_JS = (
     keys.CONTROL_NAMES_JS
+    + PAINT_JS
     + r"""
 ({ charts, carousels, undeclared, STRAY_CHART_PX, STRAY_CHART_MARKS }) => {
   const bad = [...charts, ...carousels].filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
@@ -323,38 +329,6 @@ MARK_JS = (
     window.__contrastStates.push({ el, checked: native ? el.checked : el.getAttribute('aria-checked') });
   }
 
-  const fillOf = (el) => {
-    for (let e = el; e; e = e.parentElement) {
-      const cs = css(e);
-      if (cs.backgroundImage !== 'none') return null;
-      const c = rgba(cs.backgroundColor);
-      if (c[3] > 0) return c[3] >= OPAQUE ? { el: e, c } : null;
-    }
-    return null;
-  };
-  const SHAPES = 'path, rect, circle, ellipse, line, polyline, polygon';
-  const solid = (p) => p !== 'none' && !/url\(/.test(p);
-  const fills = [];
-  for (const el of document.body.querySelectorAll('*')) {
-    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'OPTION'].includes(el.tagName)) continue;
-    const icon = el.localName === 'svg' && !el.parentElement.closest('svg');
-    if (charts.some((sel) => el.closest(sel))) continue;
-    if (!icon && (el.closest('svg') || ![...el.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data)))) continue;
-    if (!shown(el) || disabled(el) || empty(rectOf(el))) continue;
-    const f = fillOf(el);
-    if (!f) continue;
-    const cs = css(el);
-    let paint;
-    if (icon) {
-      const ground = f.c.slice(0, 3).join();
-      paint = [...el.querySelectorAll(SHAPES)].map(css).flatMap((s) => [s.fill, s.stroke]).filter(solid).map(rgba)
-        .find((c) => c[3] > 0 && c.slice(0, 3).join() !== ground);
-      if (!paint) continue;
-    } else paint = rgba(rgba(cs.webkitTextFillColor)[3] > 0 ? cs.webkitTextFillColor : cs.color);
-    fills.push({ subject: label(el), text: [...paint.slice(0, 3), paint[3] * opacity(el) / opacity(f.el)], fill: f.c.slice(0, 3),
-      size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10), icon, rect: rectOf(el) });
-  }
-
   const chartsOut = [];
   window.__contrastMarks = [];
   const withAlpha = (c, a) => [...c.slice(0, 3), c[3] * a];
@@ -416,7 +390,46 @@ MARK_JS = (
     forced.push({ subject: label(el), by });
     window.__contrastForced.push(el);
   }
-  return { photo, iconOnly, dots, strayDots, slides, states, fills, charts: chartsOut, strayCharts, forced };
+  return { photo, iconOnly, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced };
+}
+"""
+)
+
+FILLS_JS = (
+    PAINT_JS
+    + r"""
+(charts) => {
+  const rectOf = (el) => visiblePart(el, box(el.getBoundingClientRect()));
+  const fillOf = (el) => {
+    for (let e = el; e; e = e.parentElement) {
+      const cs = css(e);
+      if (cs.backgroundImage !== 'none') return null;
+      const c = rgba(cs.backgroundColor);
+      if (c[3] > 0) return c[3] >= OPAQUE ? { el: e, c } : null;
+    }
+    return null;
+  };
+  const fills = [];
+  for (const el of document.body.querySelectorAll('*')) {
+    if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'OPTION'].includes(el.tagName)) continue;
+    const icon = el.localName === 'svg' && !el.parentElement.closest('svg');
+    if (charts.some((sel) => el.closest(sel))) continue;
+    if (!icon && (el.closest('svg') || ![...el.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data)))) continue;
+    if (!shown(el) || disabled(el) || empty(rectOf(el))) continue;
+    const f = fillOf(el);
+    if (!f) continue;
+    const cs = css(el);
+    let paint;
+    if (icon) {
+      const ground = f.c.slice(0, 3).join();
+      paint = [...el.querySelectorAll(SHAPES)].map(css).flatMap((s) => [s.fill, s.stroke]).filter(solid).map(rgba)
+        .find((c) => c[3] > 0 && c.slice(0, 3).join() !== ground);
+      if (!paint) continue;
+    } else paint = rgba(rgba(cs.webkitTextFillColor)[3] > 0 ? cs.webkitTextFillColor : cs.color);
+    fills.push({ subject: label(el), text: [...paint.slice(0, 3), paint[3] * opacity(el) / opacity(f.el)], fill: f.c.slice(0, 3),
+      size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10), icon, rect: rectOf(el) });
+  }
+  return fills;
 }
 """
 )
@@ -713,6 +726,7 @@ def chart_faults(chart, ids_shot, ground, table):
 
 def _thin_notes(page, table, texts):
     got, shots = texts
+    phased = got["phased"] or [(None, shots)]
     readable = [t for t in got["texts"] if not t["logotype"] and not t["why"]]
     if not readable:
         return []
@@ -733,10 +747,10 @@ def _thin_notes(page, table, texts):
         )
         if not thin:
             continue
-        shot, ink = shots.clear if text["under"] else (shots.shot, shots.ink)
-        if maths.text_contrast(shot, ink, text, table.floors, held=shots.held)[0]:
+        on = [(phase, *prelude.read_on(text, s)) for phase, s in phased]
+        if prelude.phase_reading(text, on, table.floors)[0]:
             continue
-        missed, _ = maths.text_contrast(shot, ink, text, table.aim, held=shots.held)
+        missed = prelude.phase_reading(text, on, table.aim)[0]
         if missed:
             why = (
                 f"weight {text['weight']}"
@@ -747,6 +761,21 @@ def _thin_notes(page, table, texts):
                 f"{text['subject']}, a thin face ({why}), aims higher: it {missed.replace('needed', 'aimed at')}"
             )
     return notes
+
+
+def _fill_faults(page, parts, table):
+    faults = {}
+    charts = [parts["chart"]] if "chart" in parts else []
+    for phase in prelude.each_phase(page):
+        entries = page.evaluate(prelude.labelled_js(FILLS_JS), charts)
+        ground = _shoot(page) if entries else None
+        for entry in entries:
+            if entry["subject"] in faults or not fill_drawn(ground, entry):
+                continue
+            detail = fill_fault(entry, table)
+            if detail:
+                faults[entry["subject"]] = detail + prelude.held_at(phase)
+    return [{"subject": k, "detail": v} for k, v in faults.items()]
 
 
 def _mark(page, parts, absent):
@@ -1041,13 +1070,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
     if texts is not None:
         ladder.notes.extend(_thin_notes(page, table, texts))
 
-    ground = _shoot(page) if got["fills"] else None
-    for entry in got["fills"]:
-        if not fill_drawn(ground, entry):
-            continue
-        detail = fill_fault(entry, table)
-        if detail:
-            fills.faults.append({"subject": entry["subject"], "detail": detail})
+    fills.faults.extend(_fill_faults(page, parts, table))
 
     measured_charts = [c for c in got["charts"] if not c["why"]]
     for c in got["charts"]:

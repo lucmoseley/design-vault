@@ -880,8 +880,7 @@ class SpanOf(unittest.TestCase):
 
 class PhasedReading(unittest.TestCase):  # #685
     def read(self, *readings):
-        access = siblings.load(SCRIPTS, "check-access.py")
-        return access.worst_phase([access.PhaseReading(*r) for r in readings])
+        return prelude.worst_phase([prelude.PhaseReading(*r) for r in readings])
 
     def test_the_worst_phase_is_the_figure_and_a_fault_names_its_phase(self):
         self.assertEqual(
@@ -928,6 +927,45 @@ class PhasedReading(unittest.TestCase):  # #685
             with self.subTest(phases=len(phased)):
                 out, _ = access.judge({**got, "phased": phased}, still, {}, TABLE)
                 self.assertEqual(len(out["vault.contrast"].notes), notes)
+
+
+class HeldPhases(unittest.TestCase):  # #772
+    LOOPS = """
+() => {
+  const el = document.body.appendChild(document.createElement('div'));
+  for (const direction of ['normal', 'reverse', 'alternate', 'alternate-reverse'])
+    el.animate([{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }],
+      { duration: 2000, delay: -500, iterationStart: 0.3, iterations: Infinity, direction });
+  el.animate([{ transform: 'none' }, { transform: 'scale(2)', offset: 0.6 }, { transform: 'none' }],
+    { duration: 2000, iterations: Infinity });
+}
+"""
+    READ = "() => document.getAnimations().map((a) => [a.effect.getComputedTiming().progress, a.playbackRate, a.playState])"
+
+    def test_each_loop_is_held_at_each_phase_and_each_colour_keyframe_of_its_own_progress_whatever_its_direction_then_let_go(
+        self,
+    ):
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.set_content("<body></body>")
+                page.evaluate(self.LOOPS)
+                seen = []
+                for phase in prelude.held_phases(page):
+                    seen.append(phase)
+                    for progress, rate, _ in page.evaluate(self.READ):
+                        self.assertEqual(rate, 0)
+                        self.assertAlmostEqual(progress % 1, phase, places=6)
+                self.assertEqual(seen, [0, 0.25, 0.35, 0.5, 0.75])
+                self.assertEqual(
+                    {(rate, state) for _, rate, state in page.evaluate(self.READ)},
+                    {(1, "running")},
+                )
+            finally:
+                browser.close()
 
 
 class TimedChange(unittest.TestCase):  # #545
@@ -1745,18 +1783,43 @@ class Questions(unittest.TestCase):
         code, stdout, stderr, _ = DONE["noise"]
         self.assertEqual(code, 0, stdout + stderr)
 
-    def test_text_whose_ground_an_endless_loop_darkens_at_one_point_even_from_a_shadow_root_begun_early_fails_named_at_that_point(
+    def test_text_whose_ground_an_endless_loop_darkens_at_one_point_even_from_a_shadow_root_begun_early_or_focused_between_quarters_fails_named_at_that_point(
         self,
-    ):  # #685
+    ):  # #685, #772
+        held = (
+            ", with the page's endless animations held {} of the way through each loop"
+        )
         self.assertEqual(
-            self.only_fault("held", "vault.contrast"),
+            self.only_fault("held", "vault.contrast", also=("vault.fill-text",)),
             [
                 (
                     subject,
-                    "is 1.26:1 against #333333 behind it; 4.5:1 needed (#222222 text, 16 px), with the page's "
-                    f"endless animations held {at} of the way through each loop",
+                    "is 1.26:1 against #333333 behind it; 4.5:1 needed (#222222 text, 16 px)"
+                    + held.format(at),
                 )
-                for subject, at in (("p#dusk", "50%"), ("p#shade", "0%"))
+                for subject, at in (
+                    ("p#dusk", "50%"),
+                    ("p#shade", "0%"),
+                    ("a.skip", "35%"),
+                )
+            ],
+        )
+        answers = DONE["held"][3]["answers"]
+        self.assertEqual(
+            [(f["subject"], f["detail"]) for f in answers["vault.fill-text"]["faults"]],
+            [
+                (
+                    "p#dusk",
+                    "is dark text (#222222) on a fill of luminance 0.162 (#707070); a fill under 0.179 takes "
+                    "light text" + held.format("35%"),
+                )
+            ],
+        )
+        self.assertEqual(
+            [n["note"] for n in answers["vault.contrast-ladder"]["notes"]],
+            [
+                "p#thin, a thin face (weight 300), aims higher: it is 5.38:1 against #969696 behind it; 7:1 "
+                "aimed at (#222222 text, 16 px)" + held.format("50%")
             ],
         )
         self.assertEqual(
