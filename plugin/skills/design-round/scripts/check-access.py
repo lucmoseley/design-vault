@@ -61,7 +61,8 @@ conditions.py does, and measures each question at both:
   close around it, holding no other control, is read as its edge. A control
   with no edge drawn at all passes. A disabled
   control is exempt. A control on or beside something a script moves, such
-  as a video or canvas, cannot be measured;
+  as a video or canvas, a pixel there changing by more than access-pixels.py's
+  PAINT_NOISE between two shots, cannot be measured;
 - vault.target-size: every link, button, form control or element with a
   click handler or a tab stop is measured. One under 24x24 px passes only by
   WCAG's spacing exception: no other target within 12 px of its centre, and no
@@ -114,9 +115,10 @@ conditions.py does, and measures each question at both:
   must draw a border all round or an outline once forced colours are on;
 - vault.theme-contrast: the page is loaded again in a dark scheme and under
   prefers-contrast: more, and each one that changes any colour the page draws
-  is measured as the light page is, for vault.contrast, vault.control-edges
-  and the questions above, under more contrast text held to the ladder's aim
-  line and every other role to its more line;
+  with its endless animations held and its others finished is measured as
+  the light page is, for vault.contrast, vault.control-edges and the
+  questions above, under more contrast text held to the ladder's aim line and
+  every other role to its more line;
   each fault there is this question's, as is each part, by subject and role,
   read in light and dark whose worst ratio sits on a lower rung of the
   ladder in dark, a rung being the highest of its role's floor and top it
@@ -129,12 +131,13 @@ conditions.py does, and measures each question at both:
   or one of its radio group or composite widget did, or another link to the
   same address did. A handler a page sets on the document for many parts is
   not seen;
-- vault.focus: at each forward stop, once its transitions end, the window is
-  shot focused, then blurred, twice over; a pixel that differs between the two
-  shots of one state moves by itself and is left out, with every pixel within
-  STILL_MARGIN px of it. Pixels on the part and on up to WRAPPERS wrappers
-  holding no other tab stop, or FOCUS_REACH px around any of them, that change
-  by 3:1 or more are its indicator, which must cover a 1 px line along the
+- vault.focus: at each forward stop, once its transitions end, the region
+  judged and STILL_MARGIN px around it are shot focused, then blurred, twice
+  over; a pixel that differs between the two shots of one state moves by
+  itself and is left out, with every pixel within STILL_MARGIN px of it.
+  Pixels on the part and on up to WRAPPERS wrappers holding no other tab
+  stop, or FOCUS_REACH px around any of them, that change by 3:1 or more are
+  its indicator, which must cover a 1 px line along the
   part's longer side. A control hidden for a screen reader is judged on its
   label, or else the nearest wrapper that shows. A part with something opaque
   over it at every one of nine points is hidden under that, named by its fixed
@@ -1052,8 +1055,8 @@ def screenshot(page, controls, covered, *, recheck=True):
     )
 
 
-def viewport_shot(page):
-    return decoded(page.screenshot(animations="disabled"))
+def viewport_shot(page, clip=None):
+    return decoded(page.screenshot(clip=clip, animations="disabled"))
 
 
 FOCUSED_JS = r"""
@@ -1110,15 +1113,17 @@ def focus_fault(page, stop, key):
         return f"is hidden under {stop['cover']} when {key} brings focus to it", False
     if stop["unreadable"]:
         return None, False
+    view = page.viewport_size
+    clip, region = maths.still_clip(stop["region"], view["width"], view["height"])
     shots = []
     for _ in range(2):
-        shots.append(viewport_shot(page))
+        shots.append(viewport_shot(page, clip))
         drive_pointer.blur(stop["at"])
-        shots.append(viewport_shot(page))
+        shots.append(viewport_shot(page, clip))
         stop["at"].evaluate(REFOCUS_JS, stop["i"])
     on, off, on_again, off_again = shots
     still = maths.still_pixels(on, off, on_again, off_again)
-    changed = maths.focus_changed(on, off, stop["region"], still)
+    changed = maths.focus_changed(on, off, region, still)
     if changed >= stop["need"]:
         return None, False
     return (
@@ -1287,7 +1292,7 @@ def drawn_unmeasured(painted, before, after):
     drawn = []
     for p in painted:
         x, y = maths.pixels(a, p["rect"]), maths.pixels(b, p["rect"])
-        if len(x) and len(x) == len(y) and np.abs(x - y).max() > maths.PAINT_NOISE:
+        if len(x) and len(x) == len(y) and maths.changed(x, y).any():
             drawn.append(
                 f"{p['subject']} changes as it is drawn, which this check cannot time"
             )
