@@ -11,6 +11,7 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+import two_origins  # noqa: E402
 
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
 SCRIPT = os.path.join(SCRIPTS, "check-load.py")
@@ -198,6 +199,34 @@ class FixturePages(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertIn("vault.cookie-banner: not judged", proc.stdout)
             self.assertIn("no parts declaration names the cookie-banner", proc.stdout)
+
+
+class CrossSite(unittest.TestCase):
+    def _run(self, refuse_fetch):
+        with (
+            two_origins.serve(FIXTURES, refuse_fetch=refuse_fetch) as (page, other),
+            tempfile.TemporaryDirectory() as out,
+        ):
+            proc = run(f"{page}/cross-site.html", out)
+            with open(os.path.join(out, "files.json"), encoding="utf8") as fh:
+                got = json.load(fh)
+        coverage = next(f for f in got["findings"] if f["id"] == "vault.glyph-coverage")
+        return proc, coverage, other
+
+    def test_a_sheet_from_another_site_is_fetched_for_its_font_faces_687(self):
+        proc, coverage, _ = self._run(False)
+        self.assertEqual(coverage["answer"], "fail", proc.stdout + proc.stderr)
+        self.assertEqual(len(coverage["misses"]), 1, coverage)
+        miss = coverage["misses"][0]["what"]
+        self.assertIn("(Łóź)", miss)
+        self.assertIn("the browser's installed fallback, not Net Good", miss)
+
+    def test_a_sheet_it_cannot_fetch_either_is_named_687(self):
+        proc, _, other = self._run(True)
+        self.assertIn(
+            f"  stylesheet not read: {other}/cross-site.css: its @font-face rules are unknown",
+            proc.stdout,
+        )
 
 
 class Arguments(unittest.TestCase):
