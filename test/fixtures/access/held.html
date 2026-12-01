@@ -7,10 +7,9 @@
      The band's ground darkens to dusk.html's ground halfway through its loop. The shaded band's ground is drawn inside
      a shadow root by a loop begun half a second before the page loaded, dark only at the start of each loop. The bar
      under them is an animation tied to scroll rather than time, which is not held. The skip link, hidden until focused,
-     shows on a ground dark only from 35% to 40% of its loop, between two of PHASES, so it fails at that keyframe
-     (#772); the band behind p#dusk is a fill dark text sits on, failing vault.fill-text at the first point it turns
-     dark. The thin line passes vault.contrast at every point but falls under the ladder's aim halfway through its
-     loop, a note. The button pauses every loop, so vault.pause passes. -->
+     is dark only from 35% to 40% of its loop, between two of PHASES (#772). The band is also p#dusk's fill, for
+     vault.fill-text, and the thin line falls under the ladder's aim halfway through its loop, a note. The button
+     pauses every loop, so vault.pause passes. -->
 <style>
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fff }
   .band { padding: 24px 32px; animation: dusk 2s linear infinite; animation-play-state: var(--play, running) }
