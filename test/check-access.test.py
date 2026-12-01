@@ -400,16 +400,16 @@ class Arithmetic(unittest.TestCase):
         whole = maths.still_pixels(on, off, on_again, off_again)
         clip, local = maths.still_clip(region, 60, 40)
         self.assertEqual(clip, {"x": 6, "y": 14, "width": 28, "height": 12})
-        window = [
+        clipped = [
             s[
                 clip["y"] : clip["y"] + clip["height"],
                 clip["x"] : clip["x"] + clip["width"],
             ]
             for s in (on, off, on_again, off_again)
         ]
-        cut = maths.still_pixels(*window)
+        cut = maths.still_pixels(*clipped)
         self.assertEqual(
-            maths.focus_changed(window[0], window[1], local, cut),
+            maths.focus_changed(clipped[0], clipped[1], local, cut),
             maths.focus_changed(on, off, region, whole),
         )
         self.assertEqual(maths.focus_changed(on, off, region, whole), 19)

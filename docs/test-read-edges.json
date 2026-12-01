@@ -1879,6 +1879,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/load/cross-site-moved.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/load/cross-site.css": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1995,7 +1999,15 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/measure/cross-site-import.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/measure/cross-site.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/measure/imports-linked.css": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

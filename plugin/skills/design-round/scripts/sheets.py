@@ -10,7 +10,7 @@ if HERE not in sys.path:
 from fail_open import fail_open  # noqa: E402
 
 
-def fetch(page, href):
+def _fetch(page, href):
     if not href:
         return None
     from playwright.sync_api import Error as PlaywrightError
@@ -19,21 +19,37 @@ def fetch(page, href):
         if href.startswith("file://"):
             return pathlib.Path(
                 urllib.request.url2pathname(urllib.parse.urlparse(href).path)
-            ).read_text(encoding="utf8")
+            ).read_text(encoding="utf8"), href
         r = page.request.get(href)
-        return r.text() if r.ok else None
+        return (r.text(), r.url) if r.ok else None
     except (OSError, UnicodeDecodeError, PlaywrightError) as exc:
         # #86
         fail_open(exc, f"{href} is left unread")
         return None
 
 
-def read(page, href, walk):
-    text = fetch(page, href)
-    if text is None:
-        return None
-    return page.evaluate(
-        "({ text, base }) => { const sheet = new CSSStyleSheet(); sheet.replaceSync(text);"
-        f" return ({walk})(sheet.cssRules, base); }}",
-        {"text": text, "base": href},
-    )
+def read(page, href, walk, text=None):
+    results, unread, seen = [], [], set()
+    todo = [(href, text)]
+    while todo:
+        at, body = todo.pop(0)
+        if at in seen:
+            continue
+        seen.add(at)
+        got = (body, at) if body is not None else _fetch(page, at)
+        if got is None:
+            unread.append(at)
+            continue
+        body, base = got
+        got = page.evaluate(
+            "({ text, base }) => { const doc = document.implementation.createHTMLDocument('');"
+            " const style = doc.createElement('style'); style.textContent = text; doc.head.append(style);"
+            " const rules = style.sheet.cssRules;"
+            " const imports = [...rules].filter((r) => r instanceof CSSImportRule)"
+            "   .map((r) => new URL(r.href, base).href);"
+            f" return {{ result: ({walk})(rules, base), imports }}; }}",
+            {"text": body, "base": base},
+        )
+        results.append(got["result"])
+        todo += [(i, None) for i in got["imports"]]
+    return results, unread

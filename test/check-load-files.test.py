@@ -110,6 +110,7 @@ def page(**over):
         images=[],
         stores=[],
         unread=[],
+        faces_unread=[],
         scripts=[],
         styles=[],
         inline=[],
@@ -202,29 +203,48 @@ class FixturePages(unittest.TestCase):
 
 
 class CrossSite(unittest.TestCase):
-    def _run(self, refuse_fetch):
+    def _run(self, fixture, refuse_fetch):
         with (
             two_origins.serve(FIXTURES, refuse_fetch=refuse_fetch) as (page, other),
             tempfile.TemporaryDirectory() as out,
         ):
-            proc = run(f"{page}/cross-site.html", out)
+            proc = run(f"{page}/{fixture}", out)
             with open(os.path.join(out, "files.json"), encoding="utf8") as fh:
                 got = json.load(fh)
-        coverage = next(f for f in got["findings"] if f["id"] == "vault.glyph-coverage")
-        return proc, coverage, other
+        found = {f["id"]: f for f in got["findings"]}
+        return proc, found, other
 
-    def test_a_sheet_from_another_site_is_fetched_for_its_font_faces_687(self):
-        proc, coverage, _ = self._run(False)
+    def assert_faces_found(self, proc, found):
+        coverage = found["vault.glyph-coverage"]
         self.assertEqual(coverage["answer"], "fail", proc.stdout + proc.stderr)
         self.assertEqual(len(coverage["misses"]), 1, coverage)
         miss = coverage["misses"][0]["what"]
         self.assertIn("(Łóź)", miss)
         self.assertIn("the browser's installed fallback, not Net Good", miss)
+        self.assertNotIn("stylesheet not read", proc.stdout)
 
-    def test_a_sheet_it_cannot_fetch_either_is_named_687(self):
-        proc, _, other = self._run(True)
+    def test_a_sheet_from_another_site_is_read_from_the_body_the_page_loaded_687(self):
+        proc, found, _ = self._run("cross-site.html", refuse_fetch=True)
+        self.assert_faces_found(proc, found)
+        self.assertEqual(found["vault.font-features"]["unjudged"], [], proc.stdout)
+
+    def test_a_sheet_from_another_site_with_no_body_held_is_fetched_687(self):
+        proc, found, _ = self._run("cross-site-moved.html", refuse_fetch=False)
+        self.assert_faces_found(proc, found)
+
+    def test_a_sheet_it_cannot_fetch_either_is_named_and_coverage_unjudged_687(self):
+        proc, found, other = self._run("cross-site-moved.html", refuse_fetch=True)
+        sheet = f"{other}/moved/cross-site.css"
         self.assertIn(
-            f"  stylesheet not read: {other}/cross-site.css: its @font-face rules are unknown",
+            f"\n  stylesheet not read: {sheet}: its @font-face rules are unknown\n",
+            proc.stdout,
+        )
+        self.assertEqual(found["vault.font-features"]["unjudged"], [], proc.stdout)
+        coverage = found["vault.glyph-coverage"]
+        self.assertEqual(coverage["misses"], [], proc.stdout)
+        self.assertEqual(
+            [u["what"] for u in coverage["unjudged"]],
+            [f"Net Good has no @font-face rule read, and {sheet} went unread"] * 2,
             proc.stdout,
         )
 
