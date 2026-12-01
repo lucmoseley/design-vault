@@ -3,11 +3,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>contrast tier 0 and 1 unneeded chart marks</title>
-<!-- Six charts for the unneeded-mark declaration (#507). #band-f is painted with a gradient, so it cannot be measured.
-     Declared unneeded, .grid and .slice are exempt where faint:
-     #grid-a and #grid-b, faint gridlines; #grid-c, a faint gridline #bar-c touches; the close-coloured slices #slice-a
-     and #slice-b. #grid-e, at 7.46:1, clears 3:1; #axis-e is an empty group, no mark. #line-b, a faint data line, faults whatever is declared; #bar-c is
-     2.83:1 against #grid-c and 4.54:1 against the ground. With no unneeded-mark declared, every faint mark faults. -->
+<!-- Declared unneeded, .grid and .slice are exempt where faint. #bar-c is 2.83:1 against #grid-c and 4.54:1 against
+     the ground. -->
 <style>
   body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #111; background: #fff }
   figure { margin: 0 0 16px }
