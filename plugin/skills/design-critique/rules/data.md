@@ -116,7 +116,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - status: live
 
 ### vault.chart-contrast
-- applies-when: web-surface; every mark in the chart the parts declaration names, drawn in SVG or HTML: each line, bar, point, slice and gridline
+- applies-when: web-surface; every mark in the chart the parts declaration names, drawn in SVG or HTML: each line, bar, point, slice and gridline, leaving out the marks the declaration names `unneeded-mark`, which it lists as exempt where they fall under 3:1
 - question: Does each mark in the declared chart contrast 3:1 with the colours next to it: a filled mark with the chart's ground, its own border and each filled mark it touches, a line with the ground alone?
 - answered-by: script
 - writes: chart mark contrast
@@ -125,7 +125,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Give every chart mark a visitor needs 3:1 against its adjacent colours, adding a border between slices where their fills fall short, or label the data on the chart.
+- target: Give every chart mark a visitor needs 3:1 against its adjacent colours, adding a border between slices where their fills fall short, or label the data on the chart and declare the marks it carries `unneeded-mark`; declare a gridline `unneeded-mark` only where no value is read against it.
 - script: check-access.py <page> --out <dir> --parts <declaration>
 - parts: chart
 - reasons: design-critique/references/layout-and-data.md#chart-marks
@@ -133,8 +133,8 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - status: live
 
 ### vault.chart-carried
-- applies-when: web-surface; every chart mark `vault.chart-contrast` finds under 3:1
-- question: Of the chart marks `vault.chart-contrast` finds under 3:1, does a visitor need each one to read the chart, a gridline only where values are read against it, and where one is needed, does a label, value or pattern on the chart carry the same information?
+- applies-when: web-surface; every chart mark `vault.chart-contrast` lists as exempt
+- question: Is each chart mark `vault.chart-contrast` lists as exempt one a visitor does not need to read the chart: a gridline no value is read against, or a mark whose data a label, value or pattern on the chart carries?
 - answered-by: look
 - writes: chart mark contrast
 - yields-to: vault.chart-contrast
@@ -142,7 +142,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Label the data on the chart, or mark it with a pattern, wherever a mark a visitor needs stays under 3:1, and leave faint only the gridlines no value is read against.
+- target: Declare a chart mark `unneeded-mark` only where it is a gridline no value is read against or its data is labelled on the chart; give any other faint mark 3:1.
 - parts: chart
 - reasons: design-critique/references/layout-and-data.md#chart-marks
 - ledger: COL-3

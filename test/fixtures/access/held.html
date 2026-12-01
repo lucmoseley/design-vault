@@ -6,16 +6,27 @@
 <!-- Two faults of vault.contrast, each read at the one point of an endless loop where its ground turns dark (#685).
      The band's ground darkens to dusk.html's ground halfway through its loop. The shaded band's ground is drawn inside
      a shadow root by a loop begun half a second before the page loaded, dark only at the start of each loop. The bar
-     under them is an animation tied to scroll rather than time, which is not held. The button pauses both loops, so
-     vault.pause passes. -->
+     under them is an animation tied to scroll rather than time, which is not held. The skip link, hidden until focused,
+     shows on a ground dark only from 35% to 40% of its loop, between two of PHASES, so it fails at that keyframe
+     (#772); the band behind p#dusk is a fill dark text sits on, failing vault.fill-text at the first point it turns
+     dark. The thin line passes vault.contrast at every point but falls under the ladder's aim halfway through its
+     loop, a note. The button pauses every loop, so vault.pause passes. -->
 <style>
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fff }
   .band { padding: 24px 32px; animation: dusk 2s linear infinite; animation-play-state: var(--play, running) }
   @keyframes dusk { 0%, 100% { background: #fff } 50% { background: #333 } }
   x-shade { padding: 24px 32px }
+  .skip { position: absolute; left: -9999px; top: 8px; padding: 8px; color: #222; background: #fff;
+    animation: blink 2s step-end infinite; animation-play-state: var(--play, running) }
+  .skip:focus { left: 8px }
+  @keyframes blink { 0%, 100% { background: #fff } 35% { background: #333 } 40% { background: #fff } }
+  .grey { padding: 24px 32px; animation: grey 2s linear infinite; animation-play-state: var(--play, running) }
+  .grey p { font-weight: 300 }
+  @keyframes grey { 0%, 100% { background: #fff } 50% { background: #969696 } }
   .bar { height: 4px; background: #888; transform-origin: left; animation: grow linear both; animation-timeline: scroll() }
   @keyframes grow { from { transform: scaleX(0) } to { transform: scaleX(1) } }
 </style>
+<a class="skip" href="#dusk">Skip to the text</a>
 <section class="band">
   <p id="dusk">Dark text on a ground that darkens and lightens for ever.</p>
   <button type="button" onclick="document.documentElement.style.setProperty('--play', 'paused')">Pause the motion</button>
@@ -32,5 +43,8 @@
   </template>
   <p id="shade">Dark text on a ground a hidden loop darkens.</p>
 </x-shade>
+<section class="grey">
+  <p id="thin">Dark text in a thin face on a ground that greys and clears for ever.</p>
+</section>
 <div class="bar"></div>
 </html>
