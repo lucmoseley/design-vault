@@ -22,7 +22,7 @@ WORST_SHARE = 0
 STROKE_PX = 3
 # guess, #257
 BLEND_PX = 1
-# guess, #164
+# guess, #164; one pixel beside a glyph drew 7 apart in two shots of a still page under load, #756
 PAINT_NOISE = 8
 # guess, #257
 OWN_COLOUR = 8
@@ -198,7 +198,11 @@ def hide_groups(controls):
 def moved(shot, again, rect):
     a, b = _window(shot, rect), _window(again, rect)
     h, w = min(a.shape[0], b.shape[0]), min(a.shape[1], b.shape[1])
-    return bool((a[:h, :w] != b[:h, :w]).any())
+    return bool(changed(a[:h, :w], b[:h, :w]).any())
+
+
+def changed(a, b):
+    return (np.abs(a.astype(int) - b) > PAINT_NOISE).any(axis=-1)
 
 
 Edge = collections.namedtuple("Edge", "box ratio behind")
@@ -227,6 +231,14 @@ def still_pixels(on, off, on_again, off_again):
     for _ in range(STILL_MARGIN):
         mask = _shrunk(mask)
     return mask
+
+
+def still_clip(region, width, height):
+    left, top = max(region[0] - STILL_MARGIN, 0), max(region[1] - STILL_MARGIN, 0)
+    right = min(region[2] + STILL_MARGIN, width)
+    bottom = min(region[3] + STILL_MARGIN, height)
+    clip = {"x": left, "y": top, "width": right - left, "height": bottom - top}
+    return clip, [region[0] - left, region[1] - top, region[2] - left, region[3] - top]
 
 
 def _shrunk(mask):

@@ -1,3 +1,4 @@
+# #768, #769, #770
 import concurrent.futures
 import functools
 import json
@@ -334,6 +335,14 @@ class Arithmetic(unittest.TestCase):
         self.assertTrue(maths.moved(shot, again, [28, 8, 34, 14]))
         self.assertFalse(maths.moved(shot, again, [0, 0, 20, 20]))
 
+    def test_a_pixel_within_paint_noise_between_two_shots_has_not_moved(self):  # #756
+        shot = solid(255, 255, 255)
+        again = shot.copy()
+        again[10, 30] = (255, 255, 255 - maths.PAINT_NOISE)
+        self.assertFalse(maths.moved(shot, again, [28, 8, 34, 14]))
+        again[10, 30] = (255, 255, 254 - maths.PAINT_NOISE)
+        self.assertTrue(maths.moved(shot, again, [28, 8, 34, 14]))
+
     def test_the_innermost_box_that_draws_an_edge_is_the_controls_edge(self):
         page = solid(255, 140, 100)
         shot = page.copy()
@@ -377,6 +386,37 @@ class Arithmetic(unittest.TestCase):
         on[5, 1] = on_again[5, 1] = 0
         still = maths.still_pixels(on, off, on_again, off_again)
         self.assertEqual(maths.focus_changed(on, off, [0, 0, 12, 12], still), 1)
+
+    def test_focus_judged_in_its_still_clip_matches_the_whole_viewport(self):
+        off = solid(255, 60, 40)
+        off[18:22, 10:30] = 0x30
+        on = off.copy()
+        on[16, 8:32] = 0x10
+        on_again, off_again = on.copy(), off.copy()
+        on_again[15, 20] = off_again[15, 20] = 0x80
+        on_again[35, 50] = 0x80
+        region = [8, 16, 32, 24]
+        whole = maths.still_pixels(on, off, on_again, off_again)
+        clip, local = maths.still_clip(region, 60, 40)
+        self.assertEqual(clip, {"x": 6, "y": 14, "width": 28, "height": 12})
+        clipped = [
+            s[
+                clip["y"] : clip["y"] + clip["height"],
+                clip["x"] : clip["x"] + clip["width"],
+            ]
+            for s in (on, off, on_again, off_again)
+        ]
+        cut = maths.still_pixels(*clipped)
+        self.assertEqual(
+            maths.focus_changed(clipped[0], clipped[1], local, cut),
+            maths.focus_changed(on, off, region, whole),
+        )
+        self.assertEqual(maths.focus_changed(on, off, region, whole), 19)
+
+    def test_a_still_clip_stops_at_the_viewport_edge(self):
+        edge, local = maths.still_clip([0, 0, 59, 40], 60, 40)
+        self.assertEqual(edge, {"x": 0, "y": 0, "width": 60, "height": 40})
+        self.assertEqual(local, [0, 0, 59, 40])
 
     def test_glyphs_are_the_pixels_black_and_white_text_differ_on(self):
         back, black, white = solid(255), solid(255), solid(255)
@@ -1665,6 +1705,29 @@ class Questions(unittest.TestCase):
                 )
             ],
             ["p#dusk"],
+        )
+
+    def test_the_held_page_ships_its_light_scheme_alone_at_both_widths_unlike_a_part_a_rung_lower_in_dark(
+        self,
+    ):  # #756
+        _, stdout, stderr, found = DONE["held"]
+        self.assertEqual(
+            found["answers"]["vault.theme-contrast"]["notes"],
+            [
+                {
+                    "note": "the page draws the same colours in a dark scheme and under more contrast, so it ships its light one alone",
+                    "at": ["desktop", "phone"],
+                }
+            ],
+            stdout + stderr,
+        )
+
+    def test_a_still_field_beside_a_label_is_measured_for_its_edge_unlike_a_button_beside_a_flickering_canvas(
+        self,
+    ):  # #756
+        _, stdout, stderr, found = DONE["keyboard-tier01-more"]
+        self.assertEqual(
+            found["answers"]["vault.control-edges"]["unmeasured"], [], stdout + stderr
         )
 
     def test_a_patch_behind_a_few_letters_fails_and_so_do_fields_filled_in_faint_greys_316(

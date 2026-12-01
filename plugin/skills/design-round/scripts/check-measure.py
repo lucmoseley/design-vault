@@ -46,17 +46,14 @@ crash_exit.guard(__name__)
 import argparse  # noqa: E402
 import contextlib  # noqa: E402
 import math  # noqa: E402
-import pathlib  # noqa: E402
 import re  # noqa: E402
-import urllib.parse  # noqa: E402
-import urllib.request  # noqa: E402
 
 import siblings  # noqa: E402
-from fail_open import fail_open  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
 flow = siblings.load(HERE, "check-flow.py")
 runner = siblings.load(HERE, "runner.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 DEFAULT_UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
@@ -65,27 +62,33 @@ DEFAULT_UA = (
 NARROWEST, WIDEST = conditions.LOW, conditions.HIGH
 SHOWN = 3  # guess, #501
 
-MEDIA_JS = r"""
-() => {
+MEDIA_WALK_JS = r"""
+(rules) => {
   const media = [];
   const unread = [];
   const walk = (sheet) => {
     if (sheet.media && sheet.media.mediaText) media.push(sheet.media.mediaText);
-    let rules;
-    try { rules = sheet.cssRules; } catch (e) { unread.push(sheet.href); return; }
-    const each = (list) => {
-      for (const r of list) {
-        if (r.media && r.media.mediaText) media.push(r.media.mediaText);
-        if (r.styleSheet) walk(r.styleSheet);
-        else if (r.cssRules) each(r.cssRules);
-      }
-    };
-    each(rules);
+    let list;
+    try { list = sheet.cssRules; } catch (e) { unread.push(sheet.href); return; }
+    each(list);
   };
-  for (const s of document.styleSheets) walk(s);
+  const each = (list) => {
+    for (const r of list) {
+      if (r.media && r.media.mediaText) media.push(r.media.mediaText);
+      if (r.styleSheet) walk(r.styleSheet);
+      else if (r.cssRules) each(r.cssRules);
+    }
+  };
+  each(rules);
   return { media, unread };
 }
 """
+
+MEDIA_JS = (
+    "() => ("
+    + MEDIA_WALK_JS
+    + ")([...document.styleSheets].map((styleSheet) => ({ styleSheet })))"
+)
 
 LINES_JS = (
     r"""
@@ -173,7 +176,6 @@ LENGTH = r"([\d.]+)(px|r?em)\b"
 NAMED = re.compile(r"(min|max)-(?:device-)?width\s*:\s*" + LENGTH)
 AFTER = re.compile(r"\bwidth\s*(>=|<=|>|<)\s*" + LENGTH)
 BEFORE = re.compile(LENGTH + r"\s*(>=|<=|>|<)\s*width\b")
-AT_MEDIA = re.compile(r"@media\b([^{;]*)\{")
 INPUT = re.compile(r"\b(?:any-)?(?:pointer|hover)\b")
 
 
@@ -319,24 +321,6 @@ def parse(argv):
     return at
 
 
-def fetch(page, href):
-    if not href:
-        return None
-    from playwright.sync_api import Error as PlaywrightError
-
-    try:
-        if href.startswith("file://"):
-            return pathlib.Path(
-                urllib.request.url2pathname(urllib.parse.urlparse(href).path)
-            ).read_text(encoding="utf8")
-        r = page.request.get(href)
-        return r.text() if r.ok else None
-    except (OSError, UnicodeDecodeError, PlaywrightError) as exc:
-        # #86
-        fail_open(exc, f"{href} is left unread")
-        return None
-
-
 def run(at):
     with runner.chromium() as browser, contextlib.ExitStack() as opened:
         page_if_phone = {}
@@ -363,14 +347,15 @@ def run(at):
             return page
 
         page = page_at(WIDEST)
-        sheets = page.evaluate(MEDIA_JS)
-        media, unread = sheets["media"], []
-        for href in sheets["unread"]:
-            text = fetch(page, href)
-            if text is None:
+        found = page.evaluate(MEDIA_JS)
+        media, unread = found["media"], []
+        for href in found["unread"]:
+            got = sheets.read(page, href, MEDIA_WALK_JS)
+            if got is None:
                 unread.append(href or "an inline sheet")
             else:
-                media += [m.strip() for m in AT_MEDIA.findall(text)]
+                media += got["media"]
+                unread += got["unread"]
         breaks = {"starts": range_starts(media), "unread": unread}
         if any(INPUT.search(m) for m in media):
             breaks["starts"].add(conditions.PHONE_MAX + 1)

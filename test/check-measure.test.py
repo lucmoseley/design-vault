@@ -13,6 +13,7 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 import localhost  # noqa: E402
+import two_origins  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-measure.py"
@@ -142,6 +143,29 @@ class Breakpoints(unittest.TestCase):
         self.assertNotIn("UNREAD", proc.stdout)
         self.assertIn("\n799px: 29 characters", proc.stdout)
 
+    def test_a_sheet_from_another_site_is_fetched_for_its_breakpoints_687(self):
+        with two_origins.serve(FIXTURES) as (page, _):
+            proc = child.run(
+                [sys.executable, SCRIPT, f"{page}/cross-site.html"],
+                timeout=RUN_TIMEOUT_S,
+            )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("breakpoints: 800px\n", proc.stdout)
+        self.assertNotIn("UNREAD", proc.stdout)
+
+    def test_a_sheet_from_another_site_that_refuses_the_fetch_is_named_687(self):
+        with two_origins.serve(FIXTURES, refuse_fetch=True) as (page, other):
+            proc = child.run(
+                [sys.executable, SCRIPT, f"{page}/cross-site.html"],
+                timeout=RUN_TIMEOUT_S,
+            )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn(
+            f"\n  UNREAD stylesheet {other}/linked.css: its breakpoints are unknown\n",
+            proc.stdout,
+        )
+        self.assertNotIn("breakpoints: 800px", proc.stdout)
+
     def test_widths_given_replace_the_breakpoints(self):
         proc = run("breakpoint.html", "--widths", "1440,390")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
@@ -196,18 +220,11 @@ class Breakpoints(unittest.TestCase):
         )
         self.assertEqual(measure.widths(set()), [320, 2560])
 
-    def test_a_sheets_own_text_yields_its_media_conditions(self):
-        css = "p{x:y} @media (min-width: 40em) { p { a: b } } @media print{} @import url(x.css) screen;"
-        self.assertEqual(
-            [m.strip() for m in measure.AT_MEDIA.findall(css)],
-            ["(min-width: 40em)", "print"],
-        )
-
     def test_a_sheet_that_cannot_be_fetched_is_named(self):
         missing = pathlib.Path(FIXTURES, "missing.css").resolve().as_uri()
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
-            self.assertIsNone(measure.fetch(None, missing))
+            self.assertIsNone(measure.sheets.fetch(None, missing))
         self.assertRegex(
             err.getvalue(),
             rf"^fail-open: {re.escape(missing)} is left unread: FileNotFoundError: ",
