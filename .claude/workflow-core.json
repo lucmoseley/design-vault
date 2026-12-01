@@ -451,6 +451,7 @@
 		"plugin/skills/design-round/scripts/check-cross.py": "program",
 		"plugin/skills/design-round/scripts/check-dom.py": "program",
 		"plugin/skills/design-round/scripts/check-load.py": "program",
+		"plugin/skills/design-round/scripts/sheets.py": "library",
 		"plugin/skills/design-round/scripts/font-file.py": "library",
 		"plugin/skills/design-round/scripts/spend-log.py": "library",
 		"plugin/skills/design-round/scripts/check-markup.py": "program",
