@@ -12,6 +12,7 @@ Record: `vault.reflow`.
 
 - **Why.** WCAG 1.4.10 asks for content at 320 CSS px, a 1280 px desktop at 400% zoom, with scrolling in one direction only. The house sweeps every width from 320 to 1920 px and 2560 px, because a layout can break between the widths a single check reads.
 - **Trade-off.** Content that needs two dimensions to be understood, such as a map, a diagram, a data table or a toolbar kept in view while editing, may scroll both ways inside its own box. The page around it still reflows, and each cell of a table still wraps.
+- **Viewport and zoom.** At phone widths the viewport meta must let the page lay out at the device's width and zoom to 200% (1.4.4), and text keeps its content under the user's spacing, which `vault.text-spacing` checks under the overrides.
 - **Clash.** None. `vault.table-narrow` decides what a wide table becomes; this record only forbids the page itself scrolling sideways.
 
 ### Fluid sizes, stepped structure
@@ -19,7 +20,7 @@ Record: `vault.reflow`.
 Record: `vault.fluid-sizing`.
 
 - **Why.** Type and spacing interpolated between a small and a large viewport look right at every width without a list of breakpoints (Utopia). Structure cannot interpolate: a page has one pane or two, a navigation bar or a menu button, so it steps at breakpoints (web.dev, Comeau).
-- **Trade-off.** Fluid sizes in `vw` alone stop text growing under zoom, so the bounds stay in `rem` and the maximum within 2.5 times the minimum (`vault.fluid-zoom`).
+- **Trade-off.** Fluid sizes in `vw` alone stop text growing under zoom, which `vault.fluid-zoom` guards against.
 - **Clash.** Yields to `vault.fluid-type` and `vault.fluid-zoom`, which set the zoom-safe formula.
 
 ### Fluid up to a cap
@@ -32,7 +33,7 @@ Record: `vault.fluid-width`.
 
 ### Viewport for the page, container for the part
 
-Record: `vault.breakpoint-basis`.
+Record: `vault.breakpoints`.
 
 - **Why.** Media queries see the viewport, so they suit the page's structure: panes, navigation form, the page grid (web.dev, Android's size classes). A card or a form row that sits in a wide main column and a narrow sidebar needs to answer to the space it actually has, which only a container query reports (web.dev, Comeau). Breakpoints go where the content breaks, since device sizes change every year (web.dev, MDN, GOV.UK).
 - **Trade-off.** A container query needs a sized container (`container-type`), which a parent sized by its content cannot be. A component used in one place only gains nothing from one.
@@ -43,8 +44,8 @@ Record: `vault.breakpoint-basis`.
 Record: `vault.breakpoint-unit`.
 
 - **Why.** A visitor who doubles the default text size gets twice the text in the same window. With pixel breakpoints the wide layout stays and squeezes that text; with `em` or `rem` breakpoints the narrower layout takes over, which is what the space now suits (Comeau, MDN).
-- **Trade-off.** A layout of images, whose content does not grow with text, may break in `px` (web.dev).
-- **Clash.** None.
+- **Trade-off.** A desktop visitor with enlarged text then sees the phone layout, with its menu button and one column, on a large screen (Comeau); a layout of images, whose content does not grow with text, may break in `px` (web.dev).
+- **Clash.** The size-class thresholds `vault.panes-by-width` and `vault.side-pane` give in px are written as `em` breakpoints at the 16 px default: 840 px is `52.5em`, 600 px `37.5em`, 480 px tall `30em`.
 
 ### Small screens first
 
@@ -58,7 +59,7 @@ Record: `vault.mobile-first`.
 
 Record: `vault.short-viewport`.
 
-- **Why.** A phone on its side and a desktop at 400% zoom are both short, and a sticky header and footer can leave almost no room to read (WCAG 1.4.10 Understanding). A sticky bar is the usual thing that hides keyboard focus (WCAG 2.4.11). Under 480 px tall, Android's compact height, two panes stop working too (`vault.panes-by-width`).
+- **Why.** A phone on its side and a desktop at 400% zoom are both short, and a sticky header and footer can leave almost no room to read (WCAG 1.4.10 Understanding). Keeping focus clear of a bar that stays is `vault.scroll-padding`'s. Under 480 px tall, Android's compact height, two panes stop working too (`vault.panes-by-width`).
 - **Trade-off.** A bar that turns static scrolls away with its actions; a toggle keeps them a tap away at the cost of one control.
 - **Clash.** None.
 
@@ -67,7 +68,7 @@ Record: `vault.short-viewport`.
 Record: `vault.orientation`.
 
 - **Why.** Some visitors cannot turn their device, and a device locked to one orientation by its owner expects every page to follow (WCAG 1.3.4). The page may look different in each orientation; it may not refuse one.
-- **Trade-off.** An orientation that is essential to the task, such as photographing a cheque or a piano keyboard, may be required.
+- **Trade-off.** Each orientation needs its own check, and a phone held sideways is short, which `vault.short-viewport` takes up; an orientation essential to the task, such as photographing a cheque, may be required.
 - **Clash.** None.
 
 ### Enlarged text
@@ -75,7 +76,7 @@ Record: `vault.orientation`.
 Record: `vault.text-resize`.
 
 - **Why.** Visitors enlarge text in three ways: page zoom, which `vault.reflow` sweeps; a larger default text size, which `vault.text-resize` checks; and their own spacing, which `vault.text-spacing` checks (WCAG 1.4.4, 1.4.10, 1.4.12). A layout that passes zoom can still fail a larger default text size, where pixel heights and pixel breakpoints stay put while the text grows.
-- **Trade-off.** Captions and images of text are outside 1.4.4.
+- **Trade-off.** Boxes must grow with their text rather than hold a fixed pixel height, so a design gives up exact vertical rhythm; captions and images of text are outside 1.4.4.
 - **Clash.** None.
 
 ### Safe areas
@@ -115,5 +116,5 @@ Record: `vault.rtl-layout`.
 Record: `vault.full-height`.
 
 - **Why.** On a phone, `100vh` is the height with the browser's toolbars hidden, so a full-height section runs under them while they show (MDN, Bramus). `svh` is the height with them shown and does not change as they move (MDN, Comeau).
-- **Trade-off.** `svh` leaves a gap once the toolbar hides; `dvh` closes it but resizes the section while the visitor scrolls, at a performance cost (MDN). The house takes `svh` and keeps `dvh` for a part that must track the toolbar.
+- **Trade-off.** `svh` leaves a gap once the toolbar hides; `dvh` closes it but resizes the section while the visitor scrolls, at a performance cost (MDN). Stability wins for a section; tracking the toolbar is the exception.
 - **Clash.** Yields to `vault.bottom-safe-area` for a control pinned at the section's foot.

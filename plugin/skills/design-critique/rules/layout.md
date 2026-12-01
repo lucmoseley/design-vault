@@ -79,17 +79,17 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 
 ### vault.breakpoints
-- applies-when: web-surface; every breakpoint and every component that changes with width
-- question: Does each breakpoint sit where the content breaks rather than at a device's width, with components sized by container queries?
+- applies-when: web-surface; every breakpoint, and every component placed in containers of more than one width
+- question: Is the page's structure (pane count, navigation form, column count of the page grid) keyed to the viewport width by media queries, each component that sits in containers of different widths keyed to its own container by container queries, and each breakpoint set at the width where its content stops fitting, not at a phone's or tablet's size?
 - answered-by: whole-page
 - writes: breakpoints
-- yields-to: level 2
-- source: web.dev Learn Design; Every Layout; strength: expert guidance
-- era: dated 2027-10-14
+- yields-to: vault.panes-by-width, vault.nav-by-width, level 2
+- source: web.dev Learn Design, "Micro layouts" (as read Dec 2026): "You can use media queries for the page layout and container queries for the components within the page"; "Media queries": breakpoints "based on your content rather than popular device sizes"; MDN, Media query fundamentals (modified 4 Sep 2026): "change the design at the size where the content starts to break"; Comeau, "Container Queries Unleashed" (27 Jan 2025): media queries "control the "top-level" layout", hard-coded component breakpoints "extremely fragile"; Android Developers, "Use window size classes" (as read Dec 2026): size classes for "high-level application layout decisions"; GOV.UK Design System, Layout: "Design for different screen sizes rather than specific devices"; web-features: container size queries Baseline widely available since 2025-08-14; strength: platform and design-system guidance
+- era: dated 2027-12-01
 - owner: vault
 - stage: treatment
-- target: Add a breakpoint where the layout breaks, and size components with container queries.
-- reasons: design-round/references/impeccable.md#struck-or-corrected
+- target: Key page structure to the viewport with media queries and each reused component to its container with container queries, with every breakpoint where the content breaks.
+- reasons: design-critique/references/responsive-viewport.md#viewport-for-the-page-container-for-the-part
 - ledger: LAY-37, LAY-53, LAY-54, NEW2-73
 - status: live
 
@@ -575,10 +575,12 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: builder
 - writes: sizing between breakpoints
 - yields-to: vault.fluid-type, vault.fluid-zoom, level 2
-- source: Utopia (Gilbert, "Designing with fluid type scales", 1 Feb 2020; utopia.fyi as read Dec 2026): "Elegantly scale type and space without breakpoints", a scale at a small and a large viewport interpolated between; web.dev Learn Design, Intro (as read Dec 2026): a liquid layout "worsens at the extremes", and media queries supply structure; Comeau, "Container Queries Unleashed" (27 Jan 2025): "Fluid design is wonderful, but it really only works in a narrow set of circumstances", media queries for the top-level layout; web.dev, "Baseline in action: fluid type" (16 Dec 2025): a maximum at most 2.5 times the minimum keeps 1.4.4; strength: expert guidance
+- source: Utopia (Gilbert, "Designing with fluid type scales", 1 Feb 2020; utopia.fyi as read Dec 2026): "Elegantly scale type and space without breakpoints", a scale at a small and a large viewport interpolated between; web.dev Learn Design, Intro (as read Dec 2026): a liquid layout "worsens at the extremes", and media queries supply structure; Comeau, "Container Queries Unleashed" (27 Jan 2025): "Fluid design is wonderful, but it really only works in a narrow set of circumstances", media queries for the top-level layout; strength: expert guidance
 - era: dated 2027-12-01
 - owner: vault
 - stage: treatment
+- inputs: each type or space step's size at the narrowest and the widest viewport, in `rem`, and those two viewport widths
+- output: a spacing or type step of `clamp(<narrow size>, <c>rem + <d>vw, <wide size>)`, `c` and `d` chosen so the step meets its narrow size at the narrow width and its wide size at the wide width; a font size takes vault.fluid-zoom's ceiling as well
 - target: Scale type and spacing fluidly with `clamp()` between a smallest and a largest viewport, bounds in `rem`, and change panes, columns and navigation only at breakpoints.
 - reasons: design-critique/references/responsive-viewport.md#fluid-sizes-stepped-structure
 - ledger: LAY-29
@@ -600,21 +602,6 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - ledger: LAY-42
 - status: staged
 
-### vault.breakpoint-basis
-- applies-when: web-surface; every breakpoint, and every component placed in containers of more than one width
-- question: Is the page's structure (pane count, navigation form, column count of the page grid) keyed to the viewport width by media queries, each component that sits in containers of different widths keyed to its own container by container queries, and each breakpoint set at the width where its content stops fitting, not at a phone's or tablet's size?
-- answered-by: builder
-- writes: breakpoint basis and placement
-- yields-to: vault.panes-by-width, vault.nav-by-width, level 2
-- source: web.dev Learn Design, "Micro layouts" (as read Dec 2026): "You can use media queries for the page layout and container queries for the components within the page"; "Media queries": breakpoints "based on your content rather than popular device sizes"; MDN, Media query fundamentals (modified 4 Sep 2026): "change the design at the size where the content starts to break"; Comeau, "Container Queries Unleashed" (27 Jan 2025): media queries "control the "top-level" layout", hard-coded component breakpoints "extremely fragile"; Android Developers, "Use window size classes" (as read Dec 2026): size classes for "high-level application layout decisions"; GOV.UK Design System, Layout: "Design for different screen sizes rather than specific devices"; web-features: container size queries Baseline widely available since 2025-08-14; strength: platform and design-system guidance
-- era: dated 2027-12-01
-- owner: vault
-- stage: treatment
-- target: Key page structure to the viewport with media queries and each reused component to its container with container queries, with every breakpoint where the content breaks.
-- reasons: design-critique/references/responsive-viewport.md#viewport-for-the-page-container-for-the-part
-- ledger: LAY-53, LAY-54
-- status: staged
-
 ### vault.breakpoint-unit
 - applies-when: web-surface; every width or height media query and container query on a page laid out around text
 - question: Is every breakpoint of a text layout written in `em` or `rem`, so a visitor who raises the default text size reaches the narrower layout, never in `px`, save a breakpoint for content that is mostly images?
@@ -633,7 +620,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.mobile-first
 - applies-when: web-surface; the page's style sheets
-- question: Are the base styles the narrowest layout, usually one column in source order, with wider layouts added by `min-width` (or `width >=`) queries rather than a desktop layout undone by `max-width` queries?
+- question: Are the base styles the narrowest layout, usually one column in source order, with wider layouts added by `min-width` (or `width >=`) queries rather than a desktop layout undone by `max-width` queries, save a tool the brief says is used only on wide screens?
 - answered-by: code
 - writes: base layout direction
 - yields-to: level 2
@@ -648,15 +635,15 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.short-viewport
 - applies-when: web-surface; every fixed or sticky header, footer, toolbar and banner, at a viewport under 480 px tall (a phone on its side, a desktop zoomed to 400%)
-- question: In a viewport under 480 px tall, does each fixed or sticky bar turn static or let the visitor hide it, leaving the content room to read, and never fully cover the element that has keyboard focus?
+- question: In a viewport under 480 px tall, does each fixed or sticky bar turn static or let the visitor hide it, leaving the content room to read?
 - answered-by: script
 - writes: fixed and sticky bars at short heights
-- yields-to: none
-- source: WCAG 2.2 Understanding 1.4.10 Reflow (updated 4 Oct 2026): sticky content "can make reading content difficult if not impossible"; "It is strongly suggested that at smaller viewport sizes that such components are modified to have static positioning, or their display can be toggled by the user"; WCAG 2.2 SC 2.4.11 Focus Not Obscured (Minimum) and its Understanding (updated 15 Jun 2026): sticky headers and footers are the "Typical types of content that can overlap focused items", failure F110, technique C43 scroll-padding; Android Developers, "Use window size classes" (as read Dec 2026): compact height "height < 480dp", phones in landscape; strength: WCAG 2.2 AA
+- yields-to: vault.scroll-padding, level 2
+- source: WCAG 2.2 Understanding 1.4.10 Reflow (updated 4 Oct 2026): sticky content "can make reading content difficult if not impossible"; "It is strongly suggested that at smaller viewport sizes that such components are modified to have static positioning, or their display can be toggled by the user", advice beside the success criterion rather than its requirement; Android Developers, "Use window size classes" (as read Dec 2026): compact height "height < 480dp", phones in landscape; strength: W3C guidance
 - era: dated 2027-12-01
 - owner: vault
 - stage: treatment
-- target: Under 480 px tall, make fixed and sticky bars static or collapsible, and give the scroller `scroll-padding` for any bar that stays, so focus is never hidden.
+- target: Under 480 px tall, make fixed and sticky bars static or collapsible.
 - script: owed
 - reasons: design-critique/references/responsive-viewport.md#short-viewports
 - ledger: LAY-56
@@ -682,8 +669,8 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - question: With only the text enlarged to 200%, is every text and control still shown whole, none truncated, overlapping other content or pushed out of reach, save captions and images of text?
 - answered-by: script
 - writes: layout under text-only enlargement
-- yields-to: none
-- source: WCAG 2.2 SC 1.4.4 Resize Text and its Understanding (updated 6 Sep 2026): text "up to 200 percent without loss of content or functionality", by "at least one text scaling mechanism", among them "text-only resizing" and "a size for rendered text"; loss is words "truncated" or text that will "overlap with other content"; Comeau, "The Surprising Truth About Pixels and Accessibility" (updated 15 May 2025): a pixel layout ignores "the user's chosen default font size"; strength: WCAG 2.2 AA
+- yields-to: level 2
+- source: WCAG 2.2 SC 1.4.4 Resize Text and its Understanding (updated 6 Sep 2026): text "up to 200 percent without loss of content or functionality", by "at least one text scaling mechanism", among them "text-only resizing" and "a size for rendered text"; loss is words "truncated" or text that will "overlap with other content"; Comeau, "The Surprising Truth About Pixels and Accessibility" (updated 15 May 2025): a pixel font size "will no longer be affected by the user's chosen default font size"; 1.4.4 is met by any one mechanism, so holding every one, text-only resizing included, is the house's choice; strength: expert guidance
 - era: timeless
 - owner: vault
 - stage: value
@@ -712,7 +699,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - question: Where the page sets `viewport-fit=cover`, is all text and every control kept inside the safe area, padded on each edge by `env(safe-area-inset-top)`, `-right`, `-bottom` and `-left` (with a fallback), while only backgrounds and full-bleed images run under the notch and corners?
 - answered-by: script
 - writes: edge insets for the safe area
-- yields-to: vault.bottom-safe-area
+- yields-to: vault.bottom-safe-area, level 2
 - source: MDN, env() (modified 10 Nov 2026): safe-area-inset-* is "The safe distance from the top, right, bottom, or left inset edge of the viewport … without risking it being cut off by the shape of a non‑rectangular display"; MDN, viewport meta (modified 23 Sep 2026): with `viewport-fit=cover` "It's highly recommended to use the safe area inset variables to ensure that important content doesn't end up outside the display"; web.dev Learn Design, "Screen configurations" (as read Dec 2026): with the four insets the page "will take up the entire viewport and safely pad the document", with a fallback "in case the environment variable doesn't exist"; strength: platform documentation
 - era: dated 2027-12-01
 - owner: vault
@@ -725,7 +712,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.keyboard-open
 - applies-when: web-surface; every form, text field and bottom-pinned panel a visitor types into on a phone
-- question: When the on-screen keyboard opens, do the focused field and its submit control stay in view: nothing that holds a field is a fixed box sized in `vh` or `lvh`, and a bottom-pinned panel or sheet with a field rises above the keyboard by the visual viewport (or `interactive-widget=resizes-content`), never left under it?
+- question: Does the code keep each text field out of any fixed-position box sized in `vh` or `lvh`, and move each bottom-pinned panel or sheet that holds a field by the visual viewport's resize event, or set `interactive-widget=resizes-content`, so the keyboard cannot cover the field or its submit control?
 - answered-by: code
 - writes: layout with the on-screen keyboard open
 - yields-to: level 2
@@ -741,11 +728,11 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.rtl-layout
 - applies-when: web-surface; every page shown in a right-to-left language, rendered with `dir="rtl"`
-- question: In the right-to-left render, does the whole layout mirror, navigation and the logo at the right, side panes and their toggles swapped, rows of items, steps and progress running right to left, by flex and grid in source order and logical properties rather than a second style sheet?
+- question: In the right-to-left render, does the whole layout mirror, navigation and the logo at the right, side panes and their toggles swapped, rows of items, steps and progress running right to left, in the same page and style sheet as the left-to-right render?
 - answered-by: script
 - writes: layout direction
 - yields-to: vault.rtl-fixed-icons, level 2
-- source: web.dev Learn Design, Internationalization (as read Dec 2026): "If the writing mode changes, CSS written with logical properties will update accordingly", "you can use the same stylesheet for translations", "grid and flexbox use logical properties by default", test with `dir` on `html`; MDN, Logical properties basic concepts (modified 7 Nov 2025): mappings "very useful for sites that get translated into languages with a different writing mode"; W3C Internationalization, "Structural markup and right-to-left text in HTML": `dir="rtl"` on `html`; web-features: logical properties Baseline widely available since 2024-03-20; strength: W3C guidance and platform documentation
+- source: web.dev Learn Design, Internationalization (as read Dec 2026): "If the writing mode changes, CSS written with logical properties will update accordingly", "you can use the same stylesheet for translations", "grid and flexbox use logical properties by default", test with `dir` on `html`; MDN, Logical properties basic concepts (modified 7 Nov 2025): mappings "very useful for sites that get translated into languages with a different writing mode"; web-features: logical properties Baseline widely available since 2024-03-20; strength: platform documentation
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -757,7 +744,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.full-height
 - applies-when: web-surface; every section sized to the viewport's height (a full-screen hero, a splash, an app shell) on mobile browsers
-- question: Is each full-height section sized in `svh` (`min-height: 100svh`), or `dvh` only where it must track the browser's toolbar as it moves, never `vh` or `lvh`, which run it under the toolbar?
+- question: Is each full-height section's height or minimum height set in `svh` or `dvh`, never `100vh` or `100lvh`, which run it under the browser's toolbar?
 - answered-by: script
 - writes: full-height section height unit
 - yields-to: vault.bottom-safe-area, level 2
