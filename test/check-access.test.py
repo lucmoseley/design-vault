@@ -38,7 +38,8 @@ keys = siblings.load(SCRIPTS, "access-keys.py")
 prelude = siblings.load(SCRIPTS, "access-page.py")
 colour_space = maths.colour_space
 with open(contrasts.TABLE) as table:
-    FLOORS = contrasts.parse_table(table.read()).floors
+    TABLE = contrasts.parse_table(table.read())
+FLOORS = TABLE.floors
 
 RUNS = (
     "keyboard-tier01-spin",  # the five longest first, measured 45-69 s, #656
@@ -877,6 +878,58 @@ class SpanOf(unittest.TestCase):
                 self.assertEqual(access.span_of(spans, n, subject), want)
 
 
+class PhasedReading(unittest.TestCase):  # #685
+    def read(self, *readings):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        return access.worst_phase([access.PhaseReading(*r) for r in readings])
+
+    def test_the_worst_phase_is_the_figure_and_a_fault_names_its_phase(self):
+        self.assertEqual(
+            self.read((0, None, None, 7.0), (0.5, "is 1.26:1", None, 1.26)),
+            (
+                "is 1.26:1, with the page's endless animations held 50% of the way through each loop",
+                None,
+                1.26,
+            ),
+        )
+
+    def test_a_text_unmeasured_at_one_phase_and_read_at_another_is_read_not_unmeasured(
+        self,
+    ):
+        self.assertEqual(
+            self.read(
+                (0, None, "lies off the screenshot", None), (0.25, None, None, 5.0)
+            ),
+            (None, None, 5.0),
+        )
+
+    def test_a_text_unmeasured_at_every_phase_keeps_its_reason(self):
+        self.assertEqual(
+            self.read(
+                (0, None, "lies off the screenshot", None), (0.25, None, None, None)
+            ),
+            (None, "lies off the screenshot", None),
+        )
+
+    def test_a_page_that_changes_size_between_one_phases_shots_gets_the_size_note(self):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        flat = np.zeros((4, 4, 3), np.uint8)
+        still = access.Shots(flat, None, (), [(4, 4)] * 3, [], flat, None)
+        grew = still._replace(sizes=[(4, 4), (6, 4), (6, 4)])
+        got = {
+            "texts": [],
+            "focused": [],
+            "controls": [],
+            "targetFaults": [],
+            "unread": [],
+            "linkFaults": [],
+        }
+        for phased, notes in (([(0, still)], 0), ([(0, still), (0.5, grew)], 1)):
+            with self.subTest(phases=len(phased)):
+                out, _ = access.judge({**got, "phased": phased}, still, {}, TABLE)
+                self.assertEqual(len(out["vault.contrast"].notes), notes)
+
+
 class TimedChange(unittest.TestCase):  # #545
     CHANGING = "changes what it shows more than 5 s after the page's load, and no control on the page is named for pausing, stopping or hiding it"
     UNDECLARED = f"main > div.slides {CHANGING}; no carousel was declared, so whether the change shows cannot be told"
@@ -1692,11 +1745,20 @@ class Questions(unittest.TestCase):
         code, stdout, stderr, _ = DONE["noise"]
         self.assertEqual(code, 0, stdout + stderr)
 
-    def test_text_an_endless_loop_darkens_the_ground_of_passes_read_without_it_and_fails_on_that_ground_held_still(
+    def test_text_whose_ground_an_endless_loop_darkens_at_one_point_even_from_a_shadow_root_begun_early_fails_named_at_that_point(
         self,
-    ):  # #252
-        code, stdout, stderr, _ = DONE["held"]
-        self.assertEqual(code, 0, stdout + stderr)
+    ):  # #685
+        self.assertEqual(
+            self.only_fault("held", "vault.contrast"),
+            [
+                (
+                    subject,
+                    "is 1.26:1 against #333333 behind it; 4.5:1 needed (#222222 text, 16 px), with the page's "
+                    f"endless animations held {at} of the way through each loop",
+                )
+                for subject, at in (("p#dusk", "50%"), ("p#shade", "0%"))
+            ],
+        )
         self.assertEqual(
             [
                 s
