@@ -133,7 +133,7 @@ def text_reading(shot, ink, text, floors, *, held=()):
     return (
         f"is {worst:.2f}:1 against {hexed(behind[i])} behind it; {need:g}:1 needed ({hexed(seen[i])} text, {size})",
         None,
-        None,
+        worst,
     )
 
 
