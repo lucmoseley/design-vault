@@ -330,7 +330,7 @@ class FillText(unittest.TestCase):
         dark = [
             {
                 **self.entry([0] * 3, [0x44] * 3),
-                "key": k,
+                "order": k,
                 "subject": "p",
                 "rect": [0, 0, 40, 20],
             }

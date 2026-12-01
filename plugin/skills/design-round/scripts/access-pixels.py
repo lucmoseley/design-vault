@@ -133,7 +133,7 @@ def text_reading(shot, ink, text, floors, *, held=()):
     )
 
 
-PhaseShot = collections.namedtuple("PhaseShot", "phase on held")
+PhaseShot = collections.namedtuple("PhaseShot", "phase pixels held")
 _PhaseReading = collections.namedtuple("_PhaseReading", "phase fault why worst")
 
 
@@ -146,7 +146,7 @@ def held_at(phase):
 def phase_reading(text, phased, floors):
     return _worst_phase(
         [
-            _PhaseReading(p.phase, *text_reading(*p.on, text, floors, held=p.held))
+            _PhaseReading(p.phase, *text_reading(*p.pixels, text, floors, held=p.held))
             for p in phased
         ]
     )
