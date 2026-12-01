@@ -132,19 +132,19 @@ conditions.py does, and measures each question at both:
   judged and STILL_MARGIN px around it are shot focused, then blurred, twice
   over; a pixel that differs between the two shots of one state moves by
   itself and is left out, with every pixel within STILL_MARGIN px of it.
-  Pixels on the part and on up to WRAPPERS wrappers holding no other tab
-  stop, or FOCUS_REACH px around any of them, that change by 3:1 or more are
-  its indicator, which must cover a 1 px line along the
-  part's longer side. A control hidden for a screen reader is judged on its
-  label, or else the nearest wrapper that shows. A part with something opaque
-  over it at every one of nine points is hidden under that, named by its fixed
-  or sticky box, whatever its ring shows. Back with Shift+Tab, only that is
-  judged, as a sticky header hides a part scrolled to the window's top. A
-  change of colour alone counts: whether colour is the only signal is the
-  colour questions'. Focus inside a frame whose page this one can read is
-  walked there and judged where the frame shows it; inside one it cannot
-  read, another site's, it is judged only at the frame, which must show and
-  lie under nothing, as a page cannot style a frame that holds focus;
+  Pixels on the part and on up to WRAPPERS wrappers holding no other tab stop,
+  or FOCUS_REACH px around any of them, that change by 3:1 or more are its
+  indicator, which must cover a 1 px line along the part's longer side. A
+  control hidden for a screen reader is judged on its label, or else the
+  nearest wrapper that shows. A part with something opaque over it at every
+  one of nine points is hidden under that, named by its fixed or sticky box,
+  whatever its ring shows. Back with Shift+Tab, only that is judged, as a
+  sticky header hides a part scrolled to the window's top. A change of colour
+  alone counts: whether colour is the only signal is the colour questions'.
+  Focus inside a frame whose page this one can read is walked there and judged
+  where the frame shows it; inside one it cannot read, another site's, it is
+  judged only at the frame, which must show and lie under nothing, as a page
+  cannot style a frame that holds focus;
 - vault.pause: on a fresh load, each animation running from the start whose
   active span is over 5 s, and each video playing that loops or runs over 5 s
   without its own controls, fails unless a button, switch or checkbox named
