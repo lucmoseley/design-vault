@@ -572,7 +572,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - stage: value
 - script: check-layout.py --text spacing
 - reasons: design-critique/references/platform-defaults.md#text-spacing-overrides
-- ledger: TYS-53
+- ledger: LAY-63, TYS-53
 - status: live
 
 ### vault.text-spacing-reveal
