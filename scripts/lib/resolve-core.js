@@ -21,6 +21,8 @@
  *      from the pin in the root's `.claude/settings.json`. git is asked only
  *      where the root as spelt has no row. `<config>` is CLAUDE_CONFIG_DIR,
  *      else ~/.claude.
+ * The adopter root is `root`, else the top level of the checkout or linked
+ * worktree the cwd sits in, else the cwd.
  * A variable that is set but names no directory fails rather than falling
  * through.
  *
@@ -40,7 +42,7 @@ const TAG_REF = /^v?\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;
 /**
  * workflow-core#1274, workflow-core#5504
  * @param {string} at
- * @returns {any}
+ * @returns {unknown}
  */
 function readJson(at) {
 	if (!fs.existsSync(at) || !fs.statSync(at).isFile()) return null;
@@ -57,6 +59,16 @@ function readJson(at) {
 	}
 }
 
+/**
+ * @param {unknown} value
+ * @returns {Record<string, unknown>}
+ */
+function fieldsOf(value) {
+	return value !== null && typeof value === "object" && !Array.isArray(value)
+		? /** @type {Record<string, unknown>} */ (value)
+		: {};
+}
+
 /** @param {string} dir */
 function isDir(dir) {
 	try {
@@ -67,10 +79,10 @@ function isDir(dir) {
 }
 
 /**
- * @param {{cwd?: string, env?: NodeJS.ProcessEnv}} [options]
+ * @param {{cwd?: string, env: NodeJS.ProcessEnv}} options
  * @returns {{main: string, top: string} | null}
  */
-function readGitRoots({ cwd, env } = {}) {
+function readGitRoots({ cwd, env }) {
 	const r = spawnSync(
 		"git",
 		[
@@ -95,8 +107,15 @@ function readGitRoots({ cwd, env } = {}) {
 	};
 }
 
+function gitEnvOfCwd() {
+	const env = { ...process.env };
+	for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"])
+		delete env[name];
+	return env;
+}
+
 function adopterRoot() {
-	return readGitRoots()?.main ?? process.cwd();
+	return readGitRoots({ env: gitEnvOfCwd() })?.top ?? process.cwd();
 }
 
 /**
@@ -104,10 +123,7 @@ function adopterRoot() {
  * @returns {string}
  */
 function readMainCheckout(root) {
-	const env = { ...process.env };
-	for (const name of ["GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR"])
-		delete env[name];
-	const roots = readGitRoots({ cwd: root, env });
+	const roots = readGitRoots({ cwd: root, env: gitEnvOfCwd() });
 	return roots && fs.realpathSync(roots.top) === fs.realpathSync(root)
 		? roots.main
 		: root;
@@ -118,14 +134,16 @@ function readMainCheckout(root) {
  * @returns {{marketplace: string|null, ref: string|null}}
  */
 function readPin(root) {
-	const settings = readJson(path.join(root, ".claude", "settings.json"));
-	const raw = settings?.extraKnownMarketplaces;
-	const known =
-		raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {};
-	for (const key of Object.keys(settings?.enabledPlugins ?? {})) {
+	const settings = fieldsOf(
+		readJson(path.join(root, ".claude", "settings.json")),
+	);
+	const known = fieldsOf(settings.extraKnownMarketplaces);
+	for (const key of Object.keys(fieldsOf(settings.enabledPlugins))) {
 		const [name, marketplace] = key.split("@");
-		if (name === PLUGIN && marketplace && Object.hasOwn(known, marketplace))
-			return { marketplace, ref: known[marketplace]?.source?.ref ?? null };
+		if (name === PLUGIN && marketplace && Object.hasOwn(known, marketplace)) {
+			const ref = fieldsOf(fieldsOf(known[marketplace]).source).ref;
+			return { marketplace, ref: ref == null ? null : String(ref) };
+		}
 	}
 	return { marketplace: null, ref: null };
 }
@@ -134,13 +152,15 @@ function readPin(root) {
  * workflow-core#4150, workflow-core#5504
  * @param {unknown} entries
  * @param {string} root
- * @returns {{rows: any[], searched: string}}
+ * @returns {{rows: Record<string, unknown>[], searched: string}}
  */
 function readInstallRows(entries, root) {
 	/** @param {string} tree */
 	const rowsFor = (tree) =>
 		Array.isArray(entries)
-			? entries.filter((row) => row?.projectPath === tree)
+			? entries
+					.map((/** @type {unknown} */ row) => fieldsOf(row))
+					.filter((row) => row.projectPath === tree)
 			: [];
 	const own = rowsFor(root);
 	if (own.length > 0) return { rows: own, searched: root };
@@ -185,18 +205,20 @@ function resolveCore({
 	const record = path.join(config, "plugins", "installed_plugins.json");
 	const key = `${PLUGIN}@${marketplace}`;
 	const { rows, searched } = readInstallRows(
-		readJson(record)?.plugins?.[key],
+		fieldsOf(fieldsOf(readJson(record)).plugins)[key],
 		root,
 	);
 	const installPath = rows.at(-1)?.installPath;
-	if (!installPath)
-		fail(`${unset}, and ${record} records no ${key} install for ${searched}`);
+	if (typeof installPath !== "string" || !installPath)
+		return fail(
+			`${unset}, and ${record} records no ${key} install for ${searched}`,
+		);
 	if (!isDir(installPath))
 		fail(`${record} records ${installPath}, which is not a directory`);
 
-	const version = readJson(
-		path.join(installPath, ".claude-plugin", "plugin.json"),
-	)?.version;
+	const version = fieldsOf(
+		readJson(path.join(installPath, ".claude-plugin", "plugin.json")),
+	).version;
 	if (
 		TAG_REF.test(pin) &&
 		typeof version === "string" &&
