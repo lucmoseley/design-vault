@@ -11,7 +11,7 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 Record: `vault.reflow`.
 
 - **Why.** WCAG 1.4.10 asks for content at 320 CSS px, a 1280 px desktop at 400% zoom, with scrolling in one direction only. The house sweeps every width from 320 to 1920 px and 2560 px, because a layout can break between the widths a single check reads.
-- **Trade-off.** Content that needs two dimensions to be understood, such as a map, a diagram, a data table or a toolbar kept in view while editing, may scroll both ways inside its own box. The page around it still reflows, and each cell of a table still wraps.
+- **Trade-off.** Content that needs two dimensions to be understood, such as a map, a diagram, a data table or a toolbar kept in view while editing, may scroll both ways inside its own box. Each cell of a table still wraps.
 - **Viewport and zoom.** At phone widths the viewport meta must let the page lay out at the device's width and zoom to 200% (1.4.4), and text keeps its content under the user's spacing, which `vault.text-spacing` checks under the overrides.
 - **Clash.** None. `vault.table-narrow` decides what a wide table becomes; this record only forbids the page itself scrolling sideways.
 
@@ -28,7 +28,7 @@ Record: `vault.fluid-sizing`.
 Record: `vault.fluid-width`.
 
 - **Why.** A fixed width suits one screen: it wastes space on a wider one and runs off a narrower one (web.dev). A fluid container with a maximum width takes every screen and keeps lines readable on wide ones (GOV.UK).
-- **Trade-off.** A fully liquid page "worsens at the extremes", so the cap is part of the rule; `vault.content-width` sets its value by the page's role.
+- **Trade-off.** A fully liquid page "worsens at the extremes"; `vault.content-width` sets the cap by the page's role.
 - **Clash.** Yields to `vault.content-width` for the cap and `vault.reflow` for the floor.
 
 ### Viewport for the page, container for the part
@@ -84,7 +84,7 @@ Record: `vault.text-resize`.
 Record: `vault.safe-area`.
 
 - **Why.** With `viewport-fit=cover` the page reaches under a notch, rounded corners and the home indicator, and only the safe-area insets say where content is visible (MDN). On a phone held sideways the notch sits at a side, so all four edges need the inset.
-- **Trade-off.** Backgrounds and full-bleed images may run to the edge; that is the reason to set `cover`. Without `cover` the browser keeps the page inside the safe area itself.
+- **Trade-off.** Backgrounds and full-bleed images may run to the edge. Without `cover` the browser keeps the page inside the safe area itself.
 - **Clash.** Yields to `vault.bottom-safe-area`, which also clears the browser's bottom toolbar for a control pinned there.
 
 ### The on-screen keyboard
@@ -116,5 +116,5 @@ Record: `vault.rtl-layout`.
 Record: `vault.full-height`.
 
 - **Why.** On a phone, `100vh` is the height with the browser's toolbars hidden, so a full-height section runs under them while they show (MDN, Bramus). `svh` is the height with them shown and does not change as they move (MDN, Comeau).
-- **Trade-off.** `svh` leaves a gap once the toolbar hides; `dvh` closes it but resizes the section while the visitor scrolls, at a performance cost (MDN). Stability wins for a section; tracking the toolbar is the exception.
+- **Trade-off.** `svh` leaves a gap once the toolbar hides; `dvh` closes it but resizes the section while the visitor scrolls, at a performance cost (MDN).
 - **Clash.** Yields to `vault.bottom-safe-area` for a control pinned at the section's foot.

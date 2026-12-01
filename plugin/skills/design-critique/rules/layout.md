@@ -80,7 +80,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.breakpoints
 - applies-when: web-surface; every breakpoint, and every component placed in containers of more than one width
-- question: Is the page's structure (pane count, navigation form, column count of the page grid) keyed to the viewport width by media queries, each component that sits in containers of different widths keyed to its own container by container queries, and each breakpoint set at the width where its content stops fitting, not at a phone's or tablet's size?
+- question: Is the page's structure (pane count, navigation form, column count of the page grid) keyed to the viewport width by media queries, each component that sits in containers of different widths keyed to its own container by container queries, and each breakpoint set at the width where its content stops fitting?
 - answered-by: whole-page
 - writes: breakpoints
 - yields-to: vault.panes-by-width, vault.nav-by-width, level 2
@@ -592,7 +592,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: script
 - writes: page width model
 - yields-to: vault.reflow, vault.content-width, level 2
-- source: web.dev Learn Design, Intro (as read Dec 2026): a fixed width "only looks good at that specific width", wider screens get "wasted space", on narrow ones "your content won't fit horizontally"; responsive design is "Fluid grids", "Fluid media", "Media queries" (Marcotte 2010); GOV.UK Design System, Layout (as read Dec 2026): "The default maximum page width is 1020px, but you can make it wider if your content requires it", the width container sets "the maximum width of the content"; strength: design-system guidance
+- source: web.dev Learn Design, Intro (as read Dec 2026): a fixed width "only looks good at that specific width", wider screens get "wasted space", on narrow ones "your content won't fit horizontally"; GOV.UK Design System, Layout (as read Dec 2026): "The default maximum page width is 1020px, but you can make it wider if your content requires it", the width container sets "the maximum width of the content"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: role
@@ -604,7 +604,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.breakpoint-unit
 - applies-when: web-surface; every width or height media query and container query on a page laid out around text
-- question: Is every breakpoint of a text layout written in `em` or `rem`, so a visitor who raises the default text size reaches the narrower layout, never in `px`, save a breakpoint for content that is mostly images?
+- question: Is every breakpoint of a text layout written in `em` or `rem`, never in `px`, save a breakpoint for content that is mostly images?
 - answered-by: script
 - writes: breakpoint unit
 - yields-to: level 2
@@ -744,7 +744,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.full-height
 - applies-when: web-surface; every section sized to the viewport's height (a full-screen hero, a splash, an app shell) on mobile browsers
-- question: Is each full-height section's height or minimum height set in `svh` or `dvh`, never `100vh` or `100lvh`, which run it under the browser's toolbar?
+- question: Is each full-height section's height or minimum height set in `svh` or `dvh`, never `100vh` or `100lvh`?
 - answered-by: script
 - writes: full-height section height unit
 - yields-to: vault.bottom-safe-area, level 2
