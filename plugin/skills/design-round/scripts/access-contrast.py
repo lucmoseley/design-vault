@@ -426,7 +426,7 @@ FILLS_JS = (
         .find((c) => c[3] > 0 && c.slice(0, 3).join() !== ground);
       if (!paint) continue;
     } else paint = rgba(rgba(cs.webkitTextFillColor)[3] > 0 ? cs.webkitTextFillColor : cs.color);
-    fills.push({ key: k, subject: label(el), text: [...paint.slice(0, 3), paint[3] * opacity(el) / opacity(f.el)], fill: f.c.slice(0, 3),
+    fills.push({ order: k, subject: label(el), text: [...paint.slice(0, 3), paint[3] * opacity(el) / opacity(f.el)], fill: f.c.slice(0, 3),
       size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10), icon, rect: rectOf(el) });
   }
   return fills;
@@ -777,11 +777,11 @@ def fill_faults(phased, table):
     faults = {}
     for phase, entries, ground in phased:
         for entry in entries:
-            if entry["key"] in faults or not fill_drawn(ground, entry):
+            if entry["order"] in faults or not fill_drawn(ground, entry):
                 continue
             detail = fill_fault(entry, table)
             if detail:
-                faults[entry["key"]] = {
+                faults[entry["order"]] = {
                     "subject": entry["subject"],
                     "detail": detail + maths.held_at(phase),
                 }
