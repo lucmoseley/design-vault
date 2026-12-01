@@ -1,4 +1,3 @@
-import collections
 import json
 import os
 import sys
@@ -209,8 +208,7 @@ def labelled_js(body):
     return page_js(flow.LABEL_JS + body)
 
 
-PhaseReading = collections.namedtuple("PhaseReading", "phase fault why worst")
-PHASES = (0, 0.25, 0.5, 0.75)  # guess, #685; a colour loop's keyframes join them, #772
+PHASES = (0, 0.25, 0.5, 0.75)  # guess, #685
 LOOPS_JS = r"""
 () => {
   const roots = [document];
@@ -218,7 +216,7 @@ LOOPS_JS = r"""
     for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
   window.__phased = [...new Set(roots.flatMap((r) => r.getAnimations()))]
     .filter((a) => a.effect && a.playState === 'running' && a.effect.getComputedTiming().endTime === Infinity)
-    .map((a) => [a, a.playbackRate, a.currentTime]);
+    .map((a) => [a, a.playbackRate, a.currentTime, a.effect.getTiming().easing]);
   const COLOUR = /colou?r|background|fill|stroke|opacity|filter|shadow|^--/i;
   const offsets = window.__phased.flatMap(([a]) => {
     const frames = a.effect.getKeyframes ? a.effect.getKeyframes() : [];
@@ -232,14 +230,16 @@ LOOPS_JS = r"""
 PHASE_JS = r"""
 (phase) => {
   if (phase === null) {
-    for (const [a, rate, at] of window.__phased ?? []) {
+    for (const [a, rate, at, easing] of window.__phased ?? []) {
+      if (easing !== 'linear') a.effect.updateTiming({ easing });
       a.currentTime = at;
       a.playbackRate = rate;
     }
     delete window.__phased;
     return;
   }
-  for (const [a] of window.__phased) {
+  for (const [a, , , easing] of window.__phased) {
+    if (easing !== 'linear') a.effect.updateTiming({ easing: 'linear' });
     const { delay, iterationStart, direction } = a.effect.getTiming(), { duration } = a.effect.getComputedTiming();
     a.playbackRate = 0;
     if (!(duration > 0)) {
@@ -260,50 +260,20 @@ def held_phases(page):
         loops = page.evaluate(LOOPS_JS)
         if not loops["count"]:
             return
-        for phase in sorted({*PHASES, *(round(o % 1, 4) for o in loops["offsets"])}):
+        for phase in sorted({*PHASES, *(o % 1 for o in loops["offsets"])}):
             page.evaluate(PHASE_JS, phase)
             yield phase
     finally:
         page.evaluate(PHASE_JS, None)
 
 
-def each_phase(page):
+def phases_or_none(page):
     held = False
     for phase in held_phases(page):
         held = True
         yield phase
     if not held:
         yield None
-
-
-def held_at(phase):
-    if phase is None:
-        return ""
-    return f", with the page's endless animations held {phase:.0%} of the way through each loop"
-
-
-def read_on(text, shots):
-    return (shots.clear if text["under"] else (shots.shot, shots.ink)), shots.held
-
-
-def phase_reading(text, phased, floors):
-    return worst_phase(
-        [
-            PhaseReading(phase, *maths.text_reading(*on, text, floors, held=held))
-            for phase, on, held in phased
-        ]
-    )
-
-
-def worst_phase(readings):
-    phase, fault, why, worst = min(
-        readings, key=lambda r: (r.worst is None, r.worst or 0)
-    )
-    if not fault and worst is None:
-        why = next((r.why for r in readings if r.why), None)
-    if fault:
-        fault += held_at(phase)
-    return fault, why, worst
 
 
 def page_now(page):

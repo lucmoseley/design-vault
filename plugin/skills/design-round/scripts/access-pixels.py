@@ -94,10 +94,6 @@ def _meet(a, b):
     return a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]
 
 
-def text_contrast(shot, ink, text, floors, *, held=()):
-    return text_reading(shot, ink, text, floors, held=held)[:2]
-
-
 def text_reading(shot, ink, text, floors, *, held=()):
     if text["why"]:
         return None, f"{text['subject']} {text['why']}", None
@@ -135,6 +131,47 @@ def text_reading(shot, ink, text, floors, *, held=()):
         None,
         worst,
     )
+
+
+PhaseShot = collections.namedtuple("PhaseShot", "phase on held")
+_PhaseReading = collections.namedtuple("_PhaseReading", "phase fault why worst")
+
+
+def held_at(phase):
+    if phase is None:
+        return ""
+    return f", with the page's endless animations held {phase:.0%} of the way through each loop"
+
+
+def phase_reading(text, phased, floors):
+    return _worst_phase(
+        [
+            _PhaseReading(p.phase, *text_reading(*p.on, text, floors, held=p.held))
+            for p in phased
+        ]
+    )
+
+
+def shots_reading(text, phased, floors):
+    return phase_reading(
+        text,
+        [
+            PhaseShot(phase, s.clear if text["under"] else (s.shot, s.ink), s.held)
+            for phase, s in phased
+        ],
+        floors,
+    )
+
+
+def _worst_phase(readings):
+    phase, fault, why, worst = min(
+        readings, key=lambda r: (r.worst is None, r.worst or 0)
+    )
+    if not fault and worst is None:
+        why = next((r.why for r in readings if r.why), None)
+    if fault:
+        fault += held_at(phase)
+    return fault, why, worst
 
 
 def side_lines(rect, side, offset):

@@ -210,6 +210,7 @@ STRAY_CHART_MARKS = 3  # guess, #501
 PAINT_JS = r"""
 const SHAPES = 'path, rect, circle, ellipse, line, polyline, polygon';
 const solid = (p) => p !== 'none' && !/url\(/.test(p);
+const rectOf = (el) => visiblePart(el, box(el.getBoundingClientRect()));
 """
 
 MARK_JS = (
@@ -222,7 +223,6 @@ MARK_JS = (
   const CONTROL = 'a[href], button, summary, input[type=button], input[type=submit], input[type=reset], [role=button], [role=link], [role=tab]';
   const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
   const drawnSide = (cs, s) => parseFloat(cs[`border${s}Width`]) > 0 && !/none|hidden/.test(cs[`border${s}Style`]);
-  const rectOf = (el) => visiblePart(el, box(el.getBoundingClientRect()));
   const range = document.createRange();
   const drawsText = (el) => {
     if (el.localName === 'input') return /\S/.test(el.value || '');
@@ -399,7 +399,6 @@ FILLS_JS = (
     PAINT_JS
     + r"""
 (charts) => {
-  const rectOf = (el) => visiblePart(el, box(el.getBoundingClientRect()));
   const fillOf = (el) => {
     for (let e = el; e; e = e.parentElement) {
       const cs = css(e);
@@ -409,8 +408,9 @@ FILLS_JS = (
     }
     return null;
   };
-  const fills = [];
-  for (const el of document.body.querySelectorAll('*')) {
+  const fills = [], all = document.body.querySelectorAll('*');
+  for (let k = 0; k < all.length; k++) {
+    const el = all[k];
     if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'OPTION'].includes(el.tagName)) continue;
     const icon = el.localName === 'svg' && !el.parentElement.closest('svg');
     if (charts.some((sel) => el.closest(sel))) continue;
@@ -426,7 +426,7 @@ FILLS_JS = (
         .find((c) => c[3] > 0 && c.slice(0, 3).join() !== ground);
       if (!paint) continue;
     } else paint = rgba(rgba(cs.webkitTextFillColor)[3] > 0 ? cs.webkitTextFillColor : cs.color);
-    fills.push({ subject: label(el), text: [...paint.slice(0, 3), paint[3] * opacity(el) / opacity(f.el)], fill: f.c.slice(0, 3),
+    fills.push({ key: k, subject: label(el), text: [...paint.slice(0, 3), paint[3] * opacity(el) / opacity(f.el)], fill: f.c.slice(0, 3),
       size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10), icon, rect: rectOf(el) });
   }
   return fills;
@@ -747,10 +747,9 @@ def _thin_notes(page, table, texts):
         )
         if not thin:
             continue
-        on = [(phase, *prelude.read_on(text, s)) for phase, s in phased]
-        if prelude.phase_reading(text, on, table.floors)[0]:
+        if maths.shots_reading(text, phased, table.floors)[0]:
             continue
-        missed = prelude.phase_reading(text, on, table.aim)[0]
+        missed = maths.shots_reading(text, phased, table.aim)[0]
         if missed:
             why = (
                 f"weight {text['weight']}"
@@ -764,18 +763,29 @@ def _thin_notes(page, table, texts):
 
 
 def _fill_faults(page, parts, table):
-    faults = {}
     charts = [parts["chart"]] if "chart" in parts else []
-    for phase in prelude.each_phase(page):
-        entries = page.evaluate(prelude.labelled_js(FILLS_JS), charts)
-        ground = _shoot(page) if entries else None
+
+    def held():
+        for phase in prelude.phases_or_none(page):
+            entries = page.evaluate(prelude.labelled_js(FILLS_JS), charts)
+            yield phase, entries, _shoot(page) if entries else None
+
+    return fill_faults(held(), table)
+
+
+def fill_faults(phased, table):
+    faults = {}
+    for phase, entries, ground in phased:
         for entry in entries:
-            if entry["subject"] in faults or not fill_drawn(ground, entry):
+            if entry["key"] in faults or not fill_drawn(ground, entry):
                 continue
             detail = fill_fault(entry, table)
             if detail:
-                faults[entry["subject"]] = detail + prelude.held_at(phase)
-    return [{"subject": k, "detail": v} for k, v in faults.items()]
+                faults[entry["key"]] = {
+                    "subject": entry["subject"],
+                    "detail": detail + maths.held_at(phase),
+                }
+    return list(faults.values())
 
 
 def _mark(page, parts, absent):

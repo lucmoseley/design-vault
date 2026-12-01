@@ -1065,8 +1065,11 @@ def focused_texts(page, hidden_stops):
         texts = page.evaluate(prelude.page_js(FOCUSED_JS), i)
         if not texts:
             continue
-        on = [(phase, *focused_shot(page)) for phase in prelude.each_phase(page)]
-        found += [(t, on) for t in texts]
+        phased = [
+            maths.PhaseShot(phase, *focused_shot(page))
+            for phase in prelude.phases_or_none(page)
+        ]
+        found += [(t, phased) for t in texts]
     page.evaluate(TOP_JS)
     return found
 
@@ -1450,16 +1453,12 @@ def judge(got, shots, measured, table):
     for text, fault, why, worst in [
         (
             text,
-            *prelude.phase_reading(
-                text,
-                [(p, *prelude.read_on(text, s)) for p, s in phased],
-                table.floors,
-            ),
+            *maths.shots_reading(text, phased, table.floors),
         )
         for text in got["texts"]
     ] + [
-        (text, *prelude.phase_reading(text, on, table.floors))
-        for text, on in got["focused"]
+        (text, *maths.phase_reading(text, phased_focus, table.floors))
+        for text, phased_focus in got["focused"]
     ]:
         if text["logotype"]:
             if fault or why:
