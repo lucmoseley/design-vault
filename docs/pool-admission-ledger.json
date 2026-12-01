@@ -158,6 +158,12 @@
 		},
 		{
 			"file": ".claude/workflow-core.md",
+			"headline": "Send independent tool calls in one response.",
+			"claim": "A session sends independent reads and searches one per response, paying a round trip for each.",
+			"route": "no-trigger"
+		},
+		{
+			"file": ".claude/workflow-core.md",
 			"headline": "Only a house decision reaches Luc Moseley",
 			"claim": "A session asks Luc a question research could answer, or asks approval for a delegated choice instead of making and recording it.",
 			"route": "no-trigger"
