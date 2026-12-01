@@ -421,11 +421,6 @@
 			"tag": "v4.1.0",
 			"type": "act",
 			"text": "§G20 (a variable a run cannot do without is read and checked at the entry point, in every language): list environment reads with `git grep -nE -e 'process\\.env\\b' -e 'os\\.environ' -e 'os\\.getenv' -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs' '*.py' ':!*.test.*' ':!*.spec.*' ':(exclude,glob)**/test_*.py' ':(exclude,glob)**/*_test.py' ':(exclude,glob)**/conftest.py'` and `git grep -nP '\\$\\{[A-Z][A-Z0-9_]*(\\}|:\\?)|\\$[A-Z][A-Z0-9_]*\\b' -- '*.sh'` (it lists uppercase locals too: judge only those read from the environment), and move each required one to the entry point, checked before any work, its error naming the variable."
-		},
-		{
-			"tag": "v4.1.0",
-			"type": "notice",
-			"text": "§T6 no longer bans `satisfies`: use it where a literal's shape must be checked and its literal type kept."
 		}
 	],
 	"pythonRoutes": {
