@@ -83,7 +83,7 @@ Each tagged row also carries a `ruling`: `fill` true, or false with `why`. A row
 
 - **Tier 0:** `carry-*` and `*-defaults` batches.
 - **Tier 1:** #208's jobs, in its dependency order.
-- **Tiers 2–4:** every other job, by where most of its rows arise: on every served project, on one project only, or only in signed-in tools.
+- **Tiers 2–4:** every other job, by where most of its rows arise: on every served project, on one project only, or only in signed-in tools. Tier 2 is filled in batches of about 12 sessions, each tested before its records go live, and stops when a batch shows no gain (#417). A tier 3 or 4 job is filled only when the Manta roadmap card its rows serve gets a design-round ticket (#417).
 - **Within a tier:** jobs go by rows times sources naming each (capped at 5) times projects reached, per estimated session (25 research rows, 40 condition or source rows, or 60 carry or default rows a session).
 
 A new row takes a tag and a ruling by the same tests, and joins its job's rank.
