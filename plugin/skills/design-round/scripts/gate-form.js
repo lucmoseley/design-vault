@@ -15,6 +15,7 @@ const OWED = "owed";
 const GATE_ANSWERERS = ["script", "code", "look"];
 const MAPPED_PARTS = ["link", "button", "textbox", "combobox", "checkbox", "radio", "switch", "slider", "tab", "menuitem", "option", "iframe"];
 const PARTS = [...MAPPED_PARTS, "hero", "card", "image", "icon", "logo", "form", "nav", "dialog", "toast", "bottom-sheet", "table", "chart", "video", "badge", "testimonial", "primary-action", "destructive-action", "secondary-text", "tag", "list-header", "service-bar", "brand-bar", "user-name", "misspelling", "pixel-image", "cookie-banner", "carousel", "map", "drag-item", "pull-to-refresh", "resizable-sheet", "motion-control", "offer-deadline", "editable-value", "zoomable", "select-all", "empty-state", "category-tile"];
+const DECLARED_ONLY = ["unneeded-mark"];
 const LEDGER_KEY = /^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$/;
 const ASSET_CLASSES = ["web-surface", "brand-art", "motion", "identity", "print", "social"];
 const ASSET_FACTS = ["has-motion", "has-motion-over-5s", "has-brand-motion", "has-cta", "has-payment-control", "has-traced-mark"];
@@ -154,4 +155,4 @@ function applies(appliesWhen, asset, facts) {
   return condition.split(" and ").every((t) => holds(t.trim()));
 }
 
-module.exports = { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion };
+module.exports = { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion };

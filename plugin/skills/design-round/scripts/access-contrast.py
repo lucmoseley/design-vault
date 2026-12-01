@@ -217,8 +217,8 @@ MARK_JS = (
     keys.CONTROL_NAMES_JS
     + PAINT_JS
     + r"""
-({ charts, carousels, undeclared, STRAY_CHART_PX, STRAY_CHART_MARKS }) => {
-  const bad = [...charts, ...carousels].filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
+({ charts, carousels, unneeded, undeclared, STRAY_CHART_PX, STRAY_CHART_MARKS }) => {
+  const bad = [...charts, ...carousels, ...unneeded].filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
   if (bad.length) return { bad };
   const CONTROL = 'a[href], button, summary, input[type=button], input[type=submit], input[type=reset], [role=button], [role=link], [role=tab]';
   const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
@@ -335,10 +335,12 @@ MARK_JS = (
   for (const sel of charts) for (const c of document.querySelectorAll(sel)) {
     if (!shown(c)) continue;
     if (c.matches('canvas, img') || c.querySelector('canvas, img')) {
-      chartsOut.push({ subject: label(c), why: 'is drawn on a canvas or as an image, so its marks have no paint to read', marks: [] });
+      chartsOut.push({ subject: label(c), why: 'is drawn on a canvas or as an image, so its marks have no paint to read', marks: [], unneededFound: unneeded.some((s) => c.querySelector(s)) });
       continue;
     }
     const marks = [], patterned = [];
+    let unneededFound = false;
+    const isUnneeded = (m) => { for (let e = m; e && e !== c; e = e.parentElement) if (unneeded.some((s) => e.matches(s))) return true; return false; };
     for (const m of c.querySelectorAll('*')) {
       if (!shown(m)) continue;
       const cs = css(m), o = opacity(m);
@@ -355,8 +357,10 @@ MARK_JS = (
         if (side) stroke = withAlpha(rgba(cs[`border${side}Color`]), o);
       }
       if (!fill && !stroke) continue;
+      const off = isUnneeded(m);
+      unneededFound ||= off;
       if (fill === 'pattern' || stroke === 'pattern') { patterned.push(label(m)); continue; }
-      marks.push({ el: m, subject: label(m), fill, stroke, rect: box(m.getBoundingClientRect()) });
+      marks.push({ el: m, subject: label(m), fill, stroke, unneeded: off, rect: box(m.getBoundingClientRect()) });
     }
     const holdsAll = (k) => marks.length > 1 && marks.every((o, j) => j === k ||
       (marks[k].rect[0] <= o.rect[0] && marks[k].rect[1] <= o.rect[1] && marks[k].rect[2] >= o.rect[2] && marks[k].rect[3] >= o.rect[3]));
@@ -364,8 +368,8 @@ MARK_JS = (
     c.setAttribute('data-contrast-chart', '');
     const first = window.__contrastMarks.length;
     window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke })));
-    chartsOut.push({ subject: label(c), why: null, rect: box(c.getBoundingClientRect()), patterned,
-      marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke })) });
+    chartsOut.push({ subject: label(c), why: null, rect: box(c.getBoundingClientRect()), patterned, unneededFound,
+      marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke, unneeded: m.unneeded })) });
   }
   const strayCharts = [];
   if (undeclared.chart) for (const el of document.querySelectorAll('canvas, svg')) {
@@ -669,27 +673,31 @@ def chart_faults(chart, ids_shot, ground, table):
     marks = {m["index"]: m for m in chart["marks"]}
     owner, part = ids // 2, ids % 2
     owner[ids < 0] = -1
-    out, readings = [], []
+    owner_needed = np.where(
+        np.isin(owner, [k for k, m in marks.items() if m.get("unneeded")]), -1, owner
+    )
+    out, exempt, readings = [], [], []
     for k, mark in marks.items():
         filled = mark["fill"] is not None
         region = (owner == k) & (part == (0 if filled else 1))
         if not region.any():
             continue
+        neighbours = owner if mark.get("unneeded") else owner_needed
         paint = np.array(mark["fill"] if filled else mark["stroke"], dtype=float)
         behind = np.median(ground_px[region], axis=0)
         colour = paint[3] * paint[:3] + (1 - paint[3]) * behind
         edge = _dilate(region, 1) & ~region
         nexts = []
-        bare = edge & (owner < 0)
+        bare = edge & (neighbours < 0)
         if bare.sum() >= ADJ_PX:
             ratios = colour_space.contrast(colour, ground_px[bare])
             i = int(np.argmin(ratios))
             nexts.append((float(ratios[i]), "the chart's ground", ground_px[bare][i]))
         if filled:
-            for j in np.unique(owner[edge & (owner >= 0)]):
+            for j in np.unique(neighbours[edge & (neighbours >= 0)]):
                 other = marks.get(int(j))
                 for p in (0, 1):
-                    touch = edge & (owner == j) & (part == p)
+                    touch = edge & (neighbours == j) & (part == p)
                     if touch.sum() < ADJ_PX or other is None:
                         continue
                     if p == 0 and j != k and other["fill"] is not None:
@@ -711,17 +719,18 @@ def chart_faults(chart, ids_shot, ground, table):
         if not nexts:
             continue
         ratio, what, seen = min(nexts, key=lambda t: t[0])
-        if ratio < table.mark:
-            out.append(
-                {
-                    "subject": mark["subject"],
-                    "detail": f"is {ratio:.2f}:1 ({maths.hexed(colour)}) against {what} ({maths.hexed(seen)}) next "
-                    f"to it; {table.mark:g}:1 needed",
-                }
-            )
+        detail = (
+            f"is {ratio:.2f}:1 ({maths.hexed(colour)}) against {what} ({maths.hexed(seen)}) next "
+            f"to it; {table.mark:g}:1 needed"
+        )
+        if mark.get("unneeded"):
+            if ratio < table.mark:
+                exempt.append({"subject": mark["subject"], "detail": detail})
+        elif ratio < table.mark:
+            out.append({"subject": mark["subject"], "detail": detail})
         else:
             readings.append(PartReading(mark["subject"], "chart mark", ratio))
-    return out, readings
+    return out, exempt, readings
 
 
 def _thin_notes(page, table, texts):
@@ -795,6 +804,7 @@ def _mark(page, parts, absent):
         {
             "charts": [parts["chart"]] if "chart" in parts else [],
             "carousels": [parts["carousel"]] if "carousel" in parts else [],
+            "unneeded": [parts["unneeded-mark"]] if "unneeded-mark" in parts else [],
             "undeclared": {
                 p: p not in parts and p not in absent for p in ("chart", "carousel")
             },
@@ -1083,6 +1093,16 @@ def measure(page, table, *, parts, absent, texts, fresh):
     fills.faults.extend(_fill_faults(page, parts, table))
 
     measured_charts = [c for c in got["charts"] if not c["why"]]
+    unneeded = parts.get("unneeded-mark")
+    if unneeded and "chart" not in parts:
+        chart_q.notes.append(
+            f"--parts unneeded-mark {unneeded!r} is declared, but no chart is, so it exempts no mark"
+        )
+    elif unneeded and not any(c["unneededFound"] for c in got["charts"]):
+        chart_q.notes.append(
+            f"--parts unneeded-mark {unneeded!r} matches no mark of the declared chart "
+            f"{parts['chart']!r}, so it exempts no mark"
+        )
     for c in got["charts"]:
         if c["why"]:
             chart_q.unmeasured.append(f"{c['subject']} {c['why']}")
@@ -1105,8 +1125,15 @@ def measure(page, table, *, parts, absent, texts, fresh):
                     f"{c['subject']} changed size between its shots"
                 )
                 continue
-            faults, read = chart_faults(c, ids_shot, ground, table)
+            faults, exempt, read = chart_faults(c, ids_shot, ground, table)
             chart_q.faults.extend(faults)
+            chart_q.exempt.extend(
+                {
+                    "subject": e["subject"],
+                    "detail": f"is exempt as an unneeded mark by --parts unneeded-mark {unneeded!r}, and {e['detail']}",
+                }
+                for e in exempt
+            )
             readings.extend(read)
 
     if got["forced"]:

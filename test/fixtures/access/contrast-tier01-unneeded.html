@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>contrast tier 0 and 1 unneeded chart marks</title>
+<!-- Six charts for the unneeded-mark declaration (#507). #band-f is painted with a gradient, so it cannot be measured.
+     Declared unneeded, .grid and .slice are exempt where faint:
+     #grid-a and #grid-b, faint gridlines; #grid-c, a faint gridline #bar-c touches; the close-coloured slices #slice-a
+     and #slice-b. #grid-e, at 7.46:1, clears 3:1; #axis-e is an empty group, no mark. #line-b, a faint data line, faults whatever is declared; #bar-c is
+     2.83:1 against #grid-c and 4.54:1 against the ground. With no unneeded-mark declared, every faint mark faults. -->
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #111; background: #fff }
+  figure { margin: 0 0 16px }
+</style>
+<figure id="chart-a" class="chart">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <rect width="300" height="120" fill="#fff"/>
+    <path id="grid-a" class="grid" d="M0 40H300" fill="none" stroke="#e6e6e6" stroke-width="2"/>
+    <polyline id="line-a" points="10,100 80,60 150,80 220,30 290,50" fill="none" stroke="#333" stroke-width="2"/>
+  </svg>
+</figure>
+<figure id="chart-b" class="chart">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <rect width="300" height="120" fill="#fff"/>
+    <path id="grid-b" class="grid" d="M0 20H300" fill="none" stroke="#eee" stroke-width="2"/>
+    <polyline id="line-b" points="10,100 80,60 150,80 220,30 290,50" fill="none" stroke="#ddd" stroke-width="2"/>
+  </svg>
+</figure>
+<figure id="chart-c" class="chart">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <rect width="300" height="120" fill="#fff"/>
+    <rect id="grid-c" class="grid" x="0" y="56" width="300" height="4" fill="#ccc"/>
+    <rect id="bar-c" x="100" y="60" width="40" height="50" fill="#767676"/>
+  </svg>
+</figure>
+<figure id="chart-d" class="chart">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <rect width="300" height="120" fill="#fff"/>
+    <rect id="slice-a" class="slice" x="20" y="20" width="60" height="80" fill="#1a5fb4"/>
+    <rect id="slice-b" class="slice" x="80" y="20" width="60" height="80" fill="#2166bb"/>
+  </svg>
+</figure>
+<figure id="chart-e" class="chart">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <rect width="300" height="120" fill="#fff"/>
+    <path id="grid-e" class="grid" d="M0 40H300" fill="none" stroke="#555" stroke-width="2"/>
+    <polyline id="line-e" points="10,100 80,60 150,80 220,30 290,50" fill="none" stroke="#333" stroke-width="2"/>
+    <g id="axis-e"></g>
+  </svg>
+</figure>
+<figure id="chart-f" class="chart">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <defs><linearGradient id="fade"><stop offset="0" stop-color="#eee"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+    <rect width="300" height="120" fill="#fff"/>
+    <rect id="band-f" class="band" x="0" y="20" width="300" height="40" fill="url(#fade)"/>
+    <polyline id="line-f" points="10,100 80,60 150,80 220,30 290,50" fill="none" stroke="#333" stroke-width="2"/>
+  </svg>
+</figure>
