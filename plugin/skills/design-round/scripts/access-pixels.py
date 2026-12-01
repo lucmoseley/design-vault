@@ -229,7 +229,7 @@ def still_pixels(on, off, on_again, off_again):
     return mask
 
 
-def still_window(region, width, height):
+def still_clip(region, width, height):
     left, top = max(region[0] - STILL_MARGIN, 0), max(region[1] - STILL_MARGIN, 0)
     right = min(region[2] + STILL_MARGIN, width)
     bottom = min(region[3] + STILL_MARGIN, height)

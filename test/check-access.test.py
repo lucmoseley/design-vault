@@ -1,3 +1,4 @@
+# #768, #769, #770
 import concurrent.futures
 import functools
 import json
@@ -378,7 +379,7 @@ class Arithmetic(unittest.TestCase):
         still = maths.still_pixels(on, off, on_again, off_again)
         self.assertEqual(maths.focus_changed(on, off, [0, 0, 12, 12], still), 1)
 
-    def test_focus_judged_in_its_still_window_matches_the_whole_viewport(self):
+    def test_focus_judged_in_its_still_clip_matches_the_whole_viewport(self):
         off = solid(255, 60, 40)
         off[18:22, 10:30] = 0x30
         on = off.copy()
@@ -388,7 +389,7 @@ class Arithmetic(unittest.TestCase):
         on_again[35, 50] = 0x80
         region = [8, 16, 32, 24]
         whole = maths.still_pixels(on, off, on_again, off_again)
-        clip, local = maths.still_window(region, 60, 40)
+        clip, local = maths.still_clip(region, 60, 40)
         self.assertEqual(clip, {"x": 6, "y": 14, "width": 28, "height": 12})
         window = [
             s[
@@ -403,8 +404,11 @@ class Arithmetic(unittest.TestCase):
             maths.focus_changed(on, off, region, whole),
         )
         self.assertEqual(maths.focus_changed(on, off, region, whole), 19)
-        edge, _ = maths.still_window([0, 0, 59, 40], 60, 40)
+
+    def test_a_still_clip_stops_at_the_viewport_edge(self):
+        edge, local = maths.still_clip([0, 0, 59, 40], 60, 40)
         self.assertEqual(edge, {"x": 0, "y": 0, "width": 60, "height": 40})
+        self.assertEqual(local, [0, 0, 59, 40])
 
     def test_glyphs_are_the_pixels_black_and_white_text_differ_on(self):
         back, black, white = solid(255), solid(255), solid(255)

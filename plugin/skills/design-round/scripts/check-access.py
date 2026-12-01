@@ -129,9 +129,10 @@ conditions.py does, and measures each question at both:
 - vault.focus: at each forward stop, once its transitions end, the region
   judged and STILL_MARGIN px around it are shot focused, then blurred, twice
   over; a pixel that differs between the two shots of one state moves by
-  itself and is left out, with every pixel within STILL_MARGIN px of it. Pixels on the part and on up to WRAPPERS wrappers
-  holding no other tab stop, or FOCUS_REACH px around any of them, that change
-  by 3:1 or more are its indicator, which must cover a 1 px line along the
+  itself and is left out, with every pixel within STILL_MARGIN px of it.
+  Pixels on the part and on up to WRAPPERS wrappers holding no other tab
+  stop, or FOCUS_REACH px around any of them, that change by 3:1 or more are
+  its indicator, which must cover a 1 px line along the
   part's longer side. A control hidden for a screen reader is judged on its
   label, or else the nearest wrapper that shows. A part with something opaque
   over it at every one of nine points is hidden under that, named by its fixed
@@ -1011,11 +1012,7 @@ def screenshot(page, controls, covered):
     )
 
 
-def viewport_shot(page):
-    return decoded(page.screenshot(animations="disabled"))
-
-
-def region_shot(page, clip):
+def viewport_shot(page, clip=None):
     return decoded(page.screenshot(clip=clip, animations="disabled"))
 
 
@@ -1074,12 +1071,12 @@ def focus_fault(page, stop, key):
     if stop["unreadable"]:
         return None, False
     view = page.viewport_size
-    clip, region = maths.still_window(stop["region"], view["width"], view["height"])
+    clip, region = maths.still_clip(stop["region"], view["width"], view["height"])
     shots = []
     for _ in range(2):
-        shots.append(region_shot(page, clip))
+        shots.append(viewport_shot(page, clip))
         drive_pointer.blur(stop["at"])
-        shots.append(region_shot(page, clip))
+        shots.append(viewport_shot(page, clip))
         stop["at"].evaluate(REFOCUS_JS, stop["i"])
     on, off, on_again, off_again = shots
     still = maths.still_pixels(on, off, on_again, off_again)
