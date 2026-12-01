@@ -4,10 +4,10 @@
 <meta name="viewport" content="width=device-width">
 <title>held</title>
 <!-- Two faults of vault.contrast, each read at the one point of an endless loop where its ground turns dark (#685).
-     The band's ground is white at each end of its loop and darkens to dusk.html's ground halfway. The shaded band's
-     ground is drawn inside a shadow root by a loop begun half a second (a quarter loop) before the page loaded: dark
-     only at the start of each loop, which the page never shows from its start. The bar under them grows as the page scrolls, an animation tied
-     to scroll rather than time, which is not held. The button pauses both loops, so vault.pause passes. -->
+     The band's ground darkens to dusk.html's ground halfway through its loop. The shaded band's ground is drawn inside
+     a shadow root by a loop begun half a second before the page loaded, dark only at the start of each loop. The bar
+     under them is an animation tied to scroll rather than time, which is not held. The button pauses both loops, so
+     vault.pause passes. -->
 <style>
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #222; background: #fff }
   .band { padding: 24px 32px; animation: dusk 2s linear infinite; animation-play-state: var(--play, running) }
