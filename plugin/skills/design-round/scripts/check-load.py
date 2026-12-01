@@ -36,8 +36,10 @@ script file the page fetches, and answers the rule records that turn on what
 those files hold (font-file.py reads the fonts). Which face draws each text
 is the browser's own answer (CDP CSS.getPlatformFontsForNode), matched to a
 loaded file by its PostScript name. A stylesheet from another site whose rules
-the page may not read, such as a Google Fonts link, is fetched from its
-address for its @font-face rules; one that cannot be fetched is named.
+the page may not read, such as a Google Fonts link, is parsed for its
+@font-face rules from the body the page loaded, or fetched from its address
+where it holds none; one it cannot fetch either is named, and a text whose
+family no read rule names is not judged.
 --parts is the building session's parts declaration: it names the
 cookie-banner, without which vault.cookie-banner is not judged, and any icon
 parts beyond those found by size.
@@ -390,10 +392,10 @@ READ_JS = (
   const facesIn = """
     + FACES_JS
     + r""";
-  const faces = [], sheets = [];
+  const faces = [], unreadSheets = [];
   for (const sheet of document.styleSheets) {
     let rules;
-    try { rules = sheet.cssRules; } catch (e) { sheets.push(sheet.href); continue; }
+    try { rules = sheet.cssRules; } catch (e) { unreadSheets.push(sheet.href); continue; }
     faces.push(...facesIn(rules, sheet.href || location.href));
   }
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TITLE"]);
@@ -440,7 +442,7 @@ READ_JS = (
   const local = keys(() => localStorage), session = keys(() => sessionStorage);
   const footer = [...document.querySelectorAll('footer, [role="contentinfo"]')];
   return {
-    faces, sheets, texts, images,
+    faces, unreadSheets, texts, images,
     stores: local && session ? [...local, ...session] : null,
     scripts: [...document.scripts].filter((s) => !s.src).map((s) => s.textContent),
     styles: [...document.querySelectorAll("style")].map((s) => s.textContent),
@@ -547,13 +549,6 @@ def read_files(browser, url, *, declared, timeout):
             READ_JS,
             {"icon": declared.get("icon"), "banner": declared.get("cookie-banner")},
         )
-        unread = []
-        for href in read.pop("sheets"):
-            got = sheets.read(page, href, FACES_JS)
-            if got is None:
-                unread.append((href, "stylesheet", "its @font-face rules are unknown"))
-            else:
-                read["faces"] += got
         cdp = context.new_cdp_session(page)
         cdp.send("DOM.enable")
         cdp.send("CSS.enable")
@@ -568,16 +563,25 @@ def read_files(browser, url, *, declared, timeout):
             ]
         from playwright.sync_api import Error as PlaywrightError
 
-        bodies = {}
+        bodies, unread = {}, []
         for r in responses:
-            if r.request.resource_type in ("font", "image", "stylesheet", "script"):
+            kind = r.request.resource_type
+            if kind in ("font", "image", "stylesheet", "script") and not (
+                300 <= r.status < 400
+            ):
                 try:
-                    bodies[r.url] = (r.request.resource_type, r.body())
+                    bodies[r.url] = (kind, r.body())
                 except PlaywrightError as exc:
                     expected(exc, "said as not judged")
-                    unread.append(
-                        (r.url, r.request.resource_type, runner.first_line(exc))
-                    )
+                    unread.append((r.url, kind, runner.first_line(exc)))
+        read["faces_unread"] = []
+        for href in read.pop("unreadSheets"):
+            kind, body = bodies.get(href, (None, None))
+            got, missing = sheets.read(
+                page, href, FACES_JS, _text(body) if kind == "stylesheet" else None
+            )
+            read["faces"] += [face for each in got for face in each]
+            read["faces_unread"] += missing
         fonts = {}
         with unbrotli(context) as decode:
             for src in {s for face in read["faces"] for s in face["src"]} | {
@@ -712,6 +716,14 @@ def _coverage(answers, line, read, faces):
             continue
         answers.met(line)
         first = faces.first(t)
+        if read["faces_unread"] and stack[0].lower() not in faces.web:
+            answers.unjudged(
+                line,
+                t["where"],
+                f"{stack[0]} has no @font-face rule read, and "
+                f"{', '.join(map(_short, read['faces_unread']))} went unread",
+            )
+            continue
         if not first:
             answers.miss(
                 line, t["where"], f"{stack[0]} draws none of {_quote(t['text'])}"
@@ -1039,6 +1051,10 @@ def files_report(url, found, read):
     lines = [f"check-load --files: {url}"]
     for src, kind, why in read["unread"]:
         lines.append(f"  {kind} not read: {_short(src)}: {why}")
+    for src in read["faces_unread"]:
+        lines.append(
+            f"  stylesheet not read: {_short(src)}: its @font-face rules are unknown"
+        )
     for src, font in read["fonts"].items():
         if not isinstance(font, fontfile.Font):
             lines.append(f"  font not read: {_short(src)}: {font}")
