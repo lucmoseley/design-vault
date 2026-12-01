@@ -36,10 +36,10 @@ script file the page fetches, and answers the rule records that turn on what
 those files hold (font-file.py reads the fonts). Which face draws each text
 is the browser's own answer (CDP CSS.getPlatformFontsForNode), matched to a
 loaded file by its PostScript name. A stylesheet from another site whose rules
-the page may not read, such as a Google Fonts link, is parsed for its
-@font-face rules from the body the page loaded, or fetched from its address
-where it holds none; one it cannot fetch either is named, and a text whose
-family no read rule names is not judged.
+the page may not read is parsed for its @font-face rules from the body the
+page loaded, or fetched from its address where it holds none; one it cannot
+fetch either is named, and a text whose family no read rule names is not
+judged.
 --parts is the building session's parts declaration: it names the
 cookie-banner, without which vault.cookie-banner is not judged, and any icon
 parts beyond those found by size.
