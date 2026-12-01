@@ -170,6 +170,10 @@ def solid(rgb, w=40, h=20):
     return np.full((h, w, 3), rgb, dtype=np.uint8)
 
 
+def text_contrast(shot, ink, text, floors, *, held=()):
+    return maths.text_reading(shot, ink, text, floors, held=held)[:2]
+
+
 class OneCopy(unittest.TestCase):  # #606
     def test_check_access_s_siblings_are_the_copies_this_test_loaded(self):
         access = siblings.load(SCRIPTS, "check-access.py")
@@ -196,9 +200,7 @@ class Arithmetic(unittest.TestCase):
         }
 
     def read(self, shot, text):
-        return maths.text_contrast(
-            shot, np.ones(shot.shape[:2], dtype=bool), text, FLOORS
-        )
+        return text_contrast(shot, np.ones(shot.shape[:2], dtype=bool), text, FLOORS)
 
     def test_large_text_is_24_px_or_18_66_px_bold(self):
         self.assertTrue(maths.large(24, 400, FLOORS))
@@ -239,12 +241,12 @@ class Arithmetic(unittest.TestCase):
         ink = np.zeros((20, 40), dtype=bool)
         ink[4:16, 8:12] = True
         black = self.text([0, 0, 0])
-        self.assertIsNotNone(maths.text_contrast(shot, ink, black, FLOORS)[0])
+        self.assertIsNotNone(text_contrast(shot, ink, black, FLOORS)[0])
         ink[:] = False
         ink[4:16, 20:24] = True
-        self.assertEqual(maths.text_contrast(shot, ink, black, FLOORS), (None, None))
+        self.assertEqual(text_contrast(shot, ink, black, FLOORS), (None, None))
         ink[:] = False
-        self.assertEqual(maths.text_contrast(shot, ink, black, FLOORS), (None, None))
+        self.assertEqual(text_contrast(shot, ink, black, FLOORS), (None, None))
 
     def test_a_line_in_the_texts_own_colour_across_its_glyphs_is_not_read_but_a_band_is(
         self,
@@ -428,13 +430,13 @@ class Arithmetic(unittest.TestCase):
     def test_text_whose_page_holds_its_fill_cannot_be_measured(self):
         ink = np.ones((20, 40), dtype=bool)
         self.assertEqual(
-            maths.text_contrast(
+            text_contrast(
                 solid(255), ink, self.text([0, 0, 0]), FLOORS, held=[[30, 15, 50, 30]]
             ),
             (None, "p holds its own fill, which the check cannot take off"),
         )
         self.assertEqual(
-            maths.text_contrast(
+            text_contrast(
                 solid(255), ink, self.text([0, 0, 0]), FLOORS, held=[[40, 0, 60, 20]]
             ),
             (None, None),
@@ -879,36 +881,48 @@ class SpanOf(unittest.TestCase):
 
 
 class PhasedReading(unittest.TestCase):  # #685
-    def read(self, *readings):
-        access = siblings.load(SCRIPTS, "check-access.py")
-        return access.worst_phase([access.PhaseReading(*r) for r in readings])
+    TEXT = {
+        "subject": "p",
+        "why": None,
+        "color": [34, 34, 34, 1.0],
+        "size": 16,
+        "weight": 400,
+        "rects": [[0, 0, 40, 20]],
+    }
+    INK = np.ones((20, 40), dtype=bool)
+    FILLED = [[30, 15, 50, 30]]
+
+    def read(self, *phased):
+        return maths.phase_reading(
+            self.TEXT,
+            [
+                maths.PhaseShot(phase, (solid(g), self.INK), held)
+                for phase, g, held in phased
+            ],
+            FLOORS,
+        )
 
     def test_the_worst_phase_is_the_figure_and_a_fault_names_its_phase(self):
+        fault, why, worst = self.read((0, 255, ()), (0.5, 51, ()))
         self.assertEqual(
-            self.read((0, None, None, 7.0), (0.5, "is 1.26:1", None, 1.26)),
-            (
-                "is 1.26:1, with the page's endless animations held 50% of the way through each loop",
-                None,
-                1.26,
-            ),
+            fault,
+            "is 1.26:1 against #333333 behind it; 4.5:1 needed (#222222 text, 16 px), with the page's "
+            "endless animations held 50% of the way through each loop",
         )
+        self.assertIsNone(why)
+        self.assertAlmostEqual(worst, 1.26, places=2)
 
     def test_a_text_unmeasured_at_one_phase_and_read_at_another_is_read_not_unmeasured(
         self,
     ):
-        self.assertEqual(
-            self.read(
-                (0, None, "lies off the screenshot", None), (0.25, None, None, 5.0)
-            ),
-            (None, None, 5.0),
-        )
+        fault, why, worst = self.read((0, 51, self.FILLED), (0.25, 255, ()))
+        self.assertEqual((fault, why), (None, None))
+        self.assertGreater(worst, 15)
 
     def test_a_text_unmeasured_at_every_phase_keeps_its_reason(self):
         self.assertEqual(
-            self.read(
-                (0, None, "lies off the screenshot", None), (0.25, None, None, None)
-            ),
-            (None, "lies off the screenshot", None),
+            self.read((0, 51, self.FILLED), (0.25, 255, self.FILLED)),
+            (None, "p holds its own fill, which the check cannot take off", None),
         )
 
     def test_a_page_that_changes_size_between_one_phases_shots_gets_the_size_note(self):
@@ -928,6 +942,42 @@ class PhasedReading(unittest.TestCase):  # #685
             with self.subTest(phases=len(phased)):
                 out, _ = access.judge({**got, "phased": phased}, still, {}, TABLE)
                 self.assertEqual(len(out["vault.contrast"].notes), notes)
+
+
+class HeldPhases(Browsed):  # #772
+    LOOPS = """
+() => {
+  const el = document.body.appendChild(document.createElement('div'));
+  for (const direction of ['normal', 'reverse', 'alternate', 'alternate-reverse'])
+    el.animate([{ opacity: 1 }, { opacity: 0, offset: 0.35 }, { opacity: 1 }],
+      { duration: 2000, delay: -500, iterationStart: 0.3, iterations: Infinity, direction });
+  el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 2000, iterations: Infinity, easing: 'ease-in' });
+  el.animate([{ transform: 'none' }, { transform: 'scale(2)', offset: 0.6 }, { transform: 'none' }],
+    { duration: 2000, iterations: Infinity });
+}
+"""
+    READ = "() => document.getAnimations().map((a) => [a.effect.getComputedTiming().progress, a.playbackRate, a.playState, a.effect.getTiming().easing])"
+
+    def test_each_loop_is_held_at_each_phase_and_each_colour_keyframe_of_its_own_progress_whatever_its_direction_or_easing_then_let_go(
+        self,
+    ):
+        page = self.browser.new_page()
+        try:
+            page.set_content("<body></body>")
+            page.evaluate(self.LOOPS)
+            easings = [e for *_, e in page.evaluate(self.READ)]
+            seen = []
+            for phase in prelude.held_phases(page):
+                seen.append(phase)
+                for progress, rate, _, _ in page.evaluate(self.READ):
+                    self.assertEqual(rate, 0)
+                    self.assertAlmostEqual(progress % 1, phase, places=6)
+            self.assertEqual(seen, [0, 0.25, 0.35, 0.5, 0.75])
+            after = page.evaluate(self.READ)
+            self.assertEqual({(r, s) for _, r, s, _ in after}, {(1, "running")})
+            self.assertEqual([e for *_, e in after], easings)
+        finally:
+            page.close()
 
 
 class TimedChange(unittest.TestCase):  # #545
@@ -1745,18 +1795,43 @@ class Questions(unittest.TestCase):
         code, stdout, stderr, _ = DONE["noise"]
         self.assertEqual(code, 0, stdout + stderr)
 
-    def test_text_whose_ground_an_endless_loop_darkens_at_one_point_even_from_a_shadow_root_begun_early_fails_named_at_that_point(
+    def test_text_whose_ground_an_endless_loop_darkens_at_one_point_even_from_a_shadow_root_begun_early_or_focused_between_quarters_fails_named_at_that_point(
         self,
-    ):  # #685
+    ):  # #685, #772
+        held = (
+            ", with the page's endless animations held {} of the way through each loop"
+        )
         self.assertEqual(
-            self.only_fault("held", "vault.contrast"),
+            self.only_fault("held", "vault.contrast", also=("vault.fill-text",)),
             [
                 (
                     subject,
-                    "is 1.26:1 against #333333 behind it; 4.5:1 needed (#222222 text, 16 px), with the page's "
-                    f"endless animations held {at} of the way through each loop",
+                    "is 1.26:1 against #333333 behind it; 4.5:1 needed (#222222 text, 16 px)"
+                    + held.format(at),
                 )
-                for subject, at in (("p#dusk", "50%"), ("p#shade", "0%"))
+                for subject, at in (
+                    ("p#dusk", "50%"),
+                    ("p#shade", "0%"),
+                    ("a.skip", "35%"),
+                )
+            ],
+        )
+        answers = DONE["held"][3]["answers"]
+        self.assertEqual(
+            [(f["subject"], f["detail"]) for f in answers["vault.fill-text"]["faults"]],
+            [
+                (
+                    "p#dusk",
+                    "is dark text (#222222) on a fill of luminance 0.162 (#707070); a fill under 0.179 takes "
+                    "light text" + held.format("35%"),
+                )
+            ],
+        )
+        self.assertEqual(
+            [n["note"] for n in answers["vault.contrast-ladder"]["notes"]],
+            [
+                "p#thin, a thin face (weight 300), aims higher: it is 5.38:1 against #969696 behind it; 7:1 "
+                "aimed at (#222222 text, 16 px)" + held.format("50%")
             ],
         )
         self.assertEqual(

@@ -42,8 +42,9 @@ conditions.py does, and measures each question at both:
   shows once focused, from window shots with the window scrolled to it; its
   generated text cannot be measured. On a page with an endless animation
   running, every such loop is held still at the same point of its own loop
-  for all of a reading's shots, and text at rest is read at each of PHASES: the
-  worst reading is the figure.
+  for all of a reading's shots, and text, at rest or focused, is read at each
+  of access-page.py's PHASES and at each keyframe of a loop that changes
+  colour: the worst reading is the figure, and a fault names its point.
   4.5:1 is needed, or 3:1 for large text, 24 px or 18.66 px bold (WCAG's
   18 pt and 14 pt). Text in a disabled control is exempt, and text under a
   --logotype selector, a logotype the project's rules file names, which WCAG
@@ -84,7 +85,8 @@ conditions.py does, and measures each question at both:
   must change by the state figure between checked and unchecked, the median
   over the pixels that change. Text in a thin face, a weight or a stem
   (face-profile.py) under the table's, that passes vault.contrast but not the
-  ladder's aim is noted, not failed;
+  ladder's aim is noted, not failed, read at the same held points as
+  vault.contrast;
 - vault.controls-on-photo: a link or button drawn over a photo, an <img> or a
   url() background with no opaque box between, must show its glyph (its text
   and icons) against the colours next to it, or its own fill or border against
@@ -99,7 +101,8 @@ conditions.py does, and measures each question at both:
   colour on a fill under the table's luminance split and a dark one at or
   above it, and a partner in the fill's own hue (both at the table's OKLCH chroma
   for a hue or more, within its HUE_SAME degrees) sits the table's gap apart in OKLCH
-  lightness, its large gap for large text and icons;
+  lightness, its large gap for large text and icons, read at each point
+  vault.contrast holds a loop at, the first that fails named;
 - vault.chart-contrast: in the declared chart, each SVG shape or childless
   HTML box painted with a fill or a stroke is read in a shot painting each in
   colours of its own: a filled mark against the ground, the stroke round it
@@ -968,35 +971,6 @@ HIDE_JS = r"""
 
 Shots = collections.namedtuple("Shots", "shot ink held sizes behind again clear")
 FILLS = ("rgba(0, 0, 0, 0)", "rgb(0, 0, 0)", "rgb(255, 255, 255)")
-PhaseReading = collections.namedtuple("PhaseReading", "phase fault why worst")
-PHASES = (0, 0.25, 0.5, 0.75)  # guess, #685
-# animations="disabled" skips a playbackRate 0 animation:
-# https://github.com/microsoft/playwright/blob/v1.61.0/packages/playwright-core/src/server/screenshotter.ts
-PHASE_JS = r"""
-(phase) => {
-  if (phase === null) {
-    for (const [a, rate, at] of window.__phased ?? []) {
-      a.currentTime = at;
-      a.playbackRate = rate;
-    }
-    delete window.__phased;
-    return 0;
-  }
-  const roots = [document];
-  for (let i = 0; i < roots.length; i++)
-    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
-  window.__phased ??= [...new Set(roots.flatMap((r) => r.getAnimations()))]
-    .filter((a) => a.effect && a.playState === 'running' && a.effect.getComputedTiming().endTime === Infinity)
-    .map((a) => [a, a.playbackRate, a.currentTime]);
-  for (const [a] of window.__phased) {
-    const { delay } = a.effect.getTiming(), { duration } = a.effect.getComputedTiming();
-    const skipped = delay < 0 && duration > 0 ? Math.ceil(-delay / duration) : 0;
-    a.playbackRate = 0;
-    a.currentTime = delay + (phase + skipped) * duration;
-  }
-  return window.__phased.length;
-}
-"""
 
 
 def screenshot(page, controls, covered, *, recheck=True):
@@ -1098,16 +1072,24 @@ def focused_texts(page, hidden_stops):
         texts = page.evaluate(prelude.page_js(FOCUSED_JS), i)
         if not texts:
             continue
-        shots = []
-        for fill in FILLS:
-            style = page.add_style_tag(content=text_css(fill))
-            shots.append(viewport_shot(page))
-            if len(shots) == 1:
-                held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": False})
-            style.evaluate("(el) => el.remove()")
-        found += [(t, (shots[0], maths.ink_mask(*shots)), held) for t in texts]
+        phased = [
+            maths.PhaseShot(phase, *focused_shot(page))
+            for phase in prelude.phases_or_none(page)
+        ]
+        found += [(t, phased) for t in texts]
     page.evaluate(TOP_JS)
     return found
+
+
+def focused_shot(page):
+    shots = []
+    for fill in FILLS:
+        style = page.add_style_tag(content=text_css(fill))
+        shots.append(viewport_shot(page))
+        if len(shots) == 1:
+            held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": False})
+        style.evaluate("(el) => el.remove()")
+    return (shots[0], maths.ink_mask(*shots)), held
 
 
 def focus_fault(page, stop, key):
@@ -1457,33 +1439,6 @@ def pause_answer(context, url, carousels, spans, *, watch_ms=WATCH_MS):
     return found, sorted(unmeasured)
 
 
-def phased_reading(text, phased, floors):
-    readings = [
-        PhaseReading(
-            phase,
-            *maths.text_reading(
-                *(s.clear if text["under"] else (s.shot, s.ink)),
-                text,
-                floors,
-                held=s.held,
-            ),
-        )
-        for phase, s in phased
-    ]
-    return text, *worst_phase(readings)
-
-
-def worst_phase(readings):
-    phase, fault, why, worst = min(
-        readings, key=lambda r: (r.worst is None, r.worst or 0)
-    )
-    if not fault and worst is None:
-        why = next((r.why for r in readings if r.why), None)
-    if fault and phase is not None:
-        fault += f", with the page's endless animations held {phase:.0%} of the way through each loop"
-    return fault, why, worst
-
-
 def judge(got, shots, measured, table):
     readings = []
     out = {qid: answering.unjudged() for qid, _ in answering.QUESTIONS}
@@ -1499,14 +1454,18 @@ def judge(got, shots, measured, table):
             "a fault may be a line beside the text, not behind it"
         )
     under = {}
-    for text in got["texts"] + [t for t, _, _ in got["focused"]]:
+    for text in got["texts"] + [t for t, _ in got["focused"]]:
         if text.get("under"):
             under.setdefault(text["under"], []).append(text["subject"])
     for text, fault, why, worst in [
-        phased_reading(text, phased, table.floors) for text in got["texts"]
+        (
+            text,
+            *maths.shots_reading(text, phased, table.floors),
+        )
+        for text in got["texts"]
     ] + [
-        (text, *maths.text_reading(*read_on, text, table.floors, held=held_on))
-        for text, read_on, held_on in got["focused"]
+        (text, *maths.phase_reading(text, phased_focus, table.floors))
+        for text, phased_focus in got["focused"]
     ]:
         if text["logotype"]:
             if fault or why:
@@ -1617,15 +1576,10 @@ def read_texts(page, logotype):
 
 
 def phased_shots(page, covered):
-    out = []
-    try:
-        for phase in PHASES:
-            if not page.evaluate(PHASE_JS, phase):
-                break
-            out.append((phase, screenshot(page, [], covered, recheck=False)))
-    finally:
-        page.evaluate(PHASE_JS, None)
-    return out
+    return [
+        (phase, screenshot(page, [], covered, recheck=False))
+        for phase in prelude.held_phases(page)
+    ]
 
 
 def contrast_answers(page, at, texts, table):

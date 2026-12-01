@@ -208,6 +208,74 @@ def labelled_js(body):
     return page_js(flow.LABEL_JS + body)
 
 
+PHASES = (0, 0.25, 0.5, 0.75)  # guess, #685
+LOOPS_JS = r"""
+() => {
+  const roots = [document];
+  for (let i = 0; i < roots.length; i++)
+    for (const el of roots[i].querySelectorAll('*')) if (el.shadowRoot) roots.push(el.shadowRoot);
+  window.__phased = [...new Set(roots.flatMap((r) => r.getAnimations()))]
+    .filter((a) => a.effect && a.playState === 'running' && a.effect.getComputedTiming().endTime === Infinity)
+    .map((a) => [a, a.playbackRate, a.currentTime, a.effect.getTiming().easing]);
+  const COLOUR = /colou?r|background|fill|stroke|opacity|filter|shadow|^--/i;
+  const offsets = window.__phased.flatMap(([a]) => {
+    const frames = a.effect.getKeyframes ? a.effect.getKeyframes() : [];
+    return frames.some((f) => Object.keys(f).some((k) => COLOUR.test(k))) ? frames.map((f) => f.computedOffset) : [];
+  });
+  return { count: window.__phased.length, offsets };
+}
+"""
+# animations="disabled" skips a playbackRate 0 animation:
+# https://github.com/microsoft/playwright/blob/v1.61.0/packages/playwright-core/src/server/screenshotter.ts
+PHASE_JS = r"""
+(phase) => {
+  if (phase === null) {
+    for (const [a, rate, at, easing] of window.__phased ?? []) {
+      if (easing !== 'linear') a.effect.updateTiming({ easing });
+      a.currentTime = at;
+      a.playbackRate = rate;
+    }
+    delete window.__phased;
+    return;
+  }
+  for (const [a, , , easing] of window.__phased) {
+    if (easing !== 'linear') a.effect.updateTiming({ easing: 'linear' });
+    const { delay, iterationStart, direction } = a.effect.getTiming(), { duration } = a.effect.getComputedTiming();
+    a.playbackRate = 0;
+    if (!(duration > 0)) {
+      a.currentTime = delay;
+      continue;
+    }
+    const at = direction === 'reverse' ? (1 - phase) % 1 : phase;
+    let n = Math.max(0, Math.ceil(iterationStart - at - delay / duration));
+    if ((direction === 'alternate' && n % 2) || (direction === 'alternate-reverse' && !(n % 2))) n++;
+    a.currentTime = delay + (n + at - iterationStart) * duration;
+  }
+}
+"""
+
+
+def held_phases(page):
+    try:
+        loops = page.evaluate(LOOPS_JS)
+        if not loops["count"]:
+            return
+        for phase in sorted({*PHASES, *(o % 1 for o in loops["offsets"])}):
+            page.evaluate(PHASE_JS, phase)
+            yield phase
+    finally:
+        page.evaluate(PHASE_JS, None)
+
+
+def phases_or_none(page):
+    held = False
+    for phase in held_phases(page):
+        held = True
+        yield phase
+    if not held:
+        yield None
+
+
 def page_now(page):
     return page.evaluate("() => performance.now()")
 

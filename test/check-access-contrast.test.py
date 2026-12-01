@@ -324,6 +324,36 @@ class FillText(unittest.TestCase):
             "0.4 needed", contrasts.fill_fault(self.entry(pale, blue, size=24), TABLE)
         )
 
+    def test_each_element_is_faulted_once_at_the_first_held_phase_it_fails_even_where_two_share_a_label(
+        self,
+    ):  # #772
+        dark = [
+            {
+                **self.entry([0] * 3, [0x44] * 3),
+                "order": k,
+                "subject": "p",
+                "rect": [0, 0, 40, 20],
+            }
+            for k in (1, 2)
+        ]
+        light = [{**e, "fill": [0xEE] * 3} for e in dark]
+        faults = contrasts.fill_faults(
+            [
+                (0, light, solid(0xEE)),
+                (0.35, dark, solid(0x44)),
+                (0.5, dark, solid(0x44)),
+            ],
+            TABLE,
+        )
+        self.assertEqual([f["subject"] for f in faults], ["p", "p"])
+        for f in faults:
+            self.assertTrue(
+                f["detail"].endswith(
+                    "with the page's endless animations held 35% of the way through each loop"
+                ),
+                f["detail"],
+            )
+
 
 class Chart(unittest.TestCase):
     def chart(self, fill):
