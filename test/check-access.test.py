@@ -334,6 +334,14 @@ class Arithmetic(unittest.TestCase):
         self.assertTrue(maths.moved(shot, again, [28, 8, 34, 14]))
         self.assertFalse(maths.moved(shot, again, [0, 0, 20, 20]))
 
+    def test_a_pixel_within_paint_noise_between_two_shots_has_not_moved(self):  # #756
+        shot = solid(255, 255, 255)
+        again = shot.copy()
+        again[10, 30] = (255, 255, 255 - maths.PAINT_NOISE)
+        self.assertFalse(maths.moved(shot, again, [28, 8, 34, 14]))
+        again[10, 30] = (255, 255, 254 - maths.PAINT_NOISE)
+        self.assertTrue(maths.moved(shot, again, [28, 8, 34, 14]))
+
     def test_the_innermost_box_that_draws_an_edge_is_the_controls_edge(self):
         page = solid(255, 140, 100)
         shot = page.copy()
@@ -1665,6 +1673,29 @@ class Questions(unittest.TestCase):
                 )
             ],
             ["p#dusk"],
+        )
+
+    def test_the_held_page_ships_its_light_scheme_alone_at_both_widths_unlike_a_part_a_rung_lower_in_dark(
+        self,
+    ):  # #756
+        _, stdout, stderr, found = DONE["held"]
+        self.assertEqual(
+            found["answers"]["vault.theme-contrast"]["notes"],
+            [
+                {
+                    "note": "the page draws the same colours in a dark scheme and under more contrast, so it ships its light one alone",
+                    "at": ["desktop", "phone"],
+                }
+            ],
+            stdout + stderr,
+        )
+
+    def test_a_still_field_beside_a_label_is_measured_for_its_edge_unlike_a_button_beside_a_flickering_canvas(
+        self,
+    ):  # #756
+        _, stdout, stderr, found = DONE["keyboard-tier01-more"]
+        self.assertEqual(
+            found["answers"]["vault.control-edges"]["unmeasured"], [], stdout + stderr
         )
 
     def test_a_patch_behind_a_few_letters_fails_and_so_do_fields_filled_in_faint_greys_316(
