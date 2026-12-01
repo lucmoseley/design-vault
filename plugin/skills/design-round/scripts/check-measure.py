@@ -350,12 +350,9 @@ def run(at):
         found = page.evaluate(MEDIA_JS)
         media, unread = found["media"], []
         for href in found["unread"]:
-            got = sheets.read(page, href, MEDIA_WALK_JS)
-            if got is None:
-                unread.append(href or "an inline sheet")
-            else:
-                media += got["media"]
-                unread += got["unread"]
+            got, missing = sheets.read(page, href, MEDIA_WALK_JS)
+            media += [m for each in got for m in each["media"]]
+            unread += [m or "an inline sheet" for m in missing]
         breaks = {"starts": range_starts(media), "unread": unread}
         if any(INPUT.search(m) for m in media):
             breaks["starts"].add(conditions.PHONE_MAX + 1)
