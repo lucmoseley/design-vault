@@ -160,6 +160,24 @@ test("check-frames.py's exit 6 sends the vault gate's end-frame and drafts-kept 
   assert.deepEqual(v["vault.drafts-kept"], { by: "script cannot measure it, so look", verdict: "pass" });
 });
 
+test("a chart whose script answer passes with marks exempt passes or fails on the critics' answer to vault.chart-carried alone (#507)", () => {
+  const data = fs.readFileSync(path.join(STORE, "data.md"), "utf8");
+  const record = (id) => data.slice(data.indexOf(`### ${id}\n`)).split(/\n(?=#)/)[0];
+  const gate = writeText("chart-gate.md", `# Charts\n\n${record("vault.chart-contrast")}\n\n${record("vault.chart-carried")}\n`);
+  const args = ["--asset", "web-surface", "--staged"];
+  const answered = writeText("chart-answered.json", JSON.stringify({ answers: { "v1-chart": { "vault.chart-contrast": said("pass") } } }));
+  const verdicts = (carried) => {
+    const critic = (n) =>
+      writeText(`chart-critic-${carried}-${n}.json`, JSON.stringify({ answers: { "v1-chart": { "vault.chart-carried": said(carried) } }, clashes: [] }));
+    const r = run("tally", ...args, "--answered", answered, ...[1, 2, 3].flatMap((n) => ["--critic", critic(n)]), gate);
+    assert.equal(r.status, 0, r.out + r.err);
+    const v = parseVerdicts(r.out)["v1-chart"];
+    return [v["vault.chart-contrast"], v["vault.chart-carried"]];
+  };
+  assert.deepEqual(verdicts("Yes"), [{ by: "script", verdict: "pass" }, { by: "look", verdict: "pass" }]);
+  assert.deepEqual(verdicts("No"), [{ by: "script", verdict: "pass" }, { by: "look", verdict: "fault" }]);
+});
+
 test("every clash a critic named is printed for the reveal, and None where none was", () => {
   const { out } = tally();
   const clashes = out.slice(out.indexOf("Clashes the critics named")).split("\n").filter((l) => l.startsWith("- "));

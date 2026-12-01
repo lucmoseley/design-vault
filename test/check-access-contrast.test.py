@@ -56,8 +56,38 @@ def run(name, *args, parts=PARTS, key=None):
     return r.returncode, r.stdout, r.stderr, found
 
 
+def declared(key, **parts):
+    path = os.path.join(SCRATCH.name, f"{key}.json")
+    with open(path, "w", encoding="utf8") as fh:
+        json.dump({"declared": {"carousel": None, **parts}}, fh)
+    return path
+
+
+UNNEEDED = {
+    "unneeded": {
+        "chart": "#chart-a, #chart-c, #chart-d, #chart-e",
+        "unneeded-mark": ".grid, .slice",
+    },
+    "unneeded-line": {"chart": "#chart-b", "unneeded-mark": ".grid"},
+    "unneeded-undeclared": {"chart": ".chart"},
+    "unneeded-unmatched": {"chart": "#chart-e", "unneeded-mark": ".nothing"},
+    "unneeded-group": {"chart": "#chart-e", "unneeded-mark": "#axis-e"},
+    "unneeded-chartless": {"chart": None, "unneeded-mark": ".grid"},
+    "unneeded-patterned": {"chart": "#chart-f", "unneeded-mark": ".band"},
+    "unneeded-bad": {"chart": "#chart-a", "unneeded-mark": "path["},
+}
+
+
 def setUpModule():
     runs = {
+        **{
+            key: (
+                lambda key=key, parts=parts: run(
+                    "unneeded", parts=declared(key, **parts), key=key
+                )
+            )
+            for key, parts in UNNEEDED.items()
+        },
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
         "undeclared": lambda: run("clean", parts=None, key="undeclared"),
@@ -306,12 +336,12 @@ class Chart(unittest.TestCase):
         )
 
     def test_a_filled_mark_takes_the_mark_figure_against_the_ground(self):
-        (fault,), readings = self.chart([0xDD] * 3)
+        (fault,), _, readings = self.chart([0xDD] * 3)
         self.assertEqual(fault["subject"], "rect#bar")
         self.assertIn("against the chart's ground (#ffffff)", fault["detail"])
         self.assertIn("3:1 needed", fault["detail"])
         self.assertEqual(readings, [])
-        faults, (reading,) = self.chart([0x33] * 3)
+        faults, _, (reading,) = self.chart([0x33] * 3)
         self.assertEqual(faults, [])
         self.assertEqual(reading[:2], ("rect#bar", "chart mark"))
         self.assertAlmostEqual(reading.ratio, 12.63, places=2)
@@ -656,6 +686,96 @@ class Undeclared(unittest.TestCase):  # #429, #453
             with self.subTest(qid):
                 answer = found["answers"][qid]
                 self.assertEqual((answer["answer"], answer["unmeasured"]), ("pass", []))
+
+
+class Unneeded(unittest.TestCase):  # #507
+    def chart(self, key):
+        code, out, err, found = DONE[key]
+        answer = found["answers"]["vault.chart-contrast"]
+        return code, out + err, answer, [f["subject"] for f in answer["faults"]]
+
+    def test_a_faint_mark_declared_unneeded_is_exempt_with_its_ratio_and_the_chart_passes(
+        self,
+    ):
+        code, said, answer, faults = self.chart("unneeded")
+        self.assertEqual((code, answer["answer"], faults), (0, "pass", []), said)
+        exempt = {f["subject"]: f["detail"] for f in answer["exempt"]}
+        self.assertEqual(
+            sorted(exempt),
+            ["path#grid-a", "rect#grid-c", "rect#slice-a", "rect#slice-b"],
+        )
+        self.assertEqual(
+            exempt["path#grid-a"],
+            "is exempt as an unneeded mark by --parts unneeded-mark '.grid, .slice', and is 1.25:1 (#e6e6e6) "
+            "against the chart's ground (#ffffff) next to it; 3:1 needed",
+        )
+        self.assertIn("against rect#slice-b", exempt["rect#slice-a"])
+
+    def test_a_declared_mark_clearing_3_to_1_is_not_listed_exempt(self):
+        _, said, answer, _ = self.chart("unneeded")
+        self.assertNotIn("path#grid-e", said)
+        self.assertNotIn("path#grid-e", [f["subject"] for f in answer["exempt"]])
+
+    def test_a_mark_beside_an_unneeded_one_is_read_against_the_ground_behind(self):
+        _, _, _, faults = self.chart("unneeded")
+        self.assertNotIn("rect#bar-c", faults)
+        _, _, _, undeclared = self.chart("unneeded-undeclared")
+        self.assertIn("rect#bar-c", undeclared)
+
+    def test_a_faint_mark_left_undeclared_still_faults(self):
+        code, said, answer, faults = self.chart("unneeded-undeclared")
+        self.assertEqual(
+            (code, answer["answer"], answer["exempt"]), (1, "fail", []), said
+        )
+        for subject in ("path#grid-a", "path#grid-b", "rect#grid-c", "rect#slice-a"):
+            self.assertIn(subject, faults)
+
+    def test_a_faint_data_line_faults_though_its_gridline_is_declared(self):
+        code, said, answer, faults = self.chart("unneeded-line")
+        self.assertEqual(
+            (code, answer["answer"], faults), (1, "fail", ["polyline#line-b"]), said
+        )
+        self.assertEqual([f["subject"] for f in answer["exempt"]], ["path#grid-b"])
+
+    def test_a_declaration_with_no_mark_or_no_chart_to_act_on_is_a_note(self):
+        for key, why in (
+            (
+                "unneeded-unmatched",
+                "--parts unneeded-mark '.nothing' matches no mark of the declared chart '#chart-e', "
+                "so it exempts no mark",
+            ),
+            (
+                "unneeded-group",
+                "--parts unneeded-mark '#axis-e' matches no mark of the declared chart '#chart-e', "
+                "so it exempts no mark",
+            ),
+            (
+                "unneeded-chartless",
+                "--parts unneeded-mark '.grid' is declared, but no chart is, so it exempts no mark",
+            ),
+        ):
+            with self.subTest(key):
+                code, said, answer, _ = self.chart(key)
+                self.assertEqual(
+                    (code, answer["answer"], answer["unmeasured"]),
+                    (0, "pass", []),
+                    said,
+                )
+                self.assertEqual([n["note"] for n in answer["notes"]], [why])
+
+    def test_a_declaration_matching_only_a_mark_that_cannot_be_measured_is_no_note(
+        self,
+    ):
+        code, said, answer, _ = self.chart("unneeded-patterned")
+        self.assertEqual(
+            (code, answer["answer"], answer["notes"]), (6, "cannot measure", []), said
+        )
+        self.assertIn("rect#band-f", answer["unmeasured"][0]["reason"])
+
+    def test_an_unneeded_mark_selector_that_is_no_css_exits_2(self):
+        code, out, err, _ = DONE["unneeded-bad"]
+        self.assertEqual(code, 2, out + err)
+        self.assertIn("check-access.py: --parts is not a CSS selector: path[", err)
 
 
 if __name__ == "__main__":

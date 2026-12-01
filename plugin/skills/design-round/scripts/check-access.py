@@ -105,11 +105,17 @@ conditions.py does, and measures each question at both:
   colours of its own: a filled mark against the ground, the stroke round it
   and every filled mark beside it, a line only against the ground, at the
   table's figure. The box holding every other mark is the plot's ground. A
+  mark matching the declaration's unneeded-mark, or inside an element
+  matching it, is measured and, where it
+  falls short, listed as exempt, not faulted; no other mark is read against
+  it, so an edge it alone sits beside is read against the ground behind. An
+  unneeded-mark matching no mark of the chart, or declared with no chart, is
+  a note. Whether a visitor needs each exempt mark is vault.chart-carried's. A
   chart on a canvas or image, or a mark painted with a gradient or pattern,
   cannot be measured. With no chart declared, each canvas, and each outermost
   SVG holding a polyline or three or more paths, rects, lines, circles,
   ellipses or polygons, longer than an icon and not hidden as decoration,
-  cannot be measured, and its reason says no chart was declared; which marks a visitor needs is vault.chart-carried's;
+  cannot be measured, and its reason says no chart was declared;
 - vault.forced-colours-edge: a control told from its ground by nothing but a
   shadow, a gradient or a fill, drawing no border on all four sides,
   must draw a border all round or an outline once forced colours are on;
@@ -248,7 +254,8 @@ It writes DIR/access.json, every question's answer with each finding,
 exemption and note and the widths it holds at, deleting any an earlier run left there.
 
 --parts is the building session's parts declaration, {"declared": {<part>:
-<its CSS selector, or null>}}, naming the declared chart and carousel; null
+<its CSS selector, or null>}}, naming the declared chart, its unneeded-mark
+(the marks in it a visitor needs no contrast on) and the carousel; null
 declares the page has none. Its carousel is also the one vault.carousel-focus judges.
 --contrast-table, check-access-contrast.table by default, gives every contrast
 figure.
@@ -1779,7 +1786,7 @@ def parse(argv):
         "--parts",
         dest="parts_file",
         metavar="FILE",
-        help="the building session's parts declaration, naming the chart and carousel, or null where the page has none; its carousel is also the one vault.carousel-focus judges",
+        help="the building session's parts declaration, naming the chart, its unneeded-mark and the carousel, or null where the page has none; its carousel is also the one vault.carousel-focus judges",
     )
     p.add_argument(
         "--contrast-table",

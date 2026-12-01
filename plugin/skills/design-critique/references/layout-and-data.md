@@ -67,6 +67,7 @@ Records: `vault.chart-contrast`, `vault.chart-carried`.
 
 - **Why.** A visitor who cannot make out a line or tell two slices apart cannot read the chart, so WCAG 2.2 SC 1.4.11 holds each mark needed for that to 3:1.
 - **Trade-off.** A palette of series colours that each clear 3:1 against the ground and their neighbours is narrower; labels on the chart free it.
+- **Unneeded marks.** WCAG asks nothing of a gridline no value is read against, nor of slices whose labels and values carry the data, so the builder may declare such marks unneeded and the script lets them stay faint. The critics then check each declared mark, since a builder could otherwise declare a real fault away.
 - **Clash.** WCAG's, so it beats a brand palette.
 
 ### Navigation by window width

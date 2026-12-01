@@ -5,7 +5,7 @@ const { test } = require("node:test");
 const { gateScratch, runGate: run } = require("./gate-files.js");
 const { STORE } = require("./rule-store.js");
 const fs = require("node:fs");
-const { MAPPED_PARTS, PARTS } = require("../plugin/skills/design-round/scripts/gate-form.js");
+const { MAPPED_PARTS, PARTS, DECLARED_ONLY } = require("../plugin/skills/design-round/scripts/gate-form.js");
 
 const { writeText, buildCopy } = gateScratch("gate-select-");
 
@@ -379,22 +379,31 @@ test("list refuses a reader, stage or parts flag given where it does not belong,
   }
 });
 
-test("check refuses parts on a record that is not a treatment record, and a part outside the vocabulary", () => {
+test("list takes a declaration naming a chart's unneeded marks beside the chart (#507)", () => {
+  const chart = ids(ok(list(builder("build", "--parts", DECLARED({ chart: ".chart" })))));
+  const r = list(builder("build", "--parts", DECLARED({ chart: ".chart", "unneeded-mark": ".chart .grid" })));
+  assert.deepEqual(ids(ok(r)), chart);
+  assert.doesNotMatch(r.out, /no part in the vocabulary/);
+});
+
+test("check refuses parts on a record that is not a treatment record, and a part outside the vocabulary or only a declaration names", () => {
   const bad = gateFile("bad.md", [
     ["vault.role-parts", { by: "builder", stage: "role", parts: "card" }],
     ["vault.odd-parts", { by: "builder", stage: "treatment", parts: "card, marquee" }],
+    ["vault.mark-parts", { by: "builder", stage: "treatment", parts: "chart, unneeded-mark" }],
   ]);
   const r = run("check", bad);
   assert.equal(r.status, 1, r.out + r.err);
   assert.match(r.out, /bad\.md:\d+: vault\.role-parts names parts at stage role: only a treatment record is chosen by the candidate's parts/);
   assert.match(r.out, /bad\.md:\d+: vault\.odd-parts names a part outside the vocabulary: marquee \(the parts are link, /);
+  assert.match(r.out, /bad\.md:\d+: vault\.mark-parts names a part outside the vocabulary: unneeded-mark \(/);
 });
 
 test("the parts vocabulary is the one rules.md lists, and every part it takes from a parts map is a role parts-map.py gives", () => {
   const rules = fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-critique", "rules.md"), "utf8");
   const line = rules.split("\n").find((l) => l.startsWith("- `parts`"));
   const named = [...line.matchAll(/`([a-z-]+)`/g)].map((m) => m[1]).filter((w) => !["parts", "treatment"].includes(w));
-  assert.deepEqual(named, PARTS);
+  assert.deepEqual(named, [...PARTS, ...DECLARED_ONLY]);
   const partsMap = fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-round", "scripts", "parts-map.py"), "utf8");
   for (const role of MAPPED_PARTS) assert.match(partsMap, new RegExp(`role=${role}\\b|'${role}'|${role}: '${role}'`), role);
 });
