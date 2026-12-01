@@ -721,6 +721,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-tier01-unneeded.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"

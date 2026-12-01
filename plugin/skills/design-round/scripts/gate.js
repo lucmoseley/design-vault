@@ -3,7 +3,8 @@
 const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 const path = require("node:path");
-const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion } = require("./gate-form.js");
+const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion } = require("./gate-form.js");
+const DECLARABLE = [...PARTS, ...DECLARED_ONLY];
 
 const [LAW_LEVEL, PROJECT_LEVEL, EVIDENCE_LEVEL] = [1, 2, 3];
 const CANNOT_MEASURE = "cannot measure";
@@ -119,7 +120,7 @@ function parsePartsPresent(text) {
   }
   if ("declared" in data && !isObject(data.declared)) faults.push("has a `declared` that is not an object of part names");
   for (const [name, selector] of Object.entries(isObject(data.declared) ? data.declared : {})) {
-    if (!PARTS.includes(name)) faults.push(`declares ${name}, which is no part in the vocabulary (${PARTS.join(", ")})`);
+    if (!DECLARABLE.includes(name)) faults.push(`declares ${name}, which is no part in the vocabulary (${DECLARABLE.join(", ")})`);
     else if (!(selector === null || (typeof selector === "string" && selector.trim()))) faults.push(`declares ${name} with neither a CSS selector nor null`);
     else names.push(name);
   }
@@ -475,7 +476,7 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   list's --parts names the parts the candidate has: parts.json from parts-map.py, whose part roles count where they are one of
   ${MAPPED_PARTS.join(", ")}, or the building session's parts declaration, {"declared": {<part>: <its CSS selector, or null>}},
   or one parts map carrying a "declared" beside its "parts", which tally and recheck also take; <part> is one of
-  ${PARTS.join(", ")};
+  ${PARTS.join(", ")}, or, in a declaration alone, ${DECLARED_ONLY.join(", ")};
   a --critic may be several files, comma-joined, where its candidates were split across dispatches;
   --pass names one of the passes of at most ${LOOK_LIMIT} questions a look list runs in, by stage then area, which list then prints
   alone and tally then tallies, with every script and code answer; tally needs one on a list of more than ${LOOK_LIMIT};
