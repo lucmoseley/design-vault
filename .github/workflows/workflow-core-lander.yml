@@ -95,7 +95,13 @@ jobs:
           npm ci --ignore-scripts --prefix plugin
 
       - name: Whole-run group
+        id: group
+        env:
+          WFC_LANDER_RETRY_HANDOFF: ${{ startsWith(github.ref_name, 'lander/batch-') }}
         run: node .workflow-core/scripts/lander-ci.js group 1/4
+      - name: Retry failed files
+        if: ${{ !cancelled() && steps.group.outputs.retry == 'true' }}
+        run: node .workflow-core/scripts/lander-ci.js retry "$RUNNER_TEMP/lander-retry-files.txt"
 
   shard-2:
     name: Vitest (2/4)
@@ -177,7 +183,13 @@ jobs:
           npm ci --ignore-scripts --prefix plugin
 
       - name: Whole-run group
+        id: group
+        env:
+          WFC_LANDER_RETRY_HANDOFF: ${{ startsWith(github.ref_name, 'lander/batch-') }}
         run: node .workflow-core/scripts/lander-ci.js group 2/4
+      - name: Retry failed files
+        if: ${{ !cancelled() && steps.group.outputs.retry == 'true' }}
+        run: node .workflow-core/scripts/lander-ci.js retry "$RUNNER_TEMP/lander-retry-files.txt"
 
   shard-3:
     name: Vitest (3/4)
@@ -259,7 +271,13 @@ jobs:
           npm ci --ignore-scripts --prefix plugin
 
       - name: Whole-run group
+        id: group
+        env:
+          WFC_LANDER_RETRY_HANDOFF: ${{ startsWith(github.ref_name, 'lander/batch-') }}
         run: node .workflow-core/scripts/lander-ci.js group 3/4
+      - name: Retry failed files
+        if: ${{ !cancelled() && steps.group.outputs.retry == 'true' }}
+        run: node .workflow-core/scripts/lander-ci.js retry "$RUNNER_TEMP/lander-retry-files.txt"
 
   shard-4:
     name: Vitest (4/4)
@@ -341,7 +359,13 @@ jobs:
           npm ci --ignore-scripts --prefix plugin
 
       - name: Whole-run group
+        id: group
+        env:
+          WFC_LANDER_RETRY_HANDOFF: ${{ startsWith(github.ref_name, 'lander/batch-') }}
         run: node .workflow-core/scripts/lander-ci.js group 4/4
+      - name: Retry failed files
+        if: ${{ !cancelled() && steps.group.outputs.retry == 'true' }}
+        run: node .workflow-core/scripts/lander-ci.js retry "$RUNNER_TEMP/lander-retry-files.txt"
 
   passed:
     name: Suite passed
