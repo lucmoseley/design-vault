@@ -826,6 +826,18 @@ window.VAULT_DATA = {
         "adapt",
         "off-brand"
       ]
+    },
+    "health-and-fitness": {
+      "name": "Health plan",
+      "rules": "docs/brand/brand-sheet.md in lucmoseley/health-and-fitness",
+      "gate": "docs/brand/fit-gate.md in lucmoseley/health-and-fitness",
+      "desktop": "1536x1024",
+      "verdicts": [
+        "on-brand",
+        "adapt",
+        "off-brand"
+      ],
+      "groups": []
     }
   },
   "keywords_allowed": [
