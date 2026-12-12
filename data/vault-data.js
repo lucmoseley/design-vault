@@ -951,6 +951,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A decorated sea creature is a mascot piece, and Mark's site has no mascot: the aqueduct logo is its only mark (brand sheet §4).",
           "sheet_section": "§4"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "An art-only creature in porcelain pattern and gold seams gives a functional reference page nothing to use: every visual difference must mark a task difference, not decorate (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1004,6 +1010,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "adapt",
           "take": "A way to leave the opening without a second animation: once the aqueduct is built, scrolling away makes its arches grow slowly while \"MMM Infra\" holds still until the first section reaches it, all at the reader's own pace. Not the handwritten yellow title, the magpie video button or the gallery strip that slides on its own, which are the kind of busyness Mark disliked on MacGeorge's site (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "A scroll-driven hero with a handwritten title delays the task the page opens on; each guide opens on what Luc came for, with nothing before it (§6 rule 2).",
           "sheet_section": "§6"
         }
       }
@@ -1061,6 +1073,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The kind of video Mark likes, made calm: behind the homepage, a mostly still picture of real infrastructure (a bridge, a dam, a viaduct) where only water, cloud or a far vehicle moves, with long quiet gaps, so the page feels alive without playing like a film. A short looping clip of this kind is Kling 3.0's job (brand sheet §7). Not the app-store chrome: the heavy black headline, the black download buttons and the screen mock-up between boulders sell a product, not a person.",
           "sheet_section": "§7"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "A living landscape hero is decoration on a marketing page; this app has no hero and every visual difference marks state, rank or a warning (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1117,6 +1135,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The model for Mark's own idea of a dissolve to the homepage (brand sheet §6): the finished aqueduct fades out in place over a homepage already waiting beneath it, the two sharing a colour where they meet, such as the white or legal-pad ground, so there is never a cut. Not the darkness the fade passes through, and not the two live clocks along the bottom, the same clutter that made MacGeorge's site \"much too busy\".",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Dark, cinematic scene-to-scene fades suit a story page, not a calm light reference tool scanned for one task (§1 tone lines; §6 rule 3).",
+          "sheet_section": "§1"
         }
       }
     },
@@ -1173,6 +1197,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "adapt",
           "take": "The window that opens as you scroll, drawn from Mark's own mark: the aqueduct's arches as the opening through which a photograph of real infrastructure shows, widening until it fills the screen, which ties the opening animation to the homepage instead of adding another show. Not the torn coastline edges or the gold trail, which tell a travel company's story, and not a long pinned opening that keeps a busy reader from the page (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "A scroll-as-journey system of reveals, torn edges and drawn trails is decoration that stands between Luc and the task the page opens on (§6 rules 2 and 3).",
           "sheet_section": "§6"
         }
       }
@@ -1232,6 +1262,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The one move worth keeping is going through the thing in front to reach what lies behind it: a short film that starts on the built logo and glides through one of the aqueduct's arches onto the homepage, a camera-glide job for Seedance, which can start exactly on the logo (brand sheet §7). Not the scroll wheel taken over for a 3D flight, the painted fantasy peaks or the crypto \"Launch App\" button: a reader judging Mark in a few minutes should never have to ride anything.",
           "sheet_section": "§7"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "A painted full-screen 3D camera flight is pure spectacle; the app's pages carry only differences that matter to the task (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1289,6 +1325,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The pale, living haze is the calm kind of video Mark likes: a mostly still film of real infrastructure in morning mist (a reservoir, a viaduct), colours kept pale, its lower edge melting into the page's own ground so it has no frame. Not the luxury-restaurant manner, the thin spaced capitals and the \"ceremonial\" polish, which is the polished, reserved voice Mark rejects (brand sheet §5); and unlike Khufu's, the film stops for visitors who turn motion off.",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "A hazy, dreamlike hero film in sand tones is mood decoration off the one blue palette (§2) and before the task (§6 rule 2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1344,6 +1386,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "A quiet hover for the few menu links a brochure site has: a small dot grows in and the word steps aside, kept short, with nothing else on the page moving. Not the name set huge across the whole footer: that makes the business the brand, where Mark wants himself to be (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "adapt",
+          "take": "Take only the small mark that grows beside a list item, as the shell bar's sign of which page Luc is on (§1 shell task 3), in `primary` on the light bar; cut the dark green ground, cream ink and display serif (§2, §3) and the word-nudge on hover, since a difference must mark state, not play (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1400,6 +1448,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A 3D desk toy that plays music on click is bespoke software, which a brochure site Angélique must keep up rules out (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "A dark 3D desk scene to play with, with sound, is a toy; the app is calm, light and ordered for one task (§1 tone lines; §6 rule 3).",
           "sheet_section": "§6"
         }
       }
@@ -1458,6 +1512,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "A handmade ground that suits the legal pad, one of the four grounds Mark floated: a speckled paper page on which drawings sit unframed and trail off at their edges, so the aqueduct could look sketched straight onto the pad rather than placed on it (brand sheet §2). Not her handwritten and typewriter lettering or her warm craft palette, which read as an illustrator's shop, not an advisor's.",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Handmade crayon travel drawings and a script face are decoration off the one blue palette and Source Sans 3 (§2, §3; §6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1513,6 +1573,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A narrated story that makes the reader drag, click or hold before it lets them on is a wait and a piece of bespoke software, where a brochure site gives a busy reader Mark at once (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "A narrated, sound-led, one-place-at-a-time illustrated journey is the opposite of a page Luc scans for one task and leaves (§1 how he uses it; §6 rule 2).",
           "sheet_section": "§6"
         }
       }
@@ -1571,6 +1637,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A painted holiday beach with a surfer says leisure travel, and the site's pictures are to be refreshed from Mark's own, possibly his LinkedIn posts, not from holiday art (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only painted scene; the app carries no illustration, since every visual difference marks a task difference (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1624,6 +1696,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A tourist poster of a temple face at dawn; the only landmark this site names is its own aqueduct, and Mark's pictures are to come from his own work (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only travel-poster scene; nothing on a functional reference page is decoration (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1675,6 +1753,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A decorative leaping stag is a spot illustration with no place on a site whose one mark is the aqueduct logo (brand sheet §4).",
           "sheet_section": "§4"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only grainy creature illustration with no page to take from (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1730,6 +1814,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A comic-book fantasy landscape in saturated turquoise and rust, far from the calm site Mark wants for development-bank staff (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only comic landscape; the app has no illustration slot and takes no decoration (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1782,6 +1872,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A romantic painted canyon at sunset is game concept art, not a picture that helps a reader judge Mark, whose images are to come from his own work (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only painted valley; glow-to-background art has no place on pages that open straight on the task (§6 rules 2 and 3).",
           "sheet_section": "§6"
         }
       }
@@ -1837,6 +1933,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A seaside boardwalk travel print in turquoise and pink says holiday, and the site's pictures are to be refreshed from Mark's own (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only flat-paint travel scene; decoration the app's function-first rule excludes (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -1889,6 +1991,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "adapt",
           "take": "If the aqueduct is built in a setting, the valley an aqueduct crosses can be drawn this way: a few layers of one colour family, each paler than the one in front, until the farthest is almost the page's ground, with the logo's grey arches as the one firm shape before them (brand sheet §6). Not the snowy fantasy peaks, the waterfall or the near-black pines in front, which would fight the arches for the eye.",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only, and its blue haze layers are scenery, not states; the app's blues mark the current item and states only (§2; §6 rule 3).",
           "sheet_section": "§6"
         }
       }
@@ -1945,6 +2053,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A nostalgic seaside poster of a fisherman; the person this site shows is Mark himself, in real photographs (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only holiday poster; nothing in it marks a task difference (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2000,6 +2114,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "A calm stage for the opening animation on the muted ground Mark floated (brand sheet §2): nearly everything in one quiet colour family, sky and ground close in brightness, a fine paper grain over all, and the only strong dark given to the aqueduct as it is built. Not the temple tower, the sun disc or the hot apricot: Mark has chosen no colour yet, and the arches are the logo's grey.",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only warm desert picture, off the one blue palette (§2) and decorative (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2049,6 +2169,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A rowing boat on a river is a travel vignette with nothing to say about Mark or his work (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only matte illustration with no page part to take (§6 rule 3).",
           "sheet_section": "§6"
         }
       }
@@ -2105,6 +2231,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A soft autumn lake painting is decor, not a picture of Mark or real infrastructure, and the site's images are to come from his own (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only painted landscape; decoration the app's function-first rule excludes (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2156,6 +2288,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A travel studio's cactus-and-dune band in pink and terracotta; the edgeless join it teaches is already covered by the dissolve to the homepage, so nothing here is new for this site (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "An illustrated band joining two sections is decoration on a page that must open on and keep to the task (§6 rules 2 and 3).",
           "sheet_section": "§6"
         }
       }
@@ -2212,6 +2350,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A bold, sunbaked national-park poster is adventure travel, louder than the calm personal site Mark wants (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only bold travel poster, off the one blue palette (§2) and decorative (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2263,6 +2407,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "Though its subject is a great built structure, this is a tourist print with a souvenir caption, and the site's pictures are to be refreshed from Mark's own work (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only travel print; nothing on a reference page is decoration (§6 rule 3).",
           "sheet_section": "§6"
         }
       }
@@ -2317,6 +2467,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A Japanese travel keepsake in faded red and ochre on scratched paper says holiday souvenir, not an advisor to development-bank staff (brand sheet §1); its worn paper is not one of the grounds Mark floated.",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only worn-print poster with a saturated red sun, against both the function rule and the no-jarring-red rule (§6 rules 3 and 7).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2371,6 +2527,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A bright holiday harbour painted in turquoise patches sells a summer break, which nothing on a calm site for development-bank staff needs (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only saturated painted scene; decoration the app excludes (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2423,6 +2585,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The brick viaduct across the foot: a row of arches drawn as a few flat shapes, with no texture, is how the aqueduct could stand in the opening animation and still read at once as the logo's arches (brand sheet §4). Not the orange sunset, the storybook town or the sun: Mark has chosen no such colour (§2 is open) and the opening is about the aqueduct alone.",
           "sheet_section": "§4"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Art-only flat storybook poster in one hot orange, off the one blue palette (§2) and decorative (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2476,6 +2644,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A golden-hour tourist poster with sunburst rays is grand and theatrical, the opposite of the plain, approachable personal advisor (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a warm painted travel poster is decoration, and the app draws no visual difference that does not mark state, rank or a warning (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2531,6 +2705,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A tropical pagoda poster in peach and pink is travel art for a holiday, with no place on a calm site for development-bank staff (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a scenic landmark poster in warm peach and red-orange is decoration outside the one blue palette (§2, §6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2585,6 +2765,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "Loud crayon colour in every corner of the picture is the busyness Mark turned down on MacGeorge's site (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: saturated painterly scenery is decoration with no task job on a reference page (§6 rule 3).",
           "sheet_section": "§6"
         }
       }
@@ -2643,6 +2829,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A lazy afternoon on a beach sells leisure, not the experience and judgement of an advisor to development banks (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: an atmospheric grainy scene adds mood, not state or rank, which the app's pages forbid (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2696,6 +2888,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The restraint: a few black ink strokes on bare off-white paper, with most of the page left empty, is how a hand-drawn aqueduct could sit on the white or legal-pad ground Mark floated and still feel personal rather than polished (brand sheet §2). Not the turtles or the beach: the subject here is the aqueduct and Mark's work.",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a brush-ink drawing has no place in pages where every mark carries task meaning (§6 rule 3), and the app has no art or marks of its own (§4).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2746,6 +2944,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "Another project's mascot in watercolour; this site's only mark is the aqueduct logo, which stays as it is (brand sheet §4).",
+          "sheet_section": "§4"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a watercolour mascot fill is another project's character art; the app has no mark (§4) and no decoration (§6 rule 3).",
           "sheet_section": "§4"
         }
       }
@@ -2800,6 +3004,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "An ornate botanical fill inside another project's mascot has nothing for a site whose one mark is the aqueduct logo (brand sheet §4).",
           "sheet_section": "§4"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dense botanical fill in plum and red is decoration outside the blue palette (§2, §6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2851,6 +3061,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A cartoon creature in a rainbow galaxy is playful fantasy art, the opposite of a calm, experienced advisor (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a loud rainbow character painting is the opposite of the calm, ordered tone every page's row sets (§1, §6 rule 3).",
+          "sheet_section": "§1"
         }
       }
     },
@@ -2903,6 +3119,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A doodled, tattoo-like mascot belongs to another brand; this site's one mark is the aqueduct logo, which stays (brand sheet §4).",
           "sheet_section": "§4"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: even in blue, a doodled pattern fill is ornament, and the app has no mark or illustration to dress (§4, §6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -2957,6 +3179,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "A whole top image in one muted colour family, with its front colour running on as the page's own ground, is one way to try the muted background Mark floated, and lets the opening animation's last frame become the homepage rather than cut to it (brand sheet §2). Not the jungle, palms or orange flowers: the scene should be the aqueduct, and Mark has chosen no colour yet (§2 is open).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: an illustrated marketing hero stands ahead of the task, which each page must open on (§6 rule 2), and its scenery is decoration (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3010,6 +3238,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "adapt",
           "take": "A scene in pale blues whose nearest area is the same white as the page, with no edge, is a ready answer to Mark's 'dissolve to the homepage' on a white ground: the aqueduct's foreground could simply become the page (brand sheet §6). Not the mountains, firs or ski tracks; and the pale blues would need checking against the logo blue (§2).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: the pale blue family is close to the app's, but a scenic hero band ahead of the task breaks §6 rule 2 and the bleed-into-page trick is decoration (§6 rule 3).",
           "sheet_section": "§6"
         }
       }
@@ -3065,6 +3299,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The layout that makes room for words: one line on empty sky and one quiet outlined button on empty water, with the picture kept to the edges, is how the homepage could ask its one thing, to get in touch with Mark, after a calm opening (brand sheet §1). Not the coral sunset and beach, which sell a holiday, and not a slogan like 'Creators of…', which speaks as a firm, not as Mark (§5).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a sunset marketing hero with a headline and Get Started button is a salesy register wrong for a one-reader tool (§1) and puts scenery before the task (§6 rule 2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3117,6 +3357,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A storybook fantasy scene with a giant squirrel has nothing for a calm, personal advisor's site for development-bank staff (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a golden storybook painting is decoration with no task job (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3168,6 +3414,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A whimsical pastel figure with rabbits and tulips is gentle children's-book art, not the voice of an experienced infrastructure advisor (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a speckled character illustration in pink and orange is decoration outside the blue palette (§2, §6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3222,6 +3474,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A loud three-ink moth packed with pattern is decorative poster art with nothing for a calm site built around an aqueduct (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a three-ink print with saturated red is decoration, and saturated red is one of the jarring fills Luc ruled out (§6 rules 3 and 7).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3274,6 +3532,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A fantasy portrait with an elf's ear has nothing for a personal advisor's site; the person this site shows is Mark, in real photographs (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a painted portrait style has no use on reference pages where every visual difference marks task meaning (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3323,6 +3587,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A painted portrait of a stranger is a style sample with no use here: the face on this site is Mark's own, from his photographs (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a painted portrait style is decoration on a functional reference tool (§6 rule 3).",
           "sheet_section": "§6"
         }
       }
@@ -3376,6 +3646,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A loud magenta-and-blue portrait with drips and scribbles is the opposite of calm, and the face on this site is Mark's own, from his photographs (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: loud magenta-and-blue brushwork is the opposite of each page's calm tone line (§1, §6 rule 3).",
+          "sheet_section": "§1"
         }
       }
     },
@@ -3420,6 +3696,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Cream and bronze, a giant slogan and 'Est. 2015' make a polished studio the brand, which is the established-consultancy voice Mark turned down (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: an image strip over a giant offset headline is a portfolio hero that puts branding before the task (§6 rule 2) and keeps none of the screen for content.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3465,6 +3747,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Software-product chrome, a dashboard, 'Start Free' and 'Log In', has no place on a brochure site with no bespoke software (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "adapt",
+          "take": "Take only the product view inside the frame: a left page list with the current item in a soft fill, and a row of figure tiles above a chart and a dated list, a shape the shell and the food-suspects page can use at 1536 px. Cut the marketing headline and buttons ahead of it (§6 rule 2), the orange frame and accents for the blue tokens (§2), and the green up-arrows unless they mark a real change (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3509,6 +3797,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Dark luxury photography with a 'Sign Up' button and a row of big counts is polished and corporate, and this site holds no counts and may invent none (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dark cinematic full-bleed photo hero is the inverted block on a tinted page that Luc ruled jarring (§6 rule 7) and puts mood before the task (§6 rule 2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3559,6 +3853,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Pastel storybook landscapes, a pink Sign Up button and a rail of boast figures (500+, 1000+) speak to hobby artists, not development-bank staff, and Mark holds no counts to fill such a rail (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a big white gap and giant headline push content off the first screen, the tiny-content fault §6 rule 1 names, and the vivid art strip is decoration (§6 rule 3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3604,6 +3904,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Sign-up and log-in buttons, a star rating from \"1000+ reviews\" and purple AI-dashboard panels are software-product chrome; a brochure site has no accounts, and Mark has no reviews to show (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "adapt",
+          "take": "Take only the cards: a stat row of labelled counts and a short list where each row carries a named rank tag (High, Medium, Low), the shape-and-word marking §6 rule 4 asks for, fit for the gym and routine pages' today and next states. Cut the purple gradient backdrop (§2), the dark middle card as an inverted block (§6 rule 7), and the hero headline, reviews and buttons ahead of the task (§6 rule 2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3647,6 +3953,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "One photograph set beside the headline on a white page, with one plain button at the bottom, is the shape for a homepage that leads with Mark: his photo where the room is, \"Get in touch\" where \"Book a consultation\" is (brand sheet §5). Not the giant capitals \"SHAPING SPACES\": a slogan that big speaks as a studio, not as one man introducing himself (§5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a page-wide display headline with one photo spends the first screen on branding, not the task (§6 rule 2), and its type is not Source Sans 3 (§3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3694,6 +4006,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Pixelated orange-and-blue light on black is AI-startup atmosphere, far from any background Mark floated (white, a muted colour, blueprint paper or a legal pad), despite its \"Infrastructure\" headline (brand sheet §2).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dark, glowing marketing hero with pixel-texture type is decoration that marks no state or rank, against §6.3, and leaves the one blue palette of §2.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3738,6 +4056,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Night-vision surveillance, crosshairs and coordinate readouts read as defence technology, a cold machine look against a site where the individual is the brand (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: the dark instrument-style picture and giant headline are decoration with made-up readouts, against §6.3's rule that every visual difference marks something the task needs.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3784,6 +4108,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The specs table on a pale panel, labels left and values right on thin rules, is a calm way to show Mark's record at a glance (roles, institutions, sectors, regions), all taken from his CV and none invented (brand sheet §5). Not the rest: the thermal surveillance photo, the crosshairs, the typewriter-style lettering and the orange button make it defence hardware, not a person (§5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "adapt",
+          "take": "Take only the ruled label-and-value spec table as a pattern for a move's or a suspect's facts beside the main pane, using the 1536 px width (§6.1). Cut the giant display type, the photo, the orange button and the monospaced caps: one blue palette and Source Sans 3 only (§2, §3), and nothing decorative (§6.3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3834,6 +4164,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "A wide, warm photograph of a real place under a split headline, printed with a faint canvas grain so it feels like a print rather than a stock photo, suits the refreshed images Mark wants, with a real project site or one of his own LinkedIn photographs in place of the mountains (brand sheet §6). Not the row of partner logos, since Mark holds none and none may be invented, and not the \"global movement\" mission voice, which tips into the advocacy Mark rules out (§6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a textured landscape photo, logo strip and cut-corner button are brand mood with no task function, against §6.3.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3881,6 +4217,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A glowing AI-made cherry tree in streaks of light on black is the startup glow none of Mark's floated backgrounds (white, muted, blueprint, legal pad) comes near (brand sheet §2).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a glowing generated-art hero with a pink accent and serif display type is decoration outside the one blue palette and Source Sans 3 (§2, §3, §6.3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -3930,6 +4272,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A pastel painted Paris behind an AI app-builder prompt box, a Sign In link and a Build Free button is software-product chrome on a fairy-tale picture; a brochure site has no accounts or input tools (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: an illustrated pastel scene behind a sign-up box is marketing atmosphere, outside the blue palette of §2 and against §6.3.",
+          "sheet_section": "§2"
         }
       }
     },
@@ -3976,6 +4324,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A glassy glowing flower in light streaks on a near-black ground is AI-product atmosphere, nowhere near the white, muted, blueprint or legal-pad grounds Mark floated (brand sheet §2).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dark cinematic art hero is pure decoration, against §6.3, and the app opens on the task, not a picture (§6.2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4023,6 +4377,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "A pale warm ground that melts into the picture with no edge is a calm way to land after the opening animation: the aqueduct's landscape could dissolve into the page this way, with one quiet line above it (brand sheet §6). Not the row of partner logos, since Mark holds none and none may be invented, and not two bracketed buttons: one plain \"Get in touch\" is the single action (§6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a warm landscape marketing hero with an orange accent leaves the blue palette (§2) and puts a picture before the task (§6.2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4069,6 +4429,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A warship under tracking brackets, lock-on labels and a 99.6% figure is military surveillance, cold and impersonal, the opposite of meeting Mark (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: the enormous headline and labelled photo spend the first screen on display, where §6.2 wants the task first; the orange rule leaves §2's palette.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4115,6 +4481,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A heat-camera map of buildings with people tagged inside, a Shop button and readout text sells surveillance hardware, nothing a personal advisor's brochure can borrow (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "adapt",
+          "take": "For the suspect page, take the layout of a wide graph beside a narrow column that says what it shows, with a label-and-value readout, so the model's treatment of the data is plain (§6.6). Cut the rainbow heat colours, the orange button, the giant wordmark and the HUD marks: one blue palette (§2), nothing decorative (§6.3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4160,6 +4532,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Armoured vehicles in a canyon with a \"TARGET LOCKED\" tag is a defence page; for staff at development banks it reads as threat, not as a calm, experienced advisor (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dark photo hero with a filled orange 'target locked' label breaks §6.7's no-jarring-block rule and §6.2's task-first rule.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4209,6 +4587,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The warm off-white paper with a faint grain and thin dashed rules is the nearest thing in this batch to the paper grounds Mark floated, and could be tried as a quieter cousin of the legal pad or blueprint paper (brand sheet §2). Not the orange accent word, since Mark has chosen no such colour, nor the typewriter-style coordinates, the AI-product wording or the partner logos he does not hold (§2).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: the halftone paper art and ember-coloured word are brand texture outside the one blue palette (§2) and mark nothing the task needs (§6.3).",
+          "sheet_section": "§2"
         }
       }
     },
@@ -4256,6 +4640,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The thin ruler ticks running down both page edges: a quiet drafting-table detail that could frame a blueprint-paper background, one of the grounds Mark floated (brand sheet §2). Not the rest: the AI-finance headline, the sage panel, the contour drawing and the transaction cards are software-product chrome, and the data labels would add the clutter Mark called \"much too busy\" (§6).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "adapt",
+          "take": "Take the small boxed field, a short label above a real value, as a way to show a log code with its filled-in example and what each part means (§5). Cut the decorative data and the line-art figure (§6.3) and any white card on the tinted page (§6.7).",
+          "sheet_section": "§5"
         }
       }
     },
@@ -4304,6 +4694,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A wall of halftone blocks, photo crops and ruler numbers is exactly the stacked, busy surface Mark rejected in MacGeorge's site, with no room for Mark himself (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: an art-only texture collage has no page part, and texture as the design is what §6.3 rules out.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4350,6 +4746,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "One plain headline about structures beside one picture of old stonework, with a single \"Schedule a call\" button as the only ask: close to Mark's aqueduct and his one action. Not the black studio page and dotted grain, which are colder than any ground Mark floated (white, muted, blueprint, legal pad; brand sheet §2), and not the giant name cut off by the footer, which makes the firm the brand (§5).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dark marketing hero and an oversized name off the page edge are display, not function (§6.3), and the app has no name or mark to run large (§4).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4396,6 +4798,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The calm split: an old-style headline and one action on an off-white page, with one strong picture on the other half running off the edges, which could be Mark's photograph or the aqueduct. Not the coarse black-and-white dot picture, and not the email waitlist box: the one action is getting in touch with Mark, not joining a list (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a waitlist form whose personality is a dotted picture and a serif headline is decoration in a second family, against §3 and §6.3.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4441,6 +4849,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A sign-in page has no place on a brochure site with no accounts, shop or bespoke software (brand sheet §6), and the grainy black-and-white photo of a stranger says nothing about Mark.",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: the app has no login, and a white form panel on a dark picture is the white block §6.7 forbids.",
           "sheet_section": "§6"
         }
       }
@@ -4488,6 +4902,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A charcoal sign-in page with a dreamlike floating rock: a sign-in form the brochure site will never have (brand sheet §6), in a fantasy mood far from a practical infrastructure lawyer.",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: the app has no login, and a dreamlike photo carrying the mood is decoration against §6.3.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4531,6 +4951,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A vast, cold mountain under a few words is built to make a company look big and sure of itself: the established-firm voice Mark rejects, with nothing of the man in it (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a huge picture with few words spends the first screen on mood, where §6.2 wants each page to open on its task.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4573,6 +4999,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The two-tone headline, which could be set in the logo's own pair: the key words in logo blue or site text grey, the rest in the lighter panel grey (brand sheet §2, still open). Not the misty mountain, the fade to black, the spaced capitals in the menu or the Fortune 500 copy, which speaks as a firm (§5).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "adapt",
+          "take": "Take stress by tone at one size: key words in ink, the rest in muted (§2's tokens), to rank a row's words without enlarging them, a difference that marks rank (§6.3). Cut the mountain photo, the fog and the black button.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4616,6 +5048,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A stock-style AI product opening, a stranger at sunset with \"Get Started Free\" buttons and a feature ticker, says nothing about Mark, and the lone-figure-at-the-cliff mood is a sales pitch, not a person (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a tinted photo as the brand with a warm glow is a picture hero outside the blue palette (§2) that marks nothing (§6.3).",
+          "sheet_section": "§2"
         }
       }
     },
@@ -4657,6 +5095,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "adapt",
           "take": "A real piece of infrastructure rising from the bottom edge into a calm, muted sky that holds one centred old-style headline and one button: the same arrangement could hold a photograph from Mark's projects, or the aqueduct once the opening animation has built it. Not the Y Combinator badge, the sign-in and free-trial buttons or the startup copy, which are product chrome on a site that sells nothing (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a big-photo opening with old-style serif lettering puts mood before the task (§6.2) and adds a second family against §3.",
           "sheet_section": "§6"
         }
       }
@@ -4702,6 +5146,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Clouds made of tiny numbers, a five-star badge, a sign-in button and amber \"Get Started\" buttons are data-product chrome, busy where Mark wants calm (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dark photo hero with orange buttons is decoration ahead of the task, against §6.3 and the one blue palette of §2.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4745,6 +5195,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "adapt",
           "take": "The white grid of hairline-ruled cards with old-style titles could carry Mark's 24 articles and presentations as a quiet list Angélique adds a card to (brand sheet §6). Not the pictures made of 0s and 1s, the time buttons, the tabs or the toggle: finance-product chrome that adds the busyness Mark rejected.",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: typed-character artwork marks no state, rank or warning (§6.3), and its serif display type departs from the one family in §3.",
           "sheet_section": "§6"
         }
       }
@@ -4790,6 +5246,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "A single built structure, made of visible blocks, as the only lit subject in a quiet one-colour scene: the place the opening animation could end, with the finished aqueduct standing alone before the dissolve to the homepage. Not the live 3D scene, the snow world or the pixel lettering: the build that must land exactly on the logo stays hand-built SVG (brand sheet §7), and a 3D engine is bespoke software on a brochure site (§6).",
           "sheet_section": "§7"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a full-screen 3D scene puts a picture before the task the first screen must open on (§6.2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4836,6 +5298,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Lady Justice beside an AI chat box is a legal product's cliché, not a person: Mark's legal background should show in him and his words, not in borrowed allegory (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: an old painting lending trust is decoration in a functional reference tool (§6.3), and the serif italic breaks §3.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4880,6 +5348,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "Michelangelo's hands under \"Break the Pattern. Rebuild Your Life.\" and a free-training button is a self-help campaign, the slogan-led tone Mark called an advocacy platform rather than a marketing vehicle (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: the diagram circles over a painting are ornament, not a marked difference (§6.3).",
           "sheet_section": "§6"
         }
       }
@@ -4929,6 +5403,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A children's storybook world with a giant bubbly name and a beta sign-up is the opposite of an experienced advisor speaking to development-bank staff (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: an illustrated marketing hero with a saturated red button, which §6.7 forbids.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -4978,6 +5458,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The building in the picture carrying on faintly across the join into the plain text panel: the aqueduct, or a photograph of one of Mark's projects, could fade behind his words the same way. Not the waitlist box or the row of faces with \"Join 1200+ others\": the one action is getting in touch with Mark (brand sheet §1), and no counts or endorsements may be invented.",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: half the width goes to an illustration, where §6.1 wants the width for the task's columns, and its green breaks the blue palette (§2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5020,6 +5506,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A dimmed painted landscape behind a phone chat mock-up and \"Try sandbox\" buttons is developer-product chrome for software Mark does not sell (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dimmed painting behind a dark marketing hero is decoration on a dark page, against §6.3 and the light palette of §2.",
           "sheet_section": "§6"
         }
       }
@@ -5067,6 +5559,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A cocktail bar's red-and-black page, dot-matrix lettering and a statue holding a martini have nothing to say to development-bank staff choosing an advisor (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a dark page with a saturated red-orange block, the jarring fill §6.7 forbids.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5114,6 +5612,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A glitch-streaked angel on black for a crypto yield app is the crypto chrome and visual noise furthest from a calm personal-advisor site (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a glitched engraving on black is decoration (§6.3), with serif display type against §3.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5158,6 +5662,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "Glowing green-to-blue light streaks on black under \"AI-native\" are AI-product chrome, the polished-agency look Mark set himself against (brand sheet §5).",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: light streaks on black set a mood and mark nothing (§6.3); the green serif italic breaks §2 and §3.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5200,6 +5710,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "A warm cream ground, close to the muted colour or legal-pad yellow Mark floated, left mostly empty for the headline, with one low horizon along the bottom where the aqueduct could stand once it is built. Not the \"Request a Demo\" button, the log-in link or the platform copy, which speak as a software firm, not as Mark (brand sheet §5).",
           "sheet_section": "§2"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a mostly empty photo first screen is the opposite of opening on the task (§6.2).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5246,6 +5762,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "adapt",
           "take": "An old-style headline with one phrase in a muted colour on an off-white page, and a scene filling the lower half of the first screen: the finished aqueduct could take that lower half. Not the 3D blocks, the meditation-app copy or the Sign In button, which is software chrome on a brochure site (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: the voxel landscape is decoration (§6.3) in red and green the one blue palette does not hold (§2).",
           "sheet_section": "§6"
         }
       }
@@ -5296,6 +5818,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A halftone-printed autumn valley under \"Book a trip\" is a leisure-travel mood, far from staff at development banks deciding whether to call an infrastructure advisor (brand sheet §1).",
           "sheet_section": "§1"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: an edge-to-edge halftone scene is texture for mood, not function (§6.3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5340,6 +5868,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "The arrangement with Mark in the scholar's place: a real photograph of him at full height on the right, his own words in an old-style headline on a white page on the left, and one blue \"Book a call\" button close to the logo blue (brand sheet §5). Not the classical painted figure or the orbit lines, and not the \"Trusted by 100k+ users\" logo row: no counts or client logos are held, and none may be invented.",
           "sheet_section": "§5"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a painted figure selling by association is decoration (§6.3), with serif display type against §3.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5386,6 +5920,12 @@ window.VAULT_DATA = {
           "groups": [],
           "verdict": "off-brand",
           "take": "A sign-in page with \"INITIALIZE ACCESS\" in techy capitals and character art has no place on a brochure site with no accounts (brand sheet §6).",
+          "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: giving half the screen to texture wastes the width §6.1 wants used for the task.",
           "sheet_section": "§6"
         }
       }
@@ -5435,6 +5975,12 @@ window.VAULT_DATA = {
           "verdict": "off-brand",
           "take": "A long software page of dashboards, pricing plans, alternating dark sections and a testimonial is the stacked, busy layout Mark rejected, on a site that sells nothing (brand sheet §6).",
           "sheet_section": "§6"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: a marketing page whose dark inverted bands are the blocks §6.7 forbids on a tinted page.",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5480,6 +6026,12 @@ window.VAULT_DATA = {
           "verdict": "adapt",
           "take": "One brushed ink scene in greys on a wide white page, with a single small figure for scale: the aqueduct could be drawn this way in the logo's grey, with Mark's words centred above it (brand sheet §4). Not the galaxy of stars, the spaced capitals, the \"Request beta access\" button or the status line, which are software chrome (§6).",
           "sheet_section": "§4"
+        },
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "off-brand",
+          "take": "Nothing to take: ink-wash hero art sets a mood and marks no state or warning (§6.3).",
+          "sheet_section": "§6"
         }
       }
     },
@@ -5684,7 +6236,15 @@ window.VAULT_DATA = {
       "licence": "No licence held — private reference only",
       "added": "2026-12-12",
       "file": "gov-uk-design-system-warning-text.png",
-      "project": "health-and-fitness"
+      "project": "health-and-fitness",
+      "fit": {
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "on-brand",
+          "take": "Add the heading that names the exception (\"Stop\", \"See a doctor\") above the bold line, which this one-sentence example lacks (§6.4); the icon may take the `alert` or `caution` token, whose jobs are a stop and a doctor note (§2), since shape and word already carry it. Cut the bordered white example frame: no white block on the tinted page (§6.7).",
+          "sheet_section": "§6"
+        }
+      }
     },
     {
       "id": "u-s-web-design-system-uswds-process-list",
@@ -5716,7 +6276,15 @@ window.VAULT_DATA = {
       "licence": "No licence held — private reference only",
       "added": "2026-12-12",
       "file": "u-s-web-design-system-uswds-process-list.png",
-      "project": "health-and-fitness"
+      "project": "health-and-fitness",
+      "fit": {
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "on-brand",
+          "take": "Take the circled numerals on one rail, and give today, next, done and held steps distinct marks on it, so the rail carries state rather than order alone (§6.3). Cut the docs page around it: the narrow central column with side rails (§6.1), the green badge and the solid blue preview bar.",
+          "sheet_section": "§6"
+        }
+      }
     },
     {
       "id": "gov-uk-design-system-details-component",
@@ -5747,7 +6315,15 @@ window.VAULT_DATA = {
       "licence": "No licence held — private reference only",
       "added": "2026-12-12",
       "file": "gov-uk-design-system-details-component.png",
-      "project": "health-and-fitness"
+      "project": "health-and-fitness",
+      "fit": {
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "on-brand",
+          "take": "Take the plain triangle-and-link toggle in `primary` (§2). Cut the docs page's narrow centred column and empty margins, which §6.1 calls a fault at 1536 px; the toggle sits on the app's tinted `bg`, never in a white example frame (§6.7).",
+          "sheet_section": "§6"
+        }
+      }
     },
     {
       "id": "workout-logging-app-multi-device-mockup",
@@ -5781,7 +6357,15 @@ window.VAULT_DATA = {
       "file": "workout-logging-app-multi-device-mockup.png",
       "project": "health-and-fitness",
       "image_recipe": "Clean product mockup on a pure white background: a front-facing modern smartphone, a second phone angled behind it and a dark smartwatch at lower left, all showing a light-themed fitness app UI in [SUBJECT: workout logging screen with set rows]. Key table rows pulled forward as translucent pale-green cards with soft shadows and green check buttons. Soft diffuse studio shadows, crisp UI detail, blue accent for primary actions.",
-      "composition": "The devices are centred and stacked in depth, with the watch overlapping at lower left and the highlighted rows breaking out of the phone's left and right edges."
+      "composition": "The devices are centred and stacked in depth, with the watch overlapping at lower left and the highlighted rows breaking out of the phone's left and right edges.",
+      "fit": {
+        "health-and-fitness": {
+          "groups": [],
+          "verdict": "adapt",
+          "take": "Take only the set table on the phone screen: one row per set under fixed columns, with the rest time beside the exercise name. Cut the device mockup, the floating shadowed cards and the pale-green done fill: a set is ticked with the `primary` tick box (§2), and green is outside the palette.",
+          "sheet_section": "§2"
+        }
+      }
     }
   ]
 },
