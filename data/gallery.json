@@ -5653,6 +5653,134 @@
           "sheet_section": "§5"
         }
       }
+    },
+    {
+      "id": "gov-uk-design-system-warning-text",
+      "title": "GOV.UK Design System — Warning text",
+      "collection": "technical-systems",
+      "page_parts": [
+        "buttons-forms-cards"
+      ],
+      "description": "A documentation page with a solid blue header bar holding the GOV.UK crown wordmark and a white search field, above a pale blue tab row with an underlined active \"Components\" item. Below sit a left sidebar of blue text links and a main column with breadcrumbs, a large bold sans-serif \"Warning text\" heading, a bordered example box showing a black circled exclamation mark beside bold text, and plain black body copy on white.",
+      "note": "A warning the eye finds by its icon and bold words, with no red block: Luc found the app's red \"jarring\" (health-and-fitness#384) and wants the design \"optimised for functionality\" (#380). For the routine and gym stops and the physio red flags.",
+      "keywords": [
+        "flat-vector",
+        "geometric"
+      ],
+      "vocabulary": [
+        "documentation layout",
+        "left sidebar navigation",
+        "high-contrast black on white",
+        "bold grotesque sans-serif",
+        "bordered example frame",
+        "underlined link affordance",
+        "solid colour header band",
+        "icon-plus-text warning callout"
+      ],
+      "origin": "third-party",
+      "source": "https://design-system.service.gov.uk/components/warning-text/",
+      "site_url": "https://design-system.service.gov.uk/components/warning-text/",
+      "licence": "No licence held — private reference only",
+      "added": "2026-12-12",
+      "file": "gov-uk-design-system-warning-text.png",
+      "project": "health-and-fitness"
+    },
+    {
+      "id": "u-s-web-design-system-uswds-process-list",
+      "title": "U.S. Web Design System (USWDS) – Process list component",
+      "collection": "technical-systems",
+      "page_parts": [
+        "how-it-works",
+        "buttons-forms-cards"
+      ],
+      "description": "A three-column documentation page: a bordered left sidebar list of component names, a central column with a large bold sans-serif \"Process list\" heading, a green \"Passed WCAG 2.1 AA\" badge and a solid blue \"Component preview\" bar, and a right \"On this page\" link rail. Below the bar a numbered step list shows circled numerals joined by a pale blue vertical line, with bold step titles and body text, under a dark navy header with a search box, outlined gold and white buttons and a tab-style secondary nav with a blue underline on the active item.",
+      "note": "Numbered steps on one rail, read top to bottom: Luc said \"I just need to know what exercises I'm doing on a day, whenever I happen to open the file\" (health-and-fitness#380). For the routine's list of moves.",
+      "keywords": [
+        "flat-vector",
+        "dense"
+      ],
+      "vocabulary": [
+        "three-column documentation layout",
+        "left sidebar navigation",
+        "sticky on-this-page rail",
+        "circled step numerals",
+        "vertical connector line",
+        "solid blue accordion header bar",
+        "status badge",
+        "high-contrast sans-serif"
+      ],
+      "origin": "third-party",
+      "source": "https://designsystem.digital.gov/components/process-list/",
+      "site_url": "https://designsystem.digital.gov/components/process-list/",
+      "licence": "No licence held — private reference only",
+      "added": "2026-12-12",
+      "file": "u-s-web-design-system-uswds-process-list.png",
+      "project": "health-and-fitness"
+    },
+    {
+      "id": "gov-uk-design-system-details-component",
+      "title": "GOV.UK Design System — Details component",
+      "collection": "technical-systems",
+      "page_parts": [
+        "buttons-forms-cards"
+      ],
+      "description": "A documentation page with a solid blue header bar holding the crown logo and a white search field, a pale blue tab strip below with an underlined active tab, and a left sidebar list of component links with the current one marked by a thick blue bar. The main column has breadcrumbs, a heavy black sans-serif \"Details\" heading, a lead sentence, and a hairline-bordered example box with a blue disclosure triangle and underlined link, then a bold subheading and body text on white.",
+      "note": "Detail hidden until asked for, so the list stays short: Luc said the old page meant \"I need to do lots of scrolling to read anything\" (health-and-fitness#380), and reads the list first, the cues and videos only when unsure (#383). For a move's videos and form notes, and the reasons on what to log.",
+      "keywords": [
+        "flat-vector",
+        "dense"
+      ],
+      "vocabulary": [
+        "left sidebar navigation",
+        "active-state bar indicator",
+        "hairline border",
+        "bold grotesque heading",
+        "underlined links",
+        "breadcrumb trail",
+        "disclosure triangle",
+        "high-contrast black on white"
+      ],
+      "origin": "third-party",
+      "source": "https://design-system.service.gov.uk/components/details/",
+      "site_url": "https://design-system.service.gov.uk/components/details/",
+      "licence": "No licence held — private reference only",
+      "added": "2026-12-12",
+      "file": "gov-uk-design-system-details-component.png",
+      "project": "health-and-fitness"
+    },
+    {
+      "id": "workout-logging-app-multi-device-mockup",
+      "title": "Hevy — set-by-set workout log",
+      "collection": "product-led-minimalism",
+      "page_parts": [
+        "buttons-forms-cards"
+      ],
+      "description": "A white-background product shot of two overlapping smartphones and a smartwatch. The front phone shows a 'Log Workout' screen with a Bench Press set table (SET, PREVIOUS, KG, REPS, RPE columns), a blue Finish button and a blue exercise title in a clean sans-serif. Two set rows are lifted out of the screen as pale-green floating cards with green check buttons, while the second phone shows a line chart and the watch shows a weight and reps stepper.",
+      "note": "One row per set with the same columns (set, last time, load, reps, tick) and the rest time on each exercise: Luc asked of the gym page \"You don't indicate how long to rest for between sets\" and wants \"an easy workout routine for me to follow\" (health-and-fitness#921). For the gym page's set-by-set session.",
+      "keywords": [
+        "flat-vector",
+        "pastel"
+      ],
+      "vocabulary": [
+        "multi-device mockup",
+        "floating UI cards",
+        "overlapping layers",
+        "soft drop shadow",
+        "pale green highlight",
+        "white space",
+        "rounded corners",
+        "data table rows",
+        "sans-serif UI type"
+      ],
+      "origin": "third-party",
+      "source": "https://www.hevyapp.com/features/",
+      "site_url": "https://www.hevyapp.com/features/",
+      "licence": "No licence held — private reference only",
+      "added": "2026-12-12",
+      "file": "workout-logging-app-multi-device-mockup.png",
+      "project": "health-and-fitness",
+      "image_recipe": "Clean product mockup on a pure white background: a front-facing modern smartphone, a second phone angled behind it and a dark smartwatch at lower left, all showing a light-themed fitness app UI in [SUBJECT: workout logging screen with set rows]. Key table rows pulled forward as translucent pale-green cards with soft shadows and green check buttons. Soft diffuse studio shadows, crisp UI detail, blue accent for primary actions.",
+      "composition": "The devices are centred and stacked in depth, with the watch overlapping at lower left and the highlighted rows breaking out of the phone's left and right edges."
     }
   ]
 }
