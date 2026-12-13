@@ -425,7 +425,8 @@
 		{
 			"tag": "v4.5.0",
 			"type": "choice",
-			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737)."
+			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
+			"declined": true
 		}
 	],
 	"pythonRoutes": {
