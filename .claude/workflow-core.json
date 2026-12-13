@@ -4,7 +4,7 @@
 	"tracker": "lucmoseley/design-vault-tracker",
 	"codeRepo": "lucmoseley/design-vault",
 	"modules": ["comments"],
-	"walkedTo": "v4.4.0",
+	"walkedTo": "v4.5.0",
 	"refillPanel": true,
 	"admissionGate": true,
 	"commands": {
@@ -421,6 +421,51 @@
 			"tag": "v4.1.0",
 			"type": "act",
 			"text": "§G20 (a variable a run cannot do without is read and checked at the entry point, in every language): list environment reads with `git grep -nE -e 'process\\.env\\b' -e 'os\\.environ' -e 'os\\.getenv' -- '*.ts' '*.tsx' '*.mts' '*.cts' '*.js' '*.mjs' '*.cjs' '*.py' ':!*.test.*' ':!*.spec.*' ':(exclude,glob)**/test_*.py' ':(exclude,glob)**/*_test.py' ':(exclude,glob)**/conftest.py'` and `git grep -nP '\\$\\{[A-Z][A-Z0-9_]*(\\}|:\\?)|\\$[A-Z][A-Z0-9_]*\\b' -- '*.sh'` (it lists uppercase locals too: judge only those read from the environment), and move each required one to the entry point, checked before any work, its error naming the variable."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "act",
+			"text": "If your `.claude/workflow-core.json` lists `guard-dispatch-rewrite` under `disabled`, list `guard-dispatch-gate` instead: `scripts/guard-dispatch.js` reads `disabled` by core name, and the old name silences nothing (workflow-core#7660)."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "notice",
+			"text": "A new `UserPromptSubmit` hook, `mark-ruling-owed.mts`, marks a ruling owed when the founder answers a lettered round or a resume pointer; `claim-issue.js` marks one for a round answered on the tracker, and `inject-founder-wording.js` one when the founder reverses a ruling. `Stop` refuses until the session runs `node \"$WFC_PLUGIN_ROOT\"/scripts/record-ruling.mts <n> --question <q> …`, or `--none \"<why>\"` (workflow-core#7737, workflow-core#7852). The first record creates and commits `.claude/rulings/`, and scripted filings then carry a `Rulings: none` line (workflow-core#7811); once the register holds an in-force entry, the commit-msg `Rulings:` trailer check applies, and a lettered round is held until it asks the founder to confirm each unconfirmed entry (workflow-core#7737). Ids take the form `R<ticket>-<k>` (workflow-core#7822), reserved in a machine-wide ledger (workflow-core#7823). `node \"$WFC_PLUGIN_ROOT\"/scripts/rulings-backfill.mts` back-fills the register from closed issues (workflow-core#7737)."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "choice",
+			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737)."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "notice",
+			"text": "Admission holds launches below 10% free disk, and below 15% the reaper removes ended jobs' landed worktrees without the 3-day keep and clears the shared Node compile cache; `session-checkout.js reopen` rebuilds one and restores its archived uncommitted changes (workflow-core#7836, workflow-core#7622); nothing to do."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "notice",
+			"text": "The main-checkout write guard refuses a git write run through `timeout`, `nice`, `sudo`, `env` or `nohup` (workflow-core#7799); nothing to do."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "notice",
+			"text": "`write-secret` refuses an NFS store when the trusted `ls` cannot show an NFSv4 ACL: GNU coreutils before 9.2, uutils, toybox, or an `ls` it cannot run (workflow-core#7787, workflow-core#7645). Install coreutils 9.2 or later if you keep secrets on NFS."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "act",
+			"text": "If a script of yours tests `claim-issue.js` or `dispatch-sessions` for exit 2, test for 1 instead: both exit 1 on a runtime refusal and 2 only on a usage error (workflow-core#7792, workflow-core#7667). `rg -n 'claim-issue|dispatch-sessions' scripts .claude` lists the callers to check."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "notice",
+			"text": "`resolve-ticket.js` refuses a close comment that cites the ticket's own round as its ruling (workflow-core#7791); nothing to do."
+		},
+		{
+			"tag": "v4.5.0",
+			"type": "notice",
+			"text": "The refill loop types the park prompt into a hand-woken session left idle (workflow-core#7707); level-main prunes deleted remote-tracking refs (workflow-core#7757); session start reports a failed away-runner fsck (workflow-core#7758); outcome-review counts a session fixed only from the release carrying the fix (workflow-core#7721); nothing to do."
 		}
 	],
 	"pythonRoutes": {
