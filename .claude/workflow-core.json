@@ -427,21 +427,6 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
-		},
-		{
-			"tag": "v4.6.0",
-			"type": "act",
-			"text": "Strip the `confirmed` and `verbatim` keys from every entry in `.claude/rulings/register.jsonl`, then commit the file citing workflow-core#7906 and workflow-core#7911. This release ignores both keys, so nothing breaks while they remain: `node -e \"const fs=require('node:fs'),f='.claude/rulings/register.jsonl';if(fs.existsSync(f))fs.writeFileSync(f,fs.readFileSync(f,'utf8').split('\\n').map(l=>{if(!l.trim())return l;const r=JSON.parse(l);delete r.confirmed;delete r.verbatim;return JSON.stringify(r)}).join('\\n'))\"`"
-		},
-		{
-			"tag": "v4.6.0",
-			"type": "notice",
-			"text": "The `Stop` guard no longer holds a lettered round until it asks the founder to confirm register entries. `record-ruling.mts` no longer takes `--confirm`, `--reject` or `--class-of`, and it retires the old entry on a prose `--supersedes` or `--reverses` at once. `rulings-backfill.mts` has no `batch` step: `apply` writes the checked drafts with no `--confirmed` or `--spot-check-errors` (workflow-core#7906). Nothing to do."
-		},
-		{
-			"tag": "v4.6.0",
-			"type": "notice",
-			"text": "`record-ruling.mts` no longer takes `--verbatim` (workflow-core#7911). Nothing to do."
 		}
 	],
 	"pythonRoutes": {
