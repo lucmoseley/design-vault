@@ -1,4 +1,5 @@
 "use strict";
+require("./no-git-env");
 const assert = require("node:assert/strict");
 const { spawnSync, execFileSync } = require("node:child_process");
 const fs = require("node:fs");
