@@ -1,4 +1,6 @@
 import math
+import os
+import sys
 
 
 # Playwright's clock: https://playwright.dev/python/docs/clock
@@ -25,3 +27,24 @@ class PageClock:
 
     def origin(self, page):
         return page.evaluate(f"() => {self.origin_js}")
+
+
+# #732
+_CLOCKED_SOURCE = (
+    "import runpy, sys; sys.path[:0] = sys.argv[1:3]; import siblings, page_clock; "
+    "prelude = siblings.load(sys.argv[1], 'access-page.py'); prelude.CLOCK = page_clock.PageClock(); "
+    "sys.argv = sys.argv[3:]; runpy.run_path(sys.argv[0], run_name='__main__')"
+)
+
+
+def clocked_command(script, *args):
+    here = os.path.dirname(os.path.abspath(__file__))
+    return [
+        sys.executable,
+        "-c",
+        _CLOCKED_SOURCE,
+        os.path.dirname(script),
+        here,
+        script,
+        *args,
+    ]

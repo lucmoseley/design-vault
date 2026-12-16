@@ -1,3 +1,4 @@
+# #841
 import concurrent.futures
 import json
 import os
@@ -15,6 +16,7 @@ SCRIPT = os.path.join(
 )
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import page_clock  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "access")
 PARTS = os.path.join(FIXTURES, "contrast-tier01-parts.json")
@@ -31,6 +33,7 @@ with open(contrasts.TABLE, encoding="utf8") as fh:
 TABLE = contrasts.parse_table(TABLE_TEXT)
 
 RUN_S, ARGUMENT_RUN_S = 600, 120  # guess, #501
+PARALLEL = 4  # guess, #841
 SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 
@@ -38,15 +41,14 @@ DONE = {}
 def run(name, *args, parts=PARTS, key=None):
     out = os.path.join(SCRATCH.name, key or name)
     r = child.run(
-        [
-            sys.executable,
+        page_clock.clocked_command(
             SCRIPT,
             os.path.join(FIXTURES, f"contrast-tier01-{name}.html"),
             "--out",
             out,
             *(("--parts", parts) if parts else ()),
             *args,
-        ],
+        ),
         timeout=RUN_S,
     )
     found = None
@@ -96,7 +98,7 @@ def setUpModule():
             "later", parts=os.path.join(FIXTURES, "contrast-tier01-later-parts.json")
         ),
     }
-    with concurrent.futures.ThreadPoolExecutor(2) as pool:
+    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
         DONE.update(zip(runs, pool.map(lambda go: go(), runs.values()), strict=True))
 
 

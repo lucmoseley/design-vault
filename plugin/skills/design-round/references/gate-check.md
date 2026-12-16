@@ -62,7 +62,7 @@ Under `vault.affordance` it answers each split part, and `unlisted` where a crit
 
 Fix each fault. **A clash a critic names is never fixed by the building session**, however plain the fix looks: it goes to the reveal.
 
-**Keep the before renders** (design-vault#320). Before a pass's first fix, copy `gate/answered.json` to `gate/before-<n>.json`, `<n>` counting the re-checks, and, for each candidate the pass fixes, every folder of renders §3's critics got into `<candidate>/before-<n>/`. After each fix, re-run that candidate's script and code questions and update `gate/answered.json`. A script or code fault is gone only where its re-run passes. Then make each of its renders again, into its own folder, as it was first made:
+**Keep the before renders** (design-vault#320). Before a pass's first fix, copy `gate/answered.json` to `gate/before-<n>.json`, `<n>` counting the re-checks, and, for each candidate the pass fixes, every folder of renders §3's critics got into `<candidate>/before-<n>/`. After each fix, re-run that candidate's code questions and the script questions whose scripts the finish list `--since` the fix's base commit names (design-round §1c step 4), and update `gate/answered.json`. A script or code fault is gone only where its re-run passes. Then make each of its renders again, into its own folder, as it was first made:
 
 - `layout/`, by the sweep (design-round §4);
 - `sheet/`, by `contact-sheet.py`;

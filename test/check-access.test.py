@@ -121,18 +121,8 @@ def script(*args, timeout):
     return child.run([sys.executable, SCRIPT, *args], timeout=timeout)
 
 
-# #732
-CLOCKED = (
-    "import runpy, sys; sys.path[:0] = sys.argv[1:3]; import siblings, page_clock; "
-    "prelude = siblings.load(sys.argv[1], 'access-page.py'); prelude.CLOCK = page_clock.PageClock(); "
-    "sys.argv = sys.argv[3:]; runpy.run_path(sys.argv[0], run_name='__main__')"
-)
-
-
 def clocked(*args, timeout):
-    return child.run(
-        [sys.executable, "-c", CLOCKED, SCRIPTS, HERE, SCRIPT, *args], timeout=timeout
-    )
+    return child.run(page_clock.clocked_command(SCRIPT, *args), timeout=timeout)
 
 
 def check(name):
