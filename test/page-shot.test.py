@@ -11,6 +11,8 @@ from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
 sys.path.insert(0, SCRIPTS)
+sys.path.insert(0, HERE)
+import child  # noqa: E402
 import siblings  # noqa: E402
 
 page_shot = siblings.load(SCRIPTS, "page-shot.py")
@@ -114,4 +116,4 @@ class Chromium(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    child.main()
