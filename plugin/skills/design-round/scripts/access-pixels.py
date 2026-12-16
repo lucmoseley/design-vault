@@ -73,7 +73,7 @@ def window(image, rect):
 
 
 def full_page(page, regions):
-    return Frame.decode(page_shot.png(page, animations="disabled"), regions)
+    return Frame.tiled(list(page_shot.tiles(page, animations="disabled")), regions)
 
 
 class Frame:  # #842
@@ -82,19 +82,35 @@ class Frame:  # #842
         self._boxes = np.array(boxes, dtype=int).reshape(-1, 4)
 
     @classmethod
-    def decode(cls, png, regions):
-        image = Image.open(io.BytesIO(png))
-        if image.mode != "RGB":
-            image = image.convert("RGB")
-        shape = (image.height, image.width, 3)
+    def tiled(cls, pngs, regions):  # #845
+        images = [Image.open(io.BytesIO(png)) for png in pngs]
+        shape = (sum(i.height for i in images), images[0].width, 3)
         boxes = [
             b
             for b in dict.fromkeys(_box(shape, r) for r in regions)
             if b[2] > b[0] and b[3] > b[1]
         ]
-        frame = cls(shape, boxes, [np.asarray(image.crop(b)) for b in boxes])
-        image.close()
-        return frame
+        crops = [np.empty((b[3] - b[1], b[2] - b[0], 3), np.uint8) for b in boxes]
+        top = 0
+        for image in images:
+            bottom = top + image.height
+            hits = [
+                (b, c)
+                for b, c in zip(boxes, crops, strict=True)
+                if b[1] < bottom and b[3] > top
+            ]
+            if hits:
+                band = np.asarray(
+                    image if image.mode == "RGB" else image.convert("RGB")
+                )
+                for (left, b_top, right, b_bottom), crop in hits:
+                    y0, y1 = max(b_top, top), min(b_bottom, bottom)
+                    crop[y0 - b_top : y1 - b_top] = band[
+                        y0 - top : y1 - top, left:right
+                    ]
+            image.close()
+            top = bottom
+        return cls(shape, boxes, crops)
 
     def window(self, rect):
         left, top, right, bottom = _bounds(self, rect)

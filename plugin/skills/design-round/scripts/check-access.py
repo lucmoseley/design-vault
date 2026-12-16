@@ -13,11 +13,12 @@ rings are drawn, coloured and triggered.
 
 USAGE
   python3 check-access.py <url or file> --out DIR [--logotype SELECTOR]… [--parts FILE]
-        [--contrast-table FILE] [--timeout MS]
+        [--contrast-table FILE] [--timeout MS] [--jobs N]
   python3 check-access.py <url or file> --out DIR --pointer [--pointer-table FILE] [--timeout MS]
 
 It loads the page at conditions.py's desktop and phone widths, the latter
-with a touch screen, lets its fonts load and its animations finish as
+with a touch screen, each in a browser of its own where --jobs and free
+memory allow, lets its fonts load and its animations finish as
 conditions.py does, and measures each question at both:
 
 - vault.contrast: every line of text, each ::before and ::after whose content
@@ -1255,7 +1256,7 @@ def watched_from_now(page, watch_ms):
 
 
 def full_shot(page):
-    return page_shot.png(page)
+    return list(page_shot.tiles(page))
 
 
 class DrawnWatch:
@@ -1290,7 +1291,7 @@ class DrawnWatch:
 
 def drawn_unmeasured(painted, before, after):
     regions = [p["rect"] for p in painted]
-    a, b = (maths.Frame.decode(png, regions) for png in (before, after))
+    a, b = (maths.Frame.tiled(pngs, regions) for pngs in (before, after))
     drawn = []
     for p in painted:
         x, y = maths.pixels(a, p["rect"]), maths.pixels(b, p["rect"])
@@ -1658,41 +1659,52 @@ def merge(into, more):
             mine.extend(theirs)
 
 
+def viewport_answers(browser, at, name, width):
+    with conditions.open_page(
+        browser,
+        at.url,
+        width=width,
+        timeout=at.timeout,
+        init_scripts=(LISTEN_JS,),
+    ) as page:
+        looping = conditions.settle(page)
+        got, shots = read_texts(page, at.logotype)
+        measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
+        light = contrasts.signature(page)
+        merge(measured, tab_walk(page, at.carousels))
+        driven, measured["vault.pause"] = motion_answers(
+            page.context, at.url, at.carousels, mouse=name == "desktop"
+        )
+        merge(measured, driven)
+    answered, judge_readings = judge(got, shots, measured, at.table)
+    answered["vault.theme-contrast"] = theme_answer(
+        browser,
+        at,
+        width,
+        light=light,
+        answered=answered,
+        readings=judge_readings + contrast_readings,
+    )
+    return (name, answered), looping
+
+
 def run(at):
-    found, looping = [], 0
-    tick = progress.Progress("access").tick
+    def share(browser, viewports, step):
+        got = []
+        for name, width, _ in viewports:
+            got.append(viewport_answers(browser, at, name, width))
+            step()
+        return got
+
     with runner.chromium() as browser:
-        for n, (name, width, _) in enumerate(conditions.VIEWPORTS, 1):
-            with conditions.open_page(
-                browser,
-                at.url,
-                width=width,
-                timeout=at.timeout,
-                init_scripts=(LISTEN_JS,),
-            ) as page:
-                looping = max(looping, conditions.settle(page))
-                got, shots = read_texts(page, at.logotype)
-                measured, contrast_readings = contrast_answers(
-                    page, at, (got, shots), at.table
-                )
-                light = contrasts.signature(page)
-                merge(measured, tab_walk(page, at.carousels))
-                driven, measured["vault.pause"] = motion_answers(
-                    page.context, at.url, at.carousels, mouse=name == "desktop"
-                )
-                merge(measured, driven)
-            answered, judge_readings = judge(got, shots, measured, at.table)
-            answered["vault.theme-contrast"] = theme_answer(
-                browser,
-                at,
-                width,
-                light=light,
-                answered=answered,
-                readings=judge_readings + contrast_readings,
-            )
-            found.append((name, answered))
-            tick(width=(n, len(conditions.VIEWPORTS)))
-    return found, looping
+        got = runner.spread(
+            browser,
+            list(conditions.VIEWPORTS),
+            share,
+            jobs=at.jobs,
+            tick=progress.Progress("access").tick,
+        )
+    return [found for found, _ in got], max(looping for _, looping in got)
 
 
 def report(url, result, *, looping, json_path, questions):
@@ -1751,6 +1763,7 @@ def parse(argv):
         metavar="MS",
         help="for each load",
     )
+    runner.jobs_argument(p, "measure the widths")
     p.add_argument(
         "--parts",
         dest="parts_file",

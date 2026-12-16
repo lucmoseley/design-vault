@@ -425,8 +425,8 @@ class Arithmetic(unittest.TestCase):
         png = io.BytesIO()
         Image.fromarray(whole).save(png, "PNG")
         text, control = [10.4, 20.5, 30.6, 32.5], [40, 70, 58, 95]
-        kept = maths.Frame.decode(
-            png.getvalue(),
+        kept = maths.Frame.tiled(
+            [png.getvalue()],
             [maths.text_region(text), maths.edge_region(control)],
         )
         self.assertEqual(kept.shape, whole.shape)
@@ -444,6 +444,23 @@ class Arithmetic(unittest.TestCase):
         self.assertFalse(maths.window(ink, text).any())
         with self.assertRaises(LookupError):
             maths.window(kept, [0, 50, 10, 60])
+
+    def test_a_shot_taken_in_tiles_reads_as_the_whole_shot_across_their_seams_845(
+        self,
+    ):
+        whole = np.random.default_rng(845).integers(0, 256, (90, 60, 3), np.uint8)
+        tiles = []
+        for top, bottom in ((0, 30), (30, 61), (61, 90)):
+            png = io.BytesIO()
+            Image.fromarray(whole[top:bottom]).convert("RGBA").save(png, "PNG")
+            tiles.append(png.getvalue())
+        regions = [[5, 20, 40, 70], [0, 0, 60, 10], [50, 85, 60, 90]]
+        kept = maths.Frame.tiled(tiles, regions)
+        self.assertEqual(kept.shape, whole.shape)
+        for rect in regions:
+            self.assertTrue(
+                (maths.window(kept, rect) == maths.window(whole, rect)).all()
+            )
 
     def test_text_whose_page_holds_its_fill_cannot_be_measured(self):
         ink = np.ones((20, 40), dtype=bool)
@@ -725,7 +742,7 @@ class DrawnWatchBeside(unittest.TestCase):  # #694
         access, drawn, watch, got, read_at = self.watched(400)
         self.assertAlmostEqual(got, read_at)
         self.assertEqual(
-            (drawn.loads, shot_number(watch.before), shot_number(watch.after)),
+            (drawn.loads, shot_number(*watch.before), shot_number(*watch.after)),
             (1, 1, 2),
         )
         self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS - 400)
@@ -736,7 +753,7 @@ class DrawnWatchBeside(unittest.TestCase):  # #694
         access, drawn, watch, got, read_at = self.watched(1500)
         self.assertAlmostEqual(got, read_at)
         self.assertEqual(
-            (drawn.loads, shot_number(watch.before), shot_number(watch.after)),
+            (drawn.loads, shot_number(*watch.before), shot_number(*watch.after)),
             (2, 2, 3),
         )
         self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS)
