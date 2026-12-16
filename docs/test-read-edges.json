@@ -2741,6 +2741,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/progress.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/progress_lines.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/ps-fake.js": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
