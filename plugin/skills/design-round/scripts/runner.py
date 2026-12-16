@@ -318,6 +318,10 @@ def chromium(args=(), launch=None):
 
 
 def free_mb():
+    return min(_machine_free_mb(), _group_free_mb())
+
+
+def _machine_free_mb():
     try:
         with open(os.environ.get("DESIGN_VAULT_MEMINFO", "/proc/meminfo")) as info:
             return next(
@@ -327,6 +331,29 @@ def free_mb():
             )
     except (OSError, StopIteration, ValueError):
         return 0
+
+
+def _group_free_mb():
+    root = os.environ.get("DESIGN_VAULT_CGROUP_ROOT", "/sys/fs/cgroup")
+    try:
+        with open(os.environ.get("DESIGN_VAULT_CGROUP", "/proc/self/cgroup")) as own:
+            path = next(line[3:].strip() for line in own if line.startswith("0::"))
+    except (OSError, StopIteration):
+        return float("inf")
+    free = float("inf")
+    group = pathlib.PurePosixPath(path)
+    for at in (group, *group.parents):
+        here = os.path.join(root, str(at).lstrip("/"))
+        try:
+            with open(os.path.join(here, "memory.max")) as most:
+                limit = most.read().strip()
+            with open(os.path.join(here, "memory.current")) as used:
+                current = int(used.read())
+        except (OSError, ValueError):
+            continue
+        if limit != "max":
+            free = min(free, (int(limit) - current) // (1 << 20))
+    return free
 
 
 def slots_dir():

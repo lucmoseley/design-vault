@@ -56,6 +56,25 @@ class Spread(unittest.TestCase):
             )
         self.assertEqual(runner.extra_slots(2), [])
 
+    def test_no_extra_browser_starts_past_its_cgroups_memory_833(self):
+        groups = os.environ["DESIGN_VAULT_CGROUP_ROOT"]
+        for name, value in (
+            ("memory.max", str(8 << 30)),
+            (
+                "memory.current",
+                str((8 << 30) - ((runner.SPARE_MB + runner.BROWSER_MB - 1) << 20)),
+            ),
+        ):
+            with open(os.path.join(groups, name), "w") as fh:
+                fh.write(value)
+        self.assertEqual(runner.extra_slots(2), [])
+        with open(os.path.join(groups, "memory.current"), "w") as fh:
+            fh.write("0")
+        held = runner.extra_slots(2)
+        self.assertEqual(len(held), 2)
+        for slot in held:
+            slot.close()
+
     def test_a_slot_it_cannot_open_leaves_the_sweep_fewer_browsers_833(self):
         os.environ["DESIGN_VAULT_BROWSER_SLOTS"] = os.environ["DESIGN_VAULT_MEMINFO"]
         self.assertEqual(runner.extra_slots(2), [])
