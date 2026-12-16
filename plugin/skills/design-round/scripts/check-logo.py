@@ -420,6 +420,8 @@ def read_artboard(path, box):
 
 
 def read_page(browser, args):
+    from PIL import Image
+
     context = browser.new_context(
         viewport=args.viewport_size, device_scale_factor=args.scale
     )
@@ -442,7 +444,7 @@ def read_page(browser, args):
                 [f"--at {args.at} matches {found.count()} elements, not one"]
             )
         r = found.element_handle().evaluate(RECT_JS)
-        shot = page_shot.image(page).convert("RGB")
+        shot = Image.fromarray(page_shot.rgb(page))
     finally:
         context.close()
     s = args.scale

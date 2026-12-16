@@ -7,7 +7,7 @@ import zlib
 
 # measured: tiles this size held Chromium's GPU process near 0.3 GB on a 42,000 px page (#836)
 TILE_PIXELS = 1 << 23
-# guess: a scale given to two decimals, as every caller's is (#836)
+# guess: a device scale given to two decimals, as the checks' own are (#836)
 SCALE_DENOMINATOR = 100
 
 # Playwright 1.61's own measure of the page for full_page:
@@ -39,48 +39,37 @@ def _tiles(page, clip, tile_pixels, options):
         x1 = max(0, min(clip["x"] + clip["width"], size["width"]))
         y1 = max(0, min(clip["y"] + clip["height"], size["height"]))
     if x1 <= x0 or y1 <= y0:
-        return [page.screenshot(full_page=True, clip=clip, **options)]
-    return [
-        page.screenshot(
-            full_page=True,
-            clip={"x": x0, "y": y, "width": x1 - x0, "height": h},
-            **options,
-        )
-        for y, h in _bands(y0, y1, x1 - x0, size["scale"], tile_pixels=tile_pixels)
-    ]
+        yield page.screenshot(full_page=True, clip=clip, **options)
+        return
+    for y, h in _bands(y0, y1, x1 - x0, size["scale"], tile_pixels=tile_pixels):
+        band = {"x": x0, "y": y, "width": x1 - x0, "height": h}
+        yield page.screenshot(full_page=True, clip=band, **options)
 
 
-def _opened(page, clip, tile_pixels, options):
+def _opened(pngs):
     from PIL import Image
 
-    return [
-        Image.open(io.BytesIO(png)) for png in _tiles(page, clip, tile_pixels, options)
-    ]
+    for png in pngs:
+        yield Image.open(io.BytesIO(png))
 
 
-def image(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
-    from PIL import Image
+def _rows(tiles):
+    import numpy as np
 
-    tiles = _opened(page, clip, tile_pixels, options)
-    out = Image.new(tiles[0].mode, (tiles[0].width, sum(t.height for t in tiles)))
-    y = 0
     for tile in tiles:
         with contextlib.closing(tile):
-            out.paste(tile.convert(out.mode), (0, y))
-            y += tile.height
-    return out
+            yield np.asarray(tile.convert("RGB"))
 
 
 def rgb(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
     import numpy as np
 
-    tiles = _opened(page, clip, tile_pixels, options)
+    tiles = list(_opened(_tiles(page, clip, tile_pixels, options)))
     out = np.empty((sum(t.height for t in tiles), tiles[0].width, 3), np.uint8)
     y = 0
-    for tile in tiles:
-        with contextlib.closing(tile):
-            out[y : y + tile.height] = np.asarray(tile.convert("RGB"))
-            y += tile.height
+    for rows in _rows(tiles):
+        out[y : y + len(rows)] = rows
+        y += len(rows)
     return out
 
 
@@ -89,38 +78,41 @@ def _chunk(fh, kind, data):
     fh.write(struct.pack(">I", zlib.crc32(kind + data)))
 
 
+def _header(width, height):
+    return struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+
+
 def _write_png(fh, tiles):
     import numpy as np
 
-    width, height = tiles[0].width, sum(t.height for t in tiles)
+    start = fh.tell()
     fh.write(b"\x89PNG\r\n\x1a\n")
-    _chunk(
-        fh,
-        b"IHDR",
-        struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0),
-    )
-    squeeze = zlib.compressobj(6)
-    above = np.zeros((1, width, 3), np.uint8)
-    for tile in tiles:
-        with contextlib.closing(tile):
-            rows = np.asarray(tile.convert("RGB"))
+    _chunk(fh, b"IHDR", _header(0, 0))
+    squeeze = zlib.compressobj()
+    above, height = None, 0
+    for rows in _rows(tiles):
+        if above is None:
+            above = np.zeros_like(rows[:1])
         up = rows - np.concatenate([above, rows[:-1]])
-        above = rows[-1:]
+        above, height = rows[-1:], height + len(rows)
         lines = np.concatenate(
             [np.full((len(rows), 1), 2, np.uint8), up.reshape(len(rows), -1)], axis=1
         )
         _chunk(fh, b"IDAT", squeeze.compress(lines.tobytes()))
     _chunk(fh, b"IDAT", squeeze.flush())
     _chunk(fh, b"IEND", b"")
+    end = fh.tell()
+    fh.seek(start + 8)
+    _chunk(fh, b"IHDR", _header(above.shape[1], height))
+    fh.seek(end)
 
 
 def png(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
     out = io.BytesIO()
-    _write_png(out, _opened(page, clip, tile_pixels, options))
+    _write_png(out, _opened(_tiles(page, clip, tile_pixels, options)))
     return out.getvalue()
 
 
 def save(page, path, clip=None, *, tile_pixels=TILE_PIXELS, **options):
-    tiles = _opened(page, clip, tile_pixels, options)
     with open(path, "wb") as fh:
-        _write_png(fh, tiles)
+        _write_png(fh, _opened(_tiles(page, clip, tile_pixels, options)))

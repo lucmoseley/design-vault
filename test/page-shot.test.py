@@ -1,4 +1,4 @@
-# measured: 13 s, over the 10 s budget, for one Chromium launch at three device scales (#836)
+# #836
 import io
 import os
 import sys
@@ -27,6 +27,7 @@ PAGE = (
     + "<footer style='position:fixed;bottom:0;height:30px;width:100%;background:#00f8'>foot</footer></body>"
 )
 VIEW = {"width": 320, "height": 400}
+# guess: 300 rows a band, so the 60-row page takes more than two (#836)
 TILE = VIEW["width"] * 300
 
 
