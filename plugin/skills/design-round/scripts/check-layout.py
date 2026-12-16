@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """USAGE
   python3 check-layout.py <url or file> --out DIR [--cta SELECTOR] [--step PX]
-        [--devices LOW-HIGH] [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP]
+        [--devices LOW-HIGH] [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N]
         [--timeout MS] [--text spacing|zoom|size]… [--table FILE]
         [--records [--parts FILE] [--brief kind=app|site] [--brief page=reading|default|canvas]]
         [--focal SELECTOR=X,Y,W,H]…
@@ -148,7 +148,6 @@ import argparse  # noqa: E402
 import collections  # noqa: E402
 import copy  # noqa: E402
 import re  # noqa: E402
-import threading  # noqa: E402
 
 import siblings  # noqa: E402
 
@@ -1112,28 +1111,18 @@ def run(at, when):
     text = {name: [] for name in at.text}
     rec = Records(at) if at.records else None
     tick = progress.Progress("layout").tick
-    done, ticking = [0], threading.Lock()
     with runner.chromium() as browser:
         viewer = Viewer(browser, at, rec)
 
-        def share(own, some):
-            mine = viewer if own is browser else Viewer(own, at, rec)
+        def share(own, some, step):
+            viewer_here = viewer if own is browser else Viewer(own, at, rec)
             got = []
             for width in some:
-                got.append(at_width(mine, at, width, rec))
-                with ticking:
-                    done[0] += 1
-                    tick(width=(done[0], len(widths)))
+                got.append(at_width(viewer_here, at, width, rec))
+                step()
             return got
 
-        swept = sorted(
-            (
-                got
-                for part in runner.spread(browser, widths, share, jobs=at.jobs)
-                for got in part
-            ),
-            key=lambda got: got[0],
-        )
+        swept = runner.spread(browser, widths, share, jobs=at.jobs, tick=tick)
         for width, loops, art, faults, part, more in swept:
             looping = max(looping, loops)
             arts.append((width, art))
@@ -1235,14 +1224,14 @@ def span_arguments(p, read="sweep"):
     )
     p.add_argument(
         "--jobs",
-        type=browsers,
+        type=count_of_browsers,
         metavar="N",
         default=runner.JOBS_MOST,
         help=f"browsers to {read} with at once, {runner.JOBS_MOST} by default; past the first, each takes free memory and one of {runner.EXTRA_SLOTS} slots the machine's sweeps share, or the sweep goes on without it",
     )
 
 
-def browsers(text):
+def count_of_browsers(text):
     if not text.isdigit() or int(text) < 1:
         raise argparse.ArgumentTypeError(f"wants a whole number from 1, got {text!r}")
     return int(text)
