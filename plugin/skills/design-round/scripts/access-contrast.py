@@ -1,8 +1,8 @@
 import collections
 import functools
 import os
-import sys
 import re
+import sys
 
 import numpy as np
 

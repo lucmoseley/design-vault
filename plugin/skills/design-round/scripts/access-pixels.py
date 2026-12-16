@@ -12,6 +12,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
+page_shot = siblings.load(HERE, "page-shot.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -72,7 +73,7 @@ def window(image, rect):
 
 
 def full_page(page, regions):
-    return Frame.decode(page.screenshot(full_page=True, animations="disabled"), regions)
+    return Frame.decode(page_shot.png(page, animations="disabled"), regions)
 
 
 class Frame:  # #842
