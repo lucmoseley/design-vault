@@ -30,7 +30,7 @@ def _bands(top, bottom, width, scale, *, tile_pixels):
     return [(y, min(step, bottom - y)) for y in tops]
 
 
-def _tiles(page, clip, tile_pixels, options):
+def tiles(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
     size = page.evaluate(SIZE_JS)
     x0, y0, x1, y1 = 0, 0, *((size["width"], size["height"]) if size else (0, 0))
     if size and clip is not None:
@@ -64,10 +64,10 @@ def _rows(tiles):
 def rgb(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
     import numpy as np
 
-    tiles = list(_opened(_tiles(page, clip, tile_pixels, options)))
-    out = np.empty((sum(t.height for t in tiles), tiles[0].width, 3), np.uint8)
+    opened = list(_opened(tiles(page, clip, tile_pixels=tile_pixels, **options)))
+    out = np.empty((sum(t.height for t in opened), opened[0].width, 3), np.uint8)
     y = 0
-    for rows in _rows(tiles):
+    for rows in _rows(opened):
         out[y : y + len(rows)] = rows
         y += len(rows)
     return out
@@ -109,10 +109,10 @@ def _write_png(fh, tiles):
 
 def png(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
     out = io.BytesIO()
-    _write_png(out, _opened(_tiles(page, clip, tile_pixels, options)))
+    _write_png(out, _opened(tiles(page, clip, tile_pixels=tile_pixels, **options)))
     return out.getvalue()
 
 
 def save(page, path, clip=None, *, tile_pixels=TILE_PIXELS, **options):
     with open(path, "wb") as fh:
-        _write_png(fh, _opened(_tiles(page, clip, tile_pixels, options)))
+        _write_png(fh, _opened(tiles(page, clip, tile_pixels=tile_pixels, **options)))

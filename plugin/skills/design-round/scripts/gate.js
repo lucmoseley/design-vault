@@ -484,7 +484,7 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   or one parts map carrying a "declared" beside its "parts", which tally and recheck also take; <part> is one of
   ${PARTS.join(", ")}, or, in a declaration alone, ${DECLARED_ONLY.join(", ")};
   --rules reads the device range the project's rules file states on a \`Widths: <low>-<high>\` line, and --devices one the brief states,
-  which wins; the finish list then gives each sweep (${SWEEPS.join(", ")}) --devices <low>-<high>, and --phone keeps its floor at
+  which wins; the finish list gives each sweep (${SWEEPS.join(", ")}) one line, every option its records owe, then --devices <low>-<high>, and --phone keeps its floor at
   ${SWEEP_LOW} px, where the brief keeps phone breakage; with no range stated each sweep runs ${SWEEP_LOW}-${SWEEP_HIGH} px;
   --since lists only the finish scripts that read a kind of change (${KINDS.join(", ")}) the page's files, each --page, took since <commit>;
   a --critic may be several files, comma-joined, where its candidates were split across dispatches;
@@ -534,7 +534,52 @@ function readDeviceRange({ rules, devices, phone }) {
   return span[0] === SWEEP_LOW && span[1] === SWEEP_HIGH ? { range: null, from: `${from} covers it all` } : { range: span, from };
 }
 
-const sweepLine = (script, range) => (range && SWEEPS.some((s) => script.startsWith(s)) ? `${script} --devices ${range.join("-")}` : script);
+const sweepOf = (script) => SWEEPS.find((s) => script === s || script.startsWith(`${s} `));
+const sweepLine = (script, range) => (range && sweepOf(script) ? `${script} --devices ${range.join("-")}` : script);
+const SWEEP_OPERANDS = ["<page>", "--out <dir>"];
+
+function parseOptions(field) {
+  const units = [];
+  let [depth, start] = [0, 0];
+  for (let i = 0; i <= field.length; i++) {
+    const c = field[i];
+    const startsOption = depth === 0 && (i === field.length || (/\s/.test(field[i - 1] ?? " ") && (c === "[" || field.startsWith("--", i))));
+    if (startsOption) {
+      units.push(field.slice(start, i).trim());
+      start = i;
+    }
+    if (c === "[" || c === "<") depth++;
+    else if (c === "]" || c === ">") depth--;
+  }
+  return units.filter(Boolean);
+}
+
+// #846
+function mergeSweeps(groups) {
+  const entries = [];
+  const bySweep = new Map();
+  for (const [script, ids] of groups) {
+    const sweep = sweepOf(script);
+    const entry = sweep && bySweep.get(sweep);
+    if (entry) {
+      entry.scripts.push(script);
+      entry.ids.push(...ids);
+      continue;
+    }
+    entries.push({ sweep, scripts: [script], ids: [...ids] });
+    if (sweep) bySweep.set(sweep, entries.at(-1));
+  }
+  for (const entry of entries) {
+    if (entry.scripts.length === 1) {
+      entry.line = entry.scripts[0];
+      continue;
+    }
+    const units = [...new Set(entry.scripts.flatMap((f) => parseOptions(f).slice(1)))].filter((u) => !SWEEP_OPERANDS.includes(u));
+    const options = units.filter((u) => !(u.startsWith("[") && units.includes(u.slice(1, -1).trim())));
+    entry.line = [entry.sweep, ...SWEEP_OPERANDS, ...options].join(" ");
+  }
+  return entries;
+}
 
 function readAssetArgs({ asset, fact: facts = [] }) {
   if (!ASSET_CLASSES.includes(asset)) return { why: `--asset is ${asset ?? "missing"}, not one of ${ASSET_CLASSES.join(", ")}` };
@@ -615,20 +660,19 @@ function printChanges(changes, since, kinds) {
 }
 
 function printScripts(records, given, changed, { range, from }) {
-  const all = groupIds(records.filter((r) => !isScriptOwed(r)), (q) => q.fields.script?.value ?? "");
+  const all = mergeSweeps(groupIds(records.filter((r) => !isScriptOwed(r)), (q) => q.fields.script?.value ?? ""));
   const kinds = changed && [...new Set(changed.changes.flatMap((c) => c.kinds))];
-  const run = (script) => !changed || reaches(script, kinds);
-  const scripts = [...all].filter(([script]) => run(script));
+  const run = (entry) => !changed || entry.scripts.some((s) => reaches(s, kinds));
+  const scripts = all.filter(run);
   if (changed) printChanges(changed.changes, changed.since, kinds);
-  const [verb, count] = changed ? ["re-run", `${scripts.length} of ${all.size}`] : ["run", all.size];
+  const [verb, count] = changed ? ["re-run", `${scripts.length} of ${all.length}`] : ["run", all.length];
   console.log(`Scripts for the building session to ${verb} at the finish stage, ${assetLine(given)}, each until it passes: ${count} script(s).\n`);
   if (range) console.log(`Device range ${range[0]}\u2013${range[1]} px, from ${from}: each sweep runs over it alone.\n`);
   else if (from) console.log(`No device range narrows the sweeps (${from}): each runs ${SWEEP_LOW}\u2013${SWEEP_HIGH} px.\n`);
-  console.log(scripts.length ? scripts.map(([script, ids], i) => `${i + 1}. ${sweepLine(script, range) || UNNAMED_SCRIPT}\n   Answers: ${ids.join(", ")}`).join("\n") : "None.");
+  console.log(scripts.length ? scripts.map(({ line, ids }, i) => `${i + 1}. ${sweepLine(line, range) || UNNAMED_SCRIPT}\n   Answers: ${ids.join(", ")}`).join("\n") : "None.");
   if (changed) {
-    const kept = [...all.keys()].filter((script) => !run(script));
-    if (kept.length) console.log(`\nNot re-run, as no change since ${changed.since} is of a kind it reads: ${kept.map((s) => s || UNNAMED_SCRIPT).join("; ")}.`);
-    if (given.asset === "web-surface") console.log(`\nThe sweep, ${sweepLine("check-layout.py", range)} without --records: ${reaches("check-layout.py", kinds) ? "re-run" : "not owed by these changes"}.`);
+    const kept = all.filter((entry) => !run(entry));
+    if (kept.length) console.log(`\nNot re-run, as no change since ${changed.since} is of a kind it reads: ${kept.map(({ line }) => line || UNNAMED_SCRIPT).join("; ")}.`);
   }
   const owed = records.filter(isScriptOwed);
   if (owed.length) console.log(`\nScript owed, so the gate critics look instead: ${owed.map((q) => q.id).join(", ")}.`);

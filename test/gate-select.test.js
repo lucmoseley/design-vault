@@ -154,20 +154,41 @@ test("the finish stage gives each script to run and the records it answers, neve
   assert.doesNotMatch(out, /hold\?|Build to/);
 });
 
-test("each sweep the finish stage lists, check-style.py's and check-layout.py's in every mode, takes the device range and no other script does (#835)", () => {
+test("each sweep the finish stage lists, check-style.py's and check-layout.py's, takes the device range and no other script does (#835)", () => {
   const sweeps = gateFile("sweeps.md", [
     ["vault.style-script", { by: "script", stage: "value", script: "check-style.py <page> --out <dir> [--parts <declaration>]" }],
     ["vault.records-script", { by: "script", stage: "value", script: "check-layout.py <page> --out <dir> --records" }],
-    ["vault.spacing-script", { by: "script", stage: "value", script: "check-layout.py --text spacing" }],
     ["vault.dom-script", { by: "script", stage: "value", script: "check-dom.py <page> --out <dir>" }],
   ]);
   const out = ok(list(builder("finish", "--devices", "1332-1536"), [sweeps]));
   assert.deepEqual([...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]).sort(), [
     "check-dom.py <page> --out <dir>",
-    "check-layout.py --text spacing --devices 1332-1536",
     "check-layout.py <page> --out <dir> --records --devices 1332-1536",
     "check-style.py <page> --out <dir> [--parts <declaration>] --devices 1332-1536",
   ]);
+});
+
+test("the finish stage gives each sweep one line, every option its records owe, a required option over its optional copy, answering all their records (#846)", () => {
+  const sweeps = gateFile("sweeps.md", [
+    ["vault.reflow-plain", { by: "script", stage: "value", script: "check-layout.py" }],
+    ["vault.records-a", { by: "script", stage: "value", script: "check-layout.py <page> --out <dir> --records [--parts <declaration>]" }],
+    ["vault.records-b", { by: "script", stage: "value", script: "check-layout.py <page> --out <dir> --records --parts <declaration> [--brief page=<reading, default or canvas>]" }],
+    ["vault.spacing-mode", { by: "script", stage: "value", script: "check-layout.py --text spacing" }],
+    ["vault.style-plain", { by: "script", stage: "value", script: "check-style.py <page> --out <dir> [--parts <declaration>]" }],
+    ["vault.style-energy", { by: "script", stage: "value", script: "check-style.py <page> --out <dir> --brief energy=<calm, middle or loud> [--parts <declaration>]" }],
+    ["vault.dom-script", { by: "script", stage: "value", script: "check-dom.py <page> --out <dir>" }],
+    ["vault.dom-parts", { by: "script", stage: "value", script: "check-dom.py <page> --out <dir> --parts <declaration>" }],
+  ]);
+  const out = ok(list(builder("finish", "--devices", "1332-1536"), [sweeps]));
+  const entries = [...out.matchAll(/^\d+\. (.+)\n {3}Answers: (.+)$/gm)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(Object.fromEntries(entries), {
+    "check-layout.py <page> --out <dir> --records --parts <declaration> [--brief page=<reading, default or canvas>] --text spacing --devices 1332-1536":
+      "vault.reflow-plain, vault.records-a, vault.records-b, vault.spacing-mode",
+    "check-style.py <page> --out <dir> [--parts <declaration>] --brief energy=<calm, middle or loud> --devices 1332-1536": "vault.style-plain, vault.style-energy",
+    "check-dom.py <page> --out <dir>": "vault.dom-script",
+    "check-dom.py <page> --out <dir> --parts <declaration>": "vault.dom-parts",
+  });
+  assert.match(out, /: 4 script\(s\)\./);
 });
 
 test("the finish stage gives each sweep the device range the rules file or the brief states, its phone floor kept on --phone, and the full sweep where none is stated (#835)", () => {

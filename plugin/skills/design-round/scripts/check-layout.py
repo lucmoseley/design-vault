@@ -1222,19 +1222,7 @@ def span_arguments(p, read="sweep"):
         metavar="LOW-HIGH",
         help=f"part of the device range to {read}",
     )
-    p.add_argument(
-        "--jobs",
-        type=count_of_browsers,
-        metavar="N",
-        default=runner.JOBS_MOST,
-        help=f"browsers to {read} with at once, {runner.JOBS_MOST} by default; past the first, each takes free memory and one of {runner.EXTRA_SLOTS} slots the machine's sweeps share, or the sweep goes on without it",
-    )
-
-
-def count_of_browsers(text):
-    if not text.isdigit() or int(text) < 1:
-        raise argparse.ArgumentTypeError(f"wants a whole number from 1, got {text!r}")
-    return int(text)
+    runner.jobs_argument(p, read)
 
 
 def answers(at, runs, text_runs):

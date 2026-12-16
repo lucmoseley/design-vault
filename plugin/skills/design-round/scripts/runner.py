@@ -1,3 +1,4 @@
+import argparse
 import concurrent.futures
 import contextlib
 import fcntl
@@ -381,6 +382,22 @@ def extra_slots(wanted):
         else:
             held.append(slot)
     return held
+
+
+def count_of_browsers(text):
+    if not text.isdigit() or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"wants a whole number from 1, got {text!r}")
+    return int(text)
+
+
+def jobs_argument(p, read):
+    p.add_argument(
+        "--jobs",
+        type=count_of_browsers,
+        metavar="N",
+        default=JOBS_MOST,
+        help=f"browsers to {read} with at once, {JOBS_MOST} by default; past the first, each takes free memory and one of {EXTRA_SLOTS} slots the machine's sweeps share, or the run goes on without it",
+    )
 
 
 def spread(browser, items, work, *, jobs, args=(), tick=None):
