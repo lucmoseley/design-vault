@@ -21,6 +21,7 @@
 			"test/rule-triggers.test.js"
 		],
 		"app.js": [
+			"test/gate-since.test.js",
 			"test/rule-store-pointers.test.js"
 		],
 		"bundle.js": [
@@ -109,7 +110,8 @@
 			"test/suite-needs.test.js"
 		],
 		"index.html": [
-			"test/calibration-packet.test.js"
+			"test/calibration-packet.test.js",
+			"test/gate-since.test.js"
 		],
 		"ingest.js": [
 			"test/ingest.test.js",
@@ -305,6 +307,15 @@
 		],
 		"plugin/skills/design-round/references/calibration.md": [
 			"test/rule-store-pointers.test.js"
+		],
+		"plugin/skills/design-round/scripts/change-kinds.js": [
+			"test/fit-gate-template.test.js",
+			"test/gate-affordance.test.js",
+			"test/gate-list.test.js",
+			"test/gate-recheck.test.js",
+			"test/gate-select.test.js",
+			"test/gate-tally.test.js",
+			"test/gate.test.js"
 		],
 		"plugin/skills/design-round/scripts/check-curves.js": [
 			"test/check-curves.test.js"
@@ -2566,6 +2577,11 @@
 			"test/select-suites.test.js"
 		],
 		"test/gate-select.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/gate-since.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
