@@ -377,7 +377,7 @@ class Table(unittest.TestCase):
         swept = []
 
         def sweep(
-            browser, url, rules, *, widths, heights, parts, timeout, tick, **given
+            browser, url, rules, *, widths, heights, parts, timeout, tick, jobs, **given
         ):
             swept.append(([r.id for r in rules], given))
             return [(w, [style.probe.Result(r, []) for r in rules]) for w in widths], 0

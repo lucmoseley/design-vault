@@ -1,4 +1,5 @@
 import contextlib
+import io
 import json
 import os
 import pathlib
@@ -6,6 +7,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 import numpy as np
 
@@ -465,6 +467,20 @@ class Sweep(unittest.TestCase):
         _, one = self.asked(ATTRIBUTE, table, [320])
         _, two = self.asked(ATTRIBUTE, table, [320, 330])
         self.assertEqual((one, two), (1, 1))
+
+    def test_two_browsers_give_each_width_in_the_order_asked_833(self):
+        rules = probe.parse("A | css:p | authored:color | present")
+        widths = [320, 700, 320, 700, 320]
+        one, _ = probe.sweep(BROWSER, SCRIPTED, rules, widths=widths)
+        with unittest.mock.patch.object(
+            probe.runner, "extra_slots", lambda _: [io.StringIO()]
+        ):
+            two, _ = probe.sweep(BROWSER, SCRIPTED, rules, widths=widths, jobs=2)
+        self.assertEqual([w for w, _ in two], widths)
+        self.assertEqual(
+            [[s.value for s in r.subjects] for _, (r,) in two],
+            [[s.value for s in r.subjects] for _, (r,) in one],
+        )
 
     def test_the_cascade_is_asked_once_per_element_while_its_inputs_hold(self):
         table = (

@@ -199,7 +199,7 @@ def _rules(pending, block):
     return out
 
 
-def run(browser, url, blocks, *, widths, heights, parts, brief, timeout):
+def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1):
     out, sweeps = {}, {}
     for block in blocks:
         if block.brief:
@@ -248,6 +248,7 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout):
             parts=parts,
             timeout=timeout,
             tick=block_tick,
+            jobs=jobs,
             **block.given,
         )
         looping = max(looping, loops)
@@ -493,6 +494,7 @@ def main(argv):
                 parts=at.parts,
                 brief=at.brief,
                 timeout=at.timeout,
+                jobs=at.jobs,
             )
 
     try:
