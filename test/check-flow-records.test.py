@@ -705,16 +705,16 @@ def start_runs():
                 **PAGE_OPTIONS.get(name, {}),
             )
 
-        def pause(name):
+        def pause(_name):
             return child.run(
-                [sys.executable, PAUSE_HELPER, json.dumps(PAUSE_JOBS[name])],
+                [sys.executable, PAUSE_HELPER, json.dumps(PAUSE_JOBS)],
                 timeout=RUN_TIMEOUT_S,
             )
 
         longest = ["fault", "clean"]
         jobs = (
             [(page, "page", name) for name in longest]
-            + [(pause, "pause", name) for name in PAUSE_JOBS]
+            + [(pause, "pause", "every")]
             + [(page, "page", name) for name in runs if name not in longest]
         )
         pool = concurrent.futures.ThreadPoolExecutor(PARALLEL)
@@ -940,12 +940,11 @@ class Pause(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.done = results("pause")
+        cls.done = results("pause")["every"]
 
     def read(self, name):
-        done = self.done[name]
-        self.assertEqual(done.returncode, 0, done.stderr)
-        return json.loads(done.stdout)
+        self.assertEqual(self.done.returncode, 0, self.done.stderr)
+        return json.loads(self.done.stdout)[name]
 
     def pause_answer(self, name):
         got = self.read(name)
