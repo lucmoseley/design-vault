@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads under attributes a script sets</title>
+<style>
+  [data-wide="yes"] #named { color: rgb(0, 128, 0); }
+  #named, #unnamed, #filled, #moved, #field { color: rgb(1, 2, 3); }
+  #filled:empty { color: rgb(4, 4, 4); }
+  #box > #moved { color: rgb(5, 5, 5); }
+  #field:placeholder-shown { color: rgb(6, 6, 6); }
+</style>
+</head>
+<body>
+<main>
+<p id="named">A rule names the attribute a script sets from the window's width.</p>
+<p id="unnamed">No rule names the attribute a script sets from the window's width.</p>
+<p id="filled"></p>
+<div id="box"></div>
+<p id="moved">A script moves this into the box above at a wide window.</p>
+<input id="field" value="" placeholder="A script fills this at a wide window">
+</main>
+<script>
+  const wide = innerWidth >= 600, only = location.search.slice(1);
+  document.getElementById('unnamed').setAttribute('data-width', innerWidth);
+  if (only === 'named') document.querySelector('main').dataset.wide = wide ? 'yes' : 'no';
+  if (wide && only === 'filled') document.getElementById('filled').textContent = 'Filled at a wide window.';
+  if (wide && only === 'moved') document.getElementById('box').append(document.getElementById('moved'));
+  if (wide && only === 'field') document.getElementById('field').setAttribute('value', 'wide');
+</script>
+</body>
+</html>
