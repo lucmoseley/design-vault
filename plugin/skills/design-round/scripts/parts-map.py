@@ -71,6 +71,7 @@ prelude = siblings.load(HERE, "access-page.py")
 flow = siblings.load(HERE, "check-flow.py")
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 
 KEY_FILES = (
     "key.txt",
@@ -301,9 +302,7 @@ def run(at):
         for name, page, got in found:
             boxes = [[parts_id, p["box"]] for parts_id, p in ids_at(parts, got)]
             page.evaluate(KEY_JS, boxes)
-            page.screenshot(
-                path=os.path.join(at.out, f"key-{name}.png"), full_page=True
-            )
+            page_shot.save(page, os.path.join(at.out, f"key-{name}.png"))
             page.evaluate(UNKEY_JS)
         return parts, sorted({u for _, _, got in found for u in got["unread"]})
 

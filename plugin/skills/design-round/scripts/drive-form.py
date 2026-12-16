@@ -218,7 +218,7 @@ ARM_JS = r"""
 
 MARK_JS = "() => { window.__driveFormMark = true; }"
 MARKED_JS = "() => window.__driveFormMark === true"
-CHECK_JS = r"""
+AFTER_SET_JS = r"""
 (key) => {
   if (window.__driveFormMark !== true) return { marked: false };
   const el = document.querySelector(key);
@@ -227,7 +227,13 @@ CHECK_JS = r"""
     : { marked: true, valid: null, message: "" };
 }
 """
-HOLDS_JS = "(key) => document.querySelector(key)?.value !== ''"
+HOLDS_JS = r"""
+(key) => {
+  const el = document.querySelector(key);
+  el?.focus();
+  return !el || el.value !== "" || el.validity.badInput;
+}
+"""
 
 QUIET_JS = r"""
 ([quiet, limit]) => new Promise((done) => {
@@ -379,16 +385,16 @@ def fill(page, form=None, *, bad=(), values=None, timeout=TIMEOUT_MS):
             before = submits.count
             if value is not None:
                 _set_field(page, field, value, timeout)
-            check = _check(page, field.key)
-            moved = _moved(check["marked"], submits.count > before, flying)
+            after_set = _read_after_set(page, field.key)
+            moved = _moved(after_set["marked"], submits.count > before, flying)
             if moved:
                 out.append(Filled(field.key, value, planted, None, moved))
                 break
-            valid = check["valid"]
-            if valid is None:
+            valid = after_set["valid"]
+            if valid is None and value is not None:
                 note = "setting it took it off the page"
             elif not valid and value is not None and planted is None and note is None:
-                note = f"the browser refuses this value: {check['message']}"
+                note = f"the browser refuses this value: {after_set['message']}"
             out.append(Filled(field.key, value, planted, valid, note))
     return out
 
@@ -416,11 +422,11 @@ def _choose(page, field, bad, values):
     return value, None, None
 
 
-def _check(page, key):
+def _read_after_set(page, key):
     from playwright.sync_api import Error as PlaywrightError
 
     try:
-        return page.evaluate(CHECK_JS, key)
+        return page.evaluate(AFTER_SET_JS, key)
     except PlaywrightError as exc:
         if "context was destroyed" not in str(exc):
             raise

@@ -298,6 +298,7 @@ from fail_open import expected  # noqa: E402
 flow = siblings.load(HERE, "check-flow.py")
 conditions = siblings.load(HERE, "conditions.py")
 runner = siblings.load(HERE, "runner.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 maths = siblings.load(HERE, "access-pixels.py")
@@ -1254,7 +1255,7 @@ def watched_from_now(page, watch_ms):
 
 
 def full_shot(page):
-    return page.screenshot(full_page=True)
+    return page_shot.png(page)
 
 
 class DrawnWatch:

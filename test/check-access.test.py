@@ -692,9 +692,19 @@ class FakePage:
     def evaluate(self, js):
         pass
 
-    def screenshot(self, full_page):
+    def screenshot(self, full_page, clip):
         self.shots += 1
-        return self.shots
+        return shot_png(self.shots)
+
+
+def shot_png(n):
+    out = io.BytesIO()
+    Image.new("RGB", (1, 1), (n, 0, 0)).save(out, "PNG")
+    return out.getvalue()
+
+
+def shot_number(png):
+    return int(np.asarray(Image.open(io.BytesIO(png)))[0, 0, 0])
 
 
 class DrawnWatchBeside(unittest.TestCase):  # #694
@@ -714,7 +724,10 @@ class DrawnWatchBeside(unittest.TestCase):  # #694
     ):
         access, drawn, watch, got, read_at = self.watched(400)
         self.assertAlmostEqual(got, read_at)
-        self.assertEqual((drawn.loads, watch.before, watch.after), (1, 1, 2))
+        self.assertEqual(
+            (drawn.loads, shot_number(watch.before), shot_number(watch.after)),
+            (1, 1, 2),
+        )
         self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS - 400)
 
     def test_a_drawn_watch_the_pause_load_overran_reloads_after_the_read_and_watches_its_first_second_again(
@@ -722,7 +735,10 @@ class DrawnWatchBeside(unittest.TestCase):  # #694
     ):
         access, drawn, watch, got, read_at = self.watched(1500)
         self.assertAlmostEqual(got, read_at)
-        self.assertEqual((drawn.loads, watch.before, watch.after), (2, 2, 3))
+        self.assertEqual(
+            (drawn.loads, shot_number(watch.before), shot_number(watch.after)),
+            (2, 2, 3),
+        )
         self.assertAlmostEqual(drawn.waits[-1], access.WATCH_MS)
 
 

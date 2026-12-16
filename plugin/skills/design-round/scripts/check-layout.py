@@ -127,8 +127,8 @@ A fault the brief chose, such as a heading set across an image's edge, is
 still reported: say so beside it in the round folder.
 
 EXITS 0 no fault at any width / 1 a fault (each printed) / 2 the arguments are
-wrong, the selectors and the table included / 3 Playwright or its browser is
-missing / 4 the page did not render in time / 5 the browser refused the page / 6
+wrong, the selectors and the table included / 3 Playwright, its browser, numpy
+or Pillow is missing / 4 the page did not render in time / 5 the browser refused the page / 6
 no fault, but a --focal art was not measured (each printed) / 7 a call hung that
 would never return. Exits 0, 1 and 6 print on stdout; the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
@@ -156,6 +156,7 @@ runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 conditions = siblings.load(HERE, "conditions.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 
 
 records = siblings.load(HERE, "layout-records.py")
@@ -1139,7 +1140,7 @@ def run(at, when):
             page = viewer.page_at(width)
             load(page, at.url, width, at.heights)
             path = os.path.join(at.out, f"layout-{width}-{stamp(when)}.png")
-            page.screenshot(path=path, full_page=True)
+            page_shot.save(page, path)
             shots.append(path)
             tick(screenshot=(n, len(shooting)))
     return settle_focal(found, arts, at.focal), shots, looping, text, viewer.raised, rec
