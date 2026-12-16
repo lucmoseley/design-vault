@@ -736,7 +736,7 @@ CASCADE_JS = r"""
 ({ stash, names }) => {
   let at = 0;
   const order = new Map();
-  const text = [document.documentElement.outerHTML];
+  const text = [];
   let unsure = false;
   const visit = (root) => {
     for (const el of root.querySelectorAll('*')) {
@@ -745,6 +745,8 @@ CASCADE_JS = r"""
     }
   };
   visit(document);
+  const named = new Set(['class', 'id', 'style', 'lang', 'xml:lang', 'dir', 'type', 'part', 'slot', 'contenteditable']);
+  const FORM = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'OPTION', 'BUTTON', 'FIELDSET', 'FORM', 'OUTPUT']);
   const media = new Set();
   const selectors = new Set();
   let keyless = false;
@@ -765,7 +767,9 @@ CASCADE_JS = r"""
   const sheet = (s) => {
     let rules;
     try { rules = s.cssRules; } catch { keyless = unsure = true; return; }
-    text.push(String(s.disabled), s.media.mediaText, ...[...rules].map((r) => r.cssText));
+    const css = [...rules].map((r) => r.cssText);
+    for (const t of css) for (const m of t.matchAll(/\[\s*(?:[-\w*]*\|)?([^\s~|^$*=\]]+)/g)) named.add(m[1].replaceAll('\\', '').toLowerCase());
+    text.push(String(s.disabled), s.media.mediaText, ...css);
     if (s.media.mediaText) media.add(s.media.mediaText);
     walk(rules);
   };
@@ -779,6 +783,13 @@ CASCADE_JS = r"""
   const orders = kept.map((el) => order.get(el));
   const asks = kept.map((el) => unsure || selected.has(el) || names.some((n) => el.style?.getPropertyValue(n) !== '' || [...(el.style ?? [])].includes(n)));
   if (keyless) return { key: null, orders, asks };
+  for (const [el, n] of order) {
+    const whole = FORM.has(el.tagName) || el.hasAttribute('contenteditable');
+    const attrs = [...el.attributes].map((a) => (whole || named.has(a.name.toLowerCase()) ? `${a.name}=${a.value}` : a.name));
+    const filled = [...el.childNodes].some((c) => c.nodeType === 3 && c.data.length);
+    const words = el.tagName === 'TEXTAREA' || el.tagName === 'OPTION' ? el.textContent : '';
+    text.push(`${n}<${order.get(el.parentElement) ?? -1}${el.namespaceURI}:${el.localName} ${attrs.join(' ')}${filled ? ' +' : ''}${words}`);
+  }
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   for (const part of text) for (let i = 0; i < part.length; i++) {
     const c = part.charCodeAt(i);
@@ -1162,10 +1173,12 @@ def _hex(rgba):
 def _pixels(read, shot):
     if shot is None:
         return None, "drawn at no size"
-    rgb = shot.reshape(-1, 3).astype(np.uint32)
-    colours, counts = np.unique(
-        rgb[:, 0] << 16 | rgb[:, 1] << 8 | rgb[:, 2], return_counts=True
-    )
+    packed = shot[..., 0].astype(np.uint32) << 16
+    packed |= shot[..., 1].astype(np.uint32) << 8
+    packed |= shot[..., 2]
+    counts = np.bincount(packed.ravel())
+    colours = np.flatnonzero(counts)
+    counts = counts[colours]
     chromatic = sum(
         int(n)
         for c, n in zip(colours, counts, strict=True)

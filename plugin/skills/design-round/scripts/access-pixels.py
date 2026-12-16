@@ -1,14 +1,18 @@
 import collections
+import io
+import math
 import os
 import sys
 
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
+page_shot = siblings.load(HERE, "page-shot.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -20,6 +24,7 @@ PX_SLACK = 0.05
 WORST_SHARE = 0
 # guess, #257
 STROKE_PX = 3
+STROKE_REACH = STROKE_PX + 1
 # guess, #257
 BLEND_PX = 1
 # guess, #164; one pixel beside a glyph drew 7 apart in two shots of a still page under load, #756
@@ -28,6 +33,7 @@ PAINT_NOISE = 8
 OWN_COLOUR = 8
 # guess, #163
 EDGE_LINES = range(-2, 3)
+EDGE_REACH = -min(EDGE_LINES)
 # guess, #197
 EDGE_DRAWN_RATIO = 1.02
 # guess, #163
@@ -49,15 +55,84 @@ def hexed(rgb):
 
 
 def _bounds(image, rect):
-    h, w = image.shape[:2]
+    return _box(image.shape, rect)
+
+
+def _box(shape, rect):
+    h, w = shape[:2]
     left, top = max(int(round(rect[0])), 0), max(int(round(rect[1])), 0)
     right, bottom = min(int(round(rect[2])), w), min(int(round(rect[3])), h)
     return left, top, max(right, left), max(bottom, top)
 
 
-def _window(image, rect):
+def window(image, rect):
+    if isinstance(image, Frame):
+        return image.window(rect)
     left, top, right, bottom = _bounds(image, rect)
     return image[top:bottom, left:right]
+
+
+def full_page(page, regions):
+    return Frame.decode(page_shot.png(page, animations="disabled"), regions)
+
+
+class Frame:  # #842
+    def __init__(self, shape, boxes, crops, dtype=np.uint8):
+        self.shape, self._crops, self.dtype = shape, crops, np.dtype(dtype)
+        self._boxes = np.array(boxes, dtype=int).reshape(-1, 4)
+
+    @classmethod
+    def decode(cls, png, regions):
+        image = Image.open(io.BytesIO(png))
+        if image.mode != "RGB":
+            image = image.convert("RGB")
+        shape = (image.height, image.width, 3)
+        boxes = [
+            b
+            for b in dict.fromkeys(_box(shape, r) for r in regions)
+            if b[2] > b[0] and b[3] > b[1]
+        ]
+        frame = cls(shape, boxes, [np.asarray(image.crop(b)) for b in boxes])
+        image.close()
+        return frame
+
+    def window(self, rect):
+        left, top, right, bottom = _bounds(self, rect)
+        if right == left or bottom == top:
+            return np.zeros((bottom - top, right - left, *self.shape[2:]), self.dtype)
+        b = self._boxes
+        hit = np.flatnonzero(
+            (b[:, 0] <= left)
+            & (b[:, 1] <= top)
+            & (b[:, 2] >= right)
+            & (b[:, 3] >= bottom)
+        )
+        if not len(hit):
+            raise LookupError(f"no region kept of this shot holds {rect}")
+        crop, (x, y) = self._crops[hit[0]], b[hit[0], :2]
+        return crop[top - y : bottom - y, left - x : right - x]
+
+    def paired(self, other, f):
+        if not np.array_equal(self._boxes, other._boxes):
+            raise ValueError("paired shots must keep the same regions")
+        crops = [f(a, b) for a, b in zip(self._crops, other._crops, strict=True)]
+        empty = np.zeros((0, 0, *self.shape[2:]), self.dtype)
+        made = f(empty, empty)
+        return Frame((*self.shape[:2], *made.shape[2:]), self._boxes, crops, made.dtype)
+
+
+def around(rect, k):
+    left, top = (math.floor(v) - k for v in rect[:2])
+    right, bottom = (math.ceil(v) + k for v in rect[2:])
+    return [left, top, right, bottom]
+
+
+def text_region(rect):
+    return around(rect, STROKE_REACH)
+
+
+def edge_region(rect):
+    return around(rect, EDGE_REACH)
 
 
 def _slide(padded, k, test):
@@ -65,13 +140,13 @@ def _slide(padded, k, test):
 
 
 def _strokes(shot, rect, rgb):
-    k = STROKE_PX + 1
+    k = STROKE_REACH
     left, top, right, bottom = _bounds(shot, rect)
     if right == left or bottom == top:
         return np.zeros((bottom - top, right - left), dtype=bool)
     outer = _bounds(shot, [left - k, top - k, right + k, bottom + k])
     outer_left, outer_top = outer[:2]
-    own = (np.abs(_window(shot, outer).astype(int) - rgb) <= OWN_COLOUR).all(axis=-1)
+    own = (np.abs(window(shot, outer).astype(int) - rgb) <= OWN_COLOUR).all(axis=-1)
     fits = _slide(np.pad(own, ((0, k - 1), (0, k - 1))), k, np.all)
     patch = _slide(np.pad(fits, ((k - 1, 0), (k - 1, 0))), k, np.any)
     near = _slide(np.pad(own & ~patch, BLEND_PX), 2 * BLEND_PX + 1, np.any)
@@ -81,13 +156,17 @@ def _strokes(shot, rect, rgb):
 
 
 def pixels(shot, rect):
-    return _window(shot, rect).reshape(-1, 3).astype(float)
+    return window(shot, rect).reshape(-1, 3).astype(float)
 
 
 def ink_mask(back, black, white):
     if not back.shape == black.shape == white.shape:
-        return np.ones(back.shape[:2], dtype=bool)
-    return (black != white).any(axis=-1)
+        return _paired(back, back, lambda a, _: np.ones(a.shape[:2], dtype=bool))
+    return _paired(black, white, lambda a, b: (a != b).any(axis=-1))
+
+
+def _paired(a, b, f):
+    return a.paired(b, f) if isinstance(a, Frame) else f(a, b)
 
 
 def _meet(a, b):
@@ -104,7 +183,7 @@ def text_reading(shot, ink, text, floors, *, held=()):
             None,
         )
     *rgb, alpha = text["color"]
-    masks = [_window(ink, r).reshape(-1) for r in text["rects"]]
+    masks = [window(ink, r).reshape(-1) for r in text["rects"]]
     kept = [
         m & ~_strokes(shot, r, rgb).reshape(-1)
         for r, m in zip(text["rects"], masks, strict=True)
@@ -216,7 +295,7 @@ def edge_contrast(shot, behind, rect):
 
 
 def reach(rect):
-    out = -min(EDGE_LINES)
+    out = EDGE_REACH
     return [rect[0] - out, rect[1] - out, rect[2] + out, rect[3] + out]
 
 
@@ -233,7 +312,7 @@ def hide_groups(controls):
 
 
 def moved(shot, again, rect):
-    a, b = _window(shot, rect), _window(again, rect)
+    a, b = window(shot, rect), window(again, rect)
     h, w = min(a.shape[0], b.shape[0]), min(a.shape[1], b.shape[1])
     return bool(changed(a[:h, :w], b[:h, :w]).any())
 

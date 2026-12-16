@@ -420,6 +420,31 @@ class Arithmetic(unittest.TestCase):
         self.assertEqual(int(maths.ink_mask(back, black, white).sum()), 1)
         self.assertTrue(maths.ink_mask(back, black, solid(255, h=21)).all())
 
+    def test_a_shot_kept_in_regions_reads_as_the_whole_shot_there_842(self):
+        whole = np.random.default_rng(842).integers(0, 256, (90, 60, 3), np.uint8)
+        png = io.BytesIO()
+        Image.fromarray(whole).save(png, "PNG")
+        text, control = [10.4, 20.5, 30.6, 32.5], [40, 70, 58, 95]
+        kept = maths.Frame.decode(
+            png.getvalue(),
+            [maths.text_region(text), maths.edge_region(control)],
+        )
+        self.assertEqual(kept.shape, whole.shape)
+        for rect in (
+            text,
+            [6, 16, 35, 37],
+            maths.reach(control),
+            [100, 5, 120, 9],
+        ):
+            self.assertTrue(
+                (maths.window(kept, rect) == maths.window(whole, rect)).all()
+            )
+        ink = maths.ink_mask(kept, kept, kept)
+        self.assertEqual(ink.shape, (90, 60))
+        self.assertFalse(maths.window(ink, text).any())
+        with self.assertRaises(LookupError):
+            maths.window(kept, [0, 50, 10, 60])
+
     def test_text_whose_page_holds_its_fill_cannot_be_measured(self):
         ink = np.ones((20, 40), dtype=bool)
         self.assertEqual(
