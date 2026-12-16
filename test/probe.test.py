@@ -319,6 +319,31 @@ class Reads(unittest.TestCase):
         self.assertEqual(light["video::cue"], (1.0, "pass"))
         self.assertEqual(light["video.dim::cue"][1], "pass")
 
+    def test_a_ground_composites_each_fill_up_to_the_first_opaque_one_847(self):
+        page = (
+            "data:text/html,<body style='margin:0'><p id='bare'>a</p>"
+            "<div style='background:rgb(0, 0, 255)'>"
+            "<div style='background:rgba(255, 0, 0, 0.5)'><p id='half'>b</p>"
+            "<div style='background:rgb(0, 255, 0)'>"
+            "<div style='background:rgba(0, 0, 0, 0.25)'><p id='quarter'>c</p>"
+            "</div></div></div></div>"
+        )
+        ground, laid = values(
+            page, "G | css:p | ground | present\nS | css:p | ground-set | present\n"
+        )
+        self.assertEqual(
+            {k: v for k, (v, _) in ground.items()},
+            {
+                "p#bare": "rgb(255, 255, 255)",
+                "p#half": "rgb(128, 0, 127)",
+                "p#quarter": "rgb(0, 191, 0)",
+            },
+        )
+        self.assertEqual(
+            {k: v for k, (v, _) in laid.items()},
+            {"p#bare": 0, "p#half": 1, "p#quarter": 1},
+        )
+
     def test_each_comparison_passes_or_misses_by_its_bound(self):
         (got,) = values(
             CASCADE,
@@ -530,6 +555,25 @@ class Sweep(unittest.TestCase):
         self.assertEqual(calls, ["css:p"])
         self.assertEqual(len(got), 3)
 
+    def test_rules_that_share_a_selection_keep_their_own_filters_847(self):
+        got = values(
+            CASCADE,
+            "A | css:p where style:margin-top >= 20px | style:color | present\n"
+            "B | css:p where style:margin-top < 20px | style:color | present\n"
+            "C | css:p where style:margin-top >= 20px where style:margin-top >= 0px | style:color | present\n"
+            "D | css:p where style:margin-top < 20px where style:margin-top >= 0px | style:color | present\n"
+            "E | css:p | style:color | present\n",
+        )
+        high, low, high_again, low_again, every = (set(g) for g in got)
+        self.assertTrue(high and low)
+        self.assertEqual((high_again, low_again), (high, low))
+        self.assertEqual((high | low, high & low), (every, set()))
+
+    def test_a_selector_the_browser_refuses_is_refused_at_every_read_847(self):
+        for _ in range(2):
+            with self.assertRaisesRegex(probe.ProbeError, "not a selector"):
+                values(CASCADE, "A | css:p:nope( | style:color | present")
+
     def test_it_reads_once_entrance_animations_finish(self):
         rules = probe.parse("GROW | css:#grow | style:font-size | = 20px")
         swept, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
@@ -553,6 +597,26 @@ class Findings(unittest.TestCase):
             ],
             [("U", "not judged", 0, 1), ("F", "fail", 1, 1), ("P", "pass", 0, 0)],
         )
+
+    def test_a_sweep_without_passes_keeps_the_findings_and_one_pass_847(self):
+        rules = probe.parse(
+            "P | css:p | style:color | present\n"
+            "F | css:p | style:margin-top | >= 20px\n"
+            "N | css:#none-such | style:color | present\n"
+        )
+        whole, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
+        lean, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024], passes=False)
+        self.assertEqual(probe.findings(rules, lean), probe.findings(rules, whole))
+        (_, (passed, failed, none)), (_, (all_passed, all_failed, _)) = (
+            lean[0],
+            whole[0],
+        )
+        self.assertGreater(len(all_passed.subjects), 1)
+        self.assertEqual(passed.subjects, all_passed.subjects[:1])
+        self.assertEqual(
+            failed.subjects, [s for s in all_failed.subjects if s.verdict != "pass"]
+        )
+        self.assertEqual(none.subjects, [])
 
 
 class Refusals(unittest.TestCase):
@@ -795,12 +859,18 @@ class Grammar(unittest.TestCase):
             ("pass", 1.0),
         )
 
-    def test_the_chroma_share_counts_each_drawn_pixel(self):
-        shot = np.array(
-            [[[255, 0, 0], [255, 0, 0], [0, 0, 255], [0, 0, 0]]], dtype=np.uint8
-        )
+    def test_the_chroma_share_counts_each_drawn_pixel_across_tiles(self):
+        tiles = [
+            np.array([[[255, 0, 0], [255, 0, 0]], [[0, 0, 255], [0, 0, 0]]], np.uint8),
+            np.array([[[255, 0, 0], [0, 0, 0]]], np.uint8),
+        ]
         read = probe.parse("A | css:p | pixels:chroma-share 0.05 | present")[0].read
-        self.assertEqual(probe._pixels(read, shot), (0.75, None))
+        colours, counts = probe._histogram(iter(tiles))
+        self.assertEqual(
+            dict(zip(colours.tolist(), counts.tolist(), strict=True)),
+            {0x000000: 2, 0x0000FF: 1, 0xFF0000: 3},
+        )
+        self.assertEqual(probe._pixels(read, (colours, counts)), (0.6667, None))
 
     def test_a_bad_line_is_refused(self):
         for line, why in (

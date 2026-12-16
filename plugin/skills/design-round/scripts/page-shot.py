@@ -61,6 +61,10 @@ def _rows(tiles):
             yield np.asarray(tile.convert("RGB"))
 
 
+def bands(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
+    return _rows(_opened(tiles(page, clip, tile_pixels=tile_pixels, **options)))
+
+
 def rgb(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
     import numpy as np
 

@@ -109,6 +109,9 @@ A family script loads it by path and calls the library:
     swept, looping = probe.sweep(browser, url, rules, scheme="dark")
     answers = probe.findings(rules, swept)
 
+`passes=False` keeps of each width only what findings reads, so a sweep over
+a long page holds no element that passed.
+
 or reads a page it has already driven (an overlay open, a field hovered):
 
     results = probe.read(page, rules, parts={"hero": ".hero"})
@@ -488,7 +491,8 @@ def _quantity(text):
 RGBA_JS = r"""
 const rgba = (() => {
   let paint = null;
-  return (v) => {
+  const parsed = new Map();
+  const parse = (v) => {
     if (!v || !CSS.supports('color', v)) return null;
     paint ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true });
     // Setting fillStyle to a value the canvas cannot parse leaves it as it was:
@@ -502,6 +506,10 @@ const rgba = (() => {
     paint.clearRect(0, 0, 1, 1);
     paint.fillRect(0, 0, 1, 1);
     return [...paint.getImageData(0, 0, 1, 1).data];
+  };
+  return (v) => {
+    if (!parsed.has(v)) parsed.set(v, parse(v));
+    return parsed.get(v);
   };
 })();
 """
@@ -546,14 +554,17 @@ ELEMENTS_JS = (
     const a = top[3] / 255;
     return [0, 1, 2].map((i) => Math.round(top[i] * a + under[i] * (1 - a))).concat(255);
   };
+  const layers = new Map();
   const layered = (el) => {
-    const fills = [];
-    for (let at = el; at; at = at.parentElement) {
-      const c = rgba(getComputedStyle(at).backgroundColor);
-      if (c && c[3] > 0) fills.push(c);
-      if (c && c[3] === 255) break;
+    if (!el) return { colour: [255, 255, 255, 255], set: false };
+    if (!layers.has(el)) {
+      const c = rgba(getComputedStyle(el).backgroundColor);
+      const filled = c !== null && c[3] > 0;
+      const under = filled && c[3] === 255 ? null : layered(el.parentElement);
+      layers.set(el, under === null ? { colour: over(c, [255, 255, 255, 255]), set: true }
+        : filled ? { colour: over(c, under.colour), set: true } : under);
     }
-    return { colour: fills.reverse().reduce((under, top) => over(top, under), [255, 255, 255, 255]), set: fills.length > 0 };
+    return layers.get(el);
   };
   const ground = (el) => (el ? layered(el).colour : [255, 255, 255, 255]);
   const shown = (c) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
@@ -810,6 +821,7 @@ CASCADES_KEPT = (
     32  # guess above the 4 keys block 1 met over 640-700 px on the Suspects page, #833
 )
 _cascades = collections.OrderedDict()
+_accepted = set()  # #847
 _caching = threading.Lock()
 
 
@@ -823,7 +835,7 @@ def values(page, rules, parts=None):
     out = []
     for rule in rules:
         got = []
-        for row in _kept(rule.select, rows.get(rule.select)):
+        for row in rows.kept(rule.select):
             value, why = _value(rule.read, row)
             group = (
                 row["groups"][rule.read.within][1]
@@ -846,6 +858,7 @@ def meet(rule, subject, value):
 class Rows:
     def __init__(self, page, rules, parts):
         self.page, self.parts, self.plan, self.got = page, parts, {}, {}
+        self.filtered = {}
         for rule in rules:
             self._want(rule.select, _wanted(rule.select, rule.read, rule.must))
             if rule.read.within:
@@ -870,6 +883,16 @@ class Rows:
             )
         return self.got[key]
 
+    def kept(self, select):
+        # #847
+        rows = self.get(select)
+        for n, (f_read, f_must) in enumerate(select.where, 1):
+            at = (_key(select), select.where[:n])
+            if at not in self.filtered:
+                self.filtered[at] = [r for r in rows if _passes(f_read, f_must, r)]
+            rows = self.filtered[at]
+        return rows
+
 
 def _key(select):
     return select.source, select.value, select.all
@@ -883,11 +906,13 @@ def _locator(page, select, parts):
         if select.value not in parts:
             raise ProbeError(f"no part named {select.value!r} was declared")
         selector = parts[select.value]
-    problem = page.evaluate(SELECTOR_ERROR_JS, selector)
-    if problem:
-        raise ProbeError(
-            f"{selector!r} is not a selector the browser accepts: {problem}"
-        )
+    if selector not in _accepted:
+        problem = page.evaluate(SELECTOR_ERROR_JS, selector)
+        if problem:
+            raise ProbeError(
+                f"{selector!r} is not a selector the browser accepts: {problem}"
+            )
+        _accepted.add(selector)
     return page.locator(f"css={selector}")
 
 
@@ -951,7 +976,9 @@ def _fetch(page, select, *, specs, groups, parts):
         for at, spec in enumerate(specs):
             if spec[0] == "pixels":
                 for row in rows:
-                    row["values"][at] = {"shot": _shot(page, row["values"][at]["rect"])}
+                    row["values"][at] = {
+                        "colours": _shot(page, row["values"][at]["rect"])
+                    }
     for row in rows:
         row["by"] = dict(zip(specs, row.pop("values"), strict=True))
         row["groups"] = dict(zip(groups, row["groups"], strict=True))
@@ -973,7 +1000,23 @@ def _shot(page, rect):
     x, y, w, h = rect
     if w < 1 or h < 1:
         return None
-    return page_shot.rgb(page, {"x": x, "y": y, "width": w, "height": h})
+    return _histogram(page_shot.bands(page, {"x": x, "y": y, "width": w, "height": h}))
+
+
+def _histogram(bands):
+    found, numbers = [], []
+    for rows in bands:
+        packed = rows[..., 0].astype(np.uint32) << 16
+        packed |= rows[..., 1].astype(np.uint32) << 8
+        packed |= rows[..., 2]
+        counts = np.bincount(packed.ravel())
+        colours = np.flatnonzero(counts)
+        found.append(colours)
+        numbers.append(counts[colours])
+    colours, at = np.unique(np.concatenate(found), return_inverse=True)
+    counts = np.zeros(len(colours), np.int64)
+    np.add.at(counts, at, np.concatenate(numbers))
+    return colours, counts
 
 
 def _authored(page, names):
@@ -1057,15 +1100,18 @@ def _judge(rows, rule):
     ref = rule.must.ref
     if ref and ref.select:
         refs = []
-        for row in _kept(ref.select, rows.get(ref.select)):
+        for row in rows.kept(ref.select):
             value, why = _value(ref.read, row)
             if not why:
                 refs.append((row["uid"], value, row))
-    return judged(rule, rows.get(rule.select), refs)
+    return _judged(rule, rows.kept(rule.select), refs)
 
 
 def judged(rule, rows, refs=None):
-    rows = _kept(rule.select, rows)
+    return _judged(rule, _kept(rule.select, rows), refs)
+
+
+def _judged(rule, rows, refs):
     if rule.read.kind == "count":
         return [_meet(rule.must, rule.select.text, len(rows), {})]
     if rule.read.distinct:
@@ -1161,7 +1207,7 @@ def _one(read, row):
             PLACES,
         ), None
     if read.kind == "pixels":
-        return _pixels(read, got["shot"])
+        return _pixels(read, got["colours"])
     value = got["value"]
     if not read.lens:
         return value, None
@@ -1181,15 +1227,10 @@ def _hex(rgba):
     return "#{:02x}{:02x}{:02x}".format(*rgba[:3])
 
 
-def _pixels(read, shot):
-    if shot is None:
+def _pixels(read, histogram):
+    if histogram is None:
         return None, "drawn at no size"
-    packed = shot[..., 0].astype(np.uint32) << 16
-    packed |= shot[..., 1].astype(np.uint32) << 8
-    packed |= shot[..., 2]
-    counts = np.bincount(packed.ravel())
-    colours = np.flatnonzero(counts)
-    counts = counts[colours]
+    colours, counts = histogram
     chromatic = sum(
         int(n)
         for c, n in zip(colours, counts, strict=True)
@@ -1336,7 +1377,8 @@ def _base(quantity, row):
 
 
 def plain(value):
-    return re.sub(r"\s+", " ", str(value)).strip()
+    # #847
+    return " ".join(str(value).split())
 
 
 def sweep(
@@ -1350,6 +1392,7 @@ def sweep(
     timeout=runner.LOAD_TIMEOUT_MS,
     tick=None,
     jobs=1,
+    passes=True,
     **given,
 ):
     widths = widths or layout.sweep_widths(layout.GATE_STEP)
@@ -1359,7 +1402,8 @@ def sweep(
         for width, page, loops in pages(
             own, url, widths=some, heights=heights, timeout=timeout, given=given
         ):
-            got.append((width, read(page, rules, parts), loops))
+            results = read(page, rules, parts)
+            got.append((width, results if passes else _unpassed(results), loops))
             step()
         return got
 
@@ -1367,6 +1411,15 @@ def sweep(
     return [(width, results) for width, results, _ in swept], max(
         (loops for *_, loops in swept), default=0
     )
+
+
+def _unpassed(results):
+    out = []
+    for r in results:
+        kept = [s for s in r.subjects if s.verdict != "pass"]
+        # #847
+        out.append(Result(r.rule, kept or r.subjects[:1]))
+    return out
 
 
 def pages(browser, url, *, widths, heights, timeout, given):
