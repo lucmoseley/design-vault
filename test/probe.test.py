@@ -114,6 +114,7 @@ class TheTable(unittest.TestCase):
                 "run_at",
                 "gating",
                 "step",
+                "devices",
                 "span",
                 "heights",
                 "parts",

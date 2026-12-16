@@ -1,0 +1,4 @@
+{
+  "low": { "derivation": "WCAG 2.2 reflow is judged at 320 CSS px wide: https://www.w3.org/WAI/WCAG22/Understanding/reflow.html", "value": 320 },
+  "high": { "derivation": "guess, #197", "value": 2560 }
+}

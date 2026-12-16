@@ -154,6 +154,51 @@ test("the finish stage gives each script to run and the records it answers, neve
   assert.doesNotMatch(out, /hold\?|Build to/);
 });
 
+test("each sweep the finish stage lists, check-style.py's and check-layout.py's in every mode, takes the device range and no other script does (#835)", () => {
+  const sweeps = gateFile("sweeps.md", [
+    ["vault.style-script", { by: "script", stage: "value", script: "check-style.py <page> --out <dir> [--parts <declaration>]" }],
+    ["vault.records-script", { by: "script", stage: "value", script: "check-layout.py <page> --out <dir> --records" }],
+    ["vault.spacing-script", { by: "script", stage: "value", script: "check-layout.py --text spacing" }],
+    ["vault.dom-script", { by: "script", stage: "value", script: "check-dom.py <page> --out <dir>" }],
+  ]);
+  const out = ok(list(builder("finish", "--devices", "1332-1536"), [sweeps]));
+  assert.deepEqual([...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]).sort(), [
+    "check-dom.py <page> --out <dir>",
+    "check-layout.py --text spacing --devices 1332-1536",
+    "check-layout.py <page> --out <dir> --records --devices 1332-1536",
+    "check-style.py <page> --out <dir> [--parts <declaration>] --devices 1332-1536",
+  ]);
+});
+
+test("the finish stage gives each sweep the device range the rules file or the brief states, its phone floor kept on --phone, and the full sweep where none is stated (#835)", () => {
+  const scripts = (out) => [...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]);
+  const rules = (line) => writeText("brand-sheet.md", `# Brand sheet\n\n- **Client:** the founder\n${line}\n`);
+  const laptop = ok(list(builder("finish", "--rules", rules("- **Widths:** 1332\u20131536 px (R835-403)"))));
+  assert.deepEqual(scripts(laptop), ["check-access.py", "check-layout.py --devices 1332-1536"]);
+  assert.match(laptop, /^Device range 1332\u20131536 px, from .*brand-sheet\.md's Widths: line: each sweep runs over it alone\.$/m);
+  assert.deepEqual(scripts(ok(list(builder("finish", "--rules", rules("Widths: 1332-1536"), "--phone")))), ["check-access.py", "check-layout.py --devices 320-1536"]);
+  assert.deepEqual(scripts(ok(list(builder("finish", "--rules", rules("Widths: 1332-1536"), "--devices", "768-1920")))), ["check-access.py", "check-layout.py --devices 768-1920"]);
+  for (const args of [[], ["--rules", rules("- **Device:** a laptop")], ["--devices", "320-2560"]]) {
+    const out = ok(list(builder("finish", ...args)));
+    assert.deepEqual(scripts(out), ["check-access.py", "check-layout.py"], args.join(" "));
+    assert.equal(/No device range narrows the sweeps/.test(out), args.length > 0, args.join(" "));
+  }
+});
+
+test("a device range off the sweep's 320-2560 px, unread, or given outside the finish stage is refused (#835)", () => {
+  const refused = (args, pattern) => {
+    const r = list(args);
+    assert.equal(r.status, 2, r.out + r.err);
+    assert.match(r.err, pattern);
+  };
+  refused(builder("finish", "--devices", "200-1536"), /--devices wants <low>-<high> within 320-2560, not 200-1536/);
+  refused(builder("finish", "--devices", "1536-1332"), /--devices wants/);
+  refused(builder("finish", "--rules", writeText("bad.md", "Widths: a laptop\n")), /Widths: line reads "a laptop", not <low>-<high> px within 320-2560/);
+  refused(builder("finish", "--rules", "/nonexistent/brand-sheet.md"), /nonexistent/);
+  refused(builder("finish", "--phone"), /--phone keeps the phone floor of a stated device range/);
+  refused(builder("direction", "--devices", "1332-1536"), /--rules, --devices and --phone are the finish stage's alone/);
+});
+
 test("the whole-page and type critics' readers give the records each answers, coarse to fine, and the reference sections they cite", () => {
   const out = ok(list(["--asset", "web-surface", "--fact", "has-cta", "--fact", "has-motion", "--reader", "whole-page"]));
   assert.deepEqual(ids(out), ["vault.cta-whole", "vault.order-whole", "vault.motion-whole"]);
@@ -418,7 +463,12 @@ test("design-round §1c's three stage commands run as written on the vault's sto
   assert.ok(run("list").err.includes(form), "gate.js's usage gives the same form");
   const declared = writeText("parts-declared.json", form.replace("<part>", '"hero"').replace("<its CSS selector, or null>", '".hero"'));
   for (const c of commands) {
-    const args = c.replace("<asset>", "--asset web-surface").replace("<round folder>/<candidate>/parts-declared.json", declared).replace("<gate files>", path.join(root, "design-critique", "rules"));
+    const args = c
+      .replace("<asset>", "--asset web-surface")
+      .replace("<round folder>/<candidate>/parts-declared.json", declared)
+      .replace("<the project's rules file>", writeText("brand-sheet.md", "- **Widths:** 1332-1536 px\n"))
+      .replace(/ \[[^\]]*\]/g, "")
+      .replace("<gate files>", path.join(root, "design-critique", "rules"));
     const r = run("list", ...args.split(" "));
     assert.equal(r.status, 0, `${c}: ${r.err}`);
   }
