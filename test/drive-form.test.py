@@ -30,7 +30,8 @@ PAGE = PAGE_FILE.as_uri()
 SHIPPED_QUIET_MS = driver.QUIET_MS
 # guess, #758: over twice the 100 ms between form.html's own timed changes
 QUIET_MS = 250
-unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS).start()
+QUIET_PATCH = unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS)
+QUIET_PATCH.start()
 browser = worker_browser.opener(runner)
 
 
@@ -219,10 +220,11 @@ class Changed(unittest.TestCase):
         )
 
 
-class LeftForBlank(OnThePage):
-    def test_a_change_that_lands_on_a_page_with_no_request_left_the_page(self):
+class Unmarked(OnThePage):
+    def test_a_change_after_which_the_document_is_unmarked_left_the_page(self):
+        # #767
         self.page.set_content(
-            '<form id="off"><select id="off-to" onchange="location.href = \'about:blank\'">'
+            '<form id="off"><select id="off-to" onchange="delete window.__driveFormMark">'
             '<option value="">Stay</option><option value="a">Leave</option></select>'
             '<input id="off-q"></form>'
         )
