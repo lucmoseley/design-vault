@@ -128,6 +128,7 @@ import json
 import os
 import re
 import sys
+import threading
 
 import numpy as np
 from PIL import Image
@@ -803,6 +804,7 @@ CASCADE_JS = r"""
 """
 CASCADES_KEPT = 32
 _cascades = collections.OrderedDict()
+_caching = threading.Lock()
 
 
 def read(page, rules, parts=None):
@@ -974,11 +976,13 @@ def _shot(page, rect):
 
 def _authored(page, names):
     got = page.evaluate(CASCADE_JS, {"stash": STASH, "names": names})
-    known = _cascades.setdefault(got["key"], {}) if got["key"] else {}
+    known = {}
     if got["key"]:
-        _cascades.move_to_end(got["key"])
-        while len(_cascades) > CASCADES_KEPT:
-            _cascades.popitem(last=False)
+        with _caching:
+            known = _cascades.setdefault(got["key"], {})
+            _cascades.move_to_end(got["key"])
+            while len(_cascades) > CASCADES_KEPT:
+                _cascades.popitem(last=False)
     missing = []
     for n, (at, ask) in enumerate(zip(got["orders"], got["asks"], strict=True)):
         if set(names) <= known.get(at, {}).keys():
@@ -1343,21 +1347,41 @@ def sweep(
     parts=None,
     timeout=runner.LOAD_TIMEOUT_MS,
     tick=None,
+    jobs=1,
     **given,
 ):
     widths = widths or layout.sweep_widths(layout.GATE_STEP)
-    out, looping = [], 0
-    for n, (width, page, loops) in enumerate(
-        pages(
-            browser, url, widths=widths, heights=heights, timeout=timeout, given=given
-        ),
-        1,
-    ):
-        looping = max(looping, loops)
-        out.append((width, read(page, rules, parts)))
-        if tick:
-            tick(width=(n, len(widths)))
-    return out, looping
+    done, ticking = [0], threading.Lock()
+
+    def share(own, at):
+        got = []
+        for (n, _), (width, page, loops) in zip(
+            at,
+            pages(
+                own,
+                url,
+                widths=[w for _, w in at],
+                heights=heights,
+                timeout=timeout,
+                given=given,
+            ),
+            strict=True,
+        ):
+            got.append((n, width, read(page, rules, parts), loops))
+            if tick:
+                with ticking:
+                    done[0] += 1
+                    tick(width=(done[0], len(widths)))
+        return got
+
+    swept = sorted(
+        row
+        for part in runner.spread(browser, list(enumerate(widths)), share, jobs=jobs)
+        for row in part
+    )
+    return [(width, results) for _, width, results, _ in swept], max(
+        (loops for *_, loops in swept), default=0
+    )
 
 
 def pages(browser, url, *, widths, heights, timeout, given):
@@ -1586,6 +1610,7 @@ def main(argv):
                 parts=at.parts,
                 timeout=at.timeout,
                 tick=tick,
+                jobs=at.jobs,
             )
 
     try:
