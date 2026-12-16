@@ -63,6 +63,7 @@ import siblings  # noqa: E402
 
 
 runner = siblings.load(HERE, "runner.py")
+progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 probe = siblings.load(HERE, "probe.py")
 conditions = siblings.load(HERE, "conditions.py")
@@ -334,17 +335,21 @@ def sweep(browser, url, *, values, words, parts, nulls, timeout):
                 )
             loads.append(Load(condition, width, data))
 
-    for width in WIDTHS:
-        one(PAGE, width)
+    plan = [(PAGE, width, {}) for width in WIDTHS]
     if "vault.rtl-digit-order" in values:
-        one(RTL, conditions.DESKTOP_WIDTH, rtl=True)
+        plan.append((RTL, conditions.DESKTOP_WIDTH, {"rtl": True}))
     locales = []
     for rid in ("vault.locale-numbers", "vault.week-hour"):
         for tag in values.get(rid, {}).get("locales", "").split():
             if tag not in locales:
                 locales.append(tag)
-    for tag in locales:
-        one(f"locale={tag}", conditions.DESKTOP_WIDTH, locale=tag)
+    plan += [
+        (f"locale={tag}", conditions.DESKTOP_WIDTH, {"locale": tag}) for tag in locales
+    ]
+    tick = progress.Progress("text").tick
+    for n, (condition, width, given) in enumerate(plan, 1):
+        one(condition, width, **given)
+        tick(load=(n, len(plan)))
     return loads
 
 

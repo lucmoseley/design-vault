@@ -10,6 +10,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+from progress_lines import counted, ticks  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "probe.py"
@@ -114,6 +115,13 @@ class TheTable(unittest.TestCase):
                 "widths",
             ],
         )
+
+    def test_each_width_prints_one_stderr_line_834(self):
+        self.assertEqual(
+            ticks(self.r.stderr, "probe"),
+            [f"probe: width {n}" for n in counted(len(self.got["widths"]))],
+        )
+        self.assertEqual(ticks(self.r.stdout, "probe"), [])
 
     def test_names_exactly_the_planted_misses_300(self):
         misses = {
@@ -350,9 +358,16 @@ class Sweep(unittest.TestCase):
             "BG | css:body | style:background-color | = rgb(17, 17, 17)\n"
             "TOUCH | css:#target | style:height | = 44px\n"
         )
+        ticked = []
         dark, _ = probe.sweep(
-            BROWSER, CONDITIONS, rules, widths=[320, 1024], scheme="dark"
+            BROWSER,
+            CONDITIONS,
+            rules,
+            widths=[320, 1024],
+            scheme="dark",
+            tick=lambda **units: ticked.append(units),
         )
+        self.assertEqual(ticked, [{"width": (1, 2)}, {"width": (2, 2)}])
         light, _ = probe.sweep(BROWSER, CONDITIONS, rules, widths=[320], scheme="light")
 
         def verdict(swept, i):

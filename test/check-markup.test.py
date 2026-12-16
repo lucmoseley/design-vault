@@ -11,6 +11,7 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+from progress_lines import counted, ticks  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-markup.py"
@@ -106,6 +107,13 @@ class TheFixtures(unittest.TestCase):
         self.assertEqual(
             [m["width"] for m in got["vault.label-in-name"]["misses"]], [PHONE]
         )
+
+    def test_each_width_prints_one_stderr_line_834(self):
+        _, stdout, stderr, _ = run(FAULT, *LOGO)
+        self.assertEqual(
+            ticks(stderr, "markup"), [f"markup: width {n}" for n in counted(2)]
+        )
+        self.assertEqual(ticks(stdout, "markup"), [])
 
     def test_the_clean_page_passes_every_record(self):
         code, _, _, data = run(CLEAN, *LOGO)

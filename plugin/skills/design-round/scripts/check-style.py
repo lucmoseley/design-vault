@@ -55,6 +55,7 @@ crash_exit.guard(__name__)
 import argparse  # noqa: E402
 import collections  # noqa: E402
 import contextlib  # noqa: E402
+import functools  # noqa: E402
 import re  # noqa: E402
 
 import siblings  # noqa: E402
@@ -67,6 +68,7 @@ rule_table = siblings.load(HERE, "rule-table.py")
 layout = probe.layout
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
+progress = siblings.load(HERE, "progress.py")
 
 TABLE = os.path.join(HERE, "check-style.table")
 ACROSS_WIDTH = conditions.DESKTOP_WIDTH
@@ -197,7 +199,13 @@ def _rules(pending, block):
 
 
 def run(browser, url, blocks, *, widths, heights, parts, brief, timeout):
-    out, looping = [], 0
+    running = sum(
+        _span(block, widths) is not None
+        for block in blocks
+        if not block.brief or brief.get(block.brief[0]) == block.brief[1]
+    )
+    tick = progress.Progress("style").tick
+    out, looping, done = [], 0, 0
     for block in blocks:
         if block.brief:
             key, value = block.brief
@@ -206,15 +214,16 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout):
                 continue
             if brief[key] != value:
                 continue
+        span = _span(block, widths)
+        if span is None:
+            continue
+        done += 1
+        block_tick = functools.partial(tick, block=(done, running))
         if block.kind == "across":
             out.append(
                 (block, _across(browser, url, block, parts=parts, timeout=timeout))
             )
-            continue
-        span = [
-            w for w in widths if not block.span or block.span[0] <= w <= block.span[1]
-        ]
-        if not span:
+            block_tick()
             continue
         if block.kind == "compare":
             out.append(
@@ -228,6 +237,7 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout):
                         heights=heights,
                         parts=parts,
                         timeout=timeout,
+                        tick=block_tick,
                     ),
                 )
             )
@@ -240,11 +250,19 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout):
             heights=heights,
             parts=parts,
             timeout=timeout,
+            tick=block_tick,
             **block.given,
         )
         looping = max(looping, loops)
         out.append((block, probe.findings(block.rules, swept)))
     return out, looping
+
+
+def _span(block, widths):
+    if block.kind == "across":
+        return []
+    span = [w for w in widths if not block.span or block.span[0] <= w <= block.span[1]]
+    return span or None
 
 
 def _finding(rid):
@@ -328,16 +346,25 @@ def _across(browser, url, block, *, parts, timeout):
     return _answered(out)
 
 
-def _compare(browser, url, block, *, widths, heights, parts, timeout):
+def _compare(browser, url, block, *, widths, heights, parts, timeout, tick):
     sides = []
-    for given in block.compare:
+    for side, given in enumerate(block.compare, 1):
         got = []
-        for width, page, _ in probe.pages(
-            browser, url, widths=widths, heights=heights, timeout=timeout, given=given
+        for n, (width, page, _) in enumerate(
+            probe.pages(
+                browser,
+                url,
+                widths=widths,
+                heights=heights,
+                timeout=timeout,
+                given=given,
+            ),
+            1,
         ):
             got.append(
                 (width, [probe.values(page, rule, parts) for rule in block.rules])
             )
+            tick(side=(side, len(block.compare)), width=(n, len(widths)))
         sides.append(got)
     out = {}
     names = [" ".join(f"{k}={v}" for k, v in g.items()) for g in block.compare]

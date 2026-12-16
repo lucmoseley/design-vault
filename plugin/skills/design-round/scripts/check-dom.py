@@ -146,6 +146,7 @@ conditions = siblings.load(HERE, "conditions.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 layout = probe.layout
 runner = siblings.load(HERE, "runner.py")
+progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 
 TABLE = os.path.join(HERE, "check-dom.table")
@@ -529,10 +530,14 @@ def run(browser, url, blocks, *, parts, unset, timeout):
     given = {**dict.fromkeys(named, NOTHING), **parts}
     loads = {PAGE: url, RTL: url, MISSING: missing_url(url)}
     read = collections.defaultdict(dict)
-    for load in dict.fromkeys(b.load for b in blocks):
+    tick = progress.Progress("dom").tick
+    to_load = [
+        load
+        for load in dict.fromkeys(b.load for b in blocks)
+        if loads[load] is not None
+    ]
+    for k, load in enumerate(to_load, 1):
         target = loads[load]
-        if target is None:
-            continue
         with conditions.open_page(
             browser,
             target,
@@ -540,7 +545,7 @@ def run(browser, url, blocks, *, parts, unset, timeout):
             init_scripts=(LISTEN_JS,),
             timeout=timeout,
         ) as page:
-            for width in WIDTHS:
+            for n, width in enumerate(WIDTHS, 1):
                 layout.load(page, target, width, conditions.HEIGHTS)
                 stamp(page, parts)
                 if load == MISSING:
@@ -551,6 +556,7 @@ def run(browser, url, blocks, *, parts, unset, timeout):
                 for i, block in enumerate(blocks):
                     if block.load == load:
                         read[width][i] = _block(page, block, given, unset)
+                tick(load=(k, len(to_load)), width=(n, len(WIDTHS)))
     swept = []
     for width in WIDTHS:
         results = []
