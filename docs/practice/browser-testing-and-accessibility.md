@@ -76,4 +76,3 @@ Researched: 2026-11-13
 
 - Playwright's `full_page` on Chromium is one `Page.captureScreenshot` with `captureBeyondViewport`, and a clip passed with it narrows the image but keeps that mode, so a band of the page draws exactly as the whole capture draws it: fixed and sticky bars and 100vh boxes included (Playwright 1.61 `screenshotter.ts` and `crPage.ts`; stitched bands matched the single capture pixel for pixel at scales 1, 1.5 and 2, measured, #836) [standard or field body, for the tool's own behaviour].
 - One such capture of a 42,000 px page peaked at 1.3 GB in Chromium's GPU process, 0.6 GB in its browser process and 0.4 GB in Playwright's driver; bands of 8 Mpx each stayed near 0.3 GB. Scrolling and shooting the viewport instead redraws fixed bars in every band and fires scroll-driven reveals, so it is not the same image (measured, #836) [unverified]: it sets no default beyond this repo's measurement.
-- Research: #836.
