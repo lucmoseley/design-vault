@@ -368,37 +368,16 @@ class Table(unittest.TestCase):
             ticks(err.getvalue(), "style"), ["style: block 1/1, width 1/1"]
         )
 
-    def test_blocks_under_one_condition_share_one_sweep(self):
+    def test_blocks_under_one_condition_share_one_sweep_833(self):
         blocks = style.parse(
             "A | css:body | text | present\n"
             "end\nunder scheme=dark\nB | css:body | text | present\n"
             "end\nC | css:p | text | present"
         )
-        swept = []
-
-        def sweep(
-            browser, url, rules, *, widths, heights, parts, timeout, tick, jobs, **given
-        ):
-            swept.append(([r.id for r in rules], given))
-            return [(w, [style.probe.Result(r, []) for r in rules]) for w in widths], 0
-
-        with (
-            unittest.mock.patch.object(style.probe, "sweep", sweep),
-            contextlib.redirect_stderr(io.StringIO()),
-        ):
-            got, _ = style.run(
-                None,
-                "about:blank",
-                blocks,
-                brief={},
-                widths=[1000],
-                heights=(),
-                parts={},
-                timeout=1,
-            )
-        self.assertEqual(swept, [(["A", "C"], {}), (["B"], {"scheme": "dark"})])
+        _, sweeps = style.plan(blocks, widths=[1000], brief={})
         self.assertEqual(
-            [[f["id"] for f in found] for _, found in got], [["A"], ["B"], ["C"]]
+            [[(b.rules[0].id, b.given) for b, _ in group] for group in sweeps],
+            [[("A", {}), ("C", {})], [("B", {"scheme": "dark"})]],
         )
 
     def test_a_line_on_an_undeclared_part_drops_out(self):

@@ -18,6 +18,7 @@ sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
 from progress_lines import counted, runs, ticks  # noqa: E402
 import localhost  # noqa: E402
+import roomy  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-layout.py"
@@ -318,6 +319,7 @@ def run_it(*args):
 
 class Spread(unittest.TestCase):
     def test_three_browsers_find_what_one_finds_833(self):
+        roomy.browsers(self)
         got = []
         for jobs in (1, 3):
             with tempfile.TemporaryDirectory() as out:
@@ -334,13 +336,7 @@ class Spread(unittest.TestCase):
                         str(jobs),
                     ]
                 )
-                slots = [io.StringIO() for _ in range(jobs - 1)]
-                with (
-                    unittest.mock.patch.object(
-                        layout.runner, "extra_slots", lambda _, held=slots: held
-                    ),
-                    contextlib.redirect_stderr(io.StringIO()),
-                ):
+                with contextlib.redirect_stderr(io.StringIO()):
                     found, _, looping, text, raised, rec = layout.run(
                         at, datetime.datetime(2020, 1, 1, tzinfo=datetime.UTC)
                     )

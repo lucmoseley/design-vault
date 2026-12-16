@@ -1,5 +1,4 @@
 import contextlib
-import io
 import json
 import os
 import pathlib
@@ -14,6 +13,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import roomy  # noqa: E402
 from progress_lines import counted, ticks  # noqa: E402
 
 SCRIPT = os.path.join(
@@ -255,11 +255,12 @@ class Reads(unittest.TestCase):
         finally:
             page.close()
 
-    def test_the_x_height_ruler_leaves_every_label_as_the_page_gives_it(self):
-        (got,) = values(LABELS, "A | css:p | xheight | present")
+    def test_the_x_height_ruler_leaves_every_label_as_a_read_without_it_833(self):
+        (measured,) = values(LABELS, "A | css:p | xheight | present")
+        (plain,) = values(LABELS, "A | css:p | text | present")
         self.assertEqual(
-            list(got),
-            ["div.wrap > p:nth-of-type(1)", "div.wrap > p:nth-of-type(2)"],
+            (list(measured), list(plain)),
+            (["div.wrap > p:nth-of-type(1)", "div.wrap > p:nth-of-type(2)"],) * 2,
         )
 
     def test_a_value_it_cannot_compare_is_not_judged(self):
@@ -397,6 +398,7 @@ class Sweep(unittest.TestCase):
         self.assertEqual(verdict(light, 0), ["miss", "pass"])
 
     def asked(self, url, table, widths):
+        # #833
         probe._cascades.clear()
         winning, calls = probe._winning, []
         probe._winning = lambda matched, name: (
@@ -453,6 +455,7 @@ class Sweep(unittest.TestCase):
             ("p#filled", "rgb(1, 2, 3)"),
             ("p#moved", "rgb(5, 5, 5)"),
             ("input#field", "rgb(1, 2, 3)"),
+            ("label#ticked", "rgb(7, 7, 7)"),
         ):
             name = subject.split("#")[1]
             got, _ = self.asked(
@@ -472,10 +475,8 @@ class Sweep(unittest.TestCase):
         rules = probe.parse("A | css:p | authored:color | present")
         widths = [320, 700, 320, 700, 320]
         one, _ = probe.sweep(BROWSER, SCRIPTED, rules, widths=widths)
-        with unittest.mock.patch.object(
-            probe.runner, "extra_slots", lambda _: [io.StringIO()]
-        ):
-            two, _ = probe.sweep(BROWSER, SCRIPTED, rules, widths=widths, jobs=2)
+        roomy.browsers(self)
+        two, _ = probe.sweep(BROWSER, SCRIPTED, rules, widths=widths, jobs=2)
         self.assertEqual([w for w, _ in two], widths)
         self.assertEqual(
             [[s.value for s in r.subjects] for _, (r,) in two],
@@ -514,6 +515,7 @@ class Sweep(unittest.TestCase):
         self.assertEqual(got[1][0], {"p#held": "rgb(0, 0, 255)"})
 
     def test_rules_that_select_alike_read_the_page_once(self):
+        # #833
         fetch, calls = probe._fetch, []
         probe._fetch = lambda *a, **k: calls.append(a[1].text) or fetch(*a, **k)
         try:
