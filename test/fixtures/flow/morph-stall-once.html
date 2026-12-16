@@ -17,7 +17,7 @@ let stalled = localStorage.getItem("stalled") === "yes";
 localStorage.setItem("stalled", "yes");
 requestAnimationFrame(function tick(now) {
   if (first === null) first = now;
-  const p = ease(Math.min(1, (now - first) / 1000));
+  const p = ease(Math.min(1, (now - first) / 500));
   if (!stalled && p > 0.4) { stalled = true; const t = performance.now(); while (performance.now() - t < 200); }
   path.setAttribute("d", from.map((a, i) => (isNaN(a) ? a : (+a + (to[i] - a) * p).toFixed(2))).join(" "));
   if (p < 1) requestAnimationFrame(tick);

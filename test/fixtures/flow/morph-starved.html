@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- morph.html's morph, but its script holds the browser for 80 ms every
-     frame, so the browser draws about 11 frames a second throughout, as a
+<!-- morph.html's morph over 500 ms, but its script holds the browser for 80
+     ms every frame, so the browser draws about 11 frames a second throughout, as a
      starved machine does (#135). -->
 <html><body>
 <svg width="320" height="320" viewBox="0 0 320 320">
@@ -15,7 +15,7 @@ const ease = (p) => p * p * (3 - 2 * p);
 let first = null;
 requestAnimationFrame(function tick(now) {
   if (first === null) first = now;
-  const p = ease(Math.min(1, (now - first) / 1000));
+  const p = ease(Math.min(1, (now - first) / 500));
   const t = performance.now();
   while (performance.now() - t < 80);
   path.setAttribute("d", from.map((a, i) => (isNaN(a) ? a : (+a + (to[i] - a) * p).toFixed(2))).join(" "));

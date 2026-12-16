@@ -1,6 +1,6 @@
 <!doctype html>
-<!-- morph.html's morph, but its script holds the browser for 200 ms halfway
-     through, so the browser drops frames as a busy machine does (#126): the
+<!-- morph.html's morph over 500 ms, but its script holds the browser for 200
+     ms halfway through, so the browser drops frames as a busy machine does (#126): the
      shape between the frames either side is unknown, on every load. -->
 <html><body>
 <svg width="320" height="320" viewBox="0 0 320 320">
@@ -16,7 +16,7 @@ let first = null;
 let stalled = false;
 requestAnimationFrame(function tick(now) {
   if (first === null) first = now;
-  const p = ease(Math.min(1, (now - first) / 1000));
+  const p = ease(Math.min(1, (now - first) / 500));
   if (!stalled && p > 0.4) { stalled = true; const t = performance.now(); while (performance.now() - t < 200); }
   path.setAttribute("d", from.map((a, i) => (isNaN(a) ? a : (+a + (to[i] - a) * p).toFixed(2))).join(" "));
   if (p < 1) requestAnimationFrame(tick);

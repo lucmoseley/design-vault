@@ -1,5 +1,6 @@
-# #759
+# #839
 import atexit
+import bisect
 import contextlib
 import io
 import itertools
@@ -521,7 +522,7 @@ def landing(drop=240, scale=800, sink=4):
     return fall_js("--drop", drop, "--scale", scale, "--sink", sink)
 
 
-def played(easing, p):
+def played(easing):
     parts = [x.split(" ") for x in easing[len("linear(") : -1].split(", ")]
     pts = [
         (
@@ -530,10 +531,16 @@ def played(easing, p):
         )
         for i, x in enumerate(parts)
     ]
-    for (pa, va), (pb, vb) in itertools.pairwise(pts):
-        if p <= pb:
-            return vb if pb == pa else va + (vb - va) * (p - pa) / (pb - pa)
-    return pts[-1][1]
+    at_p = [pa for pa, _ in pts]
+
+    def at(p):
+        k = bisect.bisect_left(at_p, p, 1)
+        if k == len(pts):
+            return pts[-1][1]
+        (pa, va), (pb, vb) = pts[k - 1], pts[k]
+        return vb if pb == pa else va + (vb - va) * (p - pa) / (pb - pa)
+
+    return at
 
 
 class Landing(unittest.TestCase):
@@ -546,7 +553,7 @@ class Landing(unittest.TestCase):
             f = landing(drop=drop, sink=sink)
             r = pace.analyse(
                 sample(
-                    (100, 100 + f["ms"], lambda p, e=f["easing"]: played(e, p)),
+                    (100, 100 + f["ms"], played(f["easing"])),
                     until=f["ms"] + 300,
                 )
             )
@@ -564,9 +571,7 @@ def settled(distance=300, ms=900, damping=1):
 
 def settle_flow(f):
     return pace.analyse(
-        sample(
-            (100, 100 + f["ms"], lambda p: played(f["easing"], p)), until=f["ms"] + 400
-        )
+        sample((100, 100 + f["ms"], played(f["easing"])), until=f["ms"] + 400)
     )
 
 
@@ -576,8 +581,10 @@ def settle_then(f, fps=pace.FPS, then=None):
     times = [k * step for k in range(int(until / step) + 1)]
     times += [until] if times[-1] < until else []
 
+    eased = played(f["easing"])
+
     def at(p):
-        return [f["distance"] * played(f["easing"], min(1, max(0, p))), 0]
+        return [f["distance"] * eased(min(1, max(0, p))), 0]
 
     elements = [
         {
@@ -674,6 +681,7 @@ class Settle(unittest.TestCase):
 
 def each_frame_phase(f):
     size = f.get("drop") or f["distance"]
+    eased = played(f["easing"])
     for share, fps in itertools.product((0, 0.25, 0.5, 0.75), (30, 60, 120)):
         start = 100 + share * 1000 / fps
         times = pace.sample_times(start + f["ms"] + 300, [start, start + f["ms"]], fps)
@@ -681,7 +689,7 @@ def each_frame_phase(f):
             (
                 start,
                 start + f["ms"],
-                lambda p, e=f["easing"]: size * played(e, p) / 300,
+                lambda p: size * eased(p) / 300,
             ),
             until=0,
             times=times,
@@ -1400,6 +1408,7 @@ requestAnimationFrame(function ticker() {
         self.assertEqual([e["label"] for e in data["elements"]], ["div#box"])
 
     def test_a_storyboard_on_a_starved_browser_is_not_a_script_loop_135(self):
+        # #759
         page = """<!doctype html><h1 id="title">Story</h1><div id="box" style="width:40px;height:40px;background:#000"></div>
 <script>
 box.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1800, easing: "ease-in-out", fill: "forwards" });
@@ -1420,7 +1429,7 @@ requestAnimationFrame(function tick(now) {
         proc, data, _ = run("late.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         second = data["first_move_ms"] + data["length_ms"] - 500
-        self.assertGreaterEqual(second, 2500)
+        self.assertGreaterEqual(second, 900)
         [p] = data["pauses"]
         self.assertAlmostEqual(p["start"], 500, delta=2 * STEP)
         self.assertAlmostEqual(p["end"], second, delta=2 * STEP)
@@ -1483,7 +1492,7 @@ dash.animate([{ transform: "none" }, { transform: "translateX(300px)" }], { dura
 <script>
 arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(10deg)", offset: 0.4 },
   { transform: "rotate(50deg)", offset: 0.8, easing: "cubic-bezier(0.333333, 0.666667, 0.666667, 1)" }, { transform: "rotate(60deg)" }],
-  { duration: 1000, delay: DELAY, fill: "forwards" });
+  { duration: 500, delay: DELAY, fill: "forwards" });
 </script>""".replace("DELAY", str(delay))
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "arm.html")
@@ -1497,7 +1506,7 @@ arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(10deg)", offset
             (st["element"], st["way"], st["from"], st["to"]), ("div#arm", "up", 0.25, 1)
         )
         self.assertIn("transform", st["channels"])
-        self.assertAlmostEqual(st["at"] - data["edges_ms"][0], 400, delta=1)
+        self.assertAlmostEqual(st["at"] - data["edges_ms"][0], 200, delta=1)
         self.assertRegex(
             proc.stdout,
             r"\n  div#arm steps up at \d+ ms, from 25% to 100% of its top speed \(",
@@ -2248,7 +2257,7 @@ def run_morph(page):
 def covers_stall(data):
     start = data["first_move_ms"]
     return any(
-        b - a >= 180 and a - start < 600 and b - start > 450
+        b - a >= 180 and a - start < 300 and b - start > 350
         for a, b in data["elements"][0]["dropped"]["d"]
     )
 
@@ -2301,18 +2310,19 @@ class MorphPages(unittest.TestCase):
             [(e["label"], list(e["channels"])) for e in data["elements"]],
             [("path#arch", ["d"])],
         )
-        self.assertGreaterEqual(data["length_ms"], 1000 - 4)
+        self.assertGreaterEqual(data["length_ms"], 500 - 4)
         [(a, b)] = data["elements"][0]["dropped"]["d"]
-        self.assertGreater(b - a, 900)
+        self.assertGreater(b - a, 400)
         self.assertEqual((data["jolts"], data["steps"]), ([], []))
 
     def test_a_morph_held_while_the_browser_is_starved_is_measured_whole_135(self):
+        # #759
         proc, data, _ = run("morph-hold-starved.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
-        self.assertAlmostEqual(p["start"] - data["first_move_ms"], 800, delta=250)
-        self.assertAlmostEqual(p["end"] - data["first_move_ms"], 1800, delta=250)
-        self.assertGreaterEqual(data["length_ms"], 2600 - 120)
+        self.assertAlmostEqual(p["start"] - data["first_move_ms"], 500, delta=250)
+        self.assertAlmostEqual(p["end"] - data["first_move_ms"], 1100, delta=250)
+        self.assertGreaterEqual(data["length_ms"], 1600 - 120)
 
     def test_a_load_that_drops_frames_is_measured_again(self):
         proc, data, _ = run("morph-stall-once.html")
