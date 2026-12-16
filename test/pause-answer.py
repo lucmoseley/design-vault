@@ -1,7 +1,9 @@
 import json
 import os
 import sys
+import traceback
 
+from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import sync_playwright
 
 HERE = os.path.dirname(__file__)
@@ -22,6 +24,8 @@ def answer(browser, access, job):
         faults, unmeasured = access.pause_answer(
             ctx, job["url"], job["carousels"], [], watch_ms=job["watch_ms"]
         )
+    except PlaywrightError:
+        return {"error": traceback.format_exc()}
     finally:
         ctx.close()
     return {"faults": faults, "unmeasured": unmeasured, "logged": logged}

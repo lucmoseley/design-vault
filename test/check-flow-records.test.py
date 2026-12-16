@@ -688,8 +688,10 @@ PAUSE_JOBS = {
     ),
 }
 PARALLEL = 4  # measured 156 s, #654
+PAUSE_TIMEOUT_S = 240  # guess, #760: its 11 jobs measured 27 to 34 s in all
 SCRATCH = tempfile.TemporaryDirectory()
 FUTURES = {}
+PAUSE_RUN = os.path.basename(PAUSE_HELPER)
 
 
 def start_runs():
@@ -705,30 +707,29 @@ def start_runs():
                 **PAGE_OPTIONS.get(name, {}),
             )
 
-        def pause(_name):
+        def pause():
             return child.run(
                 [sys.executable, PAUSE_HELPER, json.dumps(PAUSE_JOBS)],
-                timeout=RUN_TIMEOUT_S,
+                timeout=PAUSE_TIMEOUT_S,
             )
 
         longest = ["fault", "clean"]
-        jobs = (
-            [(page, "page", name) for name in longest]
-            + [(pause, "pause", "every")]
-            + [(page, "page", name) for name in runs if name not in longest]
-        )
         pool = concurrent.futures.ThreadPoolExecutor(PARALLEL)
-        for go, kind, name in jobs:
-            FUTURES[kind, name] = pool.submit(go, name)
+        for name in longest:
+            FUTURES[name] = pool.submit(page, name)
+        FUTURES[PAUSE_RUN] = pool.submit(pause)
+        for name in runs:
+            if name not in longest:
+                FUTURES[name] = pool.submit(page, name)
         pool.shutdown(wait=False)
     return FUTURES
 
 
-def results(kind):
+def page_results():
     return {
         name: future.result()
-        for (of, name), future in start_runs().items()
-        if of == kind
+        for name, future in start_runs().items()
+        if name != PAUSE_RUN
     }
 
 
@@ -742,7 +743,7 @@ def tearDownModule():
 class Pages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.runs = results("page")
+        cls.runs = page_results()
         cls.fault, cls.clean = cls.runs["fault"], cls.runs["clean"]
 
     def test_the_fault_page_names_every_plant(self):
@@ -940,11 +941,13 @@ class Pause(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.done = results("pause")["every"]
+        cls.done = start_runs()[PAUSE_RUN].result()
 
     def read(self, name):
         self.assertEqual(self.done.returncode, 0, self.done.stderr)
-        return json.loads(self.done.stdout)[name]
+        got = json.loads(self.done.stdout)[name]
+        self.assertNotIn("error", got, got.get("error"))
+        return got
 
     def pause_answer(self, name):
         got = self.read(name)
