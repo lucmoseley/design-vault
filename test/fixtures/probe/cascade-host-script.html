@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads a script picks, beside a shadow host rule</title>
+<style>
+  #picked { color: rgb(0, 0, 255); }
+  :host, #picked.wide { color: rgb(0, 128, 0); }
+</style>
+</head>
+<body>
+<p id="picked">A script picks this colour's rule from the window's width.</p>
+<script>
+  if (innerWidth >= 600) document.getElementById('picked').classList.add('wide');
+</script>
+</body>
+</html>

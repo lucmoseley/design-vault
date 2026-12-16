@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads beside a shadow host rule</title>
+<style>
+  #held { color: rgb(0, 0, 255); }
+  @media (min-width: 600px) { :host, #held { color: rgb(255, 0, 0); } }
+</style>
+</head>
+<body>
+<p id="held">A query sets this colour, in a rule that also names a shadow host.</p>
+</body>
+</html>

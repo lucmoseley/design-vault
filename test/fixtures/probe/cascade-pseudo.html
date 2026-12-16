@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads beside pseudo-element rules</title>
+<style>
+  #pseudo, #other { color: rgb(0, 0, 255); }
+  ::selection { color: rgb(1, 1, 1); }
+  @media (min-width: 600px) { #pseudo::after, #pseudo { color: rgb(255, 0, 0); } }
+  @media (min-width: 800px) { #other { color: rgb(0, 128, 0); } }
+</style>
+</head>
+<body>
+<p id="pseudo">A query sets this colour, in a rule that also sets a pseudo-element's.</p>
+<p id="other">Another query sets this colour.</p>
+</body>
+</html>

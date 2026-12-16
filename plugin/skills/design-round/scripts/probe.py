@@ -763,8 +763,10 @@ CASCADE_JS = r"""
   const states = new Set();
   const media = new Set();
   const selectors = new Set();
+  const declaring = [];
   let keyless = false;
-  const walk = (rules) => {
+  let coarse = false;
+  const walk = (rules, under) => {
     for (const rule of rules) {
       if (rule instanceof CSSContainerRule) keyless = true;
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
@@ -773,21 +775,26 @@ CASCADE_JS = r"""
         for (const m of rule.selectorText.matchAll(STATES)) states.add(m[1]);
         if (rule.selectorText.includes(":state(")) unsure = true;
         const own = new Set([...rule.style]);
-        if (names.some((n) => own.has(n))) selectors.add(rule.selectorText);
+        if (names.some((n) => own.has(n))) {
+          selectors.add(rule.selectorText);
+          if (/:host|:part|:slotted/.test(rule.selectorText)) coarse = true;
+          declaring.push({ at: declaring.length, selector: rule.selectorText, under });
+        }
       }
+      const within = rule.media?.mediaText ? [...under, rule.media.mediaText] : under;
       if (rule.media?.mediaText) media.add(rule.media.mediaText);
-      if (rule.styleSheet) sheet(rule.styleSheet);
-      if (rule.cssRules) walk(rule.cssRules);
+      if (rule.styleSheet) sheet(rule.styleSheet, within);
+      if (rule.cssRules) walk(rule.cssRules, within);
     }
   };
-  const sheet = (s) => {
+  const sheet = (s, under = []) => {
     let rules;
     try { rules = s.cssRules; } catch { keyless = unsure = true; return; }
     const css = [...rules].map((r) => r.cssText);
     for (const t of css) for (const m of t.matchAll(/\[\s*(?:[-\w*]*\|)?([^\s~|^$*=\]]+)/g)) named.add(m[1].replaceAll('\\', '').toLowerCase());
     text.push(String(s.disabled), s.media.mediaText, ...css);
     if (s.media.mediaText) media.add(s.media.mediaText);
-    walk(rules);
+    walk(rules, s.media.mediaText ? [...under, s.media.mediaText] : under);
   };
   const roots = [document, ...[...order.keys()].filter((el) => el.shadowRoot).map((el) => el.shadowRoot)];
   for (const root of roots) for (const s of [...root.styleSheets, ...(root.adoptedStyleSheets ?? [])]) sheet(s);
@@ -796,10 +803,18 @@ CASCADE_JS = r"""
     try { for (const el of document.querySelectorAll(selector)) selected.add(el); } catch { unsure = true; }
   }
   const kept = window[stash];
-  const orders = kept.map((el) => order.get(el));
   const asks = kept.map((el) => unsure || selected.has(el) || names.some((n) => el.style?.getPropertyValue(n) !== '' || [...(el.style ?? [])].includes(n)));
+  const matches = new Map();
+  const holds = (m) => { if (!matches.has(m)) matches.set(m, matchMedia(m).matches); return matches.get(m); };
+  const live = declaring.filter((d) => d.under.every(holds));
+  const applied = (el) => {
+    try { return live.filter((d) => el.matches(d.selector)).map((d) => d.at).join(','); } catch { coarse = true; return ''; }
+  };
+  let orders = kept.map((el, n) => (!unsure && !coarse && asks[n] ? `${applied(el)}|${el.getAttribute('style') ?? ''}` : order.get(el)));
+  const fine = !unsure && !coarse;
+  if (!fine) orders = kept.map((el) => order.get(el));
   if (keyless) return { key: null, orders, asks };
-  for (const [el, n] of order) {
+  if (!fine) for (const [el, n] of order) {
     const whole = FORM.has(el.tagName) || el.hasAttribute('contenteditable');
     const attrs = [...el.attributes].map((a) => (whole || named.has(a.name.toLowerCase()) ? `${a.name}=${a.value}` : a.name));
     const filled = [...el.childNodes].some((c) => c.nodeType === 3 && c.data.length);
@@ -813,7 +828,7 @@ CASCADE_JS = r"""
     h1 = Math.imul(h1 ^ c, 2654435761);
     h2 = Math.imul(h2 ^ c, 1597334677);
   }
-  const matched = [...media].sort().map((m) => `${matchMedia(m).matches ? 1 : 0}${m}`);
+  const matched = fine ? [] : [...media].sort().map((m) => `${holds(m) ? 1 : 0}${m}`);
   return { key: `${h1 >>> 0}:${h2 >>> 0}:${text.reduce((n, p) => n + p.length, 0)}|${matched.join('|')}`, orders, asks };
 }
 """
@@ -1031,12 +1046,12 @@ def _authored(page, names):
             _cascades.move_to_end(got["key"])
             while len(_cascades) > CASCADES_KEPT:
                 _cascades.popitem(last=False)
-    missing = []
+    missing = {}
     for n, (at, ask) in enumerate(zip(got["orders"], got["asks"], strict=True)):
         if set(names) <= known.get(at, {}).keys():
             continue
         if ask:
-            missing.append(n)
+            missing.setdefault(at, n)
         else:
             known.setdefault(at, {}).update(dict.fromkeys(names, ""))
     if missing:
@@ -1055,7 +1070,7 @@ def _authored(page, names):
                 for p in items
                 if p["name"].isdigit()
             }
-            for n in missing:
+            for n in missing.values():
                 node = devtools.send("DOM.requestNode", {"objectId": handles[n]})
                 matched = devtools.send(
                     "CSS.getMatchedStylesForNode", {"nodeId": node["nodeId"]}

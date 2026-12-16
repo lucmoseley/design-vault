@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads across breakpoints</title>
+<style>
+  #steady { color: rgb(1, 2, 3); }
+  #media { color: rgb(0, 0, 255); }
+  @media (min-width: 600px) { #media { color: rgb(255, 0, 0); } }
+  #nested { color: rgb(0, 0, 1); }
+  @media (min-width: 600px) { @media (max-width: 800px) { #nested { color: rgb(9, 9, 9); } } }
+</style>
+</head>
+<body>
+<p id="steady">No query sets this colour.</p>
+<p id="media">A query sets this colour from 600px.</p>
+<p id="nested">Two queries set this colour from 600px to 800px.</p>
+</body>
+</html>

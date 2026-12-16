@@ -26,6 +26,11 @@ CASCADE = pathlib.Path(FIXTURES, "cascade.html").resolve().as_uri()
 WIDTHS = pathlib.Path(FIXTURES, "cascade-widths.html").resolve().as_uri()
 SCRIPTED = pathlib.Path(FIXTURES, "cascade-script.html").resolve().as_uri()
 PREFILTER = pathlib.Path(FIXTURES, "cascade-prefilter.html").resolve().as_uri()
+BREAKPOINTS = pathlib.Path(FIXTURES, "cascade-breakpoints.html").resolve().as_uri()
+PSEUDO = pathlib.Path(FIXTURES, "cascade-pseudo.html").resolve().as_uri()
+HOST = pathlib.Path(FIXTURES, "cascade-host.html").resolve().as_uri()
+ALIKE = pathlib.Path(FIXTURES, "cascade-alike.html").resolve().as_uri()
+HOST_SCRIPT = pathlib.Path(FIXTURES, "cascade-host-script.html").resolve().as_uri()
 NESTED = pathlib.Path(FIXTURES, "cascade-nested.html").resolve().as_uri()
 LABELS = pathlib.Path(FIXTURES, "labels.html").resolve().as_uri()
 CONTAINER = pathlib.Path(FIXTURES, "cascade-container.html").resolve().as_uri()
@@ -450,6 +455,89 @@ class Sweep(unittest.TestCase):
                 {"p#media": "rgb(0, 0, 255)"},
             ],
         )
+
+    def test_a_breakpoint_asks_again_only_for_what_its_rules_set_847(self):
+        got, calls = self.asked(
+            BREAKPOINTS, "A | css:p | authored:color | present", [320, 700, 900, 320]
+        )
+        self.assertEqual(
+            [line[0] for line in got],
+            [
+                {
+                    "p#steady": "rgb(1, 2, 3)",
+                    "p#media": "rgb(0, 0, 255)",
+                    "p#nested": "rgb(0, 0, 1)",
+                },
+                {
+                    "p#steady": "rgb(1, 2, 3)",
+                    "p#media": "rgb(255, 0, 0)",
+                    "p#nested": "rgb(9, 9, 9)",
+                },
+                {
+                    "p#steady": "rgb(1, 2, 3)",
+                    "p#media": "rgb(255, 0, 0)",
+                    "p#nested": "rgb(0, 0, 1)",
+                },
+                {
+                    "p#steady": "rgb(1, 2, 3)",
+                    "p#media": "rgb(0, 0, 255)",
+                    "p#nested": "rgb(0, 0, 1)",
+                },
+            ],
+        )
+        self.assertEqual(calls, 5)
+
+    def test_a_pseudo_element_rule_keys_only_the_elements_it_sets_847(self):
+        got, calls = self.asked(
+            PSEUDO, "A | css:p | authored:color | present", [320, 700, 900]
+        )
+        self.assertEqual(
+            [line[0] for line in got],
+            [
+                {"p#pseudo": "rgb(0, 0, 255)", "p#other": "rgb(0, 0, 255)"},
+                {"p#pseudo": "rgb(255, 0, 0)", "p#other": "rgb(0, 0, 255)"},
+                {"p#pseudo": "rgb(255, 0, 0)", "p#other": "rgb(0, 128, 0)"},
+            ],
+        )
+        self.assertEqual(calls, 3)
+
+    def test_a_shadow_host_rule_keys_the_cascade_on_every_query_847(self):
+        got, _ = self.asked(
+            HOST, "A | css:p | authored:color | present", [320, 700, 320]
+        )
+        self.assertEqual(
+            [line[0] for line in got],
+            [
+                {"p#held": "rgb(0, 0, 255)"},
+                {"p#held": "rgb(255, 0, 0)"},
+                {"p#held": "rgb(0, 0, 255)"},
+            ],
+        )
+
+    def test_a_shadow_host_rule_keys_the_cascade_on_the_page_847(self):
+        got, _ = self.asked(
+            HOST_SCRIPT, "A | css:p | authored:color | present", [320, 700, 320]
+        )
+        self.assertEqual(
+            [line[0] for line in got],
+            [
+                {"p#picked": "rgb(0, 0, 255)"},
+                {"p#picked": "rgb(0, 128, 0)"},
+                {"p#picked": "rgb(0, 0, 255)"},
+            ],
+        )
+
+    def test_elements_set_by_the_same_rules_ask_the_cascade_once_847(self):
+        got, calls = self.asked(ALIKE, "A | css:p | authored:color | present", [320])
+        self.assertEqual(
+            got[0][0],
+            {
+                "p#own": "rgb(7, 8, 9)",
+                "p#first": "rgb(0, 0, 255)",
+                "p#second": "rgb(0, 0, 255)",
+            },
+        )
+        self.assertEqual(calls, 2)
 
     def test_an_authored_read_follows_a_script_across_widths(self):
         got, _ = self.asked(
