@@ -1,4 +1,4 @@
-# #763
+# #852
 import os
 import pathlib
 import sys
@@ -24,13 +24,17 @@ import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
-# guess, #501
-TEST_CAP_MS = 1500
+# measured 0 failed of 12 runs at load 13-21, #763
+TEST_CAP_MS = 800
+# measured 0 failed of 12 runs at load 13-21; #late-tip read shown 160 of 160 at 195 ms, #763
+TEST_QUIET_MS = 200
 browser = worker_browser.opener(runner)
 
 
 class OnThePage(unittest.TestCase):
     def setUp(self):
+        self.addCleanup(setattr, pointer, "QUIET_MS", pointer.QUIET_MS)
+        pointer.QUIET_MS = TEST_QUIET_MS
         self.page = browser().new_page()
         self.addCleanup(self.page.close)
         self.page.goto(PAGE)
