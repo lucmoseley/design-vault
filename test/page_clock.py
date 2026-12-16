@@ -11,15 +11,15 @@ class PageClock:
   for (const a of document.getAnimations())
     if (a.playState === 'running' && a.timeline === document.timeline) a.currentTime += ms * a.playbackRate;
 }"""
-    APPROACH_MS = 50  # guess, #768
+    PAUSE_TRIES = 3  # guess, #768
     # #768
-    TIMERS_JS = r"""() => {
+    UNTIL_NEXT_JS = r"""() => {
   const c = globalThis.__pwClock && globalThis.__pwClock.controller;
   if (!c || !(c._timers instanceof Map) || typeof c._now?.ticks !== 'number')
     throw new Error("PageClock steps by Playwright's in-page clock, globalThis.__pwClock.controller._timers, which this Playwright lacks");
   let next = Infinity;
   for (const t of c._timers.values()) if (t.type !== 'AnimationFrame') next = Math.min(next, t.callAt);
-  return { now: c._now.ticks, untilNext: next - c._now.ticks };
+  return next - c._now.ticks;
 }"""
 
     def install(self, context):
@@ -30,25 +30,34 @@ class PageClock:
         return page.evaluate("() => performance.now()")
 
     def wait(self, page, ms):
-        ms = math.ceil(max(0, ms))
-        target = page.main_frame.evaluate(self.TIMERS_JS)["now"] + ms
-        while True:
-            read = {
-                frame: frame.evaluate(self.TIMERS_JS)
-                for each in page.context.pages
-                for frame in each.frames
-            }
-            left = target - read[page.main_frame]["now"]
-            if left <= 0:
-                break
-            until_next = min(r["untilNext"] for r in read.values())
-            ahead = min(left, until_next) - self.APPROACH_MS
-            if ahead >= 1:
-                page.clock.fast_forward(math.floor(ahead))
-            else:
-                page.clock.run_for(math.ceil(min(left, self.APPROACH_MS)))
+        ms = left = math.ceil(max(0, ms))
+        frames = [frame for each in page.context.pages for frame in each.frames]
+        self._pause(page, frames)
+        try:
+            while left > 0:
+                until_next = min(frame.evaluate(self.UNTIL_NEXT_JS) for frame in frames)
+                step = math.ceil(max(1, min(left, until_next)))
+                page.clock.fast_forward(step)
+                left -= step
+        finally:
+            page.clock.resume()
         for each in page.context.pages:
             each.evaluate(self.STEP_JS, ms)
+
+    def _pause(self, page, frames):
+        from playwright.sync_api import Error as PlaywrightError
+
+        for _ in range(self.PAUSE_TRIES):
+            at = max(frame.evaluate("() => Date.now()") for frame in frames)
+            try:
+                page.clock.pause_at((math.ceil(at) + 1) / 1000)
+                return
+            except PlaywrightError as exc:
+                if "Cannot fast-forward to the past" not in exc.message:
+                    raise
+        raise RuntimeError(
+            f"PageClock could not pause the page clock in {self.PAUSE_TRIES} tries"
+        )
 
     def origin(self, page):
         return page.evaluate(f"() => {self.origin_js}")
