@@ -1,9 +1,11 @@
 # #767
+import atexit
 import contextlib
 import os
 import pathlib
 import sys
 import time
+import traceback
 import typing
 import unittest
 import unittest.mock
@@ -33,20 +35,29 @@ BROWSER = None
 SHIPPED_QUIET_MS = driver.QUIET_MS
 # guess, #758: over twice the 100 ms between form.html's own timed changes
 QUIET_MS = 250
+OPEN.enter_context(unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS))
 
 
-def setUpModule():
+@atexit.register
+def close_browser():
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        OPEN.close()
+    except (runner.HungCallError, PlaywrightError):
+        traceback.print_exc()
+        os._exit(1)
+
+
+def browser():
     global BROWSER
-    BROWSER = OPEN.enter_context(runner.chromium())
-    OPEN.enter_context(unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS))
-
-
-def tearDownModule():
-    OPEN.close()
+    if BROWSER is None:
+        BROWSER = OPEN.enter_context(runner.chromium())
+    return BROWSER
 
 
 def shared_page(case):
-    page = BROWSER.new_page()
+    page = browser().new_page()
     case.addClassCleanup(page.close)
     page.goto(PAGE)
     return page
@@ -62,7 +73,7 @@ def field(state, key):
 
 class OnThePage(unittest.TestCase):
     def setUp(self):
-        self.page = BROWSER.new_page()
+        self.page = browser().new_page()
         self.addCleanup(self.page.close)
         self.page.goto(PAGE)
 
@@ -157,7 +168,7 @@ class SlowKeys(unittest.TestCase):
     TIMEOUT_MS = 300
 
     def setUp(self):
-        self.page = BROWSER.new_page()
+        self.page = browser().new_page()
         self.addCleanup(self.page.close)
         # guess, #747: typing takes twice that timeout
         per_key_ms = 2 * self.TIMEOUT_MS // len(self.VALUE)
@@ -183,6 +194,38 @@ class SlowKeys(unittest.TestCase):
                 values={"#slow-name": self.VALUE},
                 timeout=self.TIMEOUT_MS,
             )
+
+
+class Changed(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.page = shared_page(cls)
+        cls.page.set_content(
+            '<form id="changed"><input id="held" value="Old text">'
+            '<select id="gone" onchange="this.remove()">'
+            '<option value="">Any</option><option value="a">A</option></select></form>'
+        )
+        cls.typed = filled(cls.page, "#changed")
+
+    def test_typing_replaces_a_value_the_field_already_holds(self):
+        self.assertEqual(self.page.input_value("#held"), "Example text")
+
+    def test_a_field_that_removes_itself_is_said(self):
+        self.assertEqual(
+            self.typed["#gone"],
+            driver.Filled("#gone", "a", None, None, "setting it took it off the page"),
+        )
+
+
+class Moved(OnThePage):
+    def test_a_document_without_the_mark_is_a_new_one(self):
+        self.assertEqual(driver._check(self.page, "#given"), {"marked": False})
+        self.page.evaluate(driver.MARK_JS)
+        self.assertTrue(driver._check(self.page, "#given")["marked"])
+
+    def test_an_unmarked_document_with_nothing_in_flight_left_the_page(self):
+        self.assertEqual(driver._moved(False, False, set()), "setting it left the page")
+        self.assertIsNone(driver._moved(True, False, set()))
 
 
 class BadSubmit(unittest.TestCase):
@@ -316,7 +359,7 @@ class Late(localhost.QuietFiles):
 class InFlight(unittest.TestCase):
     def test_a_request_still_in_flight_is_waited_for(self):
         origin = self.enterContext(localhost.served(Late, PAGE_FILE.parent))
-        page = BROWSER.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.goto(f"{origin}/form.html")
         driver.fill(page, "#remote")
@@ -344,7 +387,9 @@ class Values(unittest.TestCase):
 
     def test_a_value_the_browser_refuses_is_said(self):
         self.assertFalse(self.good["#v-nights"].valid)
-        self.assertIn("the browser refuses this value", self.good["#v-nights"].note)
+        self.assertRegex(
+            self.good["#v-nights"].note, "^the browser refuses this value: ."
+        )
 
     def test_read_only_and_undrawn_fields_are_left_out(self):
         keys = [f.key for f in driver.fields(self.page, "#book")]
@@ -397,4 +442,4 @@ class Values(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=4)  # measured 4.2-6.9 s, against 11.8-19.1 s on one, #767
