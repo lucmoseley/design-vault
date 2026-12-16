@@ -227,11 +227,12 @@ AFTER_SET_JS = r"""
     : { marked: true, valid: null, message: "" };
 }
 """
-HOLDS_JS = r"""
+CLEAR_FIRST_JS = r"""
 (key) => {
   const el = document.querySelector(key);
   el?.focus();
-  return !el || el.value !== "" || el.validity.badInput;
+  if (!el || el.disabled || el.readOnly || !el.getClientRects().length) return true;
+  return el.value !== "" || el.validity.badInput;
 }
 """
 
@@ -463,7 +464,7 @@ def _set_field(page, field, value, timeout):
     elif field.type in PICKED:
         element.fill(value, timeout=timeout)
     else:
-        if page.evaluate(HOLDS_JS, field.key):
+        if page.evaluate(CLEAR_FIRST_JS, field.key):
             element.fill("", timeout=timeout)
         element.press_sequentially(value, timeout=timeout)
 
