@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads under two containers</title>
+<style>
+  .box { container-type: inline-size; }
+  #narrow { width: 300px; }
+  #wide { width: 700px; }
+  p { color: rgb(0, 0, 255); }
+  @container (min-width: 600px) { p { color: rgb(255, 0, 0); } }
+</style>
+</head>
+<body>
+<div class="box" id="narrow"><p id="in-narrow">A narrow container picks this colour.</p></div>
+<div class="box" id="wide"><p id="in-wide">A wide container picks this colour.</p></div>
+</body>
+</html>

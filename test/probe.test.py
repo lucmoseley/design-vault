@@ -34,6 +34,8 @@ HOST_SCRIPT = pathlib.Path(FIXTURES, "cascade-host-script.html").resolve().as_ur
 NESTED = pathlib.Path(FIXTURES, "cascade-nested.html").resolve().as_uri()
 LABELS = pathlib.Path(FIXTURES, "labels.html").resolve().as_uri()
 CONTAINER = pathlib.Path(FIXTURES, "cascade-container.html").resolve().as_uri()
+CONTAINERS = pathlib.Path(FIXTURES, "cascade-containers.html").resolve().as_uri()
+NAMES = pathlib.Path(FIXTURES, "cascade-names.html").resolve().as_uri()
 ATTRIBUTE = pathlib.Path(FIXTURES, "cascade-attribute.html").resolve().as_uri()
 CONDITIONS = (
     pathlib.Path(HERE, "fixtures", "drivers", "conditions.html").resolve().as_uri()
@@ -501,7 +503,7 @@ class Sweep(unittest.TestCase):
         )
         self.assertEqual(calls, 3)
 
-    def test_a_shadow_host_rule_keys_the_cascade_on_every_query_847(self):
+    def test_an_authored_read_beside_a_shadow_host_rule_follows_each_query_847(self):
         got, _ = self.asked(
             HOST, "A | css:p | authored:color | present", [320, 700, 320]
         )
@@ -514,7 +516,7 @@ class Sweep(unittest.TestCase):
             ],
         )
 
-    def test_a_shadow_host_rule_keys_the_cascade_on_the_page_847(self):
+    def test_an_authored_read_beside_a_shadow_host_rule_follows_the_page_847(self):
         got, _ = self.asked(
             HOST_SCRIPT, "A | css:p | authored:color | present", [320, 700, 320]
         )
@@ -626,6 +628,30 @@ class Sweep(unittest.TestCase):
         )
         self.assertEqual(calls, 2)
         self.assertEqual(got[1][0], {"p#held": "rgb(0, 0, 255)"})
+
+    def test_elements_in_two_containers_read_each_its_own_847(self):
+        got, _ = self.asked(CONTAINERS, "A | css:p | authored:color | present", [1024])
+        self.assertEqual(
+            got[0][0],
+            {"p#in-narrow": "rgb(0, 0, 255)", "p#in-wide": "rgb(255, 0, 0)"},
+        )
+
+    def test_reads_of_different_properties_keep_their_own_answers_847(self):
+        got, _ = self.asked(
+            NAMES,
+            "A | css:div | authored:color | present\n"
+            "B | css:div | authored:background-color | present\n"
+            "C | css:p | authored:color | present\n",
+            [320],
+        )
+        self.assertEqual(
+            got[0],
+            [
+                {"div#ground": ""},
+                {"div#ground": "rgb(255, 0, 0)"},
+                {"p#ink": "rgb(0, 0, 255)"},
+            ],
+        )
 
     def test_rules_that_select_alike_read_the_page_once(self):
         # #833
@@ -837,7 +863,7 @@ class Grammar(unittest.TestCase):
             "rootSize": 16,
             "by": dict(zip(probe.wanted(rule), got, strict=True)),
         }
-        found = probe.judged(rule, [row], refs)
+        found = probe.judged(rule, [row], refs, {})
         return (found[0].verdict, found[0].value) if found else None
 
     def test_where_filters_take_the_shortest_read_that_leaves_a_must_309(self):

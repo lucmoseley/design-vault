@@ -113,8 +113,8 @@ or reads a page it has already driven (an overlay open, a field hovered):
 
     results = probe.read(page, rules, parts={"hero": ".hero"})
 
-`keep_passes=False` keeps of each width only what findings reads: the subjects
-that did not pass, and one that did for each rule.
+`probe.sweep(..., keep_passes=False)` keeps of each width only what findings
+reads: the subjects that did not pass, and one that did for each rule.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
@@ -768,7 +768,7 @@ CASCADE_JS = r"""
   let coarse = false;
   const walk = (rules, under) => {
     for (const rule of rules) {
-      if (rule instanceof CSSContainerRule) keyless = true;
+      if (rule instanceof CSSContainerRule) keyless = coarse = true;
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
       if (rule instanceof CSSStyleRule) {
         if (rule.cssRules?.length) unsure = true;
@@ -778,7 +778,7 @@ CASCADE_JS = r"""
         if (names.some((n) => own.has(n))) {
           selectors.add(rule.selectorText);
           if (/:host|:part|:slotted/.test(rule.selectorText)) coarse = true;
-          declaring.push({ at: declaring.length, selector: rule.selectorText, under });
+          declaring.push({ rule: declaring.length, selector: rule.selectorText, under });
         }
       }
       const within = rule.media?.mediaText ? [...under, rule.media.mediaText] : under;
@@ -807,13 +807,14 @@ CASCADE_JS = r"""
   const matches = new Map();
   const holds = (m) => { if (!matches.has(m)) matches.set(m, matchMedia(m).matches); return matches.get(m); };
   const live = declaring.filter((d) => d.under.every(holds));
-  const applied = (el) => {
-    try { return live.filter((d) => el.matches(d.selector)).map((d) => d.at).join(','); } catch { coarse = true; return ''; }
-  };
-  let orders = kept.map((el, n) => (!unsure && !coarse && asks[n] ? `${applied(el)}|${el.getAttribute('style') ?? ''}` : order.get(el)));
-  const fine = !unsure && !coarse;
-  if (!fine) orders = kept.map((el) => order.get(el));
-  if (keyless) return { key: null, orders, asks };
+  const applied = (el) => live.filter((d) => el.matches(d.selector)).map((d) => d.rule).join(',');
+  let set = null;
+  if (!unsure && !coarse) {
+    try { set = kept.map((el, n) => (asks[n] ? `${names.join(',')}|${applied(el)}|${el.getAttribute('style') ?? ''}` : order.get(el))); } catch { set = null; }
+  }
+  const fine = set !== null;
+  const keys = set ?? kept.map((el) => order.get(el));
+  if (keyless) return { key: null, keys, asks };
   if (!fine) for (const [el, n] of order) {
     const whole = FORM.has(el.tagName) || el.hasAttribute('contenteditable');
     const attrs = [...el.attributes].map((a) => (whole || named.has(a.name.toLowerCase()) ? `${a.name}=${a.value}` : a.name));
@@ -829,7 +830,7 @@ CASCADE_JS = r"""
     h2 = Math.imul(h2 ^ c, 1597334677);
   }
   const matched = fine ? [] : [...media].sort().map((m) => `${holds(m) ? 1 : 0}${m}`);
-  return { key: `${h1 >>> 0}:${h2 >>> 0}:${text.reduce((n, p) => n + p.length, 0)}|${matched.join('|')}`, orders, asks };
+  return { key: `${h1 >>> 0}:${h2 >>> 0}:${text.reduce((n, p) => n + p.length, 0)}|${matched.join('|')}`, keys, asks };
 }
 """
 CASCADES_KEPT = (
@@ -996,9 +997,8 @@ def _fetch(page, select, *, specs, groups, parts):
     return rows
 
 
-def _kept(select, rows, memo=None):
+def _kept(select, rows, memo):
     # #847
-    memo = {} if memo is None else memo
     for n, (f_read, f_must) in enumerate(select.where, 1):
         at = select.where[:n]
         if at not in memo:
@@ -1047,13 +1047,13 @@ def _authored(page, names):
             while len(_cascades) > CASCADES_KEPT:
                 _cascades.popitem(last=False)
     missing = {}
-    for n, (at, ask) in enumerate(zip(got["orders"], got["asks"], strict=True)):
-        if set(names) <= known.get(at, {}).keys():
+    for n, (key, ask) in enumerate(zip(got["keys"], got["asks"], strict=True)):
+        if set(names) <= known.get(key, {}).keys():
             continue
         if ask:
-            missing.setdefault(at, n)
+            missing.setdefault(key, n)
         else:
-            known.setdefault(at, {}).update(dict.fromkeys(names, ""))
+            known.setdefault(key, {}).update(dict.fromkeys(names, ""))
     if missing:
         devtools = page.context.new_cdp_session(page)
         try:
@@ -1075,12 +1075,12 @@ def _authored(page, names):
                 matched = devtools.send(
                     "CSS.getMatchedStylesForNode", {"nodeId": node["nodeId"]}
                 )
-                known.setdefault(got["orders"][n], {}).update(
+                known.setdefault(got["keys"][n], {}).update(
                     {name: _winning(matched, name) for name in names}
                 )
         finally:
             devtools.detach()
-    return [known[at] for at in got["orders"]]
+    return [known[key] for key in got["keys"]]
 
 
 def _winning(matched, name):
@@ -1125,7 +1125,7 @@ def _judge(rows, rule):
     return judged(rule, rows.get(rule.select), refs, rows.memo(rule.select))
 
 
-def judged(rule, rows, refs=None, memo=None):
+def judged(rule, rows, refs, memo):
     rows = _kept(rule.select, rows, memo)
     if rule.read.kind == "count":
         return [_meet(rule.must, rule.select.text, len(rows), {})]
