@@ -179,7 +179,11 @@ class Changed(unittest.TestCase):
     def setUpClass(cls):
         cls.page = shared_page(cls)
         cls.page.set_content(
-            '<form id="changed"><input id="held" value="Old text">'
+            '<form id="changed"><select id="lookup" onchange="'
+            "const a = document.getElementById('after-lookup'); a.disabled = true;"
+            ' setTimeout(() => { a.disabled = false; }, 200)">'
+            '<option value="">Any</option><option value="a">A</option></select>'
+            '<input id="after-lookup"><input id="held" value="Old text">'
             '<input id="count" type="number">'
             '<input id="masked" onfocus="if (!this.value) this.value = \'+44 \'">'
             '<select id="gone" onchange="this.nextElementSibling.remove(); this.remove()">'
@@ -190,6 +194,10 @@ class Changed(unittest.TestCase):
         cls.typed = filled(
             cls.page, "#changed", values={"#count": "3", "#masked": "20 7946 0958"}
         )
+
+    def test_typing_waits_for_a_field_an_earlier_change_disabled(self):
+        self.assertEqual(self.page.input_value("#after-lookup"), "Example text")
+        self.assertEqual(self.page.input_value("#lookup"), "a")
 
     def test_typing_replaces_a_value_the_field_already_holds(self):
         self.assertEqual(self.page.input_value("#held"), "Example text")
