@@ -121,11 +121,11 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - answered-by: script
 - writes: chart mark contrast
 - yields-to: none
-- source: WCAG 2.2 success criterion 1.4.11 Non-text Contrast and its Understanding page: each line in a graph, and any gridline values are read against, takes 3:1 against adjacent colours, and lines need not contrast with each other; no part of a chart, a line, bar, point, slice or gridline alike, needs 3:1 where "text embedded or overlaid conveys the same information, such as labels and values on a chart", nor where it is decorative; strength: WCAG 2.2 AA
+- source: WCAG 2.2 success criterion 1.4.11 Non-text Contrast and its Understanding page: each line in a graph, and any gridline values are read against, takes 3:1 against adjacent colours, and lines need not contrast with each other; no part of a chart, a line, bar, point, slice or gridline alike, needs 3:1 where "text embedded or overlaid conveys the same information, such as labels and values on a chart", nor where "the graphic is for aesthetic purposes that does not require the user to see or understand it to understand the content"; strength: WCAG 2.2 AA
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Give every chart mark a visitor needs 3:1 against its adjacent colours, adding a border between slices where their fills fall short, or label the data on the chart and declare the marks it carries `unneeded-mark`; declare a gridline `unneeded-mark` only where no value is read against it, and a band, shape or flourish only where it is decorative, carrying no data and nothing read from it.
+- target: Give every chart mark a visitor needs 3:1 against its adjacent colours, adding a border between slices where their fills fall short, or label the data on the chart and declare the marks it carries `unneeded-mark`; declare a gridline `unneeded-mark` only where no value is read against it, and any other mark only where it is decorative, carrying no data and nothing read from it; a band or shade marking a span or region a visitor reads is not decorative.
 - script: check-access.py <page> --out <dir> --parts <declaration>
 - parts: chart
 - reasons: design-critique/references/layout-and-data.md#chart-marks
@@ -134,15 +134,15 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 
 ### vault.chart-carried
 - applies-when: web-surface; every chart mark `vault.chart-contrast` lists as exempt
-- question: Is each chart mark `vault.chart-contrast` lists as exempt one a visitor does not need to read the chart: a gridline no value is read against, a mark whose data a label, value or pattern on the chart carries, or a decorative mark that carries no data and that nothing is read from?
+- question: Is each chart mark `vault.chart-contrast` lists as exempt one a visitor does not need to read the chart: a gridline no value is read against, a mark whose data a label or value on the chart carries, or a decorative mark that carries no data and that nothing is read from?
 - answered-by: look
 - writes: chart mark contrast
 - yields-to: vault.chart-contrast
-- source: WCAG 2.2 success criterion 1.4.11 Non-text Contrast and its Understanding page: each line in a graph, and any gridline values are read against, takes 3:1 against adjacent colours, and lines need not contrast with each other; no part of a chart, a line, bar, point, slice or gridline alike, needs 3:1 where "text embedded or overlaid conveys the same information, such as labels and values on a chart", nor where it is decorative; strength: WCAG 2.2 AA
+- source: WCAG 2.2 success criterion 1.4.11 Non-text Contrast and its Understanding page: each line in a graph, and any gridline values are read against, takes 3:1 against adjacent colours, and lines need not contrast with each other; no part of a chart, a line, bar, point, slice or gridline alike, needs 3:1 where "text embedded or overlaid conveys the same information, such as labels and values on a chart", nor where "the graphic is for aesthetic purposes that does not require the user to see or understand it to understand the content"; strength: WCAG 2.2 AA
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Declare a chart mark `unneeded-mark` only where it is a gridline no value is read against, its data is labelled on the chart, or it is decorative, carrying no data and nothing read from it; give any other faint mark 3:1.
+- target: Declare a chart mark `unneeded-mark` only where it is a gridline no value is read against, its data is labelled on the chart, or it is decorative, carrying no data and nothing read from it; a band or shade marking a span or region a visitor reads is not decorative. Give any other faint mark 3:1.
 - parts: chart
 - reasons: design-critique/references/layout-and-data.md#chart-marks
 - ledger: COL-3
