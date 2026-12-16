@@ -7,9 +7,12 @@ import sys
 import tempfile
 import unittest
 
+import numpy as np
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+from progress_lines import counted, ticks  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "probe.py"
@@ -18,6 +21,12 @@ FIXTURES = os.path.join(HERE, "fixtures", "probe")
 RUNNER = os.path.join(FIXTURES, "runner.html")
 TABLE = os.path.join(FIXTURES, "runner.table")
 CASCADE = pathlib.Path(FIXTURES, "cascade.html").resolve().as_uri()
+WIDTHS = pathlib.Path(FIXTURES, "cascade-widths.html").resolve().as_uri()
+SCRIPTED = pathlib.Path(FIXTURES, "cascade-script.html").resolve().as_uri()
+PREFILTER = pathlib.Path(FIXTURES, "cascade-prefilter.html").resolve().as_uri()
+NESTED = pathlib.Path(FIXTURES, "cascade-nested.html").resolve().as_uri()
+LABELS = pathlib.Path(FIXTURES, "labels.html").resolve().as_uri()
+CONTAINER = pathlib.Path(FIXTURES, "cascade-container.html").resolve().as_uri()
 CONDITIONS = (
     pathlib.Path(HERE, "fixtures", "drivers", "conditions.html").resolve().as_uri()
 )
@@ -114,6 +123,13 @@ class TheTable(unittest.TestCase):
                 "widths",
             ],
         )
+
+    def test_each_width_prints_one_stderr_line_834(self):
+        self.assertEqual(
+            ticks(self.r.stderr, "probe"),
+            [f"probe: width {n}" for n in counted(len(self.got["widths"]))],
+        )
+        self.assertEqual(ticks(self.r.stdout, "probe"), [])
 
     def test_names_exactly_the_planted_misses_300(self):
         misses = {
@@ -235,6 +251,13 @@ class Reads(unittest.TestCase):
         finally:
             page.close()
 
+    def test_the_x_height_ruler_leaves_every_label_as_the_page_gives_it(self):
+        (got,) = values(LABELS, "A | css:p | xheight | present")
+        self.assertEqual(
+            list(got),
+            ["div.wrap > p:nth-of-type(1)", "div.wrap > p:nth-of-type(2)"],
+        )
+
     def test_a_value_it_cannot_compare_is_not_judged(self):
         (got,) = values(CASCADE, "A | css:#var-short | style:margin | >= 4px\n")
         self.assertEqual(got["p#var-short"], ("12px 0px", "unjudged"))
@@ -350,9 +373,16 @@ class Sweep(unittest.TestCase):
             "BG | css:body | style:background-color | = rgb(17, 17, 17)\n"
             "TOUCH | css:#target | style:height | = 44px\n"
         )
+        ticked = []
         dark, _ = probe.sweep(
-            BROWSER, CONDITIONS, rules, widths=[320, 1024], scheme="dark"
+            BROWSER,
+            CONDITIONS,
+            rules,
+            widths=[320, 1024],
+            scheme="dark",
+            tick=lambda **units: ticked.append(units),
         )
+        self.assertEqual(ticked, [{"width": (1, 2)}, {"width": (2, 2)}])
         light, _ = probe.sweep(BROWSER, CONDITIONS, rules, widths=[320], scheme="light")
 
         def verdict(swept, i):
@@ -361,6 +391,89 @@ class Sweep(unittest.TestCase):
         self.assertEqual(verdict(dark, 0), ["pass", "pass"])
         self.assertEqual(verdict(dark, 1), ["pass", "miss"])
         self.assertEqual(verdict(light, 0), ["miss", "pass"])
+
+    def asked(self, url, table, widths):
+        probe._cascades.clear()
+        winning, calls = probe._winning, []
+        probe._winning = lambda matched, name: (
+            calls.append(name) or winning(matched, name)
+        )
+        try:
+            swept, _ = probe.sweep(BROWSER, url, probe.parse(table), widths=widths)
+        finally:
+            probe._winning = winning
+        return [
+            [{s.subject: s.value for s in r.subjects} for r in results]
+            for _, results in swept
+        ], len(calls)
+
+    def test_an_authored_read_follows_a_media_query_across_widths(self):
+        got, _ = self.asked(
+            WIDTHS, "A | css:p | authored:color | present", [320, 700, 320]
+        )
+        self.assertEqual(
+            [line[0] for line in got],
+            [
+                {"p#media": "rgb(0, 0, 255)"},
+                {"p#media": "rgb(255, 0, 0)"},
+                {"p#media": "rgb(0, 0, 255)"},
+            ],
+        )
+
+    def test_an_authored_read_follows_a_script_across_widths(self):
+        got, _ = self.asked(
+            SCRIPTED, "A | css:p | authored:color | present", [320, 700, 320]
+        )
+        self.assertEqual(
+            [line[0] for line in got],
+            [{"p#script": ""}, {"p#script": "rgb(0, 128, 0)"}, {"p#script": ""}],
+        )
+
+    def test_the_cascade_is_asked_once_per_element_while_its_inputs_hold(self):
+        table = (
+            "A | css:p | authored:color | present\n"
+            "B | css:p where authored:margin-top matches . | authored:padding-top | present\n"
+        )
+        _, one = self.asked(CASCADE, table, [320])
+        _, three = self.asked(CASCADE, table, [320, 330, 340])
+        self.assertGreater(one, 0)
+        self.assertEqual(three, one)
+
+    def test_only_an_element_a_rule_or_its_own_style_may_set_is_asked(self):
+        got, calls = self.asked(
+            PREFILTER, "A | css:p | authored:color | present", [320]
+        )
+        self.assertEqual(
+            got[0][0],
+            {"p#bare": "", "p#set": "rgb(1, 2, 3)", "p#inline": "rgb(7, 8, 9)"},
+        )
+        self.assertEqual(calls, 2)
+
+    def test_a_nested_rule_asks_for_every_element(self):
+        got, _ = self.asked(NESTED, "A | css:p | authored:color | present", [320])
+        self.assertEqual(got[0][0], {"p#nested": "rgb(4, 5, 6)"})
+
+    def test_a_container_query_asks_the_cascade_at_every_load(self):
+        got, calls = self.asked(
+            CONTAINER, "A | css:p | authored:color | present", [320, 320]
+        )
+        self.assertEqual(calls, 2)
+        self.assertEqual(got[1][0], {"p#held": "rgb(0, 0, 255)"})
+
+    def test_rules_that_select_alike_read_the_page_once(self):
+        fetch, calls = probe._fetch, []
+        probe._fetch = lambda *a, **k: calls.append(a[1].text) or fetch(*a, **k)
+        try:
+            got = values(
+                CASCADE,
+                "A | css:p | style:color | present\n"
+                "B | css:p where style:margin-top >= 1px | text | present\n"
+                "C | css:p | count | >= 1\n",
+            )
+        finally:
+            probe._fetch = fetch
+        self.assertEqual(calls, ["css:p"])
+        self.assertEqual(len(got), 3)
 
     def test_it_reads_once_entrance_animations_finish(self):
         rules = probe.parse("GROW | css:#grow | style:font-size | = 20px")
@@ -500,10 +613,10 @@ class Grammar(unittest.TestCase):
         row = {
             "subject": "x",
             "uid": 1,
-            "groups": [],
+            "groups": {},
             "fontSize": 16,
             "rootSize": 16,
-            "values": got,
+            "by": dict(zip(probe.wanted(rule), got, strict=True)),
         }
         found = probe.judged(rule, [row], refs)
         return (found[0].verdict, found[0].value) if found else None
@@ -626,6 +739,13 @@ class Grammar(unittest.TestCase):
             self.judge("A | css:p | ground as luminance | >= 0.1791", [white]),
             ("pass", 1.0),
         )
+
+    def test_the_chroma_share_counts_each_drawn_pixel(self):
+        shot = np.array(
+            [[[255, 0, 0], [255, 0, 0], [0, 0, 255], [128, 128, 128]]], dtype=np.uint8
+        )
+        read = probe.parse("A | css:p | pixels:chroma-share 0.05 | present")[0].read
+        self.assertEqual(probe._pixels(read, shot), (0.75, None))
 
     def test_a_bad_line_is_refused(self):
         for line, why in (

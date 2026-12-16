@@ -143,6 +143,7 @@ layout = siblings.load(HERE, "check-layout.py")
 conditions = siblings.load(HERE, "conditions.py")
 page_shot = siblings.load(HERE, "page-shot.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+progress = siblings.load(HERE, "progress.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -531,7 +532,7 @@ ELEMENTS_JS = (
   const fixed = (n) => Math.round(n * 10 ** places) / 10 ** places;
   const xheight = (cs) => {
     if (!ruler) {
-      ruler = document.createElement('div');
+      ruler = document.createElement('vault-ruler');
       ruler.style.cssText = 'position:absolute;visibility:hidden;height:0;padding:0;border:0;width:100ex;font-size:100px';
       document.body.append(ruler);
     }
@@ -678,17 +679,17 @@ ELEMENTS_JS = (
     };
   });
   ruler?.remove();
-  return rows;
+  return JSON.stringify(rows);
 }
 """
 )
 
 FONTS_JS = r"""
-(names) => [...document.fonts].map((f) => ({
+(names) => JSON.stringify([...document.fonts].map((f) => ({
   subject: [f.family, f.weight, f.style].join(' '), uid: null, groups: [],
   values: names.map((name) => ({ value: f[name.replace(/-(.)/g, (_, c) => c.toUpperCase())] ?? null })),
   fontSize: 0, rootSize: 0,
-}))
+})))
 """
 
 SHEET_JS = (
@@ -720,7 +721,7 @@ SHEET_JS = (
     try { rules = sheet.cssRules; } catch { continue; }
     walk(rules, []);
   }
-  return out;
+  return JSON.stringify(out);
 }
 """
 )
@@ -730,17 +731,86 @@ SELECTOR_ERROR_JS = r"""
 """
 
 
+CASCADE_JS = r"""
+({ stash, names }) => {
+  let at = 0;
+  const order = new Map();
+  const text = [document.documentElement.outerHTML];
+  let unsure = false;
+  const visit = (root) => {
+    for (const el of root.querySelectorAll('*')) {
+      order.set(el, at++);
+      if (el.shadowRoot) { unsure = true; text.push(el.shadowRoot.innerHTML); visit(el.shadowRoot); }
+    }
+  };
+  visit(document);
+  const media = new Set();
+  const selectors = new Set();
+  let keyless = false;
+  const walk = (rules) => {
+    for (const rule of rules) {
+      if (rule instanceof CSSContainerRule) keyless = true;
+      if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
+      if (rule instanceof CSSStyleRule) {
+        if (rule.cssRules?.length) unsure = true;
+        const own = new Set([...rule.style]);
+        if (names.some((n) => own.has(n))) selectors.add(rule.selectorText);
+      }
+      if (rule.media?.mediaText) media.add(rule.media.mediaText);
+      if (rule.styleSheet) sheet(rule.styleSheet);
+      if (rule.cssRules) walk(rule.cssRules);
+    }
+  };
+  const sheet = (s) => {
+    let rules;
+    try { rules = s.cssRules; } catch { keyless = unsure = true; return; }
+    text.push(String(s.disabled), s.media.mediaText, ...[...rules].map((r) => r.cssText));
+    if (s.media.mediaText) media.add(s.media.mediaText);
+    walk(rules);
+  };
+  const roots = [document, ...[...order.keys()].filter((el) => el.shadowRoot).map((el) => el.shadowRoot)];
+  for (const root of roots) for (const s of [...root.styleSheets, ...(root.adoptedStyleSheets ?? [])]) sheet(s);
+  const selected = new Set();
+  for (const selector of selectors) {
+    try { for (const el of document.querySelectorAll(selector)) selected.add(el); } catch { unsure = true; }
+  }
+  const kept = window[stash];
+  const orders = kept.map((el) => order.get(el));
+  const asks = kept.map((el) => unsure || selected.has(el) || names.some((n) => el.style?.getPropertyValue(n) !== '' || [...(el.style ?? [])].includes(n)));
+  if (keyless) return { key: null, orders, asks };
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (const part of text) for (let i = 0; i < part.length; i++) {
+    const c = part.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  const matched = [...media].sort().map((m) => `${matchMedia(m).matches ? 1 : 0}${m}`);
+  return { key: `${h1 >>> 0}:${h2 >>> 0}:${text.reduce((n, p) => n + p.length, 0)}|${matched.join('|')}`, orders, asks };
+}
+"""
+CASCADES_KEPT = 32
+_cascades = collections.OrderedDict()
+
+
 def read(page, rules, parts=None):
-    return [Result(rule, _judge(page, rule, parts or {})) for rule in rules]
+    rows = Rows(page, rules, parts or {})
+    return [Result(rule, _judge(rows, rule)) for rule in rules]
 
 
-def values(page, rule, parts=None):
+def values(page, rules, parts=None):
+    rows = Rows(page, rules, parts or {})
     out = []
-    found = _rows(page, rule.select, rule.read, rule.must, parts=parts or {})
-    for row in _kept(rule.select, rule.read, rule.must, found):
-        value, why = _value(rule.read, row)
-        group = row["groups"][0][1] if rule.read.within else rule.select.text
-        out.append((row["subject"], group, value, why))
+    for rule in rules:
+        got = []
+        for row in _kept(rule.select, rows.get(rule.select)):
+            value, why = _value(rule.read, row)
+            group = (
+                row["groups"][rule.read.within][1]
+                if rule.read.within
+                else rule.select.text
+            )
+            got.append((row["subject"], group, value, why))
+        out.append(got)
     return out
 
 
@@ -750,6 +820,38 @@ def meet(rule, subject, value):
     return _meet(
         rule.must, subject, value, {}, read=None if rule.read.distinct else rule.read
     )
+
+
+class Rows:
+    def __init__(self, page, rules, parts):
+        self.page, self.parts, self.plan, self.got = page, parts, {}, {}
+        for rule in rules:
+            self._want(rule.select, _wanted(rule.select, rule.read, rule.must))
+            if rule.read.within:
+                self.plan[_key(rule.select)][1][rule.read.within] = None
+            ref = rule.must.ref
+            if ref and ref.select:
+                self._want(ref.select, _wanted(ref.select, ref.read, None))
+
+    def _want(self, select, specs):
+        self.plan.setdefault(_key(select), ({}, {}))[0].update(dict.fromkeys(specs))
+
+    def get(self, select):
+        key = _key(select)
+        if key not in self.got:
+            specs, groups = self.plan[key]
+            self.got[key] = _fetch(
+                self.page,
+                select,
+                specs=list(specs),
+                groups=list(groups),
+                parts=self.parts,
+            )
+        return self.got[key]
+
+
+def _key(select):
+    return select.source, select.value, select.all
 
 
 def _locator(page, select, parts):
@@ -787,54 +889,55 @@ def _spec(read):
     return (read.kind, read.name, read.scope, read.pseudo, read.lens)
 
 
-def _rows(page, select, read, must, *, parts):
-    specs = _wanted(select, read, must)
-    groups = [read.within] if read.within else []
+def _fetch(page, select, *, specs, groups, parts):
     if select.source == "fonts":
-        rows = page.evaluate(FONTS_JS, [s[1] for s in specs])
+        rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
     elif select.source == "sheet":
-        rows = page.evaluate(SHEET_JS, [{"kind": s[0], "name": s[1]} for s in specs])
+        rows = json.loads(
+            page.evaluate(SHEET_JS, [{"kind": s[0], "name": s[1]} for s in specs])
+        )
     else:
         authored = [s for s in specs if s[0] == "authored"]
-        rows = _locator(page, select, parts).evaluate_all(
-            ELEMENTS_JS,
-            {
-                "reads": [
-                    {
-                        "kind": s[0],
-                        "name": s[1],
-                        "scope": s[2],
-                        "pseudo": s[3],
-                        "lens": s[4],
-                    }
-                    for s in specs
-                ],
-                "groups": groups,
-                "all": select.all,
-                "stash": STASH if authored else None,
-                "places": PLACES,
-            },
+        rows = json.loads(
+            _locator(page, select, parts).evaluate_all(
+                ELEMENTS_JS,
+                {
+                    "reads": [
+                        {
+                            "kind": s[0],
+                            "name": s[1],
+                            "scope": s[2],
+                            "pseudo": s[3],
+                            "lens": s[4],
+                        }
+                        for s in specs
+                    ],
+                    "groups": groups,
+                    "all": select.all,
+                    "stash": STASH if authored else None,
+                    "places": PLACES,
+                },
+            )
         )
         if authored:
             try:
-                for spec in authored:
-                    at = specs.index(spec)
-                    got = _authored(page, spec[1])
-                    for row, value in zip(rows, got, strict=True):
-                        row["values"][at] = {"value": value}
+                got = _authored(page, [s[1] for s in authored])
             finally:
                 page.evaluate(f"delete window.{STASH}")
+            for row, names in zip(rows, got, strict=True):
+                for spec in authored:
+                    row["values"][specs.index(spec)] = {"value": names[spec[1]]}
         for at, spec in enumerate(specs):
             if spec[0] == "pixels":
                 for row in rows:
                     row["values"][at] = {"shot": _shot(page, row["values"][at]["rect"])}
+    for row in rows:
+        row["by"] = dict(zip(specs, row.pop("values"), strict=True))
+        row["groups"] = dict(zip(groups, row["groups"], strict=True))
     return rows
 
 
-def _kept(select, read, must, rows):
-    specs = _wanted(select, read, must)
-    for row in rows:
-        row["by"] = dict(zip(specs, row.pop("values"), strict=True))
+def _kept(select, rows):
     for f_read, f_must in select.where:
         rows = [r for r in rows if _passes(f_read, f_must, r)]
     return rows
@@ -852,33 +955,48 @@ def _shot(page, rect):
     return page_shot.rgb(page, {"x": x, "y": y, "width": w, "height": h})
 
 
-def _authored(page, name):
-    devtools = page.context.new_cdp_session(page)
-    try:
-        devtools.send("DOM.enable")
-        devtools.send("CSS.enable")
-        devtools.send("DOM.getDocument", {"depth": 0})
-        kept = devtools.send("Runtime.evaluate", {"expression": f"window.{STASH}"})
-        items = devtools.send(
-            "Runtime.getProperties",
-            {"objectId": kept["result"]["objectId"], "ownProperties": True},
-        )["result"]
-        handles = sorted(
-            (int(p["name"]), p["value"]["objectId"])
-            for p in items
-            if p["name"].isdigit()
-        )
-        values = []
-        for _, handle in handles:
-            node = devtools.send("DOM.requestNode", {"objectId": handle})["nodeId"]
-            values.append(
-                _winning(
-                    devtools.send("CSS.getMatchedStylesForNode", {"nodeId": node}), name
+def _authored(page, names):
+    got = page.evaluate(CASCADE_JS, {"stash": STASH, "names": names})
+    known = _cascades.setdefault(got["key"], {}) if got["key"] else {}
+    if got["key"]:
+        _cascades.move_to_end(got["key"])
+        while len(_cascades) > CASCADES_KEPT:
+            _cascades.popitem(last=False)
+    missing = []
+    for n, (at, ask) in enumerate(zip(got["orders"], got["asks"], strict=True)):
+        if set(names) <= known.get(at, {}).keys():
+            continue
+        if ask:
+            missing.append(n)
+        else:
+            known.setdefault(at, {}).update(dict.fromkeys(names, ""))
+    if missing:
+        devtools = page.context.new_cdp_session(page)
+        try:
+            devtools.send("DOM.enable")
+            devtools.send("CSS.enable")
+            devtools.send("DOM.getDocument", {"depth": 0})
+            kept = devtools.send("Runtime.evaluate", {"expression": f"window.{STASH}"})
+            items = devtools.send(
+                "Runtime.getProperties",
+                {"objectId": kept["result"]["objectId"], "ownProperties": True},
+            )["result"]
+            handles = {
+                int(p["name"]): p["value"]["objectId"]
+                for p in items
+                if p["name"].isdigit()
+            }
+            for n in missing:
+                node = devtools.send("DOM.requestNode", {"objectId": handles[n]})
+                matched = devtools.send(
+                    "CSS.getMatchedStylesForNode", {"nodeId": node["nodeId"]}
                 )
-            )
-        return values
-    finally:
-        devtools.detach()
+                known.setdefault(got["orders"][n], {}).update(
+                    {name: _winning(matched, name) for name in names}
+                )
+        finally:
+            devtools.detach()
+    return [known[at] for at in got["orders"]]
 
 
 def _winning(matched, name):
@@ -911,29 +1029,29 @@ def _declarations(style, name):
     return out
 
 
-def _judge(page, rule, parts):
-    rows = _rows(page, rule.select, rule.read, rule.must, parts=parts)
+def _judge(rows, rule):
     refs = None
-    if rule.must.ref and rule.must.ref.select:
-        ref = rule.must.ref
+    ref = rule.must.ref
+    if ref and ref.select:
         refs = []
-        found = _rows(page, ref.select, ref.read, None, parts=parts)
-        for row in _kept(ref.select, ref.read, None, found):
+        for row in _kept(ref.select, rows.get(ref.select)):
             value, why = _value(ref.read, row)
             if not why:
                 refs.append((row["uid"], value, row))
-    return judged(rule, rows, refs)
+    return judged(rule, rows.get(rule.select), refs)
 
 
 def judged(rule, rows, refs=None):
-    rows = _kept(rule.select, rule.read, rule.must, rows)
+    rows = _kept(rule.select, rows)
     if rule.read.kind == "count":
         return [_meet(rule.must, rule.select.text, len(rows), {})]
     if rule.read.distinct:
         groups = collections.defaultdict(list)
         for row in rows:
             key, label = (
-                row["groups"][0] if rule.read.within else (None, rule.select.text)
+                row["groups"][rule.read.within]
+                if rule.read.within
+                else (None, rule.select.text)
             )
             groups[(key, label)].append(row)
         out = []
@@ -1043,11 +1161,14 @@ def _hex(rgba):
 def _pixels(read, shot):
     if shot is None:
         return None, "drawn at no size"
-    colours, counts = np.unique(shot.reshape(-1, 3), axis=0, return_counts=True)
+    rgb = shot.reshape(-1, 3).astype(np.uint32)
+    colours, counts = np.unique(
+        rgb[:, 0] << 16 | rgb[:, 1] << 8 | rgb[:, 2], return_counts=True
+    )
     chromatic = sum(
         int(n)
         for c, n in zip(colours, counts, strict=True)
-        if colour_space.oklch(_hex(c))[1] >= read.arg
+        if colour_space.oklch(f"#{int(c):06x}")[1] >= read.arg
     )
     return round(chromatic / int(counts.sum()), PLACES), None
 
@@ -1202,15 +1323,21 @@ def sweep(
     heights=conditions.HEIGHTS,
     parts=None,
     timeout=runner.LOAD_TIMEOUT_MS,
+    tick=None,
     **given,
 ):
     widths = widths or layout.sweep_widths(layout.GATE_STEP)
     out, looping = [], 0
-    for width, page, loops in pages(
-        browser, url, widths=widths, heights=heights, timeout=timeout, given=given
+    for n, (width, page, loops) in enumerate(
+        pages(
+            browser, url, widths=widths, heights=heights, timeout=timeout, given=given
+        ),
+        1,
     ):
         looping = max(looping, loops)
         out.append((width, read(page, rules, parts)))
+        if tick:
+            tick(width=(n, len(widths)))
     return out, looping
 
 
@@ -1438,6 +1565,7 @@ def main(argv):
     p, at = parse_args(argv)
     when, json_path = answers_file.start(at.out, "probe.json")
     widths = layout.sweep_widths(at.step, *at.span)
+    tick = progress.Progress("probe").tick
 
     def run():
         with runner.chromium() as browser:
@@ -1449,6 +1577,7 @@ def main(argv):
                 heights=at.heights,
                 parts=at.parts,
                 timeout=at.timeout,
+                tick=tick,
             )
 
     try:

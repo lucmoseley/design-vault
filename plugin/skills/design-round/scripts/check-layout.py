@@ -150,6 +150,7 @@ import siblings  # noqa: E402
 
 flow = siblings.load(HERE, "check-flow.py")
 runner = siblings.load(HERE, "runner.py")
+progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 conditions = siblings.load(HERE, "conditions.py")
 page_shot = siblings.load(HERE, "page-shot.py")
@@ -931,7 +932,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         rec.add(width, got["faults"], ["safe-bottom"] if got["seen"] else [])
 
 
-def records_after(browser, at, rec, page_as):
+def records_after(browser, at, rec, page_as, *, tick):
     checks = rec.checks
     widths = [w for w, _ in rec.notes]
 
@@ -959,27 +960,31 @@ def records_after(browser, at, rec, page_as):
         off = browser.new_context(java_script_enabled=False, **conditions.PHONE)
         off.set_default_timeout(at.timeout)
         bare = off.new_page()
-        for w in narrow(rec.phone_under, "tabs-narrow"):
+        tabbed = narrow(rec.phone_under, "tabs-narrow")
+        for n, w in enumerate(tabbed, 1):
             page = page_as(conditions.device(w))
             load(page, at.url, w, at.heights)
             panels = page.evaluate(records.TABS_JS, None)
-            if not panels:
-                continue
-            rec.seen.add("tabs-narrow")
-            faults = records.tab_faults(panels, True)
-            ids = [p["id"] for p in panels if p["id"]]
-            if ids:
-                bare.set_viewport_size(
-                    {"width": w, "height": conditions.height_at(w, at.heights)}
-                )
-                bare.goto(at.url, wait_until="load")
-                faults += records.tab_faults(bare.evaluate(records.TABS_JS, ids), False)
-            rec.add(w, faults)
+            if panels:
+                rec.seen.add("tabs-narrow")
+                faults = records.tab_faults(panels, True)
+                ids = [p["id"] for p in panels if p["id"]]
+                if ids:
+                    bare.set_viewport_size(
+                        {"width": w, "height": conditions.height_at(w, at.heights)}
+                    )
+                    bare.goto(at.url, wait_until="load")
+                    faults += records.tab_faults(
+                        bare.evaluate(records.TABS_JS, ids), False
+                    )
+                rec.add(w, faults)
+            tick(tab=(n, len(tabbed)))
         off.close()
     if "popover-sheet" in checks:
         overlay = siblings.load(HERE, "drive-overlay.py")
         under = checks["popover-sheet"].value["under"]
-        for w in narrow(under, "popover-sheet"):
+        popped = narrow(under, "popover-sheet")
+        for n, w in enumerate(popped, 1):
             page = page_as(conditions.device(w))
             load(page, at.url, w, at.heights)
             faults = []
@@ -1000,6 +1005,7 @@ def records_after(browser, at, rec, page_as):
                         )
                 overlay.close(page, ov)
             rec.add(w, faults)
+            tick(popover=(n, len(popped)))
 
 
 def run(at, when):
@@ -1007,6 +1013,7 @@ def run(at, when):
     found, arts, shots, looping = [], [], [], 0
     text = {name: [] for name in at.text}
     rec = Records(at) if at.records else None
+    tick = progress.Progress("layout").tick
     with runner.chromium() as browser:
         pages = {}
 
@@ -1053,7 +1060,7 @@ def run(at, when):
                     {"insets": {"bottom": at.checks["safe-bottom"].value["inset"]}},
                 )
 
-        for width in widths:
+        for n, width in enumerate(widths, 1):
             page = page_at(width)
             looping = max(looping, load(page, at.url, width, at.heights))
             base = measure(page, at.cta, at.focal)
@@ -1086,14 +1093,17 @@ def run(at, when):
                 text["size"].append(
                     (width, sized_at(page_as, at, width, base, raised=raised))
                 )
+            tick(width=(n, len(widths)))
         if rec:
-            records_after(browser, at, rec, page_as)
-        for width in [w for w in SHOT_WIDTHS if at.span[0] <= w <= at.span[1]]:
+            records_after(browser, at, rec, page_as, tick=tick)
+        shooting = [w for w in SHOT_WIDTHS if at.span[0] <= w <= at.span[1]]
+        for n, width in enumerate(shooting, 1):
             page = page_at(width)
             load(page, at.url, width, at.heights)
             path = os.path.join(at.out, f"layout-{width}-{stamp(when)}.png")
             page_shot.save(page, path)
             shots.append(path)
+            tick(screenshot=(n, len(shooting)))
     return settle_focal(found, arts, at.focal), shots, looping, text, raised, rec
 
 

@@ -12,6 +12,7 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+from progress_lines import counted, runs, ticks  # noqa: E402
 import localhost  # noqa: E402
 
 SCRIPT = os.path.join(
@@ -552,11 +553,24 @@ class Detectors(unittest.TestCase):
         self.assertEqual(self.fault("missing", "cta")[3], "matches nothing")
         self.assertEqual(self.fault("hidden", "cta")[3], "is not shown")
 
+    def assert_units_counted(self, stderr, units):
+        got = runs(stderr, "layout")
+        self.assertEqual([unit for unit, _ in got], units, stderr)
+        for unit, counts in got:
+            self.assertEqual(counts, counted(len(counts)), unit)
+
+    def test_the_record_reloads_print_their_own_lines_834(self):
+        self.assert_units_counted(
+            DONE["records-overlay"][2], ["width", "tab", "popover", "screenshot"]
+        )
+
     def test_a_clean_page_exits_0(self):
         code, stdout, stderr, found, _ = DONE["clean"]
         self.assertEqual(code, 0, stdout + stderr)
         self.assertEqual(found["ranges"], [])
         self.assertIn("call to action off the first screen: none", stdout)
+        self.assert_units_counted(stderr, ["width", "screenshot"])
+        self.assertEqual(ticks(stdout, "layout"), [])
 
     def test_each_gate_question_gets_its_own_answer_from_its_own_faults(self):
         cases = (

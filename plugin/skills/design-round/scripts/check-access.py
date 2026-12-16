@@ -298,6 +298,7 @@ from fail_open import expected  # noqa: E402
 flow = siblings.load(HERE, "check-flow.py")
 conditions = siblings.load(HERE, "conditions.py")
 runner = siblings.load(HERE, "runner.py")
+progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
@@ -1648,8 +1649,9 @@ def merge(into, more):
 
 def run(at):
     found, looping = [], 0
+    tick = progress.Progress("access").tick
     with runner.chromium() as browser:
-        for name, width, _ in conditions.VIEWPORTS:
+        for n, (name, width, _) in enumerate(conditions.VIEWPORTS, 1):
             with conditions.open_page(
                 browser,
                 at.url,
@@ -1678,6 +1680,7 @@ def run(at):
                 readings=judge_readings + contrast_readings,
             )
             found.append((name, answered))
+            tick(width=(n, len(conditions.VIEWPORTS)))
     return found, looping
 
 
