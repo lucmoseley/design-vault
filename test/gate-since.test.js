@@ -100,7 +100,7 @@ const since = (dir, args = ["--since", "HEAD", "--page", "page"]) => {
 };
 const listed = (out) => [...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]);
 
-test("list --since a commit drops the checks a colour fix cannot reach, and keeps every check for a text fix (#837)", () => {
+test("list --since a commit drops the checks a colour fix cannot reach, keeps the one layout sweep its records owe, and keeps every check for a text fix (#837, #846)", () => {
   const dir = repo();
   try {
     const full = since(dir, []);
@@ -112,16 +112,14 @@ test("list --since a commit drops the checks a colour fix cannot reach, and keep
     assert.match(colour.out, /^- page\/index\.html: colour$/m);
     assert.doesNotMatch(colour.out, /notes\.md/);
     const run = listed(colour.out);
-    assert.ok(run.includes("check-layout.py <page> --out <dir> --records"));
-    assert.ok(!run.includes("check-layout.py --text spacing"));
+    const layout = run.filter((s) => s.startsWith("check-layout.py"));
+    assert.equal(layout.length, 1);
+    assert.match(layout[0], /--records\b.*--text spacing/);
     assert.ok(!run.some((s) => s.startsWith("check-text.py") || s.startsWith("check-markup.py")));
-    assert.match(colour.out, /^The sweep, check-layout\.py without --records: not owed by these changes\.$/m);
     assert.equal(run.length + colour.out.match(/^Not re-run, .*: (.+)\.$/m)[1].split("; ").length, listed(full.out).length);
     fs.writeFileSync(path.join(dir, "page", "index.html"), PAGE.replace("Hi there", "Hello there"));
     const text = since(dir);
     assert.deepEqual(listed(text.out), listed(full.out));
-    assert.match(text.out, /^The sweep, check-layout\.py without --records: re-run\.$/m);
-    assert.match(since(dir, ["--since", "HEAD", "--page", "page", "--devices", "1332-1536"]).out, /^The sweep, check-layout\.py --devices 1332-1536 without --records: re-run\.$/m);
     fs.writeFileSync(path.join(dir, "page", "index.html"), PAGE);
     fs.writeFileSync(path.join(dir, "page", "new.css"), "p{color:red}");
     assert.match(since(dir).out, /^- page\/new\.css: colour$/m);

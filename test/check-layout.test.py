@@ -84,6 +84,12 @@ RUNS = {
     "records-fault": ("tier01-fault.html", [*RECORDS, *RECORD_FACTS]),
     "records-clean": ("tier01-clean.html", [*RECORDS, *RECORD_FACTS]),
     "records-bare": ("tier01-fault.html", ["--widths", "390-390", "--records"]),
+    "apart-plain": ("tier01-fault.html", [*RECORDS[:4], "--cta", "a"]),
+    "apart-spacing": ("tier01-fault.html", [*RECORDS[:4], "--text", "spacing"]),
+    "one-run": (
+        "tier01-fault.html",
+        [*RECORDS, *RECORD_FACTS, "--cta", "a", "--text", "spacing"],
+    ),
     "records-site": ("tier01-real-site.html", [*RECORDS, "--brief", "kind=site"]),
     "records-app": ("tier01-real-app.html", [*RECORDS, "--brief", "kind=app"]),
     "records-overlay": ("tier01-real-overlay.html", [*RECORDS, "--brief", "kind=site"]),
@@ -1330,6 +1336,28 @@ def plants(fixture):
 
     Plants().feed(pathlib.Path(FIXTURES, fixture).read_text())
     return planted
+
+
+class OneRun(unittest.TestCase):
+    def test_one_run_with_every_option_carries_what_three_runs_carry_846(self):
+        apart = [
+            DONE[name][3] for name in ("apart-plain", "records-fault", "apart-spacing")
+        ]
+        one = DONE["one-run"][3]
+        for question, answer in one["answers"].items():
+            given = {a["answers"][question] for a in apart} - {None}
+            self.assertEqual(given or {None}, {answer}, question)
+
+        def as_set(found):
+            return {json.dumps(r, sort_keys=True) for r in found["ranges"]}
+
+        self.assertEqual(as_set(one), set().union(*map(as_set, apart)))
+        self.assertEqual(one["records"], apart[1]["records"])
+        self.assertEqual(one["text"], apart[2]["text"])
+        self.assertEqual(
+            (one["cta"], one["widths"]), (apart[0]["cta"], apart[0]["widths"])
+        )
+        self.assertTrue(one["records"] and one["text"]["spacing"] and one["cta"])
 
 
 class Records(unittest.TestCase):
