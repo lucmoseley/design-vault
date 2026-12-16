@@ -12,6 +12,7 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+from progress_lines import counted, ticks  # noqa: E402
 import localhost  # noqa: E402
 import two_origins  # noqa: E402
 
@@ -47,6 +48,13 @@ class Lines(unittest.TestCase):
             "\n2560px: 59 characters, 25 full lines in 5 block(s) — all in range",
             proc.stdout,
         )
+        lines = ticks(proc.stderr, "measure")
+        self.assertTrue(lines, proc.stderr)
+        self.assertEqual(
+            [line.removeprefix("measure: width ") for line in lines],
+            counted(len(lines)),
+        )
+        self.assertEqual(ticks(proc.stdout, "measure"), [])
 
     def test_a_line_that_is_not_full_still_fails_over_the_maximum(self):
         proc = run("one-line.html", "--widths", "1920")

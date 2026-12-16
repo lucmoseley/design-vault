@@ -11,6 +11,7 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+from progress_lines import counted, ticks  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-text.py"
@@ -169,6 +170,15 @@ class CleanPage(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual(data["answers"], dict.fromkeys(RECORDS, "pass"))
         self.assertTrue(out.startswith("check-text: file://"), out)
+
+    def test_each_load_prints_one_stderr_line_834(self):
+        _, out, err, _ = run(CLEAN, *OFFER)
+        lines = ticks(err, "text")
+        self.assertTrue(lines, err)
+        self.assertEqual(
+            [line.removeprefix("text: load ") for line in lines], counted(len(lines))
+        )
+        self.assertEqual(ticks(out, "text"), [])
 
 
 class Arguments(unittest.TestCase):

@@ -144,6 +144,7 @@ answers_file = siblings.load(HERE, "answers-file.py")
 layout = siblings.load(HERE, "check-layout.py")
 conditions = siblings.load(HERE, "conditions.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+progress = siblings.load(HERE, "progress.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -1327,15 +1328,21 @@ def sweep(
     heights=conditions.HEIGHTS,
     parts=None,
     timeout=runner.LOAD_TIMEOUT_MS,
+    tick=None,
     **given,
 ):
     widths = widths or layout.sweep_widths(layout.GATE_STEP)
     out, looping = [], 0
-    for width, page, loops in pages(
-        browser, url, widths=widths, heights=heights, timeout=timeout, given=given
+    for n, (width, page, loops) in enumerate(
+        pages(
+            browser, url, widths=widths, heights=heights, timeout=timeout, given=given
+        ),
+        1,
     ):
         looping = max(looping, loops)
         out.append((width, read(page, rules, parts)))
+        if tick:
+            tick(width=(n, len(widths)))
     return out, looping
 
 
@@ -1563,6 +1570,7 @@ def main(argv):
     p, at = parse_args(argv)
     when, json_path = answers_file.start(at.out, "probe.json")
     widths = layout.sweep_widths(at.step, *at.span)
+    tick = progress.Progress("probe").tick
 
     def run():
         with runner.chromium() as browser:
@@ -1574,6 +1582,7 @@ def main(argv):
                 heights=at.heights,
                 parts=at.parts,
                 timeout=at.timeout,
+                tick=tick,
             )
 
     try:

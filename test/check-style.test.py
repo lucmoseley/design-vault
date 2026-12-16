@@ -1,5 +1,7 @@
 import collections
 import concurrent.futures
+import contextlib
+import io
 import json
 import os
 import re
@@ -7,10 +9,12 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+from progress_lines import counted, ticks  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-style.py"
@@ -189,6 +193,33 @@ class Pages(unittest.TestCase):
                 self.assertEqual(f["answer"], want, f["unjudged"][:3])
         self.assertNotIn(": fail", proc.stdout)
 
+    def test_each_block_prints_one_stderr_line_per_width_834(self):
+        proc, _ = RAN["clean"]
+        blocks = collections.defaultdict(list)
+        for line in ticks(proc.stderr, "style"):
+            block, _, rest = line.removeprefix("style: block ").partition(", ")
+            blocks[block].append(rest)
+        self.assertEqual(list(blocks), counted(len(blocks)), proc.stderr)
+        kinds = collections.Counter()
+        for block, rest in blocks.items():
+            with self.subTest(block=block):
+                if rest == [""]:
+                    kinds["across"] += 1
+                    continue
+                sides = collections.defaultdict(list)
+                for unit in rest:
+                    side, _, width = unit.rpartition("width ")
+                    sides[side.removesuffix(", ")].append(width)
+                kinds["compare" if len(sides) > 1 else "sweep"] += 1
+                if len(sides) > 1:
+                    self.assertEqual(
+                        list(sides), [f"side {n}" for n in counted(len(sides))]
+                    )
+                for widths in sides.values():
+                    self.assertEqual(widths, counted(len(widths)))
+        self.assertEqual(set(kinds), {"across", "compare", "sweep"}, proc.stderr)
+        self.assertEqual(ticks(proc.stdout, "style"), [])
+
     def test_a_bad_width_span_is_refused_by_name(self):
         proc = child.run(
             [
@@ -304,6 +335,37 @@ class Table(unittest.TestCase):
             None, "about:blank", blocks, brief={"energy": "loud"}, **kwargs
         )
         self.assertEqual(ran, [])
+
+    def test_only_the_blocks_that_run_are_counted_834(self):
+        blocks = style.parse(
+            "when energy=calm\nA | css:body | text | present\n"
+            "end\nat 320-640\nB | css:body | text | present\n"
+            "end\nC | css:body | text | present"
+        )
+
+        def sweep(browser, url, rules, *, widths, tick, **_):
+            for n in range(1, len(widths) + 1):
+                tick(width=(n, len(widths)))
+            return [(w, []) for w in widths], 0
+
+        err = io.StringIO()
+        with (
+            unittest.mock.patch.object(style.probe, "sweep", sweep),
+            contextlib.redirect_stderr(err),
+        ):
+            style.run(
+                None,
+                "about:blank",
+                blocks,
+                brief={},
+                widths=[1000],
+                heights=(),
+                parts={},
+                timeout=1,
+            )
+        self.assertEqual(
+            ticks(err.getvalue(), "style"), ["style: block 1/1, width 1/1"]
+        )
 
     def test_a_line_on_an_undeclared_part_drops_out(self):
         (block,) = style.parse(
