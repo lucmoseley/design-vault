@@ -543,7 +543,7 @@ class Run:
         self.popups = []
 
     @contextlib.contextmanager
-    def page(self, url=None, **cond):
+    def page(self, url=None, *, hover=False, **cond):
         with conditions.open_page(
             self.browser,
             url or self.url,
@@ -557,7 +557,8 @@ class Run:
             page.context.on("page", lambda p: self.popups.append(p))
             guard(page.context, self.url)
             pointer.settle(page)
-            sheets(page)
+            if hover:
+                sheets(page)
             yield page
 
     def part(self, line, ans):
@@ -578,6 +579,16 @@ def _items(handle):
 
 def elements(page, js, arg=None):
     return [h.as_element() for h in _items(page.evaluate_handle(js, arg))]
+
+
+def count(page, js, arg=None):
+    return page.evaluate(f"(arg) => ({js}\n)(arg).length", arg)
+
+
+def nth(page, js, i, arg=None):
+    return page.evaluate_handle(
+        f"([i, arg]) => ({js}\n)(arg)[i] ?? null", [i, arg]
+    ).as_element()
 
 
 def info(page, el):
@@ -624,7 +635,6 @@ def sheets(page):
 def reload(run, page):
     page.goto(run.url)
     pointer.settle(page)
-    sheets(page)
 
 
 def gone(page, url0):
@@ -667,13 +677,11 @@ def trial(run, page, *, keep=None, before=None, after=None):
         " && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')"
         " && (!keep || b.matches(keep)))"
     )
-    count = len(elements(page, find, keep))
-    for i in range(count):
+    for i in range(count(page, find, keep)):
         reload(run, page)
-        found = elements(page, find, keep)
-        if i >= len(found):
+        button = nth(page, find, i, keep)
+        if button is None:
             break
-        button = found[i]
         if before:
             before(page)
         page.evaluate("() => __st.mark()")
@@ -689,7 +697,7 @@ def trial(run, page, *, keep=None, before=None, after=None):
 
 def check_reveal(run, line, ans):
     found = []
-    with run.page() as page:
+    with run.page(hover=True) as page:
         for el in elements(page, "() => __st.hoverTargets()"):
             try:
                 shown = reveals(page, el)
@@ -740,7 +748,7 @@ def check_reveal(run, line, ans):
 
 def check_persist(run, line, ans):
     ms = line.value["ms"]
-    with run.page() as page:
+    with run.page(hover=True) as page:
         for el in elements(page, "() => __st.hoverTargets()"):
             try:
                 shown = reveals(page, el)
@@ -787,7 +795,7 @@ def _shut(page, ov):
 
 
 def check_click_opens(run, line, ans):
-    with run.page() as page:
+    with run.page(hover=True) as page:
         for nav in elements(
             page,
             "() => [...document.querySelectorAll('nav, [role=navigation]')].filter(__st.drawn)",
@@ -895,7 +903,7 @@ def check_reflow(run, line, ans):
         "() => __st.distinct([...new Set([...__st.hoverTargets(), ...__st.controls(['button', 'link']),"
         " ...document.querySelectorAll('[role=tab]')])].filter((e) => __st.drawn(e) && __st.text(e)))"
     )
-    with run.page() as page:
+    with run.page(hover=True) as page:
         for el in elements(page, find):
             at = info(page, el)
             el.scroll_into_view_if_needed()
@@ -943,15 +951,11 @@ def check_reflow(run, line, ans):
 
 def check_states(run, line, ans):
     with run.page() as page:
-        count = len(
-            elements(
-                page, "() => __st.distinct(__st.controls(['button', 'link', 'field']))"
-            )
-        )
-        for i in range(count):
-            el = elements(
-                page, "() => __st.distinct(__st.controls(['button', 'link', 'field']))"
-            )[i]
+        find = "() => __st.distinct(__st.controls(['button', 'link', 'field']))"
+        for i in range(count(page, find)):
+            el = nth(page, find, i)
+            if el is None:
+                break
             at = info(page, el)
             kind = page.evaluate(
                 "(el) => el.matches('a[href], [role=link]') ? 'link' : el.matches('input, select, textarea') ? 'field' : 'button'",
@@ -1031,7 +1035,7 @@ def _inverse(page, el, lum):
 
 def check_inverse(run, line, ans):
     lum = line.value["lum"]
-    with run.page() as page:
+    with run.page(hover=True) as page:
         for el in elements(page, "() => __st.hoverTargets()"):
             try:
                 shown = reveals(page, el)
@@ -1149,12 +1153,10 @@ PRESSABLE = (
 def check_release(run, line, ans):
     words = line.value["words"]
     with run.page() as page:
-        count = len(elements(page, PRESSABLE))
-        for i in range(count):
-            found = elements(page, PRESSABLE)
-            if i >= len(found):
+        for i in range(count(page, PRESSABLE)):
+            el, url0 = nth(page, PRESSABLE, i), page.url
+            if el is None:
                 break
-            el, url0 = found[i], page.url
             at = info(page, el)
             run.popups.clear()
             acted = []
@@ -1265,12 +1267,11 @@ def check_single_key(run, line, ans):
 
 def check_on_focus(run, line, ans):
     with run.page() as page:
-        count = len(elements(page, "() => __st.tabbables()"))
-        for i in range(count):
-            found = elements(page, "() => __st.tabbables()")
-            if i >= len(found):
+        find = "() => __st.tabbables()"
+        for i in range(count(page, find)):
+            el, url0 = nth(page, find, i), page.url
+            if el is None:
                 break
-            el, url0 = found[i], page.url
             at = info(page, el)
             dialogs = page.evaluate("() => __st.dialogs()")
             page.evaluate("(el) => __st.watch(el)", el)
@@ -1364,13 +1365,12 @@ def check_slider_keys(run, line, ans):
     find = "() => __st.sliders()"
     with run.page() as page:
         url0 = page.url
-        for i in range(len(elements(page, find))):
+        for i in range(count(page, find)):
             if gone(page, url0):
                 reload(run, page)
-            found = elements(page, find)
-            if i >= len(found):
+            el = nth(page, find, i)
+            if el is None:
                 break
-            el = found[i]
             at = info(page, el)
             low, high = page.evaluate("(el) => __st.sliderEnds(el)", el)
             wrong = []
@@ -1456,9 +1456,11 @@ def check_direction(run, line, ans):
 def check_drag(run, line, ans):
     find = "() => __st.sliders().filter((e) => e.localName !== 'input')"
     with run.page() as page:
-        for i in range(len(elements(page, find))):
+        for i in range(count(page, find)):
             reload(run, page)
-            el = elements(page, find)[i]
+            el = nth(page, find, i)
+            if el is None:
+                break
             at = info(page, el)
             track = page.evaluate_handle("(el) => __st.track(el)", el).as_element()
             t, b = track.bounding_box(), el.bounding_box()
@@ -1513,14 +1515,13 @@ BENEATH_JS = r"""(el) => {
 def check_slider_wheel(run, line, ans):
     find = "() => __st.sliders()"
     with run.page() as page:
-        for i in range(len(elements(page, find))):
+        for i in range(count(page, find)):
             changed, unscrolled = [], []
             for focused in (False, True):
                 reload(run, page)
-                found = elements(page, find)
-                if i >= len(found):
+                el = nth(page, find, i)
+                if el is None:
                     break
-                el = found[i]
                 el.scroll_into_view_if_needed()
                 if focused:
                     el.focus()
@@ -1745,11 +1746,12 @@ FRAGMENTS_JS = r"""() => [...document.querySelectorAll('a[href^="#"]')].filter((
 def check_target(run, line, ans):
     ratio = line.value["ratio"]
     with run.page() as page:
-        count = len(elements(page, FRAGMENTS_JS))
-        for i in range(count):
+        for i in range(count(page, FRAGMENTS_JS)):
             page.goto(run.url)
             pointer.settle(page)
-            link = elements(page, FRAGMENTS_JS)[i]
+            link = nth(page, FRAGMENTS_JS, i)
+            if link is None:
+                break
             target = page.evaluate_handle(
                 "(a) => document.getElementById(decodeURIComponent(a.hash.slice(1)))",
                 link,
@@ -2086,13 +2088,11 @@ def check_on_input(run, line, ans):
     from playwright.sync_api import Error as PlaywrightError
 
     with run.page() as page:
-        count = len(elements(page, INPUTS_JS))
-        for i in range(count):
+        for i in range(count(page, INPUTS_JS)):
             reload(run, page)
-            found = elements(page, INPUTS_JS)
-            if i >= len(found):
+            el, url0 = nth(page, INPUTS_JS, i), page.url
+            if el is None:
                 break
-            el, url0 = found[i], page.url
             at = info(page, el)
             kind = page.evaluate(
                 "(el) => el.localName === 'select' ? 'select' : el.type", el
@@ -2252,7 +2252,6 @@ def _cleared(run, page):
 def _reload_tab(page):
     page.reload()
     pointer.settle(page)
-    sheets(page)
 
 
 def _typed(page, sel, start):
@@ -2398,10 +2397,11 @@ def _axe(page, line, ans, at, *, el):
 
 def check_suggest(run, line, ans):
     with run.page() as page:
-        count = len(elements(page, SUGGEST_FIELDS_JS))
-        for i in range(count):
+        for i in range(count(page, SUGGEST_FIELDS_JS)):
             reload(run, page)
-            el = elements(page, SUGGEST_FIELDS_JS)[i]
+            el = nth(page, SUGGEST_FIELDS_JS, i)
+            if el is None:
+                break
             at = info(page, el)
             status = page.evaluate(LIVE_TEXT_JS)
             el.focus()
@@ -2630,12 +2630,13 @@ def check_ellipsis(run, line, ans):
             reload(run, page)
             ov = overlay.find(page)[m]
             overlay.open(page, ov, by="click")
-            count = len(elements(page, ITEMS_JS, ov.target))
-            for i in range(count):
+            for i in range(count(page, ITEMS_JS, ov.target)):
                 reload(run, page)
                 ov = overlay.find(page)[m]
                 overlay.open(page, ov, by="click")
-                item = elements(page, ITEMS_JS, ov.target)[i]
+                item = nth(page, ITEMS_JS, i, ov.target)
+                if item is None:
+                    break
                 at = info(page, item)
                 label = page.evaluate("(el) => __st.text(el)", item)
                 submenu = page.evaluate(

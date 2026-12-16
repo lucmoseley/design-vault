@@ -59,7 +59,20 @@ class Hover(OnThePage):
         away = pointer.leave(self.page, "#tip-trigger")
         self.assertEqual(self.style("#tip", "opacity"), "0")
         size = self.page.viewport_size
-        self.assertEqual((away.x, away.y), (size["width"] - 1, size["height"] - 1))
+        inset = pointer.AUTOSCROLL_BELT_PX
+        self.assertEqual(
+            (away.x, away.y), (size["width"] - 1 - inset, size["height"] - 1 - inset)
+        )
+
+    def test_sliding_a_held_press_off_its_target_scrolls_nothing_844(self):
+        self.page.locator("#bottom").scroll_into_view_if_needed()
+        pointer.settle(self.page)
+        y0 = self.page.evaluate("scrollY")
+        pointer.press(self.page, "#bottom")
+        away = pointer.leave(self.page, "#bottom")
+        pointer.release(self.page)
+        self.assertTrue(away.settled)
+        self.assertEqual(self.page.evaluate("scrollY"), y0)
 
     def test_a_tooltip_shown_after_a_delay_is_waited_for(self):
         pointer.hover(self.page, "#late-trigger")
