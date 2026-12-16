@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 const path = require("node:path");
 const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion } = require("./gate-form.js");
-const { KINDS, reaches, changesSince } = require("./change-kinds.js");
+const { KINDS, reaches, readChangesSince } = require("./change-kinds.js");
 const DECLARABLE = [...PARTS, ...DECLARED_ONLY];
 
 const [LAW_LEVEL, PROJECT_LEVEL, EVIDENCE_LEVEL] = [1, 2, 3];
@@ -808,7 +808,7 @@ function printReader(files, given, { reader, stage, staged, parts = [], since, p
   let changed = null;
   if (since !== undefined) {
     try {
-      changed = { since, changes: changesSince(since, page) };
+      changed = { since, changes: readChangesSince(since, page) };
     } catch (err) {
       console.error(err.message);
       return 2;
