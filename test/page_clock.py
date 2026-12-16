@@ -11,6 +11,13 @@ class PageClock:
   for (const a of document.getAnimations())
     if (a.playState === 'running' && a.timeline === document.timeline) a.currentTime += ms * a.playbackRate;
 }"""
+    # #768
+    NEXT_TIMER_JS = r"""() => {
+  const c = window.__pwClock.controller;
+  let next = Infinity;
+  for (const t of c._timers.values()) if (t.type !== 'AnimationFrame') next = Math.min(next, t.callAt);
+  return next - c._now.ticks;
+}"""
 
     def install(self, context):
         context.clock.install()
@@ -20,8 +27,16 @@ class PageClock:
         return page.evaluate("() => performance.now()")
 
     def wait(self, page, ms):
-        ms = math.ceil(max(0, ms))
-        page.clock.run_for(ms)
+        ms = left = math.ceil(max(0, ms))
+        while left > 0:
+            due = min(
+                frame.evaluate(self.NEXT_TIMER_JS)
+                for each in page.context.pages
+                for frame in each.frames
+            )
+            step = left if due >= left else max(1, math.ceil(due))
+            page.clock.fast_forward(step)
+            left -= step
         for each in page.context.pages:
             each.evaluate(self.STEP_JS, ms)
 
