@@ -121,6 +121,7 @@ test("list --since a commit drops the checks a colour fix cannot reach, and keep
     const text = since(dir);
     assert.deepEqual(listed(text.out), listed(full.out));
     assert.match(text.out, /^The sweep, check-layout\.py without --records: re-run\.$/m);
+    assert.match(since(dir, ["--since", "HEAD", "--page", "page", "--devices", "1332-1536"]).out, /^The sweep, check-layout\.py --devices 1332-1536 without --records: re-run\.$/m);
     fs.writeFileSync(path.join(dir, "page", "index.html"), PAGE);
     fs.writeFileSync(path.join(dir, "page", "new.css"), "p{color:red}");
     assert.match(since(dir).out, /^- page\/new\.css: colour$/m);

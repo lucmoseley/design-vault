@@ -1,12 +1,17 @@
 import contextlib
+import json
+import os
 
 DESKTOP_SCREEN = (1920, 1080)  # measured: the commonest desktop screen, #183
 DESKTOP_BARS = 135  # measured on Windows 11 with Chromium, #197
 DESKTOP_WINDOW = (DESKTOP_SCREEN[0], DESKTOP_SCREEN[1] - DESKTOP_BARS)
 DESKTOP = f"{DESKTOP_WINDOW[0]}x{DESKTOP_WINDOW[1]}"
-# WCAG 2.2 reflow is judged at 320 CSS px wide: https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
-LOW = 320
-HIGH = 2560  # guess, #197
+with open(
+    os.path.join(os.path.dirname(os.path.abspath(__file__)), "sweep-span.json"),
+    encoding="utf8",
+) as f:
+    SPAN = json.load(f)
+LOW, HIGH = SPAN["low"]["value"], SPAN["high"]["value"]
 BANDS = (
     ("phone", LOW, 767),
     ("tablet", 768, 1023),
