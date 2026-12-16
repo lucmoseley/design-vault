@@ -4,6 +4,7 @@ const fs = require("node:fs");
 const { parseArgs } = require("node:util");
 const path = require("node:path");
 const { ASSET_CLASSES, ASSET_FACTS, LEVELS, STAGES, OWED, MAPPED_PARTS, PARTS, DECLARED_ONLY, isBuilderLoaded, parseGate, splitAppliesWhen, checkGates, applies, isGateQuestion } = require("./gate-form.js");
+const { KINDS, reaches, changesSince } = require("./change-kinds.js");
 const DECLARABLE = [...PARTS, ...DECLARED_ONLY];
 
 const [LAW_LEVEL, PROJECT_LEVEL, EVIDENCE_LEVEL] = [1, 2, 3];
@@ -463,6 +464,8 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] [--reader gate] [--look] [--answered <file>] [--pass <n>]
                          <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage direction|finish <vault gate> [<project gate>]
+       node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage finish --since <commit> --page <path> [--page <path> ...]
+                         <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage build --parts <file> [--parts <file> ...]
                          <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader whole-page|type|script <vault gate> [<project gate>]
@@ -477,12 +480,13 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   ${MAPPED_PARTS.join(", ")}, or the building session's parts declaration, {"declared": {<part>: <its CSS selector, or null>}},
   or one parts map carrying a "declared" beside its "parts", which tally and recheck also take; <part> is one of
   ${PARTS.join(", ")}, or, in a declaration alone, ${DECLARED_ONLY.join(", ")};
+  --since lists only the finish scripts that read a kind of change (${KINDS.join(", ")}) the page's files, each --page, took since <commit>;
   a --critic may be several files, comma-joined, where its candidates were split across dispatches;
   --pass names one of the passes of at most ${LOOK_LIMIT} questions a look list runs in, by stage then area, which list then prints
   alone and tally then tallies, with every script and code answer; tally needs one on a list of more than ${LOOK_LIMIT};
   <class> is one of ${ASSET_CLASSES.join(", ")}; <fact> one of ${ASSET_FACTS.join(", ")}`;
 
-function readerFault({ reader = "gate", stage, look, answered, pass, parts }) {
+function readerFault({ reader = "gate", stage, look, answered, pass, parts, since, page }) {
   if (!READERS.includes(reader)) return `--reader is ${reader}, not one of ${READERS.join(", ")}`;
   if (reader === "builder" && !BUILDER_STAGES.includes(stage)) return `--reader builder takes --stage ${BUILDER_STAGES.join(", ")}, not ${stage ?? "none"}`;
   if (reader !== "builder" && stage) return `--stage is the builder's, not --reader ${reader}'s`;
@@ -490,6 +494,9 @@ function readerFault({ reader = "gate", stage, look, answered, pass, parts }) {
   const build = reader === "builder" && stage === "build";
   if (build && !parts?.length) return "--stage build needs the parts the candidate has, --parts <parts map or parts declaration>";
   if (!build && parts?.length) return "--parts is the build stage's alone, --reader builder --stage build";
+  const finish = reader === "builder" && stage === "finish";
+  if (!finish && (since !== undefined || page?.length)) return "--since and --page are the finish stage's alone, --reader builder --stage finish";
+  if ((since !== undefined) !== Boolean(page?.length)) return "--since <commit> and --page <path> go together: the page's files changed since the commit";
   return null;
 }
 
@@ -566,10 +573,25 @@ function printTargets(records, given, stage, partsPresent) {
   console.log(numberedLines(records, (q) => `${q.id} (${stageOf(q)}): ${(q.fields.target ?? q.fields.question).value}`));
 }
 
-function printScripts(records, given) {
-  const scripts = groupIds(records.filter((r) => !isScriptOwed(r)), (q) => q.fields.script?.value ?? "");
-  console.log(`Scripts for the building session to run at the finish stage, ${assetLine(given)}, each until it passes: ${scripts.size} script(s).\n`);
-  console.log(scripts.size ? [...scripts].map(([script, ids], i) => `${i + 1}. ${script || UNNAMED_SCRIPT}\n   Answers: ${ids.join(", ")}`).join("\n") : "None.");
+function printChanges(changes, since, kinds) {
+  console.log(`Changes since ${since} to the page's files: ${changes.length} file(s)${changes.length ? `, of kind ${kinds.join(", ")}` : ""}.\n`);
+  if (changes.length) console.log(`${changes.map((c) => `- ${c.file}: ${c.kinds.join(", ")}`).join("\n")}\n`);
+}
+
+function printScripts(records, given, changed) {
+  const all = groupIds(records.filter((r) => !isScriptOwed(r)), (q) => q.fields.script?.value ?? "");
+  const kinds = changed && [...new Set(changed.changes.flatMap((c) => c.kinds))];
+  const run = (script) => !changed || reaches(script, kinds);
+  const scripts = [...all].filter(([script]) => run(script));
+  if (changed) printChanges(changed.changes, changed.since, kinds);
+  const [verb, count] = changed ? ["re-run", `${scripts.length} of ${all.size}`] : ["run", all.size];
+  console.log(`Scripts for the building session to ${verb} at the finish stage, ${assetLine(given)}, each until it passes: ${count} script(s).\n`);
+  console.log(scripts.length ? scripts.map(([script, ids], i) => `${i + 1}. ${script || UNNAMED_SCRIPT}\n   Answers: ${ids.join(", ")}`).join("\n") : "None.");
+  if (changed) {
+    const kept = [...all.keys()].filter((script) => !run(script));
+    if (kept.length) console.log(`\nNot re-run, as no change since ${changed.since} is of a kind it reads: ${kept.map((s) => s || UNNAMED_SCRIPT).join("; ")}.`);
+    if (given.asset === "web-surface") console.log(`\nThe sweep, check-layout.py without --records: ${reaches("check-layout.py", kinds) ? "re-run" : "not owed by these changes"}.`);
+  }
   const owed = records.filter(isScriptOwed);
   if (owed.length) console.log(`\nScript owed, so the gate critics look instead: ${owed.map((q) => q.id).join(", ")}.`);
 }
@@ -771,7 +793,7 @@ function readPartsMaps(given, flag, command, { owed, named, stranger, since }) {
   return { maps, faults };
 }
 
-function printReader(files, given, { reader, stage, staged, parts = [] }) {
+function printReader(files, given, { reader, stage, staged, parts = [], since, page }) {
   const partsPresent = [];
   const faults = [];
   for (const file of parts) {
@@ -783,8 +805,17 @@ function printReader(files, given, { reader, stage, staged, parts = [] }) {
   }
   for (const m of faults) console.log(m);
   if (faults.length) return 1;
+  let changed = null;
+  if (since !== undefined) {
+    try {
+      changed = { since, changes: changesSince(since, page) };
+    } catch (err) {
+      console.error(err.message);
+      return 2;
+    }
+  }
   const records = pickRecords(assetRecords(files, given.asset, given.facts, Boolean(staged)), reader, stage, partsPresent);
-  if (reader === "builder" && stage === "finish") printScripts(records, given);
+  if (reader === "builder" && stage === "finish") printScripts(records, given, changed);
   else if (reader === "builder") printTargets(records, given, stage, partsPresent);
   else printRecords(records, given, reader);
   return 0;
@@ -800,7 +831,7 @@ function main(argv) {
   if (command === "list" || critiqued) {
     const options = { asset: { type: "string" }, fact: { type: "string", multiple: true }, answered: { type: "string" }, staged: { type: "boolean" }, parts: { type: "string", multiple: true } };
     if (!isRecheck) options.pass = { type: "string" };
-    if (command === "list") Object.assign(options, { look: { type: "boolean" }, reader: { type: "string" }, stage: { type: "string" } });
+    if (command === "list") Object.assign(options, { look: { type: "boolean" }, reader: { type: "string" }, stage: { type: "string" }, since: { type: "string" }, page: { type: "string", multiple: true } });
     else Object.assign(options, { critic: { type: "string", multiple: true }, settle: { type: "string", multiple: true } });
     if (isRecheck) Object.assign(options, { fault: { type: "string", multiple: true }, before: { type: "string" }, "before-parts": { type: "string", multiple: true } });
     let parsed;
