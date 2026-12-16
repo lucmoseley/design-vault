@@ -146,7 +146,9 @@ crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
 import collections  # noqa: E402
+import copy  # noqa: E402
 import re  # noqa: E402
+import threading  # noqa: E402
 
 import siblings  # noqa: E402
 
@@ -843,6 +845,19 @@ class Records:
     def phone(self, width):
         return width < self.phone_under
 
+    def fresh(self):
+        part = copy.copy(self)
+        part.found = collections.defaultdict(list)
+        part.seen, part.notes, part.unmet = set(), [], {}
+        return part
+
+    def take(self, part):
+        for width, faults in part.found.items():
+            self.found[width].extend(faults)
+        self.seen |= part.seen
+        self.notes += part.notes
+        self.unmet.update(part.unmet)
+
     def add(self, width, faults, seen=()):
         self.found[width].extend(faults)
         self.seen.update(seen)
@@ -1009,105 +1024,136 @@ def records_after(browser, at, rec, page_as, *, tick):
             tick(popover=(n, len(popped)))
 
 
+class Viewer:
+    def __init__(self, browser, at, rec):
+        self.browser, self.at, self.pages = browser, at, {}
+        defaults = (
+            self.page_at(conditions.LOW).evaluate(DEFAULT_SIZES_JS)
+            if "size" in at.text
+            or (rec and {"fluid-zoom", "label-value"} & set(at.checks))
+            else None
+        )
+        self.raised = None
+        if "size" in at.text:
+            factor = at.modes["size"].value
+            self.raised = tuple(round(px * factor) for px in defaults)
+        self.safe, self.record_sizes = None, {}
+        if rec:
+            for name, key in (("fluid-zoom", "grow"), ("label-value", "size")):
+                if name in at.checks:
+                    factor = at.checks[name].value[key]
+                    self.record_sizes[name] = tuple(
+                        round(px * factor) for px in defaults
+                    )
+            if "safe-bottom" in at.checks:
+                context = browser.new_context(**conditions.PHONE)
+                context.set_default_timeout(at.timeout)
+                self.safe = context.new_page()
+                context.new_cdp_session(self.safe).send(
+                    "Emulation.setSafeAreaInsetsOverride",
+                    {"insets": {"bottom": at.checks["safe-bottom"].value["inset"]}},
+                )
+
+    def page_as(self, options, sizes=None):
+        key = (tuple(sorted(options.items())), sizes)
+        if key not in self.pages:
+            context = self.browser.new_context(**options)
+            context.set_default_timeout(self.at.timeout)
+            page = context.new_page()
+            if sizes:
+                standard, fixed = sizes
+                context.new_cdp_session(page).send(
+                    "Page.setFontSizes",
+                    {"fontSizes": {"standard": standard, "fixed": fixed}},
+                )
+            self.pages[key] = page
+        return self.pages[key]
+
+    def page_at(self, width):
+        return self.page_as(conditions.device(width))
+
+
+def at_width(viewer, at, width, rec):
+    page = viewer.page_at(width)
+    looping = load(page, at.url, width, at.heights)
+    base = measure(page, at.cta, at.focal)
+    faults = [unplaced(f) for f in base["faults"] if "place" not in f or f["reflow"]]
+    if conditions.is_phone(width):
+        mobile = viewer.page_as(conditions.MOBILE)
+        load(mobile, at.url, width, at.heights)
+        faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
+    part = rec.fresh() if rec else None
+    if part:
+        read_records(
+            page,
+            at,
+            width,
+            part,
+            page_as=viewer.page_as,
+            raised=viewer.record_sizes,
+            safe=viewer.safe,
+        )
+    text = {}
+    if "spacing" in at.text:
+        text["spacing"] = spaced_at(page, at, width, base)
+    if "zoom" in at.text:
+        got = zoomed_at(viewer.page_as, at, width, base)
+        if got is not None:
+            text["zoom"] = got
+    if "size" in at.text:
+        text["size"] = sized_at(viewer.page_as, at, width, base, raised=viewer.raised)
+    return width, looping, base["arts"], faults, part, text
+
+
 def run(at, when):
     widths = sweep_widths(at.step, *at.span)
     found, arts, shots, looping = [], [], [], 0
     text = {name: [] for name in at.text}
     rec = Records(at) if at.records else None
     tick = progress.Progress("layout").tick
+    done, ticking = [0], threading.Lock()
     with runner.chromium() as browser:
-        pages = {}
+        viewer = Viewer(browser, at, rec)
 
-        def page_as(options, sizes=None):
-            key = (tuple(sorted(options.items())), sizes)
-            if key not in pages:
-                context = browser.new_context(**options)
-                context.set_default_timeout(at.timeout)
-                page = context.new_page()
-                if sizes:
-                    standard, fixed = sizes
-                    context.new_cdp_session(page).send(
-                        "Page.setFontSizes",
-                        {"fontSizes": {"standard": standard, "fixed": fixed}},
-                    )
-                pages[key] = page
-            return pages[key]
+        def share(own, some):
+            mine = viewer if own is browser else Viewer(own, at, rec)
+            got = []
+            for width in some:
+                got.append(at_width(mine, at, width, rec))
+                with ticking:
+                    done[0] += 1
+                    tick(width=(done[0], len(widths)))
+            return got
 
-        def page_at(width):
-            return page_as(conditions.device(width))
-
-        raised = None
-        defaults = (
-            page_at(conditions.LOW).evaluate(DEFAULT_SIZES_JS)
-            if "size" in at.text
-            or (rec and {"fluid-zoom", "label-value"} & set(at.checks))
-            else None
+        swept = sorted(
+            (
+                got
+                for part in runner.spread(browser, widths, share, jobs=at.jobs)
+                for got in part
+            ),
+            key=lambda got: got[0],
         )
-        if "size" in at.text:
-            factor = at.modes["size"].value
-            raised = tuple(round(px * factor) for px in defaults)
-        safe, record_sizes = None, {}
-        if rec:
-            for name, key in (("fluid-zoom", "grow"), ("label-value", "size")):
-                if name in at.checks:
-                    factor = at.checks[name].value[key]
-                    record_sizes[name] = tuple(round(px * factor) for px in defaults)
-            if "safe-bottom" in at.checks:
-                context = browser.new_context(**conditions.PHONE)
-                context.set_default_timeout(at.timeout)
-                safe = context.new_page()
-                context.new_cdp_session(safe).send(
-                    "Emulation.setSafeAreaInsetsOverride",
-                    {"insets": {"bottom": at.checks["safe-bottom"].value["inset"]}},
-                )
-
-        for n, width in enumerate(widths, 1):
-            page = page_at(width)
-            looping = max(looping, load(page, at.url, width, at.heights))
-            base = measure(page, at.cta, at.focal)
-            arts.append((width, base["arts"]))
-            faults = [
-                unplaced(f) for f in base["faults"] if "place" not in f or f["reflow"]
-            ]
-            if conditions.is_phone(width):
-                mobile = page_as(conditions.MOBILE)
-                load(mobile, at.url, width, at.heights)
-                faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
+        for width, loops, art, faults, part, more in swept:
+            looping = max(looping, loops)
+            arts.append((width, art))
             found.append((width, faults))
-            if rec:
-                read_records(
-                    page,
-                    at,
-                    width,
-                    rec,
-                    page_as=page_as,
-                    raised=record_sizes,
-                    safe=safe,
-                )
-            if "spacing" in at.text:
-                text["spacing"].append((width, spaced_at(page, at, width, base)))
-            if "zoom" in at.text:
-                got = zoomed_at(page_as, at, width, base)
-                if got is not None:
-                    text["zoom"].append((width, got))
-            if "size" in at.text:
-                text["size"].append(
-                    (width, sized_at(page_as, at, width, base, raised=raised))
-                )
-            tick(width=(n, len(widths)))
+            if part:
+                rec.take(part)
+            for name, got in more.items():
+                text[name].append((width, got))
         if rec:
-            records_after(browser, at, rec, page_as, tick=tick)
+            records_after(browser, at, rec, viewer.page_as, tick=tick)
         shooting = sorted(
             {w for w in (*SHOT_WIDTHS, *at.devices) if at.span[0] <= w <= at.span[1]}
         )
         for n, width in enumerate(shooting, 1):
-            page = page_at(width)
+            page = viewer.page_at(width)
             load(page, at.url, width, at.heights)
             path = os.path.join(at.out, f"layout-{width}-{stamp(when)}.png")
             page.screenshot(path=path, full_page=True)
             shots.append(path)
             tick(screenshot=(n, len(shooting)))
-    return settle_focal(found, arts, at.focal), shots, looping, text, raised, rec
+    return settle_focal(found, arts, at.focal), shots, looping, text, viewer.raised, rec
 
 
 def settle_focal(found, arts, focal):
@@ -1186,6 +1232,19 @@ def span_arguments(p, read="sweep"):
         metavar="LOW-HIGH",
         help=f"part of the device range to {read}",
     )
+    p.add_argument(
+        "--jobs",
+        type=browsers,
+        metavar="N",
+        default=runner.JOBS_MOST,
+        help=f"browsers to {read} with at once, {runner.JOBS_MOST} by default; past the first, each takes free memory and one of {runner.EXTRA_SLOTS} slots the machine's sweeps share, or the sweep goes on without it",
+    )
+
+
+def browsers(text):
+    if not text.isdigit() or int(text) < 1:
+        raise argparse.ArgumentTypeError(f"wants a whole number from 1, got {text!r}")
+    return int(text)
 
 
 def answers(at, runs, text_runs):

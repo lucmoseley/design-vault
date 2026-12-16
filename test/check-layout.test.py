@@ -1,6 +1,8 @@
 import concurrent.futures
+import contextlib
 import datetime
 import html.parser
+import io
 import json
 import os
 import pathlib
@@ -9,6 +11,7 @@ import sys
 import tempfile
 import types
 import unittest
+import unittest.mock
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
@@ -311,6 +314,65 @@ class Scale(unittest.TestCase):
 
 def run_it(*args):
     return child.run([sys.executable, SCRIPT, *map(str, args)], timeout=REFUSED_S)
+
+
+class Spread(unittest.TestCase):
+    def test_three_browsers_find_what_one_finds_833(self):
+        got = []
+        for jobs in (1, 3):
+            with tempfile.TemporaryDirectory() as out:
+                _, at = layout.parse(
+                    [
+                        os.path.join(FIXTURES, "tier01-fault.html"),
+                        "--out",
+                        out,
+                        *RECORDS,
+                        *RECORD_FACTS,
+                        "--text",
+                        "spacing",
+                        "--jobs",
+                        str(jobs),
+                    ]
+                )
+                slots = [io.StringIO() for _ in range(jobs - 1)]
+                with (
+                    unittest.mock.patch.object(
+                        layout.runner, "extra_slots", lambda _, held=slots: held
+                    ),
+                    contextlib.redirect_stderr(io.StringIO()),
+                ):
+                    found, _, looping, text, raised, rec = layout.run(
+                        at, datetime.datetime(2020, 1, 1, tzinfo=datetime.UTC)
+                    )
+                got.append(
+                    (
+                        found,
+                        looping,
+                        text,
+                        raised,
+                        dict(rec.found),
+                        rec.seen,
+                        rec.notes,
+                        rec.unmet,
+                    )
+                )
+        self.assertEqual(got[0], got[1])
+        self.assertTrue(all(got[0][n] for n in (0, 4, 5, 6)) and got[0][2]["spacing"])
+
+    def test_a_width_s_records_join_the_sweep_s_833(self):
+        _, at = layout.parse(
+            [os.path.join(FIXTURES, "tier01-fault.html"), "--out", "-", *RECORDS]
+        )
+        rec = layout.Records(at)
+        part = rec.fresh()
+        part.add(390, [{"kind": "k"}], ["seen"])
+        part.notes.append((390, {"cards": []}))
+        part.unmet["mode"] = "why"
+        rec.take(part)
+        self.assertEqual(
+            (dict(rec.found), rec.seen, rec.notes, rec.unmet),
+            ({390: [{"kind": "k"}]}, {"seen"}, [(390, {"cards": []})], {"mode": "why"}),
+        )
 
 
 class Arguments(unittest.TestCase):

@@ -33,6 +33,57 @@ import siblings  # noqa: E402
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 
 
+class Spread(unittest.TestCase):
+    def setUp(self):
+        slots = tempfile.TemporaryDirectory()
+        self.addCleanup(slots.cleanup)
+        for name, value in (("SLOTS", slots.name), ("free_mb", lambda: 1 << 20)):
+            patch = mock.patch.object(runner, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def test_a_sweep_takes_only_the_slots_no_other_sweep_holds_833(self):
+        with open(os.path.join(runner.SLOTS, "0.lock"), "w") as other:
+            runner.fcntl.flock(other, runner.fcntl.LOCK_EX | runner.fcntl.LOCK_NB)
+            held = runner.extra_slots(runner.EXTRA_SLOTS + 1)
+        self.assertEqual(
+            [os.path.basename(slot.name) for slot in held],
+            [f"{n}.lock" for n in range(1, runner.EXTRA_SLOTS)],
+        )
+        for slot in held:
+            slot.close()
+
+    def test_no_extra_browser_starts_without_its_memory_free_833(self):
+        short = runner.SPARE_MB + runner.BROWSER_MB - 1
+        with mock.patch.object(runner, "free_mb", lambda: short):
+            self.assertEqual(runner.extra_slots(2), [])
+
+    def test_each_browser_sweeps_every_jobsth_item_in_order_833(self):
+        mine = object()
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            got = runner.spread(
+                mine,
+                list(range(7)),
+                lambda browser, share: (browser is mine, share),
+                jobs=3,
+            )
+        self.assertEqual(got, [(True, [0, 3, 6]), (False, [1, 4]), (False, [2, 5])])
+        self.assertNotIn("no call watch", err.getvalue())
+
+    def test_a_share_that_raises_raises_once_every_browser_is_done_833(self):
+        def work(browser, share):
+            if share == [1]:
+                raise ValueError(share)
+            return share
+
+        with self.assertRaises(ValueError):
+            runner.spread(None, [0, 1], work, jobs=2)
+        self.assertEqual(
+            len(runner.extra_slots(runner.EXTRA_SLOTS)), runner.EXTRA_SLOTS
+        )
+
+
 class GoneProcess(unittest.TestCase):
     def test_an_exited_process_reads_as_empty_432_464(self):
         gone = subprocess.Popen(["true"])

@@ -1,10 +1,13 @@
+import concurrent.futures
 import contextlib
+import fcntl
 import itertools
 import os
 import pathlib
 import re
 import signal
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -25,6 +28,12 @@ UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
 UNWOUND_S = 10  # guess above a measured ~1 s unwind, #729
+BROWSER_MB = 700  # measured: one more browser sweeping a 38,000 px page, #833
+SPARE_MB = 2048  # guess, #833
+JOBS_MOST = 3  # measured: 3 browsers swept 40 widths 2x faster than 1, #833
+EXTRA_SLOTS = 2  # guess: the extra browsers every sweep on the machine shares, #833
+SLOTS = os.path.join(tempfile.gettempdir(), "design-vault-browsers")
+LAUNCHING = threading.Lock()
 
 REQUIREMENTS = crash_exit.REQUIREMENTS
 PIP_INSTALL = crash_exit.PIP_INSTALL
@@ -235,12 +244,15 @@ def launched(args=()):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
-        before = set(proc_tree.descendants(os.getpid()))
-        try:
-            browser = play.chromium.launch(args=list(args))
-        except PlaywrightError as exc:
-            raise NoBrowserError(first_line(exc)) from exc
-        pids = proc_tree.browser_pids(set(proc_tree.descendants(os.getpid())) - before)
+        with LAUNCHING:
+            before = set(proc_tree.descendants(os.getpid()))
+            try:
+                browser = play.chromium.launch(args=list(args))
+            except PlaywrightError as exc:
+                raise NoBrowserError(first_line(exc)) from exc
+            pids = proc_tree.browser_pids(
+                set(proc_tree.descendants(os.getpid())) - before
+            )
         if len(pids) != 1:
             print(
                 f"no call watch: /proc shows {len(pids)} new browser processes, "
@@ -304,6 +316,62 @@ def chromium(args=(), launch=None):
     with contextlib.ExitStack() as stack:
         launch = launch or stack.enter_context(launched(args))
         yield stack.enter_context(guarded(launch))
+
+
+def free_mb():
+    try:
+        with open("/proc/meminfo") as info:
+            return next(
+                int(line.split()[1]) // 1024
+                for line in info
+                if line.startswith("MemAvailable:")
+            )
+    except (OSError, StopIteration):
+        return 0
+
+
+def extra_slots(wanted):
+    held = []
+    wanted = min(wanted, max(0, (free_mb() - SPARE_MB) // BROWSER_MB))
+    if wanted < 1:
+        return held
+    os.makedirs(SLOTS, exist_ok=True)
+    for n in range(EXTRA_SLOTS):
+        if len(held) == wanted:
+            break
+        slot = open(os.path.join(SLOTS, f"{n}.lock"), "w")
+        try:
+            fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            slot.close()
+        else:
+            held.append(slot)
+    return held
+
+
+def spread(browser, items, work, *, jobs, args=()):
+    slots = extra_slots(min(jobs, len(items)) - 1)
+    try:
+        return _spread(browser, items, work, jobs=len(slots) + 1, args=args)
+    finally:
+        for slot in slots:
+            slot.close()
+
+
+def _spread(browser, items, work, *, jobs, args):
+    shares = [items[n::jobs] for n in range(min(jobs, len(items)))]
+
+    def other(share):
+        with chromium(args) as own:
+            return work(own, share)
+
+    with concurrent.futures.ThreadPoolExecutor(max(1, len(shares) - 1)) as pool:
+        others = [pool.submit(other, share) for share in shares[1:]]
+        try:
+            first = [work(browser, shares[0])] if shares else []
+        finally:
+            concurrent.futures.wait(others)
+        return first + [done.result() for done in others]
 
 
 def run_browser(work, timeout, url=None, unmeasurable=None):
