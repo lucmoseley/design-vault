@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads under a container query</title>
+<style>
+  main { container-type: inline-size; }
+  #held { color: rgb(0, 0, 255); }
+  @container (min-width: 600px) { #held { color: rgb(255, 0, 0); } }
+</style>
+</head>
+<body>
+<main><p id="held">A container query picks this colour.</p></main>
+</body>
+</html>

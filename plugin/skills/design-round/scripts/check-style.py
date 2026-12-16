@@ -285,7 +285,7 @@ def _held(rule, subject, value, why, *, at):
 def _across(browser, url, block, *, parts, timeout):
 
     def read(page):
-        return [probe.values(page, rule, parts) for rule in block.rules]
+        return probe.values(page, block.rules, parts)
 
     pages, _ = cross.crawl(
         browser,
@@ -335,9 +335,7 @@ def _compare(browser, url, block, *, widths, heights, parts, timeout):
         for width, page, _ in probe.pages(
             browser, url, widths=widths, heights=heights, timeout=timeout, given=given
         ):
-            got.append(
-                (width, [probe.values(page, rule, parts) for rule in block.rules])
-            )
+            got.append((width, probe.values(page, block.rules, parts)))
         sides.append(got)
     out = {}
     names = [" ".join(f"{k}={v}" for k, v in g.items()) for g in block.compare]
