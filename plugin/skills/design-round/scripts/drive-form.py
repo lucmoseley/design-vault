@@ -218,6 +218,16 @@ ARM_JS = r"""
 
 MARK_JS = "() => { window.__driveFormMark = true; }"
 MARKED_JS = "() => window.__driveFormMark === true"
+CHECK_JS = r"""
+(key) => {
+  if (window.__driveFormMark !== true) return { marked: false };
+  const el = document.querySelector(key);
+  return el
+    ? { marked: true, valid: el.validity.valid, message: el.validationMessage }
+    : { marked: true, valid: null, message: "" };
+}
+"""
+HOLDS_JS = "(key) => document.querySelector(key)?.value !== ''"
 
 QUIET_JS = r"""
 ([quiet, limit]) => new Promise((done) => {
@@ -369,15 +379,16 @@ def fill(page, form=None, *, bad=(), values=None, timeout=TIMEOUT_MS):
             before = submits.count
             if value is not None:
                 _set_field(page, field, value, timeout)
-            moved = _moved(page, submits.count > before, flying)
+            check = _check(page, field.key)
+            moved = _moved(check["marked"], submits.count > before, flying)
             if moved:
                 out.append(Filled(field.key, value, planted, None, moved))
                 break
-            valid, message = page.locator(field.key).first.evaluate(
-                "(el) => [el.validity.valid, el.validationMessage]", timeout=timeout
-            )
-            if not valid and value is not None and planted is None and note is None:
-                note = f"the browser refuses this value: {message}"
+            valid = check["valid"]
+            if valid is None:
+                note = "setting it took it off the page"
+            elif not valid and value is not None and planted is None and note is None:
+                note = f"the browser refuses this value: {check['message']}"
             out.append(Filled(field.key, value, planted, valid, note))
     return out
 
@@ -405,15 +416,18 @@ def _choose(page, field, bad, values):
     return value, None, None
 
 
-def _moved(page, submitted, flying):
+def _check(page, key):
     from playwright.sync_api import Error as PlaywrightError
 
     try:
-        marked = page.evaluate(MARKED_JS)
+        return page.evaluate(CHECK_JS, key)
     except PlaywrightError as exc:
         if "context was destroyed" not in str(exc):
             raise
-        marked = False
+        return {"marked": False}
+
+
+def _moved(marked, submitted, flying):
     if submitted:
         return "setting it submitted the form"
     if not marked or any(r.is_navigation_request() for r in flying):
@@ -443,7 +457,8 @@ def _set_field(page, field, value, timeout):
     elif field.type in PICKED:
         element.fill(value, timeout=timeout)
     else:
-        element.fill("", timeout=timeout)
+        if page.evaluate(HOLDS_JS, field.key):
+            element.fill("", timeout=timeout)
         element.press_sequentially(value, timeout=timeout)
 
 
