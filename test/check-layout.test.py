@@ -84,11 +84,23 @@ RUNS = {
     "records-fault": ("tier01-fault.html", [*RECORDS, *RECORD_FACTS]),
     "records-clean": ("tier01-clean.html", [*RECORDS, *RECORD_FACTS]),
     "records-bare": ("tier01-fault.html", ["--widths", "390-390", "--records"]),
-    "apart-plain": ("tier01-fault.html", [*RECORDS[:4], "--cta", "a"]),
+    "apart-plain": (
+        "tier01-fault.html",
+        [*RECORDS[:4], "--cta", "a", "--focal", "a=1,1,2,2"],
+    ),
     "apart-spacing": ("tier01-fault.html", [*RECORDS[:4], "--text", "spacing"]),
     "one-run": (
         "tier01-fault.html",
-        [*RECORDS, *RECORD_FACTS, "--cta", "a", "--text", "spacing"],
+        [
+            *RECORDS,
+            *RECORD_FACTS,
+            "--cta",
+            "a",
+            "--focal",
+            "a=1,1,2,2",
+            "--text",
+            "spacing",
+        ],
     ),
     "records-site": ("tier01-real-site.html", [*RECORDS, "--brief", "kind=site"]),
     "records-app": ("tier01-real-app.html", [*RECORDS, "--brief", "kind=app"]),
@@ -1355,7 +1367,8 @@ class OneRun(unittest.TestCase):
         self.assertEqual(one["records"], apart[1]["records"])
         self.assertEqual(one["text"], apart[2]["text"])
         self.assertEqual(
-            (one["cta"], one["widths"]), (apart[0]["cta"], apart[0]["widths"])
+            (one["cta"], one["focal"], one["widths"]),
+            (apart[0]["cta"], apart[0]["focal"], apart[0]["widths"]),
         )
         self.assertTrue(one["records"] and one["text"]["spacing"] and one["cta"])
 

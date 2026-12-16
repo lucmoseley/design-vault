@@ -538,13 +538,13 @@ const sweepOf = (script) => SWEEPS.find((s) => script === s || script.startsWith
 const sweepLine = (script, range) => (range && sweepOf(script) ? `${script} --devices ${range.join("-")}` : script);
 const SWEEP_OPERANDS = ["<page>", "--out <dir>"];
 
-function optionsOf(field) {
+function parseOptions(field) {
   const units = [];
   let [depth, start] = [0, 0];
   for (let i = 0; i <= field.length; i++) {
     const c = field[i];
-    const at = depth === 0 && (i === field.length || (/\s/.test(field[i - 1] ?? " ") && (c === "[" || field.startsWith("--", i))));
-    if (at) {
+    const startsOption = depth === 0 && (i === field.length || (/\s/.test(field[i - 1] ?? " ") && (c === "[" || field.startsWith("--", i))));
+    if (startsOption) {
       units.push(field.slice(start, i).trim());
       start = i;
     }
@@ -562,21 +562,21 @@ function mergeSweeps(groups) {
     const sweep = sweepOf(script);
     const entry = sweep && bySweep.get(sweep);
     if (entry) {
-      entry.fields.push(script);
+      entry.scripts.push(script);
       entry.ids.push(...ids);
       continue;
     }
-    entries.push({ fields: [script], ids: [...ids] });
+    entries.push({ sweep, scripts: [script], ids: [...ids] });
     if (sweep) bySweep.set(sweep, entries.at(-1));
   }
   for (const entry of entries) {
-    if (entry.fields.length === 1) {
-      entry.line = entry.fields[0];
+    if (entry.scripts.length === 1) {
+      entry.line = entry.scripts[0];
       continue;
     }
-    const units = [...new Set(entry.fields.flatMap((f) => optionsOf(f).slice(1)))].filter((u) => !SWEEP_OPERANDS.includes(u));
-    const kept = units.filter((u) => !(u.startsWith("[") && units.includes(u.slice(1, -1).trim())));
-    entry.line = [sweepOf(entry.fields[0]), ...SWEEP_OPERANDS, ...kept].join(" ");
+    const units = [...new Set(entry.scripts.flatMap((f) => parseOptions(f).slice(1)))].filter((u) => !SWEEP_OPERANDS.includes(u));
+    const options = units.filter((u) => !(u.startsWith("[") && units.includes(u.slice(1, -1).trim())));
+    entry.line = [entry.sweep, ...SWEEP_OPERANDS, ...options].join(" ");
   }
   return entries;
 }
@@ -662,7 +662,7 @@ function printChanges(changes, since, kinds) {
 function printScripts(records, given, changed, { range, from }) {
   const all = mergeSweeps(groupIds(records.filter((r) => !isScriptOwed(r)), (q) => q.fields.script?.value ?? ""));
   const kinds = changed && [...new Set(changed.changes.flatMap((c) => c.kinds))];
-  const run = ({ fields }) => !changed || fields.some((f) => reaches(f, kinds));
+  const run = (entry) => !changed || entry.scripts.some((s) => reaches(s, kinds));
   const scripts = all.filter(run);
   if (changed) printChanges(changed.changes, changed.since, kinds);
   const [verb, count] = changed ? ["re-run", `${scripts.length} of ${all.length}`] : ["run", all.length];
