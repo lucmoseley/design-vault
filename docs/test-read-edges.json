@@ -2743,6 +2743,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/page-shot.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/page_clock.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2943,6 +2947,10 @@
 		"test/view.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/worker_browser.py": [
+			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"validate.js": [

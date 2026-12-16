@@ -19,8 +19,8 @@ scale 1. It writes DIR/sheet-desktop.png and DIR/sheet-phone.png, drawn at
 device scale 2, each frame at full size as DIR/<size>/frame-<ms>.png, and DIR/sheet.json naming every tile's time,
 label and box in its sheet's pixels.
 
-EXITS 0 the sheets are written / 2 the arguments are wrong / 3 Playwright or its
-browser is missing / 4 the page did not render in time / 5 the browser refused
+EXITS 0 the sheets are written / 2 the arguments are wrong / 3 Playwright, its
+browser, numpy or Pillow is missing / 4 the page did not render in time / 5 the browser refused
 the page / 6 the page has no timeline a seek can reach / 7 a call hung that would
 never return. Exits 0 and 6 print on stdout; the rest print on stderr.
 """
@@ -40,6 +40,7 @@ import siblings  # noqa: E402
 frames = siblings.load(HERE, "check-frames.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 UnmeasurableError = runner.UnmeasurableError
 
 # guess, #501
@@ -136,7 +137,7 @@ def tile(browser, at, size, viewport, *, shots, end):
         page = context.new_page()
         page.set_content(doc, wait_until="load")
         boxes = page.evaluate(BOXES_JS)
-        sheet = page.screenshot(full_page=True)
+        sheet = page_shot.png(page)
     finally:
         context.close()
     return sheet, [

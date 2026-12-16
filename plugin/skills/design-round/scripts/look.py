@@ -56,6 +56,7 @@ import siblings  # noqa: E402
 frames = siblings.load(HERE, "check-frames.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 try:
     maths = siblings.load(HERE, "access-pixels.py")
 except ImportError as err:
@@ -169,9 +170,7 @@ def zoom(browser, args):
     page = settled_page(browser, args, args.scale)
     page.wait_for_timeout(args.after)
     x, y, w, h = args.clip
-    page.screenshot(
-        path=args.out, clip={"x": x, "y": y, "width": w, "height": h}, full_page=True
-    )
+    page_shot.save(page, args.out, {"x": x, "y": y, "width": w, "height": h})
     return f"wrote {args.out}: {w:g}x{h:g} CSS px at {args.scale}x, from a {args.width}x{args.height} screen"
 
 
