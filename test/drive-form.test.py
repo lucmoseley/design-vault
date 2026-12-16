@@ -1,11 +1,8 @@
 # #767
-import atexit
-import contextlib
 import os
 import pathlib
 import sys
 import time
-import traceback
 import typing
 import unittest
 import unittest.mock
@@ -14,7 +11,7 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 import localhost  # noqa: E402
-
+import worker_browser  # noqa: E402
 
 RUNNER = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "runner.py"
@@ -30,30 +27,11 @@ driver = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 PAGE_FILE = pathlib.Path(HERE, "fixtures", "drivers", "form.html").resolve()
 PAGE = PAGE_FILE.as_uri()
-OPEN = contextlib.ExitStack()
-BROWSER = None
 SHIPPED_QUIET_MS = driver.QUIET_MS
 # guess, #758: over twice the 100 ms between form.html's own timed changes
 QUIET_MS = 250
-OPEN.enter_context(unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS))
-
-
-@atexit.register
-def close_browser():
-    from playwright.sync_api import Error as PlaywrightError
-
-    try:
-        OPEN.close()
-    except (runner.HungCallError, PlaywrightError):
-        traceback.print_exc()
-        os._exit(1)
-
-
-def browser():
-    global BROWSER
-    if BROWSER is None:
-        BROWSER = OPEN.enter_context(runner.chromium())
-    return BROWSER
+unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS).start()
+browser = worker_browser.opener(runner)
 
 
 def shared_page(case):
@@ -202,13 +180,29 @@ class Changed(unittest.TestCase):
         cls.page = shared_page(cls)
         cls.page.set_content(
             '<form id="changed"><input id="held" value="Old text">'
-            '<select id="gone" onchange="this.remove()">'
-            '<option value="">Any</option><option value="a">A</option></select></form>'
+            '<input id="count" type="number">'
+            '<input id="masked" onfocus="if (!this.value) this.value = \'+44 \'">'
+            '<select id="gone" onchange="this.nextElementSibling.remove(); this.remove()">'
+            '<option value="">Any</option><option value="a">A</option></select>'
+            '<input id="unset" pattern="[0-9]Q"></form>'
         )
-        cls.typed = filled(cls.page, "#changed")
+        cls.page.locator("#count").press_sequentially("--")
+        cls.typed = filled(
+            cls.page, "#changed", values={"#count": "3", "#masked": "20 7946 0958"}
+        )
 
     def test_typing_replaces_a_value_the_field_already_holds(self):
         self.assertEqual(self.page.input_value("#held"), "Example text")
+
+    def test_typing_replaces_text_a_number_field_cannot_read(self):
+        self.assertEqual(self.page.input_value("#count"), "3")
+
+    def test_typing_replaces_text_the_page_puts_in_on_focus(self):
+        self.assertEqual(self.page.input_value("#masked"), "20 7946 0958")
+
+    def test_a_field_removed_before_it_was_set_keeps_its_own_note(self):
+        self.assertIsNone(self.typed["#unset"].valid)
+        self.assertIn("pass one in values", self.typed["#unset"].note)
 
     def test_a_field_that_removes_itself_is_said(self):
         self.assertEqual(
@@ -217,15 +211,17 @@ class Changed(unittest.TestCase):
         )
 
 
-class Moved(OnThePage):
-    def test_a_document_without_the_mark_is_a_new_one(self):
-        self.assertEqual(driver._check(self.page, "#given"), {"marked": False})
-        self.page.evaluate(driver.MARK_JS)
-        self.assertTrue(driver._check(self.page, "#given")["marked"])
-
-    def test_an_unmarked_document_with_nothing_in_flight_left_the_page(self):
-        self.assertEqual(driver._moved(False, False, set()), "setting it left the page")
-        self.assertIsNone(driver._moved(True, False, set()))
+class LeftForBlank(OnThePage):
+    def test_a_change_that_lands_on_a_page_with_no_request_left_the_page(self):
+        self.page.set_content(
+            '<form id="off"><select id="off-to" onchange="location.href = \'about:blank\'">'
+            '<option value="">Stay</option><option value="a">Leave</option></select>'
+            '<input id="off-q"></form>'
+        )
+        self.assertEqual(
+            driver.fill(self.page, "#off"),
+            [driver.Filled("#off-to", "a", None, None, "setting it left the page")],
+        )
 
 
 class BadSubmit(unittest.TestCase):
