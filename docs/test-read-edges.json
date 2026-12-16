@@ -370,6 +370,15 @@
 		"plugin/skills/design-round/scripts/parts-map.py": [
 			"test/gate-select.test.js"
 		],
+		"plugin/skills/design-round/scripts/sweep-span.json": [
+			"test/fit-gate-template.test.js",
+			"test/gate-affordance.test.js",
+			"test/gate-list.test.js",
+			"test/gate-recheck.test.js",
+			"test/gate-select.test.js",
+			"test/gate-tally.test.js",
+			"test/gate.test.js"
+		],
 		"plugin/skills/design-round/vendor/axe-core/LICENSE": [
 			"test/vendor-axe.test.js"
 		],
@@ -2086,6 +2095,30 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/probe/cascade-attribute.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-container.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-nested.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-prefilter.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-script.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-widths.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/probe/cascade.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2135,6 +2168,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/probe/dom-parts.json": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/labels.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
