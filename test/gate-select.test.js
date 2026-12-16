@@ -154,6 +154,22 @@ test("the finish stage gives each script to run and the records it answers, neve
   assert.doesNotMatch(out, /hold\?|Build to/);
 });
 
+test("each sweep the finish stage lists, check-style.py's and check-layout.py's in every mode, takes the device range and no other script does (#835)", () => {
+  const sweeps = gateFile("sweeps.md", [
+    ["vault.style-script", { by: "script", stage: "value", script: "check-style.py <page> --out <dir> [--parts <declaration>]" }],
+    ["vault.records-script", { by: "script", stage: "value", script: "check-layout.py <page> --out <dir> --records" }],
+    ["vault.spacing-script", { by: "script", stage: "value", script: "check-layout.py --text spacing" }],
+    ["vault.dom-script", { by: "script", stage: "value", script: "check-dom.py <page> --out <dir>" }],
+  ]);
+  const out = ok(list(builder("finish", "--devices", "1332-1536"), [sweeps]));
+  assert.deepEqual([...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]).sort(), [
+    "check-dom.py <page> --out <dir>",
+    "check-layout.py --text spacing --devices 1332-1536",
+    "check-layout.py <page> --out <dir> --records --devices 1332-1536",
+    "check-style.py <page> --out <dir> [--parts <declaration>] --devices 1332-1536",
+  ]);
+});
+
 test("the finish stage gives each sweep the device range the rules file or the brief states, its phone floor kept on --phone, and the full sweep where none is stated (#835)", () => {
   const scripts = (out) => [...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]);
   const rules = (line) => writeText("brand-sheet.md", `# Brand sheet\n\n- **Client:** the founder\n${line}\n`);
@@ -175,9 +191,7 @@ test("a device range off the sweep's 320-2560 px, unread, or given outside the f
     assert.equal(r.status, 2, r.out + r.err);
     assert.match(r.err, pattern);
   };
-  const conditions = fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-round", "scripts", "conditions.py"), "utf8");
-  const [low, high] = ["LOW", "HIGH"].map((name) => conditions.match(new RegExp(`^${name} = (\\d+)`, "m"))[1]);
-  refused(builder("finish", "--devices", "200-1536"), new RegExp(`--devices wants <low>-<high> within ${low}-${high}, not 200-1536`));
+  refused(builder("finish", "--devices", "200-1536"), /--devices wants <low>-<high> within 320-2560, not 200-1536/);
   refused(builder("finish", "--devices", "1536-1332"), /--devices wants/);
   refused(builder("finish", "--rules", writeText("bad.md", "Widths: a laptop\n")), /Widths: line reads "a laptop", not <low>-<high> px within 320-2560/);
   refused(builder("finish", "--rules", "/nonexistent/brand-sheet.md"), /nonexistent/);
@@ -449,7 +463,12 @@ test("design-round §1c's three stage commands run as written on the vault's sto
   assert.ok(run("list").err.includes(form), "gate.js's usage gives the same form");
   const declared = writeText("parts-declared.json", form.replace("<part>", '"hero"').replace("<its CSS selector, or null>", '".hero"'));
   for (const c of commands) {
-    const args = c.replace("<asset>", "--asset web-surface").replace("<round folder>/<candidate>/parts-declared.json", declared).replace("<gate files>", path.join(root, "design-critique", "rules"));
+    const args = c
+      .replace("<asset>", "--asset web-surface")
+      .replace("<round folder>/<candidate>/parts-declared.json", declared)
+      .replace("<the project's rules file>", writeText("brand-sheet.md", "- **Widths:** 1332-1536 px\n"))
+      .replace(/ \[[^\]]*\]/g, "")
+      .replace("<gate files>", path.join(root, "design-critique", "rules"));
     const r = run("list", ...args.split(" "));
     assert.equal(r.status, 0, `${c}: ${r.err}`);
   }

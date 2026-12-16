@@ -419,8 +419,9 @@ def report(at, widths, found, *, looping, json_path):
         f"check-style: {at.url}",
         f"read {sum(len(b.rules) for b in at.blocks)} rule line(s) for {len(found)} record(s) at {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px",
     ]
-    if layout.not_gating(at):
-        lines.append(layout.not_gating(at))
+    note = layout.not_gating(at)
+    if note:
+        lines.append(note)
     if looping:
         lines.append(
             f"{looping} looping animation(s) never finish, so the page was read mid-loop"

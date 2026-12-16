@@ -382,7 +382,11 @@ class Arguments(unittest.TestCase):
         self.assertFalse(found["gating"])
 
     def test_a_sweep_over_the_whole_device_range_gates(self):
-        _, stdout, _, found, _ = DONE["devices"]
+        _, stdout, _, found, out = DONE["devices"]
+        self.assertEqual(
+            sorted(int(n.split("-")[1]) for n in os.listdir(out) if n.endswith(".png")),
+            [1300, 1340],
+        )
         self.assertNotIn("NOT A GATING SWEEP", stdout)
         self.assertIn("swept 9 widths, 1300–1340 px every 5 px", stdout)
         self.assertTrue(found["gating"])

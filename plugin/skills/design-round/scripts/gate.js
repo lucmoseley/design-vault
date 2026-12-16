@@ -23,7 +23,7 @@ const BUILDER_STAGES = ["direction", "build", "finish"];
 const SETTLE_VERDICT = { yes: "pass", no: "fault", unsure: "founder" };
 const OFF_KEY_VERDICT = { yes: "fault", no: "pass", unsure: "founder" };
 const UNLISTED = "unlisted";
-const [SWEEP_LOW, SWEEP_HIGH] = [320, 2560];
+const { low: { value: SWEEP_LOW }, high: { value: SWEEP_HIGH } } = require("./sweep-span.json");
 const SWEEPS = ["check-layout.py", "check-style.py"];
 const WIDTHS_LINE = /^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?Widths(?::\*\*|\*\*:|:)[ \t]*(.*?)[ \t]*$/m;
 
@@ -508,17 +508,17 @@ function readerFault({ reader = "gate", stage, look, answered, pass, parts, sinc
   return null;
 }
 
-function readSpan(text, pattern) {
+function parseSpan(text, pattern) {
   const m = text.match(pattern);
   const span = m && [Number(m[1]), Number(m[2])];
   return span && SWEEP_LOW <= span[0] && span[0] <= span[1] && span[1] <= SWEEP_HIGH ? span : null;
 }
 
-function deviceRange({ rules, devices, phone }) {
+function readDeviceRange({ rules, devices, phone }) {
   let span;
   let from;
   if (devices !== undefined) {
-    span = readSpan(devices, /^(\d+)-(\d+)$/);
+    span = parseSpan(devices, /^(\d+)-(\d+)$/);
     from = "the brief";
     if (!span) return { why: `--devices wants <low>-<high> within ${SWEEP_LOW}-${SWEEP_HIGH}, not ${devices}` };
   } else if (rules !== undefined) {
@@ -526,7 +526,7 @@ function deviceRange({ rules, devices, phone }) {
     if (text === null) return { code: 2 };
     const line = text.match(WIDTHS_LINE);
     if (!line) return { range: null, from: `${rules} has no Widths: line` };
-    span = readSpan(line[1], /^(\d+)[ \t]*(?:px)?[ \t]*[-\u2013][ \t]*(\d+)(?!\d)/);
+    span = parseSpan(line[1], /^(\d+)[ \t]*(?:px)?[ \t]*[-\u2013][ \t]*(\d+)(?!\d)/);
     from = `${rules}'s Widths: line`;
     if (!span) return { why: `${rules}'s Widths: line reads ${JSON.stringify(line[1])}, not <low>-<high> px within ${SWEEP_LOW}-${SWEEP_HIGH}` };
   } else return { range: null };
@@ -852,14 +852,14 @@ function printReader(files, given, { reader, stage, staged, parts = [], since, p
       return 2;
     }
   }
-  const devicesAt = deviceRange({ rules, devices, phone });
-  if (devicesAt.code) return devicesAt.code;
-  if (devicesAt.why) {
-    console.error(`${devicesAt.why}\n${USAGE}`);
+  const deviceRead = readDeviceRange({ rules, devices, phone });
+  if (deviceRead.code) return deviceRead.code;
+  if (deviceRead.why) {
+    console.error(`${deviceRead.why}\n${USAGE}`);
     return 2;
   }
   const records = pickRecords(assetRecords(files, given.asset, given.facts, Boolean(staged)), reader, stage, partsPresent);
-  if (reader === "builder" && stage === "finish") printScripts(records, given, changed, devicesAt);
+  if (reader === "builder" && stage === "finish") printScripts(records, given, changed, deviceRead);
   else if (reader === "builder") printTargets(records, given, stage, partsPresent);
   else printRecords(records, given, reader);
   return 0;

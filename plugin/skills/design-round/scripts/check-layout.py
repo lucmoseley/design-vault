@@ -118,8 +118,8 @@ or one with a step over 5 px, prints NOT A GATING SWEEP and writes
 animation cannot finish, so the page is measured mid-loop and the report says
 how many loop.
 
-It writes full-page screenshots at 320, 390, 768, 1024, 1536, 1920 and 2560 px, those
-in the swept span, to DIR/layout-<width>-<run time>.png, and DIR/layout.json,
+It writes full-page screenshots at 320, 390, 768, 1024, 1536, 1920 and 2560 px
+and at each end of the device range, those in the swept span, to DIR/layout-<width>-<run time>.png, and DIR/layout.json,
 every width's findings, deleting any an earlier run left there. The run time in
 each name, UTC, is what a critic compares with the candidate's last change.
 
@@ -1097,7 +1097,9 @@ def run(at, when):
             tick(width=(n, len(widths)))
         if rec:
             records_after(browser, at, rec, page_as, tick=tick)
-        shooting = [w for w in SHOT_WIDTHS if at.span[0] <= w <= at.span[1]]
+        shooting = sorted(
+            {w for w in (*SHOT_WIDTHS, *at.devices) if at.span[0] <= w <= at.span[1]}
+        )
         for n, width in enumerate(shooting, 1):
             page = page_at(width)
             load(page, at.url, width, at.heights)
@@ -1157,8 +1159,8 @@ def not_gating(at):
 
 
 def span_options(p, at):
-    at.devices = _span(p, "--devices", at.devices, (conditions.LOW, conditions.HIGH))
-    at.span = _span(p, "--widths", at.widths, at.devices)
+    devices = _span(p, "--devices", at.devices, (conditions.LOW, conditions.HIGH))
+    return devices, _span(p, "--widths", at.widths, devices)
 
 
 def _span(p, flag, value, within):
@@ -1232,8 +1234,9 @@ def report(at, widths, runs, shots, *, text_runs, verdicts, looping, when, json_
         f"check-layout: {at.url}",
         f"swept {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px{f' to {STEPPED}' if at.span[0] < STEPPED < at.span[1] else ''}; the first screen is {bands}",
     ]
-    if not_gating(at):
-        lines.append(not_gating(at))
+    note = not_gating(at)
+    if note:
+        lines.append(note)
     if looping:
         lines.append(
             f"{looping} looping animation(s) never finish, so the layout was measured mid-loop"
@@ -1429,7 +1432,7 @@ def parse(argv):
         p.error(wants)
     if len(at.heights) != 3 or min(at.heights) < 1:
         p.error(wants)
-    span_options(p, at)
+    at.devices, at.span = span_options(p, at)
     at.url = runner.page_url(p, at.url)
     return p, at
 

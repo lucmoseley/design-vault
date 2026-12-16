@@ -1416,8 +1416,9 @@ def report(at, widths, found, *, looping, json_path):
         f"probe: {at.url}",
         f"read {len(at.rules)} rule line(s) for {len(found)} record(s) at {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px",
     ]
-    if layout.not_gating(at):
-        lines.append(layout.not_gating(at))
+    note = layout.not_gating(at)
+    if note:
+        lines.append(note)
     if looping:
         lines.append(
             f"{looping} looping animation(s) never finish, so the page was read mid-loop"
@@ -1550,7 +1551,7 @@ def page_arguments(p, out_file):
 def page_options(p, at):
     if at.step < 1:
         p.error("--step wants 1 or more")
-    layout.span_options(p, at)
+    at.devices, at.span = layout.span_options(p, at)
     at.parts, unselected = part_options(p, at)
     return unselected
 
