@@ -301,6 +301,7 @@ runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 answering = siblings.load(HERE, "access-answers.py")
 pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 keys = siblings.load(HERE, "access-keys.py")
@@ -978,7 +979,7 @@ def screenshot(page, controls, covered, *, recheck=True):
     groups = maths.hide_groups(controls)
 
     def shoot():
-        return decoded(page.screenshot(full_page=True, animations="disabled"))
+        return page_shot.rgb(page, animations="disabled")
 
     def shoot_hidden(arg):
         page.evaluate(HIDE_JS, arg)
@@ -1243,7 +1244,7 @@ def watched_from_now(page, watch_ms):
 
 
 def full_shot(page):
-    return page.screenshot(full_page=True)
+    return page_shot.png(page)
 
 
 class DrawnWatch:

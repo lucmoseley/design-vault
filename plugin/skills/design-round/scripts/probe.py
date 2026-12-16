@@ -122,14 +122,12 @@ stderr.
 import argparse
 import collections
 import contextlib
-import io
 import json
 import os
 import re
 import sys
 
 import numpy as np
-from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -143,6 +141,7 @@ runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 layout = siblings.load(HERE, "check-layout.py")
 conditions = siblings.load(HERE, "conditions.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
@@ -850,11 +849,7 @@ def _shot(page, rect):
     x, y, w, h = rect
     if w < 1 or h < 1:
         return None
-    png = page.screenshot(
-        clip={"x": x, "y": y, "width": w, "height": h}, full_page=True
-    )
-    with Image.open(io.BytesIO(png)) as im:
-        return np.asarray(im.convert("RGB"))
+    return page_shot.rgb(page, {"x": x, "y": y, "width": w, "height": h})
 
 
 def _authored(page, name):

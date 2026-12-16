@@ -31,8 +31,8 @@ A logo file with no transparent pixel is refused.
 ground.png (the placed region, faults in red).
 
 EXITS 0 both pass / 1 a check fails / 2 the arguments are wrong, a file cannot
-be read, or the logo file is refused / 3 Pillow, or Playwright or its browser
-where one is needed, is missing / 4 the page did not render in time / 5 the
+be read, or the logo file is refused / 3 Pillow, numpy, or Playwright or its
+browser where one is needed, is missing / 4 the page did not render in time / 5 the
 browser refused the page / 6 nothing fails but a check cannot be judged / 7 a
 call hung that would never return. Exits 0, 1 and 6 are results and print on
 stdout; the rest print on stderr.
@@ -60,6 +60,7 @@ import siblings  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -419,9 +420,6 @@ def read_artboard(path, box):
 
 
 def read_page(browser, args):
-    from PIL import Image
-    import io
-
     context = browser.new_context(
         viewport=args.viewport_size, device_scale_factor=args.scale
     )
@@ -444,7 +442,7 @@ def read_page(browser, args):
                 [f"--at {args.at} matches {found.count()} elements, not one"]
             )
         r = found.element_handle().evaluate(RECT_JS)
-        png = page.screenshot(full_page=True)
+        shot = page_shot.image(page).convert("RGB")
     finally:
         context.close()
     s = args.scale
@@ -458,7 +456,7 @@ def read_page(browser, args):
         raise runner.UnmeasurableError(
             [f"--at {args.at} is not drawn: its box is empty"]
         )
-    return Image.open(io.BytesIO(png)).convert("RGB"), box
+    return shot, box
 
 
 def drawn_logo(browser, kind, logo, size, *, scale):

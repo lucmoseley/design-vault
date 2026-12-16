@@ -1,12 +1,10 @@
 import collections
 import functools
-import io
 import os
-import sys
 import re
+import sys
 
 import numpy as np
-from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -18,6 +16,7 @@ answering = siblings.load(HERE, "access-answers.py")
 prelude = siblings.load(HERE, "access-page.py")
 keys = siblings.load(HERE, "access-keys.py")
 maths = siblings.load(HERE, "access-pixels.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -519,12 +518,8 @@ SIGNATURE_JS = r"""
 """
 
 
-def _decoded(png):
-    return np.asarray(Image.open(io.BytesIO(png)).convert("RGB"))
-
-
 def _shoot(page):
-    return _decoded(page.screenshot(full_page=True, animations="disabled"))
+    return page_shot.rgb(page, animations="disabled")
 
 
 def _recoloured(page, css):
