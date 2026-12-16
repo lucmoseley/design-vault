@@ -11,7 +11,7 @@ class PageClock:
   for (const a of document.getAnimations())
     if (a.playState === 'running' && a.timeline === document.timeline) a.currentTime += ms * a.playbackRate;
 }"""
-    PAUSE_TRIES = 3  # guess, #768
+    PAUSE_TRIES = 2  # measured, #768
     # #768
     UNTIL_NEXT_JS = r"""() => {
   const c = globalThis.__pwClock && globalThis.__pwClock.controller;
@@ -31,11 +31,12 @@ class PageClock:
 
     def wait(self, page, ms):
         ms = left = math.ceil(max(0, ms))
-        frames = [frame for each in page.context.pages for frame in each.frames]
-        self._pause(page, frames)
         try:
+            self._pause(page)
             while left > 0:
-                until_next = min(frame.evaluate(self.UNTIL_NEXT_JS) for frame in frames)
+                until_next = min(
+                    frame.evaluate(self.UNTIL_NEXT_JS) for frame in live_frames(page)
+                )
                 step = math.ceil(max(1, min(left, until_next)))
                 page.clock.fast_forward(step)
                 left -= step
@@ -44,11 +45,11 @@ class PageClock:
         for each in page.context.pages:
             each.evaluate(self.STEP_JS, ms)
 
-    def _pause(self, page, frames):
+    def _pause(self, page):
         from playwright.sync_api import Error as PlaywrightError
 
         for _ in range(self.PAUSE_TRIES):
-            at = max(frame.evaluate("() => Date.now()") for frame in frames)
+            at = max(frame.evaluate("() => Date.now()") for frame in live_frames(page))
             try:
                 page.clock.pause_at((math.ceil(at) + 1) / 1000)
                 return
@@ -61,6 +62,15 @@ class PageClock:
 
     def origin(self, page):
         return page.evaluate(f"() => {self.origin_js}")
+
+
+def live_frames(page):
+    return [
+        frame
+        for each in page.context.pages
+        for frame in each.frames
+        if not frame.is_detached()
+    ]
 
 
 # #732
