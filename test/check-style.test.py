@@ -368,6 +368,39 @@ class Table(unittest.TestCase):
             ticks(err.getvalue(), "style"), ["style: block 1/1, width 1/1"]
         )
 
+    def test_blocks_under_one_condition_share_one_sweep(self):
+        blocks = style.parse(
+            "A | css:body | text | present\n"
+            "end\nunder scheme=dark\nB | css:body | text | present\n"
+            "end\nC | css:p | text | present"
+        )
+        swept = []
+
+        def sweep(
+            browser, url, rules, *, widths, heights, parts, timeout, tick, **given
+        ):
+            swept.append(([r.id for r in rules], given))
+            return [(w, [style.probe.Result(r, []) for r in rules]) for w in widths], 0
+
+        with (
+            unittest.mock.patch.object(style.probe, "sweep", sweep),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            got, _ = style.run(
+                None,
+                "about:blank",
+                blocks,
+                brief={},
+                widths=[1000],
+                heights=(),
+                parts={},
+                timeout=1,
+            )
+        self.assertEqual(swept, [(["A", "C"], {}), (["B"], {"scheme": "dark"})])
+        self.assertEqual(
+            [[f["id"] for f in found] for _, found in got], [["A"], ["B"], ["C"]]
+        )
+
     def test_a_line_on_an_undeclared_part_drops_out(self):
         (block,) = style.parse(
             "A | part:hero | text | present\n"

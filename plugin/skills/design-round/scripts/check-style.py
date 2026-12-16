@@ -200,53 +200,49 @@ def _rules(pending, block):
 
 
 def run(browser, url, blocks, *, widths, heights, parts, brief, timeout):
-    running = sum(
-        _span(block, widths) is not None
-        for block in blocks
-        if not block.brief or brief.get(block.brief[0]) == block.brief[1]
-    )
-    tick = progress.Progress("style").tick
-    out, looping, done = [], 0, 0
+    out, sweeps = {}, {}
     for block in blocks:
         if block.brief:
             key, value = block.brief
             if key not in brief:
-                out.append((block, _unbriefed(block, key)))
+                out[id(block)] = _unbriefed(block, key)
                 continue
             if brief[key] != value:
                 continue
         span = _span(block, widths)
         if span is None:
             continue
-        done += 1
-        block_tick = functools.partial(tick, block=(done, running))
+        same = (
+            (tuple(sorted(block.given.items())), tuple(span))
+            if block.kind == "plain"
+            else id(block)
+        )
+        sweeps.setdefault(same, []).append((block, span))
+    tick = progress.Progress("style").tick
+    looping = 0
+    for done, group in enumerate(sweeps.values(), 1):
+        block_tick = functools.partial(tick, block=(done, len(sweeps)))
+        block, span = group[0]
         if block.kind == "across":
-            out.append(
-                (block, _across(browser, url, block, parts=parts, timeout=timeout))
-            )
+            out[id(block)] = _across(browser, url, block, parts=parts, timeout=timeout)
             block_tick()
             continue
         if block.kind == "compare":
-            out.append(
-                (
-                    block,
-                    _compare(
-                        browser,
-                        url,
-                        block,
-                        widths=span,
-                        heights=heights,
-                        parts=parts,
-                        timeout=timeout,
-                        tick=block_tick,
-                    ),
-                )
+            out[id(block)] = _compare(
+                browser,
+                url,
+                block,
+                widths=span,
+                heights=heights,
+                parts=parts,
+                timeout=timeout,
+                tick=block_tick,
             )
             continue
         swept, loops = probe.sweep(
             browser,
             url,
-            block.rules,
+            [rule for b, _ in group for rule in b.rules],
             widths=span,
             heights=heights,
             parts=parts,
@@ -255,8 +251,12 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout):
             **block.given,
         )
         looping = max(looping, loops)
-        out.append((block, probe.findings(block.rules, swept)))
-    return out, looping
+        at = 0
+        for b, _ in group:
+            own = [(width, got[at : at + len(b.rules)]) for width, got in swept]
+            out[id(b)] = probe.findings(b.rules, own)
+            at += len(b.rules)
+    return [(b, out[id(b)]) for b in blocks if id(b) in out], looping
 
 
 def _span(block, widths):
