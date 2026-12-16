@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """USAGE
   python3 check-layout.py <url or file> --out DIR [--cta SELECTOR] [--step PX]
-        [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--timeout MS]
-        [--text spacing|zoom|size]… [--table FILE]
+        [--devices LOW-HIGH] [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP]
+        [--timeout MS] [--text spacing|zoom|size]… [--table FILE]
         [--records [--parts FILE] [--brief kind=app|site] [--brief page=reading|default|canvas]]
         [--focal SELECTOR=X,Y,W,H]…
 
@@ -110,8 +110,10 @@ the browser's own bars. Pass the project's own where it
 has them. At phone widths the browser has a touch screen, so a page's
 `(pointer: coarse)` and `(hover: none)` rules apply there.
 
---widths sweeps part of that span, to re-check a range after a fix. A partial
-sweep, or one with a step over 5 px, prints NOT A GATING SWEEP and writes
+--devices is the device range the project states, which gate.js's finish
+list prints: the sweep runs over it alone, and counts as whole. --widths
+sweeps part of that span, to re-check a range after a fix. A partial sweep,
+or one with a step over 5 px, prints NOT A GATING SWEEP and writes
 "gating": false; a critic is given only a gating sweep's folder. A looping
 animation cannot finish, so the page is measured mid-loop and the report says
 how many loop.
@@ -1143,8 +1145,45 @@ def settle_focal(found, arts, focal):
     ]
 
 
-def gating(step, span):
-    return step <= GATE_STEP and span == (conditions.LOW, conditions.HIGH)
+def gating(at):
+    return at.step <= GATE_STEP and at.span == at.devices
+
+
+def not_gating(at):
+    if gating(at):
+        return None
+    low, high = at.devices
+    return f"NOT A GATING SWEEP: the craft gate needs {low}–{high} px every {GATE_STEP} px or finer{f' to {STEPPED}' if high > STEPPED else ''}"
+
+
+def span_options(p, at):
+    at.devices = _span(p, "--devices", at.devices, (conditions.LOW, conditions.HIGH))
+    at.span = _span(p, "--widths", at.widths, at.devices)
+
+
+def _span(p, flag, value, within):
+    if value is None:
+        return within
+    m = re.fullmatch(r"(\d+)-(\d+)", value)
+    span = (int(m[1]), int(m[2])) if m else ()
+    if not span or not within[0] <= span[0] <= span[1] <= within[1]:
+        p.error(
+            f"{flag} wants LOW-HIGH within {within[0]}-{within[1]}, e.g. 1100-1340 — got {value!r}"
+        )
+    return span
+
+
+def span_arguments(p, read="sweep"):
+    p.add_argument(
+        "--devices",
+        metavar="LOW-HIGH",
+        help=f"the device range the project states, within {conditions.LOW}–{conditions.HIGH} px; a whole sweep covers it",
+    )
+    p.add_argument(
+        "--widths",
+        metavar="LOW-HIGH",
+        help=f"part of the device range to {read}",
+    )
 
 
 def answers(at, runs, text_runs):
@@ -1193,10 +1232,8 @@ def report(at, widths, runs, shots, *, text_runs, verdicts, looping, when, json_
         f"check-layout: {at.url}",
         f"swept {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px{f' to {STEPPED}' if at.span[0] < STEPPED < at.span[1] else ''}; the first screen is {bands}",
     ]
-    if not gating(at.step, at.span):
-        lines.append(
-            f"NOT A GATING SWEEP: the craft gate needs {conditions.LOW}–{conditions.HIGH} px every {GATE_STEP} px or finer to {STEPPED}"
-        )
+    if not_gating(at):
+        lines.append(not_gating(at))
     if looping:
         lines.append(
             f"{looping} looping animation(s) never finish, so the layout was measured mid-loop"
@@ -1279,12 +1316,7 @@ def parse(argv):
         help="the call to action that must sit wholly in the first screen",
     )
     p.add_argument("--step", type=int, default=GATE_STEP, metavar="PX")
-    p.add_argument(
-        "--widths",
-        default=f"{conditions.LOW}-{conditions.HIGH}",
-        metavar="LOW-HIGH",
-        help=f"part of {conditions.LOW}–{conditions.HIGH} px to sweep",
-    )
+    span_arguments(p)
     p.add_argument(
         "--heights",
         default=",".join(map(str, conditions.HEIGHTS)),
@@ -1397,12 +1429,7 @@ def parse(argv):
         p.error(wants)
     if len(at.heights) != 3 or min(at.heights) < 1:
         p.error(wants)
-    m = re.fullmatch(r"(\d+)-(\d+)", at.widths)
-    at.span = (int(m[1]), int(m[2])) if m else ()
-    if not at.span or not conditions.LOW <= at.span[0] <= at.span[1] <= conditions.HIGH:
-        p.error(
-            f"--widths wants LOW-HIGH within {conditions.LOW}-{conditions.HIGH}, e.g. 1100-1340 — got {at.widths!r}"
-        )
+    span_options(p, at)
     at.url = runner.page_url(p, at.url)
     return p, at
 
@@ -1441,8 +1468,9 @@ def main(argv):
         json_path,
         at.url,
         when,
-        gating=gating(at.step, at.span),
+        gating=gating(at),
         step=at.step,
+        devices=at.devices,
         span=at.span,
         looping_animations=looping,
         heights=dict(zip([b[0] for b in conditions.BANDS], at.heights, strict=True)),

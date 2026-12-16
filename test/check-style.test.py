@@ -125,6 +125,7 @@ class Pages(unittest.TestCase):
                 "run_at",
                 "gating",
                 "step",
+                "devices",
                 "span",
                 "parts",
                 "brief",

@@ -7,6 +7,7 @@ import pathlib
 import re
 import sys
 import tempfile
+import types
 import unittest
 
 HERE = os.path.dirname(__file__)
@@ -67,6 +68,8 @@ RUNS = {
     "hidden": ("fold.html", ["--widths", "320-320", "--cta", ".gone"]),
     "clean": ("clean.html", ["--cta", ".book", "--step", "20"]),
     "shots": ("clean.html", ["--step", "400"]),
+    "devices": ("clean.html", ["--devices", "1300-1340"]),
+    "devices-part": ("clean.html", ["--devices", "1300-1340", "--widths", "1300-1320"]),
     "spacing-fault": ("text-spacing-fault.html", [*TEXT, *ALL_MODES]),
     "spacing-clean": ("text-spacing-clean.html", [*TEXT, *ALL_MODES]),
     "spacing-table": (
@@ -365,13 +368,50 @@ class Arguments(unittest.TestCase):
                 self.assertIn(said, r.stderr, args)
 
     def test_only_a_whole_sweep_at_5_px_or_finer_gates(self):
-        self.assertTrue(layout.gating(5, (320, 2560)))
-        self.assertFalse(layout.gating(6, (320, 2560)))
-        self.assertFalse(layout.gating(5, (320, 1920)))
-        self.assertFalse(layout.gating(1, (320, 1919)))
+        def at(step, span, devices=(320, 2560)):
+            return types.SimpleNamespace(step=step, span=span, devices=devices)
+
+        self.assertTrue(layout.gating(at(5, (320, 2560))))
+        self.assertFalse(layout.gating(at(6, (320, 2560))))
+        self.assertFalse(layout.gating(at(5, (320, 1920))))
+        self.assertFalse(layout.gating(at(1, (320, 1919))))
+        self.assertTrue(layout.gating(at(5, (1300, 1340), (1300, 1340))))
+        self.assertFalse(layout.gating(at(5, (1300, 1320), (1300, 1340))))
         _, stdout, _, found, _ = DONE["clean"]
         self.assertIn("NOT A GATING SWEEP", stdout)
         self.assertFalse(found["gating"])
+
+    def test_a_sweep_over_the_whole_device_range_gates(self):
+        _, stdout, _, found, _ = DONE["devices"]
+        self.assertNotIn("NOT A GATING SWEEP", stdout)
+        self.assertIn("swept 9 widths, 1300–1340 px every 5 px", stdout)
+        self.assertTrue(found["gating"])
+        self.assertEqual(
+            (found["devices"], found["span"]), ([1300, 1340], [1300, 1340])
+        )
+
+    def test_a_sweep_short_of_the_device_range_does_not_gate(self):
+        _, stdout, _, found, _ = DONE["devices-part"]
+        self.assertIn(
+            "NOT A GATING SWEEP: the craft gate needs 1300–1340 px every 5 px or finer\n",
+            stdout,
+        )
+        self.assertFalse(found["gating"])
+        self.assertEqual(found["span"], [1300, 1320])
+
+    def test_widths_outside_the_device_range_are_refused(self):
+        page = os.path.join(FIXTURES, "clean.html")
+        for args, said in (
+            (
+                ["--devices", "1300-1340", "--widths", "1200-1320"],
+                "--widths wants LOW-HIGH within 1300-1340",
+            ),
+            (["--devices", "200-1340"], "--devices wants LOW-HIGH within 320-2560"),
+        ):
+            with tempfile.TemporaryDirectory() as out:
+                r = self.run_it(page, "--out", out, *args)
+            self.assertEqual(r.returncode, 2, r.stderr)
+            self.assertIn(said, r.stderr)
 
 
 class Detectors(unittest.TestCase):
@@ -1442,6 +1482,7 @@ class Screenshots(unittest.TestCase):
                 "run_at",
                 "gating",
                 "step",
+                "devices",
                 "span",
                 "looping_animations",
                 "heights",

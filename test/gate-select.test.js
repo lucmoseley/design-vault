@@ -154,6 +154,37 @@ test("the finish stage gives each script to run and the records it answers, neve
   assert.doesNotMatch(out, /hold\?|Build to/);
 });
 
+test("the finish stage gives each sweep the device range the rules file or the brief states, its phone floor kept on --phone, and the full sweep where none is stated (#835)", () => {
+  const scripts = (out) => [...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]);
+  const rules = (line) => writeText("brand-sheet.md", `# Brand sheet\n\n- **Client:** the founder\n${line}\n`);
+  const laptop = ok(list(builder("finish", "--rules", rules("- **Widths:** 1332\u20131536 px (R835-403)"))));
+  assert.deepEqual(scripts(laptop), ["check-access.py", "check-layout.py --devices 1332-1536"]);
+  assert.match(laptop, /^Device range 1332\u20131536 px, from .*brand-sheet\.md's Widths: line: each sweep runs over it alone\.$/m);
+  assert.deepEqual(scripts(ok(list(builder("finish", "--rules", rules("Widths: 1332-1536"), "--phone")))), ["check-access.py", "check-layout.py --devices 320-1536"]);
+  assert.deepEqual(scripts(ok(list(builder("finish", "--rules", rules("Widths: 1332-1536"), "--devices", "768-1920")))), ["check-access.py", "check-layout.py --devices 768-1920"]);
+  for (const args of [[], ["--rules", rules("- **Device:** a laptop")], ["--devices", "320-2560"]]) {
+    const out = ok(list(builder("finish", ...args)));
+    assert.deepEqual(scripts(out), ["check-access.py", "check-layout.py"], args.join(" "));
+    assert.equal(/No device range narrows the sweeps/.test(out), args.length > 0, args.join(" "));
+  }
+});
+
+test("a device range off the sweep's 320-2560 px, unread, or given outside the finish stage is refused (#835)", () => {
+  const refused = (args, pattern) => {
+    const r = list(args);
+    assert.equal(r.status, 2, r.out + r.err);
+    assert.match(r.err, pattern);
+  };
+  const conditions = fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-round", "scripts", "conditions.py"), "utf8");
+  const [low, high] = ["LOW", "HIGH"].map((name) => conditions.match(new RegExp(`^${name} = (\\d+)`, "m"))[1]);
+  refused(builder("finish", "--devices", "200-1536"), new RegExp(`--devices wants <low>-<high> within ${low}-${high}, not 200-1536`));
+  refused(builder("finish", "--devices", "1536-1332"), /--devices wants/);
+  refused(builder("finish", "--rules", writeText("bad.md", "Widths: a laptop\n")), /Widths: line reads "a laptop", not <low>-<high> px within 320-2560/);
+  refused(builder("finish", "--rules", "/nonexistent/brand-sheet.md"), /nonexistent/);
+  refused(builder("finish", "--phone"), /--phone keeps the phone floor of a stated device range/);
+  refused(builder("direction", "--devices", "1332-1536"), /--rules, --devices and --phone are the finish stage's alone/);
+});
+
 test("the whole-page and type critics' readers give the records each answers, coarse to fine, and the reference sections they cite", () => {
   const out = ok(list(["--asset", "web-surface", "--fact", "has-cta", "--fact", "has-motion", "--reader", "whole-page"]));
   assert.deepEqual(ids(out), ["vault.cta-whole", "vault.order-whole", "vault.motion-whole"]);

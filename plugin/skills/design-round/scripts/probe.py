@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """USAGE
   python3 probe.py <url or file> --table FILE --out DIR [--parts FILE]
-        [--part NAME=SELECTOR]… [--step PX] [--widths LOW-HIGH]
-        [--heights PHONE,TABLET,DESKTOP] [--timeout MS]
+        [--part NAME=SELECTOR]… [--step PX] [--devices LOW-HIGH]
+        [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--timeout MS]
 
 A table line is four fields split by " | ", the record id first; blank lines
 and lines starting with # are skipped. Several lines may share an id.
@@ -99,8 +99,9 @@ finished. Each record id's finding is fail where any line misses at any
 width, else not judged where any value could not be compared, else pass, or
 no match where no line found anything. Each miss is reported as the range of
 widths it holds over. DIR/probe.json holds every width's values; an earlier
-run's is deleted. A partial sweep, or one with a step over 5 px, prints NOT A
-GATING SWEEP and writes "gating": false.
+run's is deleted. --devices and --widths narrow the sweep as check-layout.py's
+do: a sweep short of the device range, or one with a step over 5 px, prints
+NOT A GATING SWEEP and writes "gating": false.
 
 A family script loads it by path and calls the library:
 
@@ -1415,10 +1416,8 @@ def report(at, widths, found, *, looping, json_path):
         f"probe: {at.url}",
         f"read {len(at.rules)} rule line(s) for {len(found)} record(s) at {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px",
     ]
-    if not layout.gating(at.step, at.span):
-        lines.append(
-            f"NOT A GATING SWEEP: the craft gate needs {conditions.LOW}–{conditions.HIGH} px every {layout.GATE_STEP} px or finer to {layout.STEPPED}"
-        )
+    if layout.not_gating(at):
+        lines.append(layout.not_gating(at))
     if looping:
         lines.append(
             f"{looping} looping animation(s) never finish, so the page was read mid-loop"
@@ -1538,12 +1537,7 @@ def page_arguments(p, out_file):
     p.add_argument("--out", required=True, metavar="DIR", help=f"where {out_file} goes")
     part_arguments(p)
     p.add_argument("--step", type=int, default=layout.GATE_STEP, metavar="PX")
-    p.add_argument(
-        "--widths",
-        default=f"{conditions.LOW}-{conditions.HIGH}",
-        metavar="LOW-HIGH",
-        help=f"part of {conditions.LOW}–{conditions.HIGH} px to read",
-    )
+    layout.span_arguments(p, "read")
     p.add_argument(
         "--timeout",
         type=int,
@@ -1556,12 +1550,7 @@ def page_arguments(p, out_file):
 def page_options(p, at):
     if at.step < 1:
         p.error("--step wants 1 or more")
-    m = re.fullmatch(r"(\d+)-(\d+)", at.widths)
-    at.span = (int(m[1]), int(m[2])) if m else ()
-    if not at.span or not conditions.LOW <= at.span[0] <= at.span[1] <= conditions.HIGH:
-        p.error(
-            f"--widths wants LOW-HIGH within {conditions.LOW}-{conditions.HIGH}, e.g. 1100-1340 — got {at.widths!r}"
-        )
+    layout.span_options(p, at)
     at.parts, unselected = part_options(p, at)
     return unselected
 
@@ -1599,8 +1588,9 @@ def main(argv):
         json_path,
         at.url,
         when,
-        gating=layout.gating(at.step, at.span),
+        gating=layout.gating(at),
         step=at.step,
+        devices=at.devices,
         span=at.span,
         heights=dict(zip([b[0] for b in conditions.BANDS], at.heights, strict=True)),
         parts=at.parts,
