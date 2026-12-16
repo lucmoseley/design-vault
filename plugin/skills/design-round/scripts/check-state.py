@@ -543,7 +543,7 @@ class Run:
         self.popups = []
 
     @contextlib.contextmanager
-    def page(self, url=None, *, hover=False, **cond):
+    def page(self, url=None, *, hover_sheets=False, **cond):
         with conditions.open_page(
             self.browser,
             url or self.url,
@@ -557,7 +557,7 @@ class Run:
             page.context.on("page", lambda p: self.popups.append(p))
             guard(page.context, self.url)
             pointer.settle(page)
-            if hover:
+            if hover_sheets:
                 sheets(page)
             yield page
 
@@ -697,7 +697,7 @@ def trial(run, page, *, keep=None, before=None, after=None):
 
 def check_reveal(run, line, ans):
     found = []
-    with run.page(hover=True) as page:
+    with run.page(hover_sheets=True) as page:
         for el in elements(page, "() => __st.hoverTargets()"):
             try:
                 shown = reveals(page, el)
@@ -748,7 +748,7 @@ def check_reveal(run, line, ans):
 
 def check_persist(run, line, ans):
     ms = line.value["ms"]
-    with run.page(hover=True) as page:
+    with run.page(hover_sheets=True) as page:
         for el in elements(page, "() => __st.hoverTargets()"):
             try:
                 shown = reveals(page, el)
@@ -795,7 +795,7 @@ def _shut(page, ov):
 
 
 def check_click_opens(run, line, ans):
-    with run.page(hover=True) as page:
+    with run.page(hover_sheets=True) as page:
         for nav in elements(
             page,
             "() => [...document.querySelectorAll('nav, [role=navigation]')].filter(__st.drawn)",
@@ -903,7 +903,7 @@ def check_reflow(run, line, ans):
         "() => __st.distinct([...new Set([...__st.hoverTargets(), ...__st.controls(['button', 'link']),"
         " ...document.querySelectorAll('[role=tab]')])].filter((e) => __st.drawn(e) && __st.text(e)))"
     )
-    with run.page(hover=True) as page:
+    with run.page(hover_sheets=True) as page:
         for el in elements(page, find):
             at = info(page, el)
             el.scroll_into_view_if_needed()
@@ -1035,7 +1035,7 @@ def _inverse(page, el, lum):
 
 def check_inverse(run, line, ans):
     lum = line.value["lum"]
-    with run.page(hover=True) as page:
+    with run.page(hover_sheets=True) as page:
         for el in elements(page, "() => __st.hoverTargets()"):
             try:
                 shown = reveals(page, el)
