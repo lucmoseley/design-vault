@@ -1,4 +1,4 @@
-# #763
+# #852
 import os
 import pathlib
 import sys
@@ -24,16 +24,25 @@ import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
-# guess, #501
-TEST_CAP_MS = 1500
+# measured 0 failed of 12 runs at load 13-21, #763
+TEST_CAP_MS = 800
+# measured 0 failed of 12 runs at load 13-21, #763
+TEST_QUIET_MS = 200
 browser = worker_browser.opener(runner)
 
 
 class OnThePage(unittest.TestCase):
-    def setUp(self):
+    def setUp(self, quiet_ms=TEST_QUIET_MS, init_script=None):
+        self.patch("QUIET_MS", quiet_ms)
         self.page = browser().new_page()
         self.addCleanup(self.page.close)
+        if init_script:
+            self.page.add_init_script(init_script)
         self.page.goto(PAGE)
+
+    def patch(self, name, value):
+        self.addCleanup(setattr, pointer, name, getattr(pointer, name))
+        setattr(pointer, name, value)
 
     def style(self, selector, prop):
         return self.page.eval_on_selector(
@@ -59,7 +68,22 @@ class Hover(OnThePage):
         away = pointer.leave(self.page, "#tip-trigger")
         self.assertEqual(self.style("#tip", "opacity"), "0")
         size = self.page.viewport_size
-        self.assertEqual((away.x, away.y), (size["width"] - 1, size["height"] - 1))
+        inset = pointer.AUTOSCROLL_BELT_PX
+        self.assertEqual(
+            (away.x, away.y), (size["width"] - 1 - inset, size["height"] - 1 - inset)
+        )
+
+    def test_a_held_press_slid_off_scrolls_nothing_844_paired_with_the_tooltip_leaving_case(
+        self,
+    ):
+        self.page.locator("#bottom").scroll_into_view_if_needed()
+        pointer.settle(self.page)
+        y0 = self.page.evaluate("scrollY")
+        pointer.press(self.page, "#bottom")
+        away = pointer.leave(self.page, "#bottom")
+        pointer.release(self.page)
+        self.assertTrue(away.settled)
+        self.assertEqual(self.page.evaluate("scrollY"), y0)
 
     def test_a_tooltip_shown_after_a_delay_is_waited_for(self):
         pointer.hover(self.page, "#late-trigger")
@@ -241,8 +265,7 @@ class Refusals(OnThePage):
 
 class Settle(OnThePage):
     def short_cap(self):
-        self.addCleanup(setattr, pointer, "SETTLE_CAP_MS", pointer.SETTLE_CAP_MS)
-        pointer.SETTLE_CAP_MS = TEST_CAP_MS
+        self.patch("SETTLE_CAP_MS", TEST_CAP_MS)
 
     def test_a_target_that_never_holds_still_is_pointed_at_once_the_cap_passes_unsettled(
         self,
@@ -260,7 +283,7 @@ class Settle(OnThePage):
     def test_a_page_still_moving_at_the_cap_reads_unsettled(self):
         self.short_cap()
         self.page.evaluate(
-            "() => setInterval(() => { document.body.dataset.tick = performance.now(); }, 100)"
+            "() => setInterval(() => { document.body.dataset.tick = performance.now(); }, 50)"
         )
         self.assertFalse(pointer.hover(self.page, "#tip-trigger").settled)
 
@@ -278,14 +301,9 @@ class Settle(OnThePage):
 
 class Watched(OnThePage):
     def setUp(self):
-        self.page = browser().new_page()
-        self.addCleanup(self.page.close)
-        self.page.add_init_script(pointer.WATCH_JS)
-        self.page.goto(PAGE)
         # guess, #501
-        for name, value in (("QUIET_MS", 60000), ("SETTLE_CAP_MS", TEST_CAP_MS)):
-            self.addCleanup(setattr, pointer, name, getattr(pointer, name))
-            setattr(pointer, name, value)
+        super().setUp(quiet_ms=60000, init_script=pointer.WATCH_JS)
+        self.patch("SETTLE_CAP_MS", TEST_CAP_MS)
 
     def test_a_page_with_nothing_queued_settles_before_the_window_closes_462(self):
         self.assertTrue(pointer.settle(self.page))
@@ -420,6 +438,8 @@ class Watched(OnThePage):
         self.assertTrue(pointer.settle(self.page))
 
     def test_a_tooltip_shown_after_a_delay_is_still_waited_for(self):
+        # measured: fails with the watch's timer tracking off, #763
+        self.page.eval_on_selector("#late-trigger", "el => { el.dataset.delay = 400; }")
         pointer.hover(self.page, "#late-trigger")
         self.assertTrue(self.page.is_visible("#late-tip"))
 

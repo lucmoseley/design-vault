@@ -65,11 +65,14 @@ POINT_JS = (
 }"""
 )
 
-AWAY_JS = r"""(el) => {
+# measured: Chromium autoscrolls a held drag 19 px from the edge and not 20, #844
+AUTOSCROLL_BELT_PX = 20
+
+AWAY_JS = r"""([el, inset]) => {
   const r = el.getBoundingClientRect();
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-  const right = innerWidth - 1, bottom = innerHeight - 1;
-  const corners = [[0, 0], [right, 0], [0, bottom], [right, bottom]];
+  const right = innerWidth - 1 - inset, bottom = innerHeight - 1 - inset;
+  const corners = [[inset, inset], [right, inset], [inset, bottom], [right, bottom]];
   return corners.sort(([ax, ay], [bx, by]) => Math.hypot(bx - cx, by - cy) - Math.hypot(ax - cx, ay - cy))[0];
 }"""
 
@@ -257,7 +260,7 @@ def hover(page, target, at=CENTRE, *, wait=True):
 
 
 def leave(page, target):
-    _move(page, *page.evaluate(AWAY_JS, _element(page, target)))
+    _move(page, *page.evaluate(AWAY_JS, [_element(page, target), AUTOSCROLL_BELT_PX]))
     return _resting(page)
 
 
