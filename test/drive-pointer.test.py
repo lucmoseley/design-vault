@@ -1,15 +1,13 @@
 # #763
-import atexit
-import contextlib
 import os
 import pathlib
 import sys
-import traceback
 import unittest
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import worker_browser  # noqa: E402
 
 PAGE = pathlib.Path(HERE, "fixtures", "drivers", "pointer.html").resolve().as_uri()
 
@@ -28,29 +26,7 @@ runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 # guess, #501
 TEST_CAP_MS = 1500
-OPEN = contextlib.ExitStack()
-BROWSER = None
-
-
-@atexit.register
-def close_browser():
-    if BROWSER is None:
-        return
-    from playwright.sync_api import Error as PlaywrightError
-
-    try:
-        OPEN.close()
-    except (runner.HungCallError, PlaywrightError):
-        traceback.print_exc()
-        os._exit(1)
-
-
-def browser():
-    # #752
-    global BROWSER
-    if BROWSER is None:
-        BROWSER = OPEN.enter_context(runner.chromium())
-    return BROWSER
+browser = worker_browser.opener(runner)
 
 
 class OnThePage(unittest.TestCase):
