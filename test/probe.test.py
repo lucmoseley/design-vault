@@ -779,7 +779,7 @@ class Grammar(unittest.TestCase):
 
     def test_the_chroma_share_counts_each_drawn_pixel(self):
         shot = np.array(
-            [[[255, 0, 0], [255, 0, 0], [0, 0, 255], [128, 128, 128]]], dtype=np.uint8
+            [[[255, 0, 0], [255, 0, 0], [0, 0, 255], [0, 0, 0]]], dtype=np.uint8
         )
         read = probe.parse("A | css:p | pixels:chroma-share 0.05 | present")[0].read
         self.assertEqual(probe._pixels(read, shot), (0.75, None))

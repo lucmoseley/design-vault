@@ -1178,10 +1178,12 @@ def _hex(rgba):
 def _pixels(read, shot):
     if shot is None:
         return None, "drawn at no size"
-    rgb = shot.reshape(-1, 3).astype(np.uint32)
-    colours, counts = np.unique(
-        rgb[:, 0] << 16 | rgb[:, 1] << 8 | rgb[:, 2], return_counts=True
-    )
+    packed = shot[..., 0].astype(np.uint32) << 16
+    packed |= shot[..., 1].astype(np.uint32) << 8
+    packed |= shot[..., 2]
+    counts = np.bincount(packed.ravel())
+    colours = np.flatnonzero(counts)
+    counts = counts[colours]
     chromatic = sum(
         int(n)
         for c, n in zip(colours, counts, strict=True)
