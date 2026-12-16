@@ -6,7 +6,7 @@ through probe.py.
 USAGE
   python3 check-style.py <page> --out DIR [--table FILE] [--parts FILE]
         [--part NAME=SELECTOR]… [--brief KEY=VALUE]… [--step PX]
-        [--widths LOW-HIGH] [--timeout MS]
+        [--devices LOW-HIGH] [--widths LOW-HIGH] [--timeout MS]
 
 THE TABLE, by default check-style.table beside this script, holds probe.py's
 lines in blocks. A block runs from its
@@ -32,8 +32,9 @@ page as it loads:
 
 Each record id's finding is fail where any line misses in any block, else
 not judged where any could not be compared, else pass, else no match. DIR/style.json
-holds every finding; an earlier run's is deleted. A sweep with a step over 5
-px, or not over every width, prints NOT A GATING SWEEP.
+holds every finding; an earlier run's is deleted. --devices and --widths narrow
+the sweep as check-layout.py's do: a sweep with a step over 5 px, or not over
+the whole device range, prints NOT A GATING SWEEP.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments, the table or a
 selector is wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not
@@ -418,10 +419,9 @@ def report(at, widths, found, *, looping, json_path):
         f"check-style: {at.url}",
         f"read {sum(len(b.rules) for b in at.blocks)} rule line(s) for {len(found)} record(s) at {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px",
     ]
-    if not layout.gating(at.step, at.span):
-        lines.append(
-            f"NOT A GATING SWEEP: the craft gate needs {conditions.LOW}–{conditions.HIGH} px every {layout.GATE_STEP} px or finer to {layout.STEPPED}"
-        )
+    note = layout.not_gating(at)
+    if note:
+        lines.append(note)
     if looping:
         lines.append(
             f"{looping} looping animation(s) never finish, so the page was read mid-loop"
@@ -514,8 +514,9 @@ def main(argv):
         json_path,
         at.url,
         when,
-        gating=layout.gating(at.step, at.span),
+        gating=layout.gating(at),
         step=at.step,
+        devices=at.devices,
         span=at.span,
         parts=at.parts,
         brief=at.brief,

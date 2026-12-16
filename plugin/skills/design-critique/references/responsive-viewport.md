@@ -10,7 +10,7 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 Record: `vault.reflow`.
 
-- **Why.** WCAG 1.4.10 asks for content at 320 CSS px, a 1280 px desktop at 400% zoom, with scrolling in one direction only. The house sweeps every width from 320 to 1920 px and 2560 px, because a layout can break between the widths a single check reads.
+- **Why.** WCAG 1.4.10 asks for content at 320 CSS px, a 1280 px desktop at 400% zoom, with scrolling in one direction only. The house sweeps every width from 320 to 1920 px and 2560 px, because a layout can break between the widths a single check reads; a device range the project states narrows the sweep to the screens its reader uses (#835).
 - **Trade-off.** Content that needs two dimensions to be understood, such as a map, a diagram, a data table or a toolbar kept in view while editing, may scroll both ways inside its own box. Each cell of a table still wraps.
 - **Viewport and zoom.** At phone widths the viewport meta must let the page lay out at the device's width and zoom to 200% (1.4.4), and text keeps its content under the user's spacing, which `vault.text-spacing` checks under the overrides.
 - **Clash.** None. `vault.table-narrow` decides what a wide table becomes; this record only forbids the page itself scrolling sideways.
