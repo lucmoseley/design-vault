@@ -982,9 +982,7 @@ def screenshot(page, texts, controls, covered, *, recheck=True):
     edges = [maths.edge_region(b["rect"]) for c in controls for b in c]
 
     def shoot(regions):
-        return maths.Frame.decode(
-            page.screenshot(full_page=True, animations="disabled"), regions
-        )
+        return maths.full_page(page, regions)
 
     def shoot_hidden(arg, regions):
         page.evaluate(HIDE_JS, arg)

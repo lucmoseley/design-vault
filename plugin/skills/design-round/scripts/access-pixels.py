@@ -23,6 +23,7 @@ PX_SLACK = 0.05
 WORST_SHARE = 0
 # guess, #257
 STROKE_PX = 3
+STROKE_REACH = STROKE_PX + 1
 # guess, #257
 BLEND_PX = 1
 # guess, #164; one pixel beside a glyph drew 7 apart in two shots of a still page under load, #756
@@ -31,6 +32,7 @@ PAINT_NOISE = 8
 OWN_COLOUR = 8
 # guess, #163
 EDGE_LINES = range(-2, 3)
+EDGE_REACH = -min(EDGE_LINES)
 # guess, #197
 EDGE_DRAWN_RATIO = 1.02
 # guess, #163
@@ -67,6 +69,10 @@ def window(image, rect):
         return image.window(rect)
     left, top, right, bottom = _bounds(image, rect)
     return image[top:bottom, left:right]
+
+
+def full_page(page, regions):
+    return Frame.decode(page.screenshot(full_page=True, animations="disabled"), regions)
 
 
 class Frame:  # #842
@@ -106,9 +112,8 @@ class Frame:  # #842
         return crop[top - y : bottom - y, left - x : right - x]
 
     def paired(self, other, f):
-        assert np.array_equal(self._boxes, other._boxes), (
-            "paired shots keep the same regions"
-        )
+        if not np.array_equal(self._boxes, other._boxes):
+            raise ValueError("paired shots must keep the same regions")
         crops = [f(a, b) for a, b in zip(self._crops, other._crops, strict=True)]
         empty = np.zeros((0, 0, *self.shape[2:]), self.dtype)
         made = f(empty, empty)
@@ -116,17 +121,17 @@ class Frame:  # #842
 
 
 def around(rect, k):
-    left, top = (math.floor(v) - k - 1 for v in rect[:2])
-    right, bottom = (math.ceil(v) + k + 1 for v in rect[2:])
+    left, top = (math.floor(v) - k for v in rect[:2])
+    right, bottom = (math.ceil(v) + k for v in rect[2:])
     return [left, top, right, bottom]
 
 
 def text_region(rect):
-    return around(rect, STROKE_PX + 1)
+    return around(rect, STROKE_REACH)
 
 
 def edge_region(rect):
-    return around(rect, -min(EDGE_LINES))
+    return around(rect, EDGE_REACH)
 
 
 def _slide(padded, k, test):
@@ -134,7 +139,7 @@ def _slide(padded, k, test):
 
 
 def _strokes(shot, rect, rgb):
-    k = STROKE_PX + 1
+    k = STROKE_REACH
     left, top, right, bottom = _bounds(shot, rect)
     if right == left or bottom == top:
         return np.zeros((bottom - top, right - left), dtype=bool)
@@ -289,7 +294,7 @@ def edge_contrast(shot, behind, rect):
 
 
 def reach(rect):
-    out = -min(EDGE_LINES)
+    out = EDGE_REACH
     return [rect[0] - out, rect[1] - out, rect[2] + out, rect[3] + out]
 
 

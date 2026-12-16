@@ -59,8 +59,8 @@ RING_PX = 3  # guess, #501
 MAX_SLIDES = 12  # guess, #427
 HUE_SAME = 30  # guess, #501
 ADJ_PX = 2  # guess, #501
-GLYPH_PAD = maths.BLEND_PX + RING_PX
-CHART_PAD = 1
+RING_REACH = maths.BLEND_PX + RING_PX
+CHART_EDGE = 1
 ID_BLUE = 167  # guess, #501
 
 
@@ -520,17 +520,14 @@ SIGNATURE_JS = r"""
 
 
 def _shoot(page, rects, pad=0):
-    return maths.Frame.decode(
-        page.screenshot(full_page=True, animations="disabled"),
-        [maths.around(r, pad) for r in rects],
-    )
+    return maths.full_page(page, [maths.around(r, pad) for r in rects])
 
 
 def _recoloured(page, css, rects):
     out = []
     for fill, invert in (("rgb(0, 0, 0)", ""), ("rgb(255, 255, 255)", " invert(1)")):
         style = page.add_style_tag(content=css.format(fill=fill, invert=invert))
-        out.append(_shoot(page, rects, GLYPH_PAD))
+        out.append(_shoot(page, rects, RING_REACH))
         style.evaluate("(el) => el.remove()")
     black, white = out
     if black.shape != white.shape:
@@ -558,15 +555,16 @@ Figure = collections.namedtuple("Figure", "ratio colour next")
 
 
 def glyph_figure(drawn, glyph, rect):
-    pad = GLYPH_PAD
-    box = left, top, right, bottom = _clip(drawn.shape, rect, pad)
+    box = left, top, right, bottom = _clip(drawn.shape, rect, RING_REACH)
     inner = np.zeros((bottom - top, right - left), dtype=bool)
     il, it, ir, ib = _clip(drawn.shape, rect)
     inner[it - top : ib - top, il - left : ir - left] = True
     g = maths.window(glyph, box) & inner
     if not g.any():
         return None
-    ring = _dilate(g, pad) & ~_dilate(g, maths.BLEND_PX) & ~maths.window(glyph, box)
+    ring = (
+        _dilate(g, RING_REACH) & ~_dilate(g, maths.BLEND_PX) & ~maths.window(glyph, box)
+    )
     if not ring.any():
         return None
     window = maths.window(drawn, box).astype(float)
@@ -578,7 +576,7 @@ def glyph_figure(drawn, glyph, rect):
 
 
 def box_figure(drawn, painted, taken, rect):
-    box = left, top, right, bottom = _clip(drawn.shape, rect, GLYPH_PAD)
+    box = left, top, right, bottom = _clip(drawn.shape, rect, RING_REACH)
     il, it, ir, ib = _clip(drawn.shape, rect)
     near_box = np.zeros((bottom - top, right - left), dtype=bool)
     nl, nt, nr, nb = _clip(drawn.shape, rect, maths.BLEND_PX)
@@ -656,7 +654,7 @@ def _ids(shot):
 
 
 def chart_faults(chart, ids_shot, ground, table):
-    box = _clip(ids_shot.shape, chart["rect"], CHART_PAD)
+    box = _clip(ids_shot.shape, chart["rect"], CHART_EDGE)
     ids_px, ground_px = maths.window(ids_shot, box), maths.window(ground, box)
     ids = _ids(ids_px)
     ids[(ids_px == ground_px).all(axis=-1)] = -1
@@ -677,7 +675,7 @@ def chart_faults(chart, ids_shot, ground, table):
         paint = np.array(mark["fill"] if filled else mark["stroke"], dtype=float)
         behind = np.median(ground_px[region], axis=0)
         colour = paint[3] * paint[:3] + (1 - paint[3]) * behind
-        edge = _dilate(region, 1) & ~region
+        edge = _dilate(region, CHART_EDGE) & ~region
         nexts = []
         bare = edge & (neighbours < 0)
         if bare.sum() >= ADJ_PX:
@@ -813,8 +811,8 @@ Shots = collections.namedtuple("Shots", "drawn glyph boxed taken")
 
 
 def _shots(page, photo, icons=()):
-    rects = [c["rect"] for c in [*photo, *icons]]
-    drawn = _shoot(page, rects, GLYPH_PAD)
+    rects = [c["rect"] for c in [*photo, *icons] if not c.get("why")]
+    drawn = _shoot(page, rects, RING_REACH)
     glyph = _recoloured(page, GLYPH_CSS, rects)
     boxed = (
         _recoloured(page, BOX_CSS, rects) if any(c.get("box") for c in photo) else None
@@ -1114,11 +1112,11 @@ def measure(page, table, *, parts, absent, texts, fresh):
         style = page.add_style_tag(content=CHART_CSS)
         page.evaluate(prelude.labelled_js(MARKS_JS), "id")
         areas = [c["rect"] for c in measured_charts]
-        ids_shot = _shoot(page, areas, CHART_PAD)
+        ids_shot = _shoot(page, areas, CHART_EDGE)
         page.evaluate(prelude.labelled_js(MARKS_JS), None)
         style.evaluate("(el) => el.remove()")
         page.evaluate(prelude.labelled_js(MARKS_JS), "hide")
-        ground = _shoot(page, areas, CHART_PAD)
+        ground = _shoot(page, areas, CHART_EDGE)
         page.evaluate(prelude.labelled_js(MARKS_JS), None)
         for c in measured_charts:
             if ids_shot.shape != ground.shape:
