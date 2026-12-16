@@ -27,6 +27,7 @@ PREFILTER = pathlib.Path(FIXTURES, "cascade-prefilter.html").resolve().as_uri()
 NESTED = pathlib.Path(FIXTURES, "cascade-nested.html").resolve().as_uri()
 LABELS = pathlib.Path(FIXTURES, "labels.html").resolve().as_uri()
 CONTAINER = pathlib.Path(FIXTURES, "cascade-container.html").resolve().as_uri()
+ATTRIBUTE = pathlib.Path(FIXTURES, "cascade-attribute.html").resolve().as_uri()
 CONDITIONS = (
     pathlib.Path(HERE, "fixtures", "drivers", "conditions.html").resolve().as_uri()
 )
@@ -429,6 +430,41 @@ class Sweep(unittest.TestCase):
             [line[0] for line in got],
             [{"p#script": ""}, {"p#script": "rgb(0, 128, 0)"}, {"p#script": ""}],
         )
+
+    def test_an_authored_read_follows_an_attribute_a_rule_names(self):
+        got, _ = self.asked(
+            f"{ATTRIBUTE}?named",
+            "A | css:#named | authored:color | present",
+            [320, 700, 320],
+        )
+        self.assertEqual(
+            [line[0] for line in got],
+            [
+                {"p#named": "rgb(1, 2, 3)"},
+                {"p#named": "rgb(0, 128, 0)"},
+                {"p#named": "rgb(1, 2, 3)"},
+            ],
+        )
+
+    def test_an_authored_read_follows_text_a_parent_and_a_field_a_script_changes(self):
+        for subject, wide in (
+            ("p#filled", "rgb(1, 2, 3)"),
+            ("p#moved", "rgb(5, 5, 5)"),
+            ("input#field", "rgb(1, 2, 3)"),
+        ):
+            name = subject.split("#")[1]
+            got, _ = self.asked(
+                f"{ATTRIBUTE}?{name}",
+                f"A | css:#{name} | authored:color | present",
+                [320, 700],
+            )
+            self.assertEqual(got[1][0], {subject: wide}, subject)
+
+    def test_an_attribute_no_rule_names_keeps_the_cascade_asked_once(self):
+        table = "A | css:#unnamed | authored:color | present\n"
+        _, one = self.asked(ATTRIBUTE, table, [320])
+        _, two = self.asked(ATTRIBUTE, table, [320, 330])
+        self.assertEqual((one, two), (1, 1))
 
     def test_the_cascade_is_asked_once_per_element_while_its_inputs_hold(self):
         table = (
