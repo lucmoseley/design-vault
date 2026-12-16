@@ -32,6 +32,7 @@ python3 test/check-layout.test.py	chromium
 python3 test/check-access.test.py	images chromium
 python3 test/check-access-contrast.test.py	images chromium
 python3 test/check-access-pointer.test.py	images chromium
+python3 test/page-clock.test.py	chromium
 python3 test/palette.test.py
 python3 test/colour-space.test.py	images
 python3 test/rule-table.test.py

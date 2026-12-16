@@ -11,9 +11,12 @@ class PageClock:
   for (const a of document.getAnimations())
     if (a.playState === 'running' && a.timeline === document.timeline) a.currentTime += ms * a.playbackRate;
 }"""
+    PAUSE_TRIES = 2  # measured, #768
     # #768
-    NEXT_TIMER_JS = r"""() => {
-  const c = window.__pwClock.controller;
+    UNTIL_NEXT_JS = r"""() => {
+  const c = globalThis.__pwClock && globalThis.__pwClock.controller;
+  if (!c || !(c._timers instanceof Map) || typeof c._now?.ticks !== 'number')
+    throw new Error("PageClock steps by Playwright's in-page clock, globalThis.__pwClock.controller._timers, which this Playwright lacks");
   let next = Infinity;
   for (const t of c._timers.values()) if (t.type !== 'AnimationFrame') next = Math.min(next, t.callAt);
   return next - c._now.ticks;
@@ -28,20 +31,46 @@ class PageClock:
 
     def wait(self, page, ms):
         ms = left = math.ceil(max(0, ms))
-        while left > 0:
-            due = min(
-                frame.evaluate(self.NEXT_TIMER_JS)
-                for each in page.context.pages
-                for frame in each.frames
-            )
-            step = left if due >= left else max(1, math.ceil(due))
-            page.clock.fast_forward(step)
-            left -= step
+        try:
+            self._pause(page)
+            while left > 0:
+                until_next = min(
+                    frame.evaluate(self.UNTIL_NEXT_JS) for frame in live_frames(page)
+                )
+                step = math.ceil(max(1, min(left, until_next)))
+                page.clock.fast_forward(step)
+                left -= step
+        finally:
+            page.clock.resume()
         for each in page.context.pages:
             each.evaluate(self.STEP_JS, ms)
 
+    def _pause(self, page):
+        from playwright.sync_api import Error as PlaywrightError
+
+        for _ in range(self.PAUSE_TRIES):
+            at = max(frame.evaluate("() => Date.now()") for frame in live_frames(page))
+            try:
+                page.clock.pause_at((math.ceil(at) + 1) / 1000)
+                return
+            except PlaywrightError as exc:
+                if "Cannot fast-forward to the past" not in exc.message:
+                    raise
+        raise RuntimeError(
+            f"PageClock could not pause the page clock in {self.PAUSE_TRIES} tries"
+        )
+
     def origin(self, page):
         return page.evaluate(f"() => {self.origin_js}")
+
+
+def live_frames(page):
+    return [
+        frame
+        for each in page.context.pages
+        for frame in each.frames
+        if not frame.is_detached()
+    ]
 
 
 # #732
