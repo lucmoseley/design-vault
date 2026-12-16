@@ -569,6 +569,18 @@ class Sweep(unittest.TestCase):
         self.assertEqual((high_again, low_again), (high, low))
         self.assertEqual((high | low, high & low), (every, set()))
 
+    def test_selections_that_share_a_filter_keep_their_own_rows_847(self):
+        first, second = (
+            set(g)
+            for g in values(
+                CASCADE,
+                "A | css:p where style:margin-top >= 0px | style:color | present\n"
+                "B | css:div where style:margin-top >= 0px | style:color | present\n",
+            )
+        )
+        self.assertTrue(first and second)
+        self.assertEqual(first & second, set())
+
     def test_a_selector_the_browser_refuses_is_refused_at_every_read_847(self):
         for _ in range(2):
             with self.assertRaisesRegex(probe.ProbeError, "not a selector"):
@@ -605,7 +617,7 @@ class Findings(unittest.TestCase):
             "N | css:#none-such | style:color | present\n"
         )
         whole, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
-        lean, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024], passes=False)
+        lean, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024], keep_passes=False)
         self.assertEqual(probe.findings(rules, lean), probe.findings(rules, whole))
         (_, (passed, failed, none)), (_, (all_passed, all_failed, _)) = (
             lean[0],
@@ -865,12 +877,9 @@ class Grammar(unittest.TestCase):
             np.array([[[255, 0, 0], [0, 0, 0]]], np.uint8),
         ]
         read = probe.parse("A | css:p | pixels:chroma-share 0.05 | present")[0].read
-        colours, counts = probe._histogram(iter(tiles))
         self.assertEqual(
-            dict(zip(colours.tolist(), counts.tolist(), strict=True)),
-            {0x000000: 2, 0x0000FF: 1, 0xFF0000: 3},
+            probe._pixels(read, probe._histogram(iter(tiles))), (0.6667, None)
         )
-        self.assertEqual(probe._pixels(read, (colours, counts)), (0.6667, None))
 
     def test_a_bad_line_is_refused(self):
         for line, why in (

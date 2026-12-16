@@ -109,12 +109,12 @@ A family script loads it by path and calls the library:
     swept, looping = probe.sweep(browser, url, rules, scheme="dark")
     answers = probe.findings(rules, swept)
 
-`passes=False` keeps of each width only what findings reads, so a sweep over
-a long page holds no element that passed.
-
 or reads a page it has already driven (an overlay open, a field hovered):
 
     results = probe.read(page, rules, parts={"hero": ".hero"})
+
+`keep_passes=False` keeps of each width only what findings reads: the subjects
+that did not pass, and one that did for each rule.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
@@ -884,14 +884,10 @@ class Rows:
         return self.got[key]
 
     def kept(self, select):
-        # #847
-        rows = self.get(select)
-        for n, (f_read, f_must) in enumerate(select.where, 1):
-            at = (_key(select), select.where[:n])
-            if at not in self.filtered:
-                self.filtered[at] = [r for r in rows if _passes(f_read, f_must, r)]
-            rows = self.filtered[at]
-        return rows
+        return _kept(select, self.get(select), self.memo(select))
+
+    def memo(self, select):
+        return self.filtered.setdefault(_key(select), {})
 
 
 def _key(select):
@@ -977,7 +973,7 @@ def _fetch(page, select, *, specs, groups, parts):
             if spec[0] == "pixels":
                 for row in rows:
                     row["values"][at] = {
-                        "colours": _shot(page, row["values"][at]["rect"])
+                        "histogram": _shot(page, row["values"][at]["rect"])
                     }
     for row in rows:
         row["by"] = dict(zip(specs, row.pop("values"), strict=True))
@@ -985,9 +981,14 @@ def _fetch(page, select, *, specs, groups, parts):
     return rows
 
 
-def _kept(select, rows):
-    for f_read, f_must in select.where:
-        rows = [r for r in rows if _passes(f_read, f_must, r)]
+def _kept(select, rows, memo=None):
+    # #847
+    memo = {} if memo is None else memo
+    for n, (f_read, f_must) in enumerate(select.where, 1):
+        at = select.where[:n]
+        if at not in memo:
+            memo[at] = [r for r in rows if _passes(f_read, f_must, r)]
+        rows = memo[at]
     return rows
 
 
@@ -1000,7 +1001,9 @@ def _shot(page, rect):
     x, y, w, h = rect
     if w < 1 or h < 1:
         return None
-    return _histogram(page_shot.bands(page, {"x": x, "y": y, "width": w, "height": h}))
+    return _histogram(
+        page_shot.tile_rows(page, {"x": x, "y": y, "width": w, "height": h})
+    )
 
 
 def _histogram(bands):
@@ -1104,14 +1107,11 @@ def _judge(rows, rule):
             value, why = _value(ref.read, row)
             if not why:
                 refs.append((row["uid"], value, row))
-    return _judged(rule, rows.kept(rule.select), refs)
+    return judged(rule, rows.get(rule.select), refs, rows.memo(rule.select))
 
 
-def judged(rule, rows, refs=None):
-    return _judged(rule, _kept(rule.select, rows), refs)
-
-
-def _judged(rule, rows, refs):
+def judged(rule, rows, refs=None, memo=None):
+    rows = _kept(rule.select, rows, memo)
     if rule.read.kind == "count":
         return [_meet(rule.must, rule.select.text, len(rows), {})]
     if rule.read.distinct:
@@ -1207,7 +1207,7 @@ def _one(read, row):
             PLACES,
         ), None
     if read.kind == "pixels":
-        return _pixels(read, got["colours"])
+        return _pixels(read, got["histogram"])
     value = got["value"]
     if not read.lens:
         return value, None
@@ -1392,7 +1392,7 @@ def sweep(
     timeout=runner.LOAD_TIMEOUT_MS,
     tick=None,
     jobs=1,
-    passes=True,
+    keep_passes=True,
     **given,
 ):
     widths = widths or layout.sweep_widths(layout.GATE_STEP)
@@ -1403,7 +1403,7 @@ def sweep(
             own, url, widths=some, heights=heights, timeout=timeout, given=given
         ):
             results = read(page, rules, parts)
-            got.append((width, results if passes else _unpassed(results), loops))
+            got.append((width, results if keep_passes else _unpassed(results), loops))
             step()
         return got
 

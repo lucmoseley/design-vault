@@ -254,7 +254,7 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1)
             timeout=timeout,
             tick=block_tick,
             jobs=jobs,
-            passes=False,
+            keep_passes=False,
             **block.given,
         )
         looping = max(looping, loops)
