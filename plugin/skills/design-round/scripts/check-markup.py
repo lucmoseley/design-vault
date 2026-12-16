@@ -58,6 +58,7 @@ AXE = os.path.join(HERE, "..", "vendor", "axe-core", "axe.min.js")
 
 
 runner = siblings.load(HERE, "runner.py")
+progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 conditions = siblings.load(HERE, "conditions.py")
 layout = siblings.load(HERE, "check-layout.py")
@@ -166,7 +167,8 @@ def sweep(browser, url, *, table, parts, source, timeout):
     page = browser.new_page()
     page.set_default_timeout(timeout)
     out = {}
-    for width in WIDTHS:
+    tick = progress.Progress("markup").tick
+    for n, width in enumerate(WIDTHS, 1):
         layout.load(page, url, width, conditions.HEIGHTS)
         page.evaluate(source)
         missing = sorted({r for line in table.lines for r in line.rules} - known(page))
@@ -179,6 +181,7 @@ def sweep(browser, url, *, table, parts, source, timeout):
                 continue
             selector = parts[line.part] if line.part is not None else None
             out[width][line.id] = run_axe(page, line.rules, selector)
+        tick(width=(n, len(WIDTHS)))
     version = page.evaluate("axe.version")
     page.close()
     return version, out

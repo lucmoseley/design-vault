@@ -53,6 +53,7 @@ import siblings  # noqa: E402
 conditions = siblings.load(HERE, "conditions.py")
 flow = siblings.load(HERE, "check-flow.py")
 runner = siblings.load(HERE, "runner.py")
+progress = siblings.load(HERE, "progress.py")
 sheets = siblings.load(HERE, "sheets.py")
 
 DEFAULT_UA = (
@@ -357,12 +358,15 @@ def run(at):
         if any(INPUT.search(m) for m in media):
             breaks["starts"].add(conditions.PHONE_MAX + 1)
         results = []
-        for w in at.widths or widths(breaks["starts"]):
+        sweeping = at.widths or widths(breaks["starts"])
+        tick = progress.Progress("measure").tick
+        for n, w in enumerate(sweeping, 1):
             page = page_at(w)
             page.evaluate(
                 "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
             )
             results.append((w, judge(page.evaluate(LINES_JS), at.min, at.max)))
+            tick(width=(n, len(sweeping)))
         return breaks, results
 
 

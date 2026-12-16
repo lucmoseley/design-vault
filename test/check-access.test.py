@@ -21,6 +21,7 @@ SCRIPT = os.path.join(
 FIXTURES = os.path.join(HERE, "fixtures", "access")
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+from progress_lines import counted, ticks  # noqa: E402
 import page_clock  # noqa: E402
 
 REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements.txt"))
@@ -1326,6 +1327,13 @@ class Questions(unittest.TestCase):
                 for _, d in found[:2]
             )
         )
+
+    def test_each_width_prints_one_stderr_line_834(self):
+        _, stdout, stderr, _ = DONE["touch"]
+        self.assertEqual(
+            ticks(stderr, "access"), [f"access: width {n}" for n in counted(2)]
+        )
+        self.assertEqual(ticks(stdout, "access"), [])
 
     def test_targets_grown_for_a_coarse_pointer_fail_at_desktop_width_only(self):
         code, stdout, stderr, found = DONE["touch"]

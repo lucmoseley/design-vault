@@ -1,5 +1,6 @@
 import collections
 import contextlib
+import io
 import glob
 import hashlib
 import json
@@ -14,6 +15,7 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+from progress_lines import counted, ticks  # noqa: E402
 import localhost  # noqa: E402
 
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
@@ -78,18 +80,31 @@ def tearDownModule():
 
 
 def found(url, blocks=BLOCKS, parts=PARTS, unset=UNSET):
+    return sweep(url, blocks, parts, unset)[0]
+
+
+def ticked(url, blocks=BLOCKS, parts=PARTS, unset=UNSET):
+    return ticks(sweep(url, blocks, parts, unset)[1], "dom")
+
+
+def sweep(url, blocks, parts, unset):
     key = (url, id(blocks), tuple(sorted(parts.items())), tuple(sorted(unset)))
     if key not in SWEPT:
-        swept = dom.run(
-            BROWSER,
-            url,
-            blocks,
-            parts=parts,
-            unset=unset,
-            timeout=runner.LOAD_TIMEOUT_MS,
-        )
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            swept = dom.run(
+                BROWSER,
+                url,
+                blocks,
+                parts=parts,
+                unset=unset,
+                timeout=runner.LOAD_TIMEOUT_MS,
+            )
         rules = [r.rule for r in swept[0][1]]
-        SWEPT[key] = {f["id"]: f for f in dom.probe.findings(rules, swept)}
+        SWEPT[key] = (
+            {f["id"]: f for f in dom.probe.findings(rules, swept)},
+            err.getvalue(),
+        )
     return SWEPT[key]
 
 
@@ -275,6 +290,13 @@ class TheFixtures(unittest.TestCase):
         for f in got.values():
             self.assertEqual((f["misses"], f["unjudged"]), ([], []))
 
+    def test_each_load_and_width_prints_one_stderr_line_834(self):
+        loads = len(dict.fromkeys(b.load for b in BLOCKS))
+        self.assertEqual(
+            ticked(SITES["clean-one"]),
+            [f"dom: load {k}, width {n}" for k in counted(loads) for n in counted(2)],
+        )
+
     def test_the_clean_one_question_page_reports_nothing(self):
         got = found(SITES["clean-one"])
         self.assertEqual({r for r, f in got.items() if f["answer"] == "fail"}, set())
@@ -363,6 +385,15 @@ class TheBlocks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             f = found(local(d, "<p>Hi</p>"), blocks, {}, {"pull-to-refresh"})["vault.x"]
         self.assertEqual(f["answer"], "not judged")
+
+    def test_a_local_file_counts_no_missing_page_load_834(self):
+        blocks = table(
+            "on missing page\nvault.x | css:html | attr:lang | = en\n"
+            "under rtl\nvault.y | css:html | attr:dir | = rtl"
+        )
+        with tempfile.TemporaryDirectory() as d:
+            got = ticked(local(d, "<p>Hi</p>"), blocks, {}, set())
+        self.assertEqual(got, [f"dom: load 1/1, width {n}" for n in counted(2)])
 
     def test_under_rtl_reads_the_page_right_to_left(self):
         blocks = table("under rtl\nvault.x | css:html | attr:dir | = rtl")
