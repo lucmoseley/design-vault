@@ -64,7 +64,7 @@ class Hover(OnThePage):
             (away.x, away.y), (size["width"] - 1 - inset, size["height"] - 1 - inset)
         )
 
-    def test_a_held_press_slid_off_scrolls_nothing_and_leaves_as_the_tooltip_case_844(
+    def test_a_held_press_slid_off_scrolls_nothing_844_paired_with_the_tooltip_leaving_case(
         self,
     ):
         self.page.locator("#bottom").scroll_into_view_if_needed()
