@@ -974,16 +974,21 @@ Shots = collections.namedtuple("Shots", "shot ink held sizes behind again clear"
 FILLS = ("rgba(0, 0, 0, 0)", "rgb(0, 0, 0)", "rgb(255, 255, 255)")
 
 
-def screenshot(page, controls, covered, *, recheck=True):
+def screenshot(page, texts, controls, covered, *, recheck=True):
     drive_pointer.blur(page)
     groups = maths.hide_groups(controls)
+    read = [maths.text_region(r) for t in texts for r in t["rects"]]
+    under = [maths.text_region(r) for t in texts if t["under"] for r in t["rects"]]
+    edges = [maths.edge_region(b["rect"]) for c in controls for b in c]
 
-    def shoot():
-        return decoded(page.screenshot(full_page=True, animations="disabled"))
+    def shoot(regions):
+        return maths.Frame.decode(
+            page.screenshot(full_page=True, animations="disabled"), regions
+        )
 
-    def shoot_hidden(arg):
+    def shoot_hidden(arg, regions):
         page.evaluate(HIDE_JS, arg)
-        shot = shoot()
+        shot = shoot(regions)
         page.evaluate(HIDE_JS, None)
         return shot
 
@@ -991,9 +996,9 @@ def screenshot(page, controls, covered, *, recheck=True):
         shots, clear, hidden = [], [], {}
         for fill in FILLS:
             style = page.add_style_tag(content=text_css(fill))
-            shots.append(shoot())
+            shots.append(shoot(read + edges if not shots else read))
             if covered:
-                clear.append(shoot_hidden("bars"))
+                clear.append(shoot_hidden("bars", under))
             if len(shots) == 1:
                 held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": True})
                 for k, g in sorted(
@@ -1008,8 +1013,15 @@ def screenshot(page, controls, covered, *, recheck=True):
                         for i, c in enumerate(controls)
                         if groups[i] == g and len(c) > k
                     ]
-                    hidden[k, g] = shoot_hidden([k, which])
-                again = shoot() if recheck else None
+                    hidden[k, g] = shoot_hidden(
+                        [k, which],
+                        [maths.edge_region(controls[i][k]["rect"]) for i in which],
+                    )
+                again = (
+                    shoot([maths.edge_region(c[-1]["rect"]) for c in controls])
+                    if recheck
+                    else None
+                )
             style.evaluate("(el) => el.remove()")
         if (
             len(
@@ -1278,7 +1290,8 @@ class DrawnWatch:
 
 
 def drawn_unmeasured(painted, before, after):
-    a, b = (decoded(png).astype(int) for png in (before, after))
+    regions = [p["rect"] for p in painted]
+    a, b = (maths.Frame.decode(png, regions) for png in (before, after))
     drawn = []
     for p in painted:
         x, y = maths.pixels(a, p["rect"]), maths.pixels(b, p["rect"])
@@ -1570,15 +1583,15 @@ def read_texts(page, logotype):
     ):
         text["under"], text["why"] = under, why
     covered = any(t["under"] for t in got["texts"])
-    shots = screenshot(page, got["controls"], covered)
-    got["phased"] = phased_shots(page, covered)
+    shots = screenshot(page, got["texts"], got["controls"], covered)
+    got["phased"] = phased_shots(page, got["texts"], covered)
     got["focused"] = focused_texts(page, got["hiddenStops"])
     return got, shots
 
 
-def phased_shots(page, covered):
+def phased_shots(page, texts, covered):
     return [
-        (phase, screenshot(page, [], covered, recheck=False))
+        (phase, screenshot(page, texts, [], covered, recheck=False))
         for phase in prelude.held_phases(page)
     ]
 
