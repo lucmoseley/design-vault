@@ -2,7 +2,7 @@
 """USAGE
   python3 probe.py <url or file> --table FILE --out DIR [--parts FILE]
         [--part NAME=SELECTOR]… [--step PX] [--devices LOW-HIGH]
-        [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--timeout MS]
+        [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N] [--timeout MS]
 
 A table line is four fields split by " | ", the record id first; blank lines
 and lines starting with # are skipped. Several lines may share an id.
@@ -748,6 +748,8 @@ CASCADE_JS = r"""
   visit(document);
   const named = new Set(['class', 'id', 'style', 'lang', 'xml:lang', 'dir', 'type', 'part', 'slot', 'contenteditable']);
   const FORM = new Set(['INPUT', 'SELECT', 'TEXTAREA', 'OPTION', 'BUTTON', 'FIELDSET', 'FORM', 'OUTPUT']);
+  const STATES = /(?<!:):(checked|indeterminate|placeholder-shown|valid|invalid|user-valid|user-invalid|in-range|out-of-range|required|optional|default|disabled|enabled|read-only|read-write|autofill|focus|focus-within|focus-visible|target|target-within|hover|active|visited|link|any-link|popover-open|open|closed|modal|fullscreen|picture-in-picture|playing|paused|seeking|buffering|stalled|muted|volume-locked|defined|blank)(?![-\w])/g;
+  const states = new Set();
   const media = new Set();
   const selectors = new Set();
   let keyless = false;
@@ -757,6 +759,8 @@ CASCADE_JS = r"""
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
       if (rule instanceof CSSStyleRule) {
         if (rule.cssRules?.length) unsure = true;
+        for (const m of rule.selectorText.matchAll(STATES)) states.add(m[1]);
+        if (rule.selectorText.includes(":state(")) unsure = true;
         const own = new Set([...rule.style]);
         if (names.some((n) => own.has(n))) selectors.add(rule.selectorText);
       }
@@ -789,7 +793,8 @@ CASCADE_JS = r"""
     const attrs = [...el.attributes].map((a) => (whole || named.has(a.name.toLowerCase()) ? `${a.name}=${a.value}` : a.name));
     const filled = [...el.childNodes].some((c) => c.nodeType === 3 && c.data.length);
     const words = el.tagName === 'TEXTAREA' || el.tagName === 'OPTION' ? el.textContent : '';
-    text.push(`${n}<${order.get(el.parentElement) ?? -1}${el.namespaceURI}:${el.localName} ${attrs.join(' ')}${filled ? ' +' : ''}${words}`);
+    const held = [...states].filter((state) => { try { return el.matches(`:${state}`); } catch { return false; } });
+    text.push(`${n}<${order.get(el.parentElement) ?? -1}${el.namespaceURI}:${el.localName} ${attrs.join(' ')}${filled ? ' +' : ''}${words}:${held.join(':')}`);
   }
   let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
   for (const part of text) for (let i = 0; i < part.length; i++) {
@@ -801,7 +806,9 @@ CASCADE_JS = r"""
   return { key: `${h1 >>> 0}:${h2 >>> 0}:${text.reduce((n, p) => n + p.length, 0)}|${matched.join('|')}`, orders, asks };
 }
 """
-CASCADES_KEPT = 32
+CASCADES_KEPT = (
+    32  # guess above the 4 keys block 1 met over 640-700 px on the Suspects page, #833
+)
 _cascades = collections.OrderedDict()
 _caching = threading.Lock()
 
@@ -1346,35 +1353,18 @@ def sweep(
     **given,
 ):
     widths = widths or layout.sweep_widths(layout.GATE_STEP)
-    done, ticking = [0], threading.Lock()
 
-    def share(own, at):
+    def share(own, some, step):
         got = []
-        for (n, _), (width, page, loops) in zip(
-            at,
-            pages(
-                own,
-                url,
-                widths=[w for _, w in at],
-                heights=heights,
-                timeout=timeout,
-                given=given,
-            ),
-            strict=True,
+        for width, page, loops in pages(
+            own, url, widths=some, heights=heights, timeout=timeout, given=given
         ):
-            got.append((n, width, read(page, rules, parts), loops))
-            if tick:
-                with ticking:
-                    done[0] += 1
-                    tick(width=(done[0], len(widths)))
+            got.append((width, read(page, rules, parts), loops))
+            step()
         return got
 
-    swept = sorted(
-        row
-        for part in runner.spread(browser, list(enumerate(widths)), share, jobs=jobs)
-        for row in part
-    )
-    return [(width, results) for _, width, results, _ in swept], max(
+    swept = runner.spread(browser, widths, share, jobs=jobs, tick=tick)
+    return [(width, results) for width, results, _ in swept], max(
         (loops for *_, loops in swept), default=0
     )
 

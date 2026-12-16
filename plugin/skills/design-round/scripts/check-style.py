@@ -6,7 +6,7 @@ through probe.py.
 USAGE
   python3 check-style.py <page> --out DIR [--table FILE] [--parts FILE]
         [--part NAME=SELECTOR]… [--brief KEY=VALUE]… [--step PX]
-        [--devices LOW-HIGH] [--widths LOW-HIGH] [--timeout MS]
+        [--devices LOW-HIGH] [--widths LOW-HIGH] [--jobs N] [--timeout MS]
 
 THE TABLE, by default check-style.table beside this script, holds probe.py's
 lines in blocks. A block runs from its
@@ -199,7 +199,7 @@ def _rules(pending, block):
     return out
 
 
-def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1):
+def plan(blocks, *, widths, brief):
     out, sweeps = {}, {}
     for block in blocks:
         if block.brief:
@@ -212,15 +212,20 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1)
         span = _span(block, widths)
         if span is None:
             continue
-        same = (
+        sweep_key = (
             (tuple(sorted(block.given.items())), tuple(span))
             if block.kind == "plain"
             else id(block)
         )
-        sweeps.setdefault(same, []).append((block, span))
+        sweeps.setdefault(sweep_key, []).append((block, span))
+    return out, list(sweeps.values())
+
+
+def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1):
+    out, sweeps = plan(blocks, widths=widths, brief=brief)
     tick = progress.Progress("style").tick
     looping = 0
-    for done, group in enumerate(sweeps.values(), 1):
+    for done, group in enumerate(sweeps, 1):
         block_tick = functools.partial(tick, block=(done, len(sweeps)))
         block, span = group[0]
         if block.kind == "across":

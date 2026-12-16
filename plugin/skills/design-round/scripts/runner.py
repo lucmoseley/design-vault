@@ -32,7 +32,6 @@ BROWSER_MB = 700  # measured: one more browser sweeping a 38,000 px page, #833
 SPARE_MB = 2048  # guess, #833
 JOBS_MOST = 3  # measured: 3 browsers swept 40 widths 2x faster than 1, #833
 EXTRA_SLOTS = 2  # guess: the extra browsers every sweep on the machine shares, #833
-SLOTS = os.path.join(tempfile.gettempdir(), "design-vault-browsers")
 LAUNCHING = threading.Lock()
 
 REQUIREMENTS = crash_exit.REQUIREMENTS
@@ -319,59 +318,111 @@ def chromium(args=(), launch=None):
 
 
 def free_mb():
+    return min(_machine_free_mb(), _group_free_mb())
+
+
+def _machine_free_mb():
     try:
-        with open("/proc/meminfo") as info:
+        with open(os.environ.get("DESIGN_VAULT_MEMINFO", "/proc/meminfo")) as info:
             return next(
                 int(line.split()[1]) // 1024
                 for line in info
                 if line.startswith("MemAvailable:")
             )
-    except (OSError, StopIteration):
+    except (OSError, StopIteration, ValueError):
         return 0
+
+
+def _group_free_mb():
+    root = os.environ.get("DESIGN_VAULT_CGROUP_ROOT", "/sys/fs/cgroup")
+    try:
+        with open(os.environ.get("DESIGN_VAULT_CGROUP", "/proc/self/cgroup")) as own:
+            path = next(line[3:].strip() for line in own if line.startswith("0::"))
+    except (OSError, StopIteration):
+        return float("inf")
+    free = float("inf")
+    group = pathlib.PurePosixPath(path)
+    for at in (group, *group.parents):
+        here = os.path.join(root, str(at).lstrip("/"))
+        try:
+            with open(os.path.join(here, "memory.max")) as most:
+                limit = most.read().strip()
+            with open(os.path.join(here, "memory.current")) as used:
+                current = int(used.read())
+        except (OSError, ValueError):
+            continue
+        if limit != "max":
+            free = min(free, (int(limit) - current) // (1 << 20))
+    return free
+
+
+def slots_dir():
+    return os.environ.get(
+        "DESIGN_VAULT_BROWSER_SLOTS",
+        os.path.join(tempfile.gettempdir(), "design-vault-browsers"),
+    )
 
 
 def extra_slots(wanted):
     held = []
     wanted = min(wanted, max(0, (free_mb() - SPARE_MB) // BROWSER_MB))
-    if wanted < 1:
-        return held
-    os.makedirs(SLOTS, exist_ok=True)
     for n in range(EXTRA_SLOTS):
-        if len(held) == wanted:
+        if len(held) >= wanted:
             break
-        slot = open(os.path.join(SLOTS, f"{n}.lock"), "w")
+        try:
+            os.makedirs(slots_dir(), exist_ok=True)
+            slot = open(os.path.join(slots_dir(), f"{n}.lock"), "w")
+        except OSError:
+            continue
         try:
             fcntl.flock(slot, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError:
+        except OSError:
             slot.close()
         else:
             held.append(slot)
     return held
 
 
-def spread(browser, items, work, *, jobs, args=()):
+def spread(browser, items, work, *, jobs, args=(), tick=None):
     slots = extra_slots(min(jobs, len(items)) - 1)
     try:
-        return _spread(browser, items, work, jobs=len(slots) + 1, args=args)
+        return _spread(browser, items, work, jobs=len(slots) + 1, args=args, tick=tick)
     finally:
         for slot in slots:
             slot.close()
 
 
-def _spread(browser, items, work, *, jobs, args):
+def _spread(browser, items, work, *, jobs, args, tick):
     shares = [items[n::jobs] for n in range(min(jobs, len(items)))]
+    done, counting = itertools.count(1), threading.Lock()
+
+    def step():
+        if tick:
+            with counting:
+                tick(width=(next(done), len(items)))
 
     def other(share):
         with chromium(args) as own:
-            return work(own, share)
+            return work(own, share, step)
 
+    got = [None] * len(items)
     with concurrent.futures.ThreadPoolExecutor(max(1, len(shares) - 1)) as pool:
         others = [pool.submit(other, share) for share in shares[1:]]
         try:
-            first = [work(browser, shares[0])] if shares else []
+            if shares:
+                got[::jobs] = work(browser, shares[0], step)
         finally:
             concurrent.futures.wait(others)
-        return first + [done.result() for done in others]
+            hung = [
+                f.exception()
+                for f in others
+                if isinstance(f.exception(), HungCallError)
+            ]
+            if hung:
+                raise hung[0]
+        for n, done_share in enumerate(others, 1):
+            got[n::jobs] = done_share.result()
+    return got
 
 
 def run_browser(work, timeout, url=None, unmeasurable=None):
