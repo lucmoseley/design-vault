@@ -522,7 +522,7 @@ def landing(drop=240, scale=800, sink=4):
     return fall_js("--drop", drop, "--scale", scale, "--sink", sink)
 
 
-def played(easing):
+def easing_curve(easing):
     parts = [x.split(" ") for x in easing[len("linear(") : -1].split(", ")]
     pts = [
         (
@@ -531,10 +531,10 @@ def played(easing):
         )
         for i, x in enumerate(parts)
     ]
-    at_p = [pa for pa, _ in pts]
+    progresses = [pa for pa, _ in pts]
 
     def at(p):
-        k = bisect.bisect_left(at_p, p, 1)
+        k = bisect.bisect_left(progresses, p, 1)
         if k == len(pts):
             return pts[-1][1]
         (pa, va), (pb, vb) = pts[k - 1], pts[k]
@@ -553,7 +553,7 @@ class Landing(unittest.TestCase):
             f = landing(drop=drop, sink=sink)
             r = pace.analyse(
                 sample(
-                    (100, 100 + f["ms"], played(f["easing"])),
+                    (100, 100 + f["ms"], easing_curve(f["easing"])),
                     until=f["ms"] + 300,
                 )
             )
@@ -571,7 +571,7 @@ def settled(distance=300, ms=900, damping=1):
 
 def settle_flow(f):
     return pace.analyse(
-        sample((100, 100 + f["ms"], played(f["easing"])), until=f["ms"] + 400)
+        sample((100, 100 + f["ms"], easing_curve(f["easing"])), until=f["ms"] + 400)
     )
 
 
@@ -581,7 +581,7 @@ def settle_then(f, fps=pace.FPS, then=None):
     times = [k * step for k in range(int(until / step) + 1)]
     times += [until] if times[-1] < until else []
 
-    eased = played(f["easing"])
+    eased = easing_curve(f["easing"])
 
     def at(p):
         return [f["distance"] * eased(min(1, max(0, p))), 0]
@@ -681,7 +681,7 @@ class Settle(unittest.TestCase):
 
 def each_frame_phase(f):
     size = f.get("drop") or f["distance"]
-    eased = played(f["easing"])
+    eased = easing_curve(f["easing"])
     for share, fps in itertools.product((0, 0.25, 0.5, 0.75), (30, 60, 120)):
         start = 100 + share * 1000 / fps
         times = pace.sample_times(start + f["ms"] + 300, [start, start + f["ms"]], fps)
@@ -2255,6 +2255,7 @@ def run_morph(page):
 
 
 def covers_stall(data):
+    # measured 217–417 ms, morph-stall.html's 200 ms hold from smoothstep 0.4, #759
     start = data["first_move_ms"]
     return any(
         b - a >= 180 and a - start < 300 and b - start > 350
@@ -2320,8 +2321,8 @@ class MorphPages(unittest.TestCase):
         proc, data, _ = run("morph-hold-starved.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
-        self.assertAlmostEqual(p["start"] - data["first_move_ms"], 500, delta=250)
-        self.assertAlmostEqual(p["end"] - data["first_move_ms"], 1100, delta=250)
+        self.assertAlmostEqual(p["start"] - data["first_move_ms"], 500, delta=150)
+        self.assertAlmostEqual(p["end"] - data["first_move_ms"], 1100, delta=150)
         self.assertGreaterEqual(data["length_ms"], 1600 - 120)
 
     def test_a_load_that_drops_frames_is_measured_again(self):
