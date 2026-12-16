@@ -23,6 +23,9 @@ const BUILDER_STAGES = ["direction", "build", "finish"];
 const SETTLE_VERDICT = { yes: "pass", no: "fault", unsure: "founder" };
 const OFF_KEY_VERDICT = { yes: "fault", no: "pass", unsure: "founder" };
 const UNLISTED = "unlisted";
+const { low: { value: SWEEP_LOW }, high: { value: SWEEP_HIGH } } = require("./sweep-span.json");
+const SWEEPS = ["check-layout.py", "check-style.py"];
+const WIDTHS_LINE = /^[ \t]*(?:[-*][ \t]+)?(?:\*\*)?Widths(?::\*\*|\*\*:|:)[ \t]*(.*?)[ \t]*$/m;
 
 function ownLevel(q) {
   if (/^(law|WCAG)\b/.test(strength(q))) return LAW_LEVEL;
@@ -463,9 +466,9 @@ function newlyDead(before, now) {
 const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] [--reader gate] [--look] [--answered <file>] [--pass <n>]
                          <vault gate> [<project gate>]
-       node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage direction|finish <vault gate> [<project gate>]
-       node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage finish --since <commit> --page <path> [--page <path> ...]
-                         <vault gate> [<project gate>]
+       node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage direction <vault gate> [<project gate>]
+       node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage finish [--since <commit> --page <path> [--page <path> ...]]
+                         [--rules <rules file>] [--devices <low>-<high>] [--phone] <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage build --parts <file> [--parts <file> ...]
                          <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader whole-page|type|script <vault gate> [<project gate>]
@@ -480,13 +483,16 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   ${MAPPED_PARTS.join(", ")}, or the building session's parts declaration, {"declared": {<part>: <its CSS selector, or null>}},
   or one parts map carrying a "declared" beside its "parts", which tally and recheck also take; <part> is one of
   ${PARTS.join(", ")}, or, in a declaration alone, ${DECLARED_ONLY.join(", ")};
+  --rules reads the device range the project's rules file states on a \`Widths: <low>-<high>\` line, and --devices one the brief states,
+  which wins; the finish list then gives each sweep (${SWEEPS.join(", ")}) --devices <low>-<high>, and --phone keeps its floor at
+  ${SWEEP_LOW} px, where the brief keeps phone breakage; with no range stated each sweep runs ${SWEEP_LOW}-${SWEEP_HIGH} px;
   --since lists only the finish scripts that read a kind of change (${KINDS.join(", ")}) the page's files, each --page, took since <commit>;
   a --critic may be several files, comma-joined, where its candidates were split across dispatches;
   --pass names one of the passes of at most ${LOOK_LIMIT} questions a look list runs in, by stage then area, which list then prints
   alone and tally then tallies, with every script and code answer; tally needs one on a list of more than ${LOOK_LIMIT};
   <class> is one of ${ASSET_CLASSES.join(", ")}; <fact> one of ${ASSET_FACTS.join(", ")}`;
 
-function readerFault({ reader = "gate", stage, look, answered, pass, parts, since, page }) {
+function readerFault({ reader = "gate", stage, look, answered, pass, parts, since, page, rules, devices, phone }) {
   if (!READERS.includes(reader)) return `--reader is ${reader}, not one of ${READERS.join(", ")}`;
   if (reader === "builder" && !BUILDER_STAGES.includes(stage)) return `--reader builder takes --stage ${BUILDER_STAGES.join(", ")}, not ${stage ?? "none"}`;
   if (reader !== "builder" && stage) return `--stage is the builder's, not --reader ${reader}'s`;
@@ -497,8 +503,38 @@ function readerFault({ reader = "gate", stage, look, answered, pass, parts, sinc
   const finish = reader === "builder" && stage === "finish";
   if (!finish && (since !== undefined || page?.length)) return "--since and --page are the finish stage's alone, --reader builder --stage finish";
   if ((since !== undefined) !== Boolean(page?.length)) return "--since <commit> and --page <path> go together: the page's files changed since the commit";
+  if (!finish && (rules !== undefined || devices !== undefined || phone)) return "--rules, --devices and --phone are the finish stage's alone, --reader builder --stage finish";
+  if (phone && rules === undefined && devices === undefined) return "--phone keeps the phone floor of a stated device range: give --rules <rules file> or --devices <low>-<high>";
   return null;
 }
+
+function parseSpan(text, pattern) {
+  const m = text.match(pattern);
+  const span = m && [Number(m[1]), Number(m[2])];
+  return span && SWEEP_LOW <= span[0] && span[0] <= span[1] && span[1] <= SWEEP_HIGH ? span : null;
+}
+
+function readDeviceRange({ rules, devices, phone }) {
+  let span;
+  let from;
+  if (devices !== undefined) {
+    span = parseSpan(devices, /^(\d+)-(\d+)$/);
+    from = "the brief";
+    if (!span) return { why: `--devices wants <low>-<high> within ${SWEEP_LOW}-${SWEEP_HIGH}, not ${devices}` };
+  } else if (rules !== undefined) {
+    const text = readText(rules);
+    if (text === null) return { code: 2 };
+    const line = text.match(WIDTHS_LINE);
+    if (!line) return { range: null, from: `${rules} has no Widths: line` };
+    span = parseSpan(line[1], /^(\d+)[ \t]*(?:px)?[ \t]*[-\u2013][ \t]*(\d+)(?!\d)/);
+    from = `${rules}'s Widths: line`;
+    if (!span) return { why: `${rules}'s Widths: line reads ${JSON.stringify(line[1])}, not <low>-<high> px within ${SWEEP_LOW}-${SWEEP_HIGH}` };
+  } else return { range: null };
+  if (phone && span[0] > SWEEP_LOW) [span, from] = [[SWEEP_LOW, span[1]], `${from}, its floor at ${SWEEP_LOW} px as the brief keeps phone breakage`];
+  return span[0] === SWEEP_LOW && span[1] === SWEEP_HIGH ? { range: null, from: `${from} covers it all` } : { range: span, from };
+}
+
+const sweepLine = (script, range) => (range && SWEEPS.some((s) => script.startsWith(s)) ? `${script} --devices ${range.join("-")}` : script);
 
 function readAssetArgs({ asset, fact: facts = [] }) {
   if (!ASSET_CLASSES.includes(asset)) return { why: `--asset is ${asset ?? "missing"}, not one of ${ASSET_CLASSES.join(", ")}` };
@@ -578,7 +614,7 @@ function printChanges(changes, since, kinds) {
   if (changes.length) console.log(`${changes.map((c) => `- ${c.file}: ${c.kinds.join(", ")}`).join("\n")}\n`);
 }
 
-function printScripts(records, given, changed) {
+function printScripts(records, given, changed, { range, from }) {
   const all = groupIds(records.filter((r) => !isScriptOwed(r)), (q) => q.fields.script?.value ?? "");
   const kinds = changed && [...new Set(changed.changes.flatMap((c) => c.kinds))];
   const run = (script) => !changed || reaches(script, kinds);
@@ -586,11 +622,13 @@ function printScripts(records, given, changed) {
   if (changed) printChanges(changed.changes, changed.since, kinds);
   const [verb, count] = changed ? ["re-run", `${scripts.length} of ${all.size}`] : ["run", all.size];
   console.log(`Scripts for the building session to ${verb} at the finish stage, ${assetLine(given)}, each until it passes: ${count} script(s).\n`);
-  console.log(scripts.length ? scripts.map(([script, ids], i) => `${i + 1}. ${script || UNNAMED_SCRIPT}\n   Answers: ${ids.join(", ")}`).join("\n") : "None.");
+  if (range) console.log(`Device range ${range[0]}\u2013${range[1]} px, from ${from}: each sweep runs over it alone.\n`);
+  else if (from) console.log(`No device range narrows the sweeps (${from}): each runs ${SWEEP_LOW}\u2013${SWEEP_HIGH} px.\n`);
+  console.log(scripts.length ? scripts.map(([script, ids], i) => `${i + 1}. ${sweepLine(script, range) || UNNAMED_SCRIPT}\n   Answers: ${ids.join(", ")}`).join("\n") : "None.");
   if (changed) {
     const kept = [...all.keys()].filter((script) => !run(script));
     if (kept.length) console.log(`\nNot re-run, as no change since ${changed.since} is of a kind it reads: ${kept.map((s) => s || UNNAMED_SCRIPT).join("; ")}.`);
-    if (given.asset === "web-surface") console.log(`\nThe sweep, check-layout.py without --records: ${reaches("check-layout.py", kinds) ? "re-run" : "not owed by these changes"}.`);
+    if (given.asset === "web-surface") console.log(`\nThe sweep, ${sweepLine("check-layout.py", range)} without --records: ${reaches("check-layout.py", kinds) ? "re-run" : "not owed by these changes"}.`);
   }
   const owed = records.filter(isScriptOwed);
   if (owed.length) console.log(`\nScript owed, so the gate critics look instead: ${owed.map((q) => q.id).join(", ")}.`);
@@ -793,7 +831,7 @@ function readPartsMaps(given, flag, command, { owed, named, stranger, since }) {
   return { maps, faults };
 }
 
-function printReader(files, given, { reader, stage, staged, parts = [], since, page }) {
+function printReader(files, given, { reader, stage, staged, parts = [], since, page, rules, devices, phone }) {
   const partsPresent = [];
   const faults = [];
   for (const file of parts) {
@@ -814,8 +852,14 @@ function printReader(files, given, { reader, stage, staged, parts = [], since, p
       return 2;
     }
   }
+  const deviceRead = readDeviceRange({ rules, devices, phone });
+  if (deviceRead.code) return deviceRead.code;
+  if (deviceRead.why) {
+    console.error(`${deviceRead.why}\n${USAGE}`);
+    return 2;
+  }
   const records = pickRecords(assetRecords(files, given.asset, given.facts, Boolean(staged)), reader, stage, partsPresent);
-  if (reader === "builder" && stage === "finish") printScripts(records, given, changed);
+  if (reader === "builder" && stage === "finish") printScripts(records, given, changed, deviceRead);
   else if (reader === "builder") printTargets(records, given, stage, partsPresent);
   else printRecords(records, given, reader);
   return 0;
@@ -831,7 +875,7 @@ function main(argv) {
   if (command === "list" || critiqued) {
     const options = { asset: { type: "string" }, fact: { type: "string", multiple: true }, answered: { type: "string" }, staged: { type: "boolean" }, parts: { type: "string", multiple: true } };
     if (!isRecheck) options.pass = { type: "string" };
-    if (command === "list") Object.assign(options, { look: { type: "boolean" }, reader: { type: "string" }, stage: { type: "string" }, since: { type: "string" }, page: { type: "string", multiple: true } });
+    if (command === "list") Object.assign(options, { look: { type: "boolean" }, reader: { type: "string" }, stage: { type: "string" }, since: { type: "string" }, page: { type: "string", multiple: true }, rules: { type: "string" }, devices: { type: "string" }, phone: { type: "boolean" } });
     else Object.assign(options, { critic: { type: "string", multiple: true }, settle: { type: "string", multiple: true } });
     if (isRecheck) Object.assign(options, { fault: { type: "string", multiple: true }, before: { type: "string" }, "before-parts": { type: "string", multiple: true } });
     let parsed;
