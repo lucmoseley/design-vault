@@ -146,7 +146,7 @@
 		},
 		{
 			"file": ".claude/workflow-core.md",
-			"headline": "Fix or file every problem you find, whether or not your task owns it.",
+			"headline": "Fix, ticket or log every problem you find, whether or not your task owns it.",
 			"claim": "A session finds a problem outside its task and names it only in a reply, or leaves it to a closed ticket, so it is lost.",
 			"route": "no-trigger"
 		},
@@ -182,8 +182,8 @@
 		},
 		{
 			"file": ".claude/workflow-core.md",
-			"headline": "Delegate whole jobs; a dispatch costs ~26k tokens before it does any work",
-			"claim": "A session dispatches a subagent for a lookup it could run in a few calls, paying ~26k tokens for nothing.",
+			"headline": "Delegate whole jobs; a dispatch's base costs 62k–105k input-equivalent tokens over its life",
+			"claim": "A session dispatches a subagent for a lookup it could run in a few calls, paying 62k–105k tokens for nothing.",
 			"route": "no-trigger"
 		},
 		{
