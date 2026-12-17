@@ -4,7 +4,7 @@
 	"tracker": "lucmoseley/design-vault-tracker",
 	"codeRepo": "lucmoseley/design-vault",
 	"modules": ["comments"],
-	"walkedTo": "v4.6.0",
+	"walkedTo": "v4.7.0",
 	"refillPanel": true,
 	"admissionGate": true,
 	"commands": {
@@ -427,6 +427,46 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
+		},
+		{
+			"tag": "v4.7.0",
+			"type": "notice",
+			"text": "No step is owed. A row in the old one-digest form keeps its old meaning: any move of it is `STALE-PROSE` until a `--review` or the queue lander rewrites it in the two-digest form."
+		},
+		{
+			"tag": "v4.7.0",
+			"type": "notice",
+			"text": "A script or note that records an accepted option adds `--pick`."
+		},
+		{
+			"tag": "v4.7.0",
+			"type": "notice",
+			"text": "No step is owed for the census rows: the queue lander, or a hand `--rebaseline --only`, writes `ownDigest` on a row lacking one."
+		},
+		{
+			"tag": "v4.7.0",
+			"type": "notice",
+			"text": "A gate in `.husky/pre-commit.local` now refuses at land, not at the commit. No edit is owed."
+		},
+		{
+			"tag": "v4.7.0",
+			"type": "notice",
+			"text": "A script passing `--rulings-read` or `--rulings-none` to `file-issue.js`, `--rulings-read` to `resolve-ticket.js`, or `--delegated` to `record-ruling.mts` drops the flag."
+		},
+		{
+			"tag": "v4.7.0",
+			"type": "act",
+			"text": "Where this repo holds a rulings register, a session working this repo runs the cut's judge stage on it, then its validation and anchor pass, as workflow-core#8173 §Cut-back sets them: `node \"$WFC_PLUGIN_ROOT/scripts/cut-rulings-register.mts\" judge --out <verdicts>`, then `validate`, `contradictions` and `apply` (`--help` gives each one's flags), then a `ruling:R<id>` anchor on each governed line that already states a kept entry. A register of 5 or fewer accepted-option entries is judged by hand against the same bar: keep an entry only where the option the founder chose settles a house decision. Done when the register holds only his own words and those kept entries."
+		},
+		{
+			"tag": "v4.7.0",
+			"type": "notice",
+			"text": "The module-form gate refuses a CommonJS program or library a range adds, and the comment-policy gate joins the standards floor. Only files a range adds are judged, so no existing file is refused and no step is owed."
+		},
+		{
+			"tag": "v4.7.0",
+			"type": "notice",
+			"text": "A `Rulings:` line or script writing `<id> departed — <effect>:` writes `<id> departed from its means — <effect>:` against an entry binding on its goal, or puts a reversal to the founder."
 		}
 	],
 	"pythonRoutes": {
