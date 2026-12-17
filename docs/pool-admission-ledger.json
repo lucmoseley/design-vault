@@ -183,7 +183,7 @@
 		{
 			"file": ".claude/workflow-core.md",
 			"headline": "Delegate whole jobs; a dispatch's base costs 62k–105k input-equivalent tokens over its life",
-			"claim": "A session dispatches a subagent for a lookup it could run in a few calls, paying 62k–105k tokens for nothing.",
+			"claim": "A session dispatches a subagent for a lookup it could run in a few calls, paying a dispatch's base cost for nothing.",
 			"route": "no-trigger"
 		},
 		{
