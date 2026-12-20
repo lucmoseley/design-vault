@@ -973,7 +973,7 @@ def records_after(browser, at, rec, page_as, *, tick):
         for w, faults in records.logo_faults(logos):
             rec.add(w, faults)
     if "tabs-narrow" in checks:
-        off = browser.new_context(java_script_enabled=False, **conditions.PHONE)
+        off = runner.new_context(browser, java_script_enabled=False, **conditions.PHONE)
         off.set_default_timeout(at.timeout)
         bare = off.new_page()
         tabbed = narrow(rec.phone_under, "tabs-narrow")
@@ -1046,7 +1046,7 @@ class Viewer:
                         round(px * factor) for px in defaults
                     )
             if "safe-bottom" in at.checks:
-                context = browser.new_context(**conditions.PHONE)
+                context = runner.new_context(browser, **conditions.PHONE)
                 context.set_default_timeout(at.timeout)
                 self.safe = context.new_page()
                 context.new_cdp_session(self.safe).send(
@@ -1057,7 +1057,7 @@ class Viewer:
     def page_as(self, options, sizes=None):
         key = (tuple(sorted(options.items())), sizes)
         if key not in self.pages:
-            context = self.browser.new_context(**options)
+            context = runner.new_context(self.browser, **options)
             context.set_default_timeout(self.at.timeout)
             page = context.new_page()
             if sizes:

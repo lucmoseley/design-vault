@@ -2,6 +2,15 @@ import base64
 import dataclasses
 import inspect
 import json
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import siblings  # noqa: E402
+
+runner = siblings.load(HERE, "runner.py")
 
 ACTION_TIMEOUT_MS = 2000  # guess, #501
 QUIET_MS = 100  # guess, #501
@@ -271,7 +280,7 @@ def _openers(page, orphans):
     key = (page.url, json.dumps(options, sort_keys=True, default=str))
     if key in _trials:
         return {p: d for p, d in _trials[key].items() if d in orphans}
-    context = page.context.browser.new_context(**options)
+    context = runner.new_context(page.context.browser, **options)
     trial = context.new_page()
     try:
 

@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>tall</title>
+<!-- A page taller than the phone's screen whose links grow under a coarse pointer (#860). Each link has a fill of its own,
+     so a test reads from the key's pixels whether the outline sits over its own link. -->
+<style>
+  body { margin: 0; padding: 40px 16px; font: 16px/20px sans-serif; background: #fff; }
+  div { height: 1500px; }
+  a { display: block; height: 20px; margin-bottom: 30px; color: #000; }
+  a:nth-of-type(1) { background: #ff8080; }
+  a:nth-of-type(2) { background: #80ff80; }
+  a:nth-of-type(3) { background: #8080ff; }
+  @media (pointer: coarse) { a { height: 60px; } }
+</style>
+<div></div>
+<a href="#top">Rooms</a>
+<a href="#top">Prices</a>
+<a href="#top">Contact</a>

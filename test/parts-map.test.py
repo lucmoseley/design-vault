@@ -5,6 +5,8 @@ import sys
 import tempfile
 import unittest
 
+from PIL import Image
+
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
@@ -13,7 +15,7 @@ SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "parts-map.py"
 )
 FIXTURES = os.path.join(HERE, "fixtures", "parts")
-RUNS = ("pill", "card", "clean", "links")
+RUNS = ("pill", "card", "clean", "links", "tall")
 SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 
@@ -259,6 +261,29 @@ class DeadLinks(unittest.TestCase):
             r'(?m)^  p\d+ \("Destinations"\) goes to #destinations, which nothing on the page carries$',
         )
         self.assertRegex(self.out, r'(?m)^  p\d+ \("Book a bed"\) goes to # alone$')
+
+
+class Tall(unittest.TestCase):
+    FILLS = {
+        "Rooms": (255, 128, 128),
+        "Prices": (128, 255, 128),
+        "Contact": (128, 128, 255),
+    }
+
+    def test_860_each_outline_in_the_key_sits_over_its_own_link(self):
+        _, stdout, stderr, found, out = DONE["tall"]
+        self.assertIsNotNone(found, stdout + stderr)
+        parts = by_text(found)
+        for name, tall in (("desktop", 20), ("phone", 60)):
+            with Image.open(os.path.join(out, f"key-{name}.png")) as png:
+                key = png.convert("RGB")
+            for text, fill in self.FILLS.items():
+                with self.subTest(name, link=text):
+                    x, y, w, h = parts[text]["at"][name]["box"]
+                    self.assertEqual(h, tall)
+                    column = [key.getpixel((x + w // 2, n)) for n in range(key.height)]
+                    drawn = [n for n, pixel in enumerate(column) if pixel == fill]
+                    self.assertEqual((drawn[0], drawn[-1]), (y, y + h - 1))
 
 
 class Usage(unittest.TestCase):

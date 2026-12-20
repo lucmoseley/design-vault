@@ -419,6 +419,52 @@ class HungCalls(unittest.TestCase):
         self.assert_waited_as_renderers_died(work, call)
         self.assertFalse(masked_by_none.is_set(), "the other browser ran no renderer")
 
+    def test_860_a_touch_page_whose_renderer_dies_exits_7_with_a_third_browsers_alive(
+        self,
+    ):
+        url, ran = self.ran_server()
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+
+        def kill(dying):
+            if ran.wait(CASE_LIMIT_S):
+                renderers_ended(dying)
+
+        def work():
+            with runner.chromium() as browser:
+                _, _, other = with_second_browser(browser, folder)
+                other.new_page()
+                before = {*proc_tree.browsers_under(os.getpid())}
+                page = runner.new_context(browser, has_touch=True).new_page()
+                (touch,) = {*proc_tree.browsers_under(os.getpid())} - before
+                page.goto(f"{url}/")
+                threading.Thread(target=kill, args=(touch,), daemon=True).start()
+                call["line"] = sys._getframe().f_lineno + 1
+                page.evaluate(f"fetch('{url}/ran'); new Promise(() => {{}})")
+
+        call = {}
+        self.assert_waited_as_renderers_died(work, call)
+
+    def test_860_a_browser_slow_to_launch_is_left_to_finish(self):
+        def work():
+            with runner.chromium() as browser:
+                (pid,) = proc_tree.browsers_under(os.getpid())
+                slow = os.path.join(folder, "slow")
+                with open(slow, "w") as f:
+                    f.write(
+                        f"#!/bin/sh\nsleep {PAST_WINDOW_S}\n"
+                        f'exec "{os.readlink(f"/proc/{pid}/exe")}" "$@"\n'
+                    )
+                os.chmod(slow, 0o755)
+                other = browser.browser_type.launch(executable_path=slow)
+                got = other.new_page().evaluate("1 + 1")
+                other.close()
+                return got
+
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        self.assertEqual(self.exits(work), ((2, None), ""))
+
     def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
         answer = threading.Event()
 
@@ -643,6 +689,43 @@ class HungCalls(unittest.TestCase):
                 return browser.new_page().evaluate("1 + 1")
 
         self.assertEqual(self.exits(work), ((2, None), ""))
+
+
+class TouchContexts(unittest.TestCase):
+    POINTERS = (
+        "['coarse', 'fine'].filter((p) => matchMedia(`(any-pointer: ${p})`).matches)"
+    )
+
+    def pointers(self, browser):
+        page = browser.new_context().new_page()
+        return page.evaluate(self.POINTERS)
+
+    def test_860_touch_contexts_share_one_coarse_browser_with_the_same_args(self):
+        with runner.chromium(["--disable-threaded-animation"]) as browser:
+            plain = runner.new_context(browser)
+            self.assertIs(plain.browser, browser)
+            self.assertEqual(len(proc_tree.browsers_under(os.getpid())), 1)
+            touch = runner.new_context(browser, has_touch=True).browser
+            self.assertIs(runner.new_context(browser, has_touch=True).browser, touch)
+            self.assertEqual(self.pointers(touch), ["coarse"])
+            self.assertEqual(self.pointers(browser), ["fine"])
+            pids = proc_tree.browsers_under(os.getpid())
+            self.assertEqual(len(pids), 2)
+            for pid in pids:
+                self.assertIn(
+                    "--disable-threaded-animation", proc_tree.process_args(pid)
+                )
+        self.assertEqual(proc_tree.browsers_under(os.getpid()), [])
+        self.assertEqual(runner.LAUNCHES, {})
+
+    def test_860_an_untouched_context_asked_of_the_touch_browser_is_a_desktops(self):
+        with runner.chromium() as browser:
+            touch = runner.new_context(browser, has_touch=True).browser
+            self.assertIs(runner.new_context(touch).browser, browser)
+
+    def test_860_a_touch_context_in_a_browser_runner_never_launched_is_refused(self):
+        with self.assertRaisesRegex(ValueError, "runner.py launched"):
+            runner.new_context(types.SimpleNamespace, has_touch=True)
 
 
 class OwningBrowser(unittest.TestCase):

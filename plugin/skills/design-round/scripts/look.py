@@ -155,11 +155,13 @@ def parse(argv):
 
 
 def settled_page(browser, args, scale=1):
-    page = browser.new_page(
+    context = runner.new_context(
+        browser,
         viewport={"width": args.width, "height": args.height},
         device_scale_factor=scale,
         **conditions.device(args.width),
     )
+    page = context.new_page()
     page.set_default_timeout(runner.LOAD_TIMEOUT_MS)
     page.goto(args.url, wait_until="load")
     page.evaluate("document.fonts.ready")

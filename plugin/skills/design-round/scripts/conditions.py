@@ -1,13 +1,21 @@
 import contextlib
 import json
 import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import siblings  # noqa: E402
+
+runner = siblings.load(HERE, "runner.py")
 
 DESKTOP_SCREEN = (1920, 1080)  # measured: the commonest desktop screen, #183
 DESKTOP_BARS = 135  # measured on Windows 11 with Chromium, #197
 DESKTOP_WINDOW = (DESKTOP_SCREEN[0], DESKTOP_SCREEN[1] - DESKTOP_BARS)
 DESKTOP = f"{DESKTOP_WINDOW[0]}x{DESKTOP_WINDOW[1]}"
 with open(
-    os.path.join(os.path.dirname(os.path.abspath(__file__)), "sweep-span.json"),
+    os.path.join(HERE, "sweep-span.json"),
     encoding="utf8",
 ) as f:
     SPAN = json.load(f)
@@ -131,7 +139,7 @@ def open_page(
         options["has_touch"] = pointer == "coarse"
     if scripts_off:
         options["java_script_enabled"] = False
-    context = browser.new_context(**options)
+    context = runner.new_context(browser, **options)
     try:
         if timeout is not None:
             context.set_default_timeout(timeout)

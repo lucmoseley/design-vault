@@ -411,8 +411,8 @@ class Load:
 
 
 def open_page(browser, load, scale, *, device=None, timeline=None):
-    context = browser.new_context(
-        viewport=load.viewport, device_scale_factor=scale, **(device or {})
+    context = runner.new_context(
+        browser, viewport=load.viewport, device_scale_factor=scale, **(device or {})
     )
     context.set_default_timeout(load.timeout)
     context.add_init_script(flow.COLLECTOR_JS)

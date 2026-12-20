@@ -34,6 +34,10 @@ SPARE_MB = 2048  # guess, #833
 JOBS_MOST = 3  # measured: 3 browsers swept 40 widths 2x faster than 1, #833
 EXTRA_SLOTS = 2  # guess: the extra browsers every sweep on the machine shares, #833
 LAUNCHING = threading.Lock()
+# a `playwright` full_page shot of a page taller than the viewport resets
+# touch emulation to the browser's own pointer and hover
+TOUCH_ARG = "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"
+LAUNCHES = {}
 
 REQUIREMENTS = crash_exit.REQUIREMENTS
 PIP_INSTALL = crash_exit.PIP_INSTALL
@@ -151,10 +155,11 @@ def raising_call(exc, package_dir):
 
 
 class CallWatch:
-    def __init__(self, browser, browser_impl, main, package_dir):
+    def __init__(self, browser, browser_impl, main, package_dir, others=None):
         self.browser, self.driver = browser, proc_tree.driver_pid(browser)
         self.browser_impl = browser_impl
         self.main, self.package_dir = main, package_dir
+        self.others = {} if others is None else others
         self.fired = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -169,6 +174,8 @@ class CallWatch:
         elif owning is None:
             # #727
             roots = [self.driver or self.browser]
+        elif owning in self.others:
+            roots = [self.others[owning]]
         else:
             roots = [
                 b for b in proc_tree.browsers_under(os.getpid()) if b != self.browser
@@ -200,7 +207,8 @@ class CallWatch:
         since = held = began = None
         while not self._stop.wait(WATCH_POLL_S):
             call = waiting_call(self.main, self.package_dir)
-            if call is None:
+            # `playwright` times a launch out itself
+            if call is None or call.name == "BrowserType.launch":
                 since = held = None
                 continue
             now = time.monotonic()
@@ -233,39 +241,66 @@ class CallWatch:
         self._thread.join()
 
 
+def start(browser_type, args):
+    from playwright.sync_api import Error as PlaywrightError
+
+    with LAUNCHING:
+        before = set(proc_tree.descendants(os.getpid()))
+        try:
+            browser = browser_type.launch(args=list(args))
+        except PlaywrightError as exc:
+            raise NoBrowserError(first_line(exc)) from exc
+        pids = proc_tree.browser_pids(set(proc_tree.descendants(os.getpid())) - before)
+    if len(pids) != 1:
+        print(
+            f"no call watch: /proc shows {len(pids)} new browser processes, "
+            "not one, so a hung call can wait for ever (#432, #459)",
+            file=sys.stderr,
+        )
+    return browser, pids[0] if len(pids) == 1 else None
+
+
 class Launch:
-    def __init__(self, browser, pid):
-        self.browser, self.pid, self.hung = browser, pid, False
+    def __init__(self, browser, pid, args):
+        self.browser, self.pid, self.args, self.hung = browser, pid, args, False
+        self.touch, self.others = None, {}
+        LAUNCHES[browser] = self
+
+    def for_touch(self):
+        if self.touch is None:
+            self.touch, pid = start(self.browser.browser_type, (*self.args, TOUCH_ARG))
+            LAUNCHES[self.touch] = self
+            if pid is not None:
+                self.others[self.touch._impl_obj] = pid
+        return self.touch
+
+    def close(self):
+        for browser in filter(None, (self.touch, self.browser)):
+            del LAUNCHES[browser]
+            # #464
+            if not self.hung:
+                browser.close()
 
 
 @contextlib.contextmanager
 def launched(args=()):
-    from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
-        with LAUNCHING:
-            before = set(proc_tree.descendants(os.getpid()))
-            try:
-                browser = play.chromium.launch(args=list(args))
-            except PlaywrightError as exc:
-                raise NoBrowserError(first_line(exc)) from exc
-            pids = proc_tree.browser_pids(
-                set(proc_tree.descendants(os.getpid())) - before
-            )
-        if len(pids) != 1:
-            print(
-                f"no call watch: /proc shows {len(pids)} new browser processes, "
-                "not one, so a hung call can wait for ever (#432, #459)",
-                file=sys.stderr,
-            )
-        launch = Launch(browser, pids[0] if len(pids) == 1 else None)
+        launch = Launch(*start(play.chromium, args), tuple(args))
         try:
             yield launch
         finally:
-            # #464
-            if not launch.hung:
-                browser.close()
+            launch.close()
+
+
+def new_context(browser, **options):
+    launch, touch = LAUNCHES.get(browser), options.get("has_touch")
+    if launch:
+        browser = launch.for_touch() if touch else launch.browser
+    elif touch:
+        raise ValueError("a touch context needs a browser runner.py launched")
+    return browser.new_context(**options)
 
 
 @contextlib.contextmanager
@@ -282,6 +317,7 @@ def guarded(launch):
             launch.browser._impl_obj,
             greenlet.getcurrent(),
             os.path.dirname(playwright.__file__) + os.sep,
+            launch.others,
         )
     try:
         yield launch.browser

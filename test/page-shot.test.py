@@ -1,8 +1,10 @@
 # #836
 import io
 import os
+import pathlib
 import sys
 import tempfile
+import types
 import unittest
 
 import numpy as np
@@ -16,6 +18,11 @@ import child  # noqa: E402
 import siblings  # noqa: E402
 
 page_shot = siblings.load(SCRIPTS, "page-shot.py")
+conditions = siblings.load(SCRIPTS, "conditions.py")
+frames = siblings.load(SCRIPTS, "check-frames.py")
+layout = siblings.load(SCRIPTS, "check-layout.py")
+look = siblings.load(SCRIPTS, "look.py")
+runner = siblings.load(SCRIPTS, "runner.py")
 
 PAGE = (
     "<!doctype html><body style='margin:0;font:16px serif'>"
@@ -113,6 +120,68 @@ class Chromium(unittest.TestCase):
         page = self.page(1)
         with self.assertRaisesRegex(Error, "Clipped area is either empty"):
             page_shot.rgb(page, {"x": 0, "y": 99_999, "width": 10, "height": 10})
+
+
+TALL = pathlib.Path(HERE, "fixtures", "parts", "tall.html").resolve().as_uri()
+LOAD_MS = runner.LOAD_TIMEOUT_MS
+
+
+class PhonePointer(unittest.TestCase):
+    FILL = (255, 128, 128)
+
+    @classmethod
+    def setUpClass(cls):
+        cls.browser = cls.enterClassContext(runner.chromium())
+
+    @staticmethod
+    def view(width):
+        return {
+            "width": width,
+            "height": conditions.height_at(width, conditions.HEIGHTS),
+        }
+
+    def by_conditions(self, width):
+        return self.enterContext(
+            conditions.open_page(self.browser, TALL, width=width, timeout=LOAD_MS)
+        )
+
+    def by_frames(self, width):
+        load = frames.Load(TALL, self.view(width), LOAD_MS)
+        context, page, _ = frames.open_page(
+            self.browser, load, 1, device=conditions.device(width)
+        )
+        self.addCleanup(context.close)
+        return page
+
+    def by_look(self, width):
+        at = types.SimpleNamespace(url=TALL, **self.view(width))
+        page = look.settled_page(self.browser, at)
+        self.addCleanup(page.close)
+        return page
+
+    def by_layout(self, width):
+        at = types.SimpleNamespace(text={}, timeout=LOAD_MS)
+        page = layout.Viewer(self.browser, at, None).page_at(width)
+        self.addCleanup(page.close)
+        page.set_viewport_size(self.view(width))
+        page.goto(TALL)
+        return page
+
+    def test_860_a_shot_past_the_viewport_keeps_each_widths_pointer(self):
+        openers = (self.by_conditions, self.by_frames, self.by_look, self.by_layout)
+        for opener in openers:
+            for width, pointer, tall in (
+                (conditions.PHONE_WIDTH, "coarse", 60),
+                (conditions.DESKTOP_WIDTH, "fine", 20),
+            ):
+                with self.subTest(opener.__name__, width=width):
+                    page = opener(width)
+                    for _ in range(2):
+                        drawn = page_shot.rgb(page)[:, width // 2]
+                        self.assertEqual((drawn == self.FILL).all(axis=1).sum(), tall)
+                    self.assertTrue(
+                        page.evaluate(f"matchMedia('(pointer: {pointer})').matches")
+                    )
 
 
 if __name__ == "__main__":
