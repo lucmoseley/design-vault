@@ -181,7 +181,7 @@ The design-round scripts need Python 3, five packages installed machine-wide at 
 
 Before step 2, a change to a skill under `plugin/skills/` is pressure-tested with workflow-core's `pressure-test` skill: a baseline agent given the changed skill does what it now says (#85).
 
-1. Commit the change in your session's worktree and land it: `node scripts/lib/resolve-core.js scripts/session-checkout.js land`. Run `node scripts/lib/resolve-core.js scripts/landing-status.js --wait` in the background, and go on only once it reports the commit landed, not dropped.
+1. Commit the change in your session's worktree and land it: `node scripts/lib/resolve-core.js scripts/session-checkout.js land`. Run `node scripts/lib/resolve-core.js scripts/landing-status.js --wait --for "bump the marketplace sha"` in the background, and go on only once it reports the commit landed, not dropped.
 2. In `lucmoseley/claude-plugins`, bump the `sha` in `.claude-plugin/marketplace.json`'s `design-vault` entry to the `origin/main` commit that carries the change, and push.
 3. Run `claude plugin marketplace update lucmoseley` then `claude plugin update design-vault@lucmoseley`. The plugin installs at user scope, so this updates every project on the machine, and each session started afterwards loads the new build. On this machine `~/.claude2/plugins` and `~/.claude3/plugins` are symlinks to `~/.claude/plugins`, so one run covers all three config dirs.
 
