@@ -430,7 +430,6 @@
 		}
 	],
 	"pythonRoutes": {
-		"scripts/lib/fail_open.py": "library",
 		"server.py": "program",
 		"ledger-stop-numbers.py": "program",
 		"plugin/skills/design-project/scripts/colour_space.py": "library",
@@ -443,6 +442,7 @@
 		"plugin/skills/design-round/scripts/access-contrast.py": "library",
 		"plugin/skills/design-round/scripts/text-checks.py": "library",
 		"plugin/skills/design-round/scripts/fail_open.py": "library",
+		"scripts/lib/fail_open.py": "library",
 		"plugin/skills/design-round/scripts/crash_exit.py": "library",
 		"plugin/skills/design-round/scripts/siblings.py": "library",
 		"plugin/skills/design-round/scripts/progress.py": "library",
