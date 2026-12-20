@@ -155,7 +155,7 @@ def raising_call(exc, package_dir):
 
 
 class CallWatch:
-    def __init__(self, browser, browser_impl, main, package_dir, others=None):
+    def __init__(self, browser, browser_impl, main, package_dir, *, others=None):
         self.browser, self.driver = browser, proc_tree.driver_pid(browser)
         self.browser_impl = browser_impl
         self.main, self.package_dir = main, package_dir
@@ -317,7 +317,7 @@ def guarded(launch):
             launch.browser._impl_obj,
             greenlet.getcurrent(),
             os.path.dirname(playwright.__file__) + os.sep,
-            launch.others,
+            others=launch.others,
         )
     try:
         yield launch.browser
