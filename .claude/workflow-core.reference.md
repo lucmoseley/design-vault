@@ -5,11 +5,11 @@
 
 ## Switching a module on
 
-The modules are `roadmap`, `governance`, `site`, `mutation` and `comments`. To switch one on, add it to `modules` in `.claude/workflow-core.json`, then run `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.7.0/scripts/init-adopter.js --no-plugin-install`: it keeps the founder, modules and plugin pin already written. Commit what it wrote; the new rules load at the next session. Until a subject's switch is set, `check-gate-switches.js` refuses every commit.
+The modules are `roadmap`, `governance`, `site`, `mutation` and `comments`. To switch one on, add it to `modules` in `.claude/workflow-core.json`, then run `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.8.0/scripts/init-adopter.js --no-plugin-install`: it keeps the founder, modules and plugin pin already written. Commit what it wrote; the new rules load at the next session. Until a subject's switch is set, `check-gate-switches.js` refuses every commit.
 
 ## Repo-health checks on demand
 
-The repo-health checkers — stranded claims, stale queue markers and git locks, stray scratch among them — run on demand with `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.7.0/scripts/status-report.js`, or `--only <part of a name>` for some. A checker's finding never changes its exit code.
+The repo-health checkers — stranded claims, stale queue markers and git locks, stray scratch among them — run on demand with `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.8.0/scripts/status-report.js`, or `--only <part of a name>` for some. A checker's finding never changes its exit code.
 
 ## Page checks under `site`
 
@@ -29,5 +29,5 @@ What a `.claude/workflow-core.json` key does where it is absent or wrong — whi
 
 ## Plugin provenance
 
-- url source, ref v4.7.0, HEAD 7f6131e34de7e6af3c39ab3274894deedd35c3ac
+- url source, ref v4.8.0, HEAD c03cdf8673cf3393fa6e5fb124b52287e19fae04
 - all 10 husky hooks run from `WFC_PLUGIN_ROOT` in both branches, so this is what the last init or upgrade installed, not what the hooks run today
