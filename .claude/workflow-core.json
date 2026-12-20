@@ -427,21 +427,6 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
-		},
-		{
-			"tag": "v4.8.0",
-			"type": "notice",
-			"text": "Where this repo's `docs/code-standards.md` holds a §N1 row, check it against that floor row's columns, change words and cell shapes."
-		},
-		{
-			"tag": "v4.8.0",
-			"type": "notice",
-			"text": "A session adding a `.js` program under `scripts/` is refused by the module-form gate: it writes it as `.mts`, or the repo adds a §N1 row for paths that stay CommonJS."
-		},
-		{
-			"tag": "v4.8.0",
-			"type": "notice",
-			"text": "Where the `comments` module is on, the review's Comments axis leaves every comment that fits no kind's shape to the comment-policy gate in the files it reads: JavaScript, TypeScript, Python and shell files, and extensionless ones opening on a shell shebang."
 		}
 	],
 	"pythonRoutes": {
