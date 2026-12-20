@@ -716,7 +716,9 @@ class TouchContexts(unittest.TestCase):
                     "--disable-threaded-animation", proc_tree.process_args(pid)
                 )
         self.assertEqual(proc_tree.browsers_under(os.getpid()), [])
-        self.assertEqual(runner.LAUNCHES, {})
+        for closed in (browser, touch):
+            with self.assertRaisesRegex(ValueError, "runner.py launched"):
+                runner.new_context(closed, has_touch=True)
 
     def test_860_an_untouched_context_asked_of_the_touch_browser_is_a_desktops(self):
         with runner.chromium() as browser:
@@ -843,6 +845,7 @@ class RendererDeath(unittest.TestCase):
             types.SimpleNamespace(contexts=pages),
             greenlet.getcurrent(),
             package + os.sep,
+            started_pids={},
         )
         try:
             return watch.renderer_death(raised)

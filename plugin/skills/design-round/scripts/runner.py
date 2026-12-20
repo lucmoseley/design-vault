@@ -29,7 +29,7 @@ UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
 UNWOUND_S = 10  # guess above a measured ~1 s unwind, #729
-BROWSER_MB = 700  # measured: one more browser sweeping a 38,000 px page, #833
+BROWSER_MB = 830  # measured: 700 sweeping a 38,000 px page (#833), 130 for its touch browser, #860
 SPARE_MB = 2048  # guess, #833
 JOBS_MOST = 3  # measured: 3 browsers swept 40 widths 2x faster than 1, #833
 EXTRA_SLOTS = 2  # guess: the extra browsers every sweep on the machine shares, #833
@@ -155,11 +155,11 @@ def raising_call(exc, package_dir):
 
 
 class CallWatch:
-    def __init__(self, browser, browser_impl, main, package_dir, *, others=None):
+    def __init__(self, browser, browser_impl, main, package_dir, *, started_pids):
         self.browser, self.driver = browser, proc_tree.driver_pid(browser)
         self.browser_impl = browser_impl
         self.main, self.package_dir = main, package_dir
-        self.others = {} if others is None else others
+        self.started_pids = started_pids
         self.fired = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
@@ -174,8 +174,8 @@ class CallWatch:
         elif owning is None:
             # #727
             roots = [self.driver or self.browser]
-        elif owning in self.others:
-            roots = [self.others[owning]]
+        elif owning in self.started_pids:
+            roots = [self.started_pids[owning]]
         else:
             roots = [
                 b for b in proc_tree.browsers_under(os.getpid()) if b != self.browser
@@ -241,7 +241,7 @@ class CallWatch:
         self._thread.join()
 
 
-def start(browser_type, args):
+def start_browser(browser_type, args):
     from playwright.sync_api import Error as PlaywrightError
 
     with LAUNCHING:
@@ -263,15 +263,17 @@ def start(browser_type, args):
 class Launch:
     def __init__(self, browser, pid, args):
         self.browser, self.pid, self.args, self.hung = browser, pid, args, False
-        self.touch, self.others = None, {}
+        self.touch, self.started_pids = None, {}
         LAUNCHES[browser] = self
 
     def for_touch(self):
         if self.touch is None:
-            self.touch, pid = start(self.browser.browser_type, (*self.args, TOUCH_ARG))
+            self.touch, pid = start_browser(
+                self.browser.browser_type, (*self.args, TOUCH_ARG)
+            )
             LAUNCHES[self.touch] = self
             if pid is not None:
-                self.others[self.touch._impl_obj] = pid
+                self.started_pids[self.touch._impl_obj] = pid
         return self.touch
 
     def close(self):
@@ -287,7 +289,7 @@ def launched(args=()):
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as play:
-        launch = Launch(*start(play.chromium, args), tuple(args))
+        launch = Launch(*start_browser(play.chromium, args), tuple(args))
         try:
             yield launch
         finally:
@@ -317,7 +319,7 @@ def guarded(launch):
             launch.browser._impl_obj,
             greenlet.getcurrent(),
             os.path.dirname(playwright.__file__) + os.sep,
-            others=launch.others,
+            started_pids=launch.started_pids,
         )
     try:
         yield launch.browser
