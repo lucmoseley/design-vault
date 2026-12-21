@@ -427,11 +427,6 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
-		},
-		{
-			"tag": "v4.10.0",
-			"type": "act",
-			"text": "Where this repo's test command starts pytest from a script of its own, not through the plugin's `run-pytest.js`, put `node scripts/lib/resolve-core.js scripts/pytest-cost.mts` before that script's pytest command, keeping the command's own arguments, e.g. `node scripts/lib/resolve-core.js scripts/pytest-cost.mts python3 -m pytest -q -n 2 \"$@\"`. The report's `RUN COST:` lines then end the run's stdout, and the script now needs `scripts/lib/resolve-core.js` beside it: update any test of yours that reads the script's last stdout line, or copies the script into a scratch directory, in the same commit. Done when a run over a new or changed test file prints a `RUN COST:` line and your own suite passes."
 		}
 	],
 	"pythonRoutes": {
