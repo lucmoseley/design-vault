@@ -3,6 +3,7 @@
 import argparse
 import io
 import logging
+import mimetypes
 import os
 import struct
 import sys
@@ -40,6 +41,8 @@ REFUSED_HINT = (
     "host refuses this route — the browser-ladder skill names the next route."
 )
 
+SHOT_TYPES = ("image/png", "image/jpeg")
+
 SHOWN_CHARS = 120  # guess, #8234
 
 PDF_LEAD = b"\xef\xbb\xbf \t\r\n\x00"
@@ -57,7 +60,8 @@ def parse(argv):
         prog="browse.py",
         description="Render one URL with a real browser and print or capture it, "
         "or fetch a PDF and print its text page by page.",
-        epilog="exits: 0 rendered, 2 bad arguments, 3 Playwright, its browser or "
+        epilog="exits: 0 rendered, 2 bad arguments or an --out that cannot be "
+        "written, 3 Playwright, its browser or "
         "pypdf missing, 4 the page did not render in time, 5 the browser refused "
         "the page, 6 --tiles rendered but the page does not show at real size, "
         "7 `pdf` fetched something that is not a PDF, 8 `pdf` left pages unread.",
@@ -104,6 +108,9 @@ def parse(argv):
 
     if at.mode == "shot" and not at.out:
         p.error("shot needs --out PATH")
+    first_written = tile_paths(at.out, 1)[0] if at.tiles else at.out
+    if at.mode == "shot" and mimetypes.guess_type(first_written)[0] not in SHOT_TYPES:
+        p.error(f"shot needs --out to end .png, .jpg or .jpeg — got {at.out!r}")
     if at.save and at.mode != "pdf":
         p.error("--save is for pdf only")
     try:
@@ -112,6 +119,10 @@ def parse(argv):
         p.error(f"--viewport wants WxH, e.g. 1280x800 — got {at.viewport!r}")
     at.viewport_size = {"width": w, "height": h}
     return at
+
+
+# workflow-core#8329
+LAUNCH_ARGS = ["--font-render-hinting=none"] if sys.platform == "linux" else []
 
 
 class Shot(NamedTuple):
@@ -170,6 +181,17 @@ class RefusedError(Exception):
     pass
 
 
+class UnwritableOutError(Exception):
+    pass
+
+
+def screenshot(page, path, **kwargs):
+    try:
+        page.screenshot(path=path, **kwargs)
+    except OSError as exc:
+        raise UnwritableOutError(f"{path}: {exc.strerror or exc}") from exc
+
+
 def render(at):
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
@@ -177,7 +199,7 @@ def render(at):
 
     with sync_playwright() as play:
         try:
-            browser = play.chromium.launch()
+            browser = play.chromium.launch(args=LAUNCH_ARGS)
         except PlaywrightError as exc:
             raise NoBrowserError(first_line(exc)) from exc
         try:
@@ -193,13 +215,13 @@ def render(at):
 
                 if at.mode == "shot":
                     if not at.tiles:
-                        page.screenshot(path=at.out, full_page=at.full_page)
+                        screenshot(page, at.out, full_page=at.full_page)
                         return Shot([at.out], [])
                     page_height = page.evaluate("document.documentElement.scrollHeight")
                     clips = tile_clips(page_height, at.viewport_size)
                     paths = tile_paths(at.out, len(clips))
                     for path, clip in zip(paths, clips, strict=True):
-                        page.screenshot(path=path, full_page=True, clip=clip)
+                        screenshot(page, path, full_page=True, clip=clip)
                     faults = real_size_faults(
                         page.evaluate("document.documentElement.scrollWidth"),
                         at.viewport_size["width"],
@@ -380,6 +402,9 @@ def main(argv, render=render, fetch=fetch, load_pypdf=load_pypdf):
             file=sys.stderr,
         )
         return 4
+    except UnwritableOutError as exc:
+        print(f"the page loaded but --out could not be written: {exc}", file=sys.stderr)
+        return 2
 
     if isinstance(body, Shot):
         for path in body.paths:
