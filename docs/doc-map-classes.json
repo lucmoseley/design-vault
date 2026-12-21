@@ -44,7 +44,7 @@
 		"class": "generated-only",
 		"classQualifier": null,
 		"role": "Rulings register — each ticket's highest ruling-id number the register has dropped, so none is minted again",
-		"route": "workflow-core's `cut-rulings-register.mts retired` and `record-ruling.mts`",
+		"route": "workflow-core's rulings scripts only: `cut-rulings-register.mts`, `record-ruling.mts` and `rulings-backfill.mts`",
 		"consumes": null
 	},
 	".claude/settings.json": {
