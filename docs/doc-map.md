@@ -40,9 +40,9 @@ v1.0 · 28 September 2026
 |---|---|---|---|---|
 | `.claude/guard-registry-anchors.json` | Guard registry anchors — data file | `generated-only` | `node scripts/check-guard-registry.js --review`, which re-anchors a guard whose annotation has been read | — |
 | `.claude/implicit-behaviours.json` | Implicit behaviours — what each wired script of this repo's own does to a session unasked, why, and its escape | `source-of-truth` | Direct | — |
-| `.claude/rulings/keys.json` | Rulings register — the topic keys and synonyms its entries are filed under | `generated-only` | workflow-core's `record-ruling.mts` only | — |
+| `.claude/rulings/keys.json` | Rulings register — the topic keys and synonyms its entries are filed under | `generated-only` | workflow-core's rulings scripts only: `record-ruling.mts` and `rulings-backfill.mts` | — |
 | `.claude/rulings/paid.jsonl` | Rulings register — each owed ruling marked paid, with the record that paid it | `generated-only` | workflow-core's `record-ruling.mts` only | — |
-| `.claude/rulings/register.jsonl` | Rulings register — one entry per founder ruling: its source, class and status | `generated-only` | workflow-core's `record-ruling.mts` only | — |
+| `.claude/rulings/register.jsonl` | Rulings register — one entry per founder ruling: its source, class and status | `generated-only` | workflow-core's rulings scripts only: `cut-rulings-register.mts`, `record-ruling.mts` and `rulings-backfill.mts` | — |
 | `.claude/rulings/retired.json` | Rulings register — each ticket's highest ruling-id number the register has dropped, so none is minted again | `generated-only` | workflow-core's rulings scripts only: `cut-rulings-register.mts`, `record-ruling.mts` and `rulings-backfill.mts` | — |
 | `.claude/settings.json` | Settings — data file | `free-edit` | Direct | — |
 | `.claude/workflow-core.json` | The adopter's config — contract, modules, commands, categories | `source-of-truth` | Direct | — |

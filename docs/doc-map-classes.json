@@ -20,7 +20,7 @@
 		"class": "generated-only",
 		"classQualifier": null,
 		"role": "Rulings register — the topic keys and synonyms its entries are filed under",
-		"route": "workflow-core's `record-ruling.mts` only",
+		"route": "workflow-core's rulings scripts only: `record-ruling.mts` and `rulings-backfill.mts`",
 		"consumes": null
 	},
 	".claude/rulings/paid.jsonl": {
@@ -36,7 +36,7 @@
 		"class": "generated-only",
 		"classQualifier": null,
 		"role": "Rulings register — one entry per founder ruling: its source, class and status",
-		"route": "workflow-core's `record-ruling.mts` only",
+		"route": "workflow-core's rulings scripts only: `cut-rulings-register.mts`, `record-ruling.mts` and `rulings-backfill.mts`",
 		"consumes": null
 	},
 	".claude/rulings/retired.json": {
