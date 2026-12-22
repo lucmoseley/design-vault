@@ -38,6 +38,7 @@ v1.0 · 28 September 2026
 
 | Path | Role | Class | Update route | Consumes |
 |---|---|---|---|---|
+| `.claude/declines/register.jsonl` | Decline register — one row per review finding left unfixed, with its reason | `generated-only` | workflow-core's `record-decline.mts` and `record-ruling.mts` only | — |
 | `.claude/guard-registry-anchors.json` | Guard registry anchors — data file | `generated-only` | `node scripts/check-guard-registry.js --review`, which re-anchors a guard whose annotation has been read | — |
 | `.claude/implicit-behaviours.json` | Implicit behaviours — what each wired script of this repo's own does to a session unasked, why, and its escape | `source-of-truth` | Direct | — |
 | `.claude/rulings/delegated.jsonl` | Delegated decisions — one row per decision id, with its issue and its comment | `generated-only` | workflow-core's `record-delegated-decision.js` only | — |

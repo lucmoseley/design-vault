@@ -1,4 +1,12 @@
 {
+	".claude/declines/register.jsonl": {
+		"section": "Skills & settings",
+		"class": "generated-only",
+		"classQualifier": null,
+		"role": "Decline register — one row per review finding left unfixed, with its reason",
+		"route": "workflow-core's `record-decline.mts` and `record-ruling.mts` only",
+		"consumes": null
+	},
 	".claude/guard-registry-anchors.json": {
 		"section": "Skills & settings",
 		"class": "generated-only",
