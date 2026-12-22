@@ -427,26 +427,6 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
-		},
-		{
-			"tag": "v4.11.0",
-			"type": "act",
-			"text": "List the gitignored files and folders this repo's tests load without naming them on the command line, such as the `node_modules` beside a nested `package.json` (`git ls-files '*/package.json'`). Declare each in `worktreeLinks` in `.claude/workflow-core.json`, e.g. `\"worktreeLinks\": [\"bot/wa/node_modules\"]`. Done when a test that loads one passes through `queue-run.js --` with the folder installed. With none, nothing is owed."
-		},
-		{
-			"tag": "v4.11.0",
-			"type": "act",
-			"text": "Add the line `.claude/declines/register.jsonl merge=union` to `.gitattributes`, creating the file if there is none, so rows two sessions append at once merge without a conflict. Done when `git check-attr merge .claude/declines/register.jsonl` prints `union`."
-		},
-		{
-			"tag": "v4.11.0",
-			"type": "act",
-			"text": "Where `modules` in `.claude/workflow-core.json` lists `roadmap`, regenerate the digest, whose legend now names Opus 5.6: run `node scripts/lib/resolve-core.js .claude/skills/roadmap-edit/scripts/gen-roadmap-digest.js docs/reference-roadmap.html --out docs/roadmap-digest.md` and commit it with the bump. Done when `node scripts/lib/resolve-core.js scripts/check-digest-render.js` prints `OK`."
-		},
-		{
-			"tag": "v4.11.0",
-			"type": "notice",
-			"text": "The priced-options guard now refuses a question asking the founder to approve a render, page or artefact where it carries no `**Declined:**` block. The refusal prints the shape."
 		}
 	],
 	"pythonRoutes": {

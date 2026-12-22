@@ -12,6 +12,7 @@ __pycache__/
 !.claude/implicit-behaviours.json
 !.claude/plugin-context-cost.json
 !.claude/rulings/
+!.claude/declines/
 node_modules
 node_modules.lock
 .impeccable/
