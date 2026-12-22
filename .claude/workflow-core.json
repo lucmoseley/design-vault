@@ -4,7 +4,7 @@
 	"tracker": "lucmoseley/design-vault-tracker",
 	"codeRepo": "lucmoseley/design-vault",
 	"modules": ["comments"],
-	"walkedTo": "v4.11.0",
+	"walkedTo": "v4.12.0",
 	"refillPanel": true,
 	"admissionGate": true,
 	"commands": {
@@ -427,6 +427,16 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
+		},
+		{
+			"tag": "v4.12.0",
+			"type": "notice",
+			"text": "A decline-register row whose finding is already fixed can now be closed: `node scripts/lib/resolve-core.js scripts/record-decline.mts --fixed D<ticket>-<n>=<sha>`."
+		},
+		{
+			"tag": "v4.12.0",
+			"type": "notice",
+			"text": "Where `.claude/workflow-core.json` declares `suiteRunners`, the suite guards now warn on or refuse a declared script run as `sh <script>` or directly, as they do any other suite. A refusal prints the command to run instead. A `queue-run.js` run of one naming only paths the launch copy holds takes the Bash tool's `timeout: 15000`."
 		}
 	],
 	"pythonRoutes": {
