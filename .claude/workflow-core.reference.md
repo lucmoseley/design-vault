@@ -5,11 +5,11 @@
 
 ## Switching a module on
 
-The modules are `roadmap`, `governance`, `site`, `mutation` and `comments`. To switch one on, add it to `modules` in `.claude/workflow-core.json`, then run `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.12.0/scripts/init-adopter.js --no-plugin-install`: it keeps the founder, modules and plugin pin already written. Commit what it wrote; the new rules load at the next session. Until a subject's switch is set, `check-gate-switches.js` refuses every commit.
+The modules are `roadmap`, `governance`, `site`, `mutation` and `comments`. To switch one on, add it to `modules` in `.claude/workflow-core.json`, then run `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.13.0/scripts/init-adopter.js --no-plugin-install`: it keeps the founder, modules and plugin pin already written. Commit what it wrote; the new rules load at the next session. Until a subject's switch is set, `check-gate-switches.js` refuses every commit.
 
 ## Repo-health checks on demand
 
-The repo-health checkers — stranded claims, stale queue markers and git locks, stray scratch among them — run on demand with `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.12.0/scripts/status-report.js`, or `--only <part of a name>` for some. A checker's finding never changes its exit code.
+The repo-health checkers — stranded claims, stale queue markers and git locks, stray scratch among them — run on demand with `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.13.0/scripts/status-report.js`, or `--only <part of a name>` for some. A checker's finding never changes its exit code.
 
 ## Page checks under `site`
 
@@ -17,11 +17,11 @@ The core's one page check is `check-website-copy.js`, which refuses a land whose
 
 ## This repo's own pre-commit gates
 
-A pre-commit gate of this repo's own goes in `.husky/pre-commit.local`, which the core never writes. A commit does not source it: the core's pre-commit hook sources it in the range run alone, which `session-checkout.js land` makes once per land over the ticket's merged tree before its queue ref is pushed, its index that tree and HEAD the newest `main` commit it holds, so a gate reading staged content judges the ticket's whole range. It runs last, once every core gate has passed, in the hook's `sh -e` shell, so any failing command or `exit 1` refuses the land; the queue lander's every-gate run sources it too, and its merge-only run skips it. A `.js`, `.cjs`, `.mjs`, `.sh` or `.py` script under `scripts/` or `.claude/` that it names and this repo lacks refuses every range run; a path under `$WFC_PLUGIN_ROOT` is not checked.
+A pre-commit gate of this repo's own goes in `.husky/pre-commit.local`, which the core never writes. A commit does not source it: the core's pre-commit hook sources it in the range run alone, which `session-checkout.js land` makes once per land over the ticket's merged tree before its queue ref is pushed, its index that tree and HEAD the newest `main` commit it holds, so a gate reading staged content judges the ticket's whole range. It runs last, whether or not a core gate refused, in an `sh -e` subshell of the hook, so any failing command or `exit 1` refuses the land and is reported beside the core's own refusals; `gate_refuse "$?"` in place of `exit "$?"` lets the file's later gates run too; the queue lander's every-gate run sources it too, and its merge-only run skips it. A `.js`, `.cjs`, `.mjs`, `.sh` or `.py` script under `scripts/` or `.claude/` that it names and this repo lacks refuses every range run; a path under `$WFC_PLUGIN_ROOT` is not checked.
 
 ## This repo's own commit-message refusals
 
-A commit-message refusal of this repo's own goes in `.husky/commit-msg.local`, which the core never writes. The core's commit-msg hook sources it last, on every route, in its `sh -e` shell: `$1` is the message file, `$route` names the route so the file can stand down on a replay itself, and any failing command or `exit 1` refuses the commit. A `.js`, `.cjs`, `.mjs`, `.sh` or `.py` script under `scripts/` or `.claude/` that it names and this repo lacks refuses every commit; a path under `$WFC_PLUGIN_ROOT` is not checked.
+A commit-message refusal of this repo's own goes in `.husky/commit-msg.local`, which the core never writes. The core's commit-msg hook sources it last, on every route, whether or not a core check refused, in an `sh -e` subshell: `$1` is the message file, `$route` names the route so the file can stand down on a replay itself, and any failing command or `exit 1` refuses the commit. A `.js`, `.cjs`, `.mjs`, `.sh` or `.py` script under `scripts/` or `.claude/` that it names and this repo lacks refuses every commit; a path under `$WFC_PLUGIN_ROOT` is not checked.
 
 ## What a config key means
 
@@ -29,5 +29,5 @@ What a `.claude/workflow-core.json` key does where it is absent or wrong — whi
 
 ## Plugin provenance
 
-- url source, ref v4.12.0, HEAD 4e82da596c545d2a666d147de066e7037a1854e4
+- url source, ref v4.13.0, HEAD 138a02cc1c22f29b4b1f57e61fcca3bbf4bb8629
 - all 10 husky hooks run from `WFC_PLUGIN_ROOT` in both branches, so this is what the last init or upgrade installed, not what the hooks run today
