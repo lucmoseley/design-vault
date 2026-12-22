@@ -29,6 +29,7 @@ function makeRepo(files) {
     fs.copyFileSync(path.join(ROOT, file), path.join(dir, file));
   }
   fs.mkdirSync(path.join(dir, "data"));
+  fs.mkdirSync(path.join(dir, "images"));
   fs.writeFileSync(path.join(dir, "data", "gallery.json"), '{"entries":[]}\n');
   fs.writeFileSync(path.join(dir, "data", "styles.json"), "[]\n");
   runInProcess(path.join(dir, "bundle.js"), [], { cwd: dir });
@@ -98,16 +99,22 @@ test("pre-commit.local refuses a stale bundle and a malformed gallery", () => {
   const repo = makeRepo(["bundle.js", ...VALIDATOR_FILES, ".husky/pre-commit.local"]);
 
   repo.stage("data/styles.json", "[1]\n");
-  assert.notEqual(runLocalGate(repo.dir).status, 0, "a stale bundle let the hook go on");
+  const stale = runLocalGate(repo.dir);
+  assert.equal(stale.status, 1, "a stale bundle let the hook go on");
+  assert.match(stale.stderr, /bundle\.js: the staged data\/vault-data\.js does not match/);
+  assert.match(stale.stderr, /Run node bundle\.js, then commit data\/vault-data\.js/);
   repo.git("reset", "-q", "--", "data/styles.json");
 
   repo.stage("data/gallery.json", '{"broken":');
-  assert.notEqual(runLocalGate(repo.dir).status, 0, "a malformed gallery let the hook go on");
+  const malformed = runLocalGate(repo.dir);
+  assert.equal(malformed.status, 1, "a malformed gallery let the hook go on");
+  assert.match(malformed.stderr, /validate\.js: the staged data\/gallery\.json refused\n\s+json: /);
+  assert.match(malformed.stderr, /bundle\.js: data\/gallery\.json is not valid JSON/);
 });
 
 function stubbedGates() {
   const gates = [
-    ["validate.js", "data/styles.json"],
+    ["validate.js", "images/new.png"],
     ["bundle.js", "data/vault-data.js"],
     ["round-log.js", "data/round-log.jsonl"],
     ["corrections-log.js", "data/corrections-log.jsonl"],
@@ -118,7 +125,7 @@ function stubbedGates() {
   return { gates, repo };
 }
 
-test("each pre-commit.local gate refuses with its checker's own code (#518)", () => {
+test("each pre-commit.local gate refuses with its checker's own code, beside \"refuses a stale bundle and a malformed gallery\" (#518)", () => {
   const { gates, repo } = stubbedGates();
   for (const [checker, file] of gates) {
     repo.stage(file, "x\n");
@@ -127,7 +134,7 @@ test("each pre-commit.local gate refuses with its checker's own code (#518)", ()
   }
 });
 
-test("one refused run of pre-commit.local reports every gate's fault (#911)", () => {
+test("one refused run of pre-commit.local reports every gate's fault, beside \"refuses a stale bundle and a malformed gallery\" (#911)", () => {
   const { gates, repo } = stubbedGates();
   for (const [, file] of gates) repo.stage(file, "x\n");
   const refused = runLocalGate(repo.dir, { STUB_EXIT: "3" });
@@ -135,3 +142,9 @@ test("one refused run of pre-commit.local reports every gate's fault (#911)", ()
   assert.deepEqual(refused.stderr.trim().split("\n"), gates.map(([checker]) => `${checker} ran`));
 });
 
+test("pre-commit.local refuses when git cannot read the staged paths, beside \"refuses a stale bundle and a malformed gallery\" (#911)", () => {
+  const { repo } = stubbedGates();
+  const refused = runLocalGate(repo.dir, { GIT_DIR: path.join(repo.dir, "gone") });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /could not read this commit's staged paths from git — refusing/);
+});
