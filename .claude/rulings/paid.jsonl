@@ -1,3 +1,4 @@
 {"source":"ask 3edb2bf1cf41","why":"R820-1","session":"be251c74-3932-47c3-b170-f7534055912a","at":"2026-12-13T07:31:26.074Z"}
 {"source":"ask 3edb2bf1cf41","why":"the same answer to the same Q1 is already recorded as R820-1; this mark came from the resume pointer to that round","session":"be251c74-3932-47c3-b170-f7534055912a","at":"2026-12-13T07:42:54.409Z"}
 {"source":"filed lucmoseley/design-vault-tracker#907","why":"R907-1","session":"f788df0f-688f-4698-a127-6a9a3debcc01","issue":907,"at":"2026-12-22T19:04:34.061Z"}
+{"source":"filed lucmoseley/design-vault-tracker#908","why":"Its question is the session's own, opened by R907-2; the ticket quotes no new words of his","session":"f788df0f-688f-4698-a127-6a9a3debcc01","issue":908,"at":"2026-12-22T19:16:46.063Z"}
