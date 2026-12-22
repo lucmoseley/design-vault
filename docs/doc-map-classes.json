@@ -15,6 +15,14 @@
 		"route": null,
 		"consumes": null
 	},
+	".claude/rulings/delegated.jsonl": {
+		"section": "Skills & settings",
+		"class": "generated-only",
+		"classQualifier": null,
+		"role": "Delegated decisions — one row per decision id, with its issue and its comment",
+		"route": "workflow-core's `record-delegated-decision.js` only",
+		"consumes": null
+	},
 	".claude/rulings/keys.json": {
 		"section": "Skills & settings",
 		"class": "generated-only",
