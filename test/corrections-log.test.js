@@ -1,7 +1,7 @@
 "use strict";
 require("./no-git-env");
 const assert = require("node:assert/strict");
-const { execFileSync, spawnSync } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
@@ -9,6 +9,7 @@ const { test, after } = require("node:test");
 const { checkCorrectionsLog } = require("../corrections-log.js");
 const { runInProcess } = require("./core-run-in-process.js");
 const installGate = require("./log-gate-files");
+const runLocalGate = require("./run-local-gate.js");
 
 const ROOT = path.join(__dirname, "..");
 
@@ -136,7 +137,7 @@ test("the pre-commit refuses a staged log with a fault and lets a clean one thro
   fs.writeFileSync(file, log(trait));
   git("add", "data");
   git("commit", "-q", "-m", "first correction");
-  const hook = () => spawnSync("sh", [".husky/pre-commit.local"], { cwd: repo, encoding: "utf8" });
+  const hook = () => runLocalGate(repo);
 
   fs.writeFileSync(file, log({ ...trait, words: "too yellow" }));
   git("add", "data");

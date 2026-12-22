@@ -2095,11 +2095,39 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/tall.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-alike.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/probe/cascade-attribute.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/probe/cascade-breakpoints.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/probe/cascade-container.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-containers.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-host-script.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-host.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-names.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2108,6 +2136,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/probe/cascade-prefilter.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-pseudo.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2871,6 +2903,13 @@
 		"test/run-lanes.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/run-local-gate.js": [
+			"test/bundle.test.js",
+			"test/calibration-log.test.js",
+			"test/corrections-log.test.js",
+			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/runner.test.py": [

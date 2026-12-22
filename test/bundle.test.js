@@ -1,12 +1,13 @@
 "use strict";
 require("./no-git-env");
 const assert = require("node:assert/strict");
-const { execFileSync, spawnSync } = require("node:child_process");
+const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { after, test } = require("node:test");
 const { runInProcess } = require("./core-run-in-process.js");
+const runLocalGate = require("./run-local-gate.js");
 const VALIDATOR_FILES = require("./validator-files.js");
 
 const ROOT = path.join(__dirname, "..");
@@ -93,23 +94,18 @@ test("an unknown argument is refused by name", () => {
   }
 });
 
-test("pre-commit.local ends the hook on a refusing gate, under plain sh with more of the hook after it", () => {
+test("pre-commit.local refuses a stale bundle and a malformed gallery", () => {
   const repo = makeRepo(["bundle.js", ...VALIDATOR_FILES, ".husky/pre-commit.local"]);
-  const hook = () => spawnSync("sh", ["-c", ". ./.husky/pre-commit.local; echo HOOK-WENT-ON"], { cwd: repo.dir, encoding: "utf8" });
 
   repo.stage("data/styles.json", "[1]\n");
-  const stale = hook();
-  assert.notEqual(stale.status, 0, "a stale bundle let the hook go on");
-  assert.doesNotMatch(stale.stdout, /HOOK-WENT-ON/);
+  assert.notEqual(runLocalGate(repo.dir).status, 0, "a stale bundle let the hook go on");
   repo.git("reset", "-q", "--", "data/styles.json");
 
   repo.stage("data/gallery.json", '{"broken":');
-  const malformed = hook();
-  assert.notEqual(malformed.status, 0, "a malformed gallery let the hook go on");
-  assert.doesNotMatch(malformed.stdout, /HOOK-WENT-ON/);
+  assert.notEqual(runLocalGate(repo.dir).status, 0, "a malformed gallery let the hook go on");
 });
 
-test("each pre-commit.local gate exits with its checker's own code, beside \"ends the hook on a refusing gate\" (#518)", () => {
+function stubbedGates() {
   const gates = [
     ["validate.js", "data/styles.json"],
     ["bundle.js", "data/vault-data.js"],
@@ -118,14 +114,24 @@ test("each pre-commit.local gate exits with its checker's own code, beside \"end
     ["calibration-log.js", "data/calibration-log.jsonl"],
   ];
   const repo = makeRepo(["bundle.js", "git-read.js", ".husky/pre-commit.local"]);
-  for (const [checker] of gates) fs.writeFileSync(path.join(repo.dir, checker), "process.exit(Number(process.env.STUB_EXIT));\n");
+  for (const [checker] of gates) fs.writeFileSync(path.join(repo.dir, checker), `console.error("${checker} ran");\nprocess.exit(Number(process.env.STUB_EXIT));\n`);
+  return { gates, repo };
+}
+
+test("each pre-commit.local gate refuses with its checker's own code (#518)", () => {
+  const { gates, repo } = stubbedGates();
   for (const [checker, file] of gates) {
     repo.stage(file, "x\n");
-    for (const code of [2, 3]) {
-      const result = spawnSync("sh", ["-c", ". ./.husky/pre-commit.local; echo HOOK-WENT-ON"], { cwd: repo.dir, encoding: "utf8", env: { ...process.env, STUB_EXIT: String(code) } });
-      assert.equal(result.status, code, `${checker}'s gate did not pass exit ${code} on`);
-      assert.doesNotMatch(result.stdout, /HOOK-WENT-ON/);
-    }
+    for (const code of [2, 3]) assert.equal(runLocalGate(repo.dir, { STUB_EXIT: String(code) }).status, code, `${checker}'s gate did not pass exit ${code} on`);
     repo.git("reset", "-q", "--", file);
   }
 });
+
+test("one refused run of pre-commit.local reports every gate's fault (#911)", () => {
+  const { gates, repo } = stubbedGates();
+  for (const [, file] of gates) repo.stage(file, "x\n");
+  const refused = runLocalGate(repo.dir, { STUB_EXIT: "3" });
+  assert.equal(refused.status, 3);
+  assert.deepEqual(refused.stderr.trim().split("\n"), gates.map(([checker]) => `${checker} ran`));
+});
+
