@@ -6,7 +6,7 @@
 	".husky/pre-applypatch": "a42988b25b763e0c",
 	".husky/pre-auto-gc": "141a294ec169057c",
 	".husky/pre-commit": "de9a257fd6038cf2",
-	".husky/pre-commit.local": "0d12a0a61b220959:0d12a0a61b220959",
+	".husky/pre-commit.local": "738e8ae6f717eec3:738e8ae6f717eec3",
 	".husky/pre-merge-commit": "5c3378f34d996d09",
 	".husky/pre-push": "4d5058886dd2dd7b",
 	".husky/prepare-commit-msg": "557f5902c6ce609c"
