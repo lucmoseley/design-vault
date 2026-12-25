@@ -4,7 +4,7 @@
 	"tracker": "lucmoseley/design-vault-tracker",
 	"codeRepo": "lucmoseley/design-vault",
 	"modules": ["comments"],
-	"walkedTo": "v4.13.0",
+	"walkedTo": "v4.14.0",
 	"refillPanel": true,
 	"admissionGate": true,
 	"commands": {
@@ -427,6 +427,11 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
+		},
+		{
+			"tag": "v4.14.0",
+			"type": "notice",
+			"text": "A change of only `.mts`, `.cts` or `.bash` files is now held for a review like any other code change (workflow-core#8543)."
 		}
 	],
 	"pythonRoutes": {
