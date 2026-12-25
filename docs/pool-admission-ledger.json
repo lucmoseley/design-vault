@@ -92,7 +92,7 @@
 		},
 		{
 			"file": ".claude/workflow-core.md",
-			"headline": "A push to your session's queue ref is your own act, never asked of Luc Moseley; after it, in an interactive session, run `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/3.2.1/scripts/landing-status.js --wait` in the background — it exits once each commit has landed on `main` or been dropped, so no timer is guessed. There `result:` never rests on a queue push alone; a background job ends on `result:` once its commits are queued, naming them as queued, not on `main`, and waits on the landing only where its next step needs them there, named in `--for`.",
+			"headline": "A push to your session's queue ref is your own act, never asked of Luc Moseley; after it, in an interactive session, run `node scripts/landing-status.js --wait` in the background — it exits once each commit has landed on `main` or left the queue without landing, so no timer is guessed. There `result:` never rests on a queue push alone; a background job ends on `result:` once its commits are queued, naming them as queued, not on `main`, and waits on the landing only where its next step needs them there, named in `--for`.",
 			"claim": "A session asks Luc Moseley to push its queue ref, or ends its turn on a queue push as if the commit were on `main`.",
 			"route": "no-trigger"
 		},
@@ -248,7 +248,7 @@
 		},
 		{
 			"file": ".claude/workflow-core.md",
-			"headline": "Count sessions with `node /home/lucmo/.claude/plugins/cache/workflow-core/workflow-core/4.13.0/scripts/list-sessions.js`.",
+			"headline": "Count sessions with `node scripts/list-sessions.js`.",
 			"claim": "A session counts sessions by another means and gets a wrong count.",
 			"route": "no-trigger"
 		}
