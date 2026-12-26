@@ -7,6 +7,7 @@ import pathlib
 import sys
 import tempfile
 import time
+import types
 import typing
 import unittest
 import urllib.parse
@@ -21,12 +22,16 @@ sys.path.insert(0, str(SCRIPTS))
 import siblings  # noqa: E402
 
 conditions = siblings.load(str(SCRIPTS), "conditions.py")
+flow = siblings.load(str(SCRIPTS), "check-flow.py")
 runner = siblings.load(str(SCRIPTS), "runner.py")
 
 FACE = pathlib.Path(HERE, "fixtures", "text", "quicksand.ttf")
 DELAY_S = 0.3  # guess, past the ~100 ms an optional face is waited for, #865
 RUN_S = 180  # guess, #501
-NAMED = "the web face Slow 400 never loaded"
+NAMED = (
+    "  - the web face Slow 400 never loaded, so its text is drawn in a fallback; "
+    "make it load, then run again\n"
+)
 
 PAGE = """<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
@@ -127,6 +132,10 @@ def flowed(url, out):
     return r, travel
 
 
+def recorded(url, out):
+    return script("check-flow.py", url, "--records", "--out", out), None
+
+
 def placed(url, out):
     logo = out / "logo.svg"
     logo.write_text(LOGO)
@@ -142,6 +151,16 @@ READERS = {
     "check-layout": swept,
     "check-flow": flowed,
     "check-logo": placed,
+}
+CLOSING = {
+    "check-measure": "The Measure lens is unjudged.",
+    "look zoom": "Nothing was shot.",
+    "look measure": "Nothing was measured.",
+    "look scrub": "Scrub it by eye",
+    "check-layout": "No question is answered.",
+    "check-flow": "Check this page's flow by hand",
+    "check-logo": "Compare it with the file by eye.",
+    "check-flow --records": "No motion record is answered.",
 }
 
 
@@ -166,10 +185,29 @@ class WebFace(unittest.TestCase):  # #865
                 self.assertEqual(got["optional"], got["block"])
 
     def test_a_face_that_never_loads_is_named_and_never_passes(self):
-        for name, reader in READERS.items():
+        for name, reader in {**READERS, "check-flow --records": recorded}.items():
             with self.subTest(name), self.ran(reader, "gone") as (r, _):
                 self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
-                self.assertIn(NAMED, r.stdout)
+                self.assertIn(NAMED + CLOSING[name], r.stdout)
+
+    def test_a_failed_face_leaves_no_layout_json(self):
+        with tempfile.TemporaryDirectory() as out:
+            left = pathlib.Path(out, "layout.json")
+            left.write_text("{}")
+            r, _ = swept(f"{self.origin}/?gone", pathlib.Path(out))
+            self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
+            self.assertFalse(left.exists())
+
+    def test_a_motion_records_load_draws_a_late_optional_face(self):
+        widths = []
+        with runner.chromium() as browser:
+            for display in ("optional", "block"):
+                at = types.SimpleNamespace(
+                    url=f"{self.origin}/?{display}", timeout=runner.LOAD_TIMEOUT_MS
+                )
+                page = flow.Opener(browser, at)({"width": 1440, "height": 900})
+                widths.append(page.evaluate("mover.offsetWidth"))
+        self.assertEqual(*widths)
 
     def test_an_unused_face_is_no_failure_and_optional_still_reads_as_written(self):
         with (
