@@ -374,7 +374,7 @@ class FollowedLinks(unittest.TestCase):  # #863
             asked = []
 
             class Handler(localhost.QuietFiles):
-                def do_GET(self, asked=asked):
+                def do_GET(self, asked=asked):  # noqa: N802
                     asked.append(self.path)
                     super().do_GET()
 

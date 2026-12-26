@@ -275,7 +275,7 @@ WAYS = cross.parse("vault.ways | ways | >= 2\nvault.ways | home-hub | pages <= 4
 FLOW = cross.parse("vault.back | back\nvault.repeat | repeat")
 
 
-def answer(table, pages=None, walks=(), home="h", unread=()):
+def answer(table, pages=None, *, walks=(), home="h", unread=()):
     return cross.findings(
         table, pages or {}, list(walks), phones=None, home=home, unread=unread
     )[0]
