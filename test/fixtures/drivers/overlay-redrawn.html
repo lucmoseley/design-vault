@@ -31,6 +31,7 @@
       const ONCE = asked.get("once");
       const UNNAMED = asked.has("unnamed");
       const HIDDEN = asked.has("hidden");
+      const EXPANDED = !asked.has("bare");
 
       function menu(key, label, { keeps, once, renames, stays }) {
         const box = document.createElement("div");
@@ -39,12 +40,14 @@
         const names = (part) => (UNNAMED ? "" : ` aria-controls="${key}-${part}"`);
         const now = { open: false, sub: false, at: -1, spent: false };
         const trigger = () =>
-          `<button type="button"${id("trigger")} aria-haspopup="menu" aria-expanded="${now.open}"${names("menu")}>${renames && now.open ? "Shut " : ""}${label}</button>`;
+          `<button type="button"${id("trigger")} aria-haspopup="menu"${EXPANDED ? ` aria-expanded="${now.open}"` : ""}${names("menu")}>${renames && now.open ? "Shut " : ""}${label}</button>`;
         const content = () =>
           !now.open && !HIDDEN
             ? ""
             : `<div${id("menu")} role="menu"${now.open ? "" : " hidden"}>` +
-              `<button type="button" role="menuitem"${id("share")} aria-haspopup="menu" aria-expanded="${now.sub}"${names("sub")}>Share</button>` +
+              (once === "submenu" && now.spent
+                ? ""
+                : `<button type="button" role="menuitem"${id("share")} aria-haspopup="menu" aria-expanded="${now.sub}"${names("sub")}>Share</button>`) +
               (now.sub ? `<div${id("sub")} role="menu"><button type="button" role="menuitem">Mail</button></div>` : "") +
               `<button type="button" role="menuitem">Rename</button></div>`;
         const items = () => [...box.querySelectorAll("[role=menuitem]")];
@@ -66,6 +69,7 @@
           draw();
         }
         function shut() {
+          if (once === "never") return;
           Object.assign(now, { open: false, sub: keeps && now.sub, spent: true });
           draw();
           box.querySelector("button")?.focus();

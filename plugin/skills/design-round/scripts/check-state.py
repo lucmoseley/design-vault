@@ -133,15 +133,16 @@ starting with # are skipped.
   time-limit      warn ms >= N; horizon ms H: under a fake clock, a page that
                   leaves itself for another document within H warns N ms or
                   more before, and one button in the warning restarts the
-                  limit; the first change of address after load that keeps
-                  the document is put to review, as a view a limit ends or
-                  only a carousel's next slide
+                  limit; each new address after load that keeps the document
+                  is put to review, the first four and the last where there
+                  are more than five, as a view a limit ends or only a
+                  carousel's next slide
 
 Each record id's finding is fail where any check misses, else not judged
 where a check could not run, else pass, or no match where nothing applied.
 Under review, which never changes an answer, go a described control on-input
 finds a change on, a key single-key leaves to a setting, what axe cannot
-decide, and time-limit's change of address. DIR/state.json holds every
+decide, and time-limit's changes of address. DIR/state.json holds every
 finding; an earlier run's is deleted.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
@@ -162,6 +163,7 @@ import crash_exit  # noqa: E402
 crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
+import collections  # noqa: E402
 import colorsys  # noqa: E402
 import contextlib  # noqa: E402
 import io  # noqa: E402
@@ -194,6 +196,7 @@ TABLE = os.path.join(HERE, "check-state.table")
 ITEMS = "; "
 VIEWPORT = dict(zip(("width", "height"), conditions.DESKTOP_WINDOW, strict=True))
 LEAVE_POLL_MS = 50  # guess, #868
+VIEWS_SAID = 5  # guess, #868
 TRACK_CLICK = 0.25  # guess, #312
 TRACK_ENDS = (0.03, 0.97)  # guess, #312
 DRAG_PAST = (40, 60)  # guess, #312
@@ -805,7 +808,7 @@ def check_click_opens(run, line, ans):
                 if o.trigger is not None and o.kind != "dialog"
             ]
             for ov in ovs:
-                overlay.read(page, ov)
+                overlay.refind(page, ov)
                 at = info(page, ov.trigger)
                 if not overlay.open(page, ov, by="click")["open"]:
                     ans.miss(line, at, "a click does not open it")
@@ -2523,14 +2526,12 @@ def _submenus(page, ov, line, ans):
             overlay.close(page, ov, by="click")["open"]
             and overlay.close(page, ov, by="escape")["open"]
         ):
-            raise overlay.OverlayError(f"{ov.name} does not shut")
+            raise overlay.OverlayError(ov, "does not shut")
         if not overlay.open(page, ov, by="click")["open"]:
-            raise overlay.OverlayError(f"{ov.name} does not open again once shut")
+            raise overlay.OverlayError(ov, "does not open again once shut")
         got = overlay.read(page, sub)
         if got["gone"]:
-            raise overlay.OverlayError(
-                f"{sub.name} is not there when its menu opens again"
-            )
+            raise overlay.OverlayError(sub, "is not there when its menu opens again")
         if got["open"] or got["expanded"] == "true":
             ans.miss(
                 line,
@@ -2538,7 +2539,6 @@ def _submenus(page, ov, line, ans):
                 "closing its menu leaves this submenu open",
             )
         ans.met(line)
-    _shut(page, ov)
 
 
 def check_submenu(run, line, ans):
@@ -2546,13 +2546,14 @@ def check_submenu(run, line, ans):
         for ov in overlay.find(page):
             if ov.trigger is None or ov.kind == "dialog":
                 continue
-            overlay.read(page, ov)
+            overlay.refind(page, ov)
             at = info(page, ov.trigger)
             try:
                 _submenus(page, ov, line, ans)
             except overlay.OverlayError as exc:
                 expected(exc, "said as not judged")
                 ans.unjudged(line, at, str(exc))
+            _shut(page, ov)
 
 
 def check_interrupt(run, line, ans):
@@ -2727,6 +2728,10 @@ def check_expanded(run, line, ans):
                     f'shut, it reads aria-expanded {shut["expanded"]!r}, not "false"',
                 )
             got = overlay.open(page, ov, by="click")
+            if got["gone"]:
+                ans.unjudged(line, at, "opening its menu took it off the page")
+                _shut(page, ov)
+                continue
             if got["open"] and got["expanded"] != "true":
                 ans.miss(
                     line,
@@ -2887,25 +2892,37 @@ def check_exit(run, line, ans):
 
 TIME_JS = r"""
 (() => {
-  const tell = (kind, extra) => window.__stTime?.(kind, Date.now(), extra ?? null);
-  let here = location.href, asked = null, loaded = false, viewed = false;
+  const doc = window.__stDoc = Math.random();
+  const tell = (kind, extra, at) => window.__stTime?.(kind, at ?? Date.now(), extra ?? null, doc);
+  const told = new Set();
+  let here = location.href, asked = null, at = 0, turned = null, loaded = false;
   addEventListener("pageshow", () => { loaded = true; });
+  for (const [owner, names] of [[History, ["back", "forward", "go"]], [window.Navigation, ["back", "forward", "traverseTo"]]]) {
+    for (const name of owner ? names : []) {
+      const turn = owner.prototype[name];
+      owner.prototype[name] = function (...to) {
+        turned = Date.now();
+        return turn.apply(this, to);
+      };
+    }
+  }
   window.navigation?.addEventListener("navigate", (e) => {
     const { url, sameDocument } = e.destination;
-    if (sameDocument || url === asked) return;
+    at = (e.navigationType === "traverse" && turned) || Date.now();
+    if (sameDocument || url === asked || e.downloadRequest != null) return;
     asked = url;
-    tell("leaving", true);
+    tell("leaving", url, at);
   });
   window.navigation?.addEventListener("currententrychange", () => {
     const was = here;
     here = navigation.currentEntry.url;
     if (here === asked) {
       asked = null;
-      tell("leaving", false);
+      tell("leaving", null);
     }
-    if (!loaded || viewed || here === was) return;
-    viewed = true;
-    tell("view", here);
+    if (!loaded || here === was || told.has(here)) return;
+    told.add(here);
+    tell("view", here, at);
   });
   addEventListener("DOMContentLoaded", () => {
     tell("load");
@@ -2932,46 +2949,71 @@ PRESS_JS = r"""(name) => {
 def _timed(run, run_for, press=None, then=0):
     from playwright.sync_api import Error as PlaywrightError
 
-    seen = {}
+    docs, shown = collections.defaultdict(dict), None
     with conditions.open_page(
         run.browser, "about:blank", viewport=VIEWPORT, timeout=run.timeout
     ) as page:
 
-        def heard(src, kind, t, extra):
-            if src["frame"] != page.main_frame or "expire" in seen:
+        def heard(src, kind, t, extra, doc):
+            nonlocal shown
+            if src["frame"] == page.main_frame:
+                shown = doc
+            elif kind != "warn":
                 return
-            if kind == "leaving":
-                seen[kind] = t if extra else None
+            seen = docs[shown]
+            if kind == "view":
+                seen.setdefault(kind, []).append((t, extra))
+            elif kind == "leaving":
+                seen[kind] = (t, extra)
+                if extra is None:
+                    del seen[kind]
             else:
                 seen.setdefault(kind, (t, extra))
 
-        def left(_page):
-            if seen.get("leaving"):
-                seen.setdefault("expire", (seen["leaving"], None))
+        def downloaded(download):
+            if docs[shown].get("leaving", (0, None))[1] == download.url:
+                del docs[shown]["leaving"]
+
+        def after_leaving(doc):
+            end = time.monotonic() + run.timeout / 1000
+            while True:
+                page.wait_for_timeout(LEAVE_POLL_MS)
+                try:
+                    now = page.evaluate("window.__stDoc")
+                except PlaywrightError as exc:
+                    expected(exc, "asked again once the next document is in")
+                    now = doc
+                if now != doc or "leaving" not in docs[doc] or time.monotonic() >= end:
+                    return now
 
         def pass_time(ms):
+            stopped = None
             try:
                 page.clock.run_for(int(ms))
-            except PlaywrightError:
-                if not seen.get("leaving"):
-                    raise
-            end = time.monotonic() + run.timeout / 1000
-            while (
-                seen.get("leaving") and "expire" not in seen and time.monotonic() < end
-            ):
-                page.wait_for_timeout(LEAVE_POLL_MS)
+            except PlaywrightError as exc:
+                expected(exc, "raised below unless the page left")
+                stopped = exc
+            if after_leaving(doc) != doc:
+                seen["expire"] = seen.pop("leaving", (None, None))
+            elif stopped:
+                raise stopped
 
         page.context.expose_binding("__stTime", heard)
         page.context.add_init_script(TIME_JS)
         guard(page.context, run.url)
         page.clock.install()
+        page.on("download", downloaded)
         page.goto(run.url)
-        page.on("domcontentloaded", left)
+        doc, landed = None, page.evaluate("window.__stDoc")
+        end = time.monotonic() + run.timeout / 1000
+        while landed != doc and time.monotonic() < end:
+            doc, landed = landed, after_leaving(landed)
+        seen = docs[doc]
         pass_time(run_for)
         if (
             press is not None
             and "expire" not in seen
-            and page.evaluate(PRESS_JS, press)
+            and any(frame.evaluate(PRESS_JS, press) for frame in page.frames)
         ):
             pass_time(then)
     return seen
@@ -2983,13 +3025,31 @@ def check_time_limit(run, line, ans):
     if "load" not in seen:
         return
     load, ends = seen["load"][0], seen.get("expire", (math.inf, None))[0]
-    if "view" in seen and seen["view"][0] < ends:
-        at, address = seen["view"]
+    if ends is None:
+        ans.unjudged(line, None, "it leaves for another page, at a time not seen")
+        return
+    if "leaving" in seen:
+        at, address = seen["leaving"]
+        ans.unjudged(
+            line,
+            None,
+            f"it asks for {address} {(at - load) / 1000:.0f} s after load, "
+            f"and nothing came within {run.timeout / 1000:g} s",
+        )
+    views = [view for view in seen.get("view", []) if view[0] < ends]
+    said = [*views[: VIEWS_SAID - 1], *views[VIEWS_SAID - 1 :][-1:]]
+    for at, address in said:
         ans.review(
             line,
             None,
             f"its address becomes {address} {(at - load) / 1000:.0f} s after load in the same document: "
             "see whether a time limit ends there",
+        )
+    if len(views) > len(said):
+        ans.review(
+            line,
+            None,
+            f"{len(views) - len(said)} more changes of address come before the last one",
         )
     if "expire" not in seen:
         return
@@ -3010,7 +3070,7 @@ def check_time_limit(run, line, ans):
     since = warned - load
     for name in seen["warn"][1] or []:
         again = _timed(run, since + 1, press=name, then=ends - warned + 1000)
-        if "expire" not in again:
+        if "expire" not in again and "leaving" not in again:
             return
     ans.miss(line, None, "no button in the time-limit warning restarts the limit")
 

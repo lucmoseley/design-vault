@@ -31,7 +31,8 @@ FIXTURES = pathlib.Path(HERE, "fixtures", "state").resolve()
 FAULT = FIXTURES / "tier01-fault.html"
 CLEAN = FIXTURES / "tier01-clean.html"
 EXEMPT = FIXTURES / "tier01-exempt.html"
-REDRAWN = (FIXTURES.parent / "drivers" / "overlay-redrawn.html").as_uri()
+MENUS = pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html")
+REDRAWN = MENUS.resolve().as_uri()
 with open(state.TABLE, encoding="utf8") as fh:
     TABLE_TEXT = fh.read()
 TABLE = state.parse(TABLE_TEXT)
@@ -427,9 +428,15 @@ class TheRulesExemptions(unittest.TestCase):
         self.assertEqual(code, 1, printed)
 
 
-class Attachment(localhost.QuietFiles):
+LEAVE_TIMEOUT_MS = 5000  # guess, #868
+TIME_LINE = "vault.time-limit | time-limit | warn ms >= 20000; horizon ms 72000000"
+
+
+class Answers(localhost.QuietFiles):
     @typing.override
     def do_GET(self):
+        if self.path == "/slow":
+            time.sleep(LEAVE_TIMEOUT_MS / 1000 + 1)
         if self.path != "/attachment":
             return super().do_GET()
         self.send_response(200)
@@ -443,16 +450,16 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
 
     @classmethod
     def setUpClass(cls):
-        cls.site = cls.enterClassContext(localhost.served(Attachment, FIXTURES))
+        cls.site = cls.enterClassContext(localhost.served(Answers, FIXTURES))
 
-    def judged(self, query):
-        _, printed, err = self.run_line(
+    def judged(self, query, exits=0):
+        code, printed, err = self.run_line(
             f"{self.site}/address.html?{query}",
-            "vault.time-limit | time-limit | warn ms >= 20000; horizon ms 72000000",
+            TIME_LINE,
             "--timeout",
-            5000,
+            LEAVE_TIMEOUT_MS,
         )
-        self.assertIn("vault.time-limit: ", printed, err)
+        self.assertEqual(code, exits, printed + err)
         return printed.split("\n", 1)[1].strip()
 
     def test_a_redirect_fails_at_its_own_time_whatever_the_address_did_before(self):
@@ -462,10 +469,12 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             "tidied",
             "poll",
             "attachment&redirect",
+            "submit",
+            "landing",
         ):
             with self.subTest(query):
                 self.assertEqual(
-                    self.judged(query),
+                    self.judged(query, exits=1),
                     "vault.time-limit: fail\n"
                     "  - [time-limit] the page: the page leaves itself 1800 s after load, with no warning",
                 )
@@ -475,13 +484,46 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             with self.subTest(query):
                 self.assertEqual(self.judged(query), "vault.time-limit: no match")
 
+    def test_a_page_that_asks_to_leave_and_gets_no_answer_is_not_judged(self):
+        self.assertRegex(
+            self.judged("slow"),
+            r"^vault\.time-limit: not judged\n"
+            r"  \? \[time-limit\] the page: it asks for \S+/slow 1800 s after load, and nothing came within 5 s$",
+        )
+
+    def test_a_leave_whose_time_was_not_seen_is_not_judged(self):
+        (line,) = state.parse(TIME_LINE + "\n")
+        ans = state.rule_table.Answers([line], "where", "fault", review=True)
+        seen = {"load": (0, None), "expire": (None, None)}
+        with mock.patch.object(state, "_timed", return_value=seen):
+            state.check_time_limit(None, line, ans)
+        (found,) = ans.done()
+        self.assertEqual(found["answer"], "not judged")
+
+    def test_a_warning_in_a_frame_counts_and_its_button_is_pressed(self):
+        self.assertEqual(
+            self.judged("warned&redirect", exits=1),
+            "vault.time-limit: fail\n"
+            "  - [time-limit] the page: no button in the time-limit warning restarts the limit",
+        )
+
+    def test_every_timed_change_of_address_is_said_up_to_five(self):
+        printed = self.judged("early&push")
+        self.assertRegex(printed, r"#home 1 s after load")
+        self.assertRegex(printed, r"#signed-out 1800 s after load")
+        printed = self.judged("steps")
+        for step in (1, 2, 3, 4, 7):
+            self.assertIn(f"#step-{step} {step * 1800} s after load", printed)
+        self.assertNotIn("#step-5", printed)
+        self.assertIn("2 more changes of address come before the last one", printed)
+
     def test_a_view_change_before_the_page_leaves_hides_neither(self):
-        printed = self.judged("intercept&reload")
+        printed = self.judged("intercept&reload", exits=1)
         self.assertIn("signed-out 1800 s after load in the same document", printed)
         self.assertIn("the page leaves itself 3600 s after load", printed)
 
     def test_a_timed_view_change_goes_to_review_with_its_time(self):
-        for query in ("push", "intercept", "replace&push"):
+        for query in ("push", "intercept", "replace&push", "back"):
             with self.subTest(query):
                 self.assertRegex(
                     self.judged(query),
@@ -494,7 +536,7 @@ class RedrawnMenus(unittest.TestCase):  # #868
     run_line = TheCommandLine.run_line
 
     def test_a_menu_that_shuts_its_submenu_passes_however_it_is_redrawn(self):
-        for redraws in ("whole", "content"):
+        for redraws in ("whole", "content", "whole&unnamed&renames"):
             for line in (
                 "vault.submenu-close | submenu",
                 "vault.expanded-state | expanded | axe aria-valid-attr-value",
@@ -509,10 +551,11 @@ class RedrawnMenus(unittest.TestCase):  # #868
     def test_a_submenu_that_comes_back_open_fails(self):
         for redraws in ("whole", "content"):
             with self.subTest(redraws):
-                _, printed, _ = self.run_line(
+                code, printed, _ = self.run_line(
                     f"{REDRAWN}?redraws={redraws}&keeps",
                     "vault.submenu-close | submenu",
                 )
+                self.assertEqual(code, 1, printed)
                 self.assertIn("vault.submenu-close: fail", printed)
                 self.assertIn(
                     'button#file-share "Share": closing its menu leaves this submenu open',
@@ -520,28 +563,45 @@ class RedrawnMenus(unittest.TestCase):  # #868
                 )
 
     def test_a_menu_another_one_takes_away_leaves_the_check_not_judged(self):
-        _, printed, _ = self.run_line(
+        code, printed, _ = self.run_line(
             f"{REDRAWN}?once=other",
             "vault.expanded-state | expanded | axe aria-valid-attr-value",
         )
+        self.assertEqual(code, 0, printed)
         self.assertIn("vault.expanded-state: not judged", printed)
         self.assertIn(
             '? [expanded] button#edit-trigger "Edit": another menu took it off the page',
             printed,
         )
 
+    def test_a_trigger_lost_as_its_menu_opens_leaves_the_open_state_not_judged(self):
+        code, printed, _ = self.run_line(
+            f"{REDRAWN}?redraws=whole&unnamed&renames&bare",
+            "vault.expanded-state | expanded | axe aria-valid-attr-value",
+        )
+        self.assertEqual(code, 1, printed)
+        self.assertIn("shut, it reads aria-expanded None", printed)
+        self.assertIn("opening its menu took it off the page", printed)
+        self.assertNotIn("open, it reads", printed)
+
     def test_a_menu_that_does_not_come_back_is_not_judged_and_the_next_one_is(self):
         for once, said in (
-            ("trigger", "is no longer on the page"),
-            ("menu", "does not open again once shut"),
+            ("trigger", 'button#file-trigger "File" is no longer on the page'),
+            ("menu", 'button#file-trigger "File" does not open again once shut'),
+            ("never", 'button#file-trigger "File" does not shut'),
+            (
+                "submenu",
+                'button#file-share "Share" is not there when its menu opens again',
+            ),
         ):
             with self.subTest(once):
-                _, printed, _ = self.run_line(
+                code, printed, _ = self.run_line(
                     f"{REDRAWN}?redraws=whole&once={once}",
                     "vault.submenu-close | submenu",
                 )
+                self.assertEqual(code, 1, printed)
                 self.assertIn(
-                    f'? [submenu] button#file-trigger "File": button#file-trigger "File" {said}',
+                    f'? [submenu] button#file-trigger "File": {said}',
                     printed,
                 )
                 self.assertIn(
@@ -556,13 +616,16 @@ class OneCheckStopping(unittest.TestCase):
 
         table = state.parse("vault.a | reveal\n")
         run = types.SimpleNamespace(popups=[])
+        gone = state.overlay.OverlayError(
+            types.SimpleNamespace(name="Target"), "closed"
+        )
         for error, name in (
-            (PlaywrightError, "Error"),
-            (state.overlay.OverlayError, "OverlayError"),
+            (PlaywrightError("Target closed"), "Error"),
+            (gone, "OverlayError"),
         ):
             with self.subTest(name):
                 err = io.StringIO()
-                stops = mock.Mock(side_effect=error("Target closed"))
+                stops = mock.Mock(side_effect=error)
                 with (
                     mock.patch.dict(state.RUNS, {"reveal": stops}),
                     contextlib.redirect_stderr(err),

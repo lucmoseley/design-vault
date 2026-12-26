@@ -541,7 +541,7 @@ def _closed(page, ov):
 
     try:
         page.wait_for_function(
-            "(el) => !el.isConnected || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })",
+            "(el) => {" + overlay.LIB_JS + "return !isOpen(el); }",
             arg=ov.target,
             timeout=overlay.SETTLE_CAP_MS,
         )

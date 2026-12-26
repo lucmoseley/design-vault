@@ -78,6 +78,7 @@ RUNS = (
     "resting-faint",
     "resting-strip",
     "menu-redrawn",
+    "menu-wrapped",
     "menu-gone",
     "details-closed",
     "details-open",
@@ -86,6 +87,7 @@ RUNS = (
 MENUS = pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html").resolve()
 PAGES = {
     "menu-redrawn": f"{MENUS.as_uri()}?redraws=whole",
+    "menu-wrapped": f"{MENUS.as_uri()}?redraws=content&unnamed",
     "menu-gone": f"{MENUS.as_uri()}?redraws=whole&once=trigger",
 }
 PARTS = os.path.join(FIXTURES, "keyboard-tier01-parts.json")
@@ -1762,11 +1764,14 @@ class Questions(unittest.TestCase):
     def test_a_menu_redrawn_at_each_key_passes_and_one_gone_once_shut_is_unmeasured_868(
         self,
     ):
-        _, stdout, stderr, found = DONE["menu-redrawn"]
-        self.assertIsNotNone(found, stdout + stderr)
-        self.assertEqual(found["answers"]["vault.menu-focus"]["answer"], "pass", stdout)
-        _, stdout, stderr, found = DONE["menu-gone"]
-        self.assertIsNotNone(found, stdout + stderr)
+        for name in ("menu-redrawn", "menu-wrapped"):
+            code, stdout, stderr, found = DONE[name]
+            self.assertEqual(code, 0, stdout + stderr)
+            self.assertEqual(
+                found["answers"]["vault.menu-focus"]["answer"], "pass", stdout
+            )
+        code, stdout, stderr, found = DONE["menu-gone"]
+        self.assertEqual(code, 1, stdout + stderr)
         self.assertIn(
             'button#file-trigger "File" is no longer on the page',
             " ".join(map(str, found["answers"]["vault.menu-focus"]["unmeasured"])),

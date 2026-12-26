@@ -263,6 +263,7 @@ class RedrawnOverlays(unittest.TestCase):  # #868
             "redraws=whole",
             "redraws=whole&unnamed",
             "redraws=whole&renames",
+            "redraws=whole&unnamed&renames",
             "redraws=whole&hidden",
             "redraws=content",
             "redraws=content&unnamed",
@@ -294,6 +295,18 @@ class RedrawnOverlays(unittest.TestCase):  # #868
                         )
                         self.assertIn("File", state["control"])
 
+    def test_a_menu_redrawn_between_two_calls_is_closed_by_its_live_control(self):
+        page, ov = self.opened("redraws=whole")
+        overlay.open(page, ov)
+        page.evaluate("() => { menus.firstChild.innerHTML += ''; }")
+        self.assertFalse(overlay.close(page, ov, by="click")["open"])
+
+    def test_the_wrapper_of_a_renamed_trigger_is_not_taken_for_its_menu(self):
+        page, ov = self.opened("redraws=whole&unnamed&renames&bare")
+        state = overlay.open(page, ov)
+        self.assertEqual((state["open"], state["gone"]), (True, True))
+        self.assertNotIn("File", ov.target.inner_text())
+
     def test_a_trigger_the_page_draws_no_more_reads_gone_and_is_not_opened(self):
         page, ov = self.opened("once=trigger")
         overlay.open(page, ov)
@@ -302,8 +315,11 @@ class RedrawnOverlays(unittest.TestCase):  # #868
             (state["open"], state["expanded"], state["gone"]), (False, None, True)
         )
         self.assertIsNone(overlay.close(page, ov, by="click")["control"])
-        with self.assertRaisesRegex(overlay.OverlayError, "no longer on the page"):
+        with self.assertRaisesRegex(
+            overlay.OverlayError, "no longer on the page"
+        ) as raised:
             overlay.open(page, ov)
+        self.assertIs(raised.exception.overlay, ov)
 
     def test_another_element_in_a_gone_menus_place_is_not_taken_for_it(self):
         page, ov = self.opened("redraws=whole&unnamed")

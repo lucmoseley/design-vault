@@ -99,12 +99,12 @@ const roleOf = (el) => (el.matches(OVERLAYS) ? el.getAttribute("role") || el.loc
 const markOf = (el) => {
   if (!el) return null;
   const path = pathOf(el);
-  return { path, unique: path === "#" + CSS.escape(el.id), role: roleOf(el), name: describe(el) };
+  return { path, unique: path === "#" + CSS.escape(el.id), role: roleOf(el), names: [describe(el)] };
 };
 const refound = (mark) => {
   const el = mark && document.querySelector(mark.path);
   if (!el) return null;
-  return mark.unique || (mark.role ? roleOf(el) === mark.role : describe(el) === mark.name) ? el : null;
+  return mark.unique || (mark.role ? roleOf(el) === mark.role : mark.names.includes(describe(el))) ? el : null;
 };
 """
 
@@ -194,13 +194,19 @@ SETTLE_JS = (
 MARKS_JS = "(els) => {" + LIB_JS + "return els.map(markOf); }"
 
 REFIND_JS = (
-    "([trigger, target, marks]) => {"
+    "([trigger, target, marks, pressed]) => {"
     + LIB_JS
     + r"""
   const was = target;
-  if (trigger && !trigger.isConnected) trigger = refound(marks.trigger) || trigger;
+  if (trigger && !trigger.isConnected) {
+    const there = document.querySelector(marks.trigger.path);
+    const renamed = pressed && there?.getAttribute("aria-expanded") === "true";
+    if (renamed) marks.trigger.names.push(describe(there));
+    trigger = renamed ? there : refound(marks.trigger) || trigger;
+  }
   if (!target?.isConnected) target = refound(marks.target);
-  return { trigger, target, gone: Boolean(trigger && !trigger.isConnected), moved: target !== was, mark: markOf(target) };
+  return { trigger, target, gone: Boolean(trigger && !trigger.isConnected), moved: target !== was,
+    marks: { trigger: marks.trigger, target: markOf(target) || marks.target } };
 }"""
 )
 
@@ -211,9 +217,10 @@ DRAWN_JS = (
 )
 
 DREW_JS = (
-    "([before, trigger]) => {"
+    "([before, was, mark]) => {"
     + LIB_JS
     + r"""
+  const trigger = was.isConnected ? was : document.querySelector(mark.path) || was;
   const fresh = new Set([...document.querySelectorAll("*")].filter((el) => !before.has(el) &&
     !trigger.contains(el) && !el.contains(trigger) && drawn(el)));
   const roots = [...fresh].filter((el) => !fresh.has(el.parentElement));
@@ -252,7 +259,9 @@ class Overlay:
 
 
 class OverlayError(Exception):
-    pass
+    def __init__(self, ov, what):
+        super().__init__(f"{ov.name} {what}")
+        self.overlay = ov
 
 
 _trials: dict[tuple[str, str], dict[str, str]] = {}
@@ -366,18 +375,17 @@ def _openers(page, orphans):
         context.close()
 
 
-def refind(page, ov):
-    got = page.evaluate_handle(REFIND_JS, [ov.trigger, ov.target, ov.marks])
+def refind(page, ov, *, pressed=False):
+    got = page.evaluate_handle(REFIND_JS, [ov.trigger, ov.target, ov.marks, pressed])
     ov.trigger = got.get_property("trigger").as_element()
     ov.target = got.get_property("target").as_element()
-    if ov.target:
-        ov.marks["target"] = got.get_property("mark").json_value()
+    ov.marks = got.get_property("marks").json_value()
     return {k: got.get_property(k).json_value() for k in ("gone", "moved")}
 
 
-def _settle_refound(page, ov):
+def _settle_refound(page, ov, *, pressed=False):
     settled = settle(page, ov.target)
-    if refind(page, ov)["moved"] and ov.target:
+    if refind(page, ov, pressed=pressed)["moved"] and ov.target:
         settled = settle(page, ov.target)
     return settled
 
@@ -442,7 +450,7 @@ def open(page, ov, by="click", key="Enter"):
     if ov.trigger is None:
         raise ValueError(f"{ov.name} has no trigger: it opened by itself")
     if refind(page, ov)["gone"]:
-        raise OverlayError(f"{ov.name} is no longer on the page")
+        raise OverlayError(ov, "is no longer on the page")
     before = None if ov.target else page.evaluate_handle(DRAWN_JS)
     if by == "click":
         ov.trigger.click(timeout=ACTION_TIMEOUT_MS)
@@ -451,9 +459,11 @@ def open(page, ov, by="click", key="Enter"):
         page.keyboard.press(key)
     else:
         raise ValueError(f"open by 'click' or 'keyboard', not {by!r}")
-    settled = _settle_refound(page, ov)
+    settled = _settle_refound(page, ov, pressed=True)
     if ov.target is None and before is not None:
-        ov.target = page.evaluate_handle(DREW_JS, [before, ov.trigger]).as_element()
+        ov.target = page.evaluate_handle(
+            DREW_JS, [before, ov.trigger, ov.marks["trigger"]]
+        ).as_element()
         if ov.target:
             settled = settle(page, ov.target)
     return {**read(page, ov), "settled": settled}

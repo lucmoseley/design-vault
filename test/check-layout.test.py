@@ -1541,14 +1541,15 @@ class Records(unittest.TestCase):
             )
             self.assertEqual(found["records"]["not_judged"][record], layout.UNREAD)
 
-    def test_a_menu_another_one_takes_away_leaves_the_sheet_record_not_judged(self):
-        menus = pathlib.Path(FIXTURES, "..", "drivers", "overlay-redrawn.html")
+    def test_a_menu_another_one_takes_away_leaves_the_sheet_record_not_judged_868(self):
+        menus = pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html")
         with tempfile.TemporaryDirectory() as out:
             r = run_it(
                 f"{menus.resolve().as_uri()}?once=other",
                 *("--out", out, "--widths", "390-390", "--records"),
             )
             found = child.output_json(r, pathlib.Path(out, "layout.json"))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
         self.assertEqual(
             found["records"]["not_judged"]["vault.popover-sheet"],
             'button#edit-trigger "Edit" is no longer on the page',
