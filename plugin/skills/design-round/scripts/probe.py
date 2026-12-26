@@ -37,8 +37,8 @@ READS, one value per element:
                        is not ranked against other layers
   resolved:<property>  the authored: text with each var() replaced by what the
                        custom property was given or by its fallback, units as
-                       written; not judged where @property gives a type, which
-                       leaves only a computed px
+                       written; not judged where @property gives a type such
+                       as <length>, which keeps only the computed value
   attr:<name>          an attribute, absent where unset; a number where it is one
   xheight              the font's x-height over its size, by the ex unit
   face:<descriptor>    with fonts: a FontFace descriptor by its CSS name,
@@ -59,10 +59,12 @@ READS, one value per element:
                        body's in WCAG contrast, against its parent's in WCAG
                        contrast, and against its parent's in CIEDE2000
   row-distance         its ground against that of the first row after it, in
-                       CIEDE2000: the first list item, table row or ARIA row or
-                       option, or block with a like sibling next, each read on
-                       the first cell or child that covers it; not judged where
-                       no row follows
+                       CIEDE2000: the first list item, table row, ARIA row or
+                       option, or block stacked with one like it, else the first
+                       block with text, else a row not drawn. A p, a line of
+                       buttons and another element the line selects are no row.
+                       Each is read on the first cell or child that covers it;
+                       not judged where no row follows
   edge-contrast        the higher contrast of its fill or its top border
                        against its backdrop
   webfont, synthesised 1 where its first family is a loaded web face, and
@@ -73,7 +75,8 @@ READS, one value per element:
                        how many different values <read> gives across the
                        selection, exactly, or in each group `within` names:
                        grouping near values, as designlang buckets shadows,
-                       is the calling rule's. A miss lists the values
+                       is the calling rule's. A miss lists the values at the
+                       first width it holds at, and says where they change
 A read may start parent, prev, next, body or root to read that element
 instead, prev and next the element siblings either side, and two
 reads may be joined by per, minus or times: style:line-height per
@@ -193,7 +196,8 @@ KEYWORD_READS = (
     "selector",
 )
 READ_FORMS = (
-    "style:, authored:, resolved:, attr:, face:, decl:, pixels: or one of "
+    ", ".join(f"{kind}:" for kind in NAMED_READS)
+    + " or one of "
     + ", ".join(KEYWORD_READS)
 )
 COLOUR_READS = ("style", "ground", "backdrop", "decl")
@@ -542,14 +546,11 @@ ROWS_JS = (
     + RGBA_JS
     + r"""
 const rowsOf = (els, { reads, groups, all, stash, places }) => {
-  const clipped = (el, cs, r) => {
-    if (r.width <= 1 && r.height <= 1 && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) return true;
-    return clipRectGone(cs, r) || insetGone(el, cs);
-  };
   const TOP_LAYER = ':modal, :popover-open, :fullscreen';
   // https://www.w3.org/TR/css-overflow-3/#overflow-control
   const NO_OVERFLOW = /^(contents|inline|table-(row|column)(-group)?|table-(header|footer)-group)$/;
-  // https://www.w3.org/TR/css-position-3/#fixed-positioning-containing-block
+  const REPLACED = 'img, video, canvas, iframe, embed, object, svg, svg *';
+  // https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Containing_block
   const holdsFixed = (cs) => ['transform', 'translate', 'scale', 'rotate', 'perspective', 'filter', 'backdropFilter'].some((p) => cs[p] !== 'none')
     || cs.transformStyle === 'preserve-3d' || /\b(paint|layout|strict|content)\b/.test(cs.contain) || cs.contentVisibility !== 'visible'
     || /\b(transform|translate|scale|rotate|perspective|filter|contain)\b/.test(cs.willChange);
@@ -560,27 +561,28 @@ const rowsOf = (els, { reads, groups, all, stash, places }) => {
       const boxed = cs.display !== 'contents';
       const fixed = boxed && holdsFixed(cs);
       boxes.set(el, {
-        out: boxed && (cs.position === 'absolute' || cs.position === 'fixed') ? cs.position : null,
+        outOfFlow: boxed && (cs.position === 'absolute' || cs.position === 'fixed') ? cs.position : null,
         holds: { absolute: fixed || (boxed && cs.position !== 'static'), fixed },
         clip: boxed && (clipRectGone(cs, r) || insetGone(el, cs)),
-        overflow: r.width <= 1 && r.height <= 1 && !NO_OVERFLOW.test(cs.display) && el !== document.body && el !== document.documentElement
-          && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible'),
-        top: el.matches(TOP_LAYER),
+        overflow: (el.matches(REPLACED) || !NO_OVERFLOW.test(cs.display)) && el !== document.body && el !== document.documentElement
+          && ((r.width <= 1 && r.height <= 1 && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible'))
+            || (r.width === 0 && cs.overflowX !== 'visible') || (r.height === 0 && cs.overflowY !== 'visible')),
+        inTopLayer: el.matches(TOP_LAYER),
       });
     }
     return boxes.get(el);
   };
   const above = (el) => el.assignedSlot ?? el.parentElement ?? el.getRootNode().host ?? null;
   const cutOff = (el) => {
-    let { out, top } = boxOf(el);
-    for (let up = above(el); up && !top; up = above(up)) {
+    let { outOfFlow, inTopLayer } = boxOf(el);
+    for (let up = above(el); up && !inTopLayer; up = above(up)) {
       const box = boxOf(up);
       if (box.clip) return true;
-      if (!out || box.holds[out]) {
+      if (!outOfFlow || box.holds[outOfFlow]) {
         if (box.overflow) return true;
-        out = box.out;
+        outOfFlow = box.outOfFlow;
       }
-      top = box.top;
+      inTopLayer = box.inTopLayer;
     }
     return false;
   };
@@ -588,7 +590,7 @@ const rowsOf = (els, { reads, groups, all, stash, places }) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = el.getBoundingClientRect();
     if (r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;
-    return !clipped(el, getComputedStyle(el), r) && !cutOff(el);
+    return !boxOf(el).clip && !boxOf(el).overflow && !cutOff(el);
   };
   const kept = all ? els : els.filter(drawn);
   if (stash) window[stash] = kept;
@@ -628,24 +630,37 @@ const rowsOf = (els, { reads, groups, all, stash, places }) => {
   };
   const ground = (el) => (el ? layered(el).colour : [255, 255, 255, 255]);
   const ROW = 'li, tr, dt, dd, [role=row], [role=listitem], [role=option], [role=treeitem], [role=menuitem]';
-  const alike = (a, b) => !!b && a.localName === b.localName && a.classList[0] === b.classList[0];
-  const isRow = (el, under) => drawn(el) && (el.matches(ROW) || (alike(el, el.nextElementSibling) && el.textContent.trim() !== ''
-    && !getComputedStyle(el).display.startsWith('inline') && el.getBoundingClientRect().top >= under));
-  const rowAfter = (el) => {
-    const under = el.getBoundingClientRect().bottom;
-    for (let at = el; at; at = at.parentElement)
-      for (let next = at.nextElementSibling; next; next = next.nextElementSibling)
-        for (const one of [next, ...next.querySelectorAll('*')]) if (isRow(one, under)) return one;
-    return null;
+  const rectOf = (el) => el.getBoundingClientRect();
+  const beside = (a, b) => rectOf(a).top < rectOf(b).bottom && rectOf(b).top < rectOf(a).bottom;
+  const likes = (el) => [el.previousElementSibling, el.nextElementSibling].filter((s) => s && s.localName === el.localName && s.classList[0] === el.classList[0]);
+  const letters = (el) => el.textContent.replace(/\s+/g, '');
+  const onlyButtons = (el) => letters(el) === [...el.querySelectorAll('button, [role=button]')].map(letters).join('');
+  const isBlock = (el) => el.localName !== 'p' && letters(el) !== '' && !getComputedStyle(el).display.startsWith('inline');
+  const isRow = (el) => {
+    const inLine = likes(el).some((s) => beside(el, s));
+    return el.matches(ROW) ? !(inLine && onlyButtons(el)) : !inLine && likes(el).length > 0 && isBlock(el);
   };
-  const face = (el) => {
-    const r = el.getBoundingClientRect();
+  const rowAfter = (el) => {
+    const under = rectOf(el).bottom;
+    const first = (fits) => {
+      for (let at = el; at; at = at.parentElement)
+        for (let next = at.nextElementSibling; next; next = next.nextElementSibling)
+          for (const one of [next, ...next.querySelectorAll('*')])
+            if (fits(one) && !els.some((h) => h.contains(one) || one.contains(h))) return one;
+      return null;
+    };
+    const below = (one) => drawn(one) && rectOf(one).top >= under;
+    return first((one) => below(one) && isRow(one)) ?? first((one) => below(one) && isBlock(one)) ?? first((one) => one.matches(ROW));
+  };
+  const surfaceOf = (el) => {
+    const r = rectOf(el);
+    if (!r.width && !r.height) return el;
     const covers = (kid) => {
-      const k = kid.getBoundingClientRect();
+      const k = rectOf(kid);
       return k.left <= r.left && k.top <= r.top && k.right >= r.right && k.bottom >= r.bottom;
     };
     const kid = el.matches('tr, [role=row]') ? el.firstElementChild : [...el.children].find(covers);
-    return kid ? face(kid) : el;
+    return kid ? surfaceOf(kid) : el;
   };
   const shown = (c) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
   const IMAGE_TAGS = new Set(['IMG', 'PICTURE', 'VIDEO', 'CANVAS', 'svg']);
@@ -732,7 +747,7 @@ const rowsOf = (els, { reads, groups, all, stash, places }) => {
       case 'fill-distance': return { pair: [ground(target), ground(target.parentElement)] };
       case 'row-distance': {
         const row = rowAfter(target);
-        return row ? { pair: [ground(face(target)), ground(face(row))] } : { value: null, why: 'no row follows it' };
+        return row ? { pair: [ground(surfaceOf(target)), ground(surfaceOf(row))] } : { value: null, why: 'no row follows it' };
       }
       case 'page-contrast': return { pair: [ground(target), ground(document.body)] };
       case 'edge-contrast': {
@@ -1023,7 +1038,7 @@ RESOLVE_JS = r"""
   return window[stash].map((el, n) => {
     const lost = new Set();
     const value = resolve(texts[n], getComputedStyle(el), lost) ?? '';
-    return lost.size ? { value: texts[n], why: `${[...lost].join(', ')} is registered with a type, which leaves only a computed px` } : { value };
+    return lost.size ? { value: texts[n], why: `${[...lost].join(', ')} is registered with a type, which keeps only its computed value` } : { value };
   });
 }
 """
@@ -1197,7 +1212,7 @@ def _fetch_together(page, plan, parts):
         key: (select, list(specs), list(groups))
         for key, (select, specs, groups) in plan.items()
         if select.source in ("css", "part")
-        and not {"authored", "pixels"} & {s[0] for s in specs}
+        and not {*CASCADE_READS, "pixels"} & {s[0] for s in specs}
     }
     if len(asked) < 2:
         return {}
@@ -1231,21 +1246,21 @@ def _fetch(page, select, *, specs, groups, parts):
         _report_unread(got["unread"])
         rows = json.loads(got["rows"])
     else:
-        authored = [s for s in specs if s[0] in CASCADE_READS]
+        cascaded = [s for s in specs if s[0] in CASCADE_READS]
         rows = json.loads(
             _locator(page, select, parts).evaluate_all(
                 ELEMENTS_JS,
-                _read_args(select, specs, groups, stash=STASH if authored else None),
+                _read_args(select, specs, groups, stash=STASH if cascaded else None),
             )
         )
-        if authored:
+        if cascaded:
             try:
-                got = _authored(page, list(dict.fromkeys(s[1] for s in authored)))
+                got = _authored(page, list(dict.fromkeys(s[1] for s in cascaded)))
                 cells = {
                     spec: _resolved(page, [names[spec[1]] for names in got])
                     if spec[0] == "resolved"
                     else [{"value": names[spec[1]]} for names in got]
-                    for spec in authored
+                    for spec in cascaded
                 }
             finally:
                 page.evaluate(f"delete window.{STASH}")
@@ -1781,6 +1796,10 @@ def findings(rules, swept):
                 held = open_.get(key)
                 if held and held["_last"] == i - 1:
                     held["to"], held["_last"] = width, i
+                    if result.rule.read.distinct and s.why != held["_why"]:
+                        held["why"] = (
+                            f"{held['_why']} (at {held['from']} px; the values change at wider widths)"
+                        )
                     continue
                 held = {
                     "line": result.rule.line,
@@ -1791,6 +1810,7 @@ def findings(rules, swept):
                     "from": width,
                     "to": width,
                     "_last": i,
+                    "_why": s.why,
                 }
                 open_[key] = held
                 bucket = "misses" if s.verdict == "miss" else "unjudged"
@@ -1799,6 +1819,7 @@ def findings(rules, swept):
     for f in out.values():
         for held in f["misses"] + f["unjudged"]:
             held.pop("_last", None)
+            held.pop("_why", None)
         f["answer"] = rule_table.answer(
             misses=f["misses"], unjudged=f["unjudged"], judged=f["id"] in answered
         )

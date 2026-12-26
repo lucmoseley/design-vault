@@ -1,5 +1,6 @@
 import collections
 import concurrent.futures
+import contextlib
 import json
 import os
 import pathlib
@@ -238,7 +239,7 @@ def paged(body, css=""):
     )
 
 
-class OnePage(unittest.TestCase):
+class RecordsOnAPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         stack = contextlib.ExitStack()
@@ -246,7 +247,7 @@ class OnePage(unittest.TestCase):
         cls.browser = stack.enter_context(style.runner.chromium())
         cls.folder = pathlib.Path(stack.enter_context(tempfile.TemporaryDirectory()))
 
-    def finding(self, rid, body, *, css="", parts=None, headers=None):
+    def finding(self, rid, body, *, css="", parts=None, headers=None, widths=(320,)):
         page = self.folder / "page.html"
         page.write_text(paged(body, css), encoding="utf8")
         with open(TABLE, encoding="utf8") as fh:
@@ -261,11 +262,11 @@ class OnePage(unittest.TestCase):
             self.browser,
             page.as_uri(),
             [b for b in blocks if b.rules],
-            widths=[320],
+            widths=list(widths),
             heights=style.conditions.HEIGHTS,
             parts=parts,
             brief={},
-            timeout=30000,
+            timeout=style.runner.LOAD_TIMEOUT_MS,
         )
         (found,) = style.merged(ran)
         return found
@@ -280,7 +281,7 @@ class OnePage(unittest.TestCase):
     ):
         css = (
             ".tint { background: #ededed } .card { background: #fff }"
-            ".bare { background: none } body { background: #fff }"
+            ".line { display: flex } .chip { background: #ddd } .gap { height: 8px } body { background: #fff }"
         )
         rows = "<ul><li>Pear</li><li>Plum</li></ul>"
         for name, body, want in (
@@ -313,6 +314,44 @@ class OnePage(unittest.TestCase):
                 '<div class="row">Pear</div><div class="row">Plum</div>',
                 "pass",
             ),
+            (
+                "one plain block row",
+                '<h2 class="tint" id="h">Fruit</h2><div class="row">Pear</div>',
+                "pass",
+            ),
+            (
+                "a filled wrapper with its own buttons and lines",
+                '<div class="tint"><h2 id="h">Fruit</h2><p>Two kinds</p><p>New today</p>'
+                '<ul class="line"><li><button>Sort</button></li><li><button>Pick</button></li></ul>'
+                f"</div>{rows}",
+                "pass",
+            ),
+            (
+                "a filled strip of buttons between it and its rows",
+                '<h2 id="h">Fruit</h2><div class="line"><button class="chip">All</button>'
+                f'<button class="chip">New</button></div>{rows}',
+                "fail",
+            ),
+            (
+                "a filled list of buttons in a line between it and its rows",
+                '<h2 id="h">Fruit</h2><ul class="line"><li class="chip"><button>All</button></li>'
+                f'<li class="chip"><button>New</button></li></ul>{rows}',
+                "fail",
+            ),
+            (
+                "a filled badge before its one plain block row",
+                '<h2 id="h">Fruit</h2><b class="tint">New</b><div>Pear</div>',
+                "fail",
+            ),
+            (
+                "filled rows hidden, blank or beside it before the ones below",
+                '<div class="line"><h2 id="h">Fruit</h2><ul class="tint"><li>Sort</li></ul></div>'
+                '<ul class="tint" hidden><li>Pick</li></ul>'
+                '<ul class="tint" style="visibility: hidden"><li>Pick</li></ul>'
+                '<div class="tint gap"></div><div class="tint gap"></div>'
+                f"<div><b class='tint'>New</b> <b class='tint'>Ripe</b></div>{rows}",
+                "fail",
+            ),
             ("no fill", f'<h2 id="h">Fruit</h2>{rows}', "fail"),
             (
                 "one filled card for both",
@@ -340,6 +379,31 @@ class OnePage(unittest.TestCase):
                     parts={"list-header": "#h"},
                 )
                 self.assertEqual(got["answer"], want, got)
+
+    def test_another_list_header_is_no_row_of_the_one_before_it_866(self):
+        css = "body { background: #fff } .h, .new { background: #ededed }"
+        closed = "<details><summary class='h'>Fruit</summary><ul><li>Pear</li></ul></details>"
+        for name, body in (
+            ("groups all closed", closed * 3),
+            (
+                "groups all hidden",
+                '<div><h3 class="h">Fruit</h3><ul hidden><li><b class="new">New</b></li></ul></div>'
+                * 3,
+            ),
+            (
+                "an empty group",
+                '<ul><li class="h">A</li><li class="h">B</li><li>Bean</li></ul>',
+            ),
+        ):
+            for fill, want in ((css, "pass"), ("body { background: #fff }", "fail")):
+                with self.subTest(name, want=want):
+                    got = self.finding(
+                        "vault.list-header-fill",
+                        body,
+                        css=fill,
+                        parts={"list-header": ".h"},
+                    )
+                    self.assertEqual(got["answer"], want, got)
 
     def test_a_list_header_with_no_row_after_it_is_not_judged_866(self):
         got = self.finding(
@@ -405,6 +469,32 @@ class OnePage(unittest.TestCase):
         got = self.finding("vault.radius-scale", radii, headers=[style.DEFAULT])
         (miss,) = got["misses"]
         self.assertEqual((miss["value"], miss["why"]), (6, f"not <= 5: {listed}"))
+
+    def test_a_distinct_miss_says_where_its_values_change_with_the_width_866(self):
+        boxes = "".join(
+            f'<div id="b{n}" style="border-radius: {n}px; height: 60px">Box</div>'
+            for n in (2, 4, 6, 8, 10, 12)
+        )
+        for css, note in (
+            ("", ""),
+            (
+                "@media (min-width: 1000px) { #b2 { border-radius: 14px !important } }",
+                " (at 320 px; the values change at wider widths)",
+            ),
+        ):
+            with self.subTest(css):
+                got = self.finding(
+                    "vault.radius-scale",
+                    boxes,
+                    css=css,
+                    headers=[style.DEFAULT],
+                    widths=(320, 1120, 1600),
+                )
+                (miss,) = got["misses"]
+                self.assertEqual((miss["from"], miss["to"]), (320, 1600))
+                self.assertEqual(
+                    miss["why"], f"not <= 5: 2px; 4px; 6px; 8px; 10px; 12px{note}"
+                )
 
     def test_an_across_pages_distinct_miss_names_a_page_for_each_value_866(self):
         def boxes(*sizes):

@@ -226,6 +226,17 @@ class TheTable(unittest.TestCase):
 
 
 class Reads(unittest.TestCase):
+    def test_a_resolved_read_beside_other_selections_reads_as_alone_866(self):
+        page = (
+            "data:text/html,<style>:root{--m:40rem}p{max-width:var(--m)}</style>"
+            "<p id=a>a</p><a>b</a><b>c</b>"
+        )
+        alone = "A | css:p | resolved:max-width | = 40rem\n"
+        others = "B | css:a | tag | = a\nC | css:b | tag | = b\n"
+        (got,) = values(page, alone)
+        self.assertEqual(got, {"p#a": ("40rem", "pass")})
+        self.assertEqual(values(page, alone + others)[0], got)
+
     def test_a_var_reads_resolved_and_authored_reads_the_sheet(self):
         style, authored = values(
             CASCADE,
@@ -315,6 +326,17 @@ class Reads(unittest.TestCase):
             ),
             ("under a 1 px box", f"<div style='{px}'><div><p>a</div></div>", 0),
             (
+                "under a shut panel",
+                "<div style='height:0;overflow:hidden'><div><p>a</div></div>",
+                0,
+            ),
+            ("under no width", "<div style='width:0;overflow:hidden'><p>a</div>", 0),
+            (
+                "under no height, only its width clipped",
+                "<div style='height:0;overflow-x:clip'><p>a</div>",
+                1,
+            ),
+            (
                 "absolute in a positioned 1 px box",
                 f"<div style='{px};position:relative'><p style='position:absolute'>a</div>",
                 0,
@@ -356,12 +378,95 @@ class Reads(unittest.TestCase):
                 "<script>d.showModal()</script>",
                 1,
             ),
+            (
+                "a popover in the top layer",
+                f"<div style='{gone}'><div popover id=d><p>a</div></div>"
+                "<script>d.showPopover()</script>",
+                1,
+            ),
+            (
+                "slotted into a 1 px box",
+                "<x-a><template shadowrootmode=open>"
+                f"<div style='{px}'><slot></slot></div></template><p>a</x-a>",
+                0,
+            ),
+            (
+                "in a shadow tree whose host is clipped",
+                f"<x-a style='display:block;{gone}'><template shadowrootmode=open>"
+                "<p>a</template></x-a>",
+                0,
+            ),
+            (
+                "in an inline wrapper, which overflow does not reach",
+                "<span style='overflow:hidden;position:relative'><p style='position:absolute'>a</span>",
+                1,
+            ),
+            (
+                "absolute in an empty table row, which overflow does not reach",
+                "<div style='display:table'><div style='display:table-row;overflow:hidden;"
+                "position:relative'><p style='position:absolute'>a</div></div>",
+                1,
+            ),
             ("under half a clip", "<div style='clip-path:inset(20%25)'><p>a</div>", 1),
         ):
             with self.subTest(name):
                 page = f"data:text/html,<!doctype html><body>{body}</body>"
                 (got,) = values(page, "A | css:p | count | = 1\n")
                 self.assertEqual(got["css:p"][0], drawn)
+
+    def test_a_body_of_no_height_clips_nothing_as_its_overflow_is_the_page_s_866(self):
+        page = (
+            "data:text/html,<!doctype html><body style='overflow:hidden;height:0'><p>a"
+        )
+        (got,) = values(page, "A | css:p | count | = 1\n")
+        self.assertEqual(got["css:p"][0], 1)
+
+    def test_an_inline_image_a_pixel_wide_is_not_drawn_nor_what_it_holds_866(self):
+        for size, drawn in ((1, 0), (40, 1)):
+            for select, body in (
+                ("img", f"<img alt='' width={size} height={size}>"),
+                ("text", f"<svg width={size} height={size}><text y=20>a</text></svg>"),
+            ):
+                with self.subTest(select, size=size):
+                    (got,) = values(
+                        f"data:text/html,<!doctype html><body>{body}",
+                        f"A | css:{select} | count | = 1\n",
+                    )
+                    self.assertEqual(got[f"css:{select}"][0], drawn)
+
+    def test_a_fixed_element_is_clipped_by_each_box_that_holds_it_866(self):
+        for held, styles in (
+            (
+                0,
+                (
+                    "transform:scale(1)",
+                    "translate:0px",
+                    "scale:1",
+                    "rotate:0deg",
+                    "perspective:100px",
+                    "filter:blur(0)",
+                    "backdrop-filter:blur(1px)",
+                    "transform-style:preserve-3d",
+                    "contain:paint",
+                    "contain:layout",
+                    "contain:strict",
+                    "contain:content",
+                    "content-visibility:auto",
+                    "will-change:transform",
+                    "will-change:filter",
+                    "will-change:contain",
+                ),
+            ),
+            (1, ("contain:size", "container-type:size", "will-change:opacity")),
+        ):
+            for css in styles:
+                with self.subTest(css):
+                    page = (
+                        "data:text/html,<!doctype html><body><div style='width:1px;"
+                        f"height:1px;overflow:hidden;{css}'><p style='position:fixed'>a</div>"
+                    )
+                    (got,) = values(page, "A | css:p | count | = 1\n")
+                    self.assertEqual(got["css:p"][0], held)
 
     def test_prev_and_next_read_the_element_siblings_either_side(self):
         page = (
