@@ -31,6 +31,7 @@ FIXTURES = pathlib.Path(HERE, "fixtures", "state").resolve()
 FAULT = FIXTURES / "tier01-fault.html"
 CLEAN = FIXTURES / "tier01-clean.html"
 EXEMPT = FIXTURES / "tier01-exempt.html"
+REDRAWN = (FIXTURES.parent / "drivers" / "overlay-redrawn.html").as_uri()
 with open(state.TABLE, encoding="utf8") as fh:
     TABLE_TEXT = fh.read()
 TABLE = state.parse(TABLE_TEXT)
@@ -426,26 +427,152 @@ class TheRulesExemptions(unittest.TestCase):
         self.assertEqual(code, 1, printed)
 
 
+class Attachment(localhost.QuietFiles):
+    @typing.override
+    def do_GET(self):
+        if self.path != "/attachment":
+            return super().do_GET()
+        self.send_response(200)
+        self.send_header("Content-Disposition", "attachment; filename=booking.txt")
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+
+class WhatLeavesThePage(unittest.TestCase):  # #868
+    run_line = TheCommandLine.run_line
+
+    @classmethod
+    def setUpClass(cls):
+        cls.site = cls.enterClassContext(localhost.served(Attachment, FIXTURES))
+
+    def judged(self, query):
+        _, printed, err = self.run_line(
+            f"{self.site}/address.html?{query}",
+            "vault.time-limit | time-limit | warn ms >= 20000; horizon ms 72000000",
+            "--timeout",
+            5000,
+        )
+        self.assertIn("vault.time-limit: ", printed, err)
+        return printed.split("\n", 1)[1].strip()
+
+    def test_a_redirect_fails_at_its_own_time_whatever_the_address_did_before(self):
+        for query in (
+            "redirect",
+            "replace&redirect",
+            "tidied",
+            "poll",
+            "attachment&redirect",
+        ):
+            with self.subTest(query):
+                self.assertEqual(
+                    self.judged(query),
+                    "vault.time-limit: fail\n"
+                    "  - [time-limit] the page: the page leaves itself 1800 s after load, with no warning",
+                )
+
+    def test_what_keeps_the_document_and_its_view_is_no_match(self):
+        for query in ("replace", "download", "attachment", "frame", "save"):
+            with self.subTest(query):
+                self.assertEqual(self.judged(query), "vault.time-limit: no match")
+
+    def test_a_view_change_before_the_page_leaves_hides_neither(self):
+        printed = self.judged("intercept&reload")
+        self.assertIn("signed-out 1800 s after load in the same document", printed)
+        self.assertIn("the page leaves itself 3600 s after load", printed)
+
+    def test_a_timed_view_change_goes_to_review_with_its_time(self):
+        for query in ("push", "intercept", "replace&push"):
+            with self.subTest(query):
+                self.assertRegex(
+                    self.judged(query),
+                    r"^vault\.time-limit: no match\n"
+                    r"  ~ \[time-limit\] the page: its address becomes \S+signed-out 1800 s after load",
+                )
+
+
+class RedrawnMenus(unittest.TestCase):  # #868
+    run_line = TheCommandLine.run_line
+
+    def test_a_menu_that_shuts_its_submenu_passes_however_it_is_redrawn(self):
+        for redraws in ("whole", "content"):
+            for line in (
+                "vault.submenu-close | submenu",
+                "vault.expanded-state | expanded | axe aria-valid-attr-value",
+            ):
+                with self.subTest(redraws=redraws, line=line):
+                    code, printed, _ = self.run_line(
+                        f"{REDRAWN}?redraws={redraws}", line
+                    )
+                    self.assertEqual(code, 0, printed)
+                    self.assertIn(f"{line.split(' ')[0]}: pass", printed)
+
+    def test_a_submenu_that_comes_back_open_fails(self):
+        for redraws in ("whole", "content"):
+            with self.subTest(redraws):
+                _, printed, _ = self.run_line(
+                    f"{REDRAWN}?redraws={redraws}&keeps",
+                    "vault.submenu-close | submenu",
+                )
+                self.assertIn("vault.submenu-close: fail", printed)
+                self.assertIn(
+                    'button#file-share "Share": closing its menu leaves this submenu open',
+                    printed,
+                )
+
+    def test_a_menu_another_one_takes_away_leaves_the_check_not_judged(self):
+        _, printed, _ = self.run_line(
+            f"{REDRAWN}?once=other",
+            "vault.expanded-state | expanded | axe aria-valid-attr-value",
+        )
+        self.assertIn("vault.expanded-state: not judged", printed)
+        self.assertIn(
+            '? [expanded] button#edit-trigger "Edit": another menu took it off the page',
+            printed,
+        )
+
+    def test_a_menu_that_does_not_come_back_is_not_judged_and_the_next_one_is(self):
+        for once, said in (
+            ("trigger", "is no longer on the page"),
+            ("menu", "does not open again once shut"),
+        ):
+            with self.subTest(once):
+                _, printed, _ = self.run_line(
+                    f"{REDRAWN}?redraws=whole&once={once}",
+                    "vault.submenu-close | submenu",
+                )
+                self.assertIn(
+                    f'? [submenu] button#file-trigger "File": button#file-trigger "File" {said}',
+                    printed,
+                )
+                self.assertIn(
+                    'button#edit-share "Share": closing its menu leaves this submenu open',
+                    printed,
+                )
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError
 
-        def stops(run, line, ans):
-            raise PlaywrightError("Target closed")
-
         table = state.parse("vault.a | reveal\n")
         run = types.SimpleNamespace(popups=[])
-        err = io.StringIO()
-        with (
-            mock.patch.dict(state.RUNS, {"reveal": stops}),
-            contextlib.redirect_stderr(err),
+        for error, name in (
+            (PlaywrightError, "Error"),
+            (state.overlay.OverlayError, "OverlayError"),
         ):
-            (found,) = state.findings(run, table)
-        self.assertIn("the check stopped: Target closed", json.dumps(found))
-        self.assertEqual(
-            err.getvalue(),
-            "fail-open: reveal is said as not judged: Error: Target closed\n",
-        )
+            with self.subTest(name):
+                err = io.StringIO()
+                stops = mock.Mock(side_effect=error("Target closed"))
+                with (
+                    mock.patch.dict(state.RUNS, {"reveal": stops}),
+                    contextlib.redirect_stderr(err),
+                ):
+                    (found,) = state.findings(run, table)
+                self.assertIn("the check stopped: Target closed", json.dumps(found))
+                self.assertEqual(
+                    err.getvalue(),
+                    f"fail-open: reveal is said as not judged: {name}: Target closed\n",
+                )
 
 
 def served_late(late_s, ending=".html"):

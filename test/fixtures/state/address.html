@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A page that changes its address</title>
+  </head>
+  <body>
+    <main>
+      <h1>Booking</h1>
+      <p id="view">Your booking</p>
+      <a id="file" download="booking.txt" href="data:text/plain,booking">Save your booking</a>
+    </main>
+    <script>
+      const HALF_HOUR = 30 * 60 * 1000;
+      const asked = new URLSearchParams(location.search);
+      const signOut = () => (document.getElementById("view").textContent = "Signed out");
+      const leave = () => (location.href = "https://example.org/signed-out");
+      const later = {
+        redirect: () => setTimeout(leave, HALF_HOUR),
+        tidied: () =>
+          setTimeout(() => {
+            leave();
+            history.replaceState(null, "", "#tidied");
+          }, HALF_HOUR),
+        poll() {
+          const from = Date.now();
+          setInterval(() => Date.now() - from >= HALF_HOUR && leave(), 1000);
+        },
+        download: () => setTimeout(() => document.getElementById("file").click(), HALF_HOUR),
+        attachment: () => setTimeout(() => (location.href = "/attachment"), HALF_HOUR / 3),
+        intercept() {
+          navigation.addEventListener("navigate", (e) => e.intercept({ handler: async () => signOut() }), { once: true });
+          setTimeout(() => (location.href = "?signed-out"), HALF_HOUR);
+        },
+        reload: () => setTimeout(() => location.reload(), 2 * HALF_HOUR),
+        save: () => setTimeout(() => history.replaceState({ scrolled: 0 }, ""), HALF_HOUR),
+        push: () =>
+          setTimeout(() => {
+            history.pushState(null, "", "#signed-out");
+            signOut();
+          }, HALF_HOUR),
+        frame() {
+          const inner = document.createElement("iframe");
+          inner.srcdoc = `<script>setTimeout(() => (location.hash = "next"), ${HALF_HOUR})<\/script>`;
+          document.body.append(inner);
+        },
+      };
+      if (asked.has("replace")) history.replaceState(null, "", "#home");
+      for (const name of asked.keys()) later[name]?.();
+    </script>
+  </body>
+</html>

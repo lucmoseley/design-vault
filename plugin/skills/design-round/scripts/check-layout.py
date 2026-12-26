@@ -1017,7 +1017,11 @@ def records_after(browser, at, rec, page_as, *, tick):
             for ov in overlay.find(page):
                 if ov.kind not in ("popover", "menu") or ov.trigger is None:
                     continue
-                state = overlay.open(page, ov)
+                try:
+                    state = overlay.open(page, ov)
+                except overlay.OverlayError as exc:
+                    rec.unmet["popover-sheet"] = str(exc)
+                    continue
                 if state["open"] and ov.target:
                     rec.seen.add("popover-sheet")
                     got = page.evaluate(rec.sheet, [ov.target, records.EDGE])

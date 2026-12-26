@@ -77,7 +77,14 @@ RUNS = (
     "resting",
     "resting-faint",
     "resting-strip",
+    "menu-redrawn",
+    "menu-gone",
 )
+MENUS = pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html").resolve()
+PAGES = {
+    "menu-redrawn": f"{MENUS.as_uri()}?redraws=whole",
+    "menu-gone": f"{MENUS.as_uri()}?redraws=whole&once=trigger",
+}
 PARTS = os.path.join(FIXTURES, "keyboard-tier01-parts.json")
 ARGS = {
     "logotype": ["--logotype", "header .brand", "--logotype", "svg.mark"],
@@ -130,7 +137,7 @@ def clocked(*args, timeout):
 def check(name):
     out = os.path.join(SCRATCH.name, name)
     r = clocked(
-        os.path.join(FIXTURES, f"{name}.html"),
+        PAGES.get(name, os.path.join(FIXTURES, f"{name}.html")),
         "--out",
         out,
         *ARGS.get(name, []),
@@ -1715,6 +1722,32 @@ class Questions(unittest.TestCase):
         code, stdout, stderr, found = DONE["keyboard-tier01-clean"]
         self.assertEqual(code, 0, stdout + stderr)
         self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
+
+    def test_a_menu_redrawn_at_each_key_passes_and_one_gone_once_shut_is_unmeasured_868(
+        self,
+    ):
+        _, stdout, stderr, found = DONE["menu-redrawn"]
+        self.assertIsNotNone(found, stdout + stderr)
+        self.assertEqual(found["answers"]["vault.menu-focus"]["answer"], "pass", stdout)
+        _, stdout, stderr, found = DONE["menu-gone"]
+        self.assertIsNotNone(found, stdout + stderr)
+        self.assertIn(
+            'button#file-trigger "File" is no longer on the page',
+            " ".join(map(str, found["answers"]["vault.menu-focus"]["unmeasured"])),
+        )
+        self.assertEqual(
+            [
+                (f["subject"], f["detail"])
+                for f in found["answers"]["vault.menu-focus"]["faults"]
+            ],
+            [
+                (
+                    'button#file-trigger "File"',
+                    "Escape leaves focus on the page, not the button that opened it",
+                ),
+                ('button#edit-trigger "Edit"', "Tab leaves it open"),
+            ],
+        )
 
     def test_each_further_branch_of_315s_questions_is_named(self):
         for name, qid, subject, said in (
