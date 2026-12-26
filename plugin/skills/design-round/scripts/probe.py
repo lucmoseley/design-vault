@@ -517,12 +517,12 @@ const rgba = (() => {
 })();
 """
 
-ELEMENTS_JS = (
+ROWS_JS = (
     flow.LABEL_JS
     + flow.CLIP_JS
     + RGBA_JS
     + r"""
-(els, { reads, groups, all, stash, places }) => {
+const rowsOf = (els, { reads, groups, all, stash, places }) => {
   const clipped = (el, cs, r) => {
     if (r.width <= 1 && r.height <= 1 && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) return true;
     return clipRectGone(cs, r) || insetGone(el, cs);
@@ -699,7 +699,19 @@ ELEMENTS_JS = (
     };
   });
   ruler?.remove();
-  return JSON.stringify(rows);
+  return rows;
+};
+"""
+)
+
+ELEMENTS_JS = ROWS_JS + "(els, want) => JSON.stringify(rowsOf(els, want))"
+
+SELECTIONS_JS = (
+    ROWS_JS
+    + r"""
+(wants) => {
+  if ([...document.querySelectorAll('*')].some((el) => el.shadowRoot)) return null;
+  return JSON.stringify(wants.map(({ selector, ...want }) => rowsOf([...document.querySelectorAll(selector)], want)));
 }
 """
 )
@@ -925,22 +937,27 @@ def meet(rule, subject, value):
 class Rows:
     def __init__(self, page, rules, parts):
         self.page, self.parts, self.plan, self.got = page, parts, {}, {}
-        self.filtered = {}
+        self.filtered, self.together = {}, False
         for rule in rules:
             self._want(rule.select, _wanted(rule.select, rule.read, rule.must))
             if rule.read.within:
-                self.plan[_key(rule.select)][1][rule.read.within] = None
+                self.plan[_key(rule.select)][2][rule.read.within] = None
             ref = rule.must.ref
             if ref and ref.select:
                 self._want(ref.select, _wanted(ref.select, ref.read, None))
 
     def _want(self, select, specs):
-        self.plan.setdefault(_key(select), ({}, {}))[0].update(dict.fromkeys(specs))
+        self.plan.setdefault(_key(select), (select, {}, {}))[1].update(
+            dict.fromkeys(specs)
+        )
 
     def get(self, select):
         key = _key(select)
+        if not self.together:
+            self.together = True
+            self.got.update(_fetch_together(self.page, self.plan, self.parts))
         if key not in self.got:
-            specs, groups = self.plan[key]
+            _, specs, groups = self.plan[key]
             self.got[key] = _fetch(
                 self.page,
                 select,
@@ -982,6 +999,10 @@ def _key(select):
 def _locator(page, select, parts):
     if select.source == "role":
         return page.get_by_role(select.value, include_hidden=select.all)
+    return page.locator(f"css={_selector(page, select, parts)}")
+
+
+def _selector(page, select, parts):
     selector = select.value
     if select.source == "part":
         if select.value not in parts:
@@ -994,7 +1015,7 @@ def _locator(page, select, parts):
                 f"{selector!r} is not a selector the browser accepts: {problem}"
             )
         _accepted.add(selector)
-    return page.locator(f"css={selector}")
+    return selector
 
 
 def wanted(rule):
@@ -1016,6 +1037,56 @@ def _spec(read):
     return (read.kind, read.name, read.scope, read.pseudo, read.lens)
 
 
+def _read_args(select, specs, groups, *, stash=None):
+    return {
+        "reads": [
+            dict(zip(("kind", "name", "scope", "pseudo", "lens"), s, strict=True))
+            for s in specs
+        ],
+        "groups": groups,
+        "all": select.all,
+        "stash": stash,
+        "places": PLACES,
+    }
+
+
+def _keyed(rows, specs, groups):
+    for row in rows:
+        row["by"] = dict(zip(specs, row.pop("values"), strict=True))
+        row["groups"] = dict(zip(groups, row["groups"], strict=True))
+    return rows
+
+
+def _fetch_together(page, plan, parts):
+    # #924
+    asked = {
+        key: (select, list(specs), list(groups))
+        for key, (select, specs, groups) in plan.items()
+        if select.source in ("css", "part")
+        and not {"authored", "pixels"} & {s[0] for s in specs}
+    }
+    if len(asked) < 2:
+        return {}
+    got = page.evaluate(
+        SELECTIONS_JS,
+        [
+            {
+                "selector": _selector(page, select, parts),
+                **_read_args(select, specs, groups),
+            }
+            for select, specs, groups in asked.values()
+        ],
+    )
+    if got is None:
+        return {}
+    return {
+        key: _keyed(rows, specs, groups)
+        for (key, (_, specs, groups)), rows in zip(
+            asked.items(), json.loads(got), strict=True
+        )
+    }
+
+
 def _fetch(page, select, *, specs, groups, parts):
     if select.source == "fonts":
         rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
@@ -1030,22 +1101,7 @@ def _fetch(page, select, *, specs, groups, parts):
         rows = json.loads(
             _locator(page, select, parts).evaluate_all(
                 ELEMENTS_JS,
-                {
-                    "reads": [
-                        {
-                            "kind": s[0],
-                            "name": s[1],
-                            "scope": s[2],
-                            "pseudo": s[3],
-                            "lens": s[4],
-                        }
-                        for s in specs
-                    ],
-                    "groups": groups,
-                    "all": select.all,
-                    "stash": STASH if authored else None,
-                    "places": PLACES,
-                },
+                _read_args(select, specs, groups, stash=STASH if authored else None),
             )
         )
         if authored:
@@ -1062,10 +1118,7 @@ def _fetch(page, select, *, specs, groups, parts):
                     row["values"][at] = {
                         "histogram": _shot(page, row["values"][at]["rect"])
                     }
-    for row in rows:
-        row["by"] = dict(zip(specs, row.pop("values"), strict=True))
-        row["groups"] = dict(zip(groups, row["groups"], strict=True))
-    return rows
+    return _keyed(rows, specs, groups)
 
 
 def _kept(select, rows, memo):

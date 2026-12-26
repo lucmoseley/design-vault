@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Selections that reach into a shadow root</title>
+<style>p { color: rgb(0, 0, 255); }</style>
+</head>
+<body>
+<p>A paragraph on the page.</p>
+<div id="host"><template shadowrootmode="open"><p>A paragraph in a shadow root.</p></template></div>
+</body>
+</html>

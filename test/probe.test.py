@@ -30,6 +30,7 @@ SCRIPTED = pathlib.Path(FIXTURES, "cascade-script.html").resolve().as_uri()
 PREFILTER = pathlib.Path(FIXTURES, "cascade-prefilter.html").resolve().as_uri()
 BREAKPOINTS = pathlib.Path(FIXTURES, "cascade-breakpoints.html").resolve().as_uri()
 PSEUDO = pathlib.Path(FIXTURES, "cascade-pseudo.html").resolve().as_uri()
+SHADOW_ROOT = pathlib.Path(FIXTURES, "shadow-root.html").resolve().as_uri()
 HOST = pathlib.Path(FIXTURES, "cascade-host.html").resolve().as_uri()
 ALIKE = pathlib.Path(FIXTURES, "cascade-alike.html").resolve().as_uri()
 HOST_SCRIPT = pathlib.Path(FIXTURES, "cascade-host-script.html").resolve().as_uri()
@@ -890,6 +891,27 @@ class Sweep(unittest.TestCase):
             probe._fetch = fetch
         self.assertEqual(calls, ["css:p"])
         self.assertEqual(len(got), 3)
+
+    def test_selections_read_together_read_as_each_does_alone_924(self):
+        lines = [
+            "A | css:p where style:margin-top >= 0px | style:color | present",
+            "B | css:body * | distinct style:color within parent | <= 99",
+            "C | css:p, div | contrast | >= 1",
+            "D | all css:* | tag | present",
+            "E | css:* | tag | present",
+        ]
+        fetch, calls = probe._fetch, []
+        probe._fetch = lambda *a, **k: calls.append(a[1].text) or fetch(*a, **k)
+        try:
+            for page, alone in ((CASCADE, 0), (SHADOW_ROOT, len(lines))):
+                calls.clear()
+                together = values(page, "\n".join(lines))
+                self.assertEqual(len(calls), alone, page)
+                self.assertEqual(
+                    together, [values(page, line)[0] for line in lines], page
+                )
+        finally:
+            probe._fetch = fetch
 
     def test_rules_that_share_a_selection_keep_their_own_filters_847(self):
         got = values(
