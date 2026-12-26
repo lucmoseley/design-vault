@@ -237,6 +237,7 @@ Rule = collections.namedtuple("Rule", "id select read must line")
 Subject = collections.namedtuple("Subject", "subject value verdict why")
 Result = collections.namedtuple("Result", "rule subjects")
 Sweep = collections.namedtuple("Sweep", "widths given answer")
+Wanted = collections.namedtuple("Wanted", "select specs groups")
 
 
 TableError = rule_table.TableError
@@ -519,7 +520,7 @@ ROWS_JS = (
     + flow.CLIP_JS
     + RGBA_JS
     + r"""
-const rowsOf = (els, { reads, groups, all, stash, places }) => {
+const keptOf = (els, { all }) => {
   const clipped = (el, cs, r) => {
     if (r.width <= 1 && r.height <= 1 && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible')) return true;
     return clipRectGone(cs, r) || insetGone(el, cs);
@@ -530,7 +531,9 @@ const rowsOf = (els, { reads, groups, all, stash, places }) => {
     if (r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;
     return !clipped(el, getComputedStyle(el), r);
   };
-  const kept = all ? els : els.filter(drawn);
+  return all ? els : els.filter(drawn);
+};
+const rowsOf = (kept, { reads, groups, stash, places }) => {
   if (stash) window[stash] = kept;
   const uid = (el) => {
     if (!el) return null;
@@ -701,14 +704,15 @@ const rowsOf = (els, { reads, groups, all, stash, places }) => {
 """
 )
 
-ELEMENTS_JS = ROWS_JS + "(els, want) => JSON.stringify(rowsOf(els, want))"
+ELEMENTS_JS = ROWS_JS + "(els, want) => JSON.stringify(rowsOf(keptOf(els, want), want))"
 
 SELECTIONS_JS = (
     ROWS_JS
     + r"""
 (wants) => {
   if ([...document.querySelectorAll('*')].some((el) => el.shadowRoot)) return null;
-  return JSON.stringify(wants.map(({ selector, ...want }) => rowsOf([...document.querySelectorAll(selector)], want)));
+  const kept = wants.map((want) => keptOf([...document.querySelectorAll(want.selector)], want));
+  return JSON.stringify(wants.map((want, n) => rowsOf(kept[n], want)));
 }
 """
 )
@@ -781,7 +785,12 @@ SHEET_JS = (
 )
 
 SELECTOR_ERROR_JS = r"""
-(s) => { try { document.querySelector(s); return null; } catch (e) { return e.message; } }
+(s) => {
+  try { document.querySelector(s); } catch (e) { return e.message; }
+  try { document.querySelector(`:not(${s})`); return null; } catch (e) {
+    return 'it names a pseudo-element, which a style: read takes as `of ::before`';
+  }
+}
 """
 
 
@@ -934,34 +943,26 @@ def meet(rule, subject, value):
 class Rows:
     def __init__(self, page, rules, parts):
         self.page, self.parts, self.plan, self.got = page, parts, {}, {}
-        self.filtered, self.together = {}, False
+        self.filtered, self.tried_together = {}, False
         for rule in rules:
             self._want(rule.select, _wanted(rule.select, rule.read, rule.must))
             if rule.read.within:
-                self.plan[_key(rule.select)][2][rule.read.within] = None
+                self.plan[_key(rule.select)].groups[rule.read.within] = None
             ref = rule.must.ref
             if ref and ref.select:
                 self._want(ref.select, _wanted(ref.select, ref.read, None))
 
     def _want(self, select, specs):
-        self.plan.setdefault(_key(select), (select, {}, {}))[1].update(
-            dict.fromkeys(specs)
-        )
+        wanted = self.plan.setdefault(_key(select), Wanted(select, {}, {}))
+        wanted.specs.update(dict.fromkeys(specs))
 
     def get(self, select):
         key = _key(select)
-        if not self.together:
-            self.together = True
+        if not self.tried_together:
+            self.tried_together = True
             self.got.update(_fetch_together(self.page, self.plan, self.parts))
         if key not in self.got:
-            _, specs, groups = self.plan[key]
-            self.got[key] = _fetch(
-                self.page,
-                select,
-                specs=list(specs),
-                groups=list(groups),
-                parts=self.parts,
-            )
+            self.got[key] = _fetch(self.page, self.plan[key], self.parts)
         return self.got[key]
 
     def kept(self, select):
@@ -1034,57 +1035,57 @@ def _spec(read):
     return (read.kind, read.name, read.scope, read.pseudo, read.lens)
 
 
-def _read_args(select, specs, groups, *, stash=None):
+def _read_args(wanted, *, stash=None):
     return {
         "reads": [
             dict(zip(("kind", "name", "scope", "pseudo", "lens"), s, strict=True))
-            for s in specs
+            for s in wanted.specs
         ],
-        "groups": groups,
-        "all": select.all,
+        "groups": list(wanted.groups),
+        "all": wanted.select.all,
         "stash": stash,
         "places": PLACES,
     }
 
 
-def _keyed(rows, specs, groups):
-    for row in rows:
-        row["by"] = dict(zip(specs, row.pop("values"), strict=True))
-        row["groups"] = dict(zip(groups, row["groups"], strict=True))
-    return rows
+def _keyed(rows, wanted):
+    return [
+        {
+            **{name: held for name, held in row.items() if name != "values"},
+            "by": dict(zip(wanted.specs, row["values"], strict=True)),
+            "groups": dict(zip(wanted.groups, row["groups"], strict=True)),
+        }
+        for row in rows
+    ]
 
 
 def _fetch_together(page, plan, parts):
     # #924
     asked = {
-        key: (select, list(specs), list(groups))
-        for key, (select, specs, groups) in plan.items()
-        if select.source in ("css", "part")
-        and not {"authored", "pixels"} & {s[0] for s in specs}
+        key: wanted
+        for key, wanted in plan.items()
+        if wanted.select.source in ("css", "part")
+        and not {"authored", "pixels"} & {s[0] for s in wanted.specs}
     }
     if len(asked) < 2:
         return {}
     got = page.evaluate(
         SELECTIONS_JS,
         [
-            {
-                "selector": _selector(page, select, parts),
-                **_read_args(select, specs, groups),
-            }
-            for select, specs, groups in asked.values()
+            {"selector": _selector(page, wanted.select, parts), **_read_args(wanted)}
+            for wanted in asked.values()
         ],
     )
     if got is None:
         return {}
     return {
-        key: _keyed(rows, specs, groups)
-        for (key, (_, specs, groups)), rows in zip(
-            asked.items(), json.loads(got), strict=True
-        )
+        key: _keyed(rows, wanted)
+        for (key, wanted), rows in zip(asked.items(), json.loads(got), strict=True)
     }
 
 
-def _fetch(page, select, *, specs, groups, parts):
+def _fetch(page, wanted, parts):
+    select, specs = wanted.select, list(wanted.specs)
     if select.source == "fonts":
         rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
     elif select.source == "sheet":
@@ -1098,7 +1099,7 @@ def _fetch(page, select, *, specs, groups, parts):
         rows = json.loads(
             _locator(page, select, parts).evaluate_all(
                 ELEMENTS_JS,
-                _read_args(select, specs, groups, stash=STASH if authored else None),
+                _read_args(wanted, stash=STASH if authored else None),
             )
         )
         if authored:
@@ -1115,7 +1116,7 @@ def _fetch(page, select, *, specs, groups, parts):
                     row["values"][at] = {
                         "histogram": _shot(page, row["values"][at]["rect"])
                     }
-    return _keyed(rows, specs, groups)
+    return _keyed(rows, wanted)
 
 
 def _kept(select, rows, memo):
@@ -1553,14 +1554,25 @@ def sweep(
         given,
         lambda page, width: read(page, rules, parts),
     )
-    (swept,), looping = sweep_pages(
-        browser, url, [asked], heights=heights, timeout=timeout, tick=tick, jobs=jobs
+    (swept,), looping = sweep_all(
+        browser,
+        url,
+        [asked],
+        heights=heights,
+        timeout=timeout,
+        tick=tick and (lambda sweep, width: tick(width=width)),
+        jobs=jobs,
     )
     return swept, looping
 
 
-def sweep_pages(browser, url, sweeps, *, heights, timeout, tick=None, jobs=1):
+def sweep_all(browser, url, sweeps, *, heights, timeout, tick=None, jobs=1):
     loads = [(n, width) for n, asked in enumerate(sweeps) for width in asked.widths]
+    units = [
+        {"sweep": (n, len(sweeps)), "width": (at, len(asked.widths))}
+        for n, asked in enumerate(sweeps, 1)
+        for at in range(1, len(asked.widths) + 1)
+    ]
 
     def share(own, some, step):
         got = []
@@ -1581,7 +1593,13 @@ def sweep_pages(browser, url, sweeps, *, heights, timeout, tick=None, jobs=1):
     looping = 0
     for (n, _), (width, results, loops) in zip(
         loads,
-        runner.spread(browser, loads, share, jobs=jobs, tick=tick),
+        runner.spread(
+            browser,
+            loads,
+            share,
+            jobs=jobs,
+            tick=tick and (lambda width: tick(**units[width[0] - 1])),
+        ),
         strict=True,
     ):
         swept[n].append((width, results))
