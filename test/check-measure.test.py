@@ -400,6 +400,17 @@ SHUT_OTHERS_JS = (
 )
 
 
+SHUT_SIBLINGS_JS = SHUT_OTHERS_JS.replace(
+    "o !== d)", "o !== d && o.parentNode === d.parentNode)"
+)
+SHUT_ITSELF_JS = (
+    "<script>const d = document.querySelector('details');"
+    "d.addEventListener('toggle', () => { d.open = false; })</script>"
+)
+GROW_S = 60  # guess: past the 3 s a settle waits, #870
+ADDED = 24  # guess, #870
+
+
 def details(inner, *, summary="<summary>More</summary>", attrs=""):
     return f"<details {attrs}>{summary}{inner}</details>"
 
@@ -494,62 +505,113 @@ class DetailsCounted(unittest.TestCase):
                 )
                 self.assertEqual(self.full_lines(body), 6 * FULL_LINES)
 
-    def test_a_group_within_a_member_is_counted_before_the_member_shuts_870(self):
-        inner = details(IN_RANGE, attrs="name=inner") * 2
-        body = details(IN_RANGE, attrs="name=outer") + details(
-            inner, attrs="name=outer open"
-        )
-        self.assertEqual(self.full_lines(body), 3 * FULL_LINES)
+    def test_a_group_within_a_member_of_another_is_counted_once_870(self):
+        inner = details(IN_RANGE, attrs="name=inner") * 3
+        for name, attrs in (("open", "name=outer open"), ("closed", "name=outer")):
+            with self.subTest(name):
+                body = details(inner, attrs=attrs) + details(
+                    IN_RANGE, attrs="name=outer"
+                )
+                self.assertEqual(self.full_lines(body), 4 * FULL_LINES)
 
     def test_details_a_script_shuts_on_each_other_are_each_counted_870(self):
         self.assertEqual(
             self.full_lines(details(IN_RANGE) * 3 + SHUT_OTHERS_JS), 3 * FULL_LINES
         )
 
-    def test_a_details_the_page_will_not_leave_open_is_named_870(self):
-        for name, body in (
+    def test_a_details_another_hides_as_it_opens_is_read_with_that_one_shut_870(self):
+        menu = '<details class="menu"><summary>Menu</summary></details>'
+        main = f"<main>{details(IN_RANGE) * 2}</main>"
+        for name, extra in (
             (
-                "shut by a script",
-                details(TOO_LONG)
-                + "<script>const d = document.querySelector('details');"
-                "d.addEventListener('toggle', () => { d.open = false; })</script>",
+                "display",
+                "<style>.menu[open] ~ main { display: none }</style>",
             ),
             (
-                "hidden by another that opens",
-                "<style>body:has(nav details[open]) main { display: none }</style>"
-                f"<nav>{details('')}</nav><main>{details(TOO_LONG)}</main>",
+                "visibility",
+                "<style>.menu[open] ~ main { visibility: hidden }</style>",
+            ),
+            (
+                "aria-hidden set by a script",
+                "<script>const m = document.querySelector('.menu');"
+                "m.addEventListener('toggle', () =>"
+                " m.nextElementSibling.setAttribute('aria-hidden', m.open))</script>",
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.full_lines(menu + main + extra), 2 * FULL_LINES)
+
+    def test_a_details_nested_in_one_a_script_shuts_is_read_870(self):
+        nested = details(details(IN_RANGE))
+        self.assertEqual(self.full_lines(nested * 2 + SHUT_SIBLINGS_JS), 2 * FULL_LINES)
+
+    def test_a_details_that_cannot_be_read_open_is_named_870(self):
+        replace = (
+            "<script>const d = document.querySelector('details');"
+            "d.addEventListener('toggle', () => d.replaceWith(d.lastChild))</script>"
+        )
+        for name, body, lines, why in (
+            (
+                "shut by a script",
+                details(TOO_LONG) + SHUT_ITSELF_JS,
+                1,
+                "was shut or hidden by the page as it opened",
+            ),
+            (
+                "replaced by a script",
+                details(TOO_LONG) + replace,
+                1,
+                "was replaced by the page as it opened",
+            ),
+            (
+                "still changing, beside one that is not",
+                "<style>@keyframes grow { from { height: 0 } to { height: 90px } }"
+                f" .slow {{ animation: grow {GROW_S}s }}</style>"
+                + details(f'<div class="slow"></div>{IN_RANGE}')
+                + details(IN_RANGE, summary="<summary>Still</summary>"),
+                3,
+                "was still changing when the wait for it ran out",
             ),
         ):
             with self.subTest(name):
                 got = self.counted(IN_RANGE + body)
-                self.assertEqual(got["lines"], FULL_LINES)
+                self.assertEqual(got["lines"], lines * FULL_LINES)
                 self.assertEqual(
-                    got["unread"],
-                    ['details "More" was shut or hidden by the page as it opened'],
+                    got["unread"], [f'<details> with summary "More" {why}']
                 )
 
-    def test_a_details_still_changing_when_the_wait_ends_is_named_870(self):
+    def test_a_page_that_rebuilds_its_details_keeps_what_was_counted_outside_870(self):
         got = self.counted(
-            "<style>@keyframes grow { from { height: 0 } to { height: 90px } }"
-            " .slow { animation: grow 60s }</style>"
-            + details(f'<div class="slow"></div>{IN_RANGE}')
-        )
-        self.assertEqual(got["lines"], FULL_LINES)
-        self.assertEqual(
-            got["unread"],
-            ['details "More" was still changing when the wait for it ran out'],
-        )
-
-    def test_a_page_that_rebuilds_its_details_as_each_opens_ends_unmeasured_870(self):
-        body = (
-            "<main></main><script>const main = document.querySelector('main');"
+            TOO_LONG
+            + "<main></main><script>const main = document.querySelector('main');"
             f"const build = () => {{ main.innerHTML = `{details(IN_RANGE)}`;"
             " main.firstChild.addEventListener('toggle', build); }; build();</script>"
         )
-        with self.assertRaisesRegex(
-            measure.runner.UnmeasurableError, "adds a new <details> each time"
-        ):
-            self.counted(body)
+        self.assertEqual([len(b["bad"]) for b in got["out"]], [4])
+        self.assertEqual(
+            got["unread"][-1],
+            "every <details> not named: the page replaces each as it opens",
+        )
+
+    def test_a_page_that_adds_a_details_for_ever_ends_870(self):
+        got = self.counted(
+            details("") + "<script>addEventListener('toggle', (e) => {"
+            " if (e.target.open) e.target.insertAdjacentHTML('beforeend',"
+            " '<details><summary>More</summary></details>'); }, true)</script>"
+        )
+        self.assertEqual(
+            got["unread"],
+            ["every <details> not named: the page adds more as each opens"],
+        )
+
+    def test_a_name_group_a_script_adds_as_one_opens_is_read_870(self):
+        group = "".join(details(IN_RANGE, attrs="name=late") for _ in range(ADDED))
+        body = (
+            details("", attrs="id=late")
+            + "<script>late.addEventListener('toggle', () =>"
+            f" late.insertAdjacentHTML('beforeend', `{group}`), {{ once: true }})</script>"
+        )
+        self.assertEqual(self.full_lines(body), ADDED * FULL_LINES)
 
 
 class DetailsReported(unittest.TestCase):
@@ -619,15 +681,10 @@ class DetailsReported(unittest.TestCase):
         self.assertIn("the web face Gone never loaded", proc.stdout)
 
     def test_a_details_that_went_unread_leaves_the_lens_unjudged_870(self):
-        proc = self.measured(
-            IN_RANGE
-            + details(TOO_LONG)
-            + "<script>const d = document.querySelector('details');"
-            "d.addEventListener('toggle', () => { d.open = false; })</script>"
-        )
+        proc = self.measured(IN_RANGE + details(TOO_LONG) + SHUT_ITSELF_JS)
         self.assertEqual(proc.returncode, 6, proc.stdout + proc.stderr)
         self.assertIn(
-            '\n  UNREAD details "More" was shut or hidden by the page as it opened\n',
+            '\n  UNREAD <details> with summary "More" was shut or hidden by the page as it opened\n',
             proc.stdout,
         )
         self.assertIn("The Measure lens is unjudged: a <details>", proc.stdout)
