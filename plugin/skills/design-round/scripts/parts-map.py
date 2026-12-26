@@ -43,7 +43,8 @@ the page handles from an outer element is not seen. The link is dead only
 where that changes nothing the page shows, its drawn text, images, frames,
 canvases and videos, both from load and from a route that did change
 something. Scroll position is no change, nor is content that changes by
-itself, such as a clock. Where a router shows its default page for a fragment
+itself, such as a clock: each follow is compared with a second load, on the
+same clock, that follows nothing. Where a router shows its default page for a fragment
 it does not know, a link to a broken route is not marked. gate.js tally fails
 vault.affordance on each dead part, whatever it looks like.
 
@@ -93,10 +94,10 @@ KEY_FILES = (
 )
 # guess, #501
 KEY_TEXT = 40
-TIMERS_IN_STEP_MS = 60_000  # guess, #863
 WATCH_STEPS, STEP_MS = 10, 100  # guess, #863
 RENDER_MS = 20  # guess, #863
-STILL_TRIES = 5  # guess, #863
+ANSWER_MS = 5000  # guess, #863
+CLOCK_LEAD_S = 60  # guess, #863
 
 LISTEN_JS = r"""
 (() => {
@@ -278,7 +279,8 @@ MAP_JS = (
     p.enclosedBy = [...around].find(([, sides]) => sides >= 2)?.[0] ?? null;
   }
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  return { unread, parts: parts.map(({ el, ...p }) => p) };
+  const fragments = all.filter((el) => el.localName === 'a' && el.hasAttribute('href') && el.href.split('#')[0] === here && el.hash).map((el) => el.hash);
+  return { unread, fragments, parts: parts.map(({ el, ...p }) => p) };
 }
 """.replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS)).replace(
         "ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS)
@@ -311,151 +313,193 @@ SHOWN_JS = r"""
     img: (e) => e.currentSrc, video: (e) => e.currentSrc, canvas: pixels, svg: (e) => e.innerHTML,
     iframe: (e) => e.src, frame: (e) => e.src, embed: (e) => e.src, object: (e) => e.data,
   };
+  const cuts = (value) => value === 'hidden' || value === 'clip';
+  const cutBy = (area, cs, box) => ({
+    left: cuts(cs.overflowX) ? Math.max(area.left, box.left) : area.left,
+    right: cuts(cs.overflowX) ? Math.min(area.right, box.right) : area.right,
+    top: cuts(cs.overflowY) ? Math.max(area.top, box.top) : area.top,
+    bottom: cuts(cs.overflowY) ? Math.min(area.bottom, box.bottom) : area.bottom,
+  });
+  const inside = (rects, area) => [...rects].some((r) => r.width > 0 && r.height > 0 &&
+    r.left < area.right && r.right > area.left && r.top < area.bottom && r.bottom > area.top);
   const shown = {};
   const range = document.createRange();
-  const sized = (rects) => [...rects].some((r) => r.width > 0 && r.height > 0);
-  const walk = (el, path) => {
+  const page = [document.documentElement, document.body].map((e) => getComputedStyle(e)).reduce(
+    (area, cs) => cutBy(area, cs, { left: 0, top: 0, right: innerWidth, bottom: innerHeight }),
+    { left: -scrollX, top: -scrollY, right: Infinity, bottom: Infinity });
+  const walk = (el, path, flow, positioned) => {
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.opacity === '0') return;
     const visible = cs.visibility === 'visible';
+    const area = { fixed: page, absolute: positioned }[cs.position] || flow;
     if (Object.hasOwn(MEDIA, el.localName)) {
-      if (visible && sized(el.getClientRects())) shown[path] = MEDIA[el.localName](el);
+      if (visible && inside(el.getClientRects(), area)) shown[path] = MEDIA[el.localName](el);
       return;
     }
+    const within = el === document.body || cs.display === 'contents' ? area : cutBy(area, cs, el.getBoundingClientRect());
+    const holds = cs.position !== 'static' || cs.transform !== 'none' ? within : positioned;
     const counts = {};
     for (const n of [...(el.shadowRoot?.childNodes ?? []), ...el.childNodes]) {
       counts[n.nodeName] = (counts[n.nodeName] || 0) + 1;
       const at = `${path}/${n.nodeName}${counts[n.nodeName]}`;
-      if (n.nodeType === 1) walk(n, at);
+      if (n.nodeType === 1) walk(n, at, within, holds);
       else if (n.nodeType === 3 && visible && /\S/.test(n.data)) {
         range.selectNodeContents(n);
-        if (sized(range.getClientRects())) shown[at] = n.data.replace(/\s+/g, ' ').trim();
+        if (inside(range.getClientRects(), within)) shown[at] = n.data.replace(/\s+/g, ' ').trim();
       }
     }
   };
-  walk(document.body, '');
+  walk(document.body, '', page, page);
   return shown;
 }
 """
 FOLLOW_JS = "(target) => { location.href = location.href.split('#')[0] + target; }"
 
 
-class Look:
-    def __init__(self, page, flying, timeout):
-        self.page, self.flying, self.timeout = page, flying, timeout
-        self.restless, self.departed = set(), False
-        self._still()
-        page.on("domcontentloaded", self._depart)
+class Twins:
+    def __init__(self, followed, control):
+        self.followed, self.control = followed, control
+        self.unanswered, self.left = set(), False
+        self.restless = set.union(*self._differences())
+        followed[0].on("domcontentloaded", self._leave)
+
+    def _leave(self, _page):
+        self.left = True
 
     def follow(self, target):
-        changed = self._watch(target)
+        self.followed[0].evaluate(FOLLOW_JS, target)
+        changed = set.intersection(*self._differences()) - self.restless
         if changed:
-            self._still()
+            self.control[0].evaluate(FOLLOW_JS, target)
+            self.restless |= self._difference()
         return bool(changed)
 
-    def _depart(self, _):
-        self.departed = True
+    def _differences(self):
+        return [self._difference(), self._difference()]
 
-    def _still(self):
-        seen, tries = self._watch(), 0
-        while seen and tries < STILL_TRIES:
-            now = self._watch()
-            self.restless |= now
-            if now <= seen:
-                break
-            seen, tries = seen | now, tries + 1
-
-    def _watch(self, target=None):
-        self._tick(self.page.clock.fast_forward, TIMERS_IN_STEP_MS)
-        self.flying.clear()
-        before, changed = self._shown(), set()
-        if target is not None:
-            self.page.evaluate(FOLLOW_JS, target)
-        deadline = time.monotonic() + self.timeout / 1000
+    def _difference(self):
         for _ in range(WATCH_STEPS):
-            self._tick(self.page.clock.run_for, STEP_MS)
-            self.page.wait_for_timeout(RENDER_MS)
-            while self.flying and time.monotonic() < deadline:
-                self.page.wait_for_timeout(RENDER_MS)
-            now = self._shown()
-            changed |= {
-                k for k in before.keys() | now.keys() if before.get(k) != now.get(k)
-            }
-            if target is not None:
-                changed -= self.restless
-                if changed:
-                    break
-        return changed
+            for page, _flying in (self.followed, self.control):
+                _tick(page)
+            self._await_answers()
+        a, b = (_shown(page) for page, _flying in (self.followed, self.control))
+        return {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
 
-    def _tick(self, move, ms):
-        from playwright.sync_api import Error as PlaywrightError
-
-        try:
-            move(ms)
-        except PlaywrightError as exc:
-            expected(exc, "a timer of the page's own threw, or left the page")
-
-    def _shown(self):
-        from playwright.sync_api import Error as PlaywrightError
-
-        try:
-            return self.page.evaluate(SHOWN_JS)
-        except PlaywrightError as exc:
-            if "context was destroyed" not in str(exc):
-                raise
-        self.page.wait_for_load_state("load")
-        return self.page.evaluate(SHOWN_JS)
+    def _await_answers(self):
+        page, deadline = self.followed[0], time.monotonic() + ANSWER_MS / 1000
+        page.wait_for_timeout(RENDER_MS)
+        while waited := (self.followed[1] | self.control[1]) - self.unanswered:
+            if time.monotonic() > deadline:
+                self.unanswered |= waited
+            page.wait_for_timeout(RENDER_MS)
 
 
-@contextlib.contextmanager
-def fresh_look(browser, at, width):
-    with (
-        conditions.open_page(
-            browser, "about:blank", width=width, timeout=at.timeout
-        ) as page,
-        form.in_flight(page) as flying,
-    ):
+def _tick(page):
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        page.clock.run_for(STEP_MS)
+    except PlaywrightError as exc:
+        expected(exc, "a timer of the page's own threw, or left the page")
+
+
+def _shown(page):
+    page.wait_for_load_state("load")
+    frames = {
+        f"frame {i}": frame.url
+        for i, frame in enumerate(page.main_frame.child_frames)
+        if frame.frame_element().is_visible()
+    }
+    return page.evaluate(SHOWN_JS) | frames
+
+
+class Follower:
+    def __init__(self, browser, at, width):
+        self.browser, self.at, self.width = browser, at, width
+        self.leaving = set()
+
+    @contextlib.contextmanager
+    def twins(self):
         now = time.time()
-        page.clock.install(time=now - TIMERS_IN_STEP_MS / 1000)
-        page.clock.pause_at(now)
-        page.goto(at.url, wait_until="load")
-        yield Look(page, flying, at.timeout)
+        with contextlib.ExitStack() as opened:
+            loads = []
+            for _ in range(2):
+                page = opened.enter_context(
+                    conditions.open_page(
+                        self.browser,
+                        "about:blank",
+                        width=self.width,
+                        timeout=self.at.timeout,
+                    )
+                )
+                flying = opened.enter_context(form.in_flight(page))
+                page.clock.install(time=now - CLOCK_LEAD_S)
+                page.clock.pause_at(now)
+                page.goto(self.at.url, wait_until="load")
+                loads.append((page, flying))
+            yield Twins(*loads)
+
+    def first_route(self, targets):
+        if not targets:
+            return None
+        with self.twins() as twins:
+            return next((t for t in targets if twins.follow(t)), None)
+
+    def routes_among(self, targets, *, route=None, chained=False):
+        found, left = [], list(targets)
+        while left:
+            with self.twins() as twins:
+                if route is not None:
+                    twins.follow(route)
+                while left:
+                    target = left.pop(0)
+                    if twins.follow(target):
+                        found.append(target)
+                        if twins.left:
+                            self.leaving.add(target)
+                        if twins.left or not chained:
+                            break
+        return found
+
+    def dead(self, suspects, others):
+        live = self.routes_among(suspects, chained=True)
+        if live:
+            live += self.routes_among([t for t in suspects if t not in live])
+        quiet = [t for t in suspects if t not in live]
+        if live:
+            route = min(live, key=self.leaving.__contains__)
+        else:
+            route = self.first_route(others) if quiet else None
+        if route is not None:
+            live += self.routes_among(quiet, route=route)  # ruling:R863-2
+        return set(suspects) - set(live)
 
 
-def changing(fresh, targets, *, route=None, chained=False):
-    found, left = [], list(targets)
-    while left:
-        with fresh() as look:
-            if route is not None:
-                look.follow(route)
-            while left:
-                target = left.pop(0)
-                if look.follow(target):
-                    found.append(target)
-                    if not chained or look.departed:
-                        break
-    return found
-
-
-def dead_among(fresh, targets):
-    live = changing(fresh, targets, chained=True)
-    for route in (None, live[0]) if live else ():
-        quiet = [t for t in targets if t not in live]
-        live += changing(fresh, quiet, route=route)
-    return set(targets) - set(live)
-
-
-def clear_routed(browser, at, width, parts):
-    suspects = list(dict.fromkeys(p["dead"] for p in parts if p["dead"]))
-    dead = dead_among(lambda: fresh_look(browser, at, width), suspects)
-    for p in parts:
-        if p["dead"] not in dead:  # ruling:R863-2
-            p["dead"] = None
+def followed(browser, at, width, got):
+    suspects = list(dict.fromkeys(p["dead"] for p in got["parts"] if p["dead"]))
+    others = [f for f in dict.fromkeys(got["fragments"]) if f not in suspects]
+    dead = Follower(browser, at, width).dead(suspects, others)
+    parts = [
+        p | {"dead": p["dead"] if p["dead"] in dead else None} for p in got["parts"]
+    ]
+    return got | {"parts": parts}
 
 
 def run(at):
-    with runner.chromium() as browser, contextlib.ExitStack() as opened:
-        found = []
+    with runner.chromium() as browser:
+        found = mapped(browser, at)
+        found = [
+            (name, followed(browser, at, width, got))
+            for (name, got), (_, width, _) in zip(
+                found, conditions.VIEWPORTS, strict=True
+            )
+        ]
+        return number(found), sorted({u for _, got in found for u in got["unread"]})
+
+
+def mapped(browser, at):
+    with contextlib.ExitStack() as opened:
+        found, pages = [], []
         for name, width, _ in conditions.VIEWPORTS:
             page = opened.enter_context(
                 conditions.open_page(
@@ -467,16 +511,15 @@ def run(at):
                 )
             )
             conditions.settle(page)
-            got = page.evaluate(MAP_JS)
-            clear_routed(browser, at, width, got["parts"])
-            found.append((name, page, got))
+            pages.append(page)
+            found.append((name, page.evaluate(MAP_JS)))
         parts = number(found)
-        for name, page, got in found:
+        for page, (name, got) in zip(pages, found, strict=True):
             boxes = [[parts_id, p["box"]] for parts_id, p in ids_at(parts, got)]
             page.evaluate(KEY_JS, boxes)
             page_shot.save(page, os.path.join(at.out, f"key-{name}.png"))
             page.evaluate(UNKEY_JS)
-        return parts, sorted({u for _, _, got in found for u in got["unread"]})
+        return found
 
 
 def ids_at(parts, got):
@@ -486,7 +529,7 @@ def ids_at(parts, got):
 
 def number(found):
     merged = {}
-    for name, _, got in found:
+    for name, got in found:
         listed = got["parts"]
         for p in listed:
             entry = merged.setdefault(
