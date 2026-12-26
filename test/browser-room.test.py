@@ -142,9 +142,7 @@ class BrowserRoom(unittest.TestCase):
             ("too old", self.adopter, self.core, "takes no --browser"),
         ):
             with self.subTest(name):
-                done = self.by_hand(
-                    MEASURE, self.page, cwd=cwd, WORKFLOW_CORE_DIR=core
-                )
+                done = self.by_hand(MEASURE, self.page, cwd=cwd, WORKFLOW_CORE_DIR=core)
                 self.judged(done, 6, stdout=UNFILLED)
                 notices = [
                     line
