@@ -39,16 +39,17 @@ LAUNCHING = threading.Lock()
 # touch emulation to the browser's own pointer and hover
 TOUCH_ARG = "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"
 LAUNCHES = {}
-# An optional face not loaded by its text's first paint is never drawn on that load:
+# An optional or fallback face that loads too late is never drawn on that load:
 # https://www.w3.org/TR/css-fonts-4/#font-display-desc
-DRAW_OPTIONAL_JS = """
+DRAW_LATE_FACES_JS = """
 (() => {
   const nextFrame = requestAnimationFrame.bind(window);
   const draw = () => {
     for (const f of document.fonts) {
-      if (f.display !== 'optional' || Object.hasOwn(f, 'display')) continue;
+      const written = f.display;
+      if (!['optional', 'fallback'].includes(written) || Object.hasOwn(f, 'display')) continue;
       f.display = 'block';
-      Object.defineProperty(f, 'display', { value: 'optional' });
+      Object.defineProperty(f, 'display', { value: written });
     }
     if (document.fonts.status === 'loading') nextFrame(draw);
   };
@@ -321,7 +322,7 @@ def new_context(browser, **options):
     elif touch:
         raise ValueError("a touch context needs a browser runner.py launched")
     context = browser.new_context(**options)
-    context.add_init_script(DRAW_OPTIONAL_JS)
+    context.add_init_script(DRAW_LATE_FACES_JS)
     return context
 
 
