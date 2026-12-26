@@ -2207,6 +2207,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/cut-routes.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/drawn-routes.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2264,6 +2268,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/ticking.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/turning-tabs.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
