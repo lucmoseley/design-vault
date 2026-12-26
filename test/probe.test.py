@@ -778,6 +778,30 @@ class Sweep(unittest.TestCase):
             ],
         )
 
+    def test_an_over_image_read_leaves_the_page_where_it_was_scrolled_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>nav { display: flex; overflow-x: auto; }"
+                " nav a { flex: none; width: 300px; } footer { margin-top: 3000px; }</style>"
+                '<nav><a id="first">One</a><a>Two</a><a>Three</a><a id="last">Four</a></nav>'
+                "<footer><a>Five</a></footer>",
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                over, first = probe.read(
+                    at,
+                    probe.parse(
+                        "A | css:a | over-image | = 0\nB | css:#first | style:width | = 300px"
+                    ),
+                )
+                scrolled = at.evaluate(
+                    "() => [scrollX, scrollY, document.querySelector('nav').scrollLeft]"
+                )
+        self.assertEqual(len(over.subjects), 5)
+        self.assertEqual([s.value for s in first.subjects], ["300px"])
+        self.assertEqual(scrolled, [0, 0, 0])
+
     def test_rules_that_select_alike_read_the_page_once(self):
         # #833
         fetch, calls = probe._fetch, []

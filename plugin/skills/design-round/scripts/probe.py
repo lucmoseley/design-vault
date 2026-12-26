@@ -574,8 +574,12 @@ ELEMENTS_JS = (
     const r = el.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) {
+      const were = [];
+      for (let up = el.parentNode; up; up = up.parentNode ?? up.host) if (up.scrollTo && up !== document) were.push([up, up.scrollLeft, up.scrollTop]);
       el.scrollIntoView({ block: 'center', inline: 'center' });
-      return overImage(el);
+      try { return overImage(el); } finally {
+        for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
+      }
     }
     const stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     const below = stack.slice(stack.indexOf(el) + 1).filter((u) => !u.contains(el) || u !== el);
