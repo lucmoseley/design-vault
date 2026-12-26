@@ -38,6 +38,17 @@ LAUNCHING = threading.Lock()
 # touch emulation to the browser's own pointer and hover
 TOUCH_ARG = "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"
 LAUNCHES = {}
+# An optional face that misses its short block period is never drawn on that load:
+# https://www.w3.org/TR/css-fonts-4/#font-display-desc
+DRAW_OPTIONAL_JS = """
+document.fonts.addEventListener('loading', () => {
+  for (const f of document.fonts) {
+    if (f.display !== 'optional' || Object.hasOwn(f, 'display')) continue;
+    f.display = 'block';
+    Object.defineProperty(f, 'display', { value: 'optional' });  // probe.py reads face:display
+  }
+});
+"""
 
 REQUIREMENTS = crash_exit.REQUIREMENTS
 PIP_INSTALL = crash_exit.PIP_INSTALL
@@ -302,7 +313,9 @@ def new_context(browser, **options):
         browser = launch.for_touch() if touch else launch.browser
     elif touch:
         raise ValueError("a touch context needs a browser runner.py launched")
-    return browser.new_context(**options)
+    context = browser.new_context(**options)
+    context.add_init_script(DRAW_OPTIONAL_JS)
+    return context
 
 
 @contextlib.contextmanager

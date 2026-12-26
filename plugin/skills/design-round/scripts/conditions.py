@@ -43,6 +43,15 @@ async () => {
 }
 """
 
+FAILED_FACES_JS = r"""
+async () => {
+  await document.fonts.ready;
+  const failed = [...document.fonts].filter((f) => f.status === 'error');
+  const name = (f) => [f.family.replace(/^["']|["']$/g, ''), f.weight, f.style].filter((part) => part !== 'normal').join(' ');
+  return [...new Set(failed.map(name))];
+}
+"""
+
 SCHEMES = ("light", "dark")
 POINTERS = ("coarse", "fine")
 BLOCKABLE = ("script", "image")
@@ -168,3 +177,16 @@ def open_page(
 
 def settle(page):
     return page.evaluate(SETTLE_JS)
+
+
+def failed_faces(page):
+    return [
+        f"the web face {name} never loaded, so its text is drawn in a fallback; make it load, then run again"
+        for name in page.evaluate(FAILED_FACES_JS)
+    ]
+
+
+def refuse_failed_faces(page):
+    failed = failed_faces(page)
+    if failed:
+        raise runner.UnmeasurableError(failed)
