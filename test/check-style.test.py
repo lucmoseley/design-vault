@@ -4,6 +4,7 @@ import contextlib
 import io
 import json
 import os
+import pathlib
 import re
 import shutil
 import sys
@@ -14,6 +15,7 @@ import unittest.mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 from progress_lines import counted, ticks  # noqa: E402
 
 SCRIPT = os.path.join(
@@ -129,6 +131,7 @@ class Pages(unittest.TestCase):
                 "span",
                 "parts",
                 "brief",
+                "across_pages",
                 "looping_animations",
                 "answers",
                 "findings",
@@ -228,6 +231,283 @@ class Pages(unittest.TestCase):
         )
         self.assertEqual(proc.returncode, 2)
         self.assertIn("--widths wants LOW-HIGH within", proc.stderr)
+
+
+def paged(body, css=""):
+    return (
+        '<!doctype html><html lang="en"><meta charset="utf-8"><title>Page</title>'
+        f"<style>{css}</style><body>{body}</body></html>"
+    )
+
+
+class OnePage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        stack = contextlib.ExitStack()
+        cls.addClassCleanup(stack.close)
+        cls.browser = stack.enter_context(style.runner.chromium())
+        cls.folder = pathlib.Path(stack.enter_context(tempfile.TemporaryDirectory()))
+
+    def finding(self, rid, body, *, css="", parts=None, headers=None):
+        page = self.folder / "page.html"
+        page.write_text(paged(body, css), encoding="utf8")
+        with open(TABLE, encoding="utf8") as fh:
+            blocks = style.parse(fh.read())
+        parts = parts or {}
+        blocks = [
+            style.without(b._replace(rules=[r for r in b.rules if r.id == rid]), parts)
+            for b in blocks
+            if headers is None or b.header in headers
+        ]
+        ran, _ = style.run(
+            self.browser,
+            page.as_uri(),
+            [b for b in blocks if b.rules],
+            widths=[320],
+            heights=style.conditions.HEIGHTS,
+            parts=parts,
+            brief={},
+            timeout=30000,
+        )
+        (found,) = style.merged(ran)
+        return found
+
+    def missed(self, rid, body, **given):
+        found = self.finding(rid, body, **given)
+        self.assertEqual(found["unjudged"], [])
+        return found["answer"], [m["subject"] for m in found["misses"]]
+
+    def test_a_list_header_is_judged_on_the_ground_it_and_its_rows_are_drawn_on_866(
+        self,
+    ):
+        css = (
+            ".tint { background: #ededed } .card { background: #fff }"
+            ".bare { background: none } body { background: #fff }"
+        )
+        rows = "<ul><li>Pear</li><li>Plum</li></ul>"
+        for name, body, want in (
+            ("its own fill", f'<h2 class="tint" id="h">Fruit</h2>{rows}', "pass"),
+            (
+                "a filled wrapper",
+                f'<div class="tint"><h2 id="h">Fruit</h2></div>{rows}',
+                "pass",
+            ),
+            (
+                "a filled wrapper with a line of its own",
+                f'<div class="tint"><h2 id="h">Fruit</h2><p>Two kinds</p></div>{rows}',
+                "pass",
+            ),
+            (
+                "a filled page under white rows",
+                '<section class="tint"><h2 id="h">Fruit</h2>'
+                '<ul><li><a class="card" style="display: block">Pear</a></li></ul></section>',
+                "pass",
+            ),
+            (
+                "a table's filled cells",
+                '<table><tr id="h"><th class="tint" colspan="2">Fruit</th></tr>'
+                "<tr><td>Pear</td><td>2</td></tr></table>",
+                "pass",
+            ),
+            (
+                "plain block rows",
+                '<div class="tint"><h2 id="h">Fruit</h2></div>'
+                '<div class="row">Pear</div><div class="row">Plum</div>',
+                "pass",
+            ),
+            ("no fill", f'<h2 id="h">Fruit</h2>{rows}', "fail"),
+            (
+                "one filled card for both",
+                f'<div class="tint"><h2 id="h">Fruit</h2>{rows}</div>',
+                "fail",
+            ),
+            (
+                "one filled card for both, its rows plain blocks",
+                '<div class="tint"><h2 id="h">Fruit</h2><div class="row">Pear</div>'
+                '<div class="row">Plum</div></div><footer><ul><li>Home</li></ul></footer>',
+                "fail",
+            ),
+            (
+                "a fill the rows share",
+                '<h2 class="tint" id="h">Fruit</h2>'
+                '<ul class="tint"><li>Pear</li><li>Plum</li></ul>',
+                "fail",
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding(
+                    "vault.list-header-fill",
+                    body,
+                    css=css,
+                    parts={"list-header": "#h"},
+                )
+                self.assertEqual(got["answer"], want, got)
+
+    def test_a_list_header_with_no_row_after_it_is_not_judged_866(self):
+        got = self.finding(
+            "vault.list-header-fill",
+            '<h2 id="h">Fruit</h2>',
+            parts={"list-header": "#h"},
+        )
+        self.assertEqual(got["answer"], "not judged")
+        self.assertEqual(got["unjudged"][0]["why"], "no row follows it")
+
+    def test_a_measure_is_judged_by_the_unit_its_var_was_authored_in_866(self):
+        css = (
+            ":root { --rem: 40rem; --px: 640px; --deep: var(--rem);"
+            " --deep-px: var(--px); --sum: calc(var(--rem) - 2rem) }"
+        )
+        for value, want in (
+            ("40rem", "pass"),
+            ("var(--rem)", "pass"),
+            ("var(--deep)", "pass"),
+            ("var(--sum)", "pass"),
+            ("var(--unset, 40rem)", "pass"),
+            ("var(--unset, var(--also-unset, var(--deep)))", "pass"),
+            ("min(100%, var(--rem))", "pass"),
+            ("640px", "fail"),
+            ("var(--px)", "fail"),
+            ("var(--deep-px)", "fail"),
+            ("var(--unset, 640px)", "fail"),
+            ("var(--px, 40rem)", "fail"),
+        ):
+            for prop in ("max-width", "max-inline-size"):
+                with self.subTest(value=value, prop=prop):
+                    got = self.missed(
+                        "vault.measure-unit",
+                        f'<p id="p" style="{prop}: {value}">Text</p>',
+                        css=css,
+                    )
+                    self.assertEqual(got, (want, ["p#p"] if want == "fail" else []))
+
+    def test_a_var_is_read_as_the_element_itself_inherits_it_866(self):
+        got = self.missed(
+            "vault.measure-unit",
+            '<p id="wide">Text</p><div style="--m: 640px"><p id="fixed">Text</p></div>',
+            css=":root { --m: 40rem } p { max-width: var(--m) }",
+        )
+        self.assertEqual(got, ("fail", ["p#fixed"]))
+
+    def test_a_registered_length_loses_its_unit_so_is_not_judged_866(self):
+        got = self.finding(
+            "vault.measure-unit",
+            '<p style="max-width: var(--m)">Text</p>',
+            css='@property --m { syntax: "<length>"; inherits: true; initial-value: 0px }'
+            " :root { --m: 40rem }",
+        )
+        self.assertEqual(got["answer"], "not judged")
+        self.assertIn("--m is registered", got["unjudged"][0]["why"])
+
+    def test_a_distinct_miss_lists_every_value_it_found_866(self):
+        radii = "".join(
+            f'<div style="border-radius: {n}px; height: 60px">Box</div>'
+            for n in (12, 2, 4, 6, 8, 10)
+        )
+        listed = "2px; 4px; 6px; 8px; 10px; 12px"
+        got = self.finding("vault.radius-scale", radii, headers=[style.DEFAULT])
+        (miss,) = got["misses"]
+        self.assertEqual((miss["value"], miss["why"]), (6, f"not <= 5: {listed}"))
+
+    def test_an_across_pages_distinct_miss_names_a_page_for_each_value_866(self):
+        def boxes(*sizes):
+            return "".join(
+                f'<div style="border-radius: {n}px; height: 60px">Box</div>'
+                for n in sizes
+            )
+
+        (self.folder / "other.html").write_text(
+            paged(boxes(8, 10, 12)), encoding="utf8"
+        )
+        got = self.finding(
+            "vault.radius-scale",
+            boxes(2, 4, 6, 8) + '<a href="other.html">Other</a>',
+            headers=["across pages"],
+        )
+        home, other = (
+            (self.folder / name).as_uri() for name in ("page.html", "other.html")
+        )
+        (miss,) = got["misses"]
+        self.assertEqual(miss["value"], 6)
+        self.assertEqual(
+            miss["why"],
+            f"not <= 5: 2px on {home}; 4px on {home}; 6px on {home}; 8px on {home};"
+            f" 10px on {other}; 12px on {other}",
+        )
+
+    def test_a_visually_hidden_thead_is_no_stacked_row_866(self):
+        css = (
+            "table, tbody, tr, th, td { display: block }"
+            ".hidden { position: absolute; clip-path: inset(50%) }"
+        )
+        head = '<thead class="hidden"><tr><td id="head">Room</td></tr></thead>'
+        for cell, want in (
+            ('<th scope="row">Garden</th>', ("pass", [])),
+            ('<td id="cell">Garden</td>', ("fail", ["td#cell", "td#cell"])),
+        ):
+            with self.subTest(cell):
+                got = self.missed(
+                    "vault.stacked-row-header",
+                    f"<table>{head}<tbody><tr>{cell}<td>2</td></tr></tbody></table>",
+                    css=css,
+                )
+                self.assertEqual(got, want)
+
+
+class AcrossPages(unittest.TestCase):
+    def ran(self, *args):
+        with tempfile.TemporaryDirectory() as folder:
+            site = pathlib.Path(folder, "site")
+            site.mkdir()
+            table = pathlib.Path(folder, "pages.table")
+            table.write_text(
+                "across pages\n"
+                "S | css:p where authored:padding-top matches . | style:padding-top"
+                " | multiple of 4px\n",
+                encoding="utf8",
+            )
+            (site / "index.html").write_text(
+                paged(
+                    '<p id="own" style="padding-top: 5px">Own</p>'
+                    '<a href="linked.html">Linked</a>'
+                ),
+                encoding="utf8",
+            )
+            (site / "linked.html").write_text(
+                paged('<p id="linked" style="padding-top: 3px">Linked</p>'),
+                encoding="utf8",
+            )
+            with localhost.served(directory=site) as url:
+                proc = child.run(
+                    [
+                        sys.executable,
+                        SCRIPT,
+                        f"{url}/index.html",
+                        "--out",
+                        folder,
+                        "--table",
+                        str(table),
+                        *SWEEP,
+                        *args,
+                    ],
+                    timeout=RUN_TIMEOUT_S,
+                )
+            self.assertEqual(proc.returncode, 1, proc.stderr)
+            got = json.loads(
+                pathlib.Path(folder, "style.json").read_text(encoding="utf8")
+            )
+        (found,) = got["findings"]
+        subjects = [m["subject"].split(" on ")[0] for m in found["misses"]]
+        return subjects, got["across_pages"], proc.stdout
+
+    def test_a_run_reads_every_linked_page_and_says_so_866(self):
+        subjects, read, printed = self.ran()
+        self.assertEqual((subjects, read), (["p#own", "p#linked"], "site"))
+        self.assertIn("across pages: every page the page's links reach", printed)
+
+    def test_one_page_reads_only_the_page_given_and_says_so_866(self):
+        subjects, read, printed = self.ran("--one-page")
+        self.assertEqual((subjects, read), (["p#own"], "page"))
+        self.assertIn("across pages: only the page given (--one-page)", printed)
 
 
 class Records(unittest.TestCase):

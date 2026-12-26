@@ -48,7 +48,7 @@ vault.region-fill | css:nav, aside, [role=navigation], [role=complementary] | gr
 vault.bar-ground | css:header, nav, [role=banner], [role=navigation] where ground as oklch-c >= 0.05 | count | <= 1
 vault.bar-ground | part:service-bar | ground as oklch-l | > all of (part:brand-bar) ground as oklch-l
 vault.tag-fill | part:tag $on-light | style:color as oklch-l | < self ground as oklch-l
-vault.list-header-fill | part:list-header | style:background-color as alpha | > 0
+vault.list-header-fill | part:list-header | row-distance | > 0
 vault.caption-colours | sheet where selector matches ::cue where decl:color present where decl:background-color present | decl:color on decl:background-color | >= 4.5
 vault.caption-colours | sheet where selector matches ::cue where decl:color present | decl:background-color | present
 vault.caption-colours | sheet where selector matches ::cue where decl:background-color present | decl:color | present
@@ -160,7 +160,8 @@ vault.text-columns | css:body * where style:column-count != auto | screens | <= 
 vault.text-columns | $headings where parent style:column-count != auto | style:column-span | = all
 vault.side-indent | css:p:not(blockquote p, aside p, [role=note] p) | style:padding-left | = 0px
 vault.side-indent | css:p:not(blockquote p, aside p, [role=note] p) | style:margin-left | = 0px
-vault.measure-unit | css:p, article, main, section where authored:max-width matches . | authored:max-width | matches ^none$|(rem|em|ex|ch)\b
+vault.measure-unit | css:p, article, main, section where authored:max-width matches . | resolved:max-width | matches ^none$|(rem|em|ex|ch)\b
+vault.measure-unit | css:p, article, main, section where authored:max-inline-size matches . | resolved:max-inline-size | matches ^none$|(rem|em|ex|ch)\b
 vault.table-align | css:td where text matches ^[-+−]?[£$€]?(\d{1,3}(,\d{3})+|\d{1,3})(\.\d+)?%?$ | style:text-align | in right or end
 vault.table-align | css:td where text not matches \d | style:text-align | in start or left
 vault.table-align | css:th, td | distinct style:text-align within column | <= 1

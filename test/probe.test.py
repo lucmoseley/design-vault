@@ -297,6 +297,71 @@ class Reads(unittest.TestCase):
         (got,) = values(page, "A | css:a | count | = 1\n")
         self.assertEqual(got["css:a"], (1, "pass"))
 
+    def test_an_element_is_drawn_only_where_no_ancestor_clips_it_to_nothing_866(self):
+        px = "width:1px;height:1px;overflow:hidden"
+        gone = "clip-path:inset(50%25)"
+        for name, body, drawn in (
+            ("under clip-path", f"<div style='{gone}'><div><p>a</div></div>", 0),
+            (
+                "fixed under clip-path",
+                f"<div style='{gone}'><p style='position:fixed'>a</div>",
+                0,
+            ),
+            (
+                "under clip",
+                "<div style='position:absolute;clip:rect(0,0,0,0)'><p>a</div>",
+                0,
+            ),
+            ("under a 1 px box", f"<div style='{px}'><div><p>a</div></div>", 0),
+            (
+                "absolute in a positioned 1 px box",
+                f"<div style='{px};position:relative'><p style='position:absolute'>a</div>",
+                0,
+            ),
+            (
+                "fixed in a transformed 1 px box",
+                f"<div style='{px};transform:scale(1)'><p style='position:fixed'>a</div>",
+                0,
+            ),
+            (
+                "in an absolute box a positioned 1 px box holds",
+                f"<div style='{px};position:relative'>"
+                "<div style='position:absolute'><p>a</div></div>",
+                0,
+            ),
+            (
+                "absolute out of a 1 px box",
+                f"<div style='{px}'><p style='position:absolute'>a</div>",
+                1,
+            ),
+            (
+                "in an absolute box out of a 1 px box",
+                f"<div style='{px}'><div style='position:absolute'><p>a</div></div>",
+                1,
+            ),
+            (
+                "fixed out of a positioned 1 px box",
+                f"<div style='{px};position:relative'><p style='position:fixed'>a</div>",
+                1,
+            ),
+            (
+                "under a box display: contents takes away",
+                f"<div style='{px};{gone};display:contents'><p>a</div>",
+                1,
+            ),
+            (
+                "in the top layer",
+                f"<div style='{gone}'><dialog id=d><p>a</dialog></div>"
+                "<script>d.showModal()</script>",
+                1,
+            ),
+            ("under half a clip", "<div style='clip-path:inset(20%25)'><p>a</div>", 1),
+        ):
+            with self.subTest(name):
+                page = f"data:text/html,<!doctype html><body>{body}</body>"
+                (got,) = values(page, "A | css:p | count | = 1\n")
+                self.assertEqual(got["css:p"][0], drawn)
+
     def test_prev_and_next_read_the_element_siblings_either_side(self):
         page = (
             "data:text/html,<body><div style='border:1px solid'>a</div>"
@@ -1213,6 +1278,10 @@ class Grammar(unittest.TestCase):
             ("A | sheet | style:color | present", "sheet takes only"),
             (
                 "A | css:p | parent authored:color | present",
+                "parent reads another element",
+            ),
+            (
+                "A | css:p | parent resolved:color | present",
                 "parent reads another element",
             ),
             ("A | css:p | text of ::marker | present", "goes with a style"),
