@@ -2427,6 +2427,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/probe/shadow-root.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/probe/style-clean.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
