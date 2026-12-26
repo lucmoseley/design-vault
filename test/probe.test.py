@@ -694,12 +694,15 @@ class Sweep(unittest.TestCase):
                     sheet.write_text("#a { color: rgb(0, 128, 0); }", encoding="utf8")
                 return got
 
-            with unittest.mock.patch.object(probe.layout, "load", edited):
+            probe.layout.load = edited
+            try:
                 got, _ = self.asked(
                     page.as_uri(),
                     "A | css:p | authored:color | present\nB | css:p | style:color | present",
                     [320, 330, 340],
                 )
+            finally:
+                probe.layout.load = load
         self.assertEqual(got[0][0], got[0][1])
         self.assertEqual(
             got[1:], [[{"p#a": "rgb(0, 128, 0)"}, {"p#a": "rgb(0, 128, 0)"}]] * 2
