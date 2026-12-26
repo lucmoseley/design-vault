@@ -45,7 +45,7 @@ document.fonts.addEventListener('loading', () => {
   for (const f of document.fonts) {
     if (f.display !== 'optional' || Object.hasOwn(f, 'display')) continue;
     f.display = 'block';
-    Object.defineProperty(f, 'display', { value: 'optional' });  // probe.py reads face:display
+    Object.defineProperty(f, 'display', { value: 'optional' });
   }
 });
 """
