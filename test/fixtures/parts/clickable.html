@@ -2,13 +2,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>clickable</title>
-<!-- A card that opens on a click anywhere, by a listener of its own under a pointer cursor, holding a Save button, beside
-     a link outside it (#864): two actions on one tap target, so vault.one-target fails. -->
 <style>
   body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
   .card { width: 300px; padding: 24px; border: 1px solid #767676; border-radius: 8px; cursor: pointer }
+  .own { cursor: url("data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7") 0 0, pointer }
   button { padding: 10px 16px; font: inherit }
 </style>
 <p><a href="#card">All hostels</a></p>
 <div id="card" class="card"><h3>Hostel A</h3><p>From €18 a night</p><button>Save</button></div>
-<script>document.getElementById('card').addEventListener('click', () => { location.hash = 'card'; });</script>
+<div id="own" class="card own"><h3>Hostel B</h3><button>Share</button></div>
+<p class="own">Open every day</p>
+<script>
+  for (const id of ['card', 'own']) document.getElementById(id).addEventListener('click', () => { location.hash = id; });
+</script>
