@@ -1,7 +1,5 @@
 import collections
 import concurrent.futures
-import contextlib
-import io
 import json
 import os
 import re
@@ -207,18 +205,10 @@ class Pages(unittest.TestCase):
                 if rest == [""]:
                     kinds["across"] += 1
                     continue
-                sides = collections.defaultdict(list)
-                for unit in rest:
-                    side, _, width = unit.rpartition("width ")
-                    sides[side.removesuffix(", ")].append(width)
-                kinds["compare" if len(sides) > 1 else "sweep"] += 1
-                if len(sides) > 1:
-                    self.assertEqual(
-                        list(sides), [f"side {n}" for n in counted(len(sides))]
-                    )
-                for widths in sides.values():
-                    self.assertEqual(widths, counted(len(widths)))
-        self.assertEqual(set(kinds), {"across", "compare", "sweep"}, proc.stderr)
+                kinds["sweep"] += 1
+                widths = [unit.removeprefix("width ") for unit in rest]
+                self.assertEqual(widths, counted(len(widths)))
+        self.assertEqual(set(kinds), {"across", "sweep"}, proc.stderr)
         self.assertEqual(ticks(proc.stdout, "style"), [])
 
     def test_a_bad_width_span_is_refused_by_name(self):
@@ -344,41 +334,42 @@ class Table(unittest.TestCase):
             "end\nC | css:body | text | present"
         )
 
-        def sweep(browser, url, rules, *, widths, tick, **_):
-            for n in range(1, len(widths) + 1):
-                tick(width=(n, len(widths)))
-            return [(w, []) for w in widths], 0
-
-        err = io.StringIO()
-        with (
-            unittest.mock.patch.object(style.probe, "sweep", sweep),
-            contextlib.redirect_stderr(err),
-        ):
-            style.run(
-                None,
-                "about:blank",
-                blocks,
-                brief={},
-                widths=[1000],
-                heights=(),
-                parts={},
-                timeout=1,
-            )
+        out, sweeps, across = style.plan(blocks, widths=[1000], brief={})
         self.assertEqual(
-            ticks(err.getvalue(), "style"), ["style: block 1/1, width 1/1"]
+            [[r.block.rules[0].id for r in readers] for readers in sweeps], [["C"]]
         )
+        self.assertEqual(across, [])
+        self.assertEqual([f["id"] for found in out.values() for f in found], ["A"])
 
     def test_blocks_under_one_condition_share_one_sweep_833(self):
         blocks = style.parse(
             "A | css:body | text | present\n"
             "end\nunder scheme=dark\nB | css:body | text | present\n"
-            "end\nC | css:p | text | present"
+            "end\nC | css:p | text | present\n"
+            "at 320-640\nD | css:p | text | present\n"
+            "compare scheme=light scheme=dark\nE | css:p | text | same\n"
+            "across pages\nF | css:p | text | present"
         )
-        _, sweeps = style.plan(blocks, widths=[1000], brief={})
+        _, sweeps, across = style.plan(blocks, widths=[600, 1000], brief={})
         self.assertEqual(
-            [[(b.rules[0].id, b.given) for b, _ in group] for group in sweeps],
-            [[("A", {}), ("C", {})], [("B", {"scheme": "dark"})]],
+            [
+                [(r.block.rules[0].id, r.given, r.side, r.span) for r in readers]
+                for readers in sweeps
+            ],
+            [
+                [
+                    ("A", {}, 0, [600, 1000]),
+                    ("C", {}, 0, [600, 1000]),
+                    ("D", {}, 0, [600]),
+                    ("E", {"scheme": "light"}, 0, [600, 1000]),
+                ],
+                [
+                    ("B", {"scheme": "dark"}, 0, [600, 1000]),
+                    ("E", {"scheme": "dark"}, 1, [600, 1000]),
+                ],
+            ],
         )
+        self.assertEqual([b.rules[0].id for b in across], ["F"])
 
     def test_a_line_on_an_undeclared_part_drops_out(self):
         (block,) = style.parse(

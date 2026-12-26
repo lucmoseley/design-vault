@@ -4,11 +4,12 @@ body{margin:0;font:16px/1.5 sans-serif}
 nav ul{list-style:none;margin:0;padding:0}
 .shell{display:grid;grid-template-columns:260px 1fr;height:100dvh}
 .list{background:#eee;padding:8px}
-nav ul{display:flex;gap:16px}
+nav ul{display:flex;gap:16px;align-items:center}
+[aria-current]{display:block;padding:6px 0}
 main{padding:16px}
 </style></head><body>
 <div class="shell">
-<div class="list"><nav aria-label="Main"><ul><li><a href="/a">Today</a></li><li><a href="/b">Log</a></li><li><a href="/c">Plan</a></li></ul></nav><p>Monday</p><p>Tuesday</p></div>
+<div class="list"><nav aria-label="Main"><ul><li><a href="/a" aria-current="page">Today</a></li><li><a href="/b">Log</a></li></ul></nav><p>Monday</p><p>Tuesday</p></div>
 <main><h1>Monday</h1><p>Three sessions this week.</p></main>
 </div>
 </body></html>

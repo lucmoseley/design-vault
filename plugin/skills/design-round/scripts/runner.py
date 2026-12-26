@@ -412,8 +412,20 @@ def _group_free_mb():
         except (OSError, ValueError):
             continue
         if limit != "max":
-            free = min(free, (int(limit) - current) // (1 << 20))
+            free = min(free, (int(limit) - current + _idle_cache(here)) // (1 << 20))
     return free
+
+
+def _idle_cache(group):
+    try:
+        with open(os.path.join(group, "memory.stat")) as stat:
+            return next(
+                int(line.split()[1])
+                for line in stat
+                if line.startswith("inactive_file ")
+            )
+    except (OSError, StopIteration, ValueError):
+        return 0
 
 
 def slots_dir():

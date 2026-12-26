@@ -835,7 +835,7 @@ def sized_at(page_as, at, width, base, *, raised):
 class Records:
     def __init__(self, at):
         self.checks = at.checks
-        self.read = records.with_label(records.READ_JS, flow.LABEL_JS)
+        self.read = flow.CLIP_JS + records.with_label(records.READ_JS, flow.LABEL_JS)
         self.fluid = records.with_label(records.FLUID_JS, flow.LABEL_JS)
         self.inset = records.with_label(records.INSET_JS, flow.LABEL_JS)
         self.sheet = records.with_label(records.SHEET_JS, flow.LABEL_JS)
@@ -886,6 +886,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "edge": records.EDGE,
         "snap": records.SNAP,
         "phrase": records.PHRASE,
+        "barShare": records.BAR_SHARE,
     }
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     rec.add(width, got["faults"], got["seen"])
