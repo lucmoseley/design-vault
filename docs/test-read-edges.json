@@ -2159,6 +2159,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/measure/dated.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/measure/imports-linked.css": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2200,6 +2204,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/measure/touch.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/measure/waits.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
