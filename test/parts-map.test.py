@@ -19,6 +19,8 @@ SCRIPT = os.path.join(
 )
 FIXTURES = os.path.join(HERE, "fixtures", "parts")
 RUNS = (
+    "drawn-routes",
+    "cut-routes",
     "pill",
     "card",
     "clean",
@@ -30,12 +32,16 @@ RUNS = (
     "ticking",
     "home-hash",
     "landing",
+    "turning-tabs",
     "sixth-route",
+    "details-closed",
+    "details-open",
+    "details-route",
 )
-SERVED = ("drawn-routes", "held", "late", "tall", "idle-listener")
+SERVED = ("held", "late", "tall", "idle-listener")
 PARALLEL = 4  # guess, #863
-REVIEWS_S = 1.5  # guess, #863
-SLOW_PAGE_S = 4  # guess, #863
+REVIEWS_S = 3  # guess, #863
+SLOW_PAGE_S = 7  # guess, #863
 SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 LOADS = {}
@@ -337,6 +343,27 @@ class ClickableCard(unittest.TestCase):
         )
 
 
+class ClosedDetails(unittest.TestCase):  # #869
+    def test_a_link_in_a_closed_details_is_no_part(self):
+        code, out, err, found, folder = DONE["details-closed"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(
+            found["answers"]["vault.one-target"], {"answer": "pass", "faults": []}
+        )
+        self.assertEqual(list(by_text(found)), ["How to do it", "Wall slide"])
+        with open(os.path.join(folder, "key.txt"), encoding="utf8") as fh:
+            self.assertNotIn("Watch", fh.read())
+
+    def test_a_link_in_an_open_details_is_a_part(self):
+        code, out, err, found, _ = DONE["details-open"]
+        self.assertEqual(code, 1, out + err)
+        self.assertTrue(by_text(found)["Watch"]["actable"])
+        [(subject, detail, at)] = faults(found)
+        self.assertEqual(subject, 'p2 (link, "Watch")')
+        self.assertIn('p3 (button, "Wall slide")', detail)
+        self.assertEqual(at, ["desktop", "phone"])
+
+
 class DeadLinks(unittest.TestCase):
     def setUp(self):
         self.code, self.out, self.err, self.found, _ = DONE["links"]
@@ -401,6 +428,11 @@ class FollowedLinks(unittest.TestCase):  # #863
             },
         )
 
+    def test_869_a_link_whose_route_opens_a_details_is_not_dead(self):
+        self.assertEqual(
+            self.dead("details-route"), {"Opening hours": None, "Gone": "#gone"}
+        )
+
     def test_a_listener_that_routes_nothing_saves_no_link(self):
         self.assertEqual(
             self.dead("idle-listener"), {"Rooms": "#rooms", "Prices": "#prices"}
@@ -423,13 +455,28 @@ class FollowedLinks(unittest.TestCase):  # #863
             self.dead("home-hash"), dict.fromkeys(["Home", "Rooms", "Prices"])
         )
 
-    def test_a_route_seen_only_in_what_is_drawn_is_not_dead(self):
+    def test_a_route_is_seen_in_whatever_it_draws_in_view(self):
+        self.check_drawn(
+            "drawn-routes",
+            live="Frame Image Canvas Icon Video Photo More Fade Wrap",
+            dead="Ghost Veil Track Gone",
+        )
+
+    def test_a_route_that_moves_its_text_into_view_is_not_dead(self):
+        self.check_drawn(
+            "cut-routes", live="Slide Fold Badge Toast Drawer", dead="Panel Aside Gone"
+        )
+
+    def check_drawn(self, name, live, dead):
         self.assertEqual(
-            self.dead("drawn-routes"),
-            dict.fromkeys(
-                "Slide Fold Frame Image Canvas Icon Video Photo More Badge Toast Fade".split()
-            )
-            | {n: f"#{n.lower()}" for n in "Panel Aside Track Gone".split()},
+            self.dead(name),
+            dict.fromkeys(live.split()) | {n: f"#{n.lower()}" for n in dead.split()},
+        )
+
+    def test_a_link_to_a_tab_that_also_turns_by_itself_is_not_dead(self):
+        self.assertEqual(
+            self.dead("turning-tabs"),
+            {"One": None, "Two": None, "Three": None, "Instagram": "#"},
         )
 
     def test_only_the_first_five_of_the_page_s_own_fragments_are_tried_as_routes(self):

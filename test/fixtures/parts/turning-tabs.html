@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>turning tabs</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+</style>
+<nav><a href="#tab-1">One</a><a href="#tab-2">Two</a><a href="#tab-3">Three</a><a href="#">Instagram</a></nav>
+<p>Our rooms</p><p hidden>The beach</p><p hidden>Breakfast</p>
+<script>
+  const tabs = [...document.querySelectorAll('p')];
+  let at = 0;
+  const turn = (to) => { at = to % tabs.length; tabs.forEach((tab, i) => { tab.hidden = i !== at; }); };
+  setInterval(() => turn(at + 1), 5000);
+  addEventListener('hashchange', () => { if (location.hash) turn(Number(location.hash.slice(5)) - 1); });
+</script>

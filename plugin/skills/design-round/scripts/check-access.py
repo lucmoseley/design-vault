@@ -140,7 +140,8 @@ conditions.py does, and measures each question at both:
   as reached when it, a part it holds or the control holding it took focus,
   or one of its radio group or composite widget did, or another link to the
   same address did. A handler a page sets on the document for many parts is
-  not seen;
+  not seen. A note names each closed <details> holding a part a pointer can
+  work, as no question judges what it holds;
 - vault.focus: at each forward stop, once its transitions end, the region
   judged and STILL_MARGIN px around it are shot focused, then blurred, twice
   over; a pixel that differs between the two shots of one state moves by
@@ -240,6 +241,9 @@ conditions.py does, and measures each question at both:
   mouse with its click kept from the page, must draw no outline or shadow it
   did not draw at rest, and a text field, one of each class list, clicked into
   must draw some change.
+
+What a closed <details> holds, all but its first <summary>, is not drawn, so
+no question judges it.
 
 The walked questions read the page's own Tab stops, not those inside a frame,
 and a note says where focus entered one.
@@ -341,7 +345,7 @@ MEASURE_JS = (
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement;
       if (!/\S/.test(n.data) || !el || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'OPTION', 'TEXTAREA'].includes(el.tagName)) continue;
-      if (!shown(el) || disabled(el) || skip(el)) continue;
+      if (!shown(n) || disabled(el) || skip(el)) continue;
       range.selectNodeContents(n);
       const rects = [...range.getClientRects()].map((r) => visiblePart(el, box(r))).filter((r) => !empty(r));
       if (!rects.length) continue;
@@ -579,15 +583,21 @@ WANTED_JS = (
     return null;
   };
   const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
-  const wanted = [];
+  const wanted = [], shut = new Set();
   for (const el of document.body.querySelectorAll('*')) {
     const why = what(el);
-    if (!why || !shown(el) || disabled(el) || el.closest('[inert]')) continue;
+    if (!why || disabled(el) || el.closest('[inert]')) continue;
     const r = el.getBoundingClientRect();
-    if (empty(box(r)) || r.right + scrollX <= 0 || r.bottom + scrollY <= 0 || r.left + scrollX >= W || r.top + scrollY >= H) continue;
+    if (empty(box(r))) continue;
+    if (!shown(el)) {
+      if (css(el).visibility === 'visible') shut.add(shutBy(el));
+      continue;
+    }
+    if (r.right + scrollX <= 0 || r.bottom + scrollY <= 0 || r.left + scrollX >= W || r.top + scrollY >= H) continue;
     wanted.push({ el, why });
   }
   window.__wanted = wanted;
+  window.__shut = [...shut].filter(Boolean).map((el) => label(el));
   window.__walk = { forward: new Set(), back: new Set(), reached: new Set(), els: [], last: null };
   const dated = [...document.querySelectorAll('input')].filter((e) => DATED.test(e.type)).length;
   return document.querySelectorAll(`${TARGET}, ${NATIVE}`).length + (DATE_PARTS - 1) * dated;
@@ -1196,11 +1206,15 @@ def tab_walk(page, carousels):
                 f"the {key} walk stopped after {n} stops, short of the page's end"
             )
     unreached = page.evaluate(prelude.page_js(KEYBOARD_JS))
+    shut_notes = [
+        f"{subject} is closed and holds a part a pointer can work: nothing in it was judged, for any question"
+        for subject in page.evaluate("() => window.__shut")
+    ]
     walked = keys.walked(page, readings, unseen)
     for judged in walked.values():
         judged.unmeasured.extend(cut)
     return {
-        "vault.keyboard": answering.Judged(unreached, cut, [], []),
+        "vault.keyboard": answering.Judged(unreached, cut, [], shut_notes),
         "vault.focus": answering.Judged(list(faults.values()), cut, [], notes),
         **walked,
     }

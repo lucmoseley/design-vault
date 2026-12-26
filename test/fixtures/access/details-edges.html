@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>details-edges</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222; background: #fff }
+  .pale { color: #bbb }
+  .fill { background: #1f6f8b }
+  .fill summary { color: #fff }
+  .next { margin: 0 }
+  .skipped { content-visibility: hidden }
+  .bare { display: contents }
+</style>
+<main>
+  <h1>Rooms</h1>
+  <p>Open <span class="bare pale">every day</span></p>
+  <details class="words">
+    <summary>Words</summary>
+    <span class="bare pale">Breakfast at eight</span>
+  </details>
+  <p class="next">Breakfast at eight, and coffee all day</p>
+  <details class="loose pale">
+    <summary style="color: #222">Loose</summary>
+    Text with no element of its own
+  </details>
+  <p class="next">Text drawn where the closed one would be</p>
+  <div class="skipped pale">Text the page skips drawing</div>
+  <p class="next">Text drawn where the skipped one would be</p>
+  <details class="fill" style="color: #174f63">
+    <summary>On a fill</summary>
+    Dark text on it
+  </details>
+  <details class="outer">
+    <summary tabindex="-1">More</summary>
+    <details class="inner">
+      <summary>Inner</summary>
+      <button>Book</button>
+    </details>
+  </details>
+</main>
+</html>

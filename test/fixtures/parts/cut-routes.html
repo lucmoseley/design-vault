@@ -1,0 +1,43 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>cut routes</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+  .window { position: relative; overflow: hidden; width: 300px; height: 40px }
+  .slide { position: absolute; width: 300px }
+  .slide + .slide { transform: translateX(300px) }
+  .slid .slide { transform: translateX(-300px) }
+  .slid .slide + .slide { transform: none }
+  .fold { max-height: 0; overflow: hidden }
+  .fold.open { max-height: none }
+  .badge { position: absolute; top: 60px; right: 16px }
+  .toast { position: fixed; bottom: 16px; right: 16px }
+  .drawer { position: fixed; top: 0; right: -200px; width: 200px }
+  .drawer.open { right: 0 }
+  .panel { height: 24px; overflow: hidden; transform: translateX(0) }
+  .panel p { position: absolute; top: 40px; margin: 0 }
+  .aside { position: absolute; left: -9999px }
+</style>
+<nav><a href="#slide">Slide</a><a href="#fold">Fold</a><a href="#badge">Badge</a><a href="#toast">Toast</a><a href="#drawer">Drawer</a><a href="#panel">Panel</a><a href="#aside">Aside</a><a href="#gone">Gone</a></nav>
+<div class="window"><p class="slide">Our rooms</p><p class="slide">From 18 a night</p></div>
+<div class="fold" id="dogs">Dogs only.</div>
+<div class="fold"><p class="badge">No rooms</p></div>
+<div class="fold" style="position: relative"><p class="toast">Hello</p></div>
+<div class="drawer">Your basket</div>
+<div class="panel"><p>Closed</p></div>
+<p class="aside">Skip</p>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const DRAW = {
+    slide: () => $('.window').classList.add('slid'),
+    fold: () => $('#dogs').classList.add('open'),
+    badge: () => { $('.badge').textContent = 'Two rooms left'; },
+    toast: () => { $('.toast').textContent = 'Saved'; },
+    drawer: () => $('.drawer').classList.add('open'),
+    panel: () => { $('.panel p').textContent = 'Open'; },
+    aside: () => { $('.aside').textContent = 'Skipped'; },
+  };
+  addEventListener('hashchange', () => DRAW[location.hash.slice(1)]?.());
+</script>

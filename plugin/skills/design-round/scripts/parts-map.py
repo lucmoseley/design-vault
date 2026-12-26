@@ -27,6 +27,9 @@ part:
   rule, or sets text in a colour a link on the page has that is not the
   page's commonest text colour.
 
+What a closed <details> holds, all but its first <summary>, is not drawn, so
+it is no part.
+
 For each it gives its role, `href`, box and hit area at each width (the share
 of its box where a click lands on it, and what takes the rest), the part it
 is nested in, the part whose click area surrounds it, and the `:hover` and
@@ -45,7 +48,10 @@ canvases and videos, both from load and from a route that did change
 something: another suspect, or one of the first five other fragments the page
 links to. Scroll position is no change, nor is content that changes by
 itself, such as a clock. Where a router shows its default page for a fragment
-it does not know, a link to a broken route is not marked. gate.js tally fails
+it does not know, a link to a broken route is not marked. A link is marked
+though its route works where the route takes over 1.5 s to draw once its data
+is in, or draws only what also differs by chance from one load of the page to
+the next. gate.js tally fails
 vault.affordance on each dead part, whatever it looks like.
 
 It answers vault.one-target. A part fails it where it sits in another
@@ -100,7 +106,7 @@ STEP_MS = 100  # guess, #863
 LOOK_STEPS = (15, 5)  # guess, #863
 ALONE_S = 30  # guess, #863
 RENDER_MS = 20  # guess, #863
-ANSWER_MS = 2000  # guess, #863
+ANSWER_MS = 5000  # guess, #863
 OWN_ROUTES = 5  # guess, #863
 CLOCK_LEAD_S = 60  # guess, #863
 
@@ -126,10 +132,7 @@ MAP_JS = (
   const EVENTS = ACT_EVENTS_JSON;
   const css = (el) => getComputedStyle(el);
   const shown = (el) => {
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
-      const cs = css(e);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.opacity === '0') return false;
-    }
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = el.getBoundingClientRect();
     return r.width >= 1 && r.height >= 1;
   };
@@ -310,13 +313,14 @@ KEY_JS = r"""
 """
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
 
-SHOWN_JS = r"""
-() => {
+SHOWN_JS = (
+    "() => {"
+    + prelude.SHUT_JS
+    + r"""
   for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { a.cancel(); } }
   const pixels = (c) => { try { return c.toDataURL(); } catch (e) { return ''; } };
   const MEDIA = {
     img: (e) => e.currentSrc, video: (e) => e.currentSrc, canvas: pixels, svg: (e) => e.innerHTML,
-    iframe: () => 'a frame',
   };
   const cuts = (value) => value === 'hidden' || value === 'clip';
   const cutBy = (area, cs, box) => ({
@@ -333,11 +337,12 @@ SHOWN_JS = r"""
   const page = [document.documentElement, document.body].map((e) => getComputedStyle(e)).reduce(
     (area, cs) => cutBy(area, cs, { left: 0, top: 0, right: innerWidth, bottom: innerHeight }),
     { left: -scrollX, top: -scrollY, right: Infinity, bottom: Infinity });
+  const view = { left: 0, top: 0, right: innerWidth, bottom: innerHeight };
   const walk = (el, path, flow, positioned) => {
     const cs = getComputedStyle(el);
     if ((cs.display !== 'contents' && !el.checkVisibility()) || cs.opacity === '0') return;
     const visible = cs.visibility === 'visible';
-    const area = { fixed: page, absolute: positioned }[cs.position] || flow;
+    const area = { fixed: view, absolute: positioned }[cs.position] || flow;
     if (Object.hasOwn(MEDIA, el.localName)) {
       if (visible && inside(el.getClientRects(), area)) shown[path] = MEDIA[el.localName](el);
       return;
@@ -349,6 +354,7 @@ SHOWN_JS = r"""
     for (const n of [...(el.shadowRoot?.childNodes ?? []), ...el.childNodes]) {
       counts[n.nodeName] = (counts[n.nodeName] || 0) + 1;
       const at = `${path}/${n.nodeName}${counts[n.nodeName]}`;
+      if (shutIn(el, n)) continue;
       if (n.nodeType === 1) walk(n, at, within, holds);
       else if (n.nodeType === 3 && visible && /\S/.test(n.data)) {
         range.selectNodeContents(n);
@@ -360,10 +366,14 @@ SHOWN_JS = r"""
   return shown;
 }
 """
+)
 FOLLOW_JS = "(target) => { location.href = location.href.split('#')[0] + target; }"
-
-
 TO_TOP_JS = "() => scrollTo({ top: 0, left: 0, behavior: 'instant' })"
+PLACE_JS = """(el) => {
+  const places = [];
+  for (let e = el; e.parentElement; e = e.parentElement) places.unshift([...e.parentElement.children].indexOf(e));
+  return 'frame at ' + places.join(' ');
+}"""
 
 
 class Load(typing.NamedTuple):
@@ -381,31 +391,32 @@ class Twins:
     def _depart(self, _page):
         self.departed = True
 
-    def follow(self, target):
+    def start_from(self, route):
         for load in (self.followed, self.control):
-            load.page.evaluate(TO_TOP_JS)
+            load.page.evaluate(FOLLOW_JS, route)
+        self.restless |= set.union(*self._differences())
+
+    def follow(self, target):
         self.followed.page.evaluate(FOLLOW_JS, target)
-        changed = set.intersection(*self._differences()) - self.restless
-        if changed:
-            self.control.page.evaluate(FOLLOW_JS, target)
-            self.restless |= set.union(*self._differences())
-        return changed
+        return set.intersection(*self._differences()) - self.restless
+
+    def differ_by_chance(self):
+        return set().union(*(self._difference(1, ms=1000) for _ in range(ALONE_S)))
 
     def _differences(self):
-        return [self._difference(steps) for steps in LOOK_STEPS]
+        first = self._difference(LOOK_STEPS[0])
+        self.followed.page.evaluate(TO_TOP_JS)
+        return [first, self._difference(LOOK_STEPS[1])]
 
-    def _difference(self, steps):
+    def _difference(self, steps, ms=STEP_MS):
         for _ in range(steps):
             for load in (self.followed, self.control):
-                _run_clock(load.page, STEP_MS)
+                _run_clock(load.page, ms)
             self.unanswered |= _await_answers(
                 (self.followed, self.control), self.unanswered
             )
-        return _differing(_shown(self.followed.page), _shown(self.control.page))
-
-
-def _differing(a, b):
-    return {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
+        a, b = _shown(self.followed.page), _shown(self.control.page)
+        return {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
 
 
 def _await_answers(loads, given_up):
@@ -428,20 +439,21 @@ def _run_clock(page, ms):
 
 def _shown(page):
     page.wait_for_load_state("load")
-    return page.evaluate(SHOWN_JS) | {"frames": _frame_addresses(page)}
+    return page.evaluate(SHOWN_JS) | _frame_addresses(page)
 
 
 def _frame_addresses(page):
     from playwright.sync_api import Error as PlaywrightError
 
-    found = []
+    found = {}
     for frame in page.main_frame.child_frames:
         try:
-            if frame.frame_element().is_visible():
-                found.append(frame.url)
+            element = frame.frame_element()
+            if element.is_visible():
+                found[element.evaluate(PLACE_JS)] = frame.url
         except PlaywrightError as exc:
             expected(exc, "the page has removed the frame")
-    return sorted(found)
+    return found
 
 
 class Follower:
@@ -450,11 +462,11 @@ class Follower:
         self.departing = set()
 
     @contextlib.contextmanager
-    def loads(self, count):
+    def twins(self):
         now = time.time()
         with contextlib.ExitStack() as opened:
             loads = []
-            for _ in range(count):
+            for _ in range(2):
                 page = opened.enter_context(
                     conditions.open_page(
                         self.browser,
@@ -468,29 +480,16 @@ class Follower:
                 page.clock.pause_at(now)
                 page.goto(self.at.url, wait_until="load")
                 loads.append(Load(page, flying))
-            yield loads
-
-    @contextlib.contextmanager
-    def twins(self):
-        with self.loads(2) as loads:
             yield Twins(*loads)
 
     @functools.cached_property
-    def moves_alone(self):
-        moved = set()
-        with self.loads(1) as [load]:
-            before, unanswered = _shown(load.page), set()
-            for _ in range(ALONE_S):
-                _run_clock(load.page, 1000)
-                unanswered |= _await_answers([load], unanswered)
-                after = _shown(load.page)
-                moved |= _differing(before, after)
-                before = after
-        return moved
+    def chance(self):
+        with self.twins() as twins:
+            return twins.differ_by_chance()
 
     def changes(self, twins, target):
         changed = twins.follow(target)
-        return bool(changed and changed - self.moves_alone)
+        return bool(changed and changed - self.chance)
 
     def first_route(self, targets):
         if not targets:
@@ -498,26 +497,23 @@ class Follower:
         with self.twins() as twins:
             return next((t for t in targets if self.changes(twins, t)), None)
 
-    def routes_among(self, targets, *, route=None, chained=False):
+    def routes_among(self, targets, *, route=None):
         found, untried = [], list(targets)
         while untried:
             with self.twins() as twins:
                 if route is not None:
-                    twins.follow(route)
+                    twins.start_from(route)
                 while untried:
                     target = untried.pop(0)
                     if self.changes(twins, target):
                         found.append(target)
                         if twins.departed:
                             self.departing.add(target)
-                        if twins.departed or not chained:
-                            break
+                        break
         return found
 
     def dead(self, suspects, others):
-        live = self.routes_among(suspects, chained=True)  # ruling:R863-2
-        if live:
-            live += self.routes_among([t for t in suspects if t not in live])
+        live = self.routes_among(suspects)  # ruling:R863-2
         quiet = [t for t in suspects if t not in live]
         if live:
             route = min(live, key=self.departing.__contains__)

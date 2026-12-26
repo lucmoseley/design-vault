@@ -228,7 +228,7 @@ MARK_JS = (
     if (el.localName === 'input') return /\S/.test(el.value || '');
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!/\S/.test(n.data) || !shown(n.parentElement)) continue;
+      if (!/\S/.test(n.data) || !shown(n)) continue;
       range.selectNodeContents(n);
       if ([...range.getClientRects()].some((r) => !empty(visiblePart(n.parentElement, box(r))))) return true;
     }
@@ -418,7 +418,7 @@ FILLS_JS = (
     if (['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'OPTION'].includes(el.tagName)) continue;
     const icon = el.localName === 'svg' && !el.parentElement.closest('svg');
     if (charts.some((sel) => el.closest(sel))) continue;
-    if (!icon && (el.closest('svg') || ![...el.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data)))) continue;
+    if (!icon && (el.closest('svg') || !drawsOwnText(el))) continue;
     if (!shown(el) || disabled(el) || empty(rectOf(el))) continue;
     const f = fillOf(el);
     if (!f) continue;
