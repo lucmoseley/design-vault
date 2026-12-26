@@ -8,6 +8,8 @@
 </style>
 <nav><a href="#rooms">Rooms</a><a href="#prices">Prices</a><a href="#bar">Bar</a><a href="#beach">Beach</a><a href="#garden">Garden</a></nav>
 <p id="clock"></p>
+<p id="visit"></p>
+<p id="offer">Offers change often</p>
 <p class="quote">Quiet rooms</p><p class="quote" hidden>Kind staff</p><p class="quote" hidden>Good coffee</p><p class="quote" hidden>Warm showers</p><p class="quote" hidden>Close to the beach</p><p class="quote" hidden>Fair prices</p><p class="quote" hidden>Fast wifi</p><p class="quote" hidden>Late checkout</p>
 <script>
   const tick = () => { document.getElementById('clock').textContent = new Date().toISOString(); };
@@ -20,5 +22,10 @@
     at = (at + 1) % quotes.length;
     setTimeout(() => { quotes[at].hidden = false; }, 400);
   }, 1300);
+  document.getElementById('visit').textContent = 'Visit ' + Math.random();
+  setInterval(() => { document.getElementById('offer').textContent = 'Offer code ' + Math.random(); }, 5000);
+  const frame = document.createElement('iframe');
+  document.body.append(frame);
+  frame.remove();
   setInterval(() => { throw new Error('a widget of the page broke'); }, 700);
 </script>

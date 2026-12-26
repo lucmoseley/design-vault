@@ -3,9 +3,9 @@ import json
 import os
 import sys
 import tempfile
+import threading
 import time
 import unittest
-from unittest import mock
 
 from PIL import Image
 
@@ -17,48 +17,49 @@ import localhost  # noqa: E402
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "parts-map.py"
 )
-sys.path.insert(0, os.path.dirname(SCRIPT))
-import siblings  # noqa: E402
-
-parts_map = siblings.load(os.path.dirname(SCRIPT), "parts-map.py")
 FIXTURES = os.path.join(HERE, "fixtures", "parts")
 RUNS = (
     "pill",
     "card",
     "clean",
     "links",
-    "tall",
     "pane",
     "clickable",
     "routes",
     "strict-routes",
-    "idle-listener",
     "ticking",
     "home-hash",
-    "drawn-routes",
+    "landing",
+    "sixth-route",
 )
+SERVED = ("drawn-routes", "held", "late", "tall", "idle-listener")
 PARALLEL = 4  # guess, #863
 REVIEWS_S = 1.5  # guess, #863
+SLOW_PAGE_S = 4  # guess, #863
 SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
+LOADS = {}
 
 
 def setUpModule():
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
-        DONE.update(zip(RUNS, pool.map(check, RUNS), strict=True))
+        served = pool.map(check_served, SERVED)
+        read = pool.map(check, RUNS)
+        DONE.update(zip(SERVED, served, strict=True))
+        DONE.update(zip(RUNS, read, strict=True))
 
 
 def tearDownModule():
     SCRATCH.cleanup()
 
 
-def check(name):
+def check(name, folder=FIXTURES):
     out = os.path.join(SCRATCH.name, name)
     r = child.run(
         [
             sys.executable,
             SCRIPT,
-            os.path.join(FIXTURES, f"{name}.html"),
+            f"{folder}/{name}.html",
             "--out",
             out,
         ],
@@ -69,6 +70,44 @@ def check(name):
         with open(os.path.join(out, "parts.json"), encoding="utf8") as fh:
             found = json.load(fh)
     return r.returncode, r.stdout, r.stderr, found, out
+
+
+def check_served(name):
+    loads, over = [], threading.Event()
+
+    class Handler(localhost.QuietFiles):
+        def do_GET(self):  # noqa: N802
+            if self.path == f"/{name}.html":
+                loads.append(self.path)
+            if self.path == "/reviews":
+                time.sleep(REVIEWS_S)
+                self.answer(b"Four new reviews")
+            elif self.path == "/loads":
+                self.answer(str(len(loads)).encode())
+            elif self.path == "/hold":
+                over.wait()
+                self.answer(b"")
+            elif self.path == "/slow-page":
+                self.answer(
+                    b"<!doctype html><title>slow</title>", b"<p>Moved here.</p>"
+                )
+            else:
+                super().do_GET()
+
+        def answer(self, first, late=b""):
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(first + late)))
+            self.end_headers()
+            self.wfile.write(first)
+            if late:
+                over.wait(SLOW_PAGE_S)
+                self.wfile.write(late)
+
+    with localhost.served(Handler, FIXTURES) as host:
+        done = check(name, host)
+        over.set()
+    LOADS[name] = len(loads)
+    return done
 
 
 def by_text(found):
@@ -357,6 +396,7 @@ class FollowedLinks(unittest.TestCase):  # #863
                 "Rooms": None,
                 "Gone": "#gone",
                 "Prices": None,
+                "Lost": "#lost",
                 "Rates": None,
             },
         )
@@ -386,77 +426,43 @@ class FollowedLinks(unittest.TestCase):  # #863
     def test_a_route_seen_only_in_what_is_drawn_is_not_dead(self):
         self.assertEqual(
             self.dead("drawn-routes"),
-            dict.fromkeys(["Slide", "Fold", "Frame", "Image", "Canvas", "Icon"])
-            | {"Gone": "#gone"},
+            dict.fromkeys(
+                "Slide Fold Frame Image Canvas Icon Video Photo More Badge Toast Fade".split()
+            )
+            | {n: f"#{n.lower()}" for n in "Panel Aside Track Gone".split()},
         )
 
+    def test_only_the_first_five_of_the_page_s_own_fragments_are_tried_as_routes(self):
+        self.assertEqual(self.dead("sixth-route")["Instagram"], "#")
 
-class Twins(unittest.TestCase):  # #863
-    def test_a_difference_gone_at_the_next_look_is_no_change(self):
-        for seen, changed in (
-            ([{"/P1"}, set()], False),
-            ([{"/P1"}, {"/P1"}, set()], True),
-        ):
-            looks = iter([set(), set(), *seen])
-            with (
-                self.subTest(changed),
-                mock.patch.object(
-                    parts_map.Twins, "_difference", lambda _, looks=looks: next(looks)
-                ),
-            ):
-                twins = parts_map.Twins((mock.Mock(), set()), (mock.Mock(), set()))
-                self.assertIs(twins.follow("#rooms"), changed)
+    def test_a_page_that_only_reacts_to_scrolling_saves_no_link(self):
+        self.assertEqual(self.dead("landing")["Instagram"], "#")
 
 
 class ServedLoads(unittest.TestCase):  # #863
-    def map(self, name, out):
-        loads = []
+    def dead(self, name):
+        code, out, err, found, _ = DONE[name]
+        self.assertEqual(code, 0, out + err)
+        return {p["text"]: p["dead"] for p in found["parts"] if p["role"] == "link"}
 
-        class Handler(localhost.QuietFiles):
-            def do_GET(self):  # noqa: N802
-                if self.path == f"/{name}.html":
-                    loads.append(self.path)
-                answers = {"/reviews": "Four new reviews", "/loads": str(len(loads))}
-                if self.path not in answers:
-                    super().do_GET()
-                    return
-                if self.path == "/reviews":
-                    time.sleep(REVIEWS_S)
-                body = answers[self.path].encode()
-                self.send_response(200)
-                self.send_header("Content-Length", str(len(body)))
-                self.end_headers()
-                self.wfile.write(body)
+    def test_only_a_page_with_a_suspect_link_is_loaded_again(self):
+        self.assertEqual((LOADS["tall"], LOADS["idle-listener"]), (2, 6))
 
-        with localhost.served(Handler, FIXTURES) as host:
-            r = child.run(
-                [sys.executable, SCRIPT, f"{host}/{name}.html", "--out", out],
-                timeout=600,
-            )
-        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-        with open(os.path.join(out, "parts.json"), encoding="utf8") as fh:
-            parts = json.load(fh)["parts"]
-        dead = {p["text"]: p["dead"] for p in parts if p["role"] == "link"}
-        return dead, len(loads)
+    def test_a_request_never_answered_and_a_slow_page_do_not_stop_the_follow(self):
+        self.assertEqual(self.dead("held"), {"Moved": None, "Gone": "#gone"})
 
-    def test_a_page_with_no_suspect_link_is_not_loaded_again(self):
-        with tempfile.TemporaryDirectory() as out:
-            _, loads = self.map("tall", out)
-        self.assertEqual(loads, 2)
-
-    def test_late_content_saves_no_link_but_a_slow_route_s_and_the_key_is_drawn_first(
-        self,
-    ):
-        with tempfile.TemporaryDirectory() as out:
-            dead, _ = self.map("late", out)
-            colours = set()
-            for width in ("desktop", "phone"):
-                with Image.open(os.path.join(out, f"key-{width}.png")) as png:
-                    colours |= {c for _, c in png.convert("RGB").getcolors(1 << 24)}
+    def test_late_content_saves_no_link_but_a_slow_route_s(self):
         self.assertEqual(
-            dead, {"Rooms": "#rooms", "Prices": "#prices", "More reviews": None}
+            self.dead("late"),
+            {"Rooms": "#rooms", "Prices": "#prices", "More reviews": None},
         )
-        self.assertNotIn((0, 200, 83), colours)
+
+    def test_the_key_is_drawn_before_any_link_is_followed(self):
+        *_, out = DONE["late"]
+        for width in ("desktop", "phone"):
+            with Image.open(os.path.join(out, f"key-{width}.png")) as png:
+                drawn = {c for _, c in png.convert("RGB").getcolors(1 << 24)}
+            self.assertNotIn((0, 200, 83), drawn, width)
 
 
 class Tall(unittest.TestCase):
