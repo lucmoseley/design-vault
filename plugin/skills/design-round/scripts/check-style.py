@@ -205,7 +205,7 @@ def _rules(pending, block):
 
 
 def plan(blocks, *, widths, brief):
-    out, sweeps, across = {}, {}, []
+    out, groups, across = {}, {}, []
     for block in blocks:
         if block.brief:
             key, value = block.brief
@@ -222,8 +222,8 @@ def plan(blocks, *, widths, brief):
             continue
         for side, given in enumerate(block.compare or (block.given,)):
             key = tuple(sorted({"scheme": conditions.SCHEME_UNSET, **given}.items()))
-            sweeps.setdefault(key, []).append(Reader(block, given, side, span))
-    return out, list(sweeps.values()), across
+            groups.setdefault(key, []).append(Reader(block, given, side, span))
+    return out, list(groups.values()), across
 
 
 def run(
@@ -239,38 +239,33 @@ def run(
     jobs=1,
     one_page=False,
 ):
-    out, sweeps, across = plan(blocks, widths=widths, brief=brief)
+    out, groups, across = plan(blocks, widths=widths, brief=brief)
     tick = progress.Progress("style").tick
-    total = len(sweeps) + len(across)
-    asked = [
+    total = len(groups) + len(across)
+    sweeps = [
         probe.Sweep(
             [w for w in widths if any(w in r.span for r in readers)],
             readers[0].given,
             functools.partial(_read, readers, parts),
         )
-        for readers in sweeps
+        for readers in groups
     ]
-    units = [
-        {"block": (done, total), "width": (n, len(a.widths))}
-        for done, a in enumerate(asked, 1)
-        for n in range(1, len(a.widths) + 1)
-    ]
-    swept_all, looping = probe.sweep_pages(
+    swept_all, looping = probe.sweep_all(
         browser,
         url,
-        asked,
+        sweeps,
         heights=heights,
         timeout=timeout,
-        tick=lambda width: tick(**units[width[0] - 1]),
+        tick=lambda sweep, width: tick(block=(sweep[0], total), width=width),
         jobs=jobs,
     )
     sides = collections.defaultdict(dict)
-    for readers, swept in zip(sweeps, swept_all, strict=True):
+    for readers, swept in zip(groups, swept_all, strict=True):
         for n, reader in enumerate(readers):
             sides[id(reader.block)][reader.side] = [
                 (width, got[n]) for width, got in swept if n in got
             ]
-    for done, block in enumerate(across, len(sweeps) + 1):
+    for done, block in enumerate(across, len(groups) + 1):
         out[id(block)] = _across(
             browser, url, block, parts=parts, timeout=timeout, one_page=one_page
         )

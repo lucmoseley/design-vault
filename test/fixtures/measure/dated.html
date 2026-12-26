@@ -1,0 +1,10 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:8px;font:16px/1.5 monospace} .on{width:60ch} .off{width:90ch}</style></head><body>
+<p id="day"></p>
+<script>
+const now = new Date();
+const on = now.getFullYear() === 2026 && now.getMonth() === 11 && now.getDate() === 20;
+const day = document.getElementById('day');
+day.className = on ? 'on' : 'off';
+day.textContent = (on ? 'open ' : 'shut ').repeat(72);
+</script>
+</body></html>

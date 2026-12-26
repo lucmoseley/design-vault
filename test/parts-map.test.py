@@ -34,6 +34,9 @@ RUNS = (
     "landing",
     "turning-tabs",
     "sixth-route",
+    "details-closed",
+    "details-open",
+    "details-route",
 )
 SERVED = ("held", "late", "tall", "idle-listener")
 PARALLEL = 4  # guess, #863
@@ -340,6 +343,27 @@ class ClickableCard(unittest.TestCase):
         )
 
 
+class ClosedDetails(unittest.TestCase):  # #869
+    def test_a_link_in_a_closed_details_is_no_part(self):
+        code, out, err, found, folder = DONE["details-closed"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(
+            found["answers"]["vault.one-target"], {"answer": "pass", "faults": []}
+        )
+        self.assertEqual(list(by_text(found)), ["How to do it", "Wall slide"])
+        with open(os.path.join(folder, "key.txt"), encoding="utf8") as fh:
+            self.assertNotIn("Watch", fh.read())
+
+    def test_a_link_in_an_open_details_is_a_part(self):
+        code, out, err, found, _ = DONE["details-open"]
+        self.assertEqual(code, 1, out + err)
+        self.assertTrue(by_text(found)["Watch"]["actable"])
+        [(subject, detail, at)] = faults(found)
+        self.assertEqual(subject, 'p2 (link, "Watch")')
+        self.assertIn('p3 (button, "Wall slide")', detail)
+        self.assertEqual(at, ["desktop", "phone"])
+
+
 class DeadLinks(unittest.TestCase):
     def setUp(self):
         self.code, self.out, self.err, self.found, _ = DONE["links"]
@@ -402,6 +426,11 @@ class FollowedLinks(unittest.TestCase):  # #863
                 "Lost": "#lost",
                 "Rates": None,
             },
+        )
+
+    def test_869_a_link_whose_route_opens_a_details_is_not_dead(self):
+        self.assertEqual(
+            self.dead("details-route"), {"Opening hours": None, "Gone": "#gone"}
         )
 
     def test_a_listener_that_routes_nothing_saves_no_link(self):

@@ -27,6 +27,9 @@ part:
   rule, or sets text in a colour a link on the page has that is not the
   page's commonest text colour.
 
+What a closed <details> holds, all but its first <summary>, is not drawn, so
+it is no part.
+
 For each it gives its role, `href`, box and hit area at each width (the share
 of its box where a click lands on it, and what takes the rest), the part it
 is nested in, the part whose click area surrounds it, and the `:hover` and
@@ -86,6 +89,7 @@ import siblings  # noqa: E402
 from fail_open import expected  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
+details = siblings.load(HERE, "drive-details.py")
 prelude = siblings.load(HERE, "access-page.py")
 flow = siblings.load(HERE, "check-flow.py")
 form = siblings.load(HERE, "drive-form.py")
@@ -129,10 +133,7 @@ MAP_JS = (
   const EVENTS = ACT_EVENTS_JSON;
   const css = (el) => getComputedStyle(el);
   const shown = (el) => {
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
-      const cs = css(e);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.opacity === '0') return false;
-    }
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = el.getBoundingClientRect();
     return r.width >= 1 && r.height >= 1;
   };
@@ -313,8 +314,10 @@ KEY_JS = r"""
 """
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
 
-SHOWN_JS = r"""
-() => {
+SHOWN_JS = (
+    "() => {"
+    + details.SHUT_JS
+    + r"""
   for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { a.cancel(); } }
   const pixels = (c) => { try { return c.toDataURL(); } catch (e) { return ''; } };
   const MEDIA = {
@@ -352,6 +355,7 @@ SHOWN_JS = r"""
     for (const n of [...(el.shadowRoot?.childNodes ?? []), ...el.childNodes]) {
       counts[n.nodeName] = (counts[n.nodeName] || 0) + 1;
       const at = `${path}/${n.nodeName}${counts[n.nodeName]}`;
+      if (shutIn(el, n)) continue;
       if (n.nodeType === 1) walk(n, at, within, holds);
       else if (n.nodeType === 3 && visible && /\S/.test(n.data)) {
         range.selectNodeContents(n);
@@ -363,6 +367,7 @@ SHOWN_JS = r"""
   return shown;
 }
 """
+)
 FOLLOW_JS = "(target) => { location.href = location.href.split('#')[0] + target; }"
 TO_TOP_JS = "() => scrollTo({ top: 0, left: 0, behavior: 'instant' })"
 PLACE_JS = """(el) => {

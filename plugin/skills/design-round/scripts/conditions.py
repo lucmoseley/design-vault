@@ -1,4 +1,5 @@
 import contextlib
+import datetime
 import json
 import os
 import sys
@@ -75,6 +76,9 @@ FAILED_FACES_JS = r"""
 }
 """
 
+NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
+TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
+
 SCHEMES = ("light", "dark")
 # https://playwright.dev/python/docs/api/class-browser#browser-new-context-option-color-scheme
 SCHEME_UNSET = "light"
@@ -126,6 +130,16 @@ def size_arg(p, flag, value, *, number=int, example=DESKTOP):
     return {"width": w, "height": h}
 
 
+def date_arg(p, flag, value):
+    try:
+        date = datetime.date.fromisoformat(value)
+    except ValueError:
+        date = None
+    if date is None or date.isoformat() != value:
+        p.error(f"{flag} wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {value!r}")
+    return date
+
+
 def one_of(name, value, allowed):
     if value not in allowed:
         raise ValueError(f"{name} must be one of {', '.join(allowed)}, not {value!r}")
@@ -144,6 +158,7 @@ def open_page(
     pointer=None,
     block=(),
     scripts_off=False,
+    date=None,
     init_scripts=(),
     width=None,
     timeout=None,
@@ -194,10 +209,16 @@ def open_page(
         page = context.new_page()
         if print_media:
             page.emulate_media(media="print")
+        if date is not None:
+            page.clock.install(time=page.evaluate(NOON_JS, date.isoformat()) / 1000)
         page.goto(url, wait_until="load")
         yield page
     finally:
         context.close()
+
+
+def date_shown(page):
+    return datetime.date(*page.evaluate(TODAY_JS))
 
 
 def settle(page):
