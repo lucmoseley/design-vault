@@ -22,8 +22,8 @@ sets for one column of body text, is printed with its block and its first words.
 Each closed <details> a person could open at a width is then opened, one nested
 in another after it and the members of a `name` group in turn, and the lines it
 holds are counted too; one out of range is marked. All are put back before the
-next width. One whose <summary> is not drawn stays closed. A script that starts
-filling one more than 0.1 s after it opens is not waited for.
+next width. One whose <summary> is not drawn stays closed. A script that leaves
+one unchanged for 0.25 s after it opens is not waited for.
 
 The page is shown at the machine's own time, or with --date at noon on that day,
 and its clock runs on from there. The report prints the day: give it as --date
@@ -39,8 +39,9 @@ arguments are wrong / 3 Playwright or its browser is missing / 4 the page did
 not render in time / 5 the browser refused the page / 6 cannot measure: a
 stylesheet went unread and no --widths were given, or no running text sets a
 full line at any width and no line runs over --max, or a web face the page asks
-for never loaded (named) / 7 a call hung that would never return. Exits 0, 1
-and 6 are results and print on stdout; the rest print on stderr.
+for never loaded (named), or a <details> could not be read open (named) / 7 a
+call hung that would never return. Exits 0, 1 and 6 are results and print on
+stdout; the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -132,13 +133,12 @@ async (opened) => {
     clipped.set(e, v);
     return v;
   };
-  const shut = [...document.querySelectorAll('details')].filter(isShut);
-  const unread = (node) => shut.some((d) => holds(d, node)) || (opened && !opened.some((d) => holds(d, node)));
+  const elsewhere = (node) => inShut(node) || (opened && !opened.some((d) => holds(d, node)));
   const blocks = new Map();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const el = n.nodeType === 1 ? n : n.parentElement;
-    if ((n.nodeType === 1 && n.localName !== 'br') || el.closest(NOT_SET) || isClipped(el) || unread(n)) continue;
+    if ((n.nodeType === 1 && n.localName !== 'br') || el.closest(NOT_SET) || isClipped(el) || elsewhere(n)) continue;
     const b = blockOf(n);
     if (!b || b.closest(NOT_RUNNING) || !b.checkVisibility({ visibilityProperty: true, opacityProperty: false })) continue;
     if (/^(pre|nowrap)/.test(getComputedStyle(b).whiteSpace)) continue;
@@ -289,6 +289,7 @@ def report(at, shown, breaks, results):
                 lines.append(f"    {len(t)}: “{words(t)}”")
             if len(b["bad"]) > SHOWN:
                 lines.append(f"    and {len(b['bad']) - SHOWN} more")
+        lines += [f"  UNREAD {why}" for why in r["unread"]]
     return "\n".join(lines)
 
 
@@ -352,6 +353,15 @@ def opened_blocks(page, opened):
     return page.evaluate(LINES_JS, opened)
 
 
+def count(page, lo, hi):
+    conditions.refuse_failed_faces(page)
+    blocks = page.evaluate(LINES_JS)
+    readings, unread = details.read_each_opened(page, opened_blocks)
+    for reading in readings:
+        blocks += reading
+    return judge(blocks, lo, hi) | {"unread": unread}
+
+
 def run(at):
     with runner.chromium() as browser, contextlib.ExitStack() as opened:
         page_if_phone = {}
@@ -397,11 +407,7 @@ def run(at):
             page.evaluate(
                 "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
             )
-            conditions.refuse_failed_faces(page)
-            blocks = page.evaluate(LINES_JS)
-            for opened in details.read_each_opened(page, opened_blocks):
-                blocks += opened
-            results.append((w, judge(blocks, at.min, at.max)))
+            results.append((w, count(page, at.min, at.max)))
             tick(width=(n, len(sweeping)))
         return shown, breaks, results
 
@@ -435,6 +441,11 @@ def verdict(at, breaks, results):
             f"The Measure lens is unjudged: {', '.join(breaks['unread'])} went unread, so the widths"
             " between its breakpoints were never rendered; run again with --widths set to both sides"
             " of each of its breakpoints."
+        )
+    if any(r["unread"] for _, r in results):
+        return 6, (
+            "The Measure lens is unjudged: a <details> named above could not be read open;"
+            " count its lines by hand."
         )
     if all(r["range"] is None for _, r in results):
         return 6, (

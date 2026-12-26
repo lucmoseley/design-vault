@@ -2,6 +2,7 @@
 <script>
 const from = Date.now();
 const write = () => {
+  // guess, #870
   if (Date.now() - from < 50) return requestAnimationFrame(write);
   const p = document.createElement('p');
   p.textContent = 'abcd '.repeat(72);
