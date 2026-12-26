@@ -13,6 +13,7 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 import roomy  # noqa: E402
 from progress_lines import counted, ticks  # noqa: E402
 
@@ -37,6 +38,9 @@ CONTAINER = pathlib.Path(FIXTURES, "cascade-container.html").resolve().as_uri()
 CONTAINERS = pathlib.Path(FIXTURES, "cascade-containers.html").resolve().as_uri()
 NAMES = pathlib.Path(FIXTURES, "cascade-names.html").resolve().as_uri()
 ATTRIBUTE = pathlib.Path(FIXTURES, "cascade-attribute.html").resolve().as_uri()
+LINKED = pathlib.Path(FIXTURES, "cascade-linked.html").resolve().as_uri()
+UNREAD = pathlib.Path(FIXTURES, "cascade-linked-unread.html").resolve().as_uri()
+QUIRKS = pathlib.Path(FIXTURES, "cascade-linked-quirks.html").resolve().as_uri()
 CONDITIONS = (
     pathlib.Path(HERE, "fixtures", "drivers", "conditions.html").resolve().as_uri()
 )
@@ -628,6 +632,49 @@ class Sweep(unittest.TestCase):
         )
         self.assertEqual(calls, 2)
         self.assertEqual(got[1][0], {"p#held": "rgb(0, 0, 255)"})
+
+    def test_a_linked_sheet_reads_from_a_file_as_over_http_850(self):
+        table = "A | css:p | authored:color | present"
+        widths = [320, 330, 700, 710]
+        from_file, calls = self.asked(LINKED, table, widths)
+        with localhost.served(directory=FIXTURES) as base:
+            served = self.asked(f"{base}/cascade-linked.html", table, widths)
+        self.assertEqual((from_file, calls), served)
+        colours = {
+            "p#bare": "",
+            "p#linked": "rgb(1, 2, 3)",
+            "p#media": "rgb(0, 0, 255)",
+            "p#wide": "",
+            "p#deep": "rgb(7, 8, 9)",
+            "p#inline": "rgb(9, 9, 9)",
+        }
+        wide = {**colours, "p#media": "rgb(255, 0, 0)", "p#wide": "rgb(4, 5, 6)"}
+        self.assertEqual(
+            [line[0] for line in from_file], [colours, colours, wide, wide]
+        )
+
+    def test_a_linked_sheet_in_quirks_mode_reads_as_over_http_850(self):
+        table = "A | css:p | authored:margin-top | present"
+        from_file = self.asked(QUIRKS, table, [320, 330])
+        with localhost.served(directory=FIXTURES) as base:
+            served = self.asked(f"{base}/cascade-linked-quirks.html", table, [320, 330])
+        self.assertEqual(from_file, served)
+        self.assertEqual(from_file[0][0][0], {"p#bare": "", "p#unitless": "20px"})
+
+    def test_a_linked_sheet_left_unread_still_answers_from_a_file_850(self):
+        got, _ = self.asked(UNREAD, "A | css:p | authored:color | present", [320, 330])
+        self.assertEqual(
+            [line[0] for line in got],
+            [{"p#beside": "rgb(1, 2, 3)", "p#renamed": "rgb(4, 5, 6)"}] * 2,
+        )
+
+    def test_a_linked_sheet_s_rules_are_selected_from_a_file_850(self):
+        table = "A | sheet where decl:src matches local | decl:size-adjust | present"
+        (from_file,) = values(LINKED, table)
+        with localhost.served(directory=FIXTURES) as base:
+            (served,) = values(f"{base}/cascade-linked.html", table)
+        self.assertEqual(from_file, served)
+        self.assertEqual(list(from_file.values()), [("90%", "pass")])
 
     def test_elements_in_two_containers_read_each_its_own_847(self):
         got, _ = self.asked(CONTAINERS, "A | css:p | authored:color | present", [1024])

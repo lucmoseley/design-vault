@@ -13,9 +13,13 @@ part:
   element with an ARIA widget role, an inline `onclick`, a click listener the
   page added (`addEventListener`, React's `onClick` or Vue's), and an iframe,
   whose own parts are not read. A disabled control cannot be acted on. A
-  listener on the root, or on an element holding every other part a visitor
-  can act on, is a framework delegating the whole page's clicks and makes
-  nothing actable;
+  listener alone makes nothing actable where it delegates: on the root, on an
+  element holding every other part a visitor can act on, or on one that holds
+  any such part and itself shows no pointer cursor, as a pane does that hands
+  its clicks to the buttons in it. A clickable card that holds a button and
+  shows no pointer cursor reads the same, so it passes vault.one-target. What
+  only a delegated listener acts on, such as a table's clickable rows, is not
+  seen as actable;
 - every part a visitor cannot act on that could look as if they can: an
   element holding text and no actable part that sets `cursor: pointer`, draws
   its own box (a fill unlike what is behind it, an edge on all four sides, or
@@ -132,7 +136,10 @@ MAP_JS = (
   const all = [...document.body.querySelectorAll('*')].filter((el) => !el.closest('svg') || el.localName === 'svg');
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
   const marked = all.filter((el) => (el.matches(ACTION) || listened(el)) && !disabled(el) && shown(el));
-  const actable = new Set(marked.filter((el) => el.matches(ACTION) || marked.some((o) => o !== el && !el.contains(o))));
+  const showsPointer = (el) => /(^|\s)pointer$/.test(css(el).cursor);
+  const holdsPart = (el) => marked.some((o) => o !== el && el.contains(o));
+  const holdsEveryPart = (el) => marked.every((o) => el.contains(o));
+  const actable = new Set(marked.filter((el) => el.matches(ACTION) || (!holdsEveryPart(el) && (!holdsPart(el) || showsPointer(el))))); // ruling:R864-1
   const actableOf = (el) => { for (let e = el; e; e = e.parentElement) if (actable.has(e)) return e; return null; };
 
   // A fragment indicates the element with that id, else an <a> with that name, else the top for `top`: https://html.spec.whatwg.org/multipage/browsing-the-web.html#the-indicated-part-of-the-document
@@ -202,7 +209,7 @@ MAP_JS = (
   const pageWidth = document.documentElement.clientWidth;
   const whyListed = (el) => {
     const cs = css(el), why = [];
-    if (cs.cursor === 'pointer' && (!el.parentElement || css(el.parentElement).cursor !== 'pointer')) why.push('cursor: pointer');
+    if (showsPointer(el) && (!el.parentElement || !showsPointer(el.parentElement))) why.push('cursor: pointer');
     const ownFill = paint(cs.backgroundColor) && cs.backgroundColor !== fillOf(el.parentElement);
     if ((ownFill || edged(cs) || cs.boxShadow !== 'none') && el.getBoundingClientRect().width < pageWidth - 1) why.push('draws its own box');
     if (/underline/.test(cs.textDecorationLine)) why.push('underlined');

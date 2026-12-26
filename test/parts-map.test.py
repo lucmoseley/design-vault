@@ -22,6 +22,8 @@ RUNS = (
     "clean",
     "links",
     "tall",
+    "pane",
+    "clickable",
     "routes",
     "strict-routes",
     "idle-listener",
@@ -61,6 +63,13 @@ def check(name):
 
 def by_text(found):
     return {p["text"]: p for p in found["parts"]}
+
+
+def faults(found):
+    return [
+        (f["subject"], f["detail"], f["at"])
+        for f in found["answers"]["vault.one-target"]["faults"]
+    ]
 
 
 class StaticPill(unittest.TestCase):
@@ -153,10 +162,9 @@ class NestedCard(unittest.TestCase):
 
     def test_162_two_actions_on_one_tap_target_fail(self):
         self.assertEqual(self.code, 1, self.out + self.err)
-        answer = self.found["answers"]["vault.one-target"]
-        self.assertEqual(answer["answer"], "fail")
+        self.assertEqual(self.found["answers"]["vault.one-target"]["answer"], "fail")
         self.assertEqual(
-            [(f["subject"], f["detail"], f["at"]) for f in answer["faults"]],
+            faults(self.found),
             [
                 (
                     'p2 (button, "Compare")',
@@ -233,6 +241,51 @@ class Clean(unittest.TestCase):
             self.parts["Breakfast is included."]["listed"], ["draws its own box"]
         )
         self.assertEqual(len(self.found["parts"]), 12)
+
+
+class DelegatingPane(unittest.TestCase):
+    def test_864_a_pane_that_hands_its_clicks_to_its_buttons_is_no_tap_target(self):
+        code, out, err, found, _ = DONE["pane"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(
+            found["answers"]["vault.one-target"], {"answer": "pass", "faults": []}
+        )
+        self.assertEqual(
+            [(p["text"], p["actable"]) for p in found["parts"]],
+            [("Today's moves", True), ("Why this form", True), ("Next move", True)],
+        )
+        for part in found["parts"]:
+            for name in ("desktop", "phone"):
+                with self.subTest(part["text"], width=name):
+                    self.assertIsNone(part["at"][name]["inside"])
+
+
+class ClickableCard(unittest.TestCase):
+    def setUp(self):
+        self.code, self.out, self.err, self.found, _ = DONE["clickable"]
+
+    def test_864_a_button_in_a_card_with_a_click_and_a_pointer_cursor_fails(self):
+        self.assertEqual(self.code, 1, self.out + self.err)
+        self.assertEqual(
+            faults(self.found),
+            [
+                (
+                    'p3 (button, "Save")',
+                    'is nested inside p2 (click handler on div, "Hostel A From €18 a night Save")',
+                    ["desktop", "phone"],
+                ),
+                (
+                    'p5 (button, "Share")',
+                    'is nested inside p4 (click handler on div, "Hostel B Share")',
+                    ["desktop", "phone"],
+                ),
+            ],
+        )
+
+    def test_864_an_image_cursor_falling_back_to_pointer_counts_as_one(self):
+        self.assertEqual(
+            by_text(self.found)["Open every day"]["listed"], ["cursor: pointer"]
+        )
 
 
 class DeadLinks(unittest.TestCase):

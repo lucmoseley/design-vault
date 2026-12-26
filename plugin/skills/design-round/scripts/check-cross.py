@@ -90,6 +90,7 @@ import difflib  # noqa: E402
 import re  # noqa: E402
 import urllib.parse  # noqa: E402
 
+import browser_room  # noqa: E402
 import siblings  # noqa: E402
 from fail_open import expected  # noqa: E402
 
@@ -433,6 +434,7 @@ def _repeat(answers, line, w):
 def device(name):
     from playwright.sync_api import sync_playwright
 
+    browser_room.rerun_when_room()
     with sync_playwright() as play:
         if name not in play.devices:
             near = difflib.get_close_matches(name, list(play.devices), n=3, cutoff=0)
