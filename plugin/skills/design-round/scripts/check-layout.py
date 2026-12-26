@@ -877,6 +877,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "phone": rec.phone(width),
         "edge": records.EDGE,
         "snap": records.SNAP,
+        "phrase": records.PHRASE_WORDS,
     }
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     rec.add(width, got["faults"], got["seen"])
