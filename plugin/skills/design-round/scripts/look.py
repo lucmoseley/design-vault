@@ -32,8 +32,7 @@ USAGE
 --width is 1920 unless given. --height is the first screen at that width: for
 zoom and measure the one check-layout.py shoots (633 at 1920); for scrub the
 motion scripts' window (945 at 1920). The settled page is the page once its
-fonts load and SETTLE_MS have passed. A page whose web face never loads is
-refused, the face named.
+fonts load and SETTLE_MS have passed.
 
 EXITS 0 done / 2 the arguments are wrong / 3 Playwright, its browser, numpy or
 Pillow is missing / 4 the page did not load in time / 5 the browser refused the
