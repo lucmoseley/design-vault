@@ -113,8 +113,10 @@ or reads a page it has already driven (an overlay open, a field hovered):
 
     results = probe.read(page, rules, parts={"hero": ".hero"})
 
-`probe.sweep(..., keep_passes=False)` keeps of each width only what findings
-reads: the subjects that did not pass, and one that did for each rule.
+`probe.sweep_pages(browser, url, answer, ...)` loads the same widths and keeps
+what `answer(page, width)` gives at each. `probe.unpassed(results)` keeps only
+what findings reads: the subjects that did not pass, and one that did for each
+rule.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
@@ -852,7 +854,7 @@ CASCADE_JS = (
   const holds = (m) => { if (!matches.has(m)) matches.set(m, matchMedia(m).matches); return matches.get(m); };
   const live = declaring.filter((d) => d.under.every((u) => !u.media || holds(u.media)))
     .map((d) => ({ ...d, queries: d.under.filter((u) => u.query !== undefined).map((u) => queries.get(u.query)) }));
-  // No page API says whether a container query holds for an element, so a sheet of the page's queries marks each element it holds for.
+  // #924
   const marks = new CSSStyleSheet();
   const marked = [...queries].map(([query, name]) =>
     `@property ${name} { syntax: "*"; inherits: false; } @container ${query} { * { ${name}: 1 !important; } }`);
@@ -905,25 +907,11 @@ _caching = threading.Lock()
 
 
 def read(page, rules, parts=None):
-    rows = Rows(page, rules, parts or {})
-    return [Result(rule, _judge(rows, rule)) for rule in rules]
+    return Rows(page, rules, parts or {}).results(rules)
 
 
 def values(page, rules, parts=None):
-    rows = Rows(page, rules, parts or {})
-    out = []
-    for rule in rules:
-        got = []
-        for row in rows.kept(rule.select):
-            value, why = _value(rule.read, row)
-            group = (
-                row["groups"][rule.read.within][1]
-                if rule.read.within
-                else rule.select.text
-            )
-            got.append((row["subject"], group, value, why))
-        out.append(got)
-    return out
+    return Rows(page, rules, parts or {}).values(rules)
 
 
 def meet(rule, subject, value):
@@ -967,6 +955,24 @@ class Rows:
 
     def memo(self, select):
         return self.filtered.setdefault(_key(select), {})
+
+    def results(self, rules):
+        return [Result(rule, _judge(self, rule)) for rule in rules]
+
+    def values(self, rules):
+        out = []
+        for rule in rules:
+            got = []
+            for row in self.kept(rule.select):
+                value, why = _value(rule.read, row)
+                group = (
+                    row["groups"][rule.read.within][1]
+                    if rule.read.within
+                    else rule.select.text
+                )
+                got.append((row["subject"], group, value, why))
+            out.append(got)
+        return out
 
 
 def _key(select):
@@ -1490,18 +1496,31 @@ def sweep(
     timeout=runner.LOAD_TIMEOUT_MS,
     tick=None,
     jobs=1,
-    keep_passes=True,
     **given,
 ):
-    widths = widths or layout.sweep_widths(layout.GATE_STEP)
+    return sweep_pages(
+        browser,
+        url,
+        lambda page, width: read(page, rules, parts),
+        widths=widths or layout.sweep_widths(layout.GATE_STEP),
+        heights=heights,
+        timeout=timeout,
+        tick=tick,
+        jobs=jobs,
+        given=given,
+    )
+
+
+def sweep_pages(
+    browser, url, answer, *, widths, heights, timeout, given, tick=None, jobs=1
+):
 
     def share(own, some, step):
         got = []
         for width, page, loops in pages(
             own, url, widths=some, heights=heights, timeout=timeout, given=given
         ):
-            results = read(page, rules, parts)
-            got.append((width, results if keep_passes else _unpassed(results), loops))
+            got.append((width, answer(page, width), loops))
             step()
         return got
 
@@ -1511,7 +1530,7 @@ def sweep(
     )
 
 
-def _unpassed(results):
+def unpassed(results):
     out = []
     for r in results:
         kept = [s for s in r.subjects if s.verdict != "pass"]

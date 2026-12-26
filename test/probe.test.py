@@ -925,14 +925,14 @@ class Findings(unittest.TestCase):
             [("U", "not judged", 0, 1), ("F", "fail", 1, 1), ("P", "pass", 0, 0)],
         )
 
-    def test_a_sweep_without_passes_keeps_the_findings_and_one_pass_847(self):
+    def test_results_without_their_passes_keep_the_findings_and_one_pass_847(self):
         rules = probe.parse(
             "P | css:p | style:color | present\n"
             "F | css:p | style:margin-top | >= 20px\n"
             "N | css:#none-such | style:color | present\n"
         )
         whole, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
-        lean, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024], keep_passes=False)
+        lean = [(width, probe.unpassed(got)) for width, got in whole]
         self.assertEqual(probe.findings(rules, lean), probe.findings(rules, whole))
         (_, (passed, failed, none)), (_, (all_passed, all_failed, _)) = (
             lean[0],
