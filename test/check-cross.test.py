@@ -63,11 +63,12 @@ def swept(site):
 
 
 def found(site, table=TABLE):
-    pages, _, walks, phones = swept(site)
+    pages, unread, walks, phones = swept(site)
+    home = url(site, "index.html")
     return {
         f["id"]: f
         for f in cross.findings(
-            table, pages, walks, phones=phones, home=url(site, "index.html")
+            table, pages, walks, phones=phones, home=home, unread=unread
         )
     }
 
@@ -602,28 +603,41 @@ class TheCommandLine(unittest.TestCase):
         finding = next(
             f for f in written["findings"] if f["id"] == "vault.multiple-ways"
         )
-        return code, finding
+        return code, finding, printed
 
     def test_a_site_of_one_page_hash_routed_or_not_reads_no_match(self):  # #863
         for site in ("one-page", "hash-routed"):
             with self.subTest(site):
-                code, finding = self.ways(FIXTURES / site / "index.html")
+                code, finding, _ = self.ways(FIXTURES / site / "index.html")
                 self.assertEqual((code, finding["answer"]), (0, "no match"))
 
     def test_a_home_page_whose_one_link_will_not_load_is_judged(self):  # #863
-        code, finding = self.ways(FIXTURES / "unread-link" / "index.html")
+        code, finding, printed = self.ways(FIXTURES / "unread-link" / "index.html")
         self.assertEqual((code, finding["answer"]), (1, "fail"))
+        self.assertRegex(
+            printed,
+            r"(?m)^  - \[ways\] \S+/unread-link/index\.html: reached 0 way\(s\) \(none\), wants 2$",
+        )
 
     def test_three_pages_each_linking_every_other_pass(self):  # #863
-        code, finding = self.ways(FIXTURES / "three-pages" / "index.html")
+        code, finding, _ = self.ways(FIXTURES / "three-pages" / "index.html")
         self.assertEqual((code, finding["answer"]), (0, "pass"))
+
+    def test_a_linked_download_is_no_page_of_the_site(self):  # #863
+        with tempfile.TemporaryDirectory() as site:
+            home = pathlib.Path(site, "index.html")
+            home.write_text('<a href="menu.pdf">Menu</a>')
+            pathlib.Path(site, "menu.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+            code, finding, printed = self.ways(home)
+        self.assertEqual((code, finding["answer"]), (0, "no match"))
+        self.assertNotIn("not read", printed)
 
     def test_a_home_page_given_as_a_bare_host_is_the_page_its_site_links(self):  # #863
         with tempfile.TemporaryDirectory() as site:
             for name, other in (("index.html", "rooms.html"), ("rooms.html", "/")):
                 pathlib.Path(site, name).write_text(f'<a href="{other}">Next</a>')
             with localhost.served(directory=site) as host:
-                code, finding = self.ways(host)
+                code, finding, _ = self.ways(host)
         self.assertEqual((code, finding["answer"]), (0, "pass"))
 
     def test_a_bad_table_exits_2(self):

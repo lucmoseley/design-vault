@@ -5,20 +5,16 @@
 <style>
   body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
   a { color: #0a3542; margin-right: 16px }
-  main { min-height: 200px }
-  main.prices { background: #00c853 }
 </style>
-<nav><a href="#rooms">Rooms</a><a href="#gone">Gone</a><a href="#prices">Prices</a></nav>
+<nav><a href="#old">Old</a><a href="#rooms">Rooms</a><a href="#gone">Gone</a><a href="#prices">Prices</a><a href="#rates">Rates</a></nav>
 <main>Rooms with a view</main>
 <script>
-  const PAGES = { rooms: 'Rooms with a view', prices: 'From 18 a night' };
+  const PAGES = { rooms: 'Rooms with a view', prices: 'From 18 a night', rates: 'From 18 a night' };
   addEventListener('hashchange', async () => {
     const name = location.hash.slice(1);
+    if (name === 'old') location.href = 'one-line.html';
     if (!Object.hasOwn(PAGES, name)) return;
     const text = await (await fetch('data:text/plain,' + encodeURIComponent(PAGES[name]))).text();
-    setTimeout(() => {
-      document.querySelector('main').textContent = text;
-      document.querySelector('main').className = name;
-    }, 300);
+    setTimeout(() => { document.querySelector('main').textContent = text; }, 300);
   });
 </script>

@@ -6,7 +6,8 @@
 The home page is a URL or a local HTML file. From it the probe follows every
 link to a page on the same site, an http(s) page on the same origin or a
 local file in the home page's folder or below it, and reads each page it
-reaches. A page that will not load is listed and not read.
+reaches. A page that will not load is listed and not read; a link to a
+download is no page.
 
 Each --flow names a flow's first step. The probe fills that step's form with
 valid values (drive-form.py), submits it, and on the step it reaches reads
@@ -64,7 +65,7 @@ A family script loads it by path and calls the library:
     phones = cross.phone_urls(browser, list(pages), phone, timeout=ms)
     walks = [cross.walk(browser, first_step, timeout=ms)]
     found = cross.findings(
-        table, pages, walks, phones=phones, home=home, unread=unread
+        table, pages, walks, phones=phones, home=next(iter(pages)), unread=unread
     )
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
@@ -202,7 +203,9 @@ def crawl(browser, home, read=None, *, timeout, **context):
             except PlaywrightError as exc:
                 if url == _bare(home):
                     raise
-                unread.append((url, runner.first_line(exc)))
+                reason = runner.first_line(exc)
+                if "Download is starting" not in reason:
+                    unread.append((url, reason))
                 continue
             if read is not None:
                 got["read"] = read(page)
