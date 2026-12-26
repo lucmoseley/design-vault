@@ -876,6 +876,23 @@ class Sweep(unittest.TestCase):
         self.assertEqual([s.value for s in first.subjects], ["300px"])
         self.assertEqual(scrolled, [0, 0, 0])
 
+    def test_an_over_image_read_puts_a_slotted_scroller_back_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>a { flex: none; width: 300px; }</style>"
+                '<div id="host"><template shadowrootmode="open">'
+                '<div style="display: flex; overflow-x: auto"><slot></slot></div></template>'
+                "<a>One</a><a>Two</a><a>Three</a></div>",
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                probe.read(at, probe.parse("A | css:a | over-image | = 0"))
+                scrolled = at.evaluate(
+                    "() => document.querySelector('#host').shadowRoot.firstChild.scrollLeft"
+                )
+        self.assertEqual(scrolled, 0)
+
     def test_rules_that_select_alike_read_the_page_once(self):
         # #833
         fetch, calls = probe._fetch, []

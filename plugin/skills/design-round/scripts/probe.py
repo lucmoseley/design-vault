@@ -113,11 +113,6 @@ or reads a page it has already driven (an overlay open, a field hovered):
 
     results = probe.read(page, rules, parts={"hero": ".hero"})
 
-`probe.sweep_pages(browser, url, answer, ...)` loads the same widths and keeps
-what `answer(page, width)` gives at each. `probe.unpassed(results)` keeps only
-what findings reads: the subjects that did not pass, and one that did for each
-rule.
-
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
 the page did not render in time / 5 the browser refused the page / 7 a call hung
@@ -577,7 +572,7 @@ const rowsOf = (els, { reads, groups, all, stash, places }) => {
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) {
       const were = [];
-      for (let up = el.parentNode; up; up = up.parentNode ?? up.host) if (up.scrollTo) were.push([up, up.scrollLeft, up.scrollTop]);
+      for (let up = el; (up = up.assignedSlot ?? up.parentNode ?? up.host); ) if (up.scrollTo) were.push([up, up.scrollLeft, up.scrollTop]);
       el.scrollIntoView({ block: 'center', inline: 'center' });
       try { return overImage(el); } finally {
         for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
