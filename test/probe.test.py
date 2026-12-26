@@ -605,6 +605,38 @@ class Sweep(unittest.TestCase):
             [[s.value for s in r.subjects] for _, (r,) in one],
         )
 
+    def test_every_sweep_of_a_run_is_shared_by_the_same_browsers_924(self):
+        roomy.browsers(self)
+        seen, said = set(), []
+
+        def answer(page, width):
+            seen.add(page.context.browser)
+            return page.evaluate(
+                "() => matchMedia('(prefers-color-scheme: dark)').matches"
+            )
+
+        swept, _ = probe.sweep_pages(
+            BROWSER,
+            SCRIPTED,
+            [
+                probe.Sweep([1300, 1400, 1500], {"scheme": "light"}, answer),
+                probe.Sweep([1400, 1500], {"scheme": "dark"}, answer),
+            ],
+            heights=probe.conditions.HEIGHTS,
+            timeout=30000,
+            tick=lambda width: said.append(width),
+            jobs=2,
+        )
+        self.assertEqual(
+            swept,
+            [
+                [(1300, False), (1400, False), (1500, False)],
+                [(1400, True), (1500, True)],
+            ],
+        )
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(said, [(n, 5) for n in range(1, 6)])
+
     def test_the_cascade_is_asked_once_per_element_while_its_inputs_hold(self):
         table = (
             "A | css:p | authored:color | present\n"

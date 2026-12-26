@@ -123,6 +123,7 @@ stderr.
 import argparse
 import collections
 import contextlib
+import itertools
 import json
 import os
 import re
@@ -235,6 +236,7 @@ Ref = collections.namedtuple("Ref", "select read text")
 Rule = collections.namedtuple("Rule", "id select read must line")
 Subject = collections.namedtuple("Subject", "subject value verdict why")
 Result = collections.namedtuple("Result", "rule subjects")
+Sweep = collections.namedtuple("Sweep", "widths given answer")
 
 
 TableError = rule_table.TableError
@@ -1546,36 +1548,45 @@ def sweep(
     jobs=1,
     **given,
 ):
-    return sweep_pages(
-        browser,
-        url,
+    asked = Sweep(
+        widths or layout.sweep_widths(layout.GATE_STEP),
+        given,
         lambda page, width: read(page, rules, parts),
-        widths=widths or layout.sweep_widths(layout.GATE_STEP),
-        heights=heights,
-        timeout=timeout,
-        tick=tick,
-        jobs=jobs,
-        given=given,
     )
+    (swept,), looping = sweep_pages(
+        browser, url, [asked], heights=heights, timeout=timeout, tick=tick, jobs=jobs
+    )
+    return swept, looping
 
 
-def sweep_pages(
-    browser, url, answer, *, widths, heights, timeout, given, tick=None, jobs=1
-):
+def sweep_pages(browser, url, sweeps, *, heights, timeout, tick=None, jobs=1):
+    loads = [(n, width) for n, asked in enumerate(sweeps) for width in asked.widths]
 
     def share(own, some, step):
         got = []
-        for width, page, loops in pages(
-            own, url, widths=some, heights=heights, timeout=timeout, given=given
-        ):
-            got.append((width, answer(page, width), loops))
-            step()
+        for n, each in itertools.groupby(some, key=lambda load: load[0]):
+            for width, page, loops in pages(
+                own,
+                url,
+                widths=[width for _, width in each],
+                heights=heights,
+                timeout=timeout,
+                given=sweeps[n].given,
+            ):
+                got.append((width, sweeps[n].answer(page, width), loops))
+                step()
         return got
 
-    swept = runner.spread(browser, widths, share, jobs=jobs, tick=tick)
-    return [(width, results) for width, results, _ in swept], max(
-        (loops for *_, loops in swept), default=0
-    )
+    swept = [[] for _ in sweeps]
+    looping = 0
+    for (n, _), (width, results, loops) in zip(
+        loads,
+        runner.spread(browser, loads, share, jobs=jobs, tick=tick),
+        strict=True,
+    ):
+        swept[n].append((width, results))
+        looping = max(looping, loops)
+    return swept, looping
 
 
 def unpassed(results):

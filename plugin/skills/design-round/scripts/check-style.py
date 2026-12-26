@@ -226,21 +226,30 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1)
     out, sweeps, across = plan(blocks, widths=widths, brief=brief)
     tick = progress.Progress("style").tick
     total = len(sweeps) + len(across)
-    looping = 0
-    sides = collections.defaultdict(dict)
-    for done, readers in enumerate(sweeps, 1):
-        swept, loops = probe.sweep_pages(
-            browser,
-            url,
+    asked = [
+        probe.Sweep(
+            [w for w in widths if any(w in r.span for r in readers)],
+            readers[0].given,
             functools.partial(_read, readers, parts),
-            widths=[w for w in widths if any(w in r.span for r in readers)],
-            heights=heights,
-            timeout=timeout,
-            given=readers[0].given,
-            tick=functools.partial(tick, block=(done, total)),
-            jobs=jobs,
         )
-        looping = max(looping, loops)
+        for readers in sweeps
+    ]
+    units = [
+        {"block": (done, total), "width": (n, len(a.widths))}
+        for done, a in enumerate(asked, 1)
+        for n in range(1, len(a.widths) + 1)
+    ]
+    swept_all, looping = probe.sweep_pages(
+        browser,
+        url,
+        asked,
+        heights=heights,
+        timeout=timeout,
+        tick=lambda width: tick(**units[width[0] - 1]),
+        jobs=jobs,
+    )
+    sides = collections.defaultdict(dict)
+    for readers, swept in zip(sweeps, swept_all, strict=True):
         for n, reader in enumerate(readers):
             sides[id(reader.block)][reader.side] = [
                 (width, got[n]) for width, got in swept if n in got
