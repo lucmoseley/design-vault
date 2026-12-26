@@ -2279,6 +2279,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/probe/cascade-queries.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/probe/cascade-script.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
