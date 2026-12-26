@@ -4,7 +4,7 @@
 	"tracker": "lucmoseley/design-vault-tracker",
 	"codeRepo": "lucmoseley/design-vault",
 	"modules": ["comments"],
-	"walkedTo": "v4.14.0",
+	"walkedTo": "v4.15.0",
 	"refillPanel": true,
 	"admissionGate": true,
 	"commands": {
@@ -427,6 +427,11 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
+		},
+		{
+			"tag": "v4.15.0",
+			"type": "act",
+			"text": "Once the install is at this tag, move each ruling anchor that sits alone on its line to the end of the line that states its rule, as the check does not see that line change until then (workflow-core#8581). Leave the text of both lines alone in that commit, or the check refuses it. Never delete one, save where that line already carries the same id. List them with `git grep -nE '^[[:space:]]*(//|#|--|<!--|/\\*+|\\*|\\{/\\*)[[:space:]]*ruling:R[0-9]+-[0-9]+' -- . ':!.claude/rulings'`. Done when it lists none, or listed none to begin with."
 		}
 	],
 	"pythonRoutes": {
