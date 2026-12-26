@@ -58,7 +58,7 @@ Record: `vault.status-no-focus`.
 
 Records: `vault.cookie-banner`, `vault.cookies-page`.
 
-- **Why.** UK and EU law ask for consent before most storage on a visitor's device, and exempt what is strictly necessary for the service the visitor asked for; a banner where nothing needs consent asks a question with no answer. Since the Data (Use and Access) Act 2025, the UK also exempts storage for statistics and for remembering a visitor's chosen appearance, provided the site says what it does and lets visitors object; the EU does not, so a site serving EU visitors still asks for analytics.
+- **Why.** UK and EU law ask for consent before most storage on a visitor's device, and exempt what is strictly necessary for the service the visitor asked for; a banner where nothing needs consent asks a question with no answer. Since the Data (Use and Access) Act 2025, the UK also exempts storage for statistics and for remembering a visitor's chosen appearance, provided the site says what it does and lets visitors object; the EU does not, so a site serving EU visitors still asks for analytics. The cookies page tells a visitor what the site stores, so a site that stores nothing owes none.
 - **Trade-off.** No banner leaves the cookies page as the only place a visitor learns what is stored.
 - **Clash.** The law's, so it beats every look. This record is not legal advice; a project that sets advertising storage, or serves visitors under another law, reads that law.
 
