@@ -216,30 +216,45 @@ READ_JS = (
       : [...nav.querySelectorAll('a[href]')];
     return links;
   };
-  const isBar = (r) => Math.abs(r.bottom - vh) <= EDGE && r.width >= vw - EDGE && r.width > r.height;
+  const isBar = (r) => Math.abs(r.bottom - vh) <= EDGE && r.width >= vw - EDGE && r.width > r.height && r.top > EDGE;
   const isRail = (r) => (r.left <= EDGE || r.right >= vw - EDGE) && r.height > r.width;
+  const railBesideContent = (e) => {
+    const r = box(e);
+    return isRail(r) && all.some((o) => {
+      const c = box(o);
+      return inView(o) && !e.contains(o) && c.width > r.width && (beside(c, r) || (o === mainEl && vOverlap(c, r)));
+    });
+  };
   const holders = (nav) => {
     const out = [];
-    for (let e = nav.parentElement; e && e !== document.body && !(mainEl && e.contains(mainEl)); e = e.parentElement) if (drawn(e)) out.push(e);
+    for (let e = nav.parentElement; e && !(mainEl && e.contains(mainEl)); e = e.parentElement) out.push(e);
     return out;
   };
   const heldInBar = (nav) => {
     const n = box(nav);
     return holders(nav).map(box).some((r) => isBar(r) && r.top <= n.top + EDGE && r.bottom >= n.bottom - EDGE);
   };
+  const stacked = (links) => {
+    const by = links.map(box).sort((a, b) => a.top - b.top);
+    return by.every((r, i) => !i || (r.top + r.bottom) / 2 > by[i - 1].bottom);
+  };
   const heldInRail = (nav) => {
-    const n = box(nav), stacked = rowsOf(topLinks(nav).filter(drawn)).every((row) => row.length === 1);
-    const besideContent = (e) => all.some((o) => !e.contains(o) && !o.contains(e) && drawn(o) && beside(box(o), box(e)));
-    return stacked && holders(nav).some((e) => {
+    const n = box(nav);
+    return stacked(topLinks(nav).filter(drawn)) && holders(nav).some((e) => {
       const r = box(e);
-      return isRail(r) && r.left <= n.left + EDGE && r.right >= n.right - EDGE && besideContent(e);
+      return r.left <= n.left + EDGE && (r.right >= n.right - EDGE || css(e).overflowX !== 'visible') && railBesideContent(e);
     });
   };
+  const hidesText = (el) => {
+    const s = css(el), r = box(el);
+    return (s.overflow !== 'visible' && (r.width <= EDGE || r.height <= EDGE)) || clipRectGone(s, r) || insetGone(el, s);
+  };
   const words = new Intl.Segmenter(undefined, { granularity: 'word' });
-  const inSentence = (link) => {
+  const inSentence = (link, nav) => {
     const item = link.closest('li');
-    if (!item) return false;
-    const beyond = textNodes(item).filter((n) => !n.parentElement.closest(`a[href], ${BUTTON}`) && box(n.parentElement).width > EDGE);
+    if (!item || !nav.contains(item)) return false;
+    const read = (el) => el === item || (!el.matches(`a[href], ${BUTTON}`) && !hidesText(el) && read(el.parentElement));
+    const beyond = textNodes(item).filter((n) => inView(n.parentElement) && read(n.parentElement));
     return beyond.flatMap((n) => [...words.segment(n.data)]).filter((w) => w.isWordLike && /\p{L}/u.test(w.segment)).length >= PHRASE;
   };
   const toggleFor = (el) => {
@@ -537,7 +552,7 @@ READ_JS = (
   if (on('nav-strip') && phone) {
     for (const nav of document.querySelectorAll('nav, [role="navigation"]')) {
       if (crumbs(nav)) continue;
-      const links = [...nav.querySelectorAll('a[href]')].filter((a) => drawn(a) && !inSentence(a));
+      const links = [...nav.querySelectorAll('a[href]')].filter((a) => drawn(a) && !inSentence(a, nav));
       if (links.length < 2) continue;
       seen.add('nav-strip');
       const rows = rowsOf(links), s = scroller(links[0]);
@@ -638,7 +653,7 @@ READ_JS = (
       const most = oneUnder(lines.panes) ? lines.panes.few : lines.panes.most;
       if (side.length + 1 > most) fault('panes', label(mainEl), `sets ${side.length + 1} panes side by side, where a ${vw} by ${vh} px window allows ${most}`);
       const head = banner && drawn(banner) && !/absolute|fixed/.test(css(banner).position) ? box(banner) : null;
-      const appNav = head && brief.kind === 'app' && nav && banner.contains(nav) && (beside(head, m) || isBar(head)); // ruling:R867-1
+      const appNav = head && brief.kind === 'app' && nav && banner.contains(nav) && (isBar(head) || railBesideContent(banner)); // ruling:R867-1
       if (head && !appNav && head.bottom > m.top + EDGE) fault('panes', label(banner), `does not span the top above the panes`);
       if (footer && drawn(footer) && box(footer).top < m.bottom - EDGE) fault('panes', label(footer), `does not span the bottom below the panes`);
     }

@@ -42,6 +42,7 @@ pathlib.Path(NO_CHANGE).write_text(
 RECORDS = ["--widths", "390-1400", "--step", "310", "--records"]
 DEVICES = ["--widths", "320-2560", "--step", "320", "--records"]
 PHONE = ["--widths", "320-320", "--records"]
+NOT_IN_BAR = "sits at {}, not in a bar along the bottom an app's nav takes under 600 px"
 RECORD_FACTS = [
     "--parts",
     os.path.join(FIXTURES, "tier01-parts.json"),
@@ -117,7 +118,24 @@ RUNS = {
     "nav-list-pane": ("nav-list-pane.html", [*DEVICES, "--brief", "kind=app"]),
     "nav-shell-below": ("nav-shell-below.html", [*DEVICES, "--brief", "kind=app"]),
     "nav-escaped": ("nav-escaped.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-escaped-left": ("nav-escaped-left.html", [*DEVICES, "--brief", "kind=app"]),
     "nav-beside-header": ("nav-beside-header.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-collapsed-rail": (
+        "nav-collapsed-rail.html",
+        [*DEVICES, "--brief", "kind=app"],
+    ),
+    "nav-over-map": ("nav-over-map.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-content-column": (
+        "nav-content-column.html",
+        [*DEVICES, "--brief", "kind=app"],
+    ),
+    "nav-no-main-short": (
+        "nav-no-main.html",
+        [
+            *("--widths", "560-560", "--heights", "400,400,400"),
+            *("--records", "--brief", "kind=app"),
+        ],
+    ),
     "nav-inset": ("nav-inset-wrapper.html", [*DEVICES, "--brief", "kind=app"]),
     "nav-no-main": ("nav-no-main.html", [*DEVICES, "--brief", "kind=app"]),
     "nav-fixed": ("nav-fixed-in-header.html", [*DEVICES, "--brief", "kind=app"]),
@@ -1551,7 +1569,13 @@ class Records(unittest.TestCase):
         return faults
 
     def test_an_apps_navigation_passes_in_the_box_that_is_its_rail_or_bar_867(self):
-        for run in ("header-rail-app", "nav-fixed", "nav-long-rail"):
+        for run in (
+            "header-rail-app",
+            "nav-fixed",
+            "nav-long-rail",
+            "nav-collapsed-rail",
+            "nav-over-map",
+        ):
             for kind in ("nav-place", "panes"):
                 self.assertEqual(self.faults_of(run, kind), [], run)
         self.assertEqual(self.faults_of("nav-no-main-rail", "nav-place"), [])
@@ -1569,30 +1593,33 @@ class Records(unittest.TestCase):
             )
 
     def test_a_box_that_is_no_rail_or_bar_does_not_place_its_navigation_867(self):
-        for run, subject, at in (
-            ("nav-inset", "div.first > nav", "200 px, 0 px"),
-            ("nav-no-main", "div.page > nav", "20 px, 20 px"),
-            ("nav-list-pane", "div.shell > div.list > nav", "8 px, 8 px"),
-            ("nav-shell-below", "div.shell > nav", "0 px, 464 px"),
-            ("nav-escaped", "div.shell > header > nav", "220 px, 0 px"),
+        for run, subject, at, first, last in (
+            ("nav-inset", "div.first > nav", "200 px, 0 px", 320, 2560),
+            ("nav-no-main", "div.page > nav", "20 px, 20 px", 320, 2560),
+            ("nav-no-main-short", "div.page > nav", "20 px, 20 px", 560, 560),
+            ("nav-content-column", "div.app > div.column:nth-of-type(1) > nav", "0 px, 56 px", 320, 2560),
+            ("nav-list-pane", "div.shell > div.list > nav", "8 px, 8 px", 320, 2560),
+            ("nav-shell-below", "div.shell > nav", "0 px, 464 px", 320, 2560),
+            ("nav-escaped", "div.shell > header > nav", "220 px, 0 px", 320, 2560),
+            ("nav-escaped-left", "div.shell > header > nav", "40 px, 0 px", 320, 2560),
         ):
             self.assertEqual(
                 self.faults_of(run, "nav-place"),
-                [
-                    (
-                        320,
-                        2560,
-                        subject,
-                        f"sits at {at}, not in a bar along the bottom an app's nav takes under 600 px",
-                    )
-                ],
+                [(first, last, subject, NOT_IN_BAR.format(at))],
                 run,
             )
 
     def test_a_menu_button_in_a_rail_or_bar_is_not_the_navigation_867(self):
         self.assertEqual(
-            [f[:2] for f in self.faults_of("nav-menu-in-rail", "nav-place")],
-            [(320, 2560)],
+            self.faults_of("nav-menu-in-rail", "nav-place"),
+            [
+                (
+                    320,
+                    2560,
+                    "div.shell > header > button",
+                    NOT_IN_BAR.format("8 px, 624 px"),
+                )
+            ],
         )
 
     def test_a_list_of_links_with_running_text_is_no_nav_strip_867(self):
@@ -1606,7 +1633,8 @@ class Records(unittest.TestCase):
         self.assertEqual(
             [f[2:] for f in self.faults_of("nav-rows", "nav-strip")],
             [
-                ("nav#count", "spills its 4 links onto 2 rows"),
+                ("nav#card", "spills its 5 links onto 2 rows"),
+                ("nav#count", "spills its 9 links onto 3 rows"),
                 ("nav#plain", "spills its 5 links onto 2 rows"),
             ],
         )
