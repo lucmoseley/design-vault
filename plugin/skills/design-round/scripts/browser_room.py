@@ -8,10 +8,19 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from fail_open import fail_open  # noqa: E402
 
-LAUNCHER_HELD = "WFC_BROWSER_SLOT"  # workflow-core#8575
-ASKED = "DESIGN_VAULT_BROWSER_ROOM"
+LAUNCHER_HELD = "WFC_BROWSER_SLOT"
+NO_WAIT = "DESIGN_VAULT_NO_BROWSER_WAIT"
 RESOLVER = os.path.join("scripts", "lib", "resolve-core.js")
 FLAG = "--browser"
+ASK_CORE = """
+try {
+  const [resolver, root] = process.argv.slice(1);
+  process.stdout.write(require(resolver).resolveCore({ root }));
+} catch (error) {
+  process.stderr.write(error.message);
+  process.exitCode = 1;
+}
+"""
 
 
 class NoLauncherError(Exception):
@@ -20,21 +29,24 @@ class NoLauncherError(Exception):
 
 def _adopter():
     cwd = pathlib.Path.cwd()
-    return next((d for d in (cwd, *cwd.parents) if (d / RESOLVER).is_file()), None)
+    for folder in (cwd, *cwd.parents):
+        if (folder / RESOLVER).is_file():
+            return folder
+    raise NoLauncherError(f"no project holding {RESOLVER} at or above {cwd}")
 
 
-def _launcher(root):
-    ask = "require(process.argv[1]).resolveCore({root: process.argv[2]})"
+def _launcher():
+    root = _adopter()
     try:
         done = subprocess.run(
-            ["node", "-p", ask, str(root / RESOLVER), str(root)],
+            ["node", "-e", ASK_CORE, str(root / RESOLVER), str(root)],
             capture_output=True,
             text=True,
             check=False,
         )
         if done.returncode:
             raise NoLauncherError(done.stderr.strip())
-        path = os.path.join(done.stdout.strip(), "scripts", "queue-run.js")
+        path = os.path.join(done.stdout, "scripts", "queue-run.js")
         with open(path, encoding="utf8") as source:
             if FLAG not in source.read():
                 raise NoLauncherError(f"{path} takes no {FLAG}")
@@ -49,14 +61,11 @@ def _is_script_run():
 
 
 def rerun_when_room():
-    if LAUNCHER_HELD in os.environ or ASKED in os.environ or not _is_script_run():
+    if LAUNCHER_HELD in os.environ or NO_WAIT in os.environ or not _is_script_run():
         return
-    root = _adopter()
-    if root is None:
-        return
-    os.environ[ASKED] = "1"
+    os.environ[NO_WAIT] = "1"
     try:
-        launcher = _launcher(root)
+        launcher = _launcher()
     except NoLauncherError as exc:
         fail_open(exc, "the browser opens with no memory held for it")
         return

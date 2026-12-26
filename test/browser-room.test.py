@@ -1,7 +1,6 @@
-# #923
+import io
 import json
 import os
-import pathlib
 import pty
 import re
 import subprocess
@@ -9,184 +8,185 @@ import sys
 import tempfile
 import unittest
 
-VAULT = pathlib.Path(__file__).resolve().parent.parent
-SCRIPTS = VAULT / "plugin" / "skills" / "design-round" / "scripts"
-HELD = ("WFC_BROWSER_SLOT", "DESIGN_VAULT_BROWSER_ROOM")
+import child
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
+TEXT = os.path.join(SCRIPTS, "check-text.py")
+MEASURE = os.path.join(SCRIPTS, "check-measure.py")
+CROSS = os.path.join(SCRIPTS, "check-cross.py")
+CROSS_TABLE = os.path.join(SCRIPTS, "check-cross.table")
+SEAMS = os.path.join(SCRIPTS, "check-seams.py")
+RESOLVER = os.path.join(HERE, "..", "scripts", "lib", "resolve-core.js")
+HELD = ("WFC_BROWSER_SLOT", "DESIGN_VAULT_NO_BROWSER_WAIT")
 RUN_S = 120  # guess, #923
 NO_ROOM = "the browser opens with no memory held for it"
-RESOLVER = VAULT / "scripts" / "lib" / "resolve-core.js"
+UNFILLED = "No running text sets a full line at any width"
 LAUNCHER = """
 const fs = require("node:fs");
 const { spawnSync } = require("node:child_process");
 const [flag, dashes, ...words] = process.argv.slice(2);
 if (flag !== "--browser" || dashes !== "--") process.exit(90);
-fs.appendFileSync(__dirname + "/launched", JSON.stringify(words) + "\\n");
-if (fs.readFileSync(__dirname + "/launched", "utf8").split("\\n").length > 3) process.exit(93);
-const done = spawnSync(words[0], words.slice(1), { stdio: "inherit" });
-process.exitCode = done.status;
+const log = __dirname + "/launched";
+const again = fs.existsSync(log);
+fs.appendFileSync(log, JSON.stringify(words) + "\\n");
+if (again) process.exit(93);
+process.exitCode = spawnSync(words[0], words.slice(1), { stdio: "inherit" }).status;
 """
-FULL_LINES = f"<!doctype html><html lang=en><title>t</title><p>{'words ' * 2000}</p>"
-PAGE = "<!doctype html><html lang=en><title>t</title><p>One line of plain text.</p>"
-SEAMS = (
+HOLDING_LAUNCHER = LAUNCHER.replace("process.exitCode =", "process.exit(92);")
+OLD_LAUNCHER = "process.exit(91);"
+LONG_TEXT = "words " * 2000  # guess, #923
+PAGE = "<!doctype html><html lang=en><title>t</title><p>{}</p>"
+SEAMS_SVG = (
     '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">'
     '<path id="a" fill="#c00" d="M10 10 H50 V50 H10 Z"/>'
     '<path id="b" fill="#00c" d="M50 10 H90 V50 H50 Z"/>'
     '<path d="M10 10 L"/></svg>'
 )
+ECHO = (
+    "import sys; print(sys.argv[2:]); print('said', file=sys.stderr);"
+    " sys.exit(int(sys.argv[1]))"
+)
+ECHOED = ((0, []), (1, ["a b", "--out"]), (7, ["--", "é"]))
 
 
 def untimed(progress):
     return re.sub(r"\d+ s$", "", progress, flags=re.MULTILINE)
 
 
+def run(argv, cwd, env):
+    return subprocess.run(
+        argv,
+        cwd=cwd,
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=RUN_S,
+        check=False,
+    )
+
+
 class BrowserRoom(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        self.tmp = pathlib.Path(tmp.name)
-        self.adopter = self.tmp / "adopter"
-        (self.adopter / "scripts" / "lib").mkdir(parents=True)
-        (self.adopter / "scripts" / "lib" / "resolve-core.js").symlink_to(RESOLVER)
-        self.core = self.tmp / "core"
-        (self.core / "scripts").mkdir(parents=True)
-        self.launcher(LAUNCHER)
-        self.page = self.tmp / "page.html"
-        self.page.write_text(PAGE)
-        (self.tmp / "long.html").write_text(FULL_LINES)
+        self.tmp = tmp.name
+        self.adopter = self.at("adopter")
+        lib = self.at("adopter", "scripts", "lib")
+        os.makedirs(lib)
+        os.symlink(RESOLVER, os.path.join(lib, "resolve-core.js"))
+        self.core = self.at("core")
+        os.makedirs(self.at("core", "scripts"))
+        self.launcher = self.write(LAUNCHER, "core", "scripts", "queue-run.js")
+        self.page = self.write(PAGE.format("One line."), "page.html")
 
-    def launcher(self, source):
-        (self.core / "scripts" / "queue-run.js").write_text(source)
+    def at(self, *parts):
+        return os.path.join(self.tmp, *parts)
+
+    def write(self, text, *parts):
+        with open(self.at(*parts), "w", encoding="utf8") as fh:
+            fh.write(text)
+        return self.at(*parts)
 
     def launched(self):
-        log = self.core / "scripts" / "launched"
-        return (
-            [json.loads(line) for line in log.read_text().splitlines()]
-            if log.exists()
-            else []
-        )
+        log = self.at("core", "scripts", "launched")
+        if not os.path.exists(log):
+            return []
+        with open(log, encoding="utf8") as fh:
+            return [json.loads(line) for line in fh]
 
     def env(self, **more):
         clean = {k: v for k, v in os.environ.items() if k not in HELD}
-        return {**clean, "WORKFLOW_CORE_DIR": str(self.core), **more}
+        return {**clean, "WORKFLOW_CORE_DIR": self.core, **more}
 
-    def run_script(self, name, *args, cwd=None, **env):
-        return subprocess.run(
-            [sys.executable, str(SCRIPTS / name), *map(str, args)],
-            cwd=cwd or self.adopter,
-            env=self.env(**env),
-            capture_output=True,
-            text=True,
-            timeout=RUN_S,
-            check=False,
-        )
+    def by_hand(self, script, *args, cwd=None, **env):
+        argv = [sys.executable, script, *args]
+        return run(argv, cwd or self.adopter, self.env(**env))
 
-    def cross_table(self, device):
-        table = self.tmp / "cross.table"
-        text = (SCRIPTS / "check-cross.table").read_text()
-        table.write_text(text.replace("Pixel 7", device))
-        return table
+    def judged(self, done, code, stdout="", stderr=""):
+        self.assertEqual(done.returncode, code, done.stdout + done.stderr)
+        self.assertIn(stdout, done.stdout)
+        self.assertIn(stderr, done.stderr)
 
-    def test_a_hand_run_script_restarts_once_through_the_launcher(self):
-        out = self.tmp / "out"
-        done = self.run_script("check-text.py", self.page, "--out", out)
-        self.assertEqual(
-            self.launched(),
-            [
-                [
-                    sys.executable,
-                    str(SCRIPTS / "check-text.py"),
-                    str(self.page),
-                    "--out",
-                    str(out),
-                ]
-            ],
-            done.stderr,
-        )
-
-    def test_the_launcher_leaves_report_output_and_exit_code_unchanged(self):
-        for name, words in (
-            ("check-text.py", [self.page, "--out", self.tmp / "text"]),
-            ("check-measure.py", [self.page]),
-            ("check-measure.py", [self.tmp / "long.html"]),
+    def test_a_hand_run_script_restarts_once_with_its_report_and_exit_code_unchanged(
+        self,
+    ):
+        long = self.write(PAGE.format(LONG_TEXT), "long.html")
+        codes = set()
+        for script, *args in (
+            (TEXT, self.page, "--out", self.at("text")),
+            (MEASURE, self.page),
+            (MEASURE, long),
         ):
-            with self.subTest(name, words=words):
-                direct = self.run_script(name, *words, WFC_BROWSER_SLOT="held")
+            with self.subTest(os.path.basename(script), args=args):
+                direct = self.by_hand(script, *args, WFC_BROWSER_SLOT="held")
                 self.assertEqual(self.launched(), [])
-                through = self.run_script(name, *words)
-                self.assertEqual(len(self.launched()), 1, through.stderr)
-                (self.core / "scripts" / "launched").unlink()
+                through = self.by_hand(script, *args)
+                self.assertEqual(self.launched(), [[sys.executable, script, *args]])
+                os.remove(self.at("core", "scripts", "launched"))
+                self.assertNotEqual(direct.stdout, "", direct.stderr)
                 self.assertEqual(
                     (through.returncode, through.stdout, untimed(through.stderr)),
                     (direct.returncode, direct.stdout, untimed(direct.stderr)),
                 )
+                codes.add(direct.returncode)
+        self.assertGreater(len(codes), 1, codes)
 
-    def test_a_script_the_launcher_started_does_not_wait_again(self):
-        self.run_script("check-measure.py", self.page, WFC_BROWSER_SLOT="held")
-        self.assertEqual(self.launched(), [])
-
-    def test_with_no_workflow_core_in_the_project_it_runs_at_once_and_says_nothing(
+    def test_with_no_launcher_to_wait_through_it_runs_at_once_and_says_so_in_a_line(
         self,
     ):
-        done = self.run_script("check-measure.py", self.page, cwd=self.tmp)
-        self.assertEqual(self.launched(), [])
-        self.assertNotIn("fail-open", done.stderr)
-        self.assertIn("Measure lens", done.stdout)
-
-    def test_a_project_whose_workflow_core_is_absent_or_too_old_runs_and_says_so(self):
-        self.launcher("process.exit(91)")
-        for core in (self.core, self.tmp / "none"):
-            with self.subTest(core.name):
-                done = self.run_script(
-                    "check-measure.py", self.page, WORKFLOW_CORE_DIR=str(core)
+        self.write(OLD_LAUNCHER, "core", "scripts", "queue-run.js")
+        for name, cwd, core, why in (
+            ("no project", self.tmp, self.core, "no project holding"),
+            ("not installed", self.adopter, self.at("none"), "resolve-core: no"),
+            ("too old", self.adopter, self.core, "takes no --browser"),
+        ):
+            with self.subTest(name):
+                done = self.by_hand(
+                    MEASURE, self.page, cwd=cwd, WORKFLOW_CORE_DIR=core
                 )
-                self.assertIn(NO_ROOM, done.stderr)
-                self.assertIn("Measure lens", done.stdout)
+                self.judged(done, 6, stdout=UNFILLED)
+                notices = [
+                    line
+                    for line in done.stderr.splitlines()
+                    if not line.startswith("measure: ")
+                ]
+                self.assertEqual(len(notices), 1, done.stderr)
+                self.assertIn(NO_ROOM, notices[0])
+                self.assertIn(why, notices[0])
 
     def test_a_run_that_opens_no_browser_does_not_wait(self):
-        done = self.run_script("check-measure.py", self.tmp / "none.html")
-        self.assertEqual((done.returncode, self.launched()), (2, []), done.stderr)
+        done = self.by_hand(MEASURE, self.at("none.html"))
+        self.judged(done, 2, stderr="no such file")
+        self.assertEqual(self.launched(), [])
 
     def test_a_program_that_only_imports_the_runner_is_never_restarted(self):
-        program = self.tmp / "program.py"
-        program.write_text(
-            f"import sys\nsys.path.insert(0, {str(SCRIPTS)!r})\n"
-            "import runner\nwith runner.chromium():\n    print('opened')\n"
+        program = self.write(
+            f"import sys\nsys.path.insert(0, {SCRIPTS!r})\n"
+            "import runner\nwith runner.chromium():\n    print('opened')\n",
+            "program.py",
         )
-        done = subprocess.run(
-            [sys.executable, program],
-            cwd=self.adopter,
-            env=self.env(),
-            capture_output=True,
-            text=True,
-            timeout=RUN_S,
-            check=False,
-        )
-        self.assertEqual((done.stdout, self.launched()), ("opened\n", []), done.stderr)
+        self.judged(self.by_hand(program), 0, stdout="opened\n")
+        self.assertEqual(self.launched(), [])
 
     def test_check_cross_waits_before_its_own_playwright_block(self):
-        self.launcher(LAUNCHER.replace("const done", "process.exit(92);\nconst done"))
-        done = self.run_script(
-            "check-cross.py",
-            self.page,
-            "--out",
-            self.tmp / "cross",
-            "--table",
-            self.cross_table("no such device"),
+        self.write(HOLDING_LAUNCHER, "core", "scripts", "queue-run.js")
+        with open(CROSS_TABLE, encoding="utf8") as fh:
+            table = fh.read()
+        self.assertIn("Pixel 7", table)
+        unknown = self.write(table.replace("Pixel 7", "no such device"), "cross.table")
+        done = self.by_hand(
+            CROSS, self.page, "--out", self.at("cross"), "--table", unknown
         )
-        self.assertEqual((done.returncode, len(self.launched())), (92, 1), done.stderr)
+        self.judged(done, 92)
+        self.assertEqual(len(self.launched()), 1)
 
     def test_check_seams_says_each_note_once_on_a_terminal(self):
-        svg = self.tmp / "seams.svg"
-        svg.write_text(SEAMS)
+        svg = self.write(SEAMS_SVG, "seams.svg")
         ours, theirs = pty.openpty()
+        self.addCleanup(os.close, ours)
         child = subprocess.Popen(
-            [
-                sys.executable,
-                SCRIPTS / "check-seams.py",
-                svg,
-                "--out",
-                self.tmp / "seams",
-            ],
+            [sys.executable, SEAMS, svg, "--out", self.at("seams")],
             cwd=self.adopter,
             env=self.env(),
             stdout=theirs,
@@ -194,23 +194,39 @@ class BrowserRoom(unittest.TestCase):
         )
         os.close(theirs)
         said = b""
-        while True:
-            try:
-                got = os.read(ours, 65536)
-            except OSError:
-                break
-            if not got:
-                break
-            said += got
-        os.close(ours)
-        child.wait(RUN_S)
-        lines = said.decode().splitlines()
-        self.assertEqual(len(self.launched()), 1, lines)
-        self.assertEqual(
-            sum("could not read the shape" in line for line in lines), 1, lines
+        try:
+            while got := os.read(ours, io.DEFAULT_BUFFER_SIZE):
+                said += got
+        except OSError:
+            pass
+        self.assertEqual(child.wait(RUN_S), 6, said.decode())
+        self.assertEqual(len(self.launched()), 1)
+        self.assertEqual(said.decode().count("could not read the shape"), 1)
+
+    @unittest.skipIf(
+        os.environ.get("CI"),
+        "the real launcher's cases run on the founder's machine, never in CI",
+    )
+    def test_the_stand_in_runs_a_command_as_the_real_launcher_does(self):
+        asked = run(
+            ["node", "-p", "require(process.argv[1]).resolveCore()", RESOLVER],
+            HERE,
+            {**os.environ},
         )
-        self.assertEqual(len(lines), len(set(lines)), said.decode())
+        self.judged(asked, 0)
+        real = os.path.join(asked.stdout.strip(), "scripts", "queue-run.js")
+        for launcher in (self.launcher, real):
+            for code, args in ECHOED:
+                with self.subTest(launcher, code=code):
+                    words = [sys.executable, "-c", ECHO, str(code), *args]
+                    done = run(
+                        ["node", launcher, "--browser", "--", *words], HERE, self.env()
+                    )
+                    self.judged(done, code, stderr="said\n")
+                    self.assertEqual(done.stdout, f"{args}\n")
+                    if launcher == self.launcher:
+                        os.remove(self.at("core", "scripts", "launched"))
 
 
 if __name__ == "__main__":
-    unittest.main()
+    child.main(workers=3)  # measured 9-15 s, against 21 s on one, #923
