@@ -7,6 +7,7 @@ Researched: 2026-11-13
 - A rule about a set of pages (WCAG 2.2 SC 3.2.3 Consistent Navigation, 2.4.5 Multiple Ways) is checked by reading every page of the set from its DOM and comparing them, not one page alone. W3C auto-wcag (archived), "SC3-2-3 navigational links across pages" and "Multi-page approach" [standard or field body]; the US Access Board's ICT Baseline, "Repetitive Content": review several pages and check each repeated navigation keeps its relative order [standard or field body]
 - 3.2.3 compares only the items two pages share: items added or removed do not break it, only a change in their relative order. Understanding SC 3.2.3 [standard or field body]
 - 2.4.5 is met by two or more distinct techniques (related links, a contents list, a site map, a search, a list of all pages, the home page linking every page); one list of links counts once, even where it would fit two techniques' descriptions. Its Intent allows a site of three or four pages whose home page links every page and is linked from each. Understanding SC 2.4.5 (updated 5 April 2026) and G185 (updated 15 July 2025) [standard or field body]
+- WCAG 2.2 defines a web page as what one URI returns over HTTP, so an app that routes by URL fragment is one page, and 2.4.5 reaches only a set of pages. WCAG 2.2 glossary, "web page" and "set of web pages" (read 2026-12-26, #863) [standard or field body]
 - No W3C ACT rule covers 2.4.5 or 3.2.3 (ACT rules list, read 2026-11-13) [standard or field body].
 
 ## The browser's Back button in a flow

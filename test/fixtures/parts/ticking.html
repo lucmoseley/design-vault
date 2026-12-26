@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>ticking</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+</style>
+<nav><a href="#rooms">Rooms</a><a href="#prices">Prices</a><a href="#bar">Bar</a><a href="#beach">Beach</a><a href="#garden">Garden</a></nav>
+<p id="clock"></p>
+<p class="quote">Quiet rooms</p><p class="quote" hidden>Kind staff</p><p class="quote" hidden>Good coffee</p>
+<script>
+  const tick = () => { document.getElementById('clock').textContent = new Date().toISOString(); };
+  setInterval(tick, 1000);
+  tick();
+  const quotes = [...document.querySelectorAll('.quote')];
+  let at = 0;
+  setInterval(() => {
+    quotes[at].hidden = true;
+    at = (at + 1) % quotes.length;
+    setTimeout(() => { quotes[at].hidden = false; }, 400);
+  }, 4000);
+</script>

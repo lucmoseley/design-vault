@@ -10,12 +10,23 @@ from PIL import Image
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "parts-map.py"
 )
 FIXTURES = os.path.join(HERE, "fixtures", "parts")
-RUNS = ("pill", "card", "clean", "links", "tall")
+RUNS = (
+    "pill",
+    "card",
+    "clean",
+    "links",
+    "tall",
+    "routes",
+    "strict-routes",
+    "idle-listener",
+    "ticking",
+)
 SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 
@@ -261,6 +272,70 @@ class DeadLinks(unittest.TestCase):
             r'(?m)^  p\d+ \("Destinations"\) goes to #destinations, which nothing on the page carries$',
         )
         self.assertRegex(self.out, r'(?m)^  p\d+ \("Book a bed"\) goes to # alone$')
+
+
+class FollowedLinks(unittest.TestCase):  # #863
+    def dead(self, name):
+        code, out, err, found, _ = DONE[name]
+        self.assertEqual(code, 0, out + err)
+        return {p["text"]: p["dead"] for p in found["parts"] if p["role"] == "link"}
+
+    def test_no_link_of_a_page_routed_by_fragment_is_dead(self):
+        self.assertEqual(
+            self.dead("routes"),
+            dict.fromkeys(["Today", "Home", "Food", "Training", "Gone"]),
+        )
+
+    def test_a_link_to_a_fragment_the_router_ignores_is_dead(self):
+        self.assertEqual(
+            self.dead("strict-routes"),
+            {"Rooms": None, "Gone": "#gone", "Prices": None},
+        )
+
+    def test_a_listener_that_routes_nothing_saves_no_link(self):
+        self.assertEqual(
+            self.dead("idle-listener"), {"Rooms": "#rooms", "Prices": "#prices"}
+        )
+
+    def test_content_that_changes_by_itself_saves_no_link(self):
+        self.assertEqual(
+            self.dead("ticking"),
+            {
+                "Rooms": "#rooms",
+                "Prices": "#prices",
+                "Bar": "#bar",
+                "Beach": "#beach",
+                "Garden": "#garden",
+            },
+        )
+
+    def test_the_key_shows_the_page_as_loaded_not_the_route_last_followed(self):
+        *_, out = DONE["strict-routes"]
+        with Image.open(os.path.join(out, "key-desktop.png")) as png:
+            colours = {c for _, c in png.convert("RGB").getcolors(1 << 24)}
+        self.assertNotIn((0, 200, 83), colours)
+
+    def test_only_a_page_with_a_suspect_link_is_loaded_again(self):
+        loads = {}
+        for name in ("tall", "idle-listener"):
+            asked = []
+
+            class Handler(localhost.QuietFiles):
+                def do_GET(self, asked=asked):
+                    asked.append(self.path)
+                    super().do_GET()
+
+            with (
+                localhost.served(Handler, FIXTURES) as host,
+                tempfile.TemporaryDirectory() as out,
+            ):
+                r = child.run(
+                    [sys.executable, SCRIPT, f"{host}/{name}.html", "--out", out],
+                    timeout=600,
+                )
+            self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            loads[name] = asked.count(f"/{name}.html")
+        self.assertEqual(loads, {"tall": 2, "idle-listener": 4})
 
 
 class Tall(unittest.TestCase):

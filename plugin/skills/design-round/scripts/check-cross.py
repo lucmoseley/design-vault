@@ -29,7 +29,10 @@ where it reads one. Blank lines and lines starting with # are skipped.
   order               each navigation repeated on another page keeps the
                       items both share in the same relative order there, an
                       item being a link's text and target
-  ways >= N           each page outside a flow is reached in N or more
+  ways >= N           on a site of more than one page, counting a page that
+                      would not load and each step of a flow, and counting
+                      an app routed by URL fragment as the one page it is,
+                      each page outside a flow is reached in N or more
                       ways: navigation (a link to it in a navigation
                       landmark, the header or the footer of another page),
                       links (a link to it anywhere else on another page),
@@ -38,8 +41,10 @@ where it reads one. Blank lines and lines starting with # are skipped.
   home-hub pages <= N on a site of N pages or fewer whose home page links
                       every other page, a page that links back to the home
                       page passes the ways line on the home-hub line's own
-                      record however many ways it has; a home-hub line on a
-                      record with no ways line is refused
+                      record however many ways it has, and so does the home
+                      page once every other page outside a flow, a page that
+                      would not load included, links back to it; a home-hub
+                      line on a record with no ways line is refused
   back                in a flow, Back from a step shows the step before at
                       its own URL with every value typed into it
   repeat              in a flow, a field whose autocomplete token an
@@ -58,7 +63,9 @@ A family script loads it by path and calls the library:
     pages, unread = cross.crawl(browser, home, timeout=ms)  # {url: read}, [(url, why)]
     phones = cross.phone_urls(browser, list(pages), phone, timeout=ms)
     walks = [cross.walk(browser, first_step, timeout=ms)]
-    found = cross.findings(table, pages, walks, phones=phones, home=home)
+    found = cross.findings(
+        table, pages, walks, phones=phones, home=home, unread=unread
+    )
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong / 3 Playwright or its browser is missing / 4 a page did not render in time
@@ -276,7 +283,7 @@ def _token(token):
     return words if form.name_of(words) else None
 
 
-def findings(table, pages, walks, *, phones, home):
+def findings(table, pages, walks, *, phones, home, unread=()):
     answers = rule_table.Answers(table, "page")
     hubs = {line.id: line for line in table if line.check == "home-hub"}
     for line in {(line.id, line.check): line for line in table}.values():
@@ -285,7 +292,15 @@ def findings(table, pages, walks, *, phones, home):
         elif line.check == "order":
             _order(answers, line, pages)
         elif line.check == "ways":
-            _ways(answers, line, hubs.get(line.id), pages=pages, walks=walks, home=home)
+            _ways(
+                answers,
+                line,
+                hubs.get(line.id),
+                pages=pages,
+                unread={u for u, _ in unread},
+                walks=walks,
+                home=home,
+            )
         elif line.check == "back":
             for w in walks:
                 _back(answers, line, w)
@@ -333,8 +348,10 @@ def _names(items):
     return ", ".join(i.split(" -> ")[0] for i in items)
 
 
-def _ways(answers, line, hub, *, pages, walks, home):
+def _ways(answers, line, hub, *, pages, unread, walks, home):
     steps = {s.url for w in walks for s in w.steps} | {_bare(w.start) for w in walks}
+    if len(set(pages) | unread | steps) < 2:  # ruling:R863-1
+        return
     search = any(p["search"] for p in pages.values())
     home = _bare(home)
     others = set(pages) - {home}
@@ -344,6 +361,9 @@ def _ways(answers, line, hub, *, pages, walks, home):
         and home in pages
         and others <= {a["href"] for a in pages[home]["links"]}
     )
+    linking_home = {
+        u for u in pages if any(a["href"] == home for a in pages[u]["links"])
+    }
     for url in pages:
         if url in steps:
             continue
@@ -357,11 +377,8 @@ def _ways(answers, line, hub, *, pages, walks, home):
                     ways.add("navigation" if link["nav"] else "links")
         if len(ways) >= line.value:
             continue
-        if (
-            hub_holds
-            and url != home
-            and any(a["href"] == home for a in pages[url]["links"])
-        ):
+        must_link_home = (others | unread) - steps if url == home else {url}
+        if hub_holds and must_link_home <= linking_home:
             continue
         found = ", ".join(w for w in WAYS if w in ways) or "none"
         answers.miss(
@@ -503,7 +520,8 @@ def main(argv):
     if code:
         return code
     pages, unread, walks, phones = got
-    found = findings(at.lines, pages, walks, phones=phones, home=at.url)
+    home = next(iter(pages))
+    found = findings(at.lines, pages, walks, phones=phones, home=home, unread=unread)
     answers_file.write(
         json_path,
         at.url,
