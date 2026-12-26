@@ -1206,7 +1206,7 @@ def tab_walk(page, carousels):
                 f"the {key} walk stopped after {n} stops, short of the page's end"
             )
     unreached = page.evaluate(prelude.page_js(KEYBOARD_JS))
-    shut = [
+    shut_notes = [
         f"{subject} is closed and holds a part a pointer can work: nothing in it was judged, for any question"
         for subject in page.evaluate("() => window.__shut")
     ]
@@ -1214,7 +1214,7 @@ def tab_walk(page, carousels):
     for judged in walked.values():
         judged.unmeasured.extend(cut)
     return {
-        "vault.keyboard": answering.Judged(unreached, cut, [], shut),
+        "vault.keyboard": answering.Judged(unreached, cut, [], shut_notes),
         "vault.focus": answering.Judged(list(faults.values()), cut, [], notes),
         **walked,
     }
