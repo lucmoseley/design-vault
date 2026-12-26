@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>details-open</title>
+<!-- A <details> left open holds a link, pale text and stacked small links: all are drawn, so the text and the links fail (#869). -->
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222; background: #fff }
+  .pale { color: #bbb }
+  .small { display: block; width: 16px; height: 12px; font-size: 10px; line-height: 12px; color: #00429d }
+  .bare { display: contents }
+</style>
+<main>
+  <h1>Rooms</h1>
+  <details class="prices" open>
+    <summary>Prices</summary>
+    <p><a href="#book">Book a bed</a></p>
+    <p class="pale">From ten pounds a night</p>
+    <a class="small" href="#one">1</a><a class="small" href="#two">2</a><a class="small" href="#three">3</a>
+  </details>
+  <p>Ten minutes from the beach.</p>
+  <p>Breakfast is served until ten in the garden.</p>
+  <p>Towels and lockers come with every bed.</p>
+</main>
+</html>
