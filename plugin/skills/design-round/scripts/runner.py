@@ -17,6 +17,7 @@ import typing
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import browser_room  # noqa: E402
 import call_owner  # noqa: E402
 import crash_exit  # noqa: E402
 import proc_tree  # noqa: E402
@@ -299,6 +300,7 @@ class Launch:
 def launched(args=()):
     from playwright.sync_api import sync_playwright
 
+    browser_room.rerun_when_room()
     with sync_playwright() as play:
         launch = Launch(*start_browser(play.chromium, args), tuple(args))
         try:
