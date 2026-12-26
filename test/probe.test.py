@@ -708,7 +708,11 @@ class Sweep(unittest.TestCase):
     def test_a_linked_sheet_s_encoding_is_the_browser_s_850(self):
         for name, charset, sheet in (
             ("marked", '<meta charset="utf-8">', "\ufeff.a { color: rgb(1, 2, 3); }"),
-            ("inherited", '<meta charset="windows-1252">', ".é { color: rgb(1, 2, 3); }"),
+            (
+                "inherited",
+                '<meta charset="windows-1252">',
+                ".é { color: rgb(1, 2, 3); }",
+            ),
         ):
             with self.subTest(name), tempfile.TemporaryDirectory() as folder:
                 page = pathlib.Path(folder, "p.html")
