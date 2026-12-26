@@ -51,7 +51,14 @@ REACT_PROPS = (
 )
 DATE_PARTS = 6  # measured 6 Tab stops in a datetime-local, #501
 
-CUE_JS = r"""
+SHUT_JS = r"""
+const shutIn = (details, child) => details.localName === 'details' && child !== details.querySelector(':scope > summary') &&
+  getComputedStyle(details, '::details-content').contentVisibility === 'hidden';
+"""
+
+CUE_JS = (
+    SHUT_JS
+    + r"""
 const css = (el) => getComputedStyle(el);
 const badSelectors = (list) => list.filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
 const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -104,8 +111,6 @@ const DATED = /^(date|datetime-local|month|week|time)$/;
 const TARGET = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
   '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
   '[role=option], [tabindex]:not([tabindex="-1"])';
-const shutIn = (details, child) => details.localName === 'details' && child !== details.querySelector(':scope > summary') &&
-  getComputedStyle(details, '::details-content').contentVisibility === 'hidden';
 // checkVisibility() is false for an element with no box, display: contents included, though that one draws what it holds:
 // https://drafts.csswg.org/cssom-view-1/#dom-element-checkvisibility
 const shown = (node) => {
@@ -118,6 +123,7 @@ const shown = (node) => {
   }
   return n.checkVisibility({ opacityProperty: true });
 };
+const drawsOwnText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data) && shown(n));
 const shutBy = (el) => {
   for (let e = el; e.parentElement; e = e.parentElement) if (shutIn(e.parentElement, e) && shown(e.parentElement)) return e.parentElement;
   return null;
@@ -203,6 +209,7 @@ const visiblePart = (el, r) => {
   return r;
 };
 """
+)
 
 
 def page_js(body):

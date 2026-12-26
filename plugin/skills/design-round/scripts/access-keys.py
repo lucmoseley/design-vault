@@ -86,7 +86,7 @@ MARK_JS = (
     const frame = box(c.getBoundingClientRect());
     const out = (e) => empty(meet(visiblePart(e, box(e.getBoundingClientRect())), frame));
     const unseen = new Set([...c.querySelectorAll(TARGET)].filter((e) => tabbable(e) && out(e)));
-    const heard = [...c.querySelectorAll('*')].filter((e) => [...e.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data)) &&
+    const heard = [...c.querySelectorAll('*')].filter((e) => drawsOwnText(e) &&
       onScreen(e) && out(e) && !e.closest('[inert], [aria-hidden=true]')).map((e) => label(e));
     k.carousels.push({ el: c, unseen, heard });
   }

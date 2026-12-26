@@ -355,7 +355,13 @@ class ClosedDetails(unittest.TestCase):  # #869
             self.assertNotIn("Watch", fh.read())
 
     def test_a_link_in_an_open_details_is_a_part(self):
-        self.assertTrue(by_text(DONE["details-open"][3])["Watch"]["actable"])
+        code, out, err, found, _ = DONE["details-open"]
+        self.assertEqual(code, 1, out + err)
+        self.assertTrue(by_text(found)["Watch"]["actable"])
+        [(subject, detail, at)] = faults(found)
+        self.assertEqual(subject, 'p2 (link, "Watch")')
+        self.assertIn('p3 (button, "Wall slide")', detail)
+        self.assertEqual(at, ["desktop", "phone"])
 
 
 class DeadLinks(unittest.TestCase):

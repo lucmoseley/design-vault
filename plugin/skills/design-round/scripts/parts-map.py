@@ -313,8 +313,10 @@ KEY_JS = r"""
 """
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
 
-SHOWN_JS = r"""
-() => {
+SHOWN_JS = (
+    "() => {"
+    + prelude.SHUT_JS
+    + r"""
   for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { a.cancel(); } }
   const pixels = (c) => { try { return c.toDataURL(); } catch (e) { return ''; } };
   const MEDIA = {
@@ -348,13 +350,11 @@ SHOWN_JS = r"""
     if (visible && cs.backgroundImage !== 'none' && inside(el.getClientRects(), area)) shown[path + ' background'] = cs.backgroundImage;
     const within = el === document.body ? area : cutBy(area, cs, el.getBoundingClientRect());
     const holds = cs.position !== 'static' || cs.transform !== 'none' ? within : positioned;
-    const shut = el.localName === 'details' && getComputedStyle(el, '::details-content').contentVisibility === 'hidden';
-    const summary = el.querySelector(':scope > summary');
     const counts = {};
     for (const n of [...(el.shadowRoot?.childNodes ?? []), ...el.childNodes]) {
       counts[n.nodeName] = (counts[n.nodeName] || 0) + 1;
       const at = `${path}/${n.nodeName}${counts[n.nodeName]}`;
-      if (shut && n !== summary) continue;
+      if (shutIn(el, n)) continue;
       if (n.nodeType === 1) walk(n, at, within, holds);
       else if (n.nodeType === 3 && visible && /\S/.test(n.data)) {
         range.selectNodeContents(n);
@@ -366,6 +366,7 @@ SHOWN_JS = r"""
   return shown;
 }
 """
+)
 FOLLOW_JS = "(target) => { location.href = location.href.split('#')[0] + target; }"
 TO_TOP_JS = "() => scrollTo({ top: 0, left: 0, behavior: 'instant' })"
 PLACE_JS = """(el) => {

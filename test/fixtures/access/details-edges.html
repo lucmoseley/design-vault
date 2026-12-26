@@ -3,11 +3,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>details-edges</title>
-<!-- Pale text straight in a display: contents element fails where it is drawn; so does a summary the Tab key cannot reach. What the closed <details> hold is left out: text straight in one, or in a display: contents element there, and a button in a <details> nested in one; so is text straight in a content-visibility: hidden box (#869). -->
 <style>
   body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222; background: #fff }
   .pale { color: #bbb }
-  .small { display: block; width: 16px; height: 12px; font-size: 10px; line-height: 12px; color: #00429d }
+  .fill { background: #1f6f8b }
+  .fill summary { color: #fff }
   .next { margin: 0 }
   .skipped { content-visibility: hidden }
   .bare { display: contents }
@@ -27,6 +27,10 @@
   <p class="next">Text drawn where the closed one would be</p>
   <div class="skipped pale">Text the page skips drawing</div>
   <p class="next">Text drawn where the skipped one would be</p>
+  <details class="fill" style="color: #174f63">
+    <summary>On a fill</summary>
+    Dark text on it
+  </details>
   <details class="outer">
     <summary tabindex="-1">More</summary>
     <details class="inner">
