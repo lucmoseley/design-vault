@@ -42,9 +42,9 @@ in a load of its own: the fragment is navigated to, never clicked, so a click
 the page handles from an outer element is not seen. The link is dead only
 where that changes nothing the page shows, its drawn text, images, frames,
 canvases and videos, both from load and from a route that did change
-something. Scroll position is no change, nor is content that changes by
-itself, such as a clock: each follow is compared with a second load, on the
-same clock, that follows nothing. Where a router shows its default page for a fragment
+something: another suspect, or one of the first five other fragments the page
+links to. Scroll position is no change, nor is content that changes by
+itself, such as a clock. Where a router shows its default page for a fragment
 it does not know, a link to a broken route is not marked. gate.js tally fails
 vault.affordance on each dead part, whatever it looks like.
 
@@ -69,10 +69,12 @@ stderr.
 
 import argparse
 import contextlib
+import functools
 import json
 import os
 import sys
 import time
+import typing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -94,9 +96,12 @@ KEY_FILES = (
 )
 # guess, #501
 KEY_TEXT = 40
-WATCH_STEPS, STEP_MS = 10, 100  # guess, #863
+STEP_MS = 100  # guess, #863
+LOOK_STEPS = (15, 5)  # guess, #863
+ALONE_S = 30  # guess, #863
 RENDER_MS = 20  # guess, #863
-ANSWER_MS = 5000  # guess, #863
+ANSWER_MS = 2000  # guess, #863
+OWN_ROUTES = 5  # guess, #863
 CLOCK_LEAD_S = 60  # guess, #863
 
 LISTEN_JS = r"""
@@ -311,7 +316,7 @@ SHOWN_JS = r"""
   const pixels = (c) => { try { return c.toDataURL(); } catch (e) { return ''; } };
   const MEDIA = {
     img: (e) => e.currentSrc, video: (e) => e.currentSrc, canvas: pixels, svg: (e) => e.innerHTML,
-    iframe: (e) => e.src, frame: (e) => e.src, embed: (e) => e.src, object: (e) => e.data,
+    iframe: () => 'a frame',
   };
   const cuts = (value) => value === 'hidden' || value === 'clip';
   const cutBy = (area, cs, box) => ({
@@ -320,8 +325,9 @@ SHOWN_JS = r"""
     top: cuts(cs.overflowY) ? Math.max(area.top, box.top) : area.top,
     bottom: cuts(cs.overflowY) ? Math.min(area.bottom, box.bottom) : area.bottom,
   });
-  const inside = (rects, area) => [...rects].some((r) => r.width > 0 && r.height > 0 &&
-    r.left < area.right && r.right > area.left && r.top < area.bottom && r.bottom > area.top);
+  const inside = (rects, area) => [...rects].some((r) =>
+    Math.min(r.right, area.right) > Math.max(r.left, area.left) &&
+    Math.min(r.bottom, area.bottom) > Math.max(r.top, area.top));
   const shown = {};
   const range = document.createRange();
   const page = [document.documentElement, document.body].map((e) => getComputedStyle(e)).reduce(
@@ -329,14 +335,15 @@ SHOWN_JS = r"""
     { left: -scrollX, top: -scrollY, right: Infinity, bottom: Infinity });
   const walk = (el, path, flow, positioned) => {
     const cs = getComputedStyle(el);
-    if (cs.display === 'none' || cs.opacity === '0') return;
+    if ((cs.display !== 'contents' && !el.checkVisibility()) || cs.opacity === '0') return;
     const visible = cs.visibility === 'visible';
     const area = { fixed: page, absolute: positioned }[cs.position] || flow;
     if (Object.hasOwn(MEDIA, el.localName)) {
       if (visible && inside(el.getClientRects(), area)) shown[path] = MEDIA[el.localName](el);
       return;
     }
-    const within = el === document.body || cs.display === 'contents' ? area : cutBy(area, cs, el.getBoundingClientRect());
+    if (visible && cs.backgroundImage !== 'none' && inside(el.getClientRects(), area)) shown[path + ' background'] = cs.backgroundImage;
+    const within = el === document.body ? area : cutBy(area, cs, el.getBoundingClientRect());
     const holds = cs.position !== 'static' || cs.transform !== 'none' ? within : positioned;
     const counts = {};
     for (const n of [...(el.shadowRoot?.childNodes ?? []), ...el.childNodes]) {
@@ -356,74 +363,98 @@ SHOWN_JS = r"""
 FOLLOW_JS = "(target) => { location.href = location.href.split('#')[0] + target; }"
 
 
+TO_TOP_JS = "() => scrollTo({ top: 0, left: 0, behavior: 'instant' })"
+
+
+class Load(typing.NamedTuple):
+    page: object
+    flying: set
+
+
 class Twins:
     def __init__(self, followed, control):
         self.followed, self.control = followed, control
-        self.unanswered, self.left = set(), False
+        self.unanswered, self.departed = set(), False
         self.restless = set.union(*self._differences())
-        followed[0].on("domcontentloaded", self._leave)
+        followed.page.on("domcontentloaded", self._depart)
 
-    def _leave(self, _page):
-        self.left = True
+    def _depart(self, _page):
+        self.departed = True
 
     def follow(self, target):
-        self.followed[0].evaluate(FOLLOW_JS, target)
+        for load in (self.followed, self.control):
+            load.page.evaluate(TO_TOP_JS)
+        self.followed.page.evaluate(FOLLOW_JS, target)
         changed = set.intersection(*self._differences()) - self.restless
         if changed:
-            self.control[0].evaluate(FOLLOW_JS, target)
-            self.restless |= self._difference()
-        return bool(changed)
+            self.control.page.evaluate(FOLLOW_JS, target)
+            self.restless |= set.union(*self._differences())
+        return changed
 
     def _differences(self):
-        return [self._difference(), self._difference()]
+        return [self._difference(steps) for steps in LOOK_STEPS]
 
-    def _difference(self):
-        for _ in range(WATCH_STEPS):
-            for page, _flying in (self.followed, self.control):
-                _tick(page)
-            self._await_answers()
-        a, b = (_shown(page) for page, _flying in (self.followed, self.control))
-        return {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
-
-    def _await_answers(self):
-        page, deadline = self.followed[0], time.monotonic() + ANSWER_MS / 1000
-        page.wait_for_timeout(RENDER_MS)
-        while waited := (self.followed[1] | self.control[1]) - self.unanswered:
-            if time.monotonic() > deadline:
-                self.unanswered |= waited
-            page.wait_for_timeout(RENDER_MS)
+    def _difference(self, steps):
+        for _ in range(steps):
+            for load in (self.followed, self.control):
+                _run_clock(load.page, STEP_MS)
+            self.unanswered |= _await_answers(
+                (self.followed, self.control), self.unanswered
+            )
+        return _differing(_shown(self.followed.page), _shown(self.control.page))
 
 
-def _tick(page):
+def _differing(a, b):
+    return {k for k in a.keys() | b.keys() if a.get(k) != b.get(k)}
+
+
+def _await_answers(loads, given_up):
+    deadline = time.monotonic() + ANSWER_MS / 1000
+    while True:
+        loads[0].page.wait_for_timeout(RENDER_MS)
+        waited = set().union(*(load.flying for load in loads)) - given_up
+        if not waited or time.monotonic() > deadline:
+            return waited
+
+
+def _run_clock(page, ms):
     from playwright.sync_api import Error as PlaywrightError
 
     try:
-        page.clock.run_for(STEP_MS)
+        page.clock.run_for(ms)
     except PlaywrightError as exc:
         expected(exc, "a timer of the page's own threw, or left the page")
 
 
 def _shown(page):
     page.wait_for_load_state("load")
-    frames = {
-        f"frame {i}": frame.url
-        for i, frame in enumerate(page.main_frame.child_frames)
-        if frame.frame_element().is_visible()
-    }
-    return page.evaluate(SHOWN_JS) | frames
+    return page.evaluate(SHOWN_JS) | {"frames": _frame_addresses(page)}
+
+
+def _frame_addresses(page):
+    from playwright.sync_api import Error as PlaywrightError
+
+    found = []
+    for frame in page.main_frame.child_frames:
+        try:
+            if frame.frame_element().is_visible():
+                found.append(frame.url)
+        except PlaywrightError as exc:
+            expected(exc, "the page has removed the frame")
+    return sorted(found)
 
 
 class Follower:
     def __init__(self, browser, at, width):
         self.browser, self.at, self.width = browser, at, width
-        self.leaving = set()
+        self.departing = set()
 
     @contextlib.contextmanager
-    def twins(self):
+    def loads(self, count):
         now = time.time()
         with contextlib.ExitStack() as opened:
             loads = []
-            for _ in range(2):
+            for _ in range(count):
                 page = opened.enter_context(
                     conditions.open_page(
                         self.browser,
@@ -436,46 +467,68 @@ class Follower:
                 page.clock.install(time=now - CLOCK_LEAD_S)
                 page.clock.pause_at(now)
                 page.goto(self.at.url, wait_until="load")
-                loads.append((page, flying))
+                loads.append(Load(page, flying))
+            yield loads
+
+    @contextlib.contextmanager
+    def twins(self):
+        with self.loads(2) as loads:
             yield Twins(*loads)
+
+    @functools.cached_property
+    def moves_alone(self):
+        moved = set()
+        with self.loads(1) as [load]:
+            before, unanswered = _shown(load.page), set()
+            for _ in range(ALONE_S):
+                _run_clock(load.page, 1000)
+                unanswered |= _await_answers([load], unanswered)
+                after = _shown(load.page)
+                moved |= _differing(before, after)
+                before = after
+        return moved
+
+    def changes(self, twins, target):
+        changed = twins.follow(target)
+        return bool(changed and changed - self.moves_alone)
 
     def first_route(self, targets):
         if not targets:
             return None
         with self.twins() as twins:
-            return next((t for t in targets if twins.follow(t)), None)
+            return next((t for t in targets if self.changes(twins, t)), None)
 
     def routes_among(self, targets, *, route=None, chained=False):
-        found, left = [], list(targets)
-        while left:
+        found, untried = [], list(targets)
+        while untried:
             with self.twins() as twins:
                 if route is not None:
                     twins.follow(route)
-                while left:
-                    target = left.pop(0)
-                    if twins.follow(target):
+                while untried:
+                    target = untried.pop(0)
+                    if self.changes(twins, target):
                         found.append(target)
-                        if twins.left:
-                            self.leaving.add(target)
-                        if twins.left or not chained:
+                        if twins.departed:
+                            self.departing.add(target)
+                        if twins.departed or not chained:
                             break
         return found
 
     def dead(self, suspects, others):
-        live = self.routes_among(suspects, chained=True)
+        live = self.routes_among(suspects, chained=True)  # ruling:R863-2
         if live:
             live += self.routes_among([t for t in suspects if t not in live])
         quiet = [t for t in suspects if t not in live]
         if live:
-            route = min(live, key=self.leaving.__contains__)
+            route = min(live, key=self.departing.__contains__)
         else:
-            route = self.first_route(others) if quiet else None
+            route = self.first_route(others[:OWN_ROUTES]) if quiet else None
         if route is not None:
             live += self.routes_among(quiet, route=route)  # ruling:R863-2
         return set(suspects) - set(live)
 
 
-def followed(browser, at, width, got):
+def with_dead_links_followed(browser, at, width, got):
     suspects = list(dict.fromkeys(p["dead"] for p in got["parts"] if p["dead"]))
     others = [f for f in dict.fromkeys(got["fragments"]) if f not in suspects]
     dead = Follower(browser, at, width).dead(suspects, others)
@@ -489,7 +542,7 @@ def run(at):
     with runner.chromium() as browser:
         found = mapped(browser, at)
         found = [
-            (name, followed(browser, at, width, got))
+            (name, with_dead_links_followed(browser, at, width, got))
             for (name, got), (_, width, _) in zip(
                 found, conditions.VIEWPORTS, strict=True
             )
