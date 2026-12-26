@@ -1,0 +1,12 @@
+<!doctype html><html><head><meta charset="utf-8"><style>body{margin:8px;font:16px/1.5 monospace} p{width:60ch}</style></head><body>
+<script>
+const from = Date.now();
+const write = () => {
+  if (Date.now() - from < 50) return requestAnimationFrame(write);
+  const p = document.createElement('p');
+  p.textContent = 'abcd '.repeat(72);
+  document.body.append(p);
+};
+write();
+</script>
+</body></html>
