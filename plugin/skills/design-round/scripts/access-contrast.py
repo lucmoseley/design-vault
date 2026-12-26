@@ -228,7 +228,7 @@ MARK_JS = (
     if (el.localName === 'input') return /\S/.test(el.value || '');
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!/\S/.test(n.data) || !shown(n.parentElement)) continue;
+      if (!/\S/.test(n.data) || !shown(n)) continue;
       range.selectNodeContents(n);
       if ([...range.getClientRects()].some((r) => !empty(visiblePart(n.parentElement, box(r))))) return true;
     }

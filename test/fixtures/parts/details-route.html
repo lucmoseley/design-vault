@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>details-route</title>
+<!-- A link whose fragment the page routes by opening a <details> that holds text with no element of its own: it goes
+     somewhere, as the text was not drawn before (#869). A link to a fragment the page ignores is dead. -->
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+</style>
+<p><a href="#hours">Opening hours</a></p>
+<p><a href="#gone">Gone</a></p>
+<details>
+  <summary>Hours</summary>
+  Open from eight until ten
+</details>
+<script>
+  addEventListener('hashchange', () => { if (location.hash === '#hours') document.querySelector('details').open = true; });
+</script>

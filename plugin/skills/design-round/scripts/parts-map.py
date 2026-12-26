@@ -27,6 +27,9 @@ part:
   rule, or sets text in a colour a link on the page has that is not the
   page's commonest text colour.
 
+What a closed <details> holds, all but its first <summary>, is not drawn, so
+it is no part.
+
 For each it gives its role, `href`, box and hit area at each width (the share
 of its box where a click lands on it, and what takes the rest), the part it
 is nested in, the part whose click area surrounds it, and the `:hover` and
@@ -129,10 +132,7 @@ MAP_JS = (
   const EVENTS = ACT_EVENTS_JSON;
   const css = (el) => getComputedStyle(el);
   const shown = (el) => {
-    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
-      const cs = css(e);
-      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.opacity === '0') return false;
-    }
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = el.getBoundingClientRect();
     return r.width >= 1 && r.height >= 1;
   };
@@ -348,10 +348,13 @@ SHOWN_JS = r"""
     if (visible && cs.backgroundImage !== 'none' && inside(el.getClientRects(), area)) shown[path + ' background'] = cs.backgroundImage;
     const within = el === document.body ? area : cutBy(area, cs, el.getBoundingClientRect());
     const holds = cs.position !== 'static' || cs.transform !== 'none' ? within : positioned;
+    const shut = el.localName === 'details' && getComputedStyle(el, '::details-content').contentVisibility === 'hidden';
+    const summary = el.querySelector(':scope > summary');
     const counts = {};
     for (const n of [...(el.shadowRoot?.childNodes ?? []), ...el.childNodes]) {
       counts[n.nodeName] = (counts[n.nodeName] || 0) + 1;
       const at = `${path}/${n.nodeName}${counts[n.nodeName]}`;
+      if (shut && n !== summary) continue;
       if (n.nodeType === 1) walk(n, at, within, holds);
       else if (n.nodeType === 3 && visible && /\S/.test(n.data)) {
         range.selectNodeContents(n);

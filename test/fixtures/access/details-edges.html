@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>details-edges</title>
+<!-- Pale text straight in a display: contents element fails where it is drawn; so does a summary the Tab key cannot reach. What the closed <details> hold is left out: text straight in one, or in a display: contents element there, and a button in a <details> nested in one; so is text straight in a content-visibility: hidden box (#869). -->
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222; background: #fff }
+  .pale { color: #bbb }
+  .small { display: block; width: 16px; height: 12px; font-size: 10px; line-height: 12px; color: #00429d }
+  .next { margin: 0 }
+  .skipped { content-visibility: hidden }
+  .bare { display: contents }
+</style>
+<main>
+  <h1>Rooms</h1>
+  <p>Open <span class="bare pale">every day</span></p>
+  <details class="words">
+    <summary>Words</summary>
+    <span class="bare pale">Breakfast at eight</span>
+  </details>
+  <p class="next">Breakfast at eight, and coffee all day</p>
+  <details class="loose pale">
+    <summary style="color: #222">Loose</summary>
+    Text with no element of its own
+  </details>
+  <p class="next">Text drawn where the closed one would be</p>
+  <div class="skipped pale">Text the page skips drawing</div>
+  <p class="next">Text drawn where the skipped one would be</p>
+  <details class="outer">
+    <summary tabindex="-1">More</summary>
+    <details class="inner">
+      <summary>Inner</summary>
+      <button>Book</button>
+    </details>
+  </details>
+</main>
+</html>

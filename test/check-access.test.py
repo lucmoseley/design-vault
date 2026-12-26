@@ -77,6 +77,9 @@ RUNS = (
     "resting",
     "resting-faint",
     "resting-strip",
+    "details-closed",
+    "details-open",
+    "details-edges",
 )
 PARTS = os.path.join(FIXTURES, "keyboard-tier01-parts.json")
 ARGS = {
@@ -1458,6 +1461,39 @@ class Questions(unittest.TestCase):
                 ("p:nth-of-type(2) > a", "is a link, and the Tab key never reaches it"),
             ],
         )
+
+    def notes(self, name):
+        return [n["note"] for n in DONE[name][3]["answers"]["vault.keyboard"]["notes"]]
+
+    def test_869_what_a_closed_details_holds_is_not_judged_and_a_note_names_the_details(
+        self,
+    ):
+        code, out, err, found = DONE["details-closed"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
+        [note] = self.notes("details-closed")
+        self.assertIn("details.prices is closed", note)
+        self.assertIn(f"note, desktop, phone: {note}", out)
+
+    def test_869_what_an_open_details_holds_is_judged_and_no_note_is_printed(self):
+        self.only_fault("details-open", "vault.contrast", also=("vault.target-size",))
+        self.assertEqual(self.notes("details-open"), [])
+
+    def test_869_text_in_a_boxless_element_is_judged_only_where_drawn_and_an_unreachable_summary_fails(
+        self,
+    ):
+        [text] = self.only_fault(
+            "details-edges", "vault.contrast", also=("vault.keyboard",)
+        )
+        self.assertIn("main > p", text[0])
+        [summary] = DONE["details-edges"][3]["answers"]["vault.keyboard"]["faults"]
+        self.assertIn("details.outer", summary["subject"])
+        self.assertEqual(
+            summary["detail"],
+            "opens a disclosure, and the Tab key never reaches it",
+        )
+        [note] = self.notes("details-edges")
+        self.assertRegex(note, r"details\.outer\S* is closed")
 
     def test_buttons_with_no_outline_or_whose_fill_hides_the_ring_show_no_focus_and_ones_shut_away_or_under_a_fixed_bar_and_header_cannot_be_seen(
         self,
