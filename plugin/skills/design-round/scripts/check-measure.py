@@ -97,7 +97,6 @@ async () => {
   """
     + flow.LABEL_JS
     + r"""
-  await document.fonts.ready;
   const NOT_RUNNING = 'h1, h2, h3, h4, h5, h6, [role="heading"], nav, button, label, select, textarea, input, table, pre';
   const NOT_SET = 'script, style, noscript, template, svg, math, [aria-hidden="true"]';
   const INLINE = new Set(['inline', 'contents', 'ruby']);
@@ -365,8 +364,8 @@ def run(at):
             page.evaluate(
                 "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
             )
-            blocks = page.evaluate(LINES_JS)
             conditions.refuse_failed_faces(page)
+            blocks = page.evaluate(LINES_JS)
             results.append((w, judge(blocks, at.min, at.max)))
             tick(width=(n, len(sweeping)))
         return breaks, results
