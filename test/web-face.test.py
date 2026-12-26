@@ -44,7 +44,7 @@ p {{ width: 600px; max-width: 100%; margin: 0 }}
 @keyframes go {{ from {{ transform: none }} to {{ transform: translateX(100%) }} }}
 #logo {{ width: 200px; height: 120px; vertical-align: top }}
 </style></head><body>
-<p>{text}</p>
+{extra}<p>{text}</p>
 <div class="wide">{wide}</div>
 <div id="mover">illicitly willing little lilies</div>
 <div><span>illicitly willing</span><img id="logo" src="/logo.svg" alt=""></div>
@@ -55,30 +55,49 @@ LOGO = (
 )
 
 
+EXTRAS = {
+    "late": """<span id="late" style="font-family: Late, monospace">illicitly willing</span>
+<script>setTimeout(() => {{
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = '/face.css?{display}&second';
+  document.head.append(link);
+}}, 60)</script>""",
+    "local": """<style>
+@font-face {{ font-family: "Slow Fallback"; src: local("No Such Font"); size-adjust: 98% }}
+body {{ font-family: Slow, "Slow Fallback", monospace }}
+</style>""",
+}
+
+
 class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
     @typing.override
     def do_GET(self):
         url = urllib.parse.urlsplit(self.path)
-        font = "/gone.ttf" if "gone" in url.query else "/slow.ttf"
-        display = "block" if "gone" in url.query else url.query
+        display, _, extra = url.query.partition("&")
+        font = "/slow.ttf"
+        if display == "gone":
+            display, font = "block", "/gone.ttf"
+        family = "Late" if extra == "second" else "Slow"
         found = {
             "/": (
                 "text/html",
                 PAGE.format(
-                    query=url.query,
+                    query=url.query.partition("&")[0],
+                    extra=EXTRAS.get(extra, "").format(display=display),
                     text="illicitly willing little lilies fill still hills " * 20,
                     wide="illicitly willing little lilies " * 8,
                 ).encode(),
             ),
             "/face.css": (
                 "text/css",
-                f"@font-face {{ font-family: Slow; font-weight: 400; src: url({font}); font-display: {display} }}".encode(),
+                f"@font-face {{ font-family: {family}; font-weight: 400; src: url({font}?{extra}); font-display: {display} }}".encode(),
             ),
             "/slow.ttf": ("font/ttf", FACE.read_bytes()),
             "/logo.svg": ("image/svg+xml", LOGO.encode()),
         }.get(url.path)
         if url.path == "/slow.ttf":
-            time.sleep(DELAY_S)
+            time.sleep(2 * DELAY_S if url.query == "second" else DELAY_S)
         self.send_response(200 if found else 404)
         if found:
             self.send_header("Content-Type", found[0])
@@ -208,6 +227,28 @@ class WebFace(unittest.TestCase):  # #865
                 page = flow.Opener(browser, at)({"width": 1440, "height": 900})
                 widths.append(page.evaluate("mover.offsetWidth"))
         self.assertEqual(*widths)
+
+    def test_a_second_optional_face_starting_during_the_first_is_drawn(self):
+        widths = []
+        with runner.chromium() as browser:
+            for display in ("optional", "block"):
+                with conditions.open_page(
+                    browser, f"{self.origin}/?{display}&late"
+                ) as page:
+                    page.wait_for_function("document.fonts.size === 2")
+                    conditions.settle(page)
+                    widths.append(page.evaluate("late.offsetWidth"))
+        self.assertEqual(*widths)
+
+    def test_a_missing_local_fallback_face_is_no_failure(self):
+        errors = "[...document.fonts].filter((f) => f.status === 'error').length"
+        with runner.chromium() as browser:
+            for display, failed in (("swap", 0), ("gone", 1)):
+                with conditions.open_page(
+                    browser, f"{self.origin}/?{display}&local"
+                ) as page:
+                    self.assertEqual(len(conditions.failed_faces(page)), failed)
+                    self.assertEqual(page.evaluate(errors), failed + 1)
 
     def test_an_unused_face_is_no_failure_and_optional_still_reads_as_written(self):
         with (
