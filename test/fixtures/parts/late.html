@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>late</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+  body.often { background: #00c853 }
+</style>
+<nav><a href="#rooms">Rooms</a><a href="#prices">Prices</a><a href="#more">More reviews</a></nav>
+<p id="reviews"></p>
+<p class="more"></p>
+<script>
+  const ask = async (path) => (await fetch(path)).text();
+  ask('reviews').then((text) => { document.getElementById('reviews').textContent = text; });
+  addEventListener('hashchange', async () => {
+    if (location.hash === '#more') document.querySelector('.more').textContent = await ask('reviews');
+  });
+  setInterval(async () => { document.body.classList.toggle('often', Number(await ask('loads')) > 2); }, 50);
+</script>

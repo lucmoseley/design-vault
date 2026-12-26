@@ -422,8 +422,8 @@ def read_artboard(path, box):
 def read_page(browser, args):
     from PIL import Image
 
-    context = browser.new_context(
-        viewport=args.viewport_size, device_scale_factor=args.scale
+    context = runner.new_context(
+        browser, viewport=args.viewport_size, device_scale_factor=args.scale
     )
     context.set_default_timeout(args.timeout)
     try:
@@ -431,6 +431,7 @@ def read_page(browser, args):
         page.goto(args.url, wait_until="load")
         if args.wait:
             page.wait_for_selector(args.wait)
+        conditions.refuse_failed_faces(page)
         endless = page.evaluate(FINISH_JS)
         if endless:
             raise runner.UnmeasurableError(

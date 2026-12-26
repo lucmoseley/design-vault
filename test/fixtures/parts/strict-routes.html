@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>strict routes</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+</style>
+<nav><a href="#old">Old</a><a href="#rooms">Rooms</a><a href="#gone">Gone</a><a href="#prices">Prices</a><a href="#rates">Rates</a></nav>
+<main>Rooms with a view</main>
+<script>
+  const PAGES = { rooms: 'Rooms with a view', prices: 'From 18 a night', rates: 'From 18 a night' };
+  addEventListener('hashchange', async () => {
+    const name = location.hash.slice(1);
+    if (name === 'old') location.href = 'one-line.html';
+    if (!Object.hasOwn(PAGES, name)) return;
+    const text = await (await fetch('data:text/plain,' + encodeURIComponent(PAGES[name]))).text();
+    setTimeout(() => { document.querySelector('main').textContent = text; }, 300);
+  });
+</script>

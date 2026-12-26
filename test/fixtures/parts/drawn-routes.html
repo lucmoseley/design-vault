@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>drawn routes</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+  .window { position: relative; overflow: hidden; width: 300px; height: 40px }
+  .slide { position: absolute; width: 300px }
+  .slide + .slide { transform: translateX(300px) }
+  .slid .slide { transform: translateX(-300px) }
+  .slid .slide + .slide { transform: none }
+  .fold { max-height: 0; overflow: hidden }
+  .fold.open { max-height: none }
+</style>
+<nav><a href="#slide">Slide</a><a href="#fold">Fold</a><a href="#frame">Frame</a><a href="#image">Image</a><a href="#canvas">Canvas</a><a href="#icon">Icon</a><a href="#gone">Gone</a></nav>
+<div class="window"><p class="slide">Our rooms</p><p class="slide">From 18 a night</p></div>
+<div class="fold">Dogs only.</div>
+<iframe src="about:blank"></iframe>
+<img alt="" width="20" height="20" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>">
+<canvas width="20" height="20"></canvas>
+<svg width="20" height="20"><path d="M0 0h20"/></svg>
+<script>
+  const $ = (s) => document.querySelector(s);
+  const DRAW = {
+    slide: () => $('.window').classList.add('slid'),
+    fold: () => $('.fold').classList.add('open'),
+    frame: () => $('iframe').contentWindow.location.replace('about:blank?prices'),
+    image: () => { $('img').src = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='b'/>"; },
+    canvas: () => $('canvas').getContext('2d').fillRect(0, 0, 9, 9),
+    icon: () => $('path').setAttribute('d', 'M0 0v20'),
+  };
+  addEventListener('hashchange', () => DRAW[location.hash.slice(1)]?.());
+</script>

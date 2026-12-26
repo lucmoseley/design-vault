@@ -138,7 +138,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
-from fail_open import expected  # noqa: E402
+from fail_open import expected, fail_open  # noqa: E402
 
 
 flow = siblings.load(HERE, "check-flow.py")
@@ -149,6 +149,7 @@ conditions = siblings.load(HERE, "conditions.py")
 page_shot = siblings.load(HERE, "page-shot.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 progress = siblings.load(HERE, "progress.py")
+sheets = siblings.load(HERE, "sheets.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -706,12 +707,15 @@ FONTS_JS = r"""
 """
 
 SHEET_RULES_JS = r"""
-  let refused = false;
+  const wanted = [];
   const rulesOf = (sheet) => {
-    try { if (sheet.cssRules) return { rules: sheet.cssRules, base: null }; } catch {}
-    if (texts === null) refused = true;
-    const text = texts?.[sheet.href];
-    if (text === undefined) return null;
+    let rules;
+    try { rules = sheet.cssRules; } catch { rules = null; }
+    if (rules) return { rules, base: null };
+    if (!sheet.href?.startsWith('file:')) return null;
+    const text = texts[sheet.href];
+    if (text === undefined) wanted.push(sheet.href);
+    if (typeof text !== 'string') return null;
     const doctype = document.compatMode === 'BackCompat' ? '' : '<!doctype html>';
     try {
       const doc = new DOMParser().parseFromString(`${doctype}<style></style>`, 'text/html');
@@ -730,6 +734,7 @@ SHEET_JS = (
     + SHEET_RULES_JS
     + r"""
   const out = [];
+  const unread = [];
   const walk = (rules, conditions) => {
     for (const rule of rules) {
       const here = rule.conditionText ? [...conditions, rule.conditionText] : conditions;
@@ -752,9 +757,10 @@ SHEET_JS = (
   for (const sheet of document.styleSheets) {
     const got = rulesOf(sheet);
     if (got) walk(got.rules, []);
+    else unread.push(sheet.href);
   }
-  if (refused) return null;
-  return JSON.stringify(out);
+  if (wanted.length) return { wanted };
+  return { rows: JSON.stringify(out), unread };
 }
 """
 )
@@ -828,7 +834,7 @@ CASCADE_JS = (
   };
   const roots = [document, ...[...order.keys()].filter((el) => el.shadowRoot).map((el) => el.shadowRoot)];
   for (const root of roots) for (const s of [...root.styleSheets, ...(root.adoptedStyleSheets ?? [])]) sheet(s);
-  if (refused) return null;
+  if (wanted.length) return { wanted };
   const selected = new Set();
   for (const selector of selectors) {
     try { for (const el of document.querySelectorAll(selector)) selected.add(el); } catch { unsure = true; }
@@ -870,6 +876,7 @@ CASCADES_KEPT = (
 )
 _cascades = collections.OrderedDict()
 _accepted = set()  # #847
+_unread = set()
 _caching = threading.Lock()
 
 
@@ -983,11 +990,11 @@ def _fetch(page, select, *, specs, groups, parts):
     if select.source == "fonts":
         rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
     elif select.source == "sheet":
-        rows = json.loads(
-            _with_sheets(
-                page, SHEET_JS, reads=[{"kind": s[0], "name": s[1]} for s in specs]
-            )
+        got = _with_sheets(
+            page, SHEET_JS, reads=[{"kind": s[0], "name": s[1]} for s in specs]
         )
+        _report_unread(got["unread"])
+        rows = json.loads(got["rows"])
     else:
         authored = [s for s in specs if s[0] == "authored"]
         rows = json.loads(
@@ -1073,28 +1080,20 @@ def _histogram(bands):
 
 def _with_sheets(page, script, **given):
     # #850
-    got = page.evaluate(script, {**given, "texts": None})
-    if got is None:
-        got = page.evaluate(script, {**given, "texts": _sheet_texts(page)})
+    texts = {}
+    while "wanted" in (got := page.evaluate(script, {**given, "texts": texts})):
+        texts.update(sheets.as_loaded(page, got["wanted"]))
     return got
 
 
-def _sheet_texts(page):
-    devtools = page.context.new_cdp_session(page)
-    headers = []
-    devtools.on("CSS.styleSheetAdded", lambda e: headers.append(e["header"]))
-    try:
-        devtools.send("DOM.enable")
-        devtools.send("CSS.enable")
-        return {
-            h["sourceURL"]: devtools.send(
-                "CSS.getStyleSheetText", {"styleSheetId": h["styleSheetId"]}
-            )["text"]
-            for h in headers
-            if not h["isInline"] and h["sourceURL"]
-        }
-    finally:
-        devtools.detach()
+def _report_unread(hrefs):
+    for href in hrefs:
+        if href not in _unread:
+            _unread.add(href)
+            fail_open(
+                ProbeError("the browser gives no rules for it"),
+                f"{href} is left out of the sheet reads",
+            )
 
 
 def _authored(page, names):

@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>home hash</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+</style>
+<nav><a href="#">Home</a><a href="#rooms">Rooms</a><a href="#prices">Prices</a></nav>
+<section id="home">Welcome</section><section id="rooms">Our rooms</section><section id="prices">From 18 a night</section>
+<script>
+  const show = () => { for (const s of document.querySelectorAll('section')) s.hidden = s.id !== (location.hash.slice(1) || 'home'); };
+  addEventListener('hashchange', show);
+  show();
+</script>

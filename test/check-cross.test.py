@@ -9,6 +9,7 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-cross.py"
@@ -62,11 +63,12 @@ def swept(site):
 
 
 def found(site, table=TABLE):
-    pages, _, walks, phones = swept(site)
+    pages, unread, walks, phones = swept(site)
+    home = url(site, "index.html")
     return {
         f["id"]: f
         for f in cross.findings(
-            table, pages, walks, phones=phones, home=url(site, "index.html")
+            table, pages, walks, phones=phones, home=home, unread=unread
         )
     }
 
@@ -274,8 +276,10 @@ WAYS = cross.parse("vault.ways | ways | >= 2\nvault.ways | home-hub | pages <= 4
 FLOW = cross.parse("vault.back | back\nvault.repeat | repeat")
 
 
-def answer(table, pages=None, walks=(), home="h"):
-    return cross.findings(table, pages or {}, list(walks), phones=None, home=home)[0]
+def answer(table, pages=None, *, walks=(), home="h", unread=()):
+    return cross.findings(
+        table, pages or {}, list(walks), phones=None, home=home, unread=unread
+    )[0]
 
 
 class TheOrderCheck(unittest.TestCase):
@@ -369,7 +373,42 @@ class TheWaysCheck(unittest.TestCase):
             "h": page("h", links=[link("a", nav=True)]),
             "a": page("a", links=[link("h", nav=True)]),
         }
-        got = answer(WAYS, pages)
+        self.assertEqual(answer(WAYS, pages)["misses"], [])
+
+    def test_the_home_hub_passes_the_home_page_once_every_other_links_back(
+        self,
+    ):  # #863
+        pages = {
+            "h": page("h", links=[link("a", nav=True), link("b", nav=True)]),
+            "a": page("a", links=[link("h", nav=True), link("b", nav=True)]),
+            "b": page("b", links=[link("h", nav=True), link("a", nav=True)]),
+        }
+        self.assertEqual(answer(WAYS, pages)["answer"], "pass")
+        pages["b"]["links"] = [link("a", nav=True)]
+        misses = {m["page"] for m in answer(WAYS, pages)["misses"]}
+        self.assertEqual(misses, {"h", "b"})
+
+    def test_a_flow_step_need_not_link_back_for_the_home_page_to_pass(self):  # #863
+        pages = {
+            "h": page("h", links=[link("a", nav=True), link("s", nav=True)]),
+            "a": page("a", links=[link("h", nav=True)]),
+            "s": page("s"),
+        }
+        flow = cross.Walk("s", [cross.Step("s", {}, [], None)], "done")
+        self.assertEqual(answer(WAYS, pages, walks=[flow])["answer"], "pass")
+
+    def test_a_site_of_one_page_does_not_meet_the_check(self):  # #863
+        self.assertEqual(answer(WAYS, {"h": page("h")})["answer"], "no match")
+
+    def test_a_linked_page_that_would_not_load_makes_a_second_page(self):  # #863
+        pages = {"h": page("h", links=[link("a", nav=True)])}
+        got = answer(WAYS, pages, unread=[("a", "net::ERR_FAILED")])
+        self.assertEqual([m["page"] for m in got["misses"]], ["h"])
+
+    def test_a_flow_s_later_step_makes_a_second_page(self):  # #863
+        table = cross.parse("vault.ways | ways | >= 2")
+        steps = [cross.Step(u, {}, [], None) for u in ("s1", "s2")]
+        got = answer(table, {"h": page("h")}, walks=[cross.Walk("s1", steps, "done")])
         self.assertEqual([m["page"] for m in got["misses"]], ["h"])
 
     def test_the_home_hub_needs_the_page_to_link_back(self):
@@ -399,7 +438,7 @@ class TheWaysCheck(unittest.TestCase):
             f["id"]: {m["page"] for m in f["misses"]}
             for f in cross.findings(table, pages, [], phones=None, home="h")
         }
-        self.assertEqual(got, {"vault.x": {"h"}, "vault.y": {"h", "a"}})
+        self.assertEqual(got, {"vault.x": set(), "vault.y": {"h", "a"}})
 
 
 def step(url, typed, arrived, *, back_url=None, held=None):
@@ -555,6 +594,51 @@ class TheCommandLine(unittest.TestCase):
             )
             self.assertEqual(code, 0, printed)
             self.assertIn("vault.nav-order: pass", printed)
+
+    def ways(self, home):
+        with tempfile.TemporaryDirectory() as out:
+            code, printed, err = self.main(home, "--out", out)
+            self.assertIn(code, (0, 1), printed + err)
+            written = json.loads(pathlib.Path(out, "cross.json").read_text())
+        finding = next(
+            f for f in written["findings"] if f["id"] == "vault.multiple-ways"
+        )
+        return code, finding, printed
+
+    def test_a_site_of_one_page_hash_routed_or_not_reads_no_match(self):  # #863
+        for site in ("one-page", "hash-routed"):
+            with self.subTest(site):
+                code, finding, _ = self.ways(FIXTURES / site / "index.html")
+                self.assertEqual((code, finding["answer"]), (0, "no match"))
+
+    def test_a_home_page_whose_one_link_will_not_load_is_judged(self):  # #863
+        code, finding, printed = self.ways(FIXTURES / "unread-link" / "index.html")
+        self.assertEqual((code, finding["answer"]), (1, "fail"))
+        self.assertRegex(
+            printed,
+            r"(?m)^  - \[ways\] \S+/unread-link/index\.html: reached 0 way\(s\) \(none\), wants 2$",
+        )
+
+    def test_three_pages_each_linking_every_other_pass(self):  # #863
+        code, finding, _ = self.ways(FIXTURES / "three-pages" / "index.html")
+        self.assertEqual((code, finding["answer"]), (0, "pass"))
+
+    def test_a_linked_download_is_no_page_of_the_site(self):  # #863
+        with tempfile.TemporaryDirectory() as site:
+            home = pathlib.Path(site, "index.html")
+            home.write_text('<a href="menu.pdf">Menu</a>')
+            pathlib.Path(site, "menu.pdf").write_bytes(b"%PDF-1.4\n%%EOF\n")
+            code, finding, printed = self.ways(home)
+        self.assertEqual((code, finding["answer"]), (0, "no match"))
+        self.assertNotIn("not read", printed)
+
+    def test_a_home_page_given_as_a_bare_host_is_the_page_its_site_links(self):  # #863
+        with tempfile.TemporaryDirectory() as site:
+            for name, other in (("index.html", "rooms.html"), ("rooms.html", "/")):
+                pathlib.Path(site, name).write_text(f'<a href="{other}">Next</a>')
+            with localhost.served(directory=site) as host:
+                code, finding, _ = self.ways(host)
+        self.assertEqual((code, finding["answer"]), (0, "pass"))
 
     def test_a_bad_table_exits_2(self):
         with tempfile.TemporaryDirectory() as out:

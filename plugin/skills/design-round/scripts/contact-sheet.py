@@ -21,8 +21,8 @@ label and box in its sheet's pixels.
 
 EXITS 0 the sheets are written / 2 the arguments are wrong / 3 Playwright, its
 browser, numpy or Pillow is missing / 4 the page did not render in time / 5 the browser refused
-the page / 6 the page has no timeline a seek can reach / 7 a call hung that would
-never return. Exits 0 and 6 print on stdout; the rest print on stderr.
+the page / 6 the page has no timeline a seek can reach, or a web face it asks for
+never loaded / 7 a call hung that would never return. Exits 0 and 6 print on stdout; the rest print on stderr.
 """
 
 import argparse

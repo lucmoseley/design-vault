@@ -3,25 +3,48 @@ import json
 import os
 import sys
 import tempfile
+import time
 import unittest
+from unittest import mock
 
 from PIL import Image
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import localhost  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "parts-map.py"
 )
+sys.path.insert(0, os.path.dirname(SCRIPT))
+import siblings  # noqa: E402
+
+parts_map = siblings.load(os.path.dirname(SCRIPT), "parts-map.py")
 FIXTURES = os.path.join(HERE, "fixtures", "parts")
-RUNS = ("pill", "card", "clean", "links", "tall", "pane", "clickable")
+RUNS = (
+    "pill",
+    "card",
+    "clean",
+    "links",
+    "tall",
+    "pane",
+    "clickable",
+    "routes",
+    "strict-routes",
+    "idle-listener",
+    "ticking",
+    "home-hash",
+    "drawn-routes",
+)
+PARALLEL = 4  # guess, #863
+REVIEWS_S = 1.5  # guess, #863
 SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 
 
 def setUpModule():
-    with concurrent.futures.ThreadPoolExecutor(len(RUNS)) as pool:
+    with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
         DONE.update(zip(RUNS, pool.map(check, RUNS), strict=True))
 
 
@@ -312,6 +335,128 @@ class DeadLinks(unittest.TestCase):
             r'(?m)^  p\d+ \("Destinations"\) goes to #destinations, which nothing on the page carries$',
         )
         self.assertRegex(self.out, r'(?m)^  p\d+ \("Book a bed"\) goes to # alone$')
+
+
+class FollowedLinks(unittest.TestCase):  # #863
+    def dead(self, name):
+        code, out, err, found, _ = DONE[name]
+        self.assertEqual(code, 0, out + err)
+        return {p["text"]: p["dead"] for p in found["parts"] if p["role"] == "link"}
+
+    def test_no_link_of_a_page_routed_by_fragment_is_dead(self):
+        self.assertEqual(
+            self.dead("routes"),
+            dict.fromkeys(["Today", "Home", "Food", "Training", "Gone"]),
+        )
+
+    def test_a_link_to_a_fragment_the_router_ignores_is_dead(self):
+        self.assertEqual(
+            self.dead("strict-routes"),
+            {
+                "Old": None,
+                "Rooms": None,
+                "Gone": "#gone",
+                "Prices": None,
+                "Rates": None,
+            },
+        )
+
+    def test_a_listener_that_routes_nothing_saves_no_link(self):
+        self.assertEqual(
+            self.dead("idle-listener"), {"Rooms": "#rooms", "Prices": "#prices"}
+        )
+
+    def test_content_that_changes_by_itself_saves_no_link(self):
+        self.assertEqual(
+            self.dead("ticking"),
+            {
+                "Rooms": "#rooms",
+                "Prices": "#prices",
+                "Bar": "#bar",
+                "Beach": "#beach",
+                "Garden": "#garden",
+            },
+        )
+
+    def test_the_default_link_beside_routes_whose_ids_exist_is_not_dead(self):
+        self.assertEqual(
+            self.dead("home-hash"), dict.fromkeys(["Home", "Rooms", "Prices"])
+        )
+
+    def test_a_route_seen_only_in_what_is_drawn_is_not_dead(self):
+        self.assertEqual(
+            self.dead("drawn-routes"),
+            dict.fromkeys(["Slide", "Fold", "Frame", "Image", "Canvas", "Icon"])
+            | {"Gone": "#gone"},
+        )
+
+
+class Twins(unittest.TestCase):  # #863
+    def test_a_difference_gone_at_the_next_look_is_no_change(self):
+        for seen, changed in (
+            ([{"/P1"}, set()], False),
+            ([{"/P1"}, {"/P1"}, set()], True),
+        ):
+            looks = iter([set(), set(), *seen])
+            with (
+                self.subTest(changed),
+                mock.patch.object(
+                    parts_map.Twins, "_difference", lambda _, looks=looks: next(looks)
+                ),
+            ):
+                twins = parts_map.Twins((mock.Mock(), set()), (mock.Mock(), set()))
+                self.assertIs(twins.follow("#rooms"), changed)
+
+
+class ServedLoads(unittest.TestCase):  # #863
+    def map(self, name, out):
+        loads = []
+
+        class Handler(localhost.QuietFiles):
+            def do_GET(self):  # noqa: N802
+                if self.path == f"/{name}.html":
+                    loads.append(self.path)
+                answers = {"/reviews": "Four new reviews", "/loads": str(len(loads))}
+                if self.path not in answers:
+                    super().do_GET()
+                    return
+                if self.path == "/reviews":
+                    time.sleep(REVIEWS_S)
+                body = answers[self.path].encode()
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+        with localhost.served(Handler, FIXTURES) as host:
+            r = child.run(
+                [sys.executable, SCRIPT, f"{host}/{name}.html", "--out", out],
+                timeout=600,
+            )
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        with open(os.path.join(out, "parts.json"), encoding="utf8") as fh:
+            parts = json.load(fh)["parts"]
+        dead = {p["text"]: p["dead"] for p in parts if p["role"] == "link"}
+        return dead, len(loads)
+
+    def test_a_page_with_no_suspect_link_is_not_loaded_again(self):
+        with tempfile.TemporaryDirectory() as out:
+            _, loads = self.map("tall", out)
+        self.assertEqual(loads, 2)
+
+    def test_late_content_saves_no_link_but_a_slow_route_s_and_the_key_is_drawn_first(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as out:
+            dead, _ = self.map("late", out)
+            colours = set()
+            for width in ("desktop", "phone"):
+                with Image.open(os.path.join(out, f"key-{width}.png")) as png:
+                    colours |= {c for _, c in png.convert("RGB").getcolors(1 << 24)}
+        self.assertEqual(
+            dead, {"Rooms": "#rooms", "Prices": "#prices", "More reviews": None}
+        )
+        self.assertNotIn((0, 200, 83), colours)
 
 
 class Tall(unittest.TestCase):
