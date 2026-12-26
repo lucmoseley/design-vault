@@ -705,10 +705,30 @@ FONTS_JS = r"""
 })))
 """
 
+SHEET_RULES_JS = r"""
+  let refused = false;
+  const rulesOf = (sheet) => {
+    try { if (sheet.cssRules) return { rules: sheet.cssRules, base: null }; } catch {}
+    if (texts === null) refused = true;
+    const text = texts?.[sheet.href];
+    if (text === undefined) return null;
+    const doctype = document.compatMode === 'BackCompat' ? '' : '<!doctype html>';
+    try {
+      const doc = new DOMParser().parseFromString(`${doctype}<style></style>`, 'text/html');
+      const style = doc.querySelector('style');
+      style.textContent = text;
+      return { rules: style.sheet.cssRules, base: sheet.href };
+    } catch { return null; }
+  };
+"""
+
 SHEET_JS = (
     RGBA_JS
     + r"""
-(reads) => {
+({ reads, texts }) => {
+"""
+    + SHEET_RULES_JS
+    + r"""
   const out = [];
   const walk = (rules, conditions) => {
     for (const rule of rules) {
@@ -730,10 +750,10 @@ SHEET_JS = (
     }
   };
   for (const sheet of document.styleSheets) {
-    let rules;
-    try { rules = sheet.cssRules; } catch { continue; }
-    walk(rules, []);
+    const got = rulesOf(sheet);
+    if (got) walk(got.rules, []);
   }
+  if (refused) return null;
   return JSON.stringify(out);
 }
 """
@@ -744,8 +764,12 @@ SELECTOR_ERROR_JS = r"""
 """
 
 
-CASCADE_JS = r"""
-({ stash, names }) => {
+CASCADE_JS = (
+    r"""
+({ stash, names, texts }) => {
+"""
+    + SHEET_RULES_JS
+    + r"""
   let at = 0;
   const order = new Map();
   const text = [];
@@ -766,7 +790,7 @@ CASCADE_JS = r"""
   const declaring = [];
   let keyless = false;
   let coarse = false;
-  const walk = (rules, under) => {
+  const walk = (rules, under, base) => {
     for (const rule of rules) {
       if (rule instanceof CSSContainerRule) keyless = coarse = true;
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
@@ -783,21 +807,28 @@ CASCADE_JS = r"""
       }
       const within = rule.media?.mediaText ? [...under, rule.media.mediaText] : under;
       if (rule.media?.mediaText) media.add(rule.media.mediaText);
-      if (rule.styleSheet) sheet(rule.styleSheet, within);
-      if (rule.cssRules) walk(rule.cssRules, within);
+      if (base && rule instanceof CSSImportRule) sheet({ href: URL.parse(rule.href, base)?.href, media: rule.media, disabled: false }, within);
+      else if (rule.styleSheet) sheet(rule.styleSheet, within);
+      if (rule.cssRules) walk(rule.cssRules, within, base);
     }
   };
+  const importing = new Set();
   const sheet = (s, under = []) => {
-    let rules;
-    try { rules = s.cssRules; } catch { keyless = unsure = true; return; }
+    if (importing.has(s.href)) return;
+    const got = rulesOf(s);
+    if (!got) { keyless = unsure = true; return; }
+    const { rules, base } = got;
     const css = [...rules].map((r) => r.cssText);
     for (const t of css) for (const m of t.matchAll(/\[\s*(?:[-\w*]*\|)?([^\s~|^$*=\]]+)/g)) named.add(m[1].replaceAll('\\', '').toLowerCase());
     text.push(String(s.disabled), s.media.mediaText, ...css);
     if (s.media.mediaText) media.add(s.media.mediaText);
-    walk(rules, s.media.mediaText ? [...under, s.media.mediaText] : under);
+    if (base) importing.add(base);
+    walk(rules, s.media.mediaText ? [...under, s.media.mediaText] : under, base);
+    importing.delete(base);
   };
   const roots = [document, ...[...order.keys()].filter((el) => el.shadowRoot).map((el) => el.shadowRoot)];
   for (const root of roots) for (const s of [...root.styleSheets, ...(root.adoptedStyleSheets ?? [])]) sheet(s);
+  if (refused) return null;
   const selected = new Set();
   for (const selector of selectors) {
     try { for (const el of document.querySelectorAll(selector)) selected.add(el); } catch { unsure = true; }
@@ -833,6 +864,7 @@ CASCADE_JS = r"""
   return { key: `${h1 >>> 0}:${h2 >>> 0}:${text.reduce((n, p) => n + p.length, 0)}|${matched.join('|')}`, keys, asks };
 }
 """
+)
 CASCADES_KEPT = (
     32  # guess above the 4 keys block 1 met over 640-700 px on the Suspects page, #833
 )
@@ -952,7 +984,9 @@ def _fetch(page, select, *, specs, groups, parts):
         rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
     elif select.source == "sheet":
         rows = json.loads(
-            page.evaluate(SHEET_JS, [{"kind": s[0], "name": s[1]} for s in specs])
+            _with_sheets(
+                page, SHEET_JS, reads=[{"kind": s[0], "name": s[1]} for s in specs]
+            )
         )
     else:
         authored = [s for s in specs if s[0] == "authored"]
@@ -1037,8 +1071,34 @@ def _histogram(bands):
     return colours, counts
 
 
+def _with_sheets(page, script, **given):
+    # #850
+    got = page.evaluate(script, {**given, "texts": None})
+    if got is None:
+        got = page.evaluate(script, {**given, "texts": _sheet_texts(page)})
+    return got
+
+
+def _sheet_texts(page):
+    devtools = page.context.new_cdp_session(page)
+    headers = []
+    devtools.on("CSS.styleSheetAdded", lambda e: headers.append(e["header"]))
+    try:
+        devtools.send("DOM.enable")
+        devtools.send("CSS.enable")
+        return {
+            h["sourceURL"]: devtools.send(
+                "CSS.getStyleSheetText", {"styleSheetId": h["styleSheetId"]}
+            )["text"]
+            for h in headers
+            if not h["isInline"] and h["sourceURL"]
+        }
+    finally:
+        devtools.detach()
+
+
 def _authored(page, names):
-    got = page.evaluate(CASCADE_JS, {"stash": STASH, "names": names})
+    got = _with_sheets(page, CASCADE_JS, stash=STASH, names=names)
     known = {}
     if got["key"]:
         with _caching:
