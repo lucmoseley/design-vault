@@ -641,7 +641,9 @@ class Sweep(unittest.TestCase):
         self.assertEqual(calls, 2)
 
     def test_every_form_of_container_query_reads_as_drawn_from_the_cache_924(self):
-        table = "A | css:p | authored:color | present\nB | css:p | style:color | present"
+        table = (
+            "A | css:p | authored:color | present\nB | css:p | style:color | present"
+        )
         widths = [320, 700, 1100, 1700, 320, 700, 1100, 1700]
         got, calls = self.asked(QUERIES, table, widths)
         for width, (authored, drawn) in zip(widths, got, strict=True):
