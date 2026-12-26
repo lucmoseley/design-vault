@@ -30,6 +30,7 @@ SCRIPTED = pathlib.Path(FIXTURES, "cascade-script.html").resolve().as_uri()
 PREFILTER = pathlib.Path(FIXTURES, "cascade-prefilter.html").resolve().as_uri()
 BREAKPOINTS = pathlib.Path(FIXTURES, "cascade-breakpoints.html").resolve().as_uri()
 PSEUDO = pathlib.Path(FIXTURES, "cascade-pseudo.html").resolve().as_uri()
+SHADOW_ROOT = pathlib.Path(FIXTURES, "shadow-root.html").resolve().as_uri()
 HOST = pathlib.Path(FIXTURES, "cascade-host.html").resolve().as_uri()
 ALIKE = pathlib.Path(FIXTURES, "cascade-alike.html").resolve().as_uri()
 HOST_SCRIPT = pathlib.Path(FIXTURES, "cascade-host-script.html").resolve().as_uri()
@@ -604,6 +605,38 @@ class Sweep(unittest.TestCase):
             [[s.value for s in r.subjects] for _, (r,) in one],
         )
 
+    def test_every_sweep_of_a_run_is_shared_by_the_same_browsers_924(self):
+        roomy.browsers(self)
+        seen, said = set(), []
+
+        def answer(page, width):
+            seen.add(page.context.browser)
+            return page.evaluate(
+                "() => matchMedia('(prefers-color-scheme: dark)').matches"
+            )
+
+        swept, _ = probe.sweep_pages(
+            BROWSER,
+            SCRIPTED,
+            [
+                probe.Sweep([1300, 1400, 1500], {"scheme": "light"}, answer),
+                probe.Sweep([1400, 1500], {"scheme": "dark"}, answer),
+            ],
+            heights=probe.conditions.HEIGHTS,
+            timeout=30000,
+            tick=lambda width: said.append(width),
+            jobs=2,
+        )
+        self.assertEqual(
+            swept,
+            [
+                [(1300, False), (1400, False), (1500, False)],
+                [(1400, True), (1500, True)],
+            ],
+        )
+        self.assertEqual(len(seen), 2)
+        self.assertEqual(said, [(n, 5) for n in range(1, 6)])
+
     def test_the_cascade_is_asked_once_per_element_while_its_inputs_hold(self):
         table = (
             "A | css:p | authored:color | present\n"
@@ -669,6 +702,25 @@ class Sweep(unittest.TestCase):
                 ),
                 [1, True, ""],
             )
+
+    def test_a_container_query_that_cannot_be_marked_asks_at_every_load_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>main { container-type: inline-size; } p { color: rgb(0, 0, 255); }"
+                "@container (min-width: 600px) { p { color: rgb(255, 0, 0); } }</style>"
+                "<script>Object.defineProperty(CSSContainerRule.prototype, 'conditionText', { value: 'none' });</script>"
+                '<main><p id="held">Text</p></main>',
+                encoding="utf8",
+            )
+            got, calls = self.asked(
+                page.as_uri(), "A | css:p | authored:color | present", [320, 700, 700]
+            )
+        self.assertEqual(
+            [line[0]["p#held"] for line in got],
+            ["rgb(0, 0, 255)", "rgb(255, 0, 0)", "rgb(255, 0, 0)"],
+        )
+        self.assertEqual(calls, 3)
 
     def test_a_nested_rule_on_a_container_page_asks_at_every_load_924(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -856,6 +908,23 @@ class Sweep(unittest.TestCase):
         self.assertEqual([s.value for s in first.subjects], ["300px"])
         self.assertEqual(scrolled, [0, 0, 0])
 
+    def test_an_over_image_read_puts_a_slotted_scroller_back_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>a { flex: none; width: 300px; }</style>"
+                '<div id="host"><template shadowrootmode="open">'
+                '<div style="display: flex; overflow-x: auto"><slot></slot></div></template>'
+                "<a>One</a><a>Two</a><a>Three</a></div>",
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                probe.read(at, probe.parse("A | css:a | over-image | = 0"))
+                scrolled = at.evaluate(
+                    "() => document.querySelector('#host').shadowRoot.firstChild.scrollLeft"
+                )
+        self.assertEqual(scrolled, 0)
+
     def test_rules_that_select_alike_read_the_page_once(self):
         # #833
         fetch, calls = probe._fetch, []
@@ -871,6 +940,27 @@ class Sweep(unittest.TestCase):
             probe._fetch = fetch
         self.assertEqual(calls, ["css:p"])
         self.assertEqual(len(got), 3)
+
+    def test_selections_read_together_read_as_each_does_alone_924(self):
+        lines = [
+            "A | css:p where style:margin-top >= 0px | style:color | present",
+            "B | css:body * | distinct style:color within parent | <= 99",
+            "C | css:p, div | contrast | >= 1",
+            "D | all css:* | tag | present",
+            "E | css:* | tag | present",
+        ]
+        fetch, calls = probe._fetch, []
+        probe._fetch = lambda *a, **k: calls.append(a[1].text) or fetch(*a, **k)
+        try:
+            for page, alone in ((CASCADE, 0), (SHADOW_ROOT, len(lines))):
+                calls.clear()
+                together = values(page, "\n".join(lines))
+                self.assertEqual(len(calls), alone, page)
+                self.assertEqual(
+                    together, [values(page, line)[0] for line in lines], page
+                )
+        finally:
+            probe._fetch = fetch
 
     def test_rules_that_share_a_selection_keep_their_own_filters_847(self):
         got = values(

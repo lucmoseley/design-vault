@@ -76,6 +76,8 @@ FAILED_FACES_JS = r"""
 """
 
 SCHEMES = ("light", "dark")
+# https://playwright.dev/python/docs/api/class-browser#browser-new-context-option-color-scheme
+SCHEME_UNSET = "light"
 POINTERS = ("coarse", "fine")
 BLOCKABLE = ("script", "image")
 
