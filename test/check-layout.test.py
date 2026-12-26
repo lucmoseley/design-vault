@@ -136,6 +136,13 @@ RUNS = {
             *("--records", "--brief", "kind=app"),
         ],
     ),
+    "nav-closed-sidebar": (
+        "nav-closed-sidebar.html",
+        [*DEVICES, "--brief", "kind=app"],
+    ),
+    "nav-main-column": ("nav-main-column.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-bottom-sheet": ("nav-bottom-sheet.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-card-strip": ("nav-card-strip.html", PHONE),
     "nav-inset": ("nav-inset-wrapper.html", [*DEVICES, "--brief", "kind=app"]),
     "nav-no-main": ("nav-no-main.html", [*DEVICES, "--brief", "kind=app"]),
     "nav-fixed": ("nav-fixed-in-header.html", [*DEVICES, "--brief", "kind=app"]),
@@ -1604,6 +1611,9 @@ class Records(unittest.TestCase):
                 320,
                 2560,
             ),
+            ("nav-closed-sidebar", "aside > div.inner > nav", "8 px, 8 px", 320, 2560),
+            ("nav-main-column", "main > div.column > nav", "0 px, 60 px", 320, 2560),
+            ("nav-bottom-sheet", "div.sheet > nav", "8 px, 372 px", 320, 2560),
             ("nav-list-pane", "div.shell > div.list > nav", "8 px, 8 px", 320, 2560),
             ("nav-shell-below", "div.shell > nav", "0 px, 464 px", 320, 2560),
             ("nav-escaped", "div.shell > header > nav", "220 px, 0 px", 320, 2560),
@@ -1629,18 +1639,17 @@ class Records(unittest.TestCase):
         )
 
     def test_a_list_of_links_with_running_text_is_no_nav_strip_867(self):
-        self.assertEqual(self.faults_of("nav-footer-list", "nav-strip"), [])
-        self.assertEqual(
-            DONE["nav-footer-list"][3]["records"]["answers"]["vault.nav-strip"],
-            "no match",
-        )
+        for run in ("nav-footer-list", "nav-card-strip"):
+            self.assertEqual(self.faults_of(run, "nav-strip"), [], run)
+            answers = DONE[run][3]["records"]["answers"]
+            self.assertEqual(answers["vault.nav-strip"], "no match", run)
 
     def test_a_wrapping_link_row_fails_nav_strip_with_or_without_counts_867(self):
         self.assertEqual(
             [f[2:] for f in self.faults_of("nav-rows", "nav-strip")],
             [
                 ("nav#card", "spills its 5 links onto 2 rows"),
-                ("nav#count", "spills its 9 links onto 3 rows"),
+                ("nav#count", "spills its 12 links onto 3 rows"),
                 ("nav#plain", "spills its 5 links onto 2 rows"),
             ],
         )
