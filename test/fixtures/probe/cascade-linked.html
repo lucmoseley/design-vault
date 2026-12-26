@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads through linked sheets</title>
+<link rel="stylesheet" href="linked/page.css">
+<link rel="stylesheet" href="linked/wide.css" media="(min-width: 600px)">
+<style>
+  @import "linked/inline.css";
+</style>
+</head>
+<body>
+<p id="bare">No rule sets this colour.</p>
+<p id="linked">A linked sheet sets this colour.</p>
+<p id="media">A query in a linked sheet sets this colour from 600px.</p>
+<p id="wide">A sheet linked under a query sets this colour from 600px.</p>
+<p id="deep">A sheet the linked sheet imports sets this colour.</p>
+<p id="inline">A sheet the page's own style imports sets this colour.</p>
+</body>
+</html>

@@ -1,0 +1,5 @@
+@import "deep/deep.css";
+#linked { color: rgb(1, 2, 3); }
+#media { color: rgb(0, 0, 255); }
+@media (min-width: 600px) { #media { color: rgb(255, 0, 0); } }
+@font-face { font-family: Fallback; src: local("Arial"); size-adjust: 90%; }
