@@ -53,6 +53,7 @@ import math  # noqa: E402
 import shlex  # noqa: E402
 import subprocess  # noqa: E402
 
+import browser_room  # noqa: E402
 import siblings  # noqa: E402
 import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -314,10 +315,12 @@ def main(argv):
         print(err, file=sys.stderr)
         sys.exit(err.code)
     reach = listed["contactPx"] + REACH_PAST_CONTACT_PX
-    for line in listed["notes"] + listed["unread"]:
-        print(line)
     contacts = listed["contacts"]
     measured = [c for c in contacts if c["cls"] not in UNMEASURED]
+    if measured:
+        browser_room.rerun_when_room()
+    for line in listed["notes"] + listed["unread"]:
+        print(line)
     os.makedirs(args.out, exist_ok=True)
     lines, faults, unmeasured = [], 0, len(listed["unread"])
     for c in contacts:

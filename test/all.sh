@@ -11,6 +11,7 @@ set -u
 # #491
 vault="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 cd "$vault" || exit 1
+export DESIGN_VAULT_BROWSER_ROOM=1 # #923
 # code-edges loads: failed-files.js
 registry='node --test --test-reporter=./test/failed-files.js
 bash test/design-round-pointer.test.sh
@@ -40,6 +41,7 @@ python3 test/answers-file.test.py
 python3 test/siblings.test.py
 python3 test/progress.test.py
 python3 test/crash-exit.test.py	images
+python3 test/browser-room.test.py	images chromium
 python3 test/child.test.py	chromium
 python3 test/localhost.test.py
 python3 test/probe.test.py	chromium
