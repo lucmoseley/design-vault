@@ -1823,6 +1823,18 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/nav-bottom-sheet.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/nav-card-strip.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/nav-closed-sidebar.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/nav-collapsed-rail.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1864,6 +1876,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/layout/nav-long-rail.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/nav-main-column.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
