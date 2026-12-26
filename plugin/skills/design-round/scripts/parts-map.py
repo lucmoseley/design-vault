@@ -33,12 +33,19 @@ is nested in, the part whose click area surrounds it, and the `:hover` and
 `:focus` rules that select it. Rules in a stylesheet the browser will not let
 a page read are listed as unread.
 
-A link that goes nowhere is marked `dead` with its target:
-one to `#` alone, or to a fragment of this page that no element carries as
+A link that goes nowhere is marked `dead` with its target. The suspects are a
+link to `#` alone, or to a fragment of this page that no element carries as
 its id, nor an `a` as its name. `#top` goes to the page's top by the HTML
 standard, and a link given a click of its own may act through `#`, so neither
-is dead; a click the page handles from an outer element is not seen. gate.js
-tally fails vault.affordance on each dead part, whatever it looks like.
+is one. The page may route a suspect's fragment by script, so it is followed,
+in a load of its own: the fragment is navigated to, never clicked, so a click
+the page handles from an outer element is not seen. The link is dead only
+where that changes nothing the page shows, its drawn text, images, frames,
+canvases and videos, both from load and from a route that did change
+something. Scroll position is no change, nor is content that changes by
+itself, such as a clock. Where a router shows its default page for a fragment
+it does not know, a link to a broken route is not marked. gate.js tally fails
+vault.affordance on each dead part, whatever it looks like.
 
 It answers vault.one-target. A part fails it where it sits in another
 actable part: in the markup, or with that part's click area on two or more
@@ -64,15 +71,18 @@ import contextlib
 import json
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
+from fail_open import expected  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
 prelude = siblings.load(HERE, "access-page.py")
 flow = siblings.load(HERE, "check-flow.py")
+form = siblings.load(HERE, "drive-form.py")
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 page_shot = siblings.load(HERE, "page-shot.py")
@@ -83,6 +93,10 @@ KEY_FILES = (
 )
 # guess, #501
 KEY_TEXT = 40
+TIMERS_IN_STEP_MS = 60_000  # guess, #863
+WATCH_STEPS, STEP_MS = 10, 100  # guess, #863
+RENDER_MS = 20  # guess, #863
+STILL_TRIES = 5  # guess, #863
 
 LISTEN_JS = r"""
 (() => {
@@ -289,6 +303,155 @@ KEY_JS = r"""
 """
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
 
+SHOWN_JS = r"""
+() => {
+  for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { a.cancel(); } }
+  const pixels = (c) => { try { return c.toDataURL(); } catch (e) { return ''; } };
+  const MEDIA = {
+    img: (e) => e.currentSrc, video: (e) => e.currentSrc, canvas: pixels, svg: (e) => e.innerHTML,
+    iframe: (e) => e.src, frame: (e) => e.src, embed: (e) => e.src, object: (e) => e.data,
+  };
+  const shown = {};
+  const range = document.createRange();
+  const sized = (rects) => [...rects].some((r) => r.width > 0 && r.height > 0);
+  const walk = (el, path) => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || cs.opacity === '0') return;
+    const visible = cs.visibility === 'visible';
+    if (Object.hasOwn(MEDIA, el.localName)) {
+      if (visible && sized(el.getClientRects())) shown[path] = MEDIA[el.localName](el);
+      return;
+    }
+    const counts = {};
+    for (const n of [...(el.shadowRoot?.childNodes ?? []), ...el.childNodes]) {
+      counts[n.nodeName] = (counts[n.nodeName] || 0) + 1;
+      const at = `${path}/${n.nodeName}${counts[n.nodeName]}`;
+      if (n.nodeType === 1) walk(n, at);
+      else if (n.nodeType === 3 && visible && /\S/.test(n.data)) {
+        range.selectNodeContents(n);
+        if (sized(range.getClientRects())) shown[at] = n.data.replace(/\s+/g, ' ').trim();
+      }
+    }
+  };
+  walk(document.body, '');
+  return shown;
+}
+"""
+FOLLOW_JS = "(target) => { location.href = location.href.split('#')[0] + target; }"
+
+
+class Look:
+    def __init__(self, page, flying, timeout):
+        self.page, self.flying, self.timeout = page, flying, timeout
+        self.restless, self.departed = set(), False
+        self._still()
+        page.on("domcontentloaded", self._depart)
+
+    def follow(self, target):
+        changed = self._watch(target)
+        if changed:
+            self._still()
+        return bool(changed)
+
+    def _depart(self, _):
+        self.departed = True
+
+    def _still(self):
+        seen, tries = self._watch(), 0
+        while seen and tries < STILL_TRIES:
+            now = self._watch()
+            self.restless |= now
+            if now <= seen:
+                break
+            seen, tries = seen | now, tries + 1
+
+    def _watch(self, target=None):
+        self._tick(self.page.clock.fast_forward, TIMERS_IN_STEP_MS)
+        self.flying.clear()
+        before, changed = self._shown(), set()
+        if target is not None:
+            self.page.evaluate(FOLLOW_JS, target)
+        deadline = time.monotonic() + self.timeout / 1000
+        for _ in range(WATCH_STEPS):
+            self._tick(self.page.clock.run_for, STEP_MS)
+            self.page.wait_for_timeout(RENDER_MS)
+            while self.flying and time.monotonic() < deadline:
+                self.page.wait_for_timeout(RENDER_MS)
+            now = self._shown()
+            changed |= {
+                k for k in before.keys() | now.keys() if before.get(k) != now.get(k)
+            }
+            if target is not None:
+                changed -= self.restless
+                if changed:
+                    break
+        return changed
+
+    def _tick(self, move, ms):
+        from playwright.sync_api import Error as PlaywrightError
+
+        try:
+            move(ms)
+        except PlaywrightError as exc:
+            expected(exc, "a timer of the page's own threw, or left the page")
+
+    def _shown(self):
+        from playwright.sync_api import Error as PlaywrightError
+
+        try:
+            return self.page.evaluate(SHOWN_JS)
+        except PlaywrightError as exc:
+            if "context was destroyed" not in str(exc):
+                raise
+        self.page.wait_for_load_state("load")
+        return self.page.evaluate(SHOWN_JS)
+
+
+@contextlib.contextmanager
+def fresh_look(browser, at, width):
+    with (
+        conditions.open_page(
+            browser, "about:blank", width=width, timeout=at.timeout
+        ) as page,
+        form.in_flight(page) as flying,
+    ):
+        now = time.time()
+        page.clock.install(time=now - TIMERS_IN_STEP_MS / 1000)
+        page.clock.pause_at(now)
+        page.goto(at.url, wait_until="load")
+        yield Look(page, flying, at.timeout)
+
+
+def changing(fresh, targets, *, route=None, chained=False):
+    found, left = [], list(targets)
+    while left:
+        with fresh() as look:
+            if route is not None:
+                look.follow(route)
+            while left:
+                target = left.pop(0)
+                if look.follow(target):
+                    found.append(target)
+                    if not chained or look.departed:
+                        break
+    return found
+
+
+def dead_among(fresh, targets):
+    live = changing(fresh, targets, chained=True)
+    for route in (None, live[0]) if live else ():
+        quiet = [t for t in targets if t not in live]
+        live += changing(fresh, quiet, route=route)
+    return set(targets) - set(live)
+
+
+def clear_routed(browser, at, width, parts):
+    suspects = list(dict.fromkeys(p["dead"] for p in parts if p["dead"]))
+    dead = dead_among(lambda: fresh_look(browser, at, width), suspects)
+    for p in parts:
+        if p["dead"] not in dead:  # ruling:R863-2
+            p["dead"] = None
+
 
 def run(at):
     with runner.chromium() as browser, contextlib.ExitStack() as opened:
@@ -304,7 +467,9 @@ def run(at):
                 )
             )
             conditions.settle(page)
-            found.append((name, page, page.evaluate(MAP_JS)))
+            got = page.evaluate(MAP_JS)
+            clear_routed(browser, at, width, got["parts"])
+            found.append((name, page, got))
         parts = number(found)
         for name, page, got in found:
             boxes = [[parts_id, p["box"]] for parts_id, p in ids_at(parts, got)]

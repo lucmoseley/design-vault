@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Three routes</title>
+<nav><a href="#rooms">Rooms</a> <a href="#prices">Prices</a> <a href="#contact">Contact</a></nav>
+<main></main>
+<script>
+  const show = () => { document.querySelector('main').textContent = 'The ' + (location.hash.slice(1) || 'rooms') + ' page'; };
+  addEventListener('hashchange', show);
+  show();
+</script>
+</html>
