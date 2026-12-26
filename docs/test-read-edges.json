@@ -2207,11 +2207,11 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/probe/cascade-linked-quirks.html": [
+		"test/fixtures/probe/cascade-linked-odd.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/probe/cascade-linked-unread.html": [
+		"test/fixtures/probe/cascade-linked-quirks.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
