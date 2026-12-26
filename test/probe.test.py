@@ -670,6 +670,25 @@ class Sweep(unittest.TestCase):
                 [1, True, ""],
             )
 
+    def test_a_container_query_that_cannot_be_marked_asks_at_every_load_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>main { container-type: inline-size; } p { color: rgb(0, 0, 255); }"
+                "@container (min-width: 600px) { p { color: rgb(255, 0, 0); } }</style>"
+                "<script>Object.defineProperty(CSSContainerRule.prototype, 'conditionText', { value: 'none' });</script>"
+                '<main><p id="held">Text</p></main>',
+                encoding="utf8",
+            )
+            got, calls = self.asked(
+                page.as_uri(), "A | css:p | authored:color | present", [320, 700, 700]
+            )
+        self.assertEqual(
+            [line[0]["p#held"] for line in got],
+            ["rgb(0, 0, 255)", "rgb(255, 0, 0)", "rgb(255, 0, 0)"],
+        )
+        self.assertEqual(calls, 3)
+
     def test_a_nested_rule_on_a_container_page_asks_at_every_load_924(self):
         with tempfile.TemporaryDirectory() as folder:
             page = pathlib.Path(folder, "p.html")

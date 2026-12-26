@@ -577,7 +577,7 @@ ELEMENTS_JS = (
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) {
       const were = [];
-      for (let up = el.parentNode; up; up = up.parentNode ?? up.host) if (up.scrollTo && up !== document) were.push([up, up.scrollLeft, up.scrollTop]);
+      for (let up = el.parentNode; up; up = up.parentNode ?? up.host) if (up.scrollTo) were.push([up, up.scrollLeft, up.scrollTop]);
       el.scrollIntoView({ block: 'center', inline: 'center' });
       try { return overImage(el); } finally {
         for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
@@ -858,12 +858,12 @@ CASCADE_JS = (
   const marks = new CSSStyleSheet();
   const marked = [...queries].map(([query, name]) =>
     `@property ${name} { syntax: "*"; inherits: false; } @container ${query} { * { ${name}: 1 !important; } }`);
-  const held = (el, d) => {
+  const inQueries = (el, d) => {
     if (!d.queries.length) return true;
     const cs = getComputedStyle(el);
     return d.queries.every((name) => cs.getPropertyValue(name) === '1');
   };
-  const applied = (el) => live.filter((d) => el.matches(d.selector) && held(el, d)).map((d) => d.rule).join(',');
+  const applied = (el) => live.filter((d) => el.matches(d.selector) && inQueries(el, d)).map((d) => d.rule).join(',');
   let set = null;
   if (!unsure && !coarse) {
     try {

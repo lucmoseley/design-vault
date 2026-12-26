@@ -78,8 +78,6 @@ DEFAULT = "page as it loads"
 
 Block = collections.namedtuple("Block", "kind header given span brief compare rules")
 Reader = collections.namedtuple("Reader", "block given side span")
-# Playwright's own default: https://playwright.dev/python/docs/api/class-browser#browser-new-context-option-color-scheme
-UNSET = {"scheme": "light"}
 
 
 TableError = rule_table.TableError
@@ -219,7 +217,7 @@ def plan(blocks, *, widths, brief):
         if not span:
             continue
         for side, given in enumerate(block.compare or (block.given,)):
-            key = tuple(sorted({**UNSET, **given}.items()))
+            key = tuple(sorted({"scheme": conditions.SCHEME_UNSET, **given}.items()))
             sweeps.setdefault(key, []).append(Reader(block, given, side, span))
     return out, list(sweeps.values()), across
 

@@ -1,7 +1,5 @@
 import collections
 import concurrent.futures
-import contextlib
-import io
 import json
 import os
 import re
@@ -336,29 +334,12 @@ class Table(unittest.TestCase):
             "end\nC | css:body | text | present"
         )
 
-        def sweep(browser, url, answer, *, widths, tick, **_):
-            for n in range(1, len(widths) + 1):
-                tick(width=(n, len(widths)))
-            return [(w, {}) for w in widths], 0
-
-        err = io.StringIO()
-        with (
-            unittest.mock.patch.object(style.probe, "sweep_pages", sweep),
-            contextlib.redirect_stderr(err),
-        ):
-            style.run(
-                None,
-                "about:blank",
-                blocks,
-                brief={},
-                widths=[1000],
-                heights=(),
-                parts={},
-                timeout=1,
-            )
+        out, sweeps, across = style.plan(blocks, widths=[1000], brief={})
         self.assertEqual(
-            ticks(err.getvalue(), "style"), ["style: block 1/1, width 1/1"]
+            [[r.block.rules[0].id for r in readers] for readers in sweeps], [["C"]]
         )
+        self.assertEqual(across, [])
+        self.assertEqual([f["id"] for found in out.values() for f in found], ["A"])
 
     def test_blocks_under_one_condition_share_one_sweep_833(self):
         blocks = style.parse(
@@ -372,17 +353,20 @@ class Table(unittest.TestCase):
         _, sweeps, across = style.plan(blocks, widths=[600, 1000], brief={})
         self.assertEqual(
             [
-                [(r.block.rules[0].id, r.side, r.span) for r in readers]
+                [(r.block.rules[0].id, r.given, r.side, r.span) for r in readers]
                 for readers in sweeps
             ],
             [
                 [
-                    ("A", 0, [600, 1000]),
-                    ("C", 0, [600, 1000]),
-                    ("D", 0, [600]),
-                    ("E", 0, [600, 1000]),
+                    ("A", {}, 0, [600, 1000]),
+                    ("C", {}, 0, [600, 1000]),
+                    ("D", {}, 0, [600]),
+                    ("E", {"scheme": "light"}, 0, [600, 1000]),
                 ],
-                [("B", 0, [600, 1000]), ("E", 1, [600, 1000])],
+                [
+                    ("B", {"scheme": "dark"}, 0, [600, 1000]),
+                    ("E", {"scheme": "dark"}, 1, [600, 1000]),
+                ],
             ],
         )
         self.assertEqual([b.rules[0].id for b in across], ["F"])
