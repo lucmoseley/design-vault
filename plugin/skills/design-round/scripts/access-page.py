@@ -8,6 +8,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
+details = siblings.load(HERE, "drive-details.py")
 flow = siblings.load(HERE, "check-flow.py")
 maths = siblings.load(HERE, "access-pixels.py")
 
@@ -51,13 +52,8 @@ REACT_PROPS = (
 )
 DATE_PARTS = 6  # measured 6 Tab stops in a datetime-local, #501
 
-SHUT_JS = r"""
-const shutIn = (details, child) => details.localName === 'details' && child !== details.querySelector(':scope > summary') &&
-  getComputedStyle(details, '::details-content').contentVisibility === 'hidden';
-"""
-
 CUE_JS = (
-    SHUT_JS
+    details.SHUT_JS
     + r"""
 const css = (el) => getComputedStyle(el);
 const badSelectors = (list) => list.filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });

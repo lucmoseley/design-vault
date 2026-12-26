@@ -89,6 +89,7 @@ import siblings  # noqa: E402
 from fail_open import expected  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
+details = siblings.load(HERE, "drive-details.py")
 prelude = siblings.load(HERE, "access-page.py")
 flow = siblings.load(HERE, "check-flow.py")
 form = siblings.load(HERE, "drive-form.py")
@@ -315,7 +316,7 @@ UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
 
 SHOWN_JS = (
     "() => {"
-    + prelude.SHUT_JS
+    + details.SHUT_JS
     + r"""
   for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { a.cancel(); } }
   const pixels = (c) => { try { return c.toDataURL(); } catch (e) { return ''; } };

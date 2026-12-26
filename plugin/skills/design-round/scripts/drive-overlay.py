@@ -18,14 +18,14 @@ SETTLE_CAP_MS = 3000  # guess, #501
 
 LIB_JS = r"""
 // guess, #501
-const onPage = (el) => {
+const drawn = (el) => {
+  if (!el || !el.isConnected) return false;
+  if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   const r = el.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) return false;
   const x = r.left + scrollX, y = r.top + scrollY, page = document.documentElement;
   return x + r.width > 0 && y + r.height > 0 && x < page.scrollWidth && y < page.scrollHeight;
 };
-const drawn = (el) => Boolean(el) && el.isConnected &&
-  el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && onPage(el);
 const isOpen = (el) => {
   if (!el || !el.isConnected) return false;
   if (el.localName === "details" || el.localName === "dialog") return el.open;
@@ -273,8 +273,8 @@ def _items(handle):
     return [props[str(i)] for i in range(len(props))]
 
 
-def settle(page, target=None):
-    return page.evaluate(SETTLE_JS, [target, QUIET_MS, SETTLE_CAP_MS])
+def settle(page, target=None, quiet=QUIET_MS):
+    return page.evaluate(SETTLE_JS, [target, quiet, SETTLE_CAP_MS])
 
 
 def _trial_options(page):

@@ -355,20 +355,28 @@ class Dates(unittest.TestCase):
 
     def test_with_no_date_given_the_report_prints_todays_870(self):
         before = today()
-        proc = run("dated.html", "--widths", "1440")
+        proc = run("ok.html", "--widths", "1440")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         days = {before, today()}
         shown = re.search(r"\n  shown on (\S+);", proc.stdout)
-        self.assertIsNotNone(shown, proc.stdout + proc.stderr)
+        self.assertIsNotNone(shown, proc.stdout)
         self.assertIn(shown[1], days)
 
     def test_the_pages_clock_runs_on_from_the_date_given_870(self):
         proc = run(
             *("waits.html", "--widths", "1440", "--date", "2026-12-20"),
-            *("--wait", "p", "--timeout", "5000"),
+            *("--wait", "p", "--timeout", str(LOAD_MS)),
         )
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn(
+            "\n1440px: 59 characters, 5 full lines in 1 block(s) — all in range",
+            proc.stdout,
+        )
 
 
+LOAD_MS = 10000  # guess, #870
+FILL_MS = 150  # measured: a wait of two frames missed it, #870
+WIDEN_MS = 500  # guess: longer than the quiet the wait asks for, #870
 WORDS = "abcd " * 72
 OPENED = ", in a <details> the check opened\n"
 
@@ -379,79 +387,97 @@ def para(chars):
 
 IN_RANGE, TOO_LONG = para(60), para(90)
 FULL_LINES = 5
+FILL_JS = (
+    "<script>const fill = (left) => setTimeout(() => {"
+    f" late.insertAdjacentHTML('beforeend', '{IN_RANGE}');"
+    f" if (left > 1) fill(left - 1); }}, {FILL_MS});"
+    " late.addEventListener('toggle', () => fill(%d), { once: true })</script>"
+)
+SHUT_OTHERS_JS = (
+    "<script>const all = [...document.querySelectorAll('details')];"
+    "for (const d of all) d.addEventListener('toggle', () => {"
+    " if (d.open) for (const o of all) if (o !== d) o.open = false; });</script>"
+)
 
 
-def shut(inner, *, summary="<summary>More</summary>", at=""):
-    return f"<details {at}>{summary}{inner}</details>"
+def details(inner, *, summary="<summary>More</summary>", attrs=""):
+    return f"<details {attrs}>{summary}{inner}</details>"
 
 
-class Details(unittest.TestCase):
-    def measured(self, body, *args):
-        with tempfile.TemporaryDirectory() as folder:
-            page = pathlib.Path(folder, "page.html")
-            page.write_text(
-                '<!doctype html><meta charset="utf-8">'
-                "<style>body { margin: 8px; font: 16px/1.5 monospace }</style>" + body,
-                encoding="utf8",
-            )
-            return run(str(page), "--timeout", "10000", *(args or ("--widths", "1440")))
+def in_page(folder, body):
+    page = pathlib.Path(folder, "page.html")
+    page.write_text(
+        '<!doctype html><meta charset="utf-8">'
+        "<style>body { margin: 8px; font: 16px/1.5 monospace }</style>" + body,
+        encoding="utf8",
+    )
+    return page
+
+
+class DetailsCounted(unittest.TestCase):
+    @classmethod
+    @typing.override
+    def setUpClass(cls):
+        cls.browser = cls.enterClassContext(measure.runner.chromium())
+
+    def counted(self, body):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            measure.conditions.open_page(
+                self.browser,
+                in_page(folder, body).as_uri(),
+                width=1440,
+                timeout=LOAD_MS,
+            ) as page,
+        ):
+            return measure.count(page, 50, 75)
 
     def full_lines(self, body):
-        proc = self.measured(body)
-        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        return int(re.search(r"\n1440px: .* (\d+) full lines", proc.stdout)[1])
-
-    def test_a_line_too_long_in_a_closed_details_fails_and_is_marked_870(self):
-        proc = self.measured(IN_RANGE + shut(TOO_LONG))
-        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-        self.assertIn(
-            "  details > p (16px): 4 line(s) at 89 characters" + OPENED, proc.stdout
-        )
-
-    def test_a_line_too_long_outside_is_not_marked_870(self):
-        proc = self.measured(TOO_LONG + shut(IN_RANGE))
-        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
-        self.assertNotIn(OPENED, proc.stdout)
+        got = self.counted(body)
+        self.assertEqual((got["out"], got["unread"]), ([], []))
+        return got["lines"]
 
     def test_what_a_closed_details_holds_is_counted_once_870(self):
         self.assertEqual(self.full_lines(IN_RANGE), FULL_LINES)
         for name, body, blocks in (
-            ("one", shut(IN_RANGE), 2),
-            ("open at load", shut(IN_RANGE, at="open"), 2),
-            ("no summary of its own", shut(IN_RANGE, summary=""), 2),
-            ("nested", shut(IN_RANGE + shut(IN_RANGE)), 3),
-            ("open inside a closed one", shut(shut(IN_RANGE, at="open")), 2),
-            ("bare text", f'<div style="width:60ch">{shut(WORDS)}</div>', 2),
+            ("one", details(IN_RANGE), 2),
+            ("open at load", details(IN_RANGE, attrs="open"), 2),
+            ("no summary of its own", details(IN_RANGE, summary=""), 2),
+            ("nested", details(IN_RANGE + details(IN_RANGE)), 3),
+            (
+                "open inside a closed one",
+                details(details(IN_RANGE, attrs="open")),
+                2,
+            ),
+            ("bare text", f'<div style="width:60ch">{details(WORDS)}</div>', 2),
             (
                 "summary hidden once open",
                 "<style>details[open] summary { display: none }</style>"
-                + shut(IN_RANGE),
+                + details(IN_RANGE),
+                2,
+            ),
+            (
+                "a summary with no box",
+                details(
+                    IN_RANGE, summary='<summary style="display:contents">More</summary>'
+                ),
+                2,
+            ),
+            (
+                "below the fold of an inner scroller",
+                "<style>body { overflow: hidden } main { height: 80vh; overflow-y: auto }</style>"
+                f'<main><div style="height: 2000px"></div>{details(IN_RANGE)}</main>',
                 2,
             ),
             (
                 "widened by an animation",
                 "<style>@keyframes widen { from { width: 20ch } to { width: 60ch } }"
-                " .slow { width: 60ch; animation: widen 300ms }</style>"
-                + shut(f'<div class="slow">{WORDS}</div>'),
+                f" .slow {{ width: 60ch; animation: widen {WIDEN_MS}ms }}</style>"
+                + details(f'<div class="slow">{WORDS}</div>'),
                 2,
             ),
-            (
-                "filled 50 ms after toggle",
-                shut("", at="id=late")
-                + "<script>late.addEventListener('toggle', () => setTimeout("
-                f"() => late.insertAdjacentHTML('beforeend', '{IN_RANGE}'), 50), "
-                "{ once: true })</script>",
-                2,
-            ),
-            (
-                "filled in steps 60 ms apart",
-                shut("", at="id=steps")
-                + "<script>const step = (left) => setTimeout(() => {"
-                f" steps.insertAdjacentHTML('beforeend', '{IN_RANGE}');"
-                " if (left > 1) step(left - 1); }, 60);"
-                " steps.addEventListener('toggle', () => step(3), { once: true })</script>",
-                4,
-            ),
+            ("filled late", details("", attrs="id=late") + FILL_JS % 1, 2),
+            ("filled in steps", details("", attrs="id=late") + FILL_JS % 3, 4),
         ):
             with self.subTest(name):
                 self.assertEqual(self.full_lines(IN_RANGE + body), blocks * FULL_LINES)
@@ -460,29 +486,95 @@ class Details(unittest.TestCase):
         for is_open in (None, 0, 1, 2):
             with self.subTest(open_at_load=is_open):
                 body = "".join(
-                    shut(
-                        IN_RANGE + shut(IN_RANGE),
-                        at="name=faq" + (" open" if n == is_open else ""),
+                    details(
+                        IN_RANGE + details(IN_RANGE),
+                        attrs="name=faq" + (" open" if n == is_open else ""),
                     )
                     for n in range(3)
                 )
                 self.assertEqual(self.full_lines(body), 6 * FULL_LINES)
 
     def test_a_group_within_a_member_is_counted_before_the_member_shuts_870(self):
-        inner = shut(IN_RANGE, at="name=inner") * 2
-        body = shut(IN_RANGE, at="name=outer") + shut(inner, at="name=outer open")
+        inner = details(IN_RANGE, attrs="name=inner") * 2
+        body = details(IN_RANGE, attrs="name=outer") + details(
+            inner, attrs="name=outer open"
+        )
         self.assertEqual(self.full_lines(body), 3 * FULL_LINES)
 
     def test_details_a_script_shuts_on_each_other_are_each_counted_870(self):
-        script = (
-            "<script>const all = [...document.querySelectorAll('details')];"
-            "for (const d of all) d.addEventListener('toggle', () => {"
-            " if (d.open) for (const o of all) if (o !== d) o.open = false; });</script>"
+        self.assertEqual(
+            self.full_lines(details(IN_RANGE) * 3 + SHUT_OTHERS_JS), 3 * FULL_LINES
         )
-        self.assertEqual(self.full_lines(shut(IN_RANGE) * 3 + script), 3 * FULL_LINES)
+
+    def test_a_details_the_page_will_not_leave_open_is_named_870(self):
+        for name, body in (
+            (
+                "shut by a script",
+                details(TOO_LONG)
+                + "<script>const d = document.querySelector('details');"
+                "d.addEventListener('toggle', () => { d.open = false; })</script>",
+            ),
+            (
+                "hidden by another that opens",
+                "<style>body:has(nav details[open]) main { display: none }</style>"
+                f"<nav>{details('')}</nav><main>{details(TOO_LONG)}</main>",
+            ),
+        ):
+            with self.subTest(name):
+                got = self.counted(IN_RANGE + body)
+                self.assertEqual(got["lines"], FULL_LINES)
+                self.assertEqual(
+                    got["unread"],
+                    ['details "More" was shut or hidden by the page as it opened'],
+                )
+
+    def test_a_details_still_changing_when_the_wait_ends_is_named_870(self):
+        got = self.counted(
+            "<style>@keyframes grow { from { height: 0 } to { height: 90px } }"
+            " .slow { animation: grow 60s }</style>"
+            + details(f'<div class="slow"></div>{IN_RANGE}')
+        )
+        self.assertEqual(got["lines"], FULL_LINES)
+        self.assertEqual(
+            got["unread"],
+            ['details "More" was still changing when the wait for it ran out'],
+        )
+
+    def test_a_page_that_rebuilds_its_details_as_each_opens_ends_unmeasured_870(self):
+        body = (
+            "<main></main><script>const main = document.querySelector('main');"
+            f"const build = () => {{ main.innerHTML = `{details(IN_RANGE)}`;"
+            " main.firstChild.addEventListener('toggle', build); }; build();</script>"
+        )
+        with self.assertRaisesRegex(
+            measure.runner.UnmeasurableError, "adds a new <details> each time"
+        ):
+            self.counted(body)
+
+
+class DetailsReported(unittest.TestCase):
+    def measured(self, body, widths="1440"):
+        with tempfile.TemporaryDirectory() as folder:
+            return run(
+                str(in_page(folder, body)),
+                *("--timeout", str(LOAD_MS), "--widths", widths),
+            )
+
+    def test_a_line_too_long_is_marked_only_where_a_details_was_opened_870(self):
+        fault = "  {} (16px): 4 line(s) at 89 characters{}"
+        for name, body, line in (
+            ("inside", details(TOO_LONG), fault.format("details > p", OPENED)),
+            ("outside", TOO_LONG + details(IN_RANGE), fault.format("p", "\n")),
+        ):
+            with self.subTest(name):
+                proc = self.measured(body)
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+                self.assertIn(line, proc.stdout)
 
     def test_a_page_whose_only_text_is_in_a_closed_details_is_measured_870(self):
-        self.assertEqual(self.full_lines(shut(IN_RANGE)), FULL_LINES)
+        proc = self.measured(details(IN_RANGE))
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn(f"\n1440px: 59 characters, {FULL_LINES} full lines", proc.stdout)
 
     def test_a_details_nobody_can_open_at_a_width_stays_closed_870(self):
         for rule in ("details", "summary"):
@@ -490,9 +582,10 @@ class Details(unittest.TestCase):
                 proc = self.measured(
                     f"<style>@media (min-width: 1000px) {{ {rule} {{ display: none }} }}</style>"
                     + IN_RANGE
-                    + shut(TOO_LONG),
-                    *("--widths", "900,1440"),
+                    + details(TOO_LONG),
+                    "900,1440",
                 )
+                self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
                 self.assertIn(f"4 line(s) at 89 characters{OPENED}", proc.stdout)
                 self.assertIn(
                     f"\n1440px: 59 characters, {FULL_LINES} full lines in 1 block(s) — all in range",
@@ -502,25 +595,42 @@ class Details(unittest.TestCase):
     def test_every_details_is_put_back_before_the_next_width_870(self):
         body = (
             IN_RANGE
-            + shut(TOO_LONG)
-            + shut(TOO_LONG, at="name=faq")
-            + shut(TOO_LONG, at="name=faq open")
+            + details(TOO_LONG)
+            + details(TOO_LONG, attrs="name=faq")
+            + details(TOO_LONG, attrs="name=faq open")
         )
-        alone = self.measured(body).stdout
-        after = self.measured(body, "--widths", "900,1440").stdout
-        at_width = alone[alone.index("\n1440px: ") :]
-        self.assertEqual(at_width.count(OPENED), 2, alone)
-        self.assertEqual(after[after.index("\n1440px: ") :], at_width)
+        sections = []
+        for widths in ("1440", "900,1440"):
+            proc = self.measured(body, widths)
+            self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+            sections.append(proc.stdout[proc.stdout.index("\n1440px: ") :])
+        alone, after = sections
+        self.assertEqual(alone.count(OPENED), 2, alone)
+        self.assertEqual(after, alone)
 
     def test_a_failed_face_used_only_in_a_closed_details_is_named_870(self):
         proc = self.measured(
             "<style>@font-face { font-family: Gone; src: url(gone.ttf) }"
             " details p { font-family: Gone, monospace }</style>"
             + IN_RANGE
-            + shut(IN_RANGE)
+            + details(IN_RANGE)
         )
         self.assertEqual(proc.returncode, 6, proc.stdout + proc.stderr)
         self.assertIn("the web face Gone never loaded", proc.stdout)
+
+    def test_a_details_that_went_unread_leaves_the_lens_unjudged_870(self):
+        proc = self.measured(
+            IN_RANGE
+            + details(TOO_LONG)
+            + "<script>const d = document.querySelector('details');"
+            "d.addEventListener('toggle', () => { d.open = false; })</script>"
+        )
+        self.assertEqual(proc.returncode, 6, proc.stdout + proc.stderr)
+        self.assertIn(
+            '\n  UNREAD details "More" was shut or hidden by the page as it opened\n',
+            proc.stdout,
+        )
+        self.assertIn("The Measure lens is unjudged: a <details>", proc.stdout)
 
 
 class Arguments(unittest.TestCase):

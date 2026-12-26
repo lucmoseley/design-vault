@@ -210,8 +210,6 @@ def open_page(
         if print_media:
             page.emulate_media(media="print")
         if date is not None:
-            # set_fixed_time stops Date.now() while timers run, so a script that waits on it never ends:
-            # https://playwright.dev/python/docs/clock
             page.clock.install(time=page.evaluate(NOON_JS, date.isoformat()) / 1000)
         page.goto(url, wait_until="load")
         yield page

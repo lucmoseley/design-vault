@@ -6,7 +6,8 @@ through probe.py.
 USAGE
   python3 check-style.py <page> --out DIR [--table FILE] [--parts FILE]
         [--part NAME=SELECTOR]… [--brief KEY=VALUE]… [--step PX]
-        [--devices LOW-HIGH] [--widths LOW-HIGH] [--jobs N] [--timeout MS]
+        [--devices LOW-HIGH] [--widths LOW-HIGH] [--one-page] [--jobs N]
+        [--timeout MS]
 
 THE TABLE, by default check-style.table beside this script, holds probe.py's
 lines in blocks. A block runs from its
@@ -21,7 +22,10 @@ page as it loads:
   across pages       on every page the page's links reach on its site
                      (check-cross.py's crawl), each read once at
                      ACROSS_WIDTH; a distinct read counts its values across
-                     every page together
+                     every page together, and a miss names a page for each.
+                     --one-page reads only the page given, for a round that
+                     judges one page; style.json's "across_pages" says which,
+                     "site" or "page"
   compare A B        each line's MUST is `same`: every element's value
                      under condition A equals its value under B, at each
                      width
@@ -222,7 +226,19 @@ def plan(blocks, *, widths, brief):
     return out, list(groups.values()), across
 
 
-def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1):
+def run(
+    browser,
+    url,
+    blocks,
+    *,
+    widths,
+    heights,
+    parts,
+    brief,
+    timeout,
+    jobs=1,
+    one_page=False,
+):
     out, groups, across = plan(blocks, widths=widths, brief=brief)
     tick = progress.Progress("style").tick
     total = len(groups) + len(across)
@@ -250,7 +266,9 @@ def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1)
                 (width, got[n]) for width, got in swept if n in got
             ]
     for done, block in enumerate(across, len(groups) + 1):
-        out[id(block)] = _across(browser, url, block, parts=parts, timeout=timeout)
+        out[id(block)] = _across(
+            browser, url, block, parts=parts, timeout=timeout, one_page=one_page
+        )
         tick(block=(done, total))
     for block in blocks:
         if id(block) in sides:
@@ -311,7 +329,7 @@ def _held(rule, subject, value, why, *, at):
     }
 
 
-def _across(browser, url, block, *, parts, timeout):
+def _across(browser, url, block, *, parts, timeout, one_page):
 
     def read(page):
         return probe.values(page, block.rules, parts)
@@ -321,12 +339,13 @@ def _across(browser, url, block, *, parts, timeout):
         url,
         read=read,
         timeout=timeout,
+        follow=not one_page,
         viewport={"width": ACROSS_WIDTH, "height": conditions.HEIGHTS[-1]},
     )
     out = {}
     for n, rule in enumerate(block.rules):
         f = out.setdefault(rule.id, _finding(rule.id))
-        pooled = collections.defaultdict(set)
+        pooled = collections.defaultdict(dict)
         judged = False
         for page_url, got in pages.items():
             for subject, group, value, why in got["read"][n]:
@@ -334,7 +353,7 @@ def _across(browser, url, block, *, parts, timeout):
                 where = f"{subject} on {page_url}"
                 if rule.read.distinct:
                     if not why and value is not None and value not in rule.read.excepts:
-                        pooled[group].add(value)
+                        pooled[group].setdefault(value, page_url)
                     continue
                 if why:
                     f["unjudged"].append(
@@ -347,7 +366,8 @@ def _across(browser, url, block, *, parts, timeout):
                         _held(rule, where, value, s.why, at=ACROSS_WIDTH)
                     )
         for group, found in pooled.items():
-            s = probe.meet(rule, f"{group} across {len(pages)} pages", len(found))
+            over = f"{len(pages)} page{'' if len(pages) == 1 else 's'}"
+            s = probe.meet_distinct(rule, f"{group} across {over}", found)
             if s.verdict != "pass":
                 f["misses"].append(
                     _held(rule, s.subject, len(found), s.why, at=ACROSS_WIDTH)
@@ -412,6 +432,12 @@ def report(at, widths, found, *, looping, json_path):
         f"check-style: {at.url}",
         f"read {sum(len(b.rules) for b in at.blocks)} rule line(s) for {len(found)} record(s) at {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px",
     ]
+    if any(b.kind == "across" for b in at.blocks):
+        lines.append(
+            "across pages: only the page given (--one-page)"
+            if at.one_page
+            else "across pages: every page the page's links reach"
+        )
     note = layout.not_gating(at)
     if note:
         lines.append(note)
@@ -447,6 +473,11 @@ def parse_args(argv):
         default=[],
         metavar="KEY=VALUE",
         help="a fact the brief states, for when blocks: energy=calm",
+    )
+    p.add_argument(
+        "--one-page",
+        action="store_true",
+        help="read only the page given in the across pages blocks, not the pages it links",
     )
     at = p.parse_args(argv)
     probe.page_options(p, at)
@@ -487,6 +518,7 @@ def main(argv):
                 brief=at.brief,
                 timeout=at.timeout,
                 jobs=at.jobs,
+                one_page=at.one_page,
             )
 
     try:
@@ -514,6 +546,7 @@ def main(argv):
         span=at.span,
         parts=at.parts,
         brief=at.brief,
+        across_pages="page" if at.one_page else "site",
         looping_animations=looping,
         answers={f["id"]: f["answer"] for f in found},
         findings=found,
