@@ -51,7 +51,14 @@ REACT_PROPS = (
 )
 DATE_PARTS = 6  # measured 6 Tab stops in a datetime-local, #501
 
-CUE_JS = r"""
+SHUT_JS = r"""
+const shutIn = (details, child) => details.localName === 'details' && child !== details.querySelector(':scope > summary') &&
+  getComputedStyle(details, '::details-content').contentVisibility === 'hidden';
+"""
+
+CUE_JS = (
+    SHUT_JS
+    + r"""
 const css = (el) => getComputedStyle(el);
 const badSelectors = (list) => list.filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
 const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -104,12 +111,22 @@ const DATED = /^(date|datetime-local|month|week|time)$/;
 const TARGET = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
   '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
   '[role=option], [tabindex]:not([tabindex="-1"])';
-const shown = (el) => {
-  for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
-    const cs = css(e);
-    if (cs.visibility === 'hidden' || cs.visibility === 'collapse' || cs.opacity === '0') return false;
+// checkVisibility() is false for an element with no box, display: contents included, though that one draws what it holds:
+// https://drafts.csswg.org/cssom-view-1/#dom-element-checkvisibility
+const shown = (node) => {
+  if (css(node.nodeType === 1 ? node : node.parentElement).visibility !== 'visible') return false;
+  let n = node;
+  while (n.nodeType !== 1 || css(n).display === 'contents') {
+    const holder = n.parentElement;
+    if (shutIn(holder, n) || css(holder).contentVisibility === 'hidden') return false;
+    n = holder;
   }
-  return true;
+  return n.checkVisibility({ opacityProperty: true });
+};
+const drawsOwnText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data) && shown(n));
+const shutBy = (el) => {
+  for (let e = el; e.parentElement; e = e.parentElement) if (shutIn(e.parentElement, e) && shown(e.parentElement)) return e.parentElement;
+  return null;
 };
 const opacity = (el) => { let o = 1; for (let e = el; e && e.nodeType === 1; e = e.parentElement) o *= parseFloat(css(e).opacity); return o; };
 const ancestorsOf = (el) => { const out = []; for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) out.push(e); return out; };
@@ -192,6 +209,7 @@ const visiblePart = (el, r) => {
   return r;
 };
 """
+)
 
 
 def page_js(body):
