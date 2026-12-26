@@ -26,7 +26,8 @@ flow = siblings.load(str(SCRIPTS), "check-flow.py")
 runner = siblings.load(str(SCRIPTS), "runner.py")
 
 FACE = pathlib.Path(HERE, "fixtures", "text", "quicksand.ttf")
-DELAY_S = 0.3  # guess, past the ~100 ms an optional face is waited for, #865
+DELAY_S = 0.3  # guess, #865
+LATE_MS = 60  # guess, inside DELAY_S so the first face is still loading, #865
 RUN_S = 180  # guess, #501
 NAMED = (
     "  - the web face Slow 400 never loaded, so its text is drawn in a fallback; "
@@ -62,12 +63,15 @@ EXTRAS = {
   link.rel = 'stylesheet';
   link.href = '/face.css?{display}&second';
   document.head.append(link);
-}}, 60)</script>""",
-    "local": """<style>
-@font-face {{ font-family: "Slow Fallback"; src: local("No Such Font"); size-adjust: 98% }}
-body {{ font-family: Slow, "Slow Fallback", monospace }}
-</style>""",
+}}, {late})</script>""",
+    "local": """<link rel="stylesheet" href="/local.css">
+<style>body {{ font-family: Slow, "Slow Fallback", monospace }}</style>
+<b>illicitly willing</b>""",
 }
+LOCAL_CSS = """@media all {
+  @font-face { font-family: "Slow Fallback"; src: local("No Such Font"); size-adjust: 98% }
+  @font-face { font-family: Slow; font-weight: 700; src: local("No Such Font") }
+}"""
 
 
 class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
@@ -84,7 +88,7 @@ class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
                 "text/html",
                 PAGE.format(
                     query=url.query.partition("&")[0],
-                    extra=EXTRAS.get(extra, "").format(display=display),
+                    extra=EXTRAS.get(extra, "").format(display=display, late=LATE_MS),
                     text="illicitly willing little lilies fill still hills " * 20,
                     wide="illicitly willing little lilies " * 8,
                 ).encode(),
@@ -93,6 +97,7 @@ class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
                 "text/css",
                 f"@font-face {{ font-family: {family}; font-weight: 400; src: url({font}?{extra}); font-display: {display} }}".encode(),
             ),
+            "/local.css": ("text/css", LOCAL_CSS.encode()),
             "/slow.ttf": ("font/ttf", FACE.read_bytes()),
             "/logo.svg": ("image/svg+xml", LOGO.encode()),
         }.get(url.path)
@@ -220,13 +225,19 @@ class WebFace(unittest.TestCase):  # #865
     def test_a_motion_records_load_draws_a_late_optional_face(self):
         widths = []
         with runner.chromium() as browser:
-            for display in ("optional", "block"):
+            for display, clock in (
+                ("block", False),
+                ("optional", False),
+                ("optional", True),
+            ):
                 at = types.SimpleNamespace(
                     url=f"{self.origin}/?{display}", timeout=runner.LOAD_TIMEOUT_MS
                 )
-                page = flow.Opener(browser, at)({"width": 1440, "height": 900})
+                page = flow.Opener(browser, at)(
+                    {"width": 1440, "height": 900}, clock=clock
+                )
                 widths.append(page.evaluate("mover.offsetWidth"))
-        self.assertEqual(*widths)
+        self.assertEqual(len(set(widths)), 1, widths)
 
     def test_a_second_optional_face_starting_during_the_first_is_drawn(self):
         widths = []
@@ -240,17 +251,55 @@ class WebFace(unittest.TestCase):  # #865
                     widths.append(page.evaluate("late.offsetWidth"))
         self.assertEqual(*widths)
 
-    def test_a_missing_local_fallback_face_is_no_failure(self):
+    def test_a_missing_local_face_is_no_failure_and_hides_none(self):
         errors = "[...document.fonts].filter((f) => f.status === 'error').length"
         with runner.chromium() as browser:
-            for display, failed in (("swap", 0), ("gone", 1)):
+            for display, failed in (("swap", []), ("gone", [NAMED])):
                 with conditions.open_page(
                     browser, f"{self.origin}/?{display}&local"
                 ) as page:
-                    self.assertEqual(len(conditions.failed_faces(page)), failed)
-                    self.assertEqual(page.evaluate(errors), failed + 1)
+                    conditions.settle(page)
+                    named = [f"  - {why}\n" for why in conditions.failed_faces(page)]
+                    self.assertEqual(named, failed)
+                    self.assertEqual(page.evaluate(errors), len(failed) + 2)
+            with conditions.open_page(browser, f"{self.origin}/?gone") as page:
+                page.add_style_tag(
+                    content="@font-face { font-family: Both; src: url(/gone.ttf) }"
+                    "@font-face { font-family: Both; src: local('No Such Font') }"
+                )
+                page.evaluate("document.fonts.load('17px Both').catch(() => {})")
+                self.assertEqual(len(conditions.failed_faces(page)), 2)
 
-    def test_an_unused_face_is_no_failure_and_optional_still_reads_as_written(self):
+    def test_a_face_that_never_answers_times_out(self):
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+        with (
+            runner.chromium() as browser,
+            conditions.open_page(browser, f"{self.origin}/?swap") as page,
+        ):
+            held = []
+            page.route("**/held.ttf", lambda route: held.append(route))
+            page.evaluate(
+                "() => { const f = new FontFace('Held', 'url(/held.ttf)'); document.fonts.add(f); f.load(); }"
+            )
+            page.set_default_timeout(1000 * DELAY_S)
+            with self.assertRaises(PlaywrightTimeoutError):
+                conditions.failed_faces(page)
+            held[0].abort()
+
+    def test_optional_and_fallback_are_drawn_as_block_and_read_as_written(self):
+        drawn = "(f) => Object.getOwnPropertyDescriptor(FontFace.prototype, 'display').get.call(f)"
+        read = f"[...document.fonts].map((f) => [f.display, ({drawn})(f)])"
+        with runner.chromium() as browser:
+            for display, as_drawn in (
+                ("optional", "block"),
+                ("fallback", "block"),
+                ("swap", "swap"),
+            ):
+                with conditions.open_page(browser, f"{self.origin}/?{display}") as page:
+                    self.assertEqual(page.evaluate(read), [[display, as_drawn]])
+
+    def test_an_unused_face_is_no_failure(self):
         with (
             runner.chromium() as browser,
             conditions.open_page(browser, f"{self.origin}/?optional") as page,
@@ -261,8 +310,8 @@ class WebFace(unittest.TestCase):  # #865
             conditions.settle(page)
             self.assertEqual(conditions.failed_faces(page), [])
             self.assertEqual(
-                page.evaluate("[...document.fonts].map((f) => [f.status, f.display])"),
-                [["loaded", "optional"], ["unloaded", "auto"]],
+                page.evaluate("[...document.fonts].map((f) => f.status)"),
+                ["loaded", "unloaded"],
             )
 
 

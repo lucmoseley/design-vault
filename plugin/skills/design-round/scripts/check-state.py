@@ -180,6 +180,7 @@ rule_table = siblings.load(HERE, "rule-table.py")
 conditions = siblings.load(HERE, "conditions.py")
 markup = siblings.load(HERE, "check-markup.py")
 probe = siblings.load(HERE, "probe.py")
+sheets = siblings.load(HERE, "sheets.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -558,7 +559,7 @@ class Run:
             guard(page.context, self.url)
             pointer.settle(page)
             if hover_sheets:
-                sheets(page)
+                stash_sheets(page)
             yield page
 
     def part(self, line, ans):
@@ -619,16 +620,8 @@ def rest(page):
     quick(page)
 
 
-def sheets(page):
-    cdp = page.context.new_cdp_session(page)
-    ids = []
-    cdp.on("CSS.styleSheetAdded", lambda e: ids.append(e["header"]["styleSheetId"]))
-    cdp.send("DOM.enable")
-    cdp.send("CSS.enable")
-    texts = [
-        cdp.send("CSS.getStyleSheetText", {"styleSheetId": i})["text"] for i in ids
-    ]
-    cdp.detach()
+def stash_sheets(page):
+    texts = [text for _, text in sheets.attached(page)]
     page.evaluate("(texts) => { window.__stSheets = texts; }", texts)
 
 
