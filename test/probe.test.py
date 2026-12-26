@@ -928,21 +928,29 @@ class Sweep(unittest.TestCase):
                 )
         self.assertEqual(scrolled, 0)
 
+    def calls(self, table):
+        page = BROWSER.new_page()
+        self.addCleanup(page.close)
+        page.goto(CASCADE)
+        rules = probe.parse(table)
+        probe.read(page, rules)
+        with (
+            unittest.mock.patch.object(page, "evaluate", wraps=page.evaluate) as asked,
+            unittest.mock.patch.object(page, "locator", wraps=page.locator) as located,
+        ):
+            got = probe.read(page, rules)
+        return len(got), asked.call_count, located.call_count
+
     def test_rules_that_select_alike_read_the_page_once(self):
         # #833
-        fetch, calls = probe._fetch, []
-        probe._fetch = lambda *a, **k: calls.append(a[1].text) or fetch(*a, **k)
-        try:
-            got = values(
-                CASCADE,
+        self.assertEqual(
+            self.calls(
                 "A | css:p | style:color | present\n"
                 "B | css:p where style:margin-top >= 1px | text | present\n"
-                "C | css:p | count | >= 1\n",
-            )
-        finally:
-            probe._fetch = fetch
-        self.assertEqual(calls, ["css:p"])
-        self.assertEqual(len(got), 3)
+                "C | css:p | count | >= 1\n"
+            ),
+            (3, 0, 1),
+        )
 
     def test_selections_read_together_read_as_each_does_alone_924(self):
         lines = [
@@ -984,19 +992,12 @@ class Sweep(unittest.TestCase):
         self.assertEqual(len(found), 6)
 
     def test_two_selections_take_one_call_to_the_page_924(self):
-        page = BROWSER.new_page()
-        self.addCleanup(page.close)
-        page.goto(CASCADE)
-        rules = probe.parse(
-            "A | css:p | style:color | present\nB | css:div | style:color | present"
+        self.assertEqual(
+            self.calls(
+                "A | css:p | style:color | present\nB | css:div | style:color | present"
+            ),
+            (2, 1, 0),
         )
-        probe.read(page, rules)
-        with (
-            unittest.mock.patch.object(page, "evaluate", wraps=page.evaluate) as asked,
-            unittest.mock.patch.object(page, "locator", wraps=page.locator) as located,
-        ):
-            probe.read(page, rules)
-        self.assertEqual((asked.call_count, located.call_count), (1, 0))
 
     def test_rules_that_share_a_selection_keep_their_own_filters_847(self):
         got = values(
