@@ -1,4 +1,5 @@
 import contextlib
+import io
 import json
 import os
 import pathlib
@@ -39,7 +40,7 @@ CONTAINERS = pathlib.Path(FIXTURES, "cascade-containers.html").resolve().as_uri(
 NAMES = pathlib.Path(FIXTURES, "cascade-names.html").resolve().as_uri()
 ATTRIBUTE = pathlib.Path(FIXTURES, "cascade-attribute.html").resolve().as_uri()
 LINKED = pathlib.Path(FIXTURES, "cascade-linked.html").resolve().as_uri()
-UNREAD = pathlib.Path(FIXTURES, "cascade-linked-unread.html").resolve().as_uri()
+ODD = pathlib.Path(FIXTURES, "cascade-linked-odd.html").resolve().as_uri()
 QUIRKS = pathlib.Path(FIXTURES, "cascade-linked-quirks.html").resolve().as_uri()
 CONDITIONS = (
     pathlib.Path(HERE, "fixtures", "drivers", "conditions.html").resolve().as_uri()
@@ -661,12 +662,89 @@ class Sweep(unittest.TestCase):
         self.assertEqual(from_file, served)
         self.assertEqual(from_file[0][0][0], {"p#bare": "", "p#unitless": "20px"})
 
-    def test_a_linked_sheet_left_unread_still_answers_from_a_file_850(self):
-        got, _ = self.asked(UNREAD, "A | css:p | authored:color | present", [320, 330])
+    def test_a_linked_sheet_with_an_odd_address_reads_as_over_http_850(self):
+        table = "A | css:p | authored:color | present\nB | sheet | decl:color | present"
+        from_file, _ = self.asked(ODD, table, [320, 330])
         self.assertEqual(
-            [line[0] for line in got],
-            [{"p#beside": "rgb(1, 2, 3)", "p#renamed": "rgb(4, 5, 6)"}] * 2,
+            from_file,
+            [
+                [
+                    {"p#beside": "rgb(1, 2, 3)", "p#renamed": "rgb(4, 5, 6)"},
+                    {"#beside": "rgb(1, 2, 3)", "#renamed": "rgb(4, 5, 6)"},
+                ]
+            ]
+            * 2,
         )
+
+    def test_a_linked_sheet_edited_between_loads_reads_as_drawn_850(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page, sheet = pathlib.Path(folder, "p.html"), pathlib.Path(folder, "p.css")
+            page.write_text(
+                '<!doctype html><meta charset="utf-8">'
+                '<link rel="stylesheet" href="p.css"><p id="a">Text</p>',
+                encoding="utf8",
+            )
+            sheet.write_text("#a { color: rgb(255, 0, 0); }", encoding="utf8")
+            load, loads = probe.layout.load, []
+
+            def edited(*args, **options):
+                got = load(*args, **options)
+                loads.append(got)
+                if len(loads) == 1:
+                    sheet.write_text("#a { color: rgb(0, 128, 0); }", encoding="utf8")
+                return got
+
+            probe.layout.load = edited
+            try:
+                got, _ = self.asked(
+                    page.as_uri(),
+                    "A | css:p | authored:color | present\nB | css:p | style:color | present",
+                    [320, 330, 340],
+                )
+            finally:
+                probe.layout.load = load
+        self.assertEqual(got[0][0], got[0][1])
+        self.assertEqual(
+            got[1:], [[{"p#a": "rgb(0, 128, 0)"}, {"p#a": "rgb(0, 128, 0)"}]] * 2
+        )
+
+    def test_a_linked_sheet_s_encoding_is_the_browser_s_850(self):
+        for name, charset, sheet in (
+            ("marked", '<meta charset="utf-8">', "\ufeff.a { color: rgb(1, 2, 3); }"),
+            (
+                "inherited",
+                '<meta charset="windows-1252">',
+                ".é { color: rgb(1, 2, 3); }",
+            ),
+        ):
+            with self.subTest(name), tempfile.TemporaryDirectory() as folder:
+                page = pathlib.Path(folder, "p.html")
+                page.write_text(
+                    f"<!doctype html>{charset}"
+                    '<link rel="stylesheet" href="p.css"><p class="a é">Text</p>',
+                    encoding="utf8",
+                )
+                pathlib.Path(folder, "p.css").write_text(sheet, encoding="utf8")
+                got, _ = self.asked(
+                    page.as_uri(),
+                    "A | css:p | authored:color | present\nB | css:p | style:color | present",
+                    [320],
+                )
+                self.assertEqual(
+                    [list(line.values()) for line in got[0]], [["rgb(1, 2, 3)"]] * 2
+                )
+
+    def test_a_sheet_the_sheet_reads_leave_out_is_reported_once_850(self):
+        said = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stderr(said):
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                '<!doctype html><link rel="stylesheet" href="gone.css"><p>Text</p>',
+                encoding="utf8",
+            )
+            for _ in range(2):
+                values(page.as_uri(), "A | sheet | decl:color | present")
+        self.assertEqual(said.getvalue().count("gone.css is left out"), 1)
 
     def test_a_linked_sheet_s_rules_are_selected_from_a_file_850(self):
         table = "A | sheet where decl:src matches local | decl:size-adjust | present"

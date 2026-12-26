@@ -110,6 +110,8 @@ EDGE = 1
 SNAP = 1 / 64
 # guess, #311
 FILL_PROBE = 16
+# guess, #867
+PHRASE = 3  # ruling:R867-2
 
 
 def parse_value(mode, value):
@@ -138,7 +140,7 @@ READ_JS = (
     + "  const label = "
     + "%LABEL%"
     + r""";
-  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP } = args;
+  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE } = args;
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
@@ -162,11 +164,16 @@ READ_JS = (
     return null;
   };
   const range = document.createRange();
-  const textBoxes = (el, free) => {
+  const textNodes = (el) => {
     const out = [];
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-      if (!/\S/.test(n.data) || !n.parentElement || !drawn(n.parentElement) || n.parentElement.closest('svg') || (free && pinned(n.parentElement))) continue;
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (/\S/.test(n.data) && n.parentElement && drawn(n.parentElement) && !n.parentElement.closest('svg')) out.push(n);
+    return out;
+  };
+  const textBoxes = (el, free) => {
+    const out = [];
+    for (const n of textNodes(el)) {
+      if (free && pinned(n.parentElement)) continue;
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) if (r.width > 0 && r.height > 0) out.push(r);
     }
@@ -208,6 +215,32 @@ READ_JS = (
     const links = list ? [...list.children].map((li) => li.querySelector(':scope > a[href], :scope > * > a[href]')).filter(Boolean)
       : [...nav.querySelectorAll('a[href]')];
     return links;
+  };
+  const isBar = (r) => Math.abs(r.bottom - vh) <= EDGE && r.width >= vw - EDGE && r.width > r.height;
+  const isRail = (r) => (r.left <= EDGE || r.right >= vw - EDGE) && r.height > r.width;
+  const holders = (nav) => {
+    const out = [];
+    for (let e = nav.parentElement; e && e !== document.body && !(mainEl && e.contains(mainEl)); e = e.parentElement) if (drawn(e)) out.push(e);
+    return out;
+  };
+  const heldInBar = (nav) => {
+    const n = box(nav);
+    return holders(nav).map(box).some((r) => isBar(r) && r.top <= n.top + EDGE && r.bottom >= n.bottom - EDGE);
+  };
+  const heldInRail = (nav) => {
+    const n = box(nav), stacked = rowsOf(topLinks(nav).filter(drawn)).every((row) => row.length === 1);
+    const besideContent = (e) => all.some((o) => !e.contains(o) && !o.contains(e) && drawn(o) && beside(box(o), box(e)));
+    return stacked && holders(nav).some((e) => {
+      const r = box(e);
+      return isRail(r) && r.left <= n.left + EDGE && r.right >= n.right - EDGE && besideContent(e);
+    });
+  };
+  const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+  const inSentence = (link) => {
+    const item = link.closest('li');
+    if (!item) return false;
+    const beyond = textNodes(item).filter((n) => !n.parentElement.closest(`a[href], ${BUTTON}`) && box(n.parentElement).width > EDGE);
+    return beyond.flatMap((n) => [...words.segment(n.data)]).filter((w) => w.isWordLike && /\p{L}/u.test(w.segment)).length >= PHRASE;
   };
   const toggleFor = (el) => {
     const ids = [el, ...el.querySelectorAll('[id]')].map((e) => e.id).filter(Boolean);
@@ -504,7 +537,7 @@ READ_JS = (
   if (on('nav-strip') && phone) {
     for (const nav of document.querySelectorAll('nav, [role="navigation"]')) {
       if (crumbs(nav)) continue;
-      const links = [...nav.querySelectorAll('a[href]')].filter(drawn);
+      const links = [...nav.querySelectorAll('a[href]')].filter((a) => drawn(a) && !inSentence(a));
       if (links.length < 2) continue;
       seen.add('nav-strip');
       const rows = rowsOf(links), s = scroller(links[0]);
@@ -583,8 +616,8 @@ READ_JS = (
       const inHeader = banner && banner.contains(shown) && box(banner).top + scrollY < vh;
       let want = null;
       if (brief.kind === 'site' && !inHeader) want = 'in the top header';
-      if (brief.kind === 'app' && narrow && !(Math.abs(r.bottom - vh) <= EDGE && r.width >= vw - EDGE)) want = 'in a bar along the bottom';
-      if (brief.kind === 'app' && !narrow && !((r.left <= EDGE || r.right >= vw - EDGE) && r.height > r.width)) want = 'in a rail beside the content';
+      if (brief.kind === 'app' && narrow && !isBar(r) && !(shown === nav && heldInBar(nav))) want = 'in a bar along the bottom';
+      if (brief.kind === 'app' && !narrow && !isRail(r) && !(shown === nav && heldInRail(nav))) want = 'in a rail beside the content';
       if (want) fault('nav-place', label(shown), `sits at ${px(r.left)}, ${px(r.top)}, not ${want} ${brief.kind === 'app' ? 'an app' : 'a site'}'s nav takes ${narrow ? 'under' : 'from'} ${lines['nav-place'].under} px`);
     }
   }
@@ -605,7 +638,8 @@ READ_JS = (
       const most = oneUnder(lines.panes) ? lines.panes.few : lines.panes.most;
       if (side.length + 1 > most) fault('panes', label(mainEl), `sets ${side.length + 1} panes side by side, where a ${vw} by ${vh} px window allows ${most}`);
       const head = banner && drawn(banner) && !/absolute|fixed/.test(css(banner).position) ? box(banner) : null;
-      if (head && head.bottom > m.top + EDGE) fault('panes', label(banner), `does not span the top above the panes`);
+      const appNav = head && brief.kind === 'app' && nav && banner.contains(nav) && (beside(head, m) || isBar(head)); // ruling:R867-1
+      if (head && !appNav && head.bottom > m.top + EDGE) fault('panes', label(banner), `does not span the top above the panes`);
       if (footer && drawn(footer) && box(footer).top < m.bottom - EDGE) fault('panes', label(footer), `does not span the bottom below the panes`);
     }
   }

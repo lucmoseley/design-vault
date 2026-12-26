@@ -40,6 +40,8 @@ pathlib.Path(NO_CHANGE).write_text(
     "vault.fluid-type | size | 1\n"
 )
 RECORDS = ["--widths", "390-1400", "--step", "310", "--records"]
+DEVICES = ["--widths", "320-2560", "--step", "320", "--records"]
+PHONE = ["--widths", "320-320", "--records"]
 RECORD_FACTS = [
     "--parts",
     os.path.join(FIXTURES, "tier01-parts.json"),
@@ -105,6 +107,22 @@ RUNS = {
     "records-site": ("tier01-real-site.html", [*RECORDS, "--brief", "kind=site"]),
     "records-app": ("tier01-real-app.html", [*RECORDS, "--brief", "kind=app"]),
     "records-overlay": ("tier01-real-overlay.html", [*RECORDS, "--brief", "kind=site"]),
+    "header-rail-app": ("nav-header-rail.html", [*DEVICES, "--brief", "kind=app"]),
+    "header-rail-site": ("nav-header-rail.html", [*DEVICES, "--brief", "kind=site"]),
+    "header-rail-bare": ("nav-header-rail.html", DEVICES),
+    "header-overlap": ("nav-header-overlap.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-long-rail": ("nav-long-rail.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-no-main-rail": ("nav-no-main-rail.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-menu-in-rail": ("nav-menu-in-rail.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-list-pane": ("nav-list-pane.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-shell-below": ("nav-shell-below.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-escaped": ("nav-escaped.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-beside-header": ("nav-beside-header.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-inset": ("nav-inset-wrapper.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-no-main": ("nav-no-main.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-fixed": ("nav-fixed-in-header.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-footer-list": ("nav-footer-list.html", PHONE),
+    "nav-rows": ("nav-rows.html", PHONE),
     "columns-clean": ("tier01-columns-clean.html", RECORDS),
     "columns-fault": ("tier01-columns-fault.html", RECORDS),
     "columns-beside": ("tier01-columns-beside.html", RECORDS),
@@ -1520,6 +1538,77 @@ class Records(unittest.TestCase):
         self.assertEqual(
             DONE["records-overlay"][3]["records"]["answers"]["vault.footer-narrow"],
             "pass",
+        )
+
+    def faults_of(self, run, kind):
+        code, stdout, stderr, found, _ = DONE[run]
+        faults = [
+            (r["from"], r["to"], r["subject"], r["detail"])
+            for r in found["records"]["ranges"]
+            if r["kind"] == kind
+        ]
+        self.assertEqual(code, 1 if found["records"]["ranges"] else 0, stdout + stderr)
+        return faults
+
+    def test_an_apps_navigation_passes_in_the_box_that_is_its_rail_or_bar_867(self):
+        for run in ("header-rail-app", "nav-fixed", "nav-long-rail"):
+            for kind in ("nav-place", "panes"):
+                self.assertEqual(self.faults_of(run, kind), [], run)
+        self.assertEqual(self.faults_of("nav-no-main-rail", "nav-place"), [])
+
+    def test_a_header_that_is_no_apps_rail_or_bar_must_span_the_top_867(self):
+        fault = "does not span the top above the panes"
+        for run, header in (
+            ("header-rail-site", "div.shell > header"),
+            ("header-rail-bare", "div.shell > header"),
+            ("header-overlap", "header"),
+            ("nav-beside-header", "div.shell > header"),
+        ):
+            self.assertEqual(
+                self.faults_of(run, "panes"), [(320, 2560, header, fault)], run
+            )
+
+    def test_a_box_that_is_no_rail_or_bar_does_not_place_its_navigation_867(self):
+        for run, subject, at in (
+            ("nav-inset", "div.first > nav", "200 px, 0 px"),
+            ("nav-no-main", "div.page > nav", "20 px, 20 px"),
+            ("nav-list-pane", "div.shell > div.list > nav", "8 px, 8 px"),
+            ("nav-shell-below", "div.shell > nav", "0 px, 464 px"),
+            ("nav-escaped", "div.shell > header > nav", "220 px, 0 px"),
+        ):
+            self.assertEqual(
+                self.faults_of(run, "nav-place"),
+                [
+                    (
+                        320,
+                        2560,
+                        subject,
+                        f"sits at {at}, not in a bar along the bottom an app's nav takes under 600 px",
+                    )
+                ],
+                run,
+            )
+
+    def test_a_menu_button_in_a_rail_or_bar_is_not_the_navigation_867(self):
+        self.assertEqual(
+            [f[:2] for f in self.faults_of("nav-menu-in-rail", "nav-place")],
+            [(320, 2560)],
+        )
+
+    def test_a_list_of_links_with_running_text_is_no_nav_strip_867(self):
+        self.assertEqual(self.faults_of("nav-footer-list", "nav-strip"), [])
+        self.assertEqual(
+            DONE["nav-footer-list"][3]["records"]["answers"]["vault.nav-strip"],
+            "no match",
+        )
+
+    def test_a_wrapping_link_row_fails_nav_strip_with_or_without_counts_867(self):
+        self.assertEqual(
+            [f[2:] for f in self.faults_of("nav-rows", "nav-strip")],
+            [
+                ("nav#count", "spills its 4 links onto 2 rows"),
+                ("nav#plain", "spills its 5 links onto 2 rows"),
+            ],
         )
 
     def test_side_by_side_columns_each_keep_their_own_text_edge(self):  # #508

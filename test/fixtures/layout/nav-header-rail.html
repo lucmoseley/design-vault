@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;font:16px/1.5 sans-serif}
+.shell{display:grid;grid-template-columns:200px 1fr;height:100dvh}
+header{background:#eee;padding:8px}
+nav ul{list-style:none;margin:0;padding:0}
+main{overflow:auto;padding:16px}
+@media (max-width:599px){.shell{grid-template-columns:1fr;grid-template-rows:1fr auto}header{grid-row:2}nav ul{display:flex;justify-content:space-between}}
+</style></head><body>
+<div class="shell">
+<header><nav aria-label="Main"><ul><li><a href="/a">Today</a></li><li><a href="/b">Log</a></li><li><a href="/c">Plan</a></li></ul></nav></header>
+<main><h1>Today</h1><p>Three sessions this week.</p></main>
+</div>
+</body></html>

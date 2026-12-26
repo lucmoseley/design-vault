@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>routes</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+  iframe { display: none; width: 300px; height: 100px; border: 0 }
+  iframe.on { display: block }
+</style>
+<nav><a href="#today">Today</a><a href="#">Home</a><a href="#food">Food</a><a href="#training">Training</a><a href="#gone">Gone</a></nav>
+<iframe id="page-today" src="about:blank"></iframe><iframe id="page-food" src="about:blank"></iframe><iframe id="page-training" src="about:blank"></iframe>
+<script>
+  const show = () => {
+    const on = document.getElementById('page-' + location.hash.slice(1)) || document.getElementById('page-today');
+    for (const f of document.querySelectorAll('iframe')) f.classList.toggle('on', f === on);
+  };
+  addEventListener('hashchange', show);
+  show();
+</script>

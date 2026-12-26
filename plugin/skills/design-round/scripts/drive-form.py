@@ -380,7 +380,7 @@ def fill(page, form=None, *, bad=(), values=None, timeout=TIMEOUT_MS):
     submits = _arm(page)
     page.evaluate(MARK_JS)
     out = []
-    with _watch(page) as flying:
+    with in_flight(page) as flying:
         for field in found:
             value, planted, note = _choose(page, field, bad, values)
             before = submits.count
@@ -504,7 +504,7 @@ def submit(page, form=None, *, by="button", timeout=TIMEOUT_MS):
 
 def after(page, action, *, timeout=TIMEOUT_MS):
     page.evaluate(MARK_JS)
-    with _watch(page) as flying:
+    with in_flight(page) as flying:
         action()
         return _settle(page, flying, timeout)
 
@@ -528,7 +528,7 @@ def _arm(page):
 
 
 @contextlib.contextmanager
-def _watch(page):
+def in_flight(page):
     flying = set()
 
     def started(request):
