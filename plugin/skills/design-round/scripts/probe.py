@@ -149,6 +149,7 @@ conditions = siblings.load(HERE, "conditions.py")
 page_shot = siblings.load(HERE, "page-shot.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 progress = siblings.load(HERE, "progress.py")
+sheets = siblings.load(HERE, "sheets.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -1080,21 +1081,11 @@ def _with_sheets(page, script, **given):
 
 
 def _sheet_texts(page):
-    devtools = page.context.new_cdp_session(page)
-    headers = []
-    devtools.on("CSS.styleSheetAdded", lambda e: headers.append(e["header"]))
-    try:
-        devtools.send("DOM.enable")
-        devtools.send("CSS.enable")
-        return {
-            h["sourceURL"]: devtools.send(
-                "CSS.getStyleSheetText", {"styleSheetId": h["styleSheetId"]}
-            )["text"]
-            for h in headers
-            if not h["isInline"] and h["sourceURL"]
-        }
-    finally:
-        devtools.detach()
+    return {
+        h["sourceURL"]: text
+        for h, text in sheets.attached(page)
+        if not h["isInline"] and h["sourceURL"]
+    }
 
 
 def _authored(page, names):

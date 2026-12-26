@@ -154,7 +154,7 @@ class PhonePointer(unittest.TestCase):
         return page
 
     def by_look(self, width):
-        at = types.SimpleNamespace(url=TALL, **self.view(width))
+        at = types.SimpleNamespace(url=TALL, after=0, **self.view(width))
         page = look.settled_page(self.browser, at)
         self.addCleanup(page.close)
         return page

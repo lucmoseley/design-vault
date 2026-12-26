@@ -767,7 +767,8 @@ def sweep(page):
 def measure(at, launch=None):
     with (
         runner.chromium(launch=launch) as browser,
-        browser.new_context(
+        runner.new_context(
+            browser,
             viewport=at.viewport_size,
             reduced_motion="reduce" if at.reduced_motion else "no-preference",
         ) as context,
@@ -791,6 +792,7 @@ def measure(at, launch=None):
                     "shown": NAMES_SHOWN,
                 },
             )
+            reasons += conditions.failed_faces(page)
             if reasons:
                 raise runner.UnmeasurableError(reasons)
             sample = page.evaluate(PREPARE_JS)
@@ -943,7 +945,7 @@ class Opener:
         self.browser, self.at, self.contexts = browser, at, []
 
     def __call__(self, viewport, *, extra=None, init=(), clock=False):
-        ctx = self.browser.new_context(viewport=viewport, **(extra or {}))
+        ctx = runner.new_context(self.browser, viewport=viewport, **(extra or {}))
         self.contexts.append(ctx)
         if clock:
             start = time.time()
@@ -955,7 +957,7 @@ class Opener:
         page = ctx.new_page()
         page.set_default_timeout(self.at.timeout)
         page.goto(self.at.url, wait_until="load", timeout=runner.LOAD_TIMEOUT_MS)
-        page.evaluate("document.fonts.ready.then(() => 0)")
+        conditions.refuse_failed_faces(page)
         return page
 
     def close(self):
@@ -1507,7 +1509,12 @@ def records_main(at, launch=None):
     when, json_path = answers_file.start(at.out, "motion.json")
     importlib.import_module("numpy")
     importlib.import_module("PIL")
-    got, code = runner.run_browser(lambda: run_records(at, launch), at.timeout, at.url)
+    got, code = runner.run_browser(
+        lambda: run_records(at, launch),
+        at.timeout,
+        at.url,
+        (f"cannot check {at.url}, because this page:", "No motion record is answered."),
+    )
     if code:
         return code
     answer = records.answers(at.lines, got)
