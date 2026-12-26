@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+body{margin:0;font:16px/1.5 sans-serif}
+nav ul{list-style:none;margin:0;padding:0}
+.shell{display:grid;height:100dvh}
+header,main{grid-area:1/1}
+header{background:#eee;justify-self:start;padding:8px;width:184px;z-index:1}
+main{background:#cde}
+@media (max-width:599px){header{align-self:end;justify-self:stretch;width:auto}}
+</style></head><body>
+<div class="shell">
+<header><nav aria-label="Main"><ul><li><a href="/a">Today</a></li><li><a href="/b">Log</a></li><li><a href="/c">Plan</a></li></ul></nav></header>
+<main aria-label="Map"></main>
+</div>
+</body></html>

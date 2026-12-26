@@ -1,11 +1,20 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 body{margin:0;font:16px/1.5 sans-serif}
-.away{clip-path:inset(50%);height:1px;overflow:hidden;position:absolute;white-space:nowrap;width:1px}
-nav ul{display:flex;flex-wrap:wrap;gap:8px 24px;list-style:none;margin:0;padding:0}
+nav ul{display:grid;gap:8px;list-style:none;margin:0;padding:0}
+#card{display:grid;gap:8px}
+#plain ul,#card{grid-template-columns:repeat(3,1fr)}
+#count ul{grid-template-columns:repeat(4,1fr)}
+.small{height:1px;overflow:hidden;position:absolute;white-space:nowrap;width:1px}
+.unseen{position:absolute;visibility:hidden}
+.off{left:-9999px;position:absolute}
+.rect{clip:rect(0 0 0 0);position:absolute}
+.inset{clip-path:inset(50%);position:absolute}
+.shut{max-height:0;overflow:hidden}
 </style></head><body>
 <main><h1>Meals</h1>
 <nav id="plain" aria-label="Meals"><ul><li><a href="/a">Breakfast</a></li><li><a href="/b">Lunch</a></li><li><a href="/c">Dinner</a></li><li><a href="/d">Snacks</a></li><li><a href="/e">Drinks</a></li></ul></nav>
-<nav id="count" aria-label="Sessions"><ul><li><a href="/f">Planned</a> <span>12 new today</span></li><li><a href="/g">Done</a> <span>(48)</span> <span class="away">unread messages in Inbox</span></li><li><a href="/h">Missed</a> <span>3 / 12 new</span> <span style="position:absolute;visibility:hidden">since you last looked</span></li><li><a href="/i">Moved</a> <button>Mark all as read</button></li></ul></nav>
+<nav id="count" aria-label="Sessions"><ul><li><a href="/s0">Planned</a> <span>12 new today</span></li><li><a href="/s1">Done</a> <span class="small"><b>unread messages in Inbox</b></span></li><li><a href="/s2">Missed</a> <span>3 / 12 new</span></li><li><a href="/s3">Moved</a> <button>Mark all as read</button></li><li><a href="/s4">Saved</a> <span class="unseen">unread messages in Inbox</span></li><li><a href="/s5">Shared</a> <span class="off">unread messages in Inbox</span></li><li><a href="/s6">Skipped</a> <span class="rect">unread messages in Inbox</span></li><li><a href="/s7">Swapped</a> <span class="inset">unread messages in Inbox</span></li><li><a href="/s8">Muted</a> <div class="shut"><p>Sessions you have muted</p></div></li></ul></nav>
+<ul><li><h2>Kitchen</h2><p>Open to guests all day.</p><nav id="card" aria-label="Kitchen"><a href="/a">Breakfast</a><a href="/b">Lunch</a><a href="/c">Dinner</a><a href="/d">Snacks</a><a href="/e">Drinks</a></nav></li></ul>
 </main>
 </body></html>
