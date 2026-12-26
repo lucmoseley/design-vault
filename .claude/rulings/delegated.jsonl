@@ -12,3 +12,5 @@
 {"id":"R868-1","issue":868,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/868#issuecomment-8103908482","governs":[]}
 {"id":"R869-1","issue":869,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/869#issuecomment-8103963345","governs":[]}
 {"id":"R870-1","issue":870,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/870#issuecomment-8104230184","governs":[]}
+{"id":"R871-1","issue":871,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/871#issuecomment-8106268050","governs":["plugin/skills/design-critique/rules/overlays.md#vault.cookie-banner"]}
+{"id":"R871-2","issue":871,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/871#issuecomment-8106268735","governs":[]}
