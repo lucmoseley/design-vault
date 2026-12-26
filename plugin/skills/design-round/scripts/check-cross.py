@@ -188,7 +188,7 @@ def _open(page, url):
     return page.evaluate(PAGE_JS)
 
 
-def crawl(browser, home, read=None, *, timeout, **context):
+def crawl(browser, home, read=None, *, timeout, follow=True, **context):
     from playwright.sync_api import Error as PlaywrightError
 
     pages, unread, queue, seen = {}, [], [_bare(home)], {_bare(home)}
@@ -212,7 +212,7 @@ def crawl(browser, home, read=None, *, timeout, **context):
             if read is not None:
                 got["read"] = read(page)
             pages.setdefault(got["url"], got)
-            for link in got["links"]:
+            for link in got["links"] if follow else ():
                 if link["href"] not in seen and on_site(home, link["href"]):
                     seen.add(link["href"])
                     queue.append(link["href"])
