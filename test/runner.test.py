@@ -75,6 +75,23 @@ class Spread(unittest.TestCase):
         for slot in held:
             slot.close()
 
+    def test_a_cgroups_idle_file_cache_counts_as_free_924(self):
+        groups = os.environ["DESIGN_VAULT_CGROUP_ROOT"]
+        for name, value in (
+            ("memory.max", str(8 << 30)),
+            ("memory.current", str(8 << 30)),
+            (
+                "memory.stat",
+                f"anon 0\ninactive_file {(runner.SPARE_MB + runner.BROWSER_MB) << 20}\n",
+            ),
+        ):
+            with open(os.path.join(groups, name), "w") as fh:
+                fh.write(value)
+        held = runner.extra_slots(2)
+        self.assertEqual(len(held), 1)
+        for slot in held:
+            slot.close()
+
     def test_a_slot_it_cannot_open_leaves_the_sweep_fewer_browsers_833(self):
         os.environ["DESIGN_VAULT_BROWSER_SLOTS"] = os.environ["DESIGN_VAULT_MEMINFO"]
         self.assertEqual(runner.extra_slots(2), [])

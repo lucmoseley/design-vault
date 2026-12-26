@@ -14,5 +14,5 @@
 <script>
   const show = () => { for (const s of document.querySelectorAll('section')) s.hidden = s.id !== (location.hash.slice(1) || 'home'); };
   addEventListener('hashchange', show);
-  show();
+  addEventListener('load', () => setTimeout(show));
 </script>
