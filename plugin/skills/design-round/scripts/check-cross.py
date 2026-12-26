@@ -204,7 +204,9 @@ def crawl(browser, home, read=None, *, timeout, **context):
                 if url == _bare(home):
                     raise
                 reason = runner.first_line(exc)
-                if "Download is starting" not in reason:
+                if "Download is starting" in reason:
+                    expected(exc, "a download, which is no page")
+                else:
                     unread.append((url, reason))
                 continue
             if read is not None:

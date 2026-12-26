@@ -77,6 +77,9 @@ SAME = "same"
 DEFAULT = "page as it loads"
 
 Block = collections.namedtuple("Block", "kind header given span brief compare rules")
+Reader = collections.namedtuple("Reader", "block given side span")
+# Playwright's own default: https://playwright.dev/python/docs/api/class-browser#browser-new-context-option-color-scheme
+UNSET = {"scheme": "light"}
 
 
 TableError = rule_table.TableError
@@ -200,7 +203,7 @@ def _rules(pending, block):
 
 
 def plan(blocks, *, widths, brief):
-    out, sweeps = {}, {}
+    out, sweeps, across = {}, {}, []
     for block in blocks:
         if block.brief:
             key, value = block.brief
@@ -209,68 +212,66 @@ def plan(blocks, *, widths, brief):
                 continue
             if brief[key] != value:
                 continue
-        span = _span(block, widths)
-        if span is None:
+        if block.kind == "across":
+            across.append(block)
             continue
-        sweep_key = (
-            (tuple(sorted(block.given.items())), tuple(span))
-            if block.kind == "plain"
-            else id(block)
-        )
-        sweeps.setdefault(sweep_key, []).append((block, span))
-    return out, list(sweeps.values())
+        span = [w for w in widths if _within(block, w)]
+        if not span:
+            continue
+        for side, given in enumerate(block.compare or (block.given,)):
+            key = tuple(sorted({**UNSET, **given}.items()))
+            sweeps.setdefault(key, []).append(Reader(block, given, side, span))
+    return out, list(sweeps.values()), across
 
 
 def run(browser, url, blocks, *, widths, heights, parts, brief, timeout, jobs=1):
-    out, sweeps = plan(blocks, widths=widths, brief=brief)
+    out, sweeps, across = plan(blocks, widths=widths, brief=brief)
     tick = progress.Progress("style").tick
+    total = len(sweeps) + len(across)
     looping = 0
-    for done, group in enumerate(sweeps, 1):
-        block_tick = functools.partial(tick, block=(done, len(sweeps)))
-        block, span = group[0]
-        if block.kind == "across":
-            out[id(block)] = _across(browser, url, block, parts=parts, timeout=timeout)
-            block_tick()
-            continue
-        if block.kind == "compare":
-            out[id(block)] = _compare(
-                browser,
-                url,
-                block,
-                widths=span,
-                heights=heights,
-                parts=parts,
-                timeout=timeout,
-                tick=block_tick,
-            )
-            continue
-        swept, loops = probe.sweep(
+    sides = collections.defaultdict(dict)
+    for done, readers in enumerate(sweeps, 1):
+        swept, loops = probe.sweep_pages(
             browser,
             url,
-            [rule for b, _ in group for rule in b.rules],
-            widths=span,
+            functools.partial(_read, readers, parts),
+            widths=[w for w in widths if any(w in r.span for r in readers)],
             heights=heights,
-            parts=parts,
             timeout=timeout,
-            tick=block_tick,
+            given=readers[0].given,
+            tick=functools.partial(tick, block=(done, total)),
             jobs=jobs,
-            keep_passes=False,
-            **block.given,
         )
         looping = max(looping, loops)
-        at = 0
-        for b, _ in group:
-            own = [(width, got[at : at + len(b.rules)]) for width, got in swept]
-            out[id(b)] = probe.findings(b.rules, own)
-            at += len(b.rules)
+        for n, reader in enumerate(readers):
+            sides[id(reader.block)][reader.side] = [
+                (width, got[n]) for width, got in swept if n in got
+            ]
+    for done, block in enumerate(across, len(sweeps) + 1):
+        out[id(block)] = _across(browser, url, block, parts=parts, timeout=timeout)
+        tick(block=(done, total))
+    for block in blocks:
+        if id(block) in sides:
+            got = sides[id(block)]
+            out[id(block)] = (
+                _compared(block, got[0], got[1])
+                if block.compare
+                else probe.findings(block.rules, got[0])
+            )
     return [(b, out[id(b)]) for b in blocks if id(b) in out], looping
 
 
-def _span(block, widths):
-    if block.kind == "across":
-        return []
-    span = [w for w in widths if not block.span or block.span[0] <= w <= block.span[1]]
-    return span or None
+def _within(block, width):
+    return not block.span or block.span[0] <= width <= block.span[1]
+
+
+def _read(readers, parts, page, width):
+    here = {n: r.block for n, r in enumerate(readers) if width in r.span}
+    rows = probe.Rows(page, [rule for b in here.values() for rule in b.rules], parts)
+    return {
+        n: rows.values(b.rules) if b.compare else probe.unpassed(rows.results(b.rules))
+        for n, b in here.items()
+    }
 
 
 def _finding(rid):
@@ -354,27 +355,10 @@ def _across(browser, url, block, *, parts, timeout):
     return _answered(out)
 
 
-def _compare(browser, url, block, *, widths, heights, parts, timeout, tick):
-    sides = []
-    for side, given in enumerate(block.compare, 1):
-        got = []
-        for n, (width, page, _) in enumerate(
-            probe.pages(
-                browser,
-                url,
-                widths=widths,
-                heights=heights,
-                timeout=timeout,
-                given=given,
-            ),
-            1,
-        ):
-            got.append((width, probe.values(page, block.rules, parts)))
-            tick(side=(side, len(block.compare)), width=(n, len(widths)))
-        sides.append(got)
+def _compared(block, one, other):
     out = {}
     names = [" ".join(f"{k}={v}" for k, v in g.items()) for g in block.compare]
-    for (width, first), (_, second) in zip(*sides, strict=True):
+    for (width, first), (_, second) in zip(one, other, strict=True):
         for n, rule in enumerate(block.rules):
             f = out.setdefault(rule.id, _finding(rule.id))
             under = collections.defaultdict(list)

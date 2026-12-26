@@ -113,8 +113,10 @@ or reads a page it has already driven (an overlay open, a field hovered):
 
     results = probe.read(page, rules, parts={"hero": ".hero"})
 
-`probe.sweep(..., keep_passes=False)` keeps of each width only what findings
-reads: the subjects that did not pass, and one that did for each rule.
+`probe.sweep_pages(browser, url, answer, ...)` loads the same widths and keeps
+what `answer(page, width)` gives at each. `probe.unpassed(results)` keeps only
+what findings reads: the subjects that did not pass, and one that did for each
+rule.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
@@ -574,8 +576,12 @@ ELEMENTS_JS = (
     const r = el.getBoundingClientRect();
     const x = r.left + r.width / 2, y = r.top + r.height / 2;
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) {
+      const were = [];
+      for (let up = el.parentNode; up; up = up.parentNode ?? up.host) if (up.scrollTo && up !== document) were.push([up, up.scrollLeft, up.scrollTop]);
       el.scrollIntoView({ block: 'center', inline: 'center' });
-      return overImage(el);
+      try { return overImage(el); } finally {
+        for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
+      }
     }
     const stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     const below = stack.slice(stack.indexOf(el) + 1).filter((u) => !u.contains(el) || u !== el);
@@ -796,9 +802,9 @@ CASCADE_JS = (
   const declaring = [];
   let keyless = false;
   let coarse = false;
+  const queries = new Map();
   const walk = (rules, under, base) => {
     for (const rule of rules) {
-      if (rule instanceof CSSContainerRule) keyless = coarse = true;
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
       if (rule instanceof CSSStyleRule) {
         if (rule.cssRules?.length) unsure = true;
@@ -811,7 +817,10 @@ CASCADE_JS = (
           declaring.push({ rule: declaring.length, selector: rule.selectorText, under });
         }
       }
-      const within = rule.media?.mediaText ? [...under, rule.media.mediaText] : under;
+      const query = rule instanceof CSSContainerRule ? rule.conditionText : null;
+      if (query !== null && !queries.has(query)) queries.set(query, `--vault-query-${queries.size}`);
+      const within = rule.media?.mediaText ? [...under, { media: rule.media.mediaText }]
+        : query !== null ? [...under, { query }] : under;
       if (rule.media?.mediaText) media.add(rule.media.mediaText);
       if (base && rule instanceof CSSImportRule) sheet({ href: URL.parse(rule.href, base)?.href, media: rule.media, disabled: false }, within);
       else if (rule.styleSheet) sheet(rule.styleSheet, within);
@@ -829,7 +838,7 @@ CASCADE_JS = (
     text.push(String(s.disabled), s.media.mediaText, ...css);
     if (s.media.mediaText) media.add(s.media.mediaText);
     if (base) importing.add(base);
-    walk(rules, s.media.mediaText ? [...under, s.media.mediaText] : under, base);
+    walk(rules, s.media.mediaText ? [...under, { media: s.media.mediaText }] : under, base);
     importing.delete(base);
   };
   const roots = [document, ...[...order.keys()].filter((el) => el.shadowRoot).map((el) => el.shadowRoot)];
@@ -843,15 +852,32 @@ CASCADE_JS = (
   const asks = kept.map((el) => unsure || selected.has(el) || names.some((n) => el.style?.getPropertyValue(n) !== '' || [...(el.style ?? [])].includes(n)));
   const matches = new Map();
   const holds = (m) => { if (!matches.has(m)) matches.set(m, matchMedia(m).matches); return matches.get(m); };
-  const live = declaring.filter((d) => d.under.every(holds));
-  const applied = (el) => live.filter((d) => el.matches(d.selector)).map((d) => d.rule).join(',');
+  const live = declaring.filter((d) => d.under.every((u) => !u.media || holds(u.media)))
+    .map((d) => ({ ...d, queries: d.under.filter((u) => u.query !== undefined).map((u) => queries.get(u.query)) }));
+  // #924
+  const marks = new CSSStyleSheet();
+  const marked = [...queries].map(([query, name]) =>
+    `@property ${name} { syntax: "*"; inherits: false; } @container ${query} { * { ${name}: 1 !important; } }`);
+  const held = (el, d) => {
+    if (!d.queries.length) return true;
+    const cs = getComputedStyle(el);
+    return d.queries.every((name) => cs.getPropertyValue(name) === '1');
+  };
+  const applied = (el) => live.filter((d) => el.matches(d.selector) && held(el, d)).map((d) => d.rule).join(',');
   let set = null;
   if (!unsure && !coarse) {
-    try { set = kept.map((el, n) => (asks[n] ? `${names.join(',')}|${applied(el)}|${el.getAttribute('style') ?? ''}` : order.get(el))); } catch { set = null; }
+    try {
+      marks.replaceSync(marked.join(''));
+      if (marks.cssRules.length !== 2 * marked.length) throw new SyntaxError('a container query was dropped');
+      if (marked.length) document.adoptedStyleSheets.push(marks);
+      set = kept.map((el, n) => (asks[n] ? `${names.join(',')}|${applied(el)}|${el.getAttribute('style') ?? ''}` : order.get(el)));
+    } catch { set = null; } finally {
+      if (marked.length) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== marks);
+    }
   }
   const fine = set !== null;
   const keys = set ?? kept.map((el) => order.get(el));
-  if (keyless) return { key: null, keys, asks };
+  if (keyless || (!fine && queries.size)) return { key: null, keys, asks };
   if (!fine) for (const [el, n] of order) {
     const whole = FORM.has(el.tagName) || el.hasAttribute('contenteditable');
     const attrs = [...el.attributes].map((a) => (whole || named.has(a.name.toLowerCase()) ? `${a.name}=${a.value}` : a.name));
@@ -881,25 +907,11 @@ _caching = threading.Lock()
 
 
 def read(page, rules, parts=None):
-    rows = Rows(page, rules, parts or {})
-    return [Result(rule, _judge(rows, rule)) for rule in rules]
+    return Rows(page, rules, parts or {}).results(rules)
 
 
 def values(page, rules, parts=None):
-    rows = Rows(page, rules, parts or {})
-    out = []
-    for rule in rules:
-        got = []
-        for row in rows.kept(rule.select):
-            value, why = _value(rule.read, row)
-            group = (
-                row["groups"][rule.read.within][1]
-                if rule.read.within
-                else rule.select.text
-            )
-            got.append((row["subject"], group, value, why))
-        out.append(got)
-    return out
+    return Rows(page, rules, parts or {}).values(rules)
 
 
 def meet(rule, subject, value):
@@ -943,6 +955,24 @@ class Rows:
 
     def memo(self, select):
         return self.filtered.setdefault(_key(select), {})
+
+    def results(self, rules):
+        return [Result(rule, _judge(self, rule)) for rule in rules]
+
+    def values(self, rules):
+        out = []
+        for rule in rules:
+            got = []
+            for row in self.kept(rule.select):
+                value, why = _value(rule.read, row)
+                group = (
+                    row["groups"][rule.read.within][1]
+                    if rule.read.within
+                    else rule.select.text
+                )
+                got.append((row["subject"], group, value, why))
+            out.append(got)
+        return out
 
 
 def _key(select):
@@ -1466,18 +1496,31 @@ def sweep(
     timeout=runner.LOAD_TIMEOUT_MS,
     tick=None,
     jobs=1,
-    keep_passes=True,
     **given,
 ):
-    widths = widths or layout.sweep_widths(layout.GATE_STEP)
+    return sweep_pages(
+        browser,
+        url,
+        lambda page, width: read(page, rules, parts),
+        widths=widths or layout.sweep_widths(layout.GATE_STEP),
+        heights=heights,
+        timeout=timeout,
+        tick=tick,
+        jobs=jobs,
+        given=given,
+    )
+
+
+def sweep_pages(
+    browser, url, answer, *, widths, heights, timeout, given, tick=None, jobs=1
+):
 
     def share(own, some, step):
         got = []
         for width, page, loops in pages(
             own, url, widths=some, heights=heights, timeout=timeout, given=given
         ):
-            results = read(page, rules, parts)
-            got.append((width, results if keep_passes else _unpassed(results), loops))
+            got.append((width, answer(page, width), loops))
             step()
         return got
 
@@ -1487,7 +1530,7 @@ def sweep(
     )
 
 
-def _unpassed(results):
+def unpassed(results):
     out = []
     for r in results:
         kept = [s for s in r.subjects if s.verdict != "pass"]

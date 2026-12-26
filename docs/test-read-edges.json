@@ -1823,6 +1823,18 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/nav-collapsed-rail.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/nav-content-column.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/nav-escaped-left.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/nav-escaped.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1864,6 +1876,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/layout/nav-no-main.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/nav-over-map.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2179,11 +2195,19 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/held.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/home-hash.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/idle-listener.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/landing.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2208,6 +2232,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/routes.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/sixth-route.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2276,6 +2304,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/probe/cascade-pseudo.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/cascade-queries.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

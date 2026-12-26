@@ -12,11 +12,31 @@
   .slid .slide + .slide { transform: none }
   .fold { max-height: 0; overflow: hidden }
   .fold.open { max-height: none }
+  .badge { position: absolute; top: 60px; right: 16px }
+  .toast { position: fixed; bottom: 16px; right: 16px }
+  .panel { height: 24px; overflow: hidden; transform: translateX(0) }
+  .panel p { position: absolute; top: 40px; margin: 0 }
+  .aside { position: absolute; left: -9999px }
+  .fade { animation: fade 60s both }
+  @keyframes fade { from, 99% { opacity: 0 } }
+  .pulse { animation: pulse 1s infinite }
+  @keyframes pulse { 50% { color: #000 } }
+  .photo { width: 20px; height: 20px; background-image: linear-gradient(#fff, #eee) }
 </style>
-<nav><a href="#slide">Slide</a><a href="#fold">Fold</a><a href="#frame">Frame</a><a href="#image">Image</a><a href="#canvas">Canvas</a><a href="#icon">Icon</a><a href="#gone">Gone</a></nav>
+<nav><a href="#slide">Slide</a><a href="#fold">Fold</a><a href="#frame">Frame</a><a href="#image">Image</a><a href="#canvas">Canvas</a><a href="#icon">Icon</a><a href="#video">Video</a><a href="#photo">Photo</a><a href="#more">More</a><a href="#badge">Badge</a><a href="#toast">Toast</a><a href="#fade">Fade</a><a href="#panel">Panel</a><a href="#aside">Aside</a><a href="#track">Track</a><a href="#gone">Gone</a></nav>
 <div class="window"><p class="slide">Our rooms</p><p class="slide">From 18 a night</p></div>
-<div class="fold">Dogs only.</div>
-<iframe src="about:blank"></iframe>
+<div class="fold" id="dogs">Dogs only.</div>
+<div class="fold"><p class="badge">No rooms</p></div>
+<div class="fold" style="position: relative"><p class="toast">Hello</p></div>
+<div class="panel"><p>Closed</p></div>
+<p class="aside">Skip</p>
+<details><summary>Towels</summary><p>Bring one</p></details>
+<p class="fade" hidden>Welcome back</p>
+<p class="pulse">Open now</p>
+<div class="photo"></div>
+<iframe class="map" src="about:blank"></iframe>
+<iframe class="track" src="about:blank" hidden></iframe>
+<video width="20" height="20" src="data:video/mp4,a"></video>
 <img alt="" width="20" height="20" src="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>">
 <canvas width="20" height="20"></canvas>
 <svg width="20" height="20"><path d="M0 0h20"/></svg>
@@ -24,10 +44,19 @@
   const $ = (s) => document.querySelector(s);
   const DRAW = {
     slide: () => $('.window').classList.add('slid'),
-    fold: () => $('.fold').classList.add('open'),
-    frame: () => $('iframe').contentWindow.location.replace('about:blank?prices'),
+    fold: () => $('#dogs').classList.add('open'),
+    frame: () => $('.map').contentWindow.location.replace('about:blank?prices'),
     image: () => { $('img').src = "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' id='b'/>"; },
     canvas: () => $('canvas').getContext('2d').fillRect(0, 0, 9, 9),
+    video: () => { $('video').src = 'data:video/mp4,b'; },
+    photo: () => { $('.photo').style.backgroundImage = 'linear-gradient(#000, #eee)'; },
+    more: () => { $('details').open = true; },
+    badge: () => { $('.badge').textContent = 'Two rooms left'; },
+    toast: () => { $('.toast').textContent = 'Saved'; },
+    fade: () => { $('.fade').hidden = false; },
+    panel: () => { $('.panel p').textContent = 'Open'; },
+    aside: () => { $('.aside').textContent = 'Skipped'; },
+    track: () => { $('.track').src = 'about:blank?track'; },
     icon: () => $('path').setAttribute('d', 'M0 0v20'),
   };
   addEventListener('hashchange', () => DRAW[location.hash.slice(1)]?.());

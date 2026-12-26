@@ -36,6 +36,7 @@ HOST_SCRIPT = pathlib.Path(FIXTURES, "cascade-host-script.html").resolve().as_ur
 NESTED = pathlib.Path(FIXTURES, "cascade-nested.html").resolve().as_uri()
 LABELS = pathlib.Path(FIXTURES, "labels.html").resolve().as_uri()
 CONTAINER = pathlib.Path(FIXTURES, "cascade-container.html").resolve().as_uri()
+QUERIES = pathlib.Path(FIXTURES, "cascade-queries.html").resolve().as_uri()
 CONTAINERS = pathlib.Path(FIXTURES, "cascade-containers.html").resolve().as_uri()
 NAMES = pathlib.Path(FIXTURES, "cascade-names.html").resolve().as_uri()
 ATTRIBUTE = pathlib.Path(FIXTURES, "cascade-attribute.html").resolve().as_uri()
@@ -627,12 +628,65 @@ class Sweep(unittest.TestCase):
         got, _ = self.asked(NESTED, "A | css:p | authored:color | present", [320])
         self.assertEqual(got[0][0], {"p#nested": "rgb(4, 5, 6)"})
 
-    def test_a_container_query_asks_the_cascade_at_every_load(self):
+    def test_a_container_query_asks_the_cascade_once_for_each_side_of_it_924(self):
         got, calls = self.asked(
-            CONTAINER, "A | css:p | authored:color | present", [320, 320]
+            CONTAINER,
+            "A | css:p | authored:color | present",
+            [320, 330, 700, 710, 320],
+        )
+        narrow, wide = {"p#held": "rgb(0, 0, 255)"}, {"p#held": "rgb(255, 0, 0)"}
+        self.assertEqual(
+            [line[0] for line in got], [narrow, narrow, wide, wide, narrow]
         )
         self.assertEqual(calls, 2)
-        self.assertEqual(got[1][0], {"p#held": "rgb(0, 0, 255)"})
+
+    def test_every_form_of_container_query_reads_as_drawn_from_the_cache_924(self):
+        table = (
+            "A | css:p | authored:color | present\nB | css:p | style:color | present"
+        )
+        widths = [320, 700, 1100, 1700, 320, 700, 1100, 1700]
+        got, calls = self.asked(QUERIES, table, widths)
+        for width, (authored, drawn) in zip(widths, got, strict=True):
+            self.assertEqual(authored, drawn, width)
+        self.assertEqual(
+            [authored["p#nested"] for authored, _ in got[:4]],
+            ["rgb(0, 0, 1)", "rgb(0, 0, 1)", "rgb(0, 0, 4)", "rgb(0, 0, 4)"],
+        )
+        _, once = self.asked(QUERIES, table, widths[:4])
+        self.assertEqual(calls, once)
+
+    def test_an_authored_read_leaves_the_page_s_own_sheets_as_they_were_924(self):
+        with probe.conditions.open_page(BROWSER, CONTAINER, width=700) as page:
+            page.evaluate(
+                "() => { window.own = new CSSStyleSheet(); document.adoptedStyleSheets = [window.own]; }"
+            )
+            probe._cascades.clear()
+            probe.read(page, probe.parse("A | css:p | authored:color | present"))
+            self.assertEqual(
+                page.evaluate(
+                    "() => [document.adoptedStyleSheets.length, document.adoptedStyleSheets[0] === window.own,"
+                    " getComputedStyle(document.querySelector('p')).getPropertyValue('--vault-query-0')]"
+                ),
+                [1, True, ""],
+            )
+
+    def test_a_nested_rule_on_a_container_page_asks_at_every_load_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>main { container-type: inline-size; & p { color: rgb(0, 0, 255); } }"
+                "@container (min-width: 600px) { main p { color: rgb(255, 0, 0); } }</style>"
+                '<main><p id="held">Text</p></main>',
+                encoding="utf8",
+            )
+            got, calls = self.asked(
+                page.as_uri(), "A | css:p | authored:color | present", [320, 700, 700]
+            )
+        self.assertEqual(
+            [line[0]["p#held"] for line in got],
+            ["rgb(0, 0, 255)", "rgb(255, 0, 0)", "rgb(255, 0, 0)"],
+        )
+        self.assertEqual(calls, 3)
 
     def test_a_linked_sheet_reads_from_a_file_as_over_http_850(self):
         table = "A | css:p | authored:color | present"
@@ -778,6 +832,30 @@ class Sweep(unittest.TestCase):
             ],
         )
 
+    def test_an_over_image_read_leaves_the_page_where_it_was_scrolled_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>nav { display: flex; overflow-x: auto; }"
+                " nav a { flex: none; width: 300px; } footer { margin-top: 3000px; }</style>"
+                '<nav><a id="first">One</a><a>Two</a><a>Three</a><a id="last">Four</a></nav>'
+                "<footer><a>Five</a></footer>",
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                over, first = probe.read(
+                    at,
+                    probe.parse(
+                        "A | css:a | over-image | = 0\nB | css:#first | style:width | = 300px"
+                    ),
+                )
+                scrolled = at.evaluate(
+                    "() => [scrollX, scrollY, document.querySelector('nav').scrollLeft]"
+                )
+        self.assertEqual(len(over.subjects), 5)
+        self.assertEqual([s.value for s in first.subjects], ["300px"])
+        self.assertEqual(scrolled, [0, 0, 0])
+
     def test_rules_that_select_alike_read_the_page_once(self):
         # #833
         fetch, calls = probe._fetch, []
@@ -849,14 +927,14 @@ class Findings(unittest.TestCase):
             [("U", "not judged", 0, 1), ("F", "fail", 1, 1), ("P", "pass", 0, 0)],
         )
 
-    def test_a_sweep_without_passes_keeps_the_findings_and_one_pass_847(self):
+    def test_results_without_their_passes_keep_the_findings_and_one_pass_847(self):
         rules = probe.parse(
             "P | css:p | style:color | present\n"
             "F | css:p | style:margin-top | >= 20px\n"
             "N | css:#none-such | style:color | present\n"
         )
         whole, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
-        lean, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024], keep_passes=False)
+        lean = [(width, probe.unpassed(got)) for width, got in whole]
         self.assertEqual(probe.findings(rules, lean), probe.findings(rules, whole))
         (_, (passed, failed, none)), (_, (all_passed, all_failed, _)) = (
             lean[0],
