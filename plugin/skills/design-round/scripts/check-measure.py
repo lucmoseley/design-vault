@@ -27,9 +27,9 @@ EXITS 0 every line in range / 1 a line out of range (each printed) / 2 the
 arguments are wrong / 3 Playwright or its browser is missing / 4 the page did
 not render in time / 5 the browser refused the page / 6 cannot measure: a
 stylesheet went unread and no --widths were given, or no running text sets a
-full line at any width and no line runs over --max / 7 a call hung that would
-never return. Exits 0, 1 and 6 are results and print on stdout; the rest
-print on stderr.
+full line at any width and no line runs over --max, or a web face the page asks
+for never loaded (named) / 7 a call hung that would never return. Exits 0, 1
+and 6 are results and print on stdout; the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -365,14 +365,24 @@ def run(at):
             page.evaluate(
                 "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))"
             )
-            results.append((w, judge(page.evaluate(LINES_JS), at.min, at.max)))
+            blocks = page.evaluate(LINES_JS)
+            conditions.refuse_failed_faces(page)
+            results.append((w, judge(blocks, at.min, at.max)))
             tick(width=(n, len(sweeping)))
         return breaks, results
 
 
 def main(argv):
     at = parse(argv)
-    got, code = runner.run_browser(lambda: run(at), at.timeout, at.url)
+    got, code = runner.run_browser(
+        lambda: run(at),
+        at.timeout,
+        at.url,
+        (
+            f"cannot measure {at.url}, because this page:",
+            "The Measure lens is unjudged.",
+        ),
+    )
     if code:
         return code
     breaks, results = got

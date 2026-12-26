@@ -52,6 +52,7 @@ python3 test/check-load.test.py	chromium
 python3 test/check-load-files.test.py	chromium
 python3 test/drive-overlay.test.py	chromium openssl
 python3 test/conditions.test.py	chromium
+python3 test/web-face.test.py	images chromium
 python3 test/look-renders.test.py	images chromium npm
 python3 test/check-seams.test.py	images chromium npm
 python3 test/drive-form.test.py	chromium

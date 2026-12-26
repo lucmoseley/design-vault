@@ -40,6 +40,8 @@ pathlib.Path(NO_CHANGE).write_text(
     "vault.fluid-type | size | 1\n"
 )
 RECORDS = ["--widths", "390-1400", "--step", "310", "--records"]
+DEVICES = ["--widths", "320-2560", "--step", "320", "--records"]
+PHONE = ["--widths", "320-320", "--records"]
 RECORD_FACTS = [
     "--parts",
     os.path.join(FIXTURES, "tier01-parts.json"),
@@ -105,6 +107,15 @@ RUNS = {
     "records-site": ("tier01-real-site.html", [*RECORDS, "--brief", "kind=site"]),
     "records-app": ("tier01-real-app.html", [*RECORDS, "--brief", "kind=app"]),
     "records-overlay": ("tier01-real-overlay.html", [*RECORDS, "--brief", "kind=site"]),
+    "header-rail-app": ("nav-header-rail.html", [*DEVICES, "--brief", "kind=app"]),
+    "header-rail-site": ("nav-header-rail.html", [*DEVICES, "--brief", "kind=site"]),
+    "header-rail-bare": ("nav-header-rail.html", DEVICES),
+    "header-overlap": ("nav-header-overlap.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-inset": ("nav-inset-wrapper.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-no-main": ("nav-no-main.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-fixed": ("nav-fixed-in-header.html", [*DEVICES, "--brief", "kind=app"]),
+    "nav-footer-list": ("nav-footer-list.html", PHONE),
+    "nav-rows": ("nav-rows.html", PHONE),
     "columns-clean": ("tier01-columns-clean.html", RECORDS),
     "columns-fault": ("tier01-columns-fault.html", RECORDS),
     "columns-beside": ("tier01-columns-beside.html", RECORDS),
@@ -1520,6 +1531,49 @@ class Records(unittest.TestCase):
         self.assertEqual(
             DONE["records-overlay"][3]["records"]["answers"]["vault.footer-narrow"],
             "pass",
+        )
+
+    def widths_faulted(self, run, kind):
+        return [
+            (r["from"], r["to"])
+            for r in DONE[run][3]["records"]["ranges"]
+            if r["kind"] == kind
+        ]
+
+    def test_an_apps_header_that_is_its_rail_or_bottom_bar_is_no_fault_867(self):
+        for run in ("header-rail-app", "nav-fixed"):
+            got = DONE[run][3]["records"]
+            for record in ("vault.nav-by-width", "vault.panes-by-width"):
+                self.assertEqual(
+                    got["answers"][record], "pass", (run, record, got["ranges"])
+                )
+
+    def test_a_header_that_is_no_apps_rail_or_bar_must_span_the_top_867(self):
+        for run in ("header-rail-site", "header-rail-bare", "header-overlap"):
+            self.assertEqual(self.widths_faulted(run, "panes"), [(320, 2560)], run)
+
+    def test_a_wrapper_that_is_no_rail_or_bar_does_not_place_its_nav_867(self):
+        for run in ("nav-inset", "nav-no-main"):
+            faults = self.widths_faulted(run, "nav-place")
+            self.assertEqual((faults[0][0], faults[-1][1]), (320, 2560), run)
+            self.assertEqual(
+                sum((b - a) // 320 + 1 for a, b in faults), 8, (run, faults)
+            )
+
+    def test_a_list_of_links_with_running_text_is_no_nav_strip_867(self):
+        self.assertEqual(
+            DONE["nav-footer-list"][3]["records"]["answers"]["vault.nav-strip"],
+            "no match",
+        )
+
+    def test_a_wrapping_row_of_links_plain_or_with_counts_is_867(self):
+        self.assertEqual(
+            sorted(
+                r["subject"]
+                for r in DONE["nav-rows"][3]["records"]["ranges"]
+                if r["kind"] == "nav-strip"
+            ),
+            ["nav#count", "nav#plain"],
         )
 
     def test_side_by_side_columns_each_keep_their_own_text_edge(self):  # #508

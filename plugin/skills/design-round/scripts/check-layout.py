@@ -129,8 +129,10 @@ still reported: say so beside it in the round folder.
 EXITS 0 no fault at any width / 1 a fault (each printed) / 2 the arguments are
 wrong, the selectors and the table included / 3 Playwright, its browser, numpy
 or Pillow is missing / 4 the page did not render in time / 5 the browser refused the page / 6
-no fault, but a --focal art was not measured (each printed) / 7 a call hung that
-would never return. Exits 0, 1 and 6 print on stdout; the rest print on stderr.
+no fault, but a --focal art was not measured (each printed), or a web face the
+page asks for never loaded, named, with no layout.json written / 7 a call hung
+that would never return. Exits 0, 1 and 6 print on stdout; the rest print on
+stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -754,6 +756,12 @@ def load(page, url, width, heights, *, view=None):
     return conditions.settle(page)
 
 
+def load_drawn(page, url, width, heights, *, view=None):
+    looping = load(page, url, width, heights, view=view)
+    conditions.refuse_failed_faces(page)
+    return looping
+
+
 def unplaced(fault):
     return {k: v for k, v in fault.items() if k not in ("place", "share", "reflow")}
 
@@ -800,7 +808,7 @@ def measure(page, cta, focal=()):
 
 
 def spaced_at(page, at, width, base):
-    load(page, at.url, width, at.heights)
+    load_drawn(page, at.url, width, at.heights)
     page.evaluate(SPACING_JS, at.modes["spacing"].value)
     conditions.settle(page)
     return text_faults(base, measure(page, None))
@@ -812,7 +820,7 @@ def zoomed_at(page_as, at, width, base):
     if not view:
         return None
     page = page_as({**conditions.device(width), "device_scale_factor": factor})
-    load(page, at.url, width, at.heights, view=view)
+    load_drawn(page, at.url, width, at.heights, view=view)
     got = measure(page, None)
     got["sizes"] = [[i, s, px * factor] for i, s, px in got["sizes"]]
     return text_faults(base, got, grow=factor)
@@ -820,7 +828,7 @@ def zoomed_at(page_as, at, width, base):
 
 def sized_at(page_as, at, width, base, *, raised):
     page = page_as(conditions.device(width), raised)
-    load(page, at.url, width, at.heights)
+    load_drawn(page, at.url, width, at.heights)
     return text_faults(base, measure(page, None), grow=at.modes["size"].value)
 
 
@@ -877,6 +885,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "phone": rec.phone(width),
         "edge": records.EDGE,
         "snap": records.SNAP,
+        "phrase": records.PHRASE_WORDS,
     }
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     rec.add(width, got["faults"], got["seen"])
@@ -906,7 +915,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             zoom = page_as(
                 {**conditions.device(width), "device_scale_factor": v["zoom"]}
             )
-            load(
+            load_drawn(
                 zoom,
                 at.url,
                 width,
@@ -918,7 +927,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
                 for k, (_, px) in zoom.evaluate(records.SIZES_JS, list(base)).items()
             }
             sized = page_as(conditions.device(width), raised["fluid-zoom"])
-            load(sized, at.url, width, at.heights)
+            load_drawn(sized, at.url, width, at.heights)
             sized_px = {
                 int(k): val
                 for k, val in sized.evaluate(records.SIZES_JS, list(base)).items()
@@ -930,7 +939,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             )
     if "label-value" in checks and "label-value" in got["seen"]:
         sized = page_as(conditions.device(width), raised["label-value"])
-        load(sized, at.url, width, at.heights)
+        load_drawn(sized, at.url, width, at.heights)
         more = sized.evaluate(rec.read, {**args, "lines": rec.lines(("label-value",))})
         size = checks["label-value"].value["size"]
         rec.add(
@@ -941,7 +950,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             ],
         )
     if "safe-bottom" in checks and rec.phone(width):
-        load(safe, at.url, width, at.heights)
+        load_drawn(safe, at.url, width, at.heights)
         got = safe.evaluate(
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
@@ -979,7 +988,7 @@ def records_after(browser, at, rec, page_as, *, tick):
         tabbed = narrow(rec.phone_under, "tabs-narrow")
         for n, w in enumerate(tabbed, 1):
             page = page_as(conditions.device(w))
-            load(page, at.url, w, at.heights)
+            load_drawn(page, at.url, w, at.heights)
             panels = page.evaluate(records.TABS_JS, None)
             if panels:
                 rec.seen.add("tabs-narrow")
@@ -1002,7 +1011,7 @@ def records_after(browser, at, rec, page_as, *, tick):
         popped = narrow(under, "popover-sheet")
         for n, w in enumerate(popped, 1):
             page = page_as(conditions.device(w))
-            load(page, at.url, w, at.heights)
+            load_drawn(page, at.url, w, at.heights)
             faults = []
             for ov in overlay.find(page):
                 if ov.kind not in ("popover", "menu") or ov.trigger is None:
@@ -1075,12 +1084,12 @@ class Viewer:
 
 def at_width(viewer, at, width, rec):
     page = viewer.page_at(width)
-    looping = load(page, at.url, width, at.heights)
+    looping = load_drawn(page, at.url, width, at.heights)
     base = measure(page, at.cta, at.focal)
     faults = [unplaced(f) for f in base["faults"] if "place" not in f or f["reflow"]]
     if conditions.is_phone(width):
         mobile = viewer.page_as(conditions.MOBILE)
-        load(mobile, at.url, width, at.heights)
+        load_drawn(mobile, at.url, width, at.heights)
         faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
     part = rec.fresh() if rec else None
     if part:
@@ -1138,7 +1147,7 @@ def run(at, when):
         )
         for n, width in enumerate(shooting, 1):
             page = viewer.page_at(width)
-            load(page, at.url, width, at.heights)
+            load_drawn(page, at.url, width, at.heights)
             path = os.path.join(at.out, f"layout-{width}-{stamp(when)}.png")
             page_shot.save(page, path)
             shots.append(path)
@@ -1478,7 +1487,15 @@ def main(argv):
     p, at = parse(argv)
     when, json_path = answers_file.start(at.out, "layout.json", "layout-*-*.png")
     try:
-        got, code = runner.run_browser(lambda: run(at, when), at.timeout, at.url)
+        got, code = runner.run_browser(
+            lambda: run(at, when),
+            at.timeout,
+            at.url,
+            (
+                f"cannot measure {at.url}, because this page:",
+                "No question is answered.",
+            ),
+        )
     except BadSelectorError as exc:
         flag, selector, message = exc.args
         p.print_usage(sys.stderr)
