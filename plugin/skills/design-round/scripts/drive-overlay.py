@@ -18,14 +18,14 @@ SETTLE_CAP_MS = 3000  # guess, #501
 
 LIB_JS = r"""
 // guess, #501
-const drawn = (el) => {
-  if (!el || !el.isConnected) return false;
-  if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+const onPage = (el) => {
   const r = el.getBoundingClientRect();
   if (r.width < 2 || r.height < 2) return false;
   const x = r.left + scrollX, y = r.top + scrollY, page = document.documentElement;
   return x + r.width > 0 && y + r.height > 0 && x < page.scrollWidth && y < page.scrollHeight;
 };
+const drawn = (el) => Boolean(el) && el.isConnected &&
+  el.checkVisibility({ opacityProperty: true, visibilityProperty: true }) && onPage(el);
 const isOpen = (el) => {
   if (!el || !el.isConnected) return false;
   if (el.localName === "details" || el.localName === "dialog") return el.open;
@@ -172,12 +172,12 @@ SETTLE_JS = (
   const frame = () => new Promise((done) => requestAnimationFrame(() => done()));
   const moving = (scope) => scope.getAnimations({ subtree: true }).filter((a) => a.playState === "running" &&
     Number.isFinite(a.effect && a.effect.getComputedTiming ? a.effect.getComputedTiming().endTime : Infinity)).length;
-  const signature = () => {
-    if (!target) return String(moving(document));
-    const r = target.getBoundingClientRect();
-    return JSON.stringify([isOpen(target), r.x, r.y, r.width, r.height, getComputedStyle(target).opacity,
-                           moving(target)]);
-  };
+  const targets = [target].flat().filter(Boolean);
+  const stirring = () => (targets.length ? targets : [document]).reduce((n, scope) => n + moving(scope), 0);
+  const signature = () => JSON.stringify([stirring(), targets.map((el) => {
+    const r = el.getBoundingClientRect();
+    return [isOpen(el), r.x, r.y, r.width, r.height, getComputedStyle(el).opacity];
+  })]);
   const start = performance.now();
   await frame();
   let last = signature(), since = performance.now();
@@ -185,7 +185,7 @@ SETTLE_JS = (
     await frame();
     const now = signature();
     if (now !== last) { last = now; since = performance.now(); continue; }
-    if ((target ? moving(target) : moving(document)) === 0 && performance.now() - since >= quiet) return true;
+    if (stirring() === 0 && performance.now() - since >= quiet) return true;
   }
   return false;
 }"""
@@ -193,7 +193,7 @@ SETTLE_JS = (
 
 MARKS_JS = "(els) => {" + LIB_JS + "return els.map(markOf); }"
 
-LIVE_JS = (
+REFIND_JS = (
     "([trigger, target, marks]) => {"
     + LIB_JS
     + r"""
@@ -264,7 +264,7 @@ def _items(handle):
     return [props[str(i)] for i in range(len(props))]
 
 
-def _settle(page, target=None):
+def settle(page, target=None):
     return page.evaluate(SETTLE_JS, [target, QUIET_MS, SETTLE_CAP_MS])
 
 
@@ -319,10 +319,10 @@ def _openers(page, orphans):
             trial.evaluate(
                 "() => document.querySelectorAll('dialog[open]').forEach((d) => d.close())"
             )
-            _settle(trial)
+            settle(trial)
             if parent:
                 trial.click(parent, timeout=ACTION_TIMEOUT_MS)
-                _settle(trial)
+                settle(trial)
 
         fresh()
         top = trial.evaluate(CANDIDATES_JS)
@@ -346,7 +346,7 @@ def _openers(page, orphans):
                 trial.click(path, timeout=ACTION_TIMEOUT_MS)
             except PlaywrightError:
                 continue
-            _settle(trial)
+            settle(trial)
             hit = next(
                 (
                     d
@@ -366,8 +366,8 @@ def _openers(page, orphans):
         context.close()
 
 
-def _live(page, ov):
-    got = page.evaluate_handle(LIVE_JS, [ov.trigger, ov.target, ov.marks])
+def refind(page, ov):
+    got = page.evaluate_handle(REFIND_JS, [ov.trigger, ov.target, ov.marks])
     ov.trigger = got.get_property("trigger").as_element()
     ov.target = got.get_property("target").as_element()
     if ov.target:
@@ -375,20 +375,20 @@ def _live(page, ov):
     return {k: got.get_property(k).json_value() for k in ("gone", "moved")}
 
 
-def _settle_live(page, ov):
-    settled = _settle(page, ov.target)
-    if _live(page, ov)["moved"] and ov.target:
-        settled = _settle(page, ov.target)
+def _settle_refound(page, ov):
+    settled = settle(page, ov.target)
+    if refind(page, ov)["moved"] and ov.target:
+        settled = settle(page, ov.target)
     return settled
 
 
-def settle(page, ov):
-    settled = _settle_live(page, ov)
+def settle_overlay(page, ov):
+    settled = _settle_refound(page, ov)
     return {**read(page, ov), "settled": settled}
 
 
 def read(page, ov):
-    gone = _live(page, ov)["gone"]
+    gone = refind(page, ov)["gone"]
     return {
         **page.evaluate(READ_JS, [ov.trigger, ov.target]),
         "gone": gone,
@@ -441,7 +441,7 @@ def find(page, within=None):
 def open(page, ov, by="click", key="Enter"):
     if ov.trigger is None:
         raise ValueError(f"{ov.name} has no trigger: it opened by itself")
-    if _live(page, ov)["gone"]:
+    if refind(page, ov)["gone"]:
         raise OverlayError(f"{ov.name} is no longer on the page")
     before = None if ov.target else page.evaluate_handle(DRAWN_JS)
     if by == "click":
@@ -451,16 +451,16 @@ def open(page, ov, by="click", key="Enter"):
         page.keyboard.press(key)
     else:
         raise ValueError(f"open by 'click' or 'keyboard', not {by!r}")
-    settled = _settle_live(page, ov)
+    settled = _settle_refound(page, ov)
     if ov.target is None and before is not None:
         ov.target = page.evaluate_handle(DREW_JS, [before, ov.trigger]).as_element()
         if ov.target:
-            settled = _settle(page, ov.target)
+            settled = settle(page, ov.target)
     return {**read(page, ov), "settled": settled}
 
 
 def close(page, ov, by="escape"):
-    _live(page, ov)
+    refind(page, ov)
     control = None
     if by == "escape":
         page.keyboard.press("Escape")
@@ -477,7 +477,7 @@ def close(page, ov, by="escape"):
             page.keyboard.press("Enter")
     else:
         raise ValueError(f"close by 'escape', 'click' or 'keyboard', not {by!r}")
-    state = settle(page, ov)
+    state = settle_overlay(page, ov)
     if control is not None:
         state["control"] = control.evaluate(
             "el => {" + LIB_JS + "return describe(el); }"

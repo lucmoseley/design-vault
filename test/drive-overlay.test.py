@@ -285,7 +285,7 @@ class RedrawnOverlays(unittest.TestCase):  # #868
                             "1",
                         )
                         page.keyboard.press("Enter")
-                        self.assertTrue(overlay.settle(page, ov)["open"])
+                        self.assertTrue(overlay.settle_overlay(page, ov)["open"])
                         self.assertIn("Mail", ov.target.inner_text())
                         state = overlay.close(page, ov, by=by)
                         self.assertEqual(

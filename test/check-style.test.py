@@ -334,9 +334,9 @@ class Table(unittest.TestCase):
             "end\nC | css:body | text | present"
         )
 
-        out, sweeps, across = style.plan(blocks, widths=[1000], brief={})
+        out, groups, across = style.plan(blocks, widths=[1000], brief={})
         self.assertEqual(
-            [[r.block.rules[0].id for r in readers] for readers in sweeps], [["C"]]
+            [[r.block.rules[0].id for r in readers] for readers in groups], [["C"]]
         )
         self.assertEqual(across, [])
         self.assertEqual([f["id"] for found in out.values() for f in found], ["A"])
@@ -350,11 +350,11 @@ class Table(unittest.TestCase):
             "compare scheme=light scheme=dark\nE | css:p | text | same\n"
             "across pages\nF | css:p | text | present"
         )
-        _, sweeps, across = style.plan(blocks, widths=[600, 1000], brief={})
+        _, groups, across = style.plan(blocks, widths=[600, 1000], brief={})
         self.assertEqual(
             [
                 [(r.block.rules[0].id, r.given, r.side, r.span) for r in readers]
-                for readers in sweeps
+                for readers in groups
             ],
             [
                 [

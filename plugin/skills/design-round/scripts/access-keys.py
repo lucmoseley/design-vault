@@ -547,7 +547,7 @@ def _closed(page, ov):
         )
     except PlaywrightTimeoutError:
         return False
-    return not overlay.settle(page, ov)["open"]
+    return not overlay.settle_overlay(page, ov)["open"]
 
 
 def _menu(page, ov, wrong):
@@ -564,7 +564,7 @@ def _menu(page, ov, wrong):
         )
     if got["at"] == 0 and len(got["items"]) > 1:
         page.keyboard.press("ArrowDown")
-        if not overlay.settle(page, ov)["open"] or focused()["at"] != 1:
+        if not overlay.settle_overlay(page, ov)["open"] or focused()["at"] != 1:
             wrong.append("Down Arrow does not move focus to its next item")
     state = overlay.close(page, ov, by="escape")
     if state["open"]:

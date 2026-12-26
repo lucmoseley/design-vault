@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """USAGE
   python3 check-measure.py <url or file> [--min N] [--max N] [--widths W,W,…]
-        [--height PX] [--wait SEL] [--timeout MS]
+        [--height PX] [--date YYYY-MM-DD] [--wait SEL] [--timeout MS]
 
 It reads the width breakpoints in the page's media queries, splits 320–2560 px
 at them, and renders both ends of each range. --widths names the
@@ -18,6 +18,17 @@ full, so only --max binds them. Headings, navigation, buttons, forms, tables,
 preformatted text and hidden text, a screen reader's clipped text included, are
 not running text. A line outside the range, 50–75 as the record vault.line-length
 sets for one column of body text, is printed with its block and its first words.
+
+Each closed <details> a person could open at a width is then opened, one nested
+in another after it and the members of a `name` group in turn, and the lines it
+holds are counted too; one out of range is marked. All are put back before the
+next width. One whose <summary> is not drawn stays closed. A script that starts
+filling one more than 0.1 s after it opens is not waited for.
+
+The page is shown at the machine's own time, or with --date at noon on that day,
+and its clock runs on from there. The report prints the day: give it as --date
+to a second run on the same page, or a page that reads today's date may count
+different text.
 
 A stylesheet the browser will not let a page script read, from another origin,
 is fetched from its address and its @media rules read; one that cannot be
@@ -51,6 +62,7 @@ import re  # noqa: E402
 import siblings  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
+details = siblings.load(HERE, "drive-details.py")
 flow = siblings.load(HERE, "check-flow.py")
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
@@ -93,9 +105,10 @@ MEDIA_JS = (
 
 LINES_JS = (
     r"""
-async () => {
+async (opened) => {
   """
     + flow.LABEL_JS
+    + details.HOLDS_JS
     + r"""
   const NOT_RUNNING = 'h1, h2, h3, h4, h5, h6, [role="heading"], nav, button, label, select, textarea, input, table, pre';
   const NOT_SET = 'script, style, noscript, template, svg, math, [aria-hidden="true"]';
@@ -119,11 +132,13 @@ async () => {
     clipped.set(e, v);
     return v;
   };
+  const shut = [...document.querySelectorAll('details')].filter(isShut);
+  const unread = (node) => shut.some((d) => holds(d, node)) || (opened && !opened.some((d) => holds(d, node)));
   const blocks = new Map();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
     const el = n.nodeType === 1 ? n : n.parentElement;
-    if ((n.nodeType === 1 && n.localName !== 'br') || el.closest(NOT_SET) || isClipped(el)) continue;
+    if ((n.nodeType === 1 && n.localName !== 'br') || el.closest(NOT_SET) || isClipped(el) || unread(n)) continue;
     const b = blockOf(n);
     if (!b || b.closest(NOT_RUNNING) || !b.checkVisibility({ visibilityProperty: true, opacityProperty: false })) continue;
     if (/^(pre|nowrap)/.test(getComputedStyle(b).whiteSpace)) continue;
@@ -162,7 +177,7 @@ async () => {
     }
     const set = lines.map((l, k) => ({ text: l.text.replace(/\s+/g, ' ').trim(), full: k < lines.length - 1 && !l.ended }))
       .filter((l) => l.text);
-    if (set.length) out.push({ block: label(b), at: order.get(b), size: parseFloat(getComputedStyle(b).fontSize), lines: set });
+    if (set.length) out.push({ block: label(b), at: order.get(b), size: parseFloat(getComputedStyle(b).fontSize), lines: set, opened: Boolean(opened) });
   }
   return out;
 }
@@ -219,7 +234,9 @@ def judge(blocks, lo, hi):
             if len(line["text"]) > hi or (line["full"] and len(line["text"]) < lo)
         ]
         if bad:
-            out.append({"block": b["block"], "size": b["size"], "bad": bad})
+            out.append(
+                {key: b[key] for key in ("block", "size", "opened")} | {"bad": bad}
+            )
     return {
         "lines": len(counts),
         "blocks": sum(any(line["full"] for line in b["lines"]) for b in blocks),
@@ -237,9 +254,10 @@ def words(text, n=8):  # guess, #501
     return head if head == text else head + " …"
 
 
-def report(at, breaks, results):
+def report(at, shown, breaks, results):
     lines = [
         f"check-measure: {at.url}",
+        f"  shown on {shown}; --date {shown} shows that day again",
         f"  range {at.min}–{at.max} characters a line, spaces included",
     ]
     if at.widths:
@@ -265,6 +283,7 @@ def report(at, breaks, results):
             counts = sorted(len(t) for t in b["bad"])
             lines.append(
                 f"  {b['block']} ({b['size']:g}px): {len(b['bad'])} line(s) at {span(counts[0], counts[-1])} characters"
+                + (", in a <details> the check opened" if b["opened"] else "")
             )
             for t in b["bad"][:SHOWN]:
                 lines.append(f"    {len(t)}: “{words(t)}”")
@@ -305,6 +324,11 @@ def parse(argv):
         metavar="PX",
         help="the viewport height; the default is a guess",
     )
+    p.add_argument(
+        "--date",
+        metavar="YYYY-MM-DD",
+        help="the day to show the page on, at noon; the machine's own time if not given",
+    )
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
     at = p.parse_args(argv)
@@ -317,8 +341,15 @@ def parse(argv):
             p.error(f"--widths wants whole px, e.g. 390,1440 — got {at.widths!r}")
         if at.widths[0] <= 0:
             p.error("--widths wants widths above 0")
+    if at.date is not None:
+        at.date = conditions.date_arg(p, "--date", at.date)
     at.url = runner.page_url(p, at.url)
     return at
+
+
+def opened_blocks(page, opened):
+    conditions.refuse_failed_faces(page)
+    return page.evaluate(LINES_JS, opened)
 
 
 def run(at):
@@ -337,6 +368,7 @@ def run(at):
                         timeout=at.timeout,
                         viewport=viewport,
                         user_agent=DEFAULT_UA,
+                        date=at.date,
                     )
                 )
                 if at.wait:
@@ -347,6 +379,7 @@ def run(at):
             return page
 
         page = page_at(WIDEST)
+        shown = conditions.date_shown(page)
         found = page.evaluate(MEDIA_JS)
         media, unread = found["media"], []
         for href in found["unread"]:
@@ -366,9 +399,11 @@ def run(at):
             )
             conditions.refuse_failed_faces(page)
             blocks = page.evaluate(LINES_JS)
+            for opened in details.read_each_opened(page, opened_blocks):
+                blocks += opened
             results.append((w, judge(blocks, at.min, at.max)))
             tick(width=(n, len(sweeping)))
-        return breaks, results
+        return shown, breaks, results
 
 
 def main(argv):
@@ -384,8 +419,8 @@ def main(argv):
     )
     if code:
         return code
-    breaks, results = got
-    print(report(at, breaks, results))
+    shown, breaks, results = got
+    print(report(at, shown, breaks, results))
     code, why = verdict(at, breaks, results)
     if why:
         print(why)
