@@ -1,0 +1,14 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>held</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+</style>
+<nav><a href="#moved">Moved</a><a href="#gone">Gone</a></nav>
+<p>Our rooms</p>
+<script>
+  fetch('hold');
+  addEventListener('hashchange', () => { if (location.hash === '#moved') location.href = 'slow-page'; });
+</script>

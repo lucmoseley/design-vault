@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>landing</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  a { color: #0a3542; margin-right: 16px }
+  section { min-height: 900px }
+</style>
+<nav><a href="#rooms">Rooms</a><a href="#bar">Bar</a><a href="#beach">Beach</a><a href="#prices">Prices</a><a href="#garden">Garden</a><a href="#menu">Menu</a></nav>
+<section id="rooms">Our rooms</section><section id="bar">Open late</section><section id="beach">Two minutes away</section>
+<section id="prices">From 18 a night</section><section id="garden">Hammocks</section><section id="menu">Breakfast</section>
+<footer><a href="#">Instagram</a></footer>
+<button type="button" hidden>Back to top</button>
+<script>
+  addEventListener('scroll', () => { document.querySelector('button').hidden = scrollY < 300; });
+</script>

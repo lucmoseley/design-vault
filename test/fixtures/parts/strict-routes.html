@@ -6,14 +6,20 @@
   body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
   a { color: #0a3542; margin-right: 16px }
 </style>
-<nav><a href="#old">Old</a><a href="#rooms">Rooms</a><a href="#gone">Gone</a><a href="#prices">Prices</a><a href="#rates">Rates</a></nav>
+<nav><a href="#old">Old</a><a href="#rooms">Rooms</a><a href="#gone">Gone</a><a href="#prices">Prices</a><a href="#lost">Lost</a><a href="#rates">Rates</a></nav>
 <main>Rooms with a view</main>
+<p id="offer"></p>
+<p id="loading" hidden>Loading</p>
 <script>
   const PAGES = { rooms: 'Rooms with a view', prices: 'From 18 a night', rates: 'From 18 a night' };
   addEventListener('hashchange', async () => {
     const name = location.hash.slice(1);
+    const loading = document.getElementById('loading');
+    loading.hidden = false;
+    setTimeout(() => { loading.hidden = true; }, 1700);
     if (name === 'old') location.href = 'one-line.html';
     if (!Object.hasOwn(PAGES, name)) return;
+    if (name === 'prices') document.getElementById('offer').textContent = 'Offer code ' + Math.random();
     const text = await (await fetch('data:text/plain,' + encodeURIComponent(PAGES[name]))).text();
     setTimeout(() => { document.querySelector('main').textContent = text; }, 300);
   });
