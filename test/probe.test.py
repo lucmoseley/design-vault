@@ -36,6 +36,7 @@ HOST_SCRIPT = pathlib.Path(FIXTURES, "cascade-host-script.html").resolve().as_ur
 NESTED = pathlib.Path(FIXTURES, "cascade-nested.html").resolve().as_uri()
 LABELS = pathlib.Path(FIXTURES, "labels.html").resolve().as_uri()
 CONTAINER = pathlib.Path(FIXTURES, "cascade-container.html").resolve().as_uri()
+QUERIES = pathlib.Path(FIXTURES, "cascade-queries.html").resolve().as_uri()
 CONTAINERS = pathlib.Path(FIXTURES, "cascade-containers.html").resolve().as_uri()
 NAMES = pathlib.Path(FIXTURES, "cascade-names.html").resolve().as_uri()
 ATTRIBUTE = pathlib.Path(FIXTURES, "cascade-attribute.html").resolve().as_uri()
@@ -627,12 +628,63 @@ class Sweep(unittest.TestCase):
         got, _ = self.asked(NESTED, "A | css:p | authored:color | present", [320])
         self.assertEqual(got[0][0], {"p#nested": "rgb(4, 5, 6)"})
 
-    def test_a_container_query_asks_the_cascade_at_every_load(self):
+    def test_a_container_query_asks_the_cascade_once_for_each_side_of_it_924(self):
         got, calls = self.asked(
-            CONTAINER, "A | css:p | authored:color | present", [320, 320]
+            CONTAINER,
+            "A | css:p | authored:color | present",
+            [320, 330, 700, 710, 320],
+        )
+        narrow, wide = {"p#held": "rgb(0, 0, 255)"}, {"p#held": "rgb(255, 0, 0)"}
+        self.assertEqual(
+            [line[0] for line in got], [narrow, narrow, wide, wide, narrow]
         )
         self.assertEqual(calls, 2)
-        self.assertEqual(got[1][0], {"p#held": "rgb(0, 0, 255)"})
+
+    def test_every_form_of_container_query_reads_as_drawn_from_the_cache_924(self):
+        table = "A | css:p | authored:color | present\nB | css:p | style:color | present"
+        widths = [320, 700, 1100, 1700, 320, 700, 1100, 1700]
+        got, calls = self.asked(QUERIES, table, widths)
+        for width, (authored, drawn) in zip(widths, got, strict=True):
+            self.assertEqual(authored, drawn, width)
+        self.assertEqual(
+            [authored["p#nested"] for authored, _ in got[:4]],
+            ["rgb(0, 0, 1)", "rgb(0, 0, 1)", "rgb(0, 0, 4)", "rgb(0, 0, 4)"],
+        )
+        _, once = self.asked(QUERIES, table, widths[:4])
+        self.assertEqual(calls, once)
+
+    def test_an_authored_read_leaves_the_page_s_own_sheets_as_they_were_924(self):
+        with probe.conditions.open_page(BROWSER, CONTAINER, width=700) as page:
+            page.evaluate(
+                "() => { window.own = new CSSStyleSheet(); document.adoptedStyleSheets = [window.own]; }"
+            )
+            probe._cascades.clear()
+            probe.read(page, probe.parse("A | css:p | authored:color | present"))
+            self.assertEqual(
+                page.evaluate(
+                    "() => [document.adoptedStyleSheets.length, document.adoptedStyleSheets[0] === window.own,"
+                    " getComputedStyle(document.querySelector('p')).getPropertyValue('--vault-query-0')]"
+                ),
+                [1, True, ""],
+            )
+
+    def test_a_nested_rule_on_a_container_page_asks_at_every_load_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>main { container-type: inline-size; & p { color: rgb(0, 0, 255); } }"
+                "@container (min-width: 600px) { main p { color: rgb(255, 0, 0); } }</style>"
+                '<main><p id="held">Text</p></main>',
+                encoding="utf8",
+            )
+            got, calls = self.asked(
+                page.as_uri(), "A | css:p | authored:color | present", [320, 700, 700]
+            )
+        self.assertEqual(
+            [line[0]["p#held"] for line in got],
+            ["rgb(0, 0, 255)", "rgb(255, 0, 0)", "rgb(255, 0, 0)"],
+        )
+        self.assertEqual(calls, 3)
 
     def test_a_linked_sheet_reads_from_a_file_as_over_http_850(self):
         table = "A | css:p | authored:color | present"

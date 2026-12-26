@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Authored reads under container queries of every form</title>
+<style>
+  main { container: outer / inline-size; }
+  #half { width: 50%; container: inner / inline-size; }
+  #styled { --tone: loud; }
+  p { color: rgb(0, 0, 1); transition: all 10s allow-discrete; }
+  @container (min-width: 600px) { p { color: rgb(0, 0, 2); } }
+  @container outer (min-width: 600px) { #named { color: rgb(0, 0, 3); } }
+  @container outer (min-width: 600px) { @container inner (min-width: 400px) { #nested { color: rgb(0, 0, 4); } } }
+  @media (min-width: 1000px) { @container inner (max-width: 700px) { #media { color: rgb(0, 0, 5); } } }
+  @container style(--tone: loud) { #toned { color: rgb(0, 0, 6); } }
+  @container not (min-width: 600px) { #not { color: rgb(0, 0, 7); } }
+</style>
+</head>
+<body>
+<main>
+<p id="direct">Sized by the outer container.</p>
+<div id="half">
+<p id="sized">Sized by the inner container.</p>
+<p id="named">Sized by the outer container by its name.</p>
+<p id="nested">Sized by both containers.</p>
+<p id="media">Sized by the inner container on a wide screen.</p>
+<p id="not">Sized by an inner container that is not wide.</p>
+</div>
+<div id="styled"><p id="toned">Coloured by a style query.</p></div>
+</main>
+</body>
+</html>

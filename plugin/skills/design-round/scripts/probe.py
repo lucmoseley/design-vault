@@ -800,9 +800,9 @@ CASCADE_JS = (
   const declaring = [];
   let keyless = false;
   let coarse = false;
+  const queries = new Map();
   const walk = (rules, under, base) => {
     for (const rule of rules) {
-      if (rule instanceof CSSContainerRule) keyless = coarse = true;
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
       if (rule instanceof CSSStyleRule) {
         if (rule.cssRules?.length) unsure = true;
@@ -815,7 +815,10 @@ CASCADE_JS = (
           declaring.push({ rule: declaring.length, selector: rule.selectorText, under });
         }
       }
-      const within = rule.media?.mediaText ? [...under, rule.media.mediaText] : under;
+      const query = rule instanceof CSSContainerRule ? rule.conditionText : null;
+      if (query !== null && !queries.has(query)) queries.set(query, `--vault-query-${queries.size}`);
+      const within = rule.media?.mediaText ? [...under, { media: rule.media.mediaText }]
+        : query !== null ? [...under, { query }] : under;
       if (rule.media?.mediaText) media.add(rule.media.mediaText);
       if (base && rule instanceof CSSImportRule) sheet({ href: URL.parse(rule.href, base)?.href, media: rule.media, disabled: false }, within);
       else if (rule.styleSheet) sheet(rule.styleSheet, within);
@@ -833,7 +836,7 @@ CASCADE_JS = (
     text.push(String(s.disabled), s.media.mediaText, ...css);
     if (s.media.mediaText) media.add(s.media.mediaText);
     if (base) importing.add(base);
-    walk(rules, s.media.mediaText ? [...under, s.media.mediaText] : under, base);
+    walk(rules, s.media.mediaText ? [...under, { media: s.media.mediaText }] : under, base);
     importing.delete(base);
   };
   const roots = [document, ...[...order.keys()].filter((el) => el.shadowRoot).map((el) => el.shadowRoot)];
@@ -847,15 +850,32 @@ CASCADE_JS = (
   const asks = kept.map((el) => unsure || selected.has(el) || names.some((n) => el.style?.getPropertyValue(n) !== '' || [...(el.style ?? [])].includes(n)));
   const matches = new Map();
   const holds = (m) => { if (!matches.has(m)) matches.set(m, matchMedia(m).matches); return matches.get(m); };
-  const live = declaring.filter((d) => d.under.every(holds));
-  const applied = (el) => live.filter((d) => el.matches(d.selector)).map((d) => d.rule).join(',');
+  const live = declaring.filter((d) => d.under.every((u) => !u.media || holds(u.media)))
+    .map((d) => ({ ...d, queries: d.under.filter((u) => u.query !== undefined).map((u) => queries.get(u.query)) }));
+  // No page API says whether a container query holds for an element, so a sheet of the page's queries marks each element it holds for.
+  const marks = new CSSStyleSheet();
+  const marked = [...queries].map(([query, name]) =>
+    `@property ${name} { syntax: "*"; inherits: false; } @container ${query} { * { ${name}: 1 !important; } }`);
+  const held = (el, d) => {
+    if (!d.queries.length) return true;
+    const cs = getComputedStyle(el);
+    return d.queries.every((name) => cs.getPropertyValue(name) === '1');
+  };
+  const applied = (el) => live.filter((d) => el.matches(d.selector) && held(el, d)).map((d) => d.rule).join(',');
   let set = null;
   if (!unsure && !coarse) {
-    try { set = kept.map((el, n) => (asks[n] ? `${names.join(',')}|${applied(el)}|${el.getAttribute('style') ?? ''}` : order.get(el))); } catch { set = null; }
+    try {
+      marks.replaceSync(marked.join(''));
+      if (marks.cssRules.length !== 2 * marked.length) throw new SyntaxError('a container query was dropped');
+      if (marked.length) document.adoptedStyleSheets.push(marks);
+      set = kept.map((el, n) => (asks[n] ? `${names.join(',')}|${applied(el)}|${el.getAttribute('style') ?? ''}` : order.get(el)));
+    } catch { set = null; } finally {
+      if (marked.length) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== marks);
+    }
   }
   const fine = set !== null;
   const keys = set ?? kept.map((el) => order.get(el));
-  if (keyless) return { key: null, keys, asks };
+  if (keyless || (!fine && queries.size)) return { key: null, keys, asks };
   if (!fine) for (const [el, n] of order) {
     const whole = FORM.has(el.tagName) || el.hasAttribute('contenteditable');
     const attrs = [...el.attributes].map((a) => (whole || named.has(a.name.toLowerCase()) ? `${a.name}=${a.value}` : a.name));
