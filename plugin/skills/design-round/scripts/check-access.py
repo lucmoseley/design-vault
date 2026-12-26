@@ -141,7 +141,7 @@ conditions.py does, and measures each question at both:
   or one of its radio group or composite widget did, or another link to the
   same address did. A handler a page sets on the document for many parts is
   not seen. A note names each closed <details> holding a part a pointer can
-  work, as no question judges what it holds;
+  work;
 - vault.focus: at each forward stop, once its transitions end, the region
   judged and STILL_MARGIN px around it are shot focused, then blurred, twice
   over; a pixel that differs between the two shots of one state moves by
