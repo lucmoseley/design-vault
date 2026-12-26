@@ -761,6 +761,18 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/details-closed.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/details-edges.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/details-open.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/dusk.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2208,6 +2220,18 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/cut-routes.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/details-closed.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/details-open.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/details-route.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
