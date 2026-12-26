@@ -15,7 +15,7 @@ SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "parts-map.py"
 )
 FIXTURES = os.path.join(HERE, "fixtures", "parts")
-RUNS = ("pill", "card", "clean", "links", "tall")
+RUNS = ("pill", "card", "clean", "links", "tall", "pane", "clickable")
 SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 
@@ -222,6 +222,42 @@ class Clean(unittest.TestCase):
             self.parts["Breakfast is included."]["listed"], ["draws its own box"]
         )
         self.assertEqual(len(self.found["parts"]), 12)
+
+
+class DelegatingPane(unittest.TestCase):
+    def test_864_a_pane_that_hands_its_clicks_to_its_buttons_is_no_tap_target(self):
+        code, out, err, found, _ = DONE["pane"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(
+            found["answers"]["vault.one-target"], {"answer": "pass", "faults": []}
+        )
+        self.assertEqual(
+            [(p["text"], p["actable"]) for p in found["parts"]],
+            [("Today's moves", True), ("Why this form", True), ("Next move", True)],
+        )
+        for part in found["parts"]:
+            for name in ("desktop", "phone"):
+                with self.subTest(part["text"], width=name):
+                    self.assertIsNone(part["at"][name]["inside"])
+
+
+class ClickableCard(unittest.TestCase):
+    def test_864_a_button_in_a_card_with_a_click_and_a_pointer_cursor_fails(self):
+        code, out, err, found, _ = DONE["clickable"]
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(
+            [
+                (f["subject"], f["detail"], f["at"])
+                for f in found["answers"]["vault.one-target"]["faults"]
+            ],
+            [
+                (
+                    'p3 (button, "Save")',
+                    'is nested inside p2 (click handler on div, "Hostel A From €18 a night Save")',
+                    ["desktop", "phone"],
+                )
+            ],
+        )
 
 
 class DeadLinks(unittest.TestCase):
