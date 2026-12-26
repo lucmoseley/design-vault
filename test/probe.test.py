@@ -615,7 +615,7 @@ class Sweep(unittest.TestCase):
                 "() => matchMedia('(prefers-color-scheme: dark)').matches"
             )
 
-        swept, _ = probe.sweep_pages(
+        swept, _ = probe.sweep_all(
             BROWSER,
             SCRIPTED,
             [
@@ -624,7 +624,7 @@ class Sweep(unittest.TestCase):
             ],
             heights=probe.conditions.HEIGHTS,
             timeout=30000,
-            tick=lambda width: said.append(width),
+            tick=lambda sweep, width: said.append((sweep, width)),
             jobs=2,
         )
         self.assertEqual(
@@ -635,7 +635,10 @@ class Sweep(unittest.TestCase):
             ],
         )
         self.assertEqual(len(seen), 2)
-        self.assertEqual(said, [(n, 5) for n in range(1, 6)])
+        self.assertEqual(
+            said,
+            [((1, 2), (n, 3)) for n in (1, 2, 3)] + [((2, 2), (n, 2)) for n in (1, 2)],
+        )
 
     def test_the_cascade_is_asked_once_per_element_while_its_inputs_hold(self):
         table = (
@@ -949,18 +952,51 @@ class Sweep(unittest.TestCase):
             "D | all css:* | tag | present",
             "E | css:* | tag | present",
         ]
-        fetch, calls = probe._fetch, []
-        probe._fetch = lambda *a, **k: calls.append(a[1].text) or fetch(*a, **k)
-        try:
-            for page, alone in ((CASCADE, 0), (SHADOW_ROOT, len(lines))):
-                calls.clear()
-                together = values(page, "\n".join(lines))
-                self.assertEqual(len(calls), alone, page)
-                self.assertEqual(
-                    together, [values(page, line)[0] for line in lines], page
-                )
-        finally:
-            probe._fetch = fetch
+        for url in (CASCADE, SHADOW_ROOT):
+            self.assertEqual(
+                values(url, "\n".join(lines)),
+                [values(url, line)[0] for line in lines],
+                url,
+            )
+
+    def test_a_selector_that_names_a_pseudo_element_is_refused_924(self):
+        for table in (
+            "A | css:p::before | style:content | = none",
+            "A | css:p | style:color | present\nB | css:p::before | style:content | = none",
+        ):
+            with self.assertRaisesRegex(probe.ProbeError, "names a pseudo-element"):
+                values(CASCADE, table)
+
+    def test_a_scroller_no_script_can_reach_hides_no_later_selection_924(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>div { width: 320px; } a { flex: none; width: 300px; }</style>"
+                '<div><template shadowrootmode="closed">'
+                '<div style="display: flex; overflow-x: auto"><slot></slot></div></template>'
+                "<a>One</a><a>Two</a><a>Three</a><a>Four</a><a>Five</a><a>Six</a></div>",
+                encoding="utf8",
+            )
+            _, found = values(
+                page.as_uri(),
+                "A | css:a | over-image | = 0\nB | css:div > a | tag | present",
+            )
+        self.assertEqual(len(found), 6)
+
+    def test_two_selections_take_one_call_to_the_page_924(self):
+        page = BROWSER.new_page()
+        self.addCleanup(page.close)
+        page.goto(CASCADE)
+        rules = probe.parse(
+            "A | css:p | style:color | present\nB | css:div | style:color | present"
+        )
+        probe.read(page, rules)
+        with (
+            unittest.mock.patch.object(page, "evaluate", wraps=page.evaluate) as asked,
+            unittest.mock.patch.object(page, "locator", wraps=page.locator) as located,
+        ):
+            probe.read(page, rules)
+        self.assertEqual((asked.call_count, located.call_count), (1, 0))
 
     def test_rules_that_share_a_selection_keep_their_own_filters_847(self):
         got = values(
