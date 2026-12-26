@@ -28,6 +28,26 @@ def _fetch(page, href):
         return None
 
 
+def attached(page):
+    devtools = page.context.new_cdp_session(page)
+    headers = []
+    devtools.on("CSS.styleSheetAdded", lambda e: headers.append(e["header"]))
+    try:
+        devtools.send("DOM.enable")
+        devtools.send("CSS.enable")
+        return [
+            (
+                h,
+                devtools.send(
+                    "CSS.getStyleSheetText", {"styleSheetId": h["styleSheetId"]}
+                )["text"],
+            )
+            for h in headers
+        ]
+    finally:
+        devtools.detach()
+
+
 def read(page, href, walk, text=None):
     results, unread, seen = [], [], set()
     todo = [(href, text)]

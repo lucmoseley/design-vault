@@ -32,12 +32,13 @@ USAGE
 --width is 1920 unless given. --height is the first screen at that width: for
 zoom and measure the one check-layout.py shoots (633 at 1920); for scrub the
 motion scripts' window (945 at 1920). The settled page is the page once its
-fonts load and SETTLE_MS have passed.
+fonts load and SETTLE_MS have passed. A page whose web face never loads is
+refused, the face named.
 
 EXITS 0 done / 2 the arguments are wrong / 3 Playwright, its browser, numpy or
 Pillow is missing / 4 the page did not load in time / 5 the browser refused the
-page / 6 scrub cannot seek the page (why, on stdout) / 7 a call hung that would
-never return.
+page / 6 a web face the page asks for never loaded, or scrub cannot seek the
+page (why, on stdout) / 7 a call hung that would never return.
 """
 
 import argparse
@@ -165,12 +166,13 @@ def settled_page(browser, args, scale=1):
     page.set_default_timeout(runner.LOAD_TIMEOUT_MS)
     page.goto(args.url, wait_until="load")
     page.evaluate("document.fonts.ready")
+    page.wait_for_timeout(args.after)
+    conditions.refuse_failed_faces(page)
     return page
 
 
 def zoom(browser, args):
     page = settled_page(browser, args, args.scale)
-    page.wait_for_timeout(args.after)
     x, y, w, h = args.clip
     page_shot.save(page, args.out, {"x": x, "y": y, "width": w, "height": h})
     return f"wrote {args.out}: {w:g}x{h:g} CSS px at {args.scale}x, from a {args.width}x{args.height} screen"
@@ -206,21 +208,34 @@ def scrub(browser, args):
 
 def measure(browser, args):
     page = settled_page(browser, args)
-    page.wait_for_timeout(args.after)
     found = page.evaluate(MEASURE_JS, args.at)
     if found is None:
         return f"nothing is drawn at {args.at[0]:g},{args.at[1]:g}"
     return json.dumps(found, indent=1)
 
 
-Command = collections.namedtuple("Command", "work flags screen heights")
+Command = collections.namedtuple("Command", "work flags screen heights refused")
 COMMANDS = {
-    "zoom": Command(zoom, [], "check-layout.py's first screen", conditions.HEIGHTS),
+    "zoom": Command(
+        zoom,
+        [],
+        "check-layout.py's first screen",
+        conditions.HEIGHTS,
+        "Nothing was shot.",
+    ),
     "scrub": Command(
-        scrub, frames.HASH_ARGS, "the motion scripts' window", conditions.MOTION_HEIGHTS
+        scrub,
+        frames.HASH_ARGS,
+        "the motion scripts' window",
+        conditions.MOTION_HEIGHTS,
+        "Scrub it by eye: play it and watch, and say in the evidence that its frames went unseeked.",
     ),
     "measure": Command(
-        measure, [], "check-layout.py's first screen", conditions.HEIGHTS
+        measure,
+        [],
+        "check-layout.py's first screen",
+        conditions.HEIGHTS,
+        "Nothing was measured.",
     ),
 }
 
@@ -263,10 +278,7 @@ def main(argv):
         run,
         runner.LOAD_TIMEOUT_MS,
         args.url,
-        (
-            f"cannot scrub {args.url}, because this page:",
-            "Scrub it by eye: play it and watch, and say in the evidence that its frames went unseeked.",
-        ),
+        (f"cannot {args.cmd} {args.url}, because this page:", command.refused),
     )
     if code:
         return code

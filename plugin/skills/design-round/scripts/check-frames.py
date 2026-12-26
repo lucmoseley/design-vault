@@ -48,9 +48,9 @@ timed, and --save keeps that timeline for --check, which names any start its
 own load put more than STAGE_JITTER_MS away. Both refuse,
 naming it, a page holding what that list does not: a visible canvas, video or
 embedded document, SMIL or shadow DOM, moving or not; a script rewriting an
-element or a path's d frame by frame; or an animation a script paused, which
-a seek would move. One such part refuses the whole page, its listed animations
-included. An animation CSS animation-play-state holds paused is seeked as it
+element or a path's d frame by frame; an animation a script paused, which a
+seek would move; or a web face that never loaded. One such part refuses the
+whole page, its listed animations included. An animation CSS animation-play-state holds paused is seeked as it
 plays from when it is first seen, so one a script seeks by hand through CSS, a
 custom property in its animation-delay, is drawn as if playing.
 
@@ -435,6 +435,7 @@ def open_page(browser, load, scale, *, device=None, timeline=None):
             "shown": flow.NAMES_SHOWN,
         },
     )
+    reasons += conditions.failed_faces(page)
     if reasons:
         context.close()
         raise UnmeasurableError(sorted(set(reasons)))

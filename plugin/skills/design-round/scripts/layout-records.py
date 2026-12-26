@@ -110,6 +110,8 @@ EDGE = 1
 SNAP = 1 / 64
 # guess, #311
 FILL_PROBE = 16
+# guess, #867
+PHRASE_WORDS = 3  # ruling:R867-2
 
 
 def parse_value(mode, value):
@@ -138,7 +140,7 @@ READ_JS = (
     + "  const label = "
     + "%LABEL%"
     + r""";
-  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP } = args;
+  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE_WORDS } = args;
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
@@ -208,6 +210,29 @@ READ_JS = (
     const links = list ? [...list.children].map((li) => li.querySelector(':scope > a[href], :scope > * > a[href]')).filter(Boolean)
       : [...nav.querySelectorAll('a[href]')];
     return links;
+  };
+  const navHolder = (nav) => {
+    const inked = (el) => [...textBoxes(el), ...[...el.querySelectorAll(IMAGE)].filter(drawn).map(box)].reduce((sum, r) => sum + r.width * r.height, 0);
+    const holdsContent = (el) => (mainEl ? el.contains(mainEl) : inked(el) - inked(nav) > (inked(document.body) - inked(nav)) / 2);
+    let held = nav;
+    for (let e = nav.parentElement; e && e !== document.body && !holdsContent(e); e = e.parentElement) {
+      const o = box(e), i = box(held);
+      if (drawn(e) && o.left <= i.left + EDGE && o.right >= i.right - EDGE && o.top <= i.top + EDGE && o.bottom >= i.bottom - EDGE) held = e;
+    }
+    return held;
+  };
+  const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+  const inSentence = (link) => {
+    const item = link.closest('li');
+    if (!item) return false;
+    let count = 0;
+    const walker = document.createTreeWalker(item, NodeFilter.SHOW_TEXT);
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+      const p = n.parentElement;
+      if (p.closest('li') !== item || p.closest(`a[href], ${BUTTON}`) || !drawn(p)) continue;
+      count += [...words.segment(n.data)].filter((w) => w.isWordLike && /\p{L}/u.test(w.segment)).length;
+    }
+    return count >= PHRASE_WORDS;
   };
   const toggleFor = (el) => {
     const ids = [el, ...el.querySelectorAll('[id]')].map((e) => e.id).filter(Boolean);
@@ -504,7 +529,7 @@ READ_JS = (
   if (on('nav-strip') && phone) {
     for (const nav of document.querySelectorAll('nav, [role="navigation"]')) {
       if (crumbs(nav)) continue;
-      const links = [...nav.querySelectorAll('a[href]')].filter(drawn);
+      const links = [...nav.querySelectorAll('a[href]')].filter((a) => drawn(a) && !inSentence(a));
       if (links.length < 2) continue;
       seen.add('nav-strip');
       const rows = rowsOf(links), s = scroller(links[0]);
@@ -579,13 +604,14 @@ READ_JS = (
     const shown = drawn(nav) && topLinks(nav).some(inView) ? nav : toggleFor(nav);
     if (shown && drawn(shown)) {
       seen.add('nav-place');
-      const r = box(shown), narrow = vw < lines['nav-place'].under;
+      const held = brief.kind === 'app' && shown === nav ? navHolder(nav) : shown;
+      const r = box(held), narrow = vw < lines['nav-place'].under;
       const inHeader = banner && banner.contains(shown) && box(banner).top + scrollY < vh;
       let want = null;
       if (brief.kind === 'site' && !inHeader) want = 'in the top header';
-      if (brief.kind === 'app' && narrow && !(Math.abs(r.bottom - vh) <= EDGE && r.width >= vw - EDGE)) want = 'in a bar along the bottom';
-      if (brief.kind === 'app' && !narrow && !((r.left <= EDGE || r.right >= vw - EDGE) && r.height > r.width)) want = 'in a rail beside the content';
-      if (want) fault('nav-place', label(shown), `sits at ${px(r.left)}, ${px(r.top)}, not ${want} ${brief.kind === 'app' ? 'an app' : 'a site'}'s nav takes ${narrow ? 'under' : 'from'} ${lines['nav-place'].under} px`);
+      if (brief.kind === 'app' && narrow && !(Math.abs(r.bottom - vh) <= EDGE && r.width >= vw - EDGE && r.width > r.height)) want = 'in a bar along the bottom';
+      if (brief.kind === 'app' && !narrow && !((r.left <= EDGE) !== (r.right >= vw - EDGE) && r.height > r.width)) want = 'in a rail beside the content';
+      if (want) fault('nav-place', label(held), `sits at ${px(r.left)}, ${px(r.top)}, not ${want} ${brief.kind === 'app' ? 'an app' : 'a site'}'s nav takes ${narrow ? 'under' : 'from'} ${lines['nav-place'].under} px`);
     }
   }
 
@@ -605,7 +631,8 @@ READ_JS = (
       const most = oneUnder(lines.panes) ? lines.panes.few : lines.panes.most;
       if (side.length + 1 > most) fault('panes', label(mainEl), `sets ${side.length + 1} panes side by side, where a ${vw} by ${vh} px window allows ${most}`);
       const head = banner && drawn(banner) && !/absolute|fixed/.test(css(banner).position) ? box(banner) : null;
-      if (head && head.bottom > m.top + EDGE) fault('panes', label(banner), `does not span the top above the panes`);
+      const appNav = head && brief.kind === 'app' && nav && banner.contains(nav) && (beside(head, m) || head.top >= m.bottom - EDGE); // ruling:R867-1
+      if (head && !appNav && head.bottom > m.top + EDGE) fault('panes', label(banner), `does not span the top above the panes`);
       if (footer && drawn(footer) && box(footer).top < m.bottom - EDGE) fault('panes', label(footer), `does not span the bottom below the panes`);
     }
   }

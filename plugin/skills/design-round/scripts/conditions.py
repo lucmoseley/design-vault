@@ -9,6 +9,7 @@ if HERE not in sys.path:
 import siblings  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 DESKTOP_SCREEN = (1920, 1080)  # measured: the commonest desktop screen, #183
 DESKTOP_BARS = 135  # measured on Windows 11 with Chromium, #197
@@ -40,6 +41,34 @@ async () => {
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
   return looping;
+}
+"""
+
+FAILED_FACES_JS = r"""
+async () => {
+  await document.fonts.ready;
+  const failed = [...document.fonts].filter((f) => f.status === 'error');
+  return failed.map((f) => ({ family: f.family, weight: f.weight, style: f.style }));
+}
+"""
+
+LOCAL_ONLY_JS = r"""
+(texts) => {
+  const fetched = new Map();
+  const walk = (rules) => {
+    for (const rule of rules) {
+      if (rule instanceof CSSFontFaceRule) {
+        const family = rule.style.getPropertyValue('font-family');
+        fetched.set(family, fetched.get(family) || /\burl\(/.test(rule.style.getPropertyValue('src')));
+      } else if (rule.cssRules) walk(rule.cssRules);
+    }
+  };
+  for (const text of texts) {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(text);
+    walk(sheet.cssRules);
+  }
+  return [...fetched].filter(([, url]) => !url).map(([family]) => family);
 }
 """
 
@@ -168,3 +197,34 @@ def open_page(
 
 def settle(page):
     return page.evaluate(SETTLE_JS)
+
+
+def failed_faces(page):
+    failed = page.evaluate(FAILED_FACES_JS)
+    if not failed:
+        return []
+    texts = [text for _, text in sheets.attached(page)]
+    local = {_unquoted(name) for name in page.evaluate(LOCAL_ONLY_JS, texts)}
+    names = [
+        " ".join(
+            part
+            for part in (_unquoted(f["family"]), f["weight"], f["style"])
+            if part != "normal"
+        )
+        for f in failed
+        if _unquoted(f["family"]) not in local
+    ]
+    return [
+        f"the web face {name} never loaded, so its text is drawn in a fallback; make it load, then run again"
+        for name in dict.fromkeys(names)
+    ]
+
+
+def _unquoted(family):
+    return family.strip("\"'")
+
+
+def refuse_failed_faces(page):
+    failed = failed_faces(page)
+    if failed:
+        raise runner.UnmeasurableError(failed)
