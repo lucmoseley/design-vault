@@ -4,11 +4,13 @@ body{margin:0;font:16px/1.5 sans-serif}
 nav ul{list-style:none;margin:0;padding:0}
 .app{display:grid;grid-template-columns:62% 1fr;height:calc(100vh - 56px);overflow:auto}
 header{height:56px;overflow:hidden}
+.scroll{overflow-x:auto}
+.chart{width:1200px}
 </style></head><body>
 <header><p>Training log</p></header>
 <div class="app">
 <div class="column"><nav aria-label="Main"><ul><li><a href="/a">Today</a></li><li><a href="/b">Log</a></li><li><a href="/c">Plan</a></li></ul></nav>
 <h1>Today</h1><p>Three sessions this week.</p></div>
-<div><h2>Saved</h2><p>Two sessions.</p></div>
+<div><h2>Saved</h2><div class="scroll"><div class="chart">Sessions by week</div></div></div>
 </div>
 </body></html>
