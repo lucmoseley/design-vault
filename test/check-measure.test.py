@@ -341,6 +341,10 @@ class UnreadSheet(unittest.TestCase):
         self.assertNotIn("unjudged", proc.stdout)
 
 
+def today():
+    return datetime.datetime.now(datetime.UTC).astimezone().date().isoformat()
+
+
 class Dates(unittest.TestCase):
     def test_the_page_is_shown_on_the_date_given_and_the_report_prints_it_870(self):
         for date, code in (("2026-12-20", 0), ("2026-12-21", 1)):
@@ -350,9 +354,9 @@ class Dates(unittest.TestCase):
                 self.assertIn(f"\n  shown on {date};", proc.stdout)
 
     def test_with_no_date_given_the_report_prints_todays_870(self):
-        before = datetime.date.today()
+        before = today()
         proc = run("dated.html", "--widths", "1440")
-        days = {before.isoformat(), datetime.date.today().isoformat()}
+        days = {before, today()}
         shown = re.search(r"\n  shown on (\S+);", proc.stdout)
         self.assertIsNotNone(shown, proc.stdout + proc.stderr)
         self.assertIn(shown[1], days)
