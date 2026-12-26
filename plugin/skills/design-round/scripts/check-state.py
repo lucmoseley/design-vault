@@ -2893,7 +2893,7 @@ def check_exit(run, line, ans):
 TIME_JS = r"""
 (() => {
   const doc = window.__stDoc = Math.random();
-  const tell = (kind, extra, at) => window.__stTime?.(kind, at ?? Date.now(), extra ?? null, doc);
+  const tell = (kind, extra, at) => window.__stTime?.({ kind, at: at ?? Date.now(), extra: extra ?? null, doc });
   const told = new Set();
   let here = location.href, asked = null, at = 0, turned = null, loaded = false;
   addEventListener("pageshow", () => { loaded = true; });
@@ -2954,21 +2954,22 @@ def _timed(run, run_for, press=None, then=0):
         run.browser, "about:blank", viewport=VIEWPORT, timeout=run.timeout
     ) as page:
 
-        def heard(src, kind, t, extra, doc):
+        def heard(src, told):
             nonlocal shown
+            kind, at, extra = told["kind"], told["at"], told["extra"]
             if src["frame"] == page.main_frame:
-                shown = doc
+                shown = told["doc"]
             elif kind != "warn":
                 return
             seen = docs[shown]
             if kind == "view":
-                seen.setdefault(kind, []).append((t, extra))
-            elif kind == "leaving":
-                seen[kind] = (t, extra)
-                if extra is None:
-                    del seen[kind]
+                seen.setdefault(kind, []).append((at, extra))
+            elif kind != "leaving":
+                seen.setdefault(kind, (at, extra))
+            elif extra is None:
+                seen.pop(kind, None)
             else:
-                seen.setdefault(kind, (t, extra))
+                seen[kind] = (at, extra)
 
         def downloaded(download):
             if docs[shown].get("leaving", (0, None))[1] == download.url:
