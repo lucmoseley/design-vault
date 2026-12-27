@@ -1,7 +1,3 @@
-"""The check-layout.py --records checks that read the page in loads of their
-own, or across the sweep's widths: fluid-width, short-viewport, safe-area and
-rtl-layout. Each judge returns faults of layout-records.py's shape."""
-
 import collections
 import os
 import sys
@@ -21,7 +17,6 @@ NOTCHES = (Notch(393, 659, 59, 0, 34, 0), Notch(852, 340, 0, 59, 21, 59))
 # https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
 ZOOMED_IN = (320, 256)
 ACROSS_WIDTH = 844  # guess, #795: a phone on its side
-# A height at which a bar that short windows alone turn static is still pinned.
 TALL = conditions.HEIGHTS[1]
 # guess, #795: the share of its room a fluid container takes, margins aside
 FILLED = 0.8
@@ -254,7 +249,6 @@ MIRROR_JS = (
     if (kept(el)) continue;
     const items = [...el.children].filter((c) => getComputedStyle(c).display !== 'inline'
       && !['absolute', 'fixed'].includes(getComputedStyle(c).position) && drawn(c));
-    // One digit a box, as a one-time code is typed: digits run left to right.
     if (items.length < 2 || items.every((c) => c.matches('input[maxlength="1"]'))) continue;
     let on = 0, back = 0;
     for (let i = 1; i < items.length; i++) {
@@ -282,7 +276,6 @@ MIRROR_JS = (
 
 
 def container_faults(read, edge):
-    """`read` is [(width, containers)] in the sweep's order of widths."""
     faults = collections.defaultdict(list)
     held = collections.defaultdict(dict)
     for width, chain in read:
@@ -332,7 +325,6 @@ def _fault(kind, subject, detail):
 
 
 def pinned_faults(page, load, js, under, edge):
-    """load(page, view) loads the page in a (width, height) view."""
     found, seen = {}, False
     for view in ((ACROSS_WIDTH, round(under) - 1), ZOOMED_IN):
         size = f"{view[0]} by {view[1]} px"
@@ -396,8 +388,6 @@ def edge_faults(page, load, js, edge):
 
 
 def mirror_faults(ltr, rtl):
-    """What stays where the left-to-right read has it, or None for a page
-    that sets right to left itself."""
     if ltr["rtl"]:
         return None
     out = []
