@@ -1847,6 +1847,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/hidden-headings.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/hidden-items.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1960,6 +1964,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/layout/probe.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/shut-by-clip.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
