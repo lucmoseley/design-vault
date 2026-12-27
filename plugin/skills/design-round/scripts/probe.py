@@ -80,8 +80,9 @@ READS, one value per element:
   webfont, synthesised 1 where its first family is a loaded web face, and
                        where that face lacks its weight or style
   pixels:chroma-share C  the share of its drawn pixels of OKLCH chroma C or more.
-                       A page framed in it counts as area and never as colour,
-                       since that page answers to its own brief
+                       A page framed in it, and whatever shows through that
+                       page, counts in the total and never as colour, since
+                       that page answers to its own brief
   count                one value for the whole selection: how many it holds
   distinct <read> [except V or V…] [within parent|column|ground|css:<sel>]
                        how many different values <read> gives across the
@@ -1343,7 +1344,11 @@ def _passes(read, must, row):
 COVER_JS = r"""(el) => {
   if (!el.matches('iframe')) return;
   const half = Math.ceil(Math.min(el.offsetWidth, el.offsetHeight) / 2);
-  const cover = { transition: 'none', outline: `${half}px solid #808080`, 'outline-offset': `-${half}px` };
+  const { width, height } = getComputedStyle(el);
+  const cover = {
+    transition: 'none', outline: `${half}px solid #808080`, 'outline-offset': `-${half}px`,
+    'min-width': width, 'max-width': width, 'min-height': height, 'max-height': height,
+  };
   for (const [name, value] of Object.entries(cover)) el.style.setProperty(name, value, 'important');
 }"""
 
