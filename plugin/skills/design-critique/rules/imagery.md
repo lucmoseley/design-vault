@@ -625,7 +625,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Draw illustrations with the fewest elements that carry the message, flat palette fills, no decorative shadow or gradient, and one set of line widths and radii.
 - reasons: design-critique/references/interaction-and-forms.md#illustrations-stay-simple
-- ledger: IMG-80
+- ledger: COL-35, IMG-80
 - status: live
 
 ### vault.photo-text-fix
