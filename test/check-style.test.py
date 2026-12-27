@@ -640,6 +640,7 @@ class RecordsOnAPage(unittest.TestCase):
                 "oklch(32% 0 0)",
                 "fail",
             ),
+            ("a pale cream panel on navy", navy, "#f5ecd7", "fail"),
             ("a tinted ground on white", "#fff", "oklch(85% 0.04 80)", "fail"),
         ):
             with self.subTest(name):
