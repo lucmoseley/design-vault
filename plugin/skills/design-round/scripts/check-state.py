@@ -122,7 +122,9 @@ starting with # are skipped.
                   writes three full stops or a busy button "…"
   expanded        axe RULE …: each overlay trigger reads aria-expanded false
                   shut and true open, a menu trigger aria-haspopup, and no
-                  other button shows and hides a panel
+                  other button shows and hides a panel; one whose second click
+                  puts different text where the first drew some is put to
+                  review, and one that draws the same text again passes
   live-region     after each button and each failed submit, no live region
                   shows a message it held hidden at load, and none but
                   role=alert arrives with its message
@@ -141,8 +143,9 @@ Each record id's finding is fail where any check misses, else not judged
 where a check could not run, else pass, or no match where nothing applied.
 Under review, which never changes an answer, go a described control on-input
 finds a change on, a key single-key leaves to a setting, what axe cannot
-decide, and time-limit's changes of address. DIR/state.json holds every
-finding; an earlier run's is deleted.
+decide, a button expanded finds swapping one text for another, and
+time-limit's changes of address. DIR/state.json holds every finding; an
+earlier run's is deleted.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not load in time
@@ -2690,17 +2693,27 @@ PLAIN_BUTTON = (
 )
 
 
+PANELS_JS = """(els) => els.filter((e) => __st.text(e) && !e.closest(__st.DIALOGS)
+  && !__st.liveOf(e) && !e.closest('[role=tooltip]'))"""
+LEFT_JS = """([panels, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text }) => {
+  const there = fresh.filter((e) => e.parentElement === parent);
+  if (there.some((e) => __st.text(e) === text)) return [];
+  return [[__st.describe(el), there.length ? __st.describe(there[0]) : null]];
+})"""
+
+
 def _hides(page, button, shown):
-    panels = elements(
-        page,
-        "(els) => els.filter((e) => __st.text(e) && !e.closest(__st.DIALOGS) && !__st.liveOf(e)"
-        " && !e.closest('[role=tooltip]'))",
-        shown,
-    )
+    panels = elements(page, PANELS_JS, shown)
     if not panels:
         return []
+    before = page.evaluate_handle(
+        "(els) => els.map((el) => ({ el, parent: el.parentElement, text: __st.text(el) }))",
+        panels,
+    )
+    page.evaluate("() => __st.mark()")
     pointer.click(page, button)
-    return undrawn(page, panels)
+    fresh = elements(page, PANELS_JS, elements(page, "() => __st.revealed()"))
+    return page.evaluate(LEFT_JS, [before, fresh])
 
 
 def check_expanded(run, line, ans):
@@ -2746,9 +2759,18 @@ def check_expanded(run, line, ans):
                 ans.miss(line, at, wrong)
             _shut(page, ov)
             ans.met(line)
-        for _, at, hidden in trial(run, page, keep=PLAIN_BUTTON, after=_hides):
+        for _, at, left in trial(run, page, keep=PLAIN_BUTTON, after=_hides):
+            hidden = [was for was, now in left if now is None]
             if hidden:
                 ans.miss(line, at, f"shows and hides {hidden[0]} with no aria-expanded")
+            elif left:
+                was, now = left[0]
+                ans.review(
+                    line,
+                    at,
+                    f"a second click puts {now} where {was} was: "
+                    "see whether it shows and hides a panel, which needs aria-expanded",
+                )
             ans.met(line)
 
 
