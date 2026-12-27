@@ -23,12 +23,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: type
 - writes: heading step
 - yields-to: level 2
-- source: IBM Carbon type sets, where `heading-01` and `body-01` share a size; impeccable `typeset`; strength: design-system guidance
+- source: IBM Carbon type sets, where `heading-01` and `body-01` share a size; impeccable `typeset`; Butterick, Practical Typography, "Headings", "Use the smallest increment necessary to make a visible difference"; Rosenholtz 2007, a target is harder to find as clutter grows; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: role
 - target: Set each heading apart from its body by size, weight, space or tone; a size step under 1.25× is fine where another of these carries it.
-- reasons: design-round/references/impeccable.md#conditions-added
+- reasons: design-critique/references/type-scale.md#heading-against-body
 - ledger: TYF-68, TYS-19
 - status: live
 
@@ -254,7 +254,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - stage: role
 - target: Rank text by weight and a second colour first, then by small size steps; let a key figure in a tile take a display size; give emphasised text one cue, and never make text both lighter and smaller than body text; keep each view to three levels of text contrast.
 - reasons: design-critique/references/text-presentation.md#ranking-text
-- ledger: TXL-85, TYS-26, TYS-27
+- ledger: TXL-85, TYF-68, TYS-26, TYS-27
 - status: live
 
 ### vault.emphasis-cue
@@ -751,3 +751,238 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - reasons: design-critique/references/busyness.md#text-styles
 - ledger: NEW1-7
 - status: live
+
+### vault.type-scale
+- applies-when: web-surface; every text size the site defines
+- question: Are the site's text sizes one scale, either the project's published one or steps from the body size by a ratio picked for the page's job and the screen's width, then rounded or moved by eye?
+- answered-by: builder
+- writes: type scale ratio
+- yields-to: vault.type-size, vault.type-floor, vault.size-ceiling, level 2
+- source: Utopia, Gilyead, "Designing with fluid type scales" (1 Feb 2020), "1.2x at 320px" and "1.333x at 1500px"; Atlassian, App typefaces and scale (as read Dec 2026), "a factor of 1.2 rounded to the nearest multiple of 4"; Imperavi, UI Typography (as read Dec 2026), a lower ratio for dashboards, mobile and content, a higher one for a landing page; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), "the small sizes use fractions to scale at a slower rate"; impeccable `operate`, 1.125–1.2 for a product; Utopia's calculator (as read Dec 2026), 1.2 narrow and 1.25 wide by default; Rutter after Bringhurst 3.1.1, "a modest set of distinct and related intervals"; Butterick, Practical Typography, "Headings", against: "The ratio is irrelevant"; matching 1.2–1.25 to reading pages and a full step to the second small size are the house's; strength: expert and design-system guidance, no study picks a ratio
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the body size, the page's job (tool, reading or service page, marketing page), the viewport width
+- output: ratio at phone width 1.2, a tool's 1.125–1.2; at desktop width a tool's 1.125–1.2, a reading or service page's 1.2–1.25, a marketing page's 1.25–1.333; each step up = the size below × the ratio, rounded to a whole pixel's worth of `rem`; sizes under the body = body × ratio^-0.5, then body × ratio^-1, never under `vault.type-floor`
+- target: Build every text size from the body size by one ratio, about 1.2 on a phone and up to 1.333 on a wide marketing page, step down more slowly below the body, round each size, then move any that looks wrong.
+- reasons: design-critique/references/type-scale.md#one-scale-and-its-ratio
+- ledger: TYS-15, TYS-17
+- status: staged
+
+### vault.size-count
+- applies-when: web-surface; every rendered text size, logos and text inside images aside
+- question: At one viewport width, does the site use nine text sizes at most, and any one screen of a page five at most?
+- answered-by: script
+- writes: count of text sizes
+- yields-to: vault.text-style-count, level 2
+- source: USWDS, Font size tokens (as read Dec 2026), "The nine-step theme scale should be sufficient for most project needs", with more "as needed"; GOV.UK Design System, Headings (as read Dec 2026), five sizes on a long page, three headings, body and small text; NN/g, "limiting your designs to 3 type sizes will establish a strong hierarchy" (14 Nov 2025), and Gordon, "Visual Hierarchy in UX" (2021), "Use no more than 3 sizes"; impeccable `distill`, "3-4 sizes maximum"; Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), "The fewer sizes you use, the clearer the structure"; nine for a site and five for a screen as limits are the house's; strength: design-system and expert guidance, no study sets a count
+- era: timeless
+- owner: vault
+- stage: value
+- script: owed
+- reasons: design-critique/references/type-scale.md#how-many-sizes
+- ledger: TYS-16
+- status: staged
+
+### vault.heading-sizes
+- applies-when: web-surface; every heading but a hero's or banner's display line
+- question: Is each heading level larger than the level under it, or the same size and heavier, and none smaller than the body text it heads?
+- answered-by: script
+- writes: heading size by level
+- yields-to: vault.display-step, vault.heading-narrow, level 2
+- source: Atlassian, Applying typography (as read Dec 2026), "Don't use heading sizes smaller than the body font size. Use headings equal or less than twice the body font size" and "Don't use similar heading sizes for different heading levels"; GOV.UK Design System, Headings (as read Dec 2026), 36, 24 and 19 px on 19 px body, 48 px first on a page with "lots of long form content"; IBM Carbon and the Typography Handbook go past three times the body, so the title's size is a target and not a check; Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), the lowest levels sharing a size and differing by weight; Butterick, Practical Typography, "Headings", "Limit yourself to three levels"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the body size, the page's job (reading, service or tool page; long page of many sections), the heading's level, the scale's steps from `vault.type-scale`
+- output: page title the step nearest 2 × body, or nearest 2.5 × on a long page of many sections; each lower level a step down, or the same size and lighter; the lowest at body size and bold
+- target: Give the page title about twice the body size, or two and a half times on a long page; set each lower level a step smaller, or as large and lighter than the level above, the lowest the body's size in bold; never set a heading smaller than its text.
+- script: owed
+- reasons: design-critique/references/type-scale.md#each-heading-levels-size
+- ledger: TYS-19, TYS-21
+- status: staged
+
+### vault.heading-role-size
+- applies-when: web-surface; every `h1`–`h6`
+- question: Is each heading's level its place in the page's outline, none chosen or skipped to get a size, and are headings of one role one size?
+- answered-by: code
+- writes: heading level against size
+- yields-to: vault.heading-markup, level 2
+- source: GOV.UK Design System, Headings (as read Dec 2026), "Use heading tags … Apply a heading class … to style them visually", and a changed order only "in rare cases"; web.dev, Learn Accessibility, "consider decoupling your CSS styles from the heading levels" (as read Dec 2026); Latin, "5 Keys to Accessible Web Typography", semantics in the tag and style in a class; CMS Design System, Headings (as read Dec 2026), classes for any heading "irrespective of their semantic heading level"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Pick each heading's level from the outline and its size from a role class or token, so either can change without the other.
+- reasons: design-critique/references/type-scale.md#heading-level-and-heading-size
+- ledger: TYS-20
+- status: staged
+
+### vault.long-headline
+- applies-when: web-surface; every page title or hero headline that is a full sentence
+- question: Is a headline that runs to a full sentence set at a heading size rather than a display size, or cut to a few words?
+- answered-by: type
+- writes: long headline size
+- yields-to: vault.display-step, level 2
+- source: Red Hat, Choosing type (as read Dec 2026), "Limit the number of words or choose a smaller heading size"; GOV.UK Design System, Headings (as read Dec 2026), pages "with long headings" keep the 36 px title; Wear OS, Apply typography (27 Nov 2025), display "reserved for short, highly glanceable hero information"; Atlassian, Applying typography (as read Dec 2026), "Don't write overly long titles"; strength: design-system guidance, none gives a word or line count
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Keep display size for a headline of a few words; set a full-sentence headline at the page title's size, or cut it.
+- reasons: design-critique/references/type-scale.md#long-headlines
+- ledger: TYS-22
+- status: staged
+
+### vault.display-step
+- applies-when: web-surface; all text larger than the page title's heading size
+- question: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool?
+- answered-by: look
+- writes: display size use
+- yields-to: vault.brand-layer, vault.emphasis-cues, vault.text-style-count, level 2
+- source: IBM Carbon, Type sets (29 Sep 2026), display styles: "Do not use these styles inside a container", and Style strategies (as read Dec 2026), "Home pages and page headers or banners are two possibilities"; GOV.UK Design System, Type scale (as read Dec 2026), its 80 px point "Only used in exceptional circumstances"; Wear OS, Apply typography (27 Nov 2025), "short, highly glanceable hero information, significant metrics, confidence or expressive brand moments"; Red Hat, Choosing type (as read Dec 2026), "extremely limited use of extra large heading sizes"; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Spend a size above the page title's on one text in a hero, page header or full-width banner, with open space round it, and nowhere else.
+- reasons: design-critique/references/type-scale.md#display-size-and-where-it-belongs
+- ledger: TYS-23
+- status: staged
+
+### vault.size-ceiling
+- applies-when: web-surface; the largest text on each page, logos and text inside images aside
+- question: Is no text over 96 px but a single word or numeral?
+- answered-by: script
+- writes: largest text size
+- yields-to: level 2
+- source: MDN, "Colors and luminance" (8 Oct 2026), above "approximately 96px, reading speed decreases"; impeccable `craft-floor`, "display max 6rem"; IBM Carbon, display styles from 54 to 156 px, the reason a word may pass; strength: platform guidance
+- era: timeless
+- owner: vault
+- stage: value
+- script: owed
+- reasons: design-critique/references/type-scale.md#the-largest-size-and-the-span
+- ledger: TYS-24
+- status: staged
+
+### vault.size-span
+- applies-when: web-surface; the largest and smallest text on each page, logos and text inside images aside
+- question: Leaving out any single word or numeral, is the page's largest text at most ten times its smallest?
+- answered-by: script
+- writes: span of text sizes
+- yields-to: vault.type-floor, vault.size-ceiling, level 2
+- source: MDN, "Colors and luminance" (8 Oct 2026), with "a large disparity between the smallest and largest font size" the larger becomes "less readable if users enlarge the smaller text"; Legge and Bigelow 2011, Journal of Vision 11(5):8, text read at full speed "over a factor of 10 in angular print size"; tenfold as a page's span is the house's reading of the study; strength: platform guidance and a peer-reviewed review
+- era: timeless
+- owner: vault
+- stage: value
+- script: owed
+- reasons: design-critique/references/type-scale.md#the-largest-size-and-the-span
+- ledger: TYS-18
+- status: staged
+
+### vault.font-unit
+- applies-when: web-surface; every font size that does not change with the viewport or a container
+- question: Is every fixed font size set in `rem`, `em` or `%`, or by a token that resolves to one, never in `px` or `pt`, print styles aside?
+- answered-by: script
+- writes: font size unit
+- yields-to: vault.fluid-type, vault.fluid-zoom, level 2
+- source: Comeau, "The Surprising Truth About Pixels and Accessibility" (15 May 2025), a pixel size "will no longer be affected by the user's chosen default font size"; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), pixels override the visitor, "which you should avoid"; Atlassian, Typography (as read Dec 2026), sizes in rem; MDN, "Fundamental text and font styling" (as read Dec 2026), "best to use rem where you can"; strength: platform and design-system guidance
+- era: timeless
+- owner: vault
+- stage: value
+- script: owed
+- reasons: design-critique/references/type-scale.md#font-sizes-in-relative-units
+- ledger: TYS-1
+- status: staged
+
+### vault.root-size
+- applies-when: web-surface; the `html` element's font size
+- question: Is the root font size left alone, set to 100% or more in `%` or `em`, or fluid in the form `vault.fluid-type` gives, never in `px` or `vw` alone and never below 100%, as in the 62.5% trick?
+- answered-by: script
+- writes: root font size
+- yields-to: vault.fluid-type, vault.fluid-zoom, level 2
+- source: Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), "Do not set your base font size in pixels", 100% rising to 112.5%; Comeau, "The Surprising Truth About Pixels and Accessibility" (15 May 2025), 62.5% "can break compatibility with third-party packages"; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), `clamp(1em, 17px + 0.24vw, 1.125em)` on the root, where `rem` and `em` both mean the visitor's own size; its middle value in `px` is not taken, since `vault.fluid-type` mixes `rem` with `vw`; USWDS, "the root font size is set to 100%" where the visitor's size is respected; strength: expert and platform guidance
+- era: timeless
+- owner: vault
+- stage: value
+- script: owed
+- reasons: design-critique/references/type-scale.md#the-root-size
+- ledger: TYS-2
+- status: staged
+
+### vault.body-width-size
+- applies-when: web-surface; running body text at phone and at desktop width
+- question: Is running body text the same size at desktop width as at phone width, or larger by a quarter at most, and never smaller?
+- answered-by: script
+- writes: body size growth
+- yields-to: vault.type-size, vault.fluid-type, level 2
+- source: GOV.UK Design System, Type scale (Frontend v6.0.0, as read Dec 2026), body 19 px on small and large screens; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), 1em to 1.125em; Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), 100% to 112.5%; Typography Handbook (2026), 1rem to 1.25rem; web.dev, Learn Design (as read Dec 2026), whose example doubles, 1rem to 2rem, goes further; a quarter as the limit is the house's; strength: design-system and expert guidance
+- era: timeless
+- owner: vault
+- stage: value
+- inputs: the body size at phone width, from `vault.type-size`
+- output: desktop body size = the phone size × 1 to 1.25
+- script: owed
+- reasons: design-critique/references/type-scale.md#body-size-across-widths
+- ledger: TYS-3
+- status: staged
+
+### vault.heading-narrow
+- applies-when: web-surface; every heading over 1.25 times the body size at desktop width, a tool that keeps one fixed scale at every width aside
+- question: At phone width, is each such heading smaller than at desktop width, the largest reduced most, the levels still in the same order of size?
+- answered-by: script
+- writes: heading size at phone width
+- yields-to: vault.fluid-type, vault.fluid-zoom, level 2
+- source: GOV.UK Design System, Type scale (Frontend v6.0.0, as read Dec 2026), large to small screens: 80 to 53, 48 to 32, 36 to 27, 24 to 21 px, 19 unchanged; MDN, Responsive web design (30 Nov 2026), a 4rem heading "only … on larger screen sizes", 2rem below; Utopia, Gilyead (1 Feb 2020), a lower ratio on a phone; Atlassian and Carbon's product type set (as read Dec 2026) keep fixed headings at every width, the reason a tool is left out; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the heading's desktop size as a multiple of the body size
+- output: phone size about 0.67 × desktop for a heading of 2.5 × body or more, 0.75 × at about 2 ×, 0.87 × at about 1.25 ×, unchanged at body size; or `vault.type-scale`'s phone ratio
+- target: Bring large headings down on a phone, about a third off the largest and little off the smallest, keeping their order.
+- script: owed
+- reasons: design-critique/references/type-scale.md#headings-on-a-phone
+- ledger: TYS-4
+- status: staged
+
+### vault.container-type
+- applies-when: web-surface; every text inside a component used in containers of different widths
+- question: Does text in such a component that changes size with its container do it by a container query or an `em` or `rem` base plus `cqi`, never `cqi` alone, with body text growing by a quarter at most?
+- answered-by: code
+- writes: container-relative font size
+- yields-to: vault.fluid-type, vault.fluid-zoom, level 2
+- source: web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), sizing by container comes "at the cost of page-wide consistency" and makes zoom "less effective"; MDN, Container queries (8 Jul 2026), a heading at `max(1.5em, 1.23em + 2cqi)`; web.dev, "Container queries and units in action" (23 Oct 2025), body text at `clamp(1rem, 0.875rem + 0.5cqi, 1.25rem)`; strength: platform guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Where a reused component's heading must fit narrow and wide containers, step it by a container query or a `rem` base plus `cqi`; leave body text at the page's size, or let it grow by a quarter at most.
+- reasons: design-critique/references/type-scale.md#type-sized-by-its-container
+- ledger: TYS-28
+- status: staged
+
+### vault.text-fit
+- applies-when: web-surface; every text too long for its box, and every compact variant of a component
+- question: Where text does not fit, do the words, the wrapping, the box or the layout change, the text keeping its role's size?
+- answered-by: builder
+- writes: response to text overflow
+- yields-to: vault.table-text-narrow, vault.long-headline, vault.type-size, level 2
+- source: Butterick, Practical Typography, "Presentations", turn off resizing to fit: "Better to change your text to suit the point size than vice versa"; Material density for the web (`mdc-density` README, 7 Feb 2020), a denser component takes a smaller height, no font size set; Atlassian, Applying typography (as read Dec 2026), "shorter titles that can be viewed easily on all screen sizes"; strength: expert and design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: When text will not fit, shorten it, let it wrap, widen the box or change the layout; make a compact variant by height and padding; never shrink one text below its role's size.
+- reasons: design-critique/references/type-scale.md#text-that-does-not-fit
+- ledger: TYS-31
+- status: staged
+
+### vault.same-body-size
+- applies-when: web-surface; running body text across the site's pages, and across the slides or steps of one part
+- question: At one viewport width, is running body text one size on every page, slide and step, however little text one of them holds?
+- answered-by: script
+- writes: body size across pages
+- yields-to: vault.body-width-size, vault.container-type, level 2
+- source: Butterick, Practical Typography, "Presentations", "use this same point size for every slide—even if there's only one line of text on screen. Constantly changing the point size between slides is annoying"; impeccable `typeset`, "Keep repeated roles consistent across screens and states"; carrying it from slides to pages is the house's reading; strength: expert guidance
+- era: timeless
+- owner: vault
+- stage: value
+- script: owed
+- reasons: design-critique/references/type-scale.md#one-body-size-throughout
+- ledger: TYS-32
+- status: staged
