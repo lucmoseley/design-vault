@@ -54,3 +54,9 @@
 {"id":"R784-4","issue":784,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/784#issuecomment-8123392101","governs":["plugin/skills/design-critique/rules/typography.md"],"supersedes":["R784-2"]}
 {"id":"R785-1","issue":785,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/785#issuecomment-8124058409","governs":["plugin/skills/design-critique/rules/typography.md"]}
 {"id":"R785-2","issue":785,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/785#issuecomment-8124148875","governs":["plugin/skills/design-critique/rules/typography.md"],"supersedes":["R785-1"]}
+{"id":"R774-1","issue":774,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/774#issuecomment-8125044185","governs":[]}
+{"id":"R942-1","issue":942,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/942#issuecomment-8125185370","governs":[]}
+{"id":"R942-2","issue":942,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/942#issuecomment-8125186018","governs":[]}
+{"id":"R942-3","issue":942,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/942#issuecomment-8125186707","governs":[]}
+{"id":"R942-4","issue":942,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/942#issuecomment-8125187358","governs":[]}
+{"id":"R775-1","issue":775,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/775#issuecomment-8125386253","governs":[]}

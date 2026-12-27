@@ -138,7 +138,7 @@ class Refusals(unittest.TestCase):
         self.assertIn("no page p99", self.refused("packets", "--pages", "p99"))
         for bad in ("X", "P=0", "P=x"):
             said = self.refused("critics", "--critics", bad, code=2)
-            self.assertIn(f"{bad}: a critic of P, W, T, G", said)
+            self.assertIn(f"{bad}: a critic of P, W, T, G, A, B", said)
 
     def test_a_score_before_the_second_reader_has_run_is_refused(self):
         self.assertIn("no second reader on p01", self.refused("tally"))
@@ -280,6 +280,55 @@ class Score(unittest.TestCase):
             self.assertIn("shot-01", call["prompt"])
             self.assertNotIn("desktop-", call["prompt"])
             self.assertNotIn("{EXTRA_FILES}", call["prompt"])
+
+
+# #829
+class Variants(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = kit = Kit()
+        cls.addClassCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.serve(*[{"findings": []}] * 7)
+        kit.run("critics", "--critics", "W,A,B,C,D,E,F", "--jobs", "1")
+        cls.calls = dict(zip("WABCDEF", kit.called(), strict=True))
+
+    def held(self, critic):
+        folder = pathlib.Path(self.calls[critic]["cwd"])
+        rules = {f.name for f in (folder / "rules").iterdir()}
+        return rules, (folder / "parts.txt").exists()
+
+    def test_each_variant_holds_only_the_files_it_is_told_of(self):
+        whole = {"house-principles.md", "first-visit-trust.md", "tone.md", "lenses.md"}
+        every = whole | {"records.md", "sections.md"}
+        for critic, rules, parts in (
+            ("W", every, True),
+            ("A", whole, True),
+            ("B", whole, False),
+            ("C", {"lenses.md"}, False),
+            ("D", every, True),
+            ("E", {"lenses.md"}, False),
+            ("F", every, True),
+        ):
+            self.assertEqual(self.held(critic), (rules, parts), critic)
+            prompt = self.calls[critic]["prompt"]
+            self.assertEqual("records.md" in prompt, "records.md" in rules, critic)
+            self.assertEqual("parts.txt" in prompt, parts, critic)
+            self.assertNotIn("{SHOTS}", prompt)
+            self.assertIn("reply with only one JSON object", prompt)
+
+    def test_each_variant_is_told_only_what_the_readme_leaves_it(self):
+        for words, told in (
+            ("No change for the sake of change", "ABC"),
+            ("Out of scope: scripts", "AD"),
+            ("The `function` records.", "D"),
+            ("Severity (impeccable's scale)", "ABCDE"),
+            ("finishing each step", "ABD"),
+            ("**Look.**", "F"),
+        ):
+            said = {c for c in "ABCDEF" if words in self.calls[c]["prompt"]}
+            with self.subTest(words):
+                self.assertEqual(said, set(told))
 
 
 if __name__ == "__main__":

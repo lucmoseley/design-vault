@@ -37,6 +37,16 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 - `P`, plain: no vault rule, asked for every fault a good designer would fix.
 - `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map. Their prompts are the planted-fault kit's (`WM.md` and `TT1.md` in `kits/planted-faults/prompts/`), so a change to the critic steps in `design-critique/SKILL.md` moves no score until those carry it.
 - `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
+- `A` to `F`, variants of `W` that find which part of it hides faults. Their prompts are frozen in `prompts/` as `results-829.json` scored them, so an edit to `W`'s moves only `W`:
+
+| Variant | The whole-page critic, but |
+|---|---|
+| `A` | no rule records |
+| `B` | `A`, with no parts map and no paragraph leaving measured faults to the scripts |
+| `C` | the lenses alone |
+| `D` | no "No change for the sake of change" paragraph |
+| `E` | `C` without that paragraph |
+| `F` | the plain critic's task first, then the rules to add what the look missed; none of `W`'s three steps, severity scale, scripts paragraph or "No change" paragraph |
 
 A round also gives its critics the project's rules, the direction, the tone line, phone renders, critic examples, impeccable's assessments, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
 
@@ -44,12 +54,13 @@ A round also gives its critics the project's rules, the direction, the tone line
 
 - **Recall** is by source, at two levels: `full`, where fixing what the finding says would fix the known fault, and `full or part`. A match counts where two of three scorers give it.
 - **`P x4`** is the plain critic run four times with its findings pooled, the fair rival where the vault costs several times one plain run.
+- **`P+W`** is one plain run with that critic beside it, their findings pooled; `P x2` is its fair rival.
 - **`plain13` favours the plain critic**, which made that list, so it never stands alone.
 - **HCB judges differ**, so read a critic's agreement with one judge beside `one other judge`, how often a second judge of the same page named the same fault.
 - **`sign-flip p over pages`** takes each page as one item, all its versions together.
 - **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
 
-`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. Its `h` ids are the private pages'.
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `W` and `A` to `F`, two runs each, in one pool on the same models. The `h` ids are the private pages'.
 
 ## Attribution
 
