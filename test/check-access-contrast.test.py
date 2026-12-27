@@ -92,6 +92,7 @@ def setUpModule():
         },
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
+        "labelled": lambda: run("labelled", parts=declared("labelled", chart=".chart")),
         "undeclared": lambda: run("clean", parts=None, key="undeclared"),
         "absent": lambda: run("clean", parts=ABSENT, key="absent"),
         "later": lambda: run(
@@ -377,6 +378,27 @@ class Chart(unittest.TestCase):
         self.assertEqual(faults, [])
         self.assertEqual(reading[:2], ("rect#bar", "chart mark"))
         self.assertAlmostEqual(reading.ratio, 12.63, places=2)
+
+    def test_a_pixel_with_the_id_of_a_paint_its_mark_lacks_is_no_mark(self):  # #906
+        ground = solid(255)
+        ids = ground.copy()
+        for left, right, n in ((5, 15, 0), (15, 16, 1), (16, 26, 2), (26, 27, 3)):
+            ids[5:15, left:right] = (n + 1, 0, contrasts.ID_BLUE)
+        marks = [
+            {"index": 0, "subject": "bar", "fill": [51, 51, 51, 1], "stroke": None},
+            {
+                "index": 1,
+                "subject": "ring",
+                "fill": [68, 68, 68, 1],
+                "stroke": [0, 0, 0, 1],
+            },
+        ]
+        (fault,), _, (reading,) = contrasts.chart_faults(
+            {"rect": [0, 0, 40, 20], "marks": marks}, ids, ground, TABLE
+        )
+        self.assertEqual(reading[:2], ("bar", "chart mark"))
+        self.assertEqual(fault["subject"], "ring")
+        self.assertIn("against its own border (#000000)", fault["detail"])
 
 
 def photo_answer(fixture, carousel, fresh=None):
@@ -718,6 +740,14 @@ class Undeclared(unittest.TestCase):  # #429, #453
             with self.subTest(qid):
                 answer = found["answers"][qid]
                 self.assertEqual((answer["answer"], answer["unmeasured"]), ("pass", []))
+
+
+class Labelled(unittest.TestCase):  # #906
+    def test_marks_with_labels_over_them_are_read_as_if_the_labels_were_not_there(self):
+        _, out, err, found = DONE["labelled"]
+        self.assertIsNotNone(found, out + err)
+        answer = found["answers"]["vault.chart-contrast"]
+        self.assertEqual((answer["answer"], answer["faults"]), ("pass", []), out + err)
 
 
 class Unneeded(unittest.TestCase):  # #507
