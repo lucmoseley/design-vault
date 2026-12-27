@@ -1747,36 +1747,45 @@ class Records(unittest.TestCase):
             fault["ranges"],
         )
 
-    def test_text_inside_a_visible_box_is_judged_by_the_box_edge_905(self):
+    def test_text_in_a_visible_box_keeps_the_line_by_either_edge_905(self):
         for name in ("cards-clean", "panels-clean"):
             self.assertEqual(self.faults_of(name, "text-edge"), [], name)
             answers = DONE[name][3]["records"]["answers"]
             self.assertEqual(answers["vault.alignment-lines"], "pass", name)
 
-    def test_a_box_off_the_shared_edge_or_no_visible_box_still_fails_905(self):
-        off = (
-            "starts its {} at {} px, off the {} px edge the page's other sections share"
-        )
+    def test_text_and_box_both_off_the_line_or_no_visible_box_fails_905(self):
+        off = "starts its text at {} px, off the {} px edge the page's other sections share"
         for name, want in (
             (
                 "cards-fault",
                 [
-                    ("section#f-band", off.format("text", 64, 32)),
-                    ("section#f-card-hung", off.format("box", 16, 32)),
-                    ("section#f-card-off", off.format("box", 64, 32)),
-                    ("section#f-clear-border", off.format("text", 65, 32)),
-                    ("section#f-clear-oklch", off.format("text", 65, 32)),
-                    ("section#f-clear-shadow", off.format("text", 64, 32)),
-                    ("section#f-rule-above", off.format("text", 64, 32)),
-                    ("section#f-same-fill", off.format("text", 64, 32)),
-                    ("section#f-same-shadow", off.format("text", 64, 32)),
-                    ("section#f-shadow-above", off.format("text", 64, 32)),
-                    ("section#f-shadow-none", off.format("text", 64, 32)),
-                    ("section#f-shadow-right", off.format("text", 64, 32)),
+                    ("section#f-band", off.format(64, 32)),
+                    (
+                        "section#f-card-off",
+                        off.format("96 px and the box around it at 64", 32),
+                    ),
+                    ("section#f-clear-border", off.format(65, 32)),
+                    ("section#f-clear-oklch", off.format(65, 32)),
+                    ("section#f-clear-shadow", off.format(64, 32)),
+                    ("section#f-rule-above", off.format(64, 32)),
+                    ("section#f-same-fill", off.format(64, 32)),
+                    ("section#f-same-shadow", off.format(64, 32)),
+                    ("section#f-shadow-above", off.format(64, 32)),
+                    ("section#f-shadow-none", off.format(64, 32)),
+                    ("section#f-shadow-right", off.format(64, 32)),
                 ],
             ),
-            ("panels-fault", [("section#f-panel", off.format("text", 96, 64))]),
-            ("bleed-fault", [("section#f-bleed", off.format("text", 64, 32))]),
+            (
+                "panels-fault",
+                [
+                    (
+                        "section#f-panel",
+                        off.format("96 px and the box around it at 32", 64),
+                    ),
+                    ("section#f-same-as-page", off.format(96, 64)),
+                ],
+            ),
+            ("bleed-fault", [("section#f-bleed", off.format(64, 32))]),
         ):
             got = sorted({f[2:] for f in self.faults_of(name, "text-edge")})
             self.assertEqual(got, want, name)

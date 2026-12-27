@@ -3,12 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Filled sections as wide as an inset main, one with its text and its box both off the line text starts on</title>
+<title>Sections of an inset main on a page that sets no colour, one panel and one white box with their text off the line</title>
 <style>
-  body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
+  body { margin: 0; font: 16px/1.5 sans-serif; }
   main { margin: 0 32px; }
   section { padding: 32px; }
   .panel { background: #eee; }
+  #f-same-as-page > div { padding: 32px; background: #fff; }
   #f-panel { padding-left: 64px; }
 </style>
 </head>
@@ -16,6 +17,7 @@
 <main>
   <section><h2>Getting here</h2><p>Two ways in from the airport.</p></section>
   <section class="panel"><h2>By train</h2><p>From the main station.</p></section>
+  <section id="f-same-as-page"><div><h2>By ferry</h2></div></section>
   <section class="panel" id="f-panel"><h2>By bus</h2><p>From the old town.</p></section>
 </main>
 </body>
