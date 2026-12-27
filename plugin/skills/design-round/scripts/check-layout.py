@@ -849,7 +849,7 @@ class Records:
         self.seen = set()
         self.notes = []
         self.unmet = {}
-        self.left_out = []
+        self.navs = []
         self.bars = set()
         self.phone_under = at.checks["phone-width"].value["under"]
 
@@ -860,7 +860,7 @@ class Records:
         part = copy.copy(self)
         part.found = collections.defaultdict(list)
         part.seen, part.notes, part.unmet = set(), [], {}
-        part.left_out, part.bars = [], set()
+        part.navs, part.bars = [], set()
         return part
 
     def take(self, part):
@@ -869,18 +869,28 @@ class Records:
         self.seen |= part.seen
         self.notes += part.notes
         self.unmet.update(part.unmet)
-        self.left_out += part.left_out
+        self.navs += part.navs
         self.bars |= part.bars
 
     def add(self, width, faults, seen=()):
         self.found[width].extend(faults)
         self.seen.update(seen)
 
+    def main_nav(self, navs):
+        able = [
+            n
+            for n in navs
+            if not n["leftOut"]
+            or (n["shown"] and n["name"] in self.bars)  # ruling:R890-3
+        ]
+        hidden = [n for n in navs if n["name"] in self.bars]
+        return next(iter(able or hidden), None)
+
     def settle_navs(self):
-        for width, navs in self.left_out:
-            bars = [n for n in navs if n["name"] in self.bars]  # ruling:R890-2
-            for bar in bars[:1]:
-                self.add(width, bar["faults"], bar["seen"])
+        for width, navs in self.navs:
+            nav = self.main_nav(navs)
+            if nav:
+                self.add(width, nav["faults"], nav["seen"])
 
     def lines(self, only=None):
         return {
@@ -903,7 +913,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     rec.add(width, got["faults"], got["seen"])
     rec.notes.append((width, got["notes"]))
-    rec.left_out.append((width, got["leftOut"]))
+    rec.navs.append((width, got["navs"]))
     rec.bars.update(got["bars"])
     for mode in got["unread"]:
         rec.unmet[mode] = UNREAD
