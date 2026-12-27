@@ -185,7 +185,8 @@ class CleanPage(unittest.TestCase):
 
 class LabelNamesPage(unittest.TestCase):
     def test_fails_title_case_and_passes_each_control_or_heading_named_880(self):
-        _, out, _, data = run(LABEL_NAMES)
+        code, out, _, data = run(LABEL_NAMES)
+        self.assertEqual(code, 1, out)
         got = by_id(data)["vault.label-case"]["misses"]
         self.assertEqual(
             [(m["place"], m["what"].partition("(")[2].partition(")")[0]) for m in got],
@@ -198,10 +199,12 @@ class LabelNamesPage(unittest.TestCase):
                         "Print",
                         "Disk",
                         "Breakfast",
+                        "Beds",
                     ),
                     1,
                 )
-            ],
+            ]
+            + [("#own-name [value]", "Book")],
             out,
         )
 
@@ -490,15 +493,18 @@ class Checks(unittest.TestCase):
         prose_ = block("our rooms are shared")
         self.assertEqual(len(misses(checks.label_case, heading, prose_)), 1)
 
-    def label_case_of(self, body, *labels, kind="list-item", own=()):
+    def label_case_misses(self, body, *labels, kind="list-item", own=()):
         lower = block(body.lower())
         judged = {**block(body, kinds=[kind]), "place": "#judged"}
         return misses(
             checks.label_case,
             lower,
             judged,
-            labels=[{"text": t, "place": "#other"} for t in labels]
-            + [{"text": t, "place": "#judged"} for t in own],
+            labels=[
+                {"text": t, "transform": "none", "place": place}
+                for place, texts in (("#other", labels), ("#judged", own))
+                for t in texts
+            ],
         )
 
     def test_label_case_passes_a_label_of_the_page_named_in_an_item_880(self):
@@ -513,8 +519,8 @@ class Checks(unittest.TestCase):
             ("See the Step 2 list", "Step 2"),
         ):
             with self.subTest(body, label=label):
-                self.assertEqual(len(self.label_case_of(body)), 1)
-                self.assertEqual(self.label_case_of(body, label), [])
+                self.assertEqual(len(self.label_case_misses(body)), 1)
+                self.assertEqual(self.label_case_misses(body, label), [])
 
     def test_label_case_fails_title_case_beside_the_labels_of_the_page_880(self):
         for body, *labels in (
@@ -527,11 +533,26 @@ class Checks(unittest.TestCase):
             ("See the Step 2 list", "Step 1"),
         ):
             with self.subTest(body, labels=labels):
-                self.assertEqual(len(self.label_case_of(body, *labels)), 1)
+                self.assertEqual(len(self.label_case_misses(body, *labels)), 1)
         self.assertEqual(
-            self.label_case_of("Log it in the Rooms Now", "Rooms"),
+            self.label_case_misses("Log it in the Rooms Now", "Rooms"),
             ["title case (Now), where sentence case belongs"],
         )
+
+    def test_label_case_wants_an_element_noun_after_a_label_outside_running_text_880(
+        self,
+    ):
+        for kind in ("heading", "button", "link", "menu-item"):
+            with self.subTest(kind):
+                self.assertEqual(
+                    len(self.label_case_misses("Meet the Team", "Team", kind=kind)), 1
+                )
+                self.assertEqual(
+                    self.label_case_misses(
+                        "How to use the Tingle button", "Tingle", kind=kind
+                    ),
+                    [],
+                )
 
     def test_label_case_takes_no_label_inside_the_text_it_judges_880(self):
         for body, kind, own, *others in (
@@ -541,10 +562,12 @@ class Checks(unittest.TestCase):
         ):
             with self.subTest(body):
                 self.assertEqual(
-                    len(self.label_case_of(body, *others, kind=kind, own=[own])), 1
+                    len(self.label_case_misses(body, *others, kind=kind, own=[own])), 1
                 )
         self.assertEqual(
-            self.label_case_of("Read about Our Rooms", "Our Rooms", own=["Our Rooms"]),
+            self.label_case_misses(
+                "Read about Our Rooms", "Our Rooms", own=["Our Rooms"]
+            ),
             [],
         )
 

@@ -6,14 +6,17 @@
 <title>Label names page for check-text.py</title>
 </head>
 <body>
-<!-- Items that name this page's controls and headings: #named holds those vault.label-case passes, #title-case those it fails. -->
-<p>A tingle can start now or later. Then pause, save, share or send the log, print it to disk, and cancel or export our rooms at breakfast.</p>
+<p>A tingle can start now or later. Then pause, save, share or send the log, print it to disk, and cancel or export our rooms and beds at breakfast. The night sauna: follow it, book it or skip it.</p>
 <h3>Now</h3>
+<h3>Sauna<br>Night</h3>
 <a href="#wa">Tingle in WhatsApp</a>
 <button type="button"><svg width="8" height="8"><title>Disk</title></svg><span style="display: block">Save</span><span style="display: block">Phone copy</span></button>
 <button type="button" aria-label="Pause">||</button>
 <input type="submit" value="Send">
 <input type="checkbox" aria-label="Share">
+<button type="button" style="text-transform: capitalize">follow</button>
+<button type="button" style="text-transform: uppercase">Skip</button>
+<input type="submit" id="own-name" value="Press Book" aria-label="Book">
 <div hidden><button type="button">Cancel</button></div>
 <details><summary>More</summary><button type="button">Export</button></details>
 <p aria-label="Print">A label on no control</p>
@@ -26,6 +29,9 @@
 <li>Tick the box by Share</li>
 <li>Go back with Cancel</li>
 <li>Keep a copy with Export</li>
+<li>Read the part under Sauna Night</li>
+<li>Press Follow</li>
+<li>Press Skip</li>
 </ul>
 <ul id="title-case">
 <li>Log It With The Button</li>
@@ -33,6 +39,7 @@
 <li>Keep a copy with Print</li>
 <li>Look for the Disk</li>
 <li>Free Breakfast</li>
+<li>Read about <a href="#beds">Beds</a><a href="#beds" style="display: none">Beds</a></li>
 </ul>
 </body>
 </html>

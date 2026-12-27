@@ -83,9 +83,9 @@ const SKIP = 'script, style, noscript, template, svg, math, textarea, select';
 const CODE = 'code, pre, kbd, samp';
 const CONTROL = 'button, [role=button], input[type=submit], input[type=button], input[type=reset]';
 const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
-const LABELLED = `${HEADING}, ${CONTROL}, a[href], [role=link], [role=tab], [role=menuitem], [role=menuitemradio],
-  [role=menuitemcheckbox], [role=switch], [role=checkbox], [role=radio], input[type=checkbox], input[type=radio],
-  summary, label, legend`;
+const MENU_ITEM = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]';
+const LABELLED = `${HEADING}, ${CONTROL}, ${MENU_ITEM}, a[href], [role=link], [role=tab], [role=switch], [role=checkbox],
+  [role=radio], input[type=checkbox], input[type=radio], summary, label, legend`;
 const drawn = (el) => {
   if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   const r = el.getBoundingClientRect();
@@ -134,7 +134,7 @@ READ_JS = (
   const blockOf = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const d = getComputedStyle(e).display;
-      if (d !== 'inline' && d !== 'contents') return e;
+      if (!['inline', 'contents', 'none'].includes(d)) return e;
     }
     return document.body;
   };
@@ -146,7 +146,7 @@ READ_JS = (
     if (holds(CONTROL)) kinds.push('button');
     if (holds('a[href]')) kinds.push('link');
     if (el.matches('li')) kinds.push('list-item');
-    if (holds('[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]')) kinds.push('menu-item');
+    if (holds(MENU_ITEM)) kinds.push('menu-item');
     if (el.closest('[role=tooltip]')) kinds.push('tooltip');
     return kinds;
   };
@@ -220,10 +220,11 @@ READ_JS = (
     }
   }
   const textOf = (el) => {
-    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     let text = '', last = null;
     for (let n; (n = walk.nextNode()); ) {
-      if (n.parentElement.closest(SKIP)) continue;
+      if (n.nodeName === 'BR') text += ' ';
+      if (n.nodeType !== Node.TEXT_NODE || n.parentElement.closest(SKIP)) continue;
       const block = blockOf(n.parentElement);
       if (last && block !== last) text += ' ';
       text += n.data;
@@ -235,8 +236,9 @@ READ_JS = (
   for (const el of document.body.querySelectorAll(LABELLED)) {
     if (el.closest(SKIP)) continue;
     const value = el.matches('input') && el.matches(CONTROL) ? el.getAttribute('value') : null;
-    for (const text of [textOf(el), el.getAttribute('aria-label'), value]) {
-      if (text && text.trim()) labels.push({ text, place: place(blockOf(el)) });
+    const transform = getComputedStyle(el).textTransform;
+    for (const [text, drawnAs] of [[textOf(el), transform], [el.getAttribute('aria-label'), 'none'], [value, transform]]) {
+      if (text && text.trim()) labels.push({ text, transform: drawnAs, place: place(blockOf(el)) });
     }
   }
   const caps = [...capsUnits]
