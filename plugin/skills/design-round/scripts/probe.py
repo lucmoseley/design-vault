@@ -2023,7 +2023,7 @@ def declared_parts(text):
         )
     return (
         {n: sel.strip() for n, sel in declared.items() if sel is not None},
-        {n for n, sel in declared.items() if sel is None},
+        {n: None for n, sel in declared.items() if sel is None},
     )
 
 
@@ -2039,12 +2039,12 @@ def part_arguments(p):
         action="append",
         default=[],
         metavar="NAME=SELECTOR",
-        help="a declared part's name and its CSS selector, for part: lines",
+        help="a declared part's name and its CSS selector",
     )
 
 
 def part_options(p, at):
-    parts, nulls = {}, set()
+    parts, nulls = {}, {}
     if at.declaration:
         try:
             with open(at.declaration, encoding="utf8") as fh:
@@ -2058,7 +2058,7 @@ def part_options(p, at):
         if not eq or not name.strip() or not selector.strip():
             p.error(f"--part wants NAME=SELECTOR, got {given!r}")
         parts[name.strip()] = selector.strip()
-        nulls.discard(name.strip())
+        nulls.pop(name.strip(), None)
     return parts, nulls
 
 
@@ -2077,7 +2077,7 @@ def parse_args(argv):
     )
     at = p.parse_args(argv)
     nulls = page_options(p, at)
-    at.parts.update(dict.fromkeys(nulls))
+    at.parts.update(nulls)
     heights_usage = f"--heights wants three heights in px, e.g. {','.join(map(str, conditions.HEIGHTS))}"
     try:
         at.heights = tuple(int(n) for n in at.heights.split(","))

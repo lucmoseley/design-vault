@@ -205,7 +205,10 @@ def findings(table, swept):
             got = results[line.id]
             if got is NO_PART:
                 f["unjudged"].append(
-                    {"width": width, "what": f"no selector for the part {line.part}"}
+                    {
+                        "width": width,
+                        "what": f"no declaration names the part {line.part}",
+                    }
                 )
                 continue
             if got is None:
@@ -253,7 +256,7 @@ def parse_args(argv):
     )
     at = p.parse_args(argv)
     at.parts, nulls = probe.part_options(p, at)
-    at.parts.update(dict.fromkeys(nulls))
+    at.parts.update(nulls)
     try:
         with open(at.table, encoding="utf8") as fh:
             at.table = parse(fh.read())
