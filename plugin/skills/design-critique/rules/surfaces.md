@@ -592,12 +592,12 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.side-accent
-- applies-when: web-surface; every block marked by a left or right border wider than 1 px; one of 1 px or less is a divider
+- applies-when: web-surface; every block whose left or right border is wider than 1 px and wider than its top one; a side border of 1 px or less is a divider
 - question: Is a side border kept to a block that is a distinct kind of content (a quote, an example, an aside, an alert) or to the active item of a navigation list, used sparingly, and never the only cue for information a visitor must not miss?
 - answered-by: script
 - writes: side border
 - yields-to: level 2
-- source: GOV.UK Design System, Inset text: a 10px left border for "quotes, examples, additional information", "Use inset text very sparingly", and not for "very important information" (govuk-frontend v6.6.0, as read Oct 2026); Refactoring UI, "Use accent borders to add color to a bland design", alerts and active navigation (Wathan and Schoger, 2018); the 1 px cut: impeccable 4.5.0, craft-floor.md:35, a coloured side border "above 1px", and all 206 one-sided side borders of 1 px on 20 public design-system and docs pages, those sampled being rails, table cells, contents lists and columns (measured at 1280 px, 27 Dec 2026, #895); strength: design-system guidance
+- source: GOV.UK Design System, Inset text: a 10px left border for "quotes, examples, additional information", "Use inset text very sparingly", and not for "very important information" (govuk-frontend v6.6.0, as read Oct 2026); Refactoring UI, "Use accent borders to add color to a bland design", alerts and active navigation (Wathan and Schoger, 2018); the 1 px cut: impeccable 4.5.0, craft-floor.md:35, a coloured side border "above 1px"; strength: design-system guidance
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment

@@ -654,46 +654,23 @@ class RecordsOnAPage(unittest.TestCase):
                 )
 
     def test_a_side_border_of_1px_is_a_divider_and_a_wider_one_an_accent_895(self):
-        tall = "display: flex; height: 300px"
+        body, accents = "", set()
         for side in ("left", "right"):
             thin = f"border-{side}: 1px solid #d4d4d4"
-            for name, body, want in (
-                (
-                    "a full-height rail",
-                    f'<div style="{tall}"><nav id="b" style="{thin}">Guides</nav></div>',
-                    [],
-                ),
-                (
-                    "a rail shorter than its container",
-                    f'<div style="{tall}"><nav id="b" style="height: 90px; {thin}">'
-                    "Guides</nav></div>",
-                    [],
-                ),
-                (
-                    "a table cell",
-                    f'<table><tr><td id="b" style="{thin}">£24</td></tr></table>',
-                    [],
-                ),
-                (
-                    "a 4 px coloured accent",
-                    f'<div id="b" style="border-{side}: 4px solid #1d4ed8">Card</div>',
-                    ["div#b"],
-                ),
-                (
-                    "a 2 px coloured accent on a card with a 1 px border",
-                    '<div id="b" style="border: 1px solid #d4d4d4;'
-                    f' border-{side}: 2px solid #1d4ed8">Card</div>',
-                    ["div#b"],
-                ),
-                (
-                    "a 2 px neutral accent",
-                    f'<div id="b" style="border-{side}: 2px solid #d4d4d4">Card</div>',
-                    ["div#b"],
-                ),
-            ):
-                with self.subTest(name, side=side):
-                    _, missed = self.missed("vault.side-accent", body)
-                    self.assertEqual(missed, want)
+            body += f"""
+                <div style="display: flex; height: 300px">
+                <nav id="rail-{side}" style="{thin}">Guides</nav>
+                <nav id="short-rail-{side}" style="height: 90px; {thin}">Guides</nav>
+                </div>
+                <table><tr><td id="cell-{side}" style="{thin}">£24</td></tr></table>
+                <div id="coloured-{side}" style="border-{side}: 4px solid #1d4ed8">A</div>
+                <div id="neutral-{side}" style="border-{side}: 2px solid #d4d4d4">A</div>
+                <div id="bordered-card-{side}" style="border: 1px solid #d4d4d4;
+                border-{side}: 2px solid #1d4ed8">A</div>"""
+            accents |= {
+                f"div#{name}-{side}" for name in ("coloured", "neutral", "bordered-card")
+            }
+        self.assertEqual(set(self.missed("vault.side-accent", body)[1]), accents)
 
     def test_a_framed_page_is_area_and_not_colour_in_the_calm_share_894(self):
         routine = "<body style='background: #fde68a'>Routine"

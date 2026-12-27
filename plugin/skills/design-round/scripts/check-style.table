@@ -215,9 +215,10 @@ vault.border-image | $controls | style:border-image-source | = none
 vault.border-image | css:body * where style:border-image-source != none | style:border-top-style | != none
 vault.edge-alpha | $controls where style:border-top-style != none where style:border-top-color as alpha > 0 | style:border-top-color as alpha | = 1
 vault.heading-rule | $headings | style:border-bottom-style | in none or hidden
-# impeccable 4.5.0 craft-floor.md:35 draws an accent "above 1px" ruling:R895-1
-vault.side-accent | css:body *:not(blockquote, aside, [role=alert], [role=note], [aria-current]) where style:border-left-width > 1px | style:border-left-width minus style:border-top-width | <= 0px
-vault.side-accent | css:body *:not(blockquote, aside, [role=alert], [role=note], [aria-current]) where style:border-right-width > 1px | style:border-right-width minus style:border-top-width | <= 0px
+# measured: none sampled of 206 one-sided side borders of 1 px on 20 public pages is an accent, #895 ruling:R895-1
+define $divider = 1px
+vault.side-accent | css:body *:not(blockquote, aside, [role=alert], [role=note], [aria-current]) where style:border-left-width > $divider | style:border-left-width minus style:border-top-width | <= 0px
+vault.side-accent | css:body *:not(blockquote, aside, [role=alert], [role=note], [aria-current]) where style:border-right-width > $divider | style:border-right-width minus style:border-top-width | <= 0px
 vault.radius-scale | css:body * where style:border-top-left-radius > 0px $not-pill | distinct style:border-top-left-radius | <= 5
 vault.radius-scale | part:card $not-pill | style:border-top-left-radius | >= all of ($controls $not-pill) style:border-top-left-radius
 vault.radius-scale | role:dialog | style:border-top-left-radius | >= all of (part:card) style:border-top-left-radius
