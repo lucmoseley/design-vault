@@ -438,7 +438,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: script
 - writes: loop length
 - yields-to: vault.motion-purpose, vault.pause, level 2
-- source: web.dev, Learn Accessibility, "Animation and motion" (30 Sep 2022): "avoiding infinite animation loops"; WCAG 2.2 technique G152, for animated images: stop "after n cycles (within 5 seconds)"; Understanding 2.2.2 (updated 16 Nov 2026): people with attention deficit disorders find blinking content distracting; impeccable 4.5.0 `animate`: "Any nonessential loop must stop when offscreen or hidden"; that an endless loop needs the brief's word is the house's choice; strength: platform guidance
+- source: web.dev, Learn Accessibility, "Animation and motion" (30 Sep 2022): "avoiding infinite animation loops"; WCAG 2.2 technique G152, for animated images: stop "after n cycles (within 5 seconds)"; impeccable 4.5.0 `animate`: "Any nonessential loop must stop when offscreen or hidden"; that an endless loop needs the brief's word is the house's choice; strength: platform guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -469,7 +469,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: look
 - writes: self-scrolling strip
 - yields-to: vault.carousel-timing
-- source: WCAG 2.2 failure F16: with a scrolling ticker that cannot be paused, "Some users are unable to read the scrolling content"; NN/g, Nielsen, "Auto-Forwarding Carousels and Accordions" (19 Jan 2013): because it moves, users "assume that it might be an advertisement", and slow readers lose it before they finish; NN/g, "Homepage Design" (15 Mar 2024): "moving elements are often assumed to be ads"; MDN, `marquee` (as read Dec 2026): deprecated, "its use is strongly discouraged"; impeccable 4.5.0 detector rule `marquee`; strength: domain evidence
+- source: WCAG 2.2 failure F16: with a scrolling ticker that cannot be paused, "Some users are unable to read the scrolling content"; NN/g, Nielsen, "Auto-Forwarding Carousels and Accordions" (19 Jan 2013): because it moves, users "assume that it might be an advertisement", and slow readers lose it before they finish; MDN, `marquee` (as read Dec 2026): deprecated, "its use is strongly discouraged"; impeccable 4.5.0 detector rule `marquee`; strength: domain evidence
 - era: timeless
 - owner: vault
 - stage: treatment
