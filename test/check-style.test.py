@@ -668,7 +668,8 @@ class RecordsOnAPage(unittest.TestCase):
                 <div id="bordered-card-{side}" style="border: 1px solid #d4d4d4;
                 border-{side}: 2px solid #1d4ed8">A</div>"""
             accents |= {
-                f"div#{name}-{side}" for name in ("coloured", "neutral", "bordered-card")
+                f"div#{name}-{side}"
+                for name in ("coloured", "neutral", "bordered-card")
             }
         self.assertEqual(set(self.missed("vault.side-accent", body)[1]), accents)
 
