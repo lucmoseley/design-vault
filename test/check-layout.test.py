@@ -153,6 +153,11 @@ RUNS = {
     "columns-clean": ("tier01-columns-clean.html", RECORDS),
     "columns-fault": ("tier01-columns-fault.html", RECORDS),
     "columns-beside": ("tier01-columns-beside.html", RECORDS),
+    "cards-clean": ("tier01-cards-clean.html", RECORDS),
+    "cards-fault": ("tier01-cards-fault.html", RECORDS),
+    "panels-clean": ("tier01-panels-clean.html", RECORDS),
+    "panels-fault": ("tier01-panels-fault.html", RECORDS),
+    "bleed-fault": ("tier01-bleed-fault.html", RECORDS),
     "records-gaps": (
         "tier01-gaps.html",
         [*RECORDS, "--parts", os.path.join(FIXTURES, "tier01-gaps-parts.json")],
@@ -1741,6 +1746,40 @@ class Records(unittest.TestCase):
             {"section#f-column-edge", "section#f-column-box"},
             fault["ranges"],
         )
+
+    def test_text_inside_a_visible_box_is_judged_by_the_box_edge_905(self):
+        for name in ("cards-clean", "panels-clean"):
+            self.assertEqual(self.faults_of(name, "text-edge"), [], name)
+            answers = DONE[name][3]["records"]["answers"]
+            self.assertEqual(answers["vault.alignment-lines"], "pass", name)
+
+    def test_a_box_off_the_shared_edge_or_no_visible_box_still_fails_905(self):
+        off = (
+            "starts its {} at {} px, off the {} px edge the page's other sections share"
+        )
+        for name, want in (
+            (
+                "cards-fault",
+                [
+                    ("section#f-band", off.format("text", 64, 32)),
+                    ("section#f-card-hung", off.format("box", 16, 32)),
+                    ("section#f-card-off", off.format("box", 64, 32)),
+                    ("section#f-clear-border", off.format("text", 65, 32)),
+                    ("section#f-clear-oklch", off.format("text", 65, 32)),
+                    ("section#f-clear-shadow", off.format("text", 64, 32)),
+                    ("section#f-rule-above", off.format("text", 64, 32)),
+                    ("section#f-same-fill", off.format("text", 64, 32)),
+                    ("section#f-same-shadow", off.format("text", 64, 32)),
+                    ("section#f-shadow-above", off.format("text", 64, 32)),
+                    ("section#f-shadow-none", off.format("text", 64, 32)),
+                    ("section#f-shadow-right", off.format("text", 64, 32)),
+                ],
+            ),
+            ("panels-fault", [("section#f-panel", off.format("text", 96, 64))]),
+            ("bleed-fault", [("section#f-bleed", off.format("text", 64, 32))]),
+        ):
+            got = sorted({f[2:] for f in self.faults_of(name, "text-edge")})
+            self.assertEqual(got, want, name)
 
     def test_a_record_table_with_no_phone_width_line_exits_2(self):
         with tempfile.TemporaryDirectory() as out:
