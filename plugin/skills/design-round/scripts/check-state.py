@@ -313,6 +313,7 @@ TAP_JS = r"""
     types.add(type);
     return add.call(this, type, fn, options);
   };
+  const clear = (colour) => colour === "transparent" || /^rgba\(.*,\s*0\)$/.test(colour);
   const drawn = (el) => {
     if (!el || !el.isConnected || el.nodeType !== 1) return false;
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
@@ -397,7 +398,7 @@ TAP_JS = r"""
     background(el) {
       for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
         const c = getComputedStyle(e).backgroundColor;
-        if (c !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(c)) return c;
+        if (!clear(c)) return c;
       }
       return "rgb(255, 255, 255)";
     },
@@ -410,7 +411,7 @@ TAP_JS = r"""
       if (this.background(el) !== this.background(el.parentElement)) return true;
       if (cs.boxShadow !== "none") return true;
       return ["Top", "Right", "Bottom", "Left"].some((s) =>
-        parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none" && !/,\s*0\)$/.test(cs[`border${s}Color`]));
+        parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none" && !clear(cs[`border${s}Color`]));
     },
     distinct(els) {
       const seen = new Set();
@@ -1676,8 +1677,12 @@ WHOLE_JS = (
     };
     const read = (n) => {
       if (n.nodeType === 3) {
-        if (link.contains(n)) holdsLink ||= /\S/.test(n.data);
-        else holdsWords ||= n.parentElement.contains(link) && /\p{L}/u.test(n.data);
+        const keepsBreaks = /pre|break-spaces/.test(getComputedStyle(n.parentElement).whiteSpace);
+        for (const [i, words] of (keepsBreaks ? n.data.split("\n") : [n.data]).entries()) {
+          if (i) endLine();
+          if (link.contains(n)) holdsLink ||= /\S/.test(words);
+          else holdsWords ||= n.parentElement.contains(link) && /\p{L}/u.test(words);
+        }
       }
       if (n.nodeType !== 1) return;
       const cs = getComputedStyle(n);

@@ -519,8 +519,12 @@ const insetGone = (el, cs) => {
   const s = insetSides(el, cs);
   return !!s && (s.top + s.bottom >= s.h || s.left + s.right >= s.w);
 };
+const insetToPoint = (el, cs) => {
+  const s = insetSides(el, cs);
+  return !!s && s.top + s.bottom >= s.h && s.left + s.right >= s.w;
+};
 const READER_ONLY_PX = 1; // https://www.w3.org/WAI/WCAG22/Techniques/css/C7
-const clippedAwayTest = ({ flatHides }) => {
+const clipTests = ({ flatHides }) => {
   const TOP_LAYER = ':modal, :popover-open';
   // https://www.w3.org/TR/css-overflow-3/#overflow-control
   const NO_OVERFLOW = /^(contents|inline|table-row|table-(row|header|footer)-group)$/;
@@ -538,6 +542,7 @@ const clippedAwayTest = ({ flatHides }) => {
         outOfFlow: boxed && (cs.position === 'absolute' || cs.position === 'fixed') ? cs.position : null,
         holds: (position) => boxed && ((position === 'absolute' && cs.position !== 'static') || holdsFixed(cs)),
         clip: boxed && (clipRectGone(cs, r) || insetGone(el, cs)),
+        readerClip: boxed && (clipRectGone(cs, r) || insetToPoint(el, cs)),
         overflow: (el.matches(REPLACED) || !NO_OVERFLOW.test(cs.display)) && el !== document.body && el !== document.documentElement
           && ((r.width <= READER_ONLY_PX && r.height <= READER_ONLY_PX && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible'))
             || (flatHides && ((r.width === 0 && cs.overflowX !== 'visible') || (r.height === 0 && cs.overflowY !== 'visible')))),
@@ -547,11 +552,13 @@ const clippedAwayTest = ({ flatHides }) => {
     return boxes.get(el);
   };
   const above = (el) => el.assignedSlot ?? el.parentElement ?? el.getRootNode().host ?? null;
-  const cutOff = (el) => {
-    let { outOfFlow, inTopLayer } = boxOf(el);
+  const hiddenBy = (clip) => (el) => {
+    const own = boxOf(el);
+    if (clip(own) || own.overflow) return true;
+    let { outOfFlow, inTopLayer } = own;
     for (let up = above(el); up && !inTopLayer; up = above(up)) {
       const box = boxOf(up);
-      if (box.clip) return true;
+      if (clip(box)) return true;
       if (!outOfFlow || box.holds(outOfFlow)) {
         if (box.overflow) return true;
         outOfFlow = box.outOfFlow;
@@ -560,7 +567,7 @@ const clippedAwayTest = ({ flatHides }) => {
     }
     return false;
   };
-  return (el) => boxOf(el).clip || boxOf(el).overflow || cutOff(el);
+  return { clippedAway: hiddenBy((box) => box.clip), readerOnly: hiddenBy((box) => box.readerClip) };
 };
 const askew = (el) => {
   for (let p = el; p; p = p.parentElement) {
