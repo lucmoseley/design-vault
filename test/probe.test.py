@@ -1,5 +1,6 @@
 import contextlib
 import io
+import itertools
 import json
 import os
 import pathlib
@@ -401,11 +402,19 @@ class Reads(unittest.TestCase):
                 "<span style='overflow:hidden;position:relative'><p style='position:absolute'>a</span>",
                 1,
             ),
-            (
-                "absolute in an empty table row, which overflow does not reach",
-                "<div style='display:table'><div style='display:table-row;overflow:hidden;"
-                "position:relative'><p style='position:absolute'>a</div></div>",
-                1,
+            *(
+                (
+                    f"absolute in an empty {part}, which overflow does not reach",
+                    f"<div style='display:table'><div style='display:{part};overflow:hidden;"
+                    "position:relative'><p style='position:absolute'>a</div></div>",
+                    1,
+                )
+                for part in (
+                    "table-row",
+                    "table-row-group",
+                    "table-header-group",
+                    "table-footer-group",
+                )
             ),
             ("under half a clip", "<div style='clip-path:inset(20%25)'><p>a</div>", 1),
         ):
@@ -414,12 +423,19 @@ class Reads(unittest.TestCase):
                 (got,) = values(page, "A | css:p | count | = 1\n")
                 self.assertEqual(got["css:p"][0], drawn)
 
-    def test_a_body_of_no_height_clips_nothing_as_its_overflow_is_the_page_s_866(self):
-        page = (
-            "data:text/html,<!doctype html><body style='overflow:hidden;height:0'><p>a"
-        )
-        (got,) = values(page, "A | css:p | count | = 1\n")
-        self.assertEqual(got["css:p"][0], 1)
+    def test_a_root_or_body_of_no_height_clips_nothing_as_its_overflow_is_the_page_s_866(
+        self,
+    ):
+        shut = "style='overflow:hidden;height:0'"
+        for name, page in (
+            ("html", f"<html {shut}><body><p>a"),
+            ("body", f"<body {shut}><p>a"),
+        ):
+            with self.subTest(name):
+                (got,) = values(
+                    f"data:text/html,<!doctype html>{page}", "A | css:p | count | = 1\n"
+                )
+                self.assertEqual(got["css:p"][0], 1)
 
     def test_an_inline_image_a_pixel_wide_is_not_drawn_nor_what_it_holds_866(self):
         for size, drawn in ((1, 0), (40, 1)):
@@ -434,7 +450,7 @@ class Reads(unittest.TestCase):
                     )
                     self.assertEqual(got[f"css:{select}"][0], drawn)
 
-    def test_a_fixed_element_is_clipped_by_each_box_that_holds_it_866(self):
+    def test_a_fixed_or_absolute_element_is_clipped_by_each_box_that_holds_it_866(self):
         for held, styles in (
             (
                 0,
@@ -459,11 +475,11 @@ class Reads(unittest.TestCase):
             ),
             (1, ("contain:size", "container-type:size", "will-change:opacity")),
         ):
-            for css in styles:
-                with self.subTest(css):
+            for css, position in itertools.product(styles, ("fixed", "absolute")):
+                with self.subTest(css, position=position):
                     page = (
                         "data:text/html,<!doctype html><body><div style='width:1px;"
-                        f"height:1px;overflow:hidden;{css}'><p style='position:fixed'>a</div>"
+                        f"height:1px;overflow:hidden;{css}'><p style='position:{position}'>a</div>"
                     )
                     (got,) = values(page, "A | css:p | count | = 1\n")
                     self.assertEqual(got["css:p"][0], held)
