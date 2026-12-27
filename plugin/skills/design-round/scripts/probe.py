@@ -66,6 +66,9 @@ READS, one value per element:
   page-contrast, fill-contrast, fill-distance  its ground against the
                        body's in WCAG contrast, against its parent's in WCAG
                        contrast, and against its parent's in CIEDE2000
+  page-tint            how far its ground is tinted off the body's: the lesser
+                       of its OKLCH chroma and its distance from the body's
+                       ground in OKLab a and b, lightness left out
   row-distance         its ground against the commonest ground of its rows, in
                        CIEDE2000. Its rows are the list items, table or ARIA
                        rows, or like blocks below it in its section, before the
@@ -145,6 +148,7 @@ import collections
 import contextlib
 import itertools
 import json
+import math
 import os
 import re
 import sys
@@ -198,6 +202,7 @@ KEYWORD_READS = (
     "fill-distance",
     "row-distance",
     "page-contrast",
+    "page-tint",
     "edge-contrast",
     "webfont",
     "synthesised",
@@ -828,7 +833,8 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
         const rows = rowsUnder(target).map((row) => ground(surfaceOf(row)));
         return rows.length ? { pair: [ground(surfaceOf(target)), commonest(rows)] } : { value: null, why: 'no row follows it' };
       }
-      case 'page-contrast': return { pair: [ground(target), ground(document.body)] };
+      case 'page-contrast':
+      case 'page-tint': return { pair: [ground(target), ground(document.body)] };
       case 'edge-contrast': {
         const back = ground(target.parentElement);
         const pairs = [[ground(target), back]];
@@ -1596,6 +1602,9 @@ def _one(read, row):
     if read.kind in ("contrast", "fill-contrast", "page-contrast"):
         a, b = got["pair"]
         return round(colour_space.contrast(_hex(a), _hex(b)), PLACES), None
+    if read.kind == "page-tint":
+        a, b = (colour_space.oklab(_hex(c))[1:] for c in got["pair"])
+        return round(min(math.hypot(*a), math.dist(a, b)), PLACES), None
     if read.kind in ("fill-distance", "row-distance"):
         a, b = got["pair"]
         return round(

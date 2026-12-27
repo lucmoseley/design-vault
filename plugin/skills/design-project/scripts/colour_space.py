@@ -93,7 +93,7 @@ def l_star_of_luminance(y):
 
 
 # OKLab's two matrices, as Ottosson publishes them: https://bottosson.github.io/posts/oklab/
-def oklch(c):
+def oklab(c):
     r, g, b = (lin(float(v) / 255) for v in _rgb(c))
     long_ = (0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b) ** (1 / 3)
     medium = (0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b) ** (1 / 3)
@@ -101,6 +101,11 @@ def oklch(c):
     lightness = 0.2104542553 * long_ + 0.7936177850 * medium - 0.0040720468 * short
     ok_a = 1.9779984951 * long_ - 2.4285922050 * medium + 0.4505937099 * short
     ok_b = 0.0259040371 * long_ + 0.7827717662 * medium - 0.8086757660 * short
+    return lightness, ok_a, ok_b
+
+
+def oklch(c):
+    lightness, ok_a, ok_b = oklab(c)
     return (
         lightness,
         math.hypot(ok_a, ok_b),

@@ -615,6 +615,33 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(got["answer"], want, got)
 
+    def test_a_dark_page_leaves_a_tinted_ground_out_of_its_neutral_set_893(self):
+        navy, grey = "oklch(19% 0.02 255)", "oklch(19% 0 0)"
+        amber = "oklch(30% 0.04 80)"
+        for name, page, ground, want in (
+            ("an amber wash on navy", navy, amber, "pass"),
+            ("a further neutral level on navy", navy, "oklch(32% 0.02 255)", "fail"),
+            ("a blue-grey in navy's own hue", navy, "oklch(30% 0.045 255)", "fail"),
+            ("an amber wash on grey", grey, amber, "pass"),
+            ("a further grey level on grey", grey, "oklch(32% 0 0)", "fail"),
+            (
+                "a grey card on a stronger navy",
+                "oklch(19% 0.04 255)",
+                "oklch(32% 0 0)",
+                "fail",
+            ),
+            ("a tinted ground on white", "#fff", "oklch(85% 0.04 80)", "fail"),
+        ):
+            with self.subTest(name):
+                answer, missed = self.missed(
+                    "vault.ground-step",
+                    '<div class="band">Call 112</div>',
+                    css=f"body {{ background: {page} }} .band {{ background: {ground} }}",
+                )
+                self.assertEqual(
+                    (answer, len(missed)), (want, 1 if want == "fail" else 0), missed
+                )
+
     def test_a_footer_with_no_owner_block_declared_is_no_match_892(self):
         links = '<ul><li><a href="/a">Rooms</a></li></ul>'
         for name, body in (
