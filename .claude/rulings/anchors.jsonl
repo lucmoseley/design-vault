@@ -12,3 +12,6 @@
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.ground-step | $greys $on-dark-page $on-dark where page-tint < 0.025 | page-contrast | <= 1.3", "ids": ["R893-2"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.ground-step | $greys $on-dark-page $on-light | page-contrast | <= 1.3", "ids": ["R893-2"]}
 {"path": "plugin/skills/design-round/scripts/check-load.table", "text": "vault.figure-face | tabular | letters <= 12", "ids": ["R891-1"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $divider = 1px", "ids": ["R895-1"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.side-accent | css:body *:not(blockquote, aside, [role=alert], [role=note], [aria-current]) where style:border-left-width > $divider | style:border-left-width minus style:border-top-width | <= 0px", "ids": ["R895-1"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.side-accent | css:body *:not(blockquote, aside, [role=alert], [role=note], [aria-current]) where style:border-right-width > $divider | style:border-right-width minus style:border-top-width | <= 0px", "ids": ["R895-1"]}

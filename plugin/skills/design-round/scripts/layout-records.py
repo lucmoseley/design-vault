@@ -218,18 +218,20 @@ READ_JS = (
     grown.remove();
     return stays;
   };
-  const underAScroller = (el) => all.some((o) => /auto|scroll/.test(css(o).overflowY) && inView(o) && !pinned(o)
-    && box(o).bottom <= box(el).top + EDGE && staysAsItGrows(el, o));
-  const isBottomBar = (el) => (isBar(box(el)) || heldInBar(el)) && (!!pinned(el) || underAScroller(el)); // ruling:R890-2
+  const meetsAScroller = (el, bar) => all.some((o) => /auto|scroll/.test(css(o).overflowY) && inView(o) && !pinned(o) && !el.contains(o)
+    && box(o).bottom >= bar.top - EDGE && staysAsItGrows(el, o));
+  const isBottomBar = (el) => {
+    const bar = barOf(el);
+    return !!bar && (!!pinned(el) || meetsAScroller(el, bar)); // ruling:R890-3
+  };
   const isFooterOrContentsList = (el) => {
     const name = ownLabel(el);
     return !!name && !namesMain(name) && inFooterOrMain(el) && !isBottomBar(el); // ruling:R890-1
   };
-  const mainNav = () => {
-    if (parts.nav) return document.querySelector(parts.nav);
-    const able = navs.filter((n) => !isFooterOrContentsList(n)); // ruling:R890-1
-    return able.find((n) => banner && banner.contains(n)) || able[0] || null;
-  };
+  const inBanner = (el) => !!banner && banner.contains(el);
+  const candidates = parts.nav ? [document.querySelector(parts.nav)].filter(Boolean)
+    : [...navs.filter(inBanner), ...navs.filter((n) => !inBanner(n))];
+  const isLeftOut = (el) => !parts.nav && isFooterOrContentsList(el); // ruling:R890-1
   const topLinks = (nav) => {
     const list = nav.querySelector('ul, ol');
     const links = list ? [...list.children].map((li) => li.querySelector(':scope > a[href], :scope > * > a[href]')).filter(Boolean)
@@ -250,9 +252,9 @@ READ_JS = (
     for (let e = nav.parentElement; e && !(mainEl && e.contains(mainEl)); e = e.parentElement) out.push(e);
     return out;
   };
-  const heldInBar = (nav) => {
+  const barOf = (nav) => {
     const n = box(nav);
-    return holders(nav).map(box).some((r) => isBar(r) && r.top <= n.top + EDGE && r.bottom >= n.bottom - EDGE);
+    return [n, ...holders(nav).map(box)].findLast((r) => isBar(r) && r.top <= n.top + EDGE && r.bottom >= n.bottom - EDGE);
   };
   const stacked = (links) => {
     const by = links.map(box).sort((a, b) => a.top - b.top);
@@ -652,18 +654,17 @@ READ_JS = (
         const inHeader = banner && banner.contains(shown) && box(banner).top + scrollY < vh;
         let want = null;
         if (brief.kind === 'site' && !inHeader) want = 'in the top header';
-        if (brief.kind === 'app' && narrow && !isBar(r) && !(shown === nav && heldInBar(nav))) want = 'in a bar along the bottom';
+        if (brief.kind === 'app' && narrow && !isBar(r) && !(shown === nav && barOf(nav))) want = 'in a bar along the bottom';
         if (brief.kind === 'app' && !narrow && !isRail(r) && !(shown === nav && heldInRail(nav))) want = 'in a rail beside the content';
         if (want) fault('nav-place', label(shown), `sits at ${px(r.left)}, ${px(r.top)}, not ${want} ${brief.kind === 'app' ? 'an app' : 'a site'}'s nav takes ${narrow ? 'under' : 'from'} ${lines['nav-place'].under} px`);
       }
     }
   };
-  const nav = mainNav();
-  if (nav) judgeNav(nav, fault, seen);
-  const leftOut = nav || parts.nav ? [] : navs.map((n) => {
+  const nav = candidates.find((n) => !isLeftOut(n));
+  const judged = candidates.map((n) => {
     const found = [], met = new Set();
     judgeNav(n, (kind, subject, detail) => found.push({ kind, subject, detail }), met);
-    return { name: ownLabel(n), faults: found, seen: [...met] };
+    return { name: ownLabel(n), leftOut: isLeftOut(n), shown: drawn(n), faults: found, seen: [...met] };
   });
 
   const asides = [...document.querySelectorAll('aside, [role="complementary"]')]
@@ -832,7 +833,7 @@ READ_JS = (
       if (r) notes.logo = { variant: `${images.map((e) => `${place.get(e)} ${e.currentSrc || e.getAttribute('href') || ''}`).join(', ')}${text.length ? ' + text' : ''}`, label: label(logo), aspect: (r.right - r.left) / (r.bottom - r.top) };
     }
   }
-  return { faults, seen: [...seen], notes, unread: [...unread], leftOut, bars: navs.filter(isBottomBar).map(ownLabel) };
+  return { faults, seen: [...seen], notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel) };
 }
 """
 )

@@ -653,6 +653,26 @@ class RecordsOnAPage(unittest.TestCase):
                     (answer, len(missed)), (want, 1 if want == "fail" else 0), missed
                 )
 
+    def test_a_side_border_of_1px_is_a_divider_and_a_wider_one_an_accent_895(self):
+        body, accents = "", set()
+        for side in ("left", "right"):
+            thin = f"border-{side}: 1px solid #d4d4d4"
+            body += f"""
+                <div style="display: flex; height: 300px">
+                <nav id="rail-{side}" style="{thin}">Guides</nav>
+                <nav id="short-rail-{side}" style="height: 90px; {thin}">Guides</nav>
+                </div>
+                <table><tr><td id="cell-{side}" style="{thin}">£24</td></tr></table>
+                <div id="coloured-{side}" style="border-{side}: 4px solid #1d4ed8">A</div>
+                <div id="neutral-{side}" style="border-{side}: 2px solid #d4d4d4">A</div>
+                <div id="bordered-card-{side}" style="border: 1px solid #d4d4d4;
+                border-{side}: 2px solid #1d4ed8">A</div>"""
+            accents |= {
+                f"div#{name}-{side}"
+                for name in ("coloured", "neutral", "bordered-card")
+            }
+        self.assertEqual(set(self.missed("vault.side-accent", body)[1]), accents)
+
     def test_a_framed_page_is_area_and_not_colour_in_the_calm_share_894(self):
         routine = "<body style='background: #fde68a'>Routine"
 
