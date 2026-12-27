@@ -223,6 +223,115 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - ledger: PAG-8
 - status: live
 
+### vault.heading-outline
+- applies-when: web-surface; every page with headings
+- question: Does the page have exactly one `h1`, and in its main content does no heading sit more than one level below the heading before it?
+- answered-by: script
+- writes: heading level order
+- yields-to: none
+- source: W3C WAI, Page Structure Tutorial, Headings (as read Dec 2026): "Skipping heading ranks can be confusing and should be avoided where possible", and "It is ok to skip ranks when closing subsections"; MDN, Heading elements (as read Dec 2026): "Prefer using only one <h1> per page and nest headings without skipping levels"; Atlassian, Heading (as read Dec 2026): "There should only be one rank 1 (<h1>) heading per page"; axe-core rule heading-order; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Give the page one `h1` naming what it is for, then go down one level at a time; going back up may skip levels. Headings in the header, sidebar and footer keep the same level on every page.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
+- ledger: TXL-91
+- status: staged
+
+### vault.heading-levels
+- applies-when: web-surface; every page's main content
+- question: Does the main content use at most three heading levels, its `h1` counted, or four on a long reference page that has a contents list?
+- answered-by: script
+- writes: heading level count
+- yields-to: level 2
+- source: Butterick, Practical Typography, "Headings" (as read Dec 2026): "Limit yourself to three levels of headings. Two is better"; Microsoft Writing Style Guide, Headings (as read Dec 2026): "One heading level is usually plenty for a page or two of content", its own long guide using four; GOV.UK, "Clear structure" (as read Dec 2026), an H1 title with H2s, H3s and H4s in the content; counting the `h1` as one of the three is the house's; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: role
+- target: Plan the page on a title and two levels under it; where a fourth is wanted, merge sections or split the page, and keep it only on a long reference page with a contents list.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#how-many-heading-levels
+- ledger: TXL-93
+- status: staged
+
+### vault.heading-length
+- applies-when: web-surface; every heading but a form's question, a quotation, or a published work's own title
+- question: Is each heading 65 characters or fewer, spaces included?
+- answered-by: script
+- writes: heading length
+- yields-to: level 2
+- source: GOV.UK, "Clear titles" (as read Dec 2026): "Your title should be 65 characters or less (including spaces)", with more allowed where it is essential; Atlassian, Applying typography (as read Dec 2026): "Use shorter titles that can be viewed easily on all screen sizes"; USWDS, Process list (as read Dec 2026), step headings "short enough to fit on one line, if possible"; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): "Shorter headlines require less cognitive effort"; holding section headings to the page title's limit is the house's; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Write each heading as one short phrase of at most 65 characters, its telling words first; keep a step's heading to one line at desktop width.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#how-long-a-heading-runs
+- ledger: OTH-1
+- status: staged
+
+### vault.title-match
+- applies-when: web-surface; every page but the home page
+- question: Does the page's `h1` say the same thing as its `title` element, leaving out the site's name and any step or count the title adds?
+- answered-by: code
+- writes: page title against h1
+- yields-to: none
+- source: Atlassian, Heading (as read Dec 2026), the `h1`: "Make sure that it is similar (or the same) as the page title"; MDN, Heading elements (as read Dec 2026), a single `h1` "similar to the document's <title> element"; WebAIM, Semantic Structure (as read Dec 2026): the `h1` "should be similar to the page <title>"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Write the `title` as the `h1`'s words, then the site's name, so the tab or search result a visitor picked matches the heading they land on.
+- reasons: design-critique/references/lists-and-headings.md#the-h1-and-the-page-title
+- ledger: PAG-10
+- status: staged
+
+### vault.heading-numbering
+- applies-when: web-surface; a page whose headings are numbered because readers cite its sections by number (terms, a policy, a standard, a manual)
+- question: Are nested headings numbered in tiers of plain numerals (1, 1.1, 1.1.1), never in roman numerals or letters?
+- answered-by: look
+- writes: heading numbering scheme
+- yields-to: level 2
+- source: Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026): "Roman numerals and romanettes stink", and with tiered numbers "because every tiered number is unique, it's always clear where you are in the hierarchy"; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Number cited sections 1, 1.1, 1.1.1; leave headings unnumbered on a page nobody cites by section.
+- reasons: design-critique/references/lists-and-headings.md#numbered-headings
+- ledger: OTH-36
+- status: staged
+
+### vault.auto-numbering
+- applies-when: web-surface; every page with numbered headings, sections, figures or footnotes
+- question: Are these numbers produced by a CSS counter or a build step, never typed by hand, and written into the HTML wherever a reader cites or follows them?
+- answered-by: builder
+- writes: how numbers are produced
+- yields-to: none
+- source: WCAG 2.2 failure F87 (as read Dec 2026): "it is a failure to use these properties to insert non-decorative content", of `::before` and `::after`; web.dev Learn CSS, Counters (updated Aug 2025), counting headings and footnotes; web-features, `counter-set` Baseline since Dec 2023; strength: WCAG 2.2 A
+- era: dated 2027-12-27
+- owner: vault
+- stage: function
+- target: Number sections, figures and footnotes in the build step, so the number is text a reader can find, copy and hear; use a CSS counter only where losing the number loses nothing.
+- reasons: design-critique/references/lists-and-headings.md#automatic-numbers
+- ledger: TXL-70
+- status: staged
+
+### vault.heading-indent
+- applies-when: web-surface; every column of text with more than one heading level
+- question: Does every heading in a column start on the column's text edge or on one shared indent, never further in at each level?
+- answered-by: script
+- writes: heading indent
+- yields-to: level 2
+- source: Butterick, Practical Typography, "Headings" (as read Dec 2026): "Only use two levels of indenting, even if you use more than two levels of headings", since indenting each further "ends up looking random and messy"; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Start every heading on the column's text edge, and show its level by size, weight and space.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#headings-keep-one-edge
+- ledger: TXL-94
+- status: staged
+
 ### vault.list-markup
 - applies-when: web-surface; every run of items set one under another with bullets, numbers, icons or rules between them
 - question: Is every run of content that reads as a list built as `ul`, `ol` or `dl` with `li` (or `dt` and `dd`), never as paragraphs with typed bullets, line breaks or `div`s?
@@ -539,6 +648,213 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - reasons: design-critique/references/text-presentation.md#list-markers
 - ledger: TXL-66
 - status: live
+
+### vault.list-type
+- applies-when: web-surface; every list with bullets or numbers
+- question: Is a list numbered only where its order or count matters or its items are cited by number, and bulleted everywhere else?
+- answered-by: look
+- writes: list type
+- yields-to: none
+- source: NN/g, Loranger, "7 Tips for Presenting Bulleted Lists" (2017): "Use numbered lists only when the sequence or count of items are important", since in testing people "thought that they had to complete all steps in a numbered list, when they only needed to choose one option"; GOV.UK Design System, Lists (as read Dec 2026): numbered "when the order of the items is relevant"; USWDS, List (as read Dec 2026), ordered for "some ranking, hierarchy, or series of steps"; strength: domain evidence
+- era: timeless
+- owner: vault
+- stage: role
+- target: Number steps, rankings and items the text refers to by number; bullet the rest.
+- reasons: design-critique/references/lists-and-headings.md#bullets-or-numbers
+- ledger: TXL-65
+- status: staged
+
+### vault.marker-size
+- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place
+- question: Is each marker set at 0.75 to 1 times its item's text size?
+- answered-by: script
+- writes: marker size
+- yields-to: level 2
+- source: Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026): "You can also make the list index a smaller point size", and "Look out for overlarge bullets"; the 0.75 floor is the house's; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Leave markers at the item's text size, or set `::marker` a little smaller, never larger.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
+- ledger: TXL-67
+- status: staged
+
+### vault.marker-colour
+- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place
+- question: Does each marker take its item's text colour or the page's secondary text colour, or, for a bullet alone, an accent that marks no link or status, with every number at 4.5:1 or more against its ground?
+- answered-by: script
+- writes: marker colour
+- yields-to: level 2
+- source: WCAG 2.2 success criterion 1.4.3, for a number, which is text; Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026), hollow bullets preferred "because they're more subtle"; web.dev Learn CSS, Pseudo-elements (as read Dec 2026), `::marker` taking its own colour; the list of colours is the house's; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Let markers inherit the text colour, or quieten them to the secondary text colour with `::marker`; keep every number at 4.5:1.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
+- ledger: TXL-67
+- status: staged
+
+### vault.list-numbering
+- applies-when: web-surface; every numbered list
+- question: Do numbered lists count 1, 2, 3 in the page language's own digits, a nested list taking lower-case letters, or tiers (1.1, 1.2) where its items are cited by number?
+- answered-by: builder
+- writes: list numbering system
+- yields-to: level 2
+- source: Google developer documentation style guide, Lists (as read Dec 2026): nested sequential lists "are labeled with lowercase letters or lowercase Roman numerals"; Carbon, List styles (as read Dec 2026), nested ordered lists `lower-latin`; Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026), roman numerals "easy to confuse at a glance"; web.dev Learn CSS, Counters (updated Aug 2025), `counters(list-item, ".")` for tiers; MDN browser-compat-data (as read Dec 2026), `content` on `::marker` in Safari only from 27.3; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Use `decimal`, then `lower-alpha` for a nested list. For cited tiers have the build step write each full number into the HTML, since an older Safari draws a tier made in `::marker` as a plain 1, 2, 3.
+- reasons: design-critique/references/lists-and-headings.md#which-numbers-a-list-uses
+- ledger: TXL-68
+- status: staged
+
+### vault.list-start
+- applies-when: web-surface; every numbered list
+- question: Does each numbered list start at 1 and count up, save one that carries on a list broken by other content (`start`) or a countdown whose last item is the point (`reversed`), each set in the HTML?
+- answered-by: builder
+- writes: list start and direction
+- yields-to: none
+- source: MDN, "Styling lists" and `<ol>` (as read Dec 2026): `start` counts "from a number other than 1", `reversed` counts "down instead of up"; web.dev Learn CSS, Counters (updated Aug 2025): with `reversed` "the markers will work as expected", where a custom counter needs its start worked out by hand; when to use each is the house's; strength: platform documentation
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Leave a list to start at 1. Use `start` to carry on a list after an interruption and `reversed` for a countdown, never a hand-set counter.
+- reasons: design-critique/references/lists-and-headings.md#where-a-list-starts
+- ledger: TXL-69
+- status: staged
+
+### vault.list-style-kept
+- applies-when: web-surface; every list of text items
+- question: Does every list inside running text keep its bullets or numbers and its indent, with plain lists kept for items the layout already sets apart (navigation, cards, rows with rules or clear gaps, tags)?
+- answered-by: look
+- writes: list styling kept or removed
+- yields-to: level 2
+- source: MDN, "CSS and JavaScript accessibility best practices" (as read Dec 2026): "Your lists should look like lists"; USWDS, List (as read Dec 2026), an unstyled variant to "Remove list styles"; GOV.UK Frontend, list styles (as read Dec 2026): "Lists without numbers or bullets should always have extra space between list items"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Restore bullets, numbers and indent on lists in prose after a CSS reset; strip them only where space, rules or boxes already part the items.
+- reasons: design-critique/references/lists-and-headings.md#styled-or-plain
+- ledger: TXL-71
+- status: staged
+
+### vault.unstyled-list-role
+- applies-when: web-surface; every `ul` or `ol` outside `nav` whose markers are removed with `list-style: none`
+- question: Does each such list carry `role="list"`?
+- answered-by: script
+- writes: plain list role
+- yields-to: none
+- source: MDN, `list-style` (as read Dec 2026): Safari does "not recognize ordered or unordered lists as lists in the accessibility tree if they have a list-style value of none", unless inside `nav`; "include role=\"list\""; strength: platform documentation
+- era: dated 2027-12-27
+- owner: vault
+- stage: function
+- target: Add `role="list"` to every list whose markers you remove, unless it sits in a `nav`.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#styled-or-plain
+- ledger: TXL-71
+- status: staged
+
+### vault.marker-outside
+- applies-when: web-surface; every list with bullets or numbers
+- question: Do markers sit outside the item's text (`list-style-position: outside`), so a wrapped line starts under the text and never under the marker?
+- answered-by: script
+- writes: marker position
+- yields-to: level 2
+- source: Latin, Better Web Typography for a Better Web, ch. 6 (sample, as read Dec 2026): bullets "should be hanging so they don't disrupt the flow of the text"; web.dev Learn CSS, Counters (updated Aug 2025) and MDN, "Styling lists" (as read Dec 2026), `outside` the default; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Keep `list-style-position: outside`; where a marker is drawn another way, hang it in the item's start padding.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
+- ledger: TXL-72
+- status: staged
+
+### vault.list-indent
+- applies-when: web-surface; every list with bullets or numbers
+- question: Is each list's start indent the lookup's for its widest marker, or nought where the markers hang in a page margin at least that wide?
+- answered-by: script
+- writes: list indent
+- yields-to: level 2
+- source: the start indents of GOV.UK Frontend (20 px on 19 px text), USWDS (`3ch`), Carbon (24 px on 14 px text) and the browser default (40 px, MDN), all as read Dec 2026; Latin, Better Web Typography for a Better Web, ch. 6 (sample), for markers hung in the margin; marker widths measured in Chromium 149, Dec 2026, two faces: bullet with its space 0.6 em, "9." 1.0 to 1.1, "10." 1.5 to 1.7, "100." 2.0 to 2.2, "1.2.3" 2.25 to 2.5; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the list's widest marker, the item's text size, the page margin
+- output: start padding of at least 1 em for bullets and single digits, 1.75 em for two digits and 2.5 em for three digits or a three-part number; at most 2.5 em, or 3 em for the last
+- target: Set `padding-inline-start` by the lookup, on the item's own font size, so the widest marker fits and the text stays near its paragraph's edge.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
+- ledger: TXL-72
+- status: staged
+
+### vault.list-item-space
+- applies-when: web-surface; every bulleted or numbered list in running text
+- question: Is the space between items the lookup's, and less than the space between paragraphs?
+- answered-by: script
+- writes: space between list items
+- yields-to: vault.spacing-step, level 2
+- source: USWDS, Typography (as read Dec 2026): "Use at least 0.5em of whitespace between list items", which "need less space than paragraphs because the list item indicator also helps distinguish adjacent items", its own list style setting 0.25 em; GOV.UK Design System, Lists (as read Dec 2026): "If a list is hard to read because the items run across multiple lines you can add extra spacing", 5 px by default and 15 px spaced on 19 px text; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: whether any item wraps at that width, the item's text size, the space between paragraphs
+- output: 0.25 to 0.5 em where every item fits one line; 0.5 to 0.8 em where any item wraps; always under the paragraph space
+- target: Give one-line items a quarter to half an em between them, and items that wrap half to four fifths of an em, always less than between paragraphs.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#space-between-items
+- ledger: TXL-74
+- status: staged
+
+### vault.entry-gap
+- applies-when: web-surface; every contents list, price list or other run of entries each ending in a number
+- question: Does each number sit close after its entry in a list only as wide as it needs, or, where the numbers must share a far edge, does a thin rule between rows or a dotted line drawn in CSS lead the eye, never typed full stops?
+- answered-by: builder
+- writes: gap between entry and number
+- yields-to: level 2
+- source: Rutter after Bringhurst, webtypography.net 2.1.10 (as read Dec 2026), against "great chasms of space that the eye cannot leap" and "unenlightening rows of dots", with the number set beside its entry; Butterick, Practical Typography, "Tabs and tab stops" (as read Dec 2026): "Don't approximate this effect by typing a hundred periods"; CSS Generated Content Level 3 (as read Dec 2026) defines `leader()`, with no entry in MDN's browser-compat-data; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Narrow the list so each number sits near its entry; where prices must line up at a far edge, rule between the rows, or draw a dotted border in the gap.
+- reasons: design-critique/references/lists-and-headings.md#from-an-entry-to-its-number
+- ledger: TXL-76
+- status: staged
+
+### vault.option-order
+- applies-when: web-surface; every set of options, categories or contact channels a visitor picks from
+- question: Are the options in the order the lookup below gives, the same order wherever the set appears, with any "Other" or "None" last?
+- answered-by: look
+- writes: option order
+- yields-to: none
+- source: NN/g, Nielsen, "Alphabetical Sorting Must (Mostly) Die" (2010), A to Z only where people know the name they want, ordinal values "almost always" in sequence; GOV.UK Design System, Radios and Checkboxes (as read Dec 2026), alphabetical by default, most common first "with extreme caution as it can reinforce bias", and contact channels "in the same order throughout your service"; Atlassian, Radio and Select (as read Dec 2026), most likely first and never alphabetical, which "isn't localization-friendly"; USWDS, Checkbox (as read Dec 2026), "alphabetical or most-frequent to least-frequent"; "Other" and "None" last is the house's; strength: domain evidence
+- era: timeless
+- owner: vault
+- stage: role
+- inputs: whether the options have an order of their own, whether visitors know the name they want, whether how often each is picked is known, whether the options are groups of people
+- output: sizes, dates, amounts and levels in their own sequence; names a visitor already knows (countries, languages) and groups of people alphabetical in the page's language; anything else most picked first, or alphabetical where use is not known
+- target: Order options by their own sequence where they have one, by name where visitors look for a name, and by use otherwise; sort names again for each language, and put "Other" and "None" last.
+- reasons: design-critique/references/lists-and-headings.md#the-order-of-options
+- ledger: TXL-78
+- status: staged
+
+### vault.child-indent
+- applies-when: web-surface; every item that belongs to the one above it (a nested checkbox, a setting another setting governs, a sub-item in a tree)
+- question: Is each subordinate item indented one step under its parent, siblings sharing one edge, so its control or text starts at the parent's label rather than at the parent's own edge?
+- answered-by: look
+- writes: subordinate item indent
+- yields-to: level 2
+- source: Apple HIG, Layout (9 Sep 2026): people "perceive indented items as subordinate to the item they follow"; Apple HIG, Toggles (29 Mar 2024), alignment and indentation "show dependencies, such as when the state of a checkbox governs the state of subordinate checkboxes"; NN/g, "Checkboxes: Design Guidelines" (2024), "a sublist of indented child checkboxes"; GOV.UK Frontend, checkboxes (as read Dec 2026), revealed content set "inline with the label"; strength: platform guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Indent children by the parent's control and its gap, so they line up with the parent's label, and keep siblings on one edge.
+- reasons: design-critique/references/lists-and-headings.md#items-under-a-parent
+- ledger: TXL-83
+- status: staged
 
 ### vault.text-align
 - applies-when: web-surface; every block of running text, a table's text cells included
