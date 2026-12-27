@@ -23,7 +23,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: type
 - writes: heading step
 - yields-to: level 2
-- source: IBM Carbon type sets, where `heading-01` and `body-01` share a size; impeccable `typeset`; Butterick, Practical Typography, "Headings", "Use the smallest increment necessary to make a visible difference"; Rosenholtz 2007, a target is harder to find as clutter grows; strength: design-system guidance
+- source: IBM Carbon type sets, where `heading-01` and `body-01` share a size; impeccable `typeset`; Butterick, Practical Typography, "Headings", "Use the smallest increment necessary to make a visible difference"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: role
@@ -758,7 +758,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: builder
 - writes: type scale ratio
 - yields-to: vault.type-size, vault.type-floor, vault.size-ceiling, level 2
-- source: Utopia, Gilyead, "Designing with fluid type scales" (1 Feb 2020), "1.2x at 320px" and "1.333x at 1500px"; Atlassian, App typefaces and scale (as read Dec 2026), "a factor of 1.2 rounded to the nearest multiple of 4"; Imperavi, UI Typography (as read Dec 2026), a lower ratio for dashboards, mobile and content, a higher one for a landing page; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), "the small sizes use fractions to scale at a slower rate"; impeccable `operate`, 1.125–1.2 for a product; Utopia's calculator (as read Dec 2026), 1.2 narrow and 1.25 wide by default; Rutter after Bringhurst 3.1.1, "a modest set of distinct and related intervals"; Butterick, Practical Typography, "Headings", against: "The ratio is irrelevant"; matching 1.2–1.25 to reading pages and a full step to the second small size are the house's; strength: expert and design-system guidance, no study picks a ratio
+- source: Utopia, Gilyead, "Designing with fluid type scales" (1 Feb 2020), "1.2x at 320px" and "1.333x at 1500px"; Atlassian, App typefaces and scale (as read Dec 2026), "a factor of 1.2 rounded to the nearest multiple of 4"; Imperavi, UI Typography (as read Dec 2026), a lower ratio for dashboards, mobile and content, a higher one for a landing page; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), "the small sizes use fractions to scale at a slower rate"; impeccable `operate`, 1.125–1.2 for a product; Utopia's calculator (as read Dec 2026), 1.2 narrow and 1.25 wide by default; Rutter after Bringhurst 3.1.1, "a modest set of distinct and related intervals"; matching 1.2–1.25 to reading pages and a full step to the second small size are the house's; strength: expert and design-system guidance, no study picks a ratio
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -790,7 +790,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: heading size by level
 - yields-to: vault.display-step, vault.heading-narrow, level 2
-- source: Atlassian, Applying typography (as read Dec 2026), "Don't use heading sizes smaller than the body font size. Use headings equal or less than twice the body font size" and "Don't use similar heading sizes for different heading levels"; GOV.UK Design System, Headings (as read Dec 2026), 36, 24 and 19 px on 19 px body, 48 px first on a page with "lots of long form content"; IBM Carbon and the Typography Handbook go past three times the body, so the title's size is a target and not a check; Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), the lowest levels sharing a size and differing by weight; Butterick, Practical Typography, "Headings", "Limit yourself to three levels"; strength: design-system guidance
+- source: Atlassian, Applying typography (as read Dec 2026), "Don't use heading sizes smaller than the body font size. Use headings equal or less than twice the body font size" and "Don't use similar heading sizes for different heading levels"; GOV.UK Design System, Headings (as read Dec 2026), 36, 24 and 19 px on 19 px body, 48 px first on a page with "lots of long form content"; Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), the lowest levels sharing a size and differing by weight; Butterick, Practical Typography, "Headings", "Limit yourself to three levels"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -853,7 +853,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: largest text size
 - yields-to: level 2
-- source: MDN, "Colors and luminance" (8 Oct 2026), above "approximately 96px, reading speed decreases"; impeccable `craft-floor`, "display max 6rem"; IBM Carbon, display styles from 54 to 156 px, the reason a word may pass; strength: platform guidance
+- source: MDN, "Colors and luminance" (8 Oct 2026), above "approximately 96px, reading speed decreases"; impeccable `craft-floor`, "display max 6rem"; IBM Carbon, display styles from 54 to 156 px; strength: platform guidance
 - era: timeless
 - owner: vault
 - stage: value
@@ -898,7 +898,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: root font size
 - yields-to: vault.fluid-type, vault.fluid-zoom, level 2
-- source: Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), "Do not set your base font size in pixels", 100% rising to 112.5%; Comeau, "The Surprising Truth About Pixels and Accessibility" (15 May 2025), 62.5% "can break compatibility with third-party packages"; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), `clamp(1em, 17px + 0.24vw, 1.125em)` on the root, where `rem` and `em` both mean the visitor's own size; its middle value in `px` is not taken, since `vault.fluid-type` mixes `rem` with `vw`; USWDS, "the root font size is set to 100%" where the visitor's size is respected; strength: expert and platform guidance
+- source: Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), "Do not set your base font size in pixels", 100% rising to 112.5%; Comeau, "The Surprising Truth About Pixels and Accessibility" (15 May 2025), 62.5% "can break compatibility with third-party packages"; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), `clamp(1em, 17px + 0.24vw, 1.125em)` on the root; USWDS, "the root font size is set to 100%" where the visitor's size is respected; strength: expert and platform guidance
 - era: timeless
 - owner: vault
 - stage: value
@@ -913,7 +913,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: body size growth
 - yields-to: vault.type-size, vault.fluid-type, level 2
-- source: GOV.UK Design System, Type scale (Frontend v6.0.0, as read Dec 2026), body 19 px on small and large screens; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), 1em to 1.125em; Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), 100% to 112.5%; Typography Handbook (2026), 1rem to 1.25rem; web.dev, Learn Design (as read Dec 2026), whose example doubles, 1rem to 2rem, goes further; a quarter as the limit is the house's; strength: design-system and expert guidance
+- source: GOV.UK Design System, Type scale (Frontend v6.0.0, as read Dec 2026), body 19 px on small and large screens; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), 1em to 1.125em; Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), 100% to 112.5%; Typography Handbook (2026), 1rem to 1.25rem; a quarter as the limit is the house's; strength: design-system and expert guidance
 - era: timeless
 - owner: vault
 - stage: value
@@ -930,7 +930,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: heading size at phone width
 - yields-to: vault.fluid-type, vault.fluid-zoom, level 2
-- source: GOV.UK Design System, Type scale (Frontend v6.0.0, as read Dec 2026), large to small screens: 80 to 53, 48 to 32, 36 to 27, 24 to 21 px, 19 unchanged; MDN, Responsive web design (30 Nov 2026), a 4rem heading "only … on larger screen sizes", 2rem below; Utopia, Gilyead (1 Feb 2020), a lower ratio on a phone; Atlassian and Carbon's product type set (as read Dec 2026) keep fixed headings at every width, the reason a tool is left out; strength: design-system guidance
+- source: GOV.UK Design System, Type scale (Frontend v6.0.0, as read Dec 2026), large to small screens: 80 to 53, 48 to 32, 36 to 27, 24 to 21 px, 19 unchanged; MDN, Responsive web design (30 Nov 2026), a 4rem heading "only … on larger screen sizes", 2rem below; Utopia, Gilyead (1 Feb 2020), a lower ratio on a phone; Atlassian and Carbon's product type set (as read Dec 2026) keep fixed headings at every width; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -985,4 +985,218 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: owed
 - reasons: design-critique/references/type-scale.md#one-body-size-throughout
 - ledger: TYS-32
+- status: staged
+
+### vault.body-face
+- applies-when: web-surface; the face running body text is set in
+- question: Is running body text set in a proportional serif or sans serif drawn for text sizes, never a monospaced, script or display face, a serif of extreme thick and thin strokes such as Bodoni, or a slab drawn for headlines?
+- answered-by: type
+- writes: body face class
+- yields-to: level 2
+- source: Butterick, Practical Typography (as read Dec 2026), "Body text", on the web "body text can be in a sans serif or serif font", "Monospaced fonts", "In standard body text, there are no good reasons to use monospaced fonts", and "Bad fonts", Bodoni "annoying to read after three words"; Nielsen, NN/g (1 Jul 2012), the reading-speed gap between serif and sans "apparently quite small"; Wallace et al. 2022, ACM TOCHI, doi:10.1145/3502222, "one font does not fit all"; USWDS, Typography (as read Dec 2026), serif for long text and sans for interfaces, "not a hard-and-fast rule"; Latin, "A Guide to Recognising Font Styles" (14 Jul 2019), slabs "generally shouldn't be scaled down and used for body text", Roboto Slab excepted; strength: expert and design-system guidance, with a peer-reviewed study that favours no class
+- era: timeless
+- owner: vault
+- stage: role
+- target: Set running text in a proportional serif or sans drawn for text; lean to a sans for an interface and to either for long reading, and let the tone decide between them.
+- reasons: design-critique/references/typeface-choice.md#the-body-face
+- ledger: TYF-6
+- status: staged
+
+### vault.letter-variation
+- applies-when: web-surface; the face running body text is set in
+- question: In a paragraph at body size, does no single letter catch the eye by an odd shape, while the letters still differ enough that the lines do not read as one even pattern of strokes?
+- answered-by: type
+- writes: letterform variation
+- yields-to: vault.glyph-distinct, level 2
+- source: Latin, "How to choose a font for a project" (20 Oct 2019), a face dropped because its "t" "stands out too much", and "Is AI better at picking and pairing fonts than you?" (9 Sep 2023), a face with "too much character" for body text; Butterick, Practical Typography, "Cambria alternatives" (as read Dec 2026), "a font with too much consistency can be numbing to read"; strength: expert guidance, no study sets an amount
+- era: timeless
+- owner: vault
+- stage: role
+- target: Set a real paragraph in each candidate body face and drop any whose odd letters you notice before the words, or whose letters blur into one pattern.
+- reasons: design-critique/references/typeface-choice.md#odd-letters-and-even-ones
+- ledger: TYF-17
+- status: staged
+
+### vault.face-order
+- applies-when: web-surface; a site that sets text in two faces
+- question: Is the face that does the page's main job picked first, the body face where people read and the heading face where a few words must catch attention, and the second face picked to fit it?
+- answered-by: builder
+- writes: order of face choice
+- yields-to: level 2
+- source: Typography Handbook (2026), "Start by finding a good font for your body text … keep your body font constant"; Latin, "A Guide to Combining Fonts" (15 Aug 2018), "an anchor font for your main body text", an order that "can easily be reversed", and "How to choose a font for a project" (20 Oct 2019), headings first where the goal is to captivate; Butterick, Practical Typography, "Body text" (as read Dec 2026), "set up the body text FIRST"; strength: expert guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Pick the body face first; pick the heading face first only on a page of few words whose headline does the work; then try second faces against the first in the page's real text.
+- reasons: design-critique/references/typeface-choice.md#which-face-first
+- ledger: TYF-4
+- status: staged
+
+### vault.face-pairing
+- applies-when: web-surface; two faces that set headings, body or interface text on one page, a monospaced face for code aside
+- question: Do the two faces look clearly different at the sizes they are set, while sharing at least one visible trait (one superfamily or designer's hand, x-height, proportions, stroke contrast or mood), so they read neither as a near-match nor as strangers?
+- answered-by: type
+- writes: face pairing
+- yields-to: vault.face-count, vault.tone-face, vault.tone-mix, level 2
+- source: Butterick, Practical Typography, "Mixing fonts" (as read Dec 2026), "You can mix any two fonts that are identifiably different", and pairing by one designer "works reliably"; Google Fonts Knowledge, "Pairing typefaces" (as read Dec 2026), "different enough from our primary choice, but not too different", Hische's shared traits, and Santa Maria's "pair a serif and a sans serif" when in doubt; Latin, "A Guide to Combining Fonts" (15 Aug 2018), similar x-heights, one foundry or author, and superfamilies; Apple HIG, Typography (as read Dec 2026), New York drawn to work "alongside the SF fonts"; strength: expert guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Try one family first; for a second face start with the same superfamily or designer, then a serif with a sans of similar x-height; set both in the page's real headline and paragraph, and drop a pair you must study to tell apart.
+- reasons: design-critique/references/typeface-choice.md#pairing-a-second-face
+- ledger: TYF-3
+- status: staged
+
+### vault.face-quality
+- applies-when: web-surface; every face that sets text, a wordmark aside
+- question: Is each face evenly drawn at the sizes it is set, its weight, width and spacing steady from letter to letter, and none of them a stock novelty face such as Papyrus, Comic Sans, Copperplate or Brush Script?
+- answered-by: type
+- writes: face quality
+- yields-to: vault.true-faces, vault.glyph-coverage, vault.font-kerning, level 2
+- source: Butterick, Practical Typography (as read Dec 2026), "Free fonts", "most free fonts are garbage. Sure, that's true of many professional fonts too", with Source Serif, Charter and IBM Plex named as good, "Bad fonts" and "System fonts", whose A and B lists are "fine" on screen; Google Fonts Knowledge, "Choosing reliable typefaces" (as read Dec 2026), language support, legible details, and several weights and styles; Latin, "All you need is 5 fonts" (7 Jun 2021), a few high-quality faces, a web-safe one among them; strength: expert guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: role
+- target: Judge a face by its drawing and its files, not its price: before choosing it check the weights, true italic, figures and languages the site needs, then set a real paragraph and headline in it.
+- reasons: design-critique/references/typeface-choice.md#how-good-the-face-is
+- ledger: TYF-8
+- status: staged
+
+### vault.font-kerning
+- applies-when: web-surface; every proportional face set at heading size or larger
+- question: With kerning on, does each heading's face space its letter pairs evenly, no gap or collision between such pairs as Ty, AV, To or We breaking up a word?
+- answered-by: type
+- writes: kerning quality of the face
+- yields-to: vault.kerning, level 2
+- source: Latin, "8 more tips for remarkably better typography" (23 Sep 2023), set "TyHMAVA" to check, "Poor kerning in a font is reason enough to reject it"; Google Fonts Knowledge, "Choosing reliable typefaces" (as read Dec 2026), "thorough kerning-pair data built in, is often what can separate good fonts from bad fonts"; Butterick, Practical Typography, "Kerning" (as read Dec 2026), good built-in kerning is enough for most people; strength: expert guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Set "TyHMAVA" and the page's real headlines in each candidate face at heading size, and reject a face that leaves uneven gaps.
+- reasons: design-critique/references/typeface-choice.md#built-in-kerning
+- ledger: TYF-18
+- status: staged
+
+### vault.face-distinct
+- applies-when: web-surface; the display face of a page whose job is to make a brand remembered: a marketing home page, a campaign page, a showcase
+- question: Would a visitor take the display face for this brand's own choice, rather than the device's own face or a site template's default, unless the project's rules file names that face?
+- answered-by: type
+- writes: display face distinctness
+- yields-to: vault.tone-face, vault.font-source, level 2
+- source: Butterick, Practical Typography (as read Dec 2026), "System fonts", "Not every typography project demands novelty. But if yours does, look elsewhere", and "Minion alternatives", a bundled default "is the absence of a font choice"; Latin, "A Guide to Recognising Font Styles" (14 Jul 2019), Helvetica, Gotham and Futura used until "you can literally see them everywhere"; HTTP Archive Web Almanac 2025, Fonts, Roboto declared on about 10% of pages, Poppins 6%, Open Sans 5%; Anthropic, "Improving frontend design through Skills" (12 Nov 2025), an unguided model "will almost always conform to Inter fonts"; strength: expert guidance and a crawl measurement, none finds a common face reads worse
+- era: dated 2027-12-27
+- owner: vault
+- stage: role
+- target: On a page that must be remembered, pick the display face from several named candidates for what it says about this brand; on a tool, form or service page a common face is a sound choice.
+- reasons: design-critique/references/typeface-choice.md#common-faces
+- ledger: TYF-9
+- status: staged
+
+### vault.font-source
+- applies-when: web-surface; each text role's choice between the device's own face and a downloaded web font
+- question: Does each text role load a web font only where the font does a job the device's own face cannot: carry the brand, look the same on every device, or bring the characters, figures or styles the text needs?
+- answered-by: builder
+- writes: font source
+- yields-to: vault.ai-look, vault.glyph-coverage, level 2
+- source: web.dev, "Best practices for fonts" (4 Oct 2022), "The fastest font to deliver is a font that isn't requested in the first place", and system fonts "can work particularly well for body text"; Typography Handbook (2026), system fonts "an excellent choice for interfaces, dashboards, and utility-focused sites", a custom font for "editorial or brand-heavy work"; HTTP Archive Web Almanac 2025, Fonts, a median file of 35 to 36 KB and a 90th percentile of about 115 KB; Latin, "How to choose a font for a project" (20 Oct 2019), a brand heading face over the system face for body; Butterick, "System fonts" (as read Dec 2026), against: "All system fonts are overexposed"; strength: platform and expert guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: role
+- inputs: the page's job (tool or service, reading, marketing or brand), the text's role (body, interface, heading or display), what the text needs that the system face lacks
+- output: a tool or service page, the system stack in every role; a marketing or brand page, a web font for display and the system stack or a second web font for body; a reading page, a web font for body where its look is part of the publication, else the system stack; any role whose characters, figures or styles the system face lacks, a web font
+- target: Start from the system stack and add a web font only for a role where you can name its job; on a brand page spend the first one on the display face.
+- reasons: design-critique/references/typeface-choice.md#system-or-web-font
+- ledger: TYF-10
+- status: staged
+
+### vault.rounded-face
+- applies-when: web-surface; every interface or heading face with rounded stroke ends
+- question: Is a face with rounded stroke ends used only where the controls and containers beside it are soft or rounded too, or where the brief's tone asks for that voice?
+- answered-by: type
+- writes: rounded face use
+- yields-to: vault.tone-face, vault.shape-family, level 2
+- source: Apple HIG, Typography (as read Dec 2026), San Francisco's rounded variants "to coordinate text with the appearance of soft or rounded UI elements, or to provide an alternative typographic voice"; turning that use into a limit is the house's reading; strength: platform guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Match a rounded face with rounded shapes; beside square corners use an ordinary face, unless the tone asks for the softer voice. Rounded shapes do not need a rounded face.
+- reasons: design-critique/references/typeface-choice.md#rounded-faces-and-rounded-shapes
+- ledger: TYF-11
+- status: staged
+
+### vault.decorative-face
+- applies-when: web-surface; every script, handwritten, novelty or display face, a wordmark aside
+- question: Is each decorative face kept to short headings, a hero line or a pull quote at heading size or larger, never setting body text, a label, a button, a field, a caption or data?
+- answered-by: type
+- writes: decorative face scope
+- yields-to: vault.brand-layer, vault.high-stakes, level 2
+- source: Dannaway, "Best free typefaces for UI design in 2026" (1 Jan 2026), scripts and display faces unsuited to small sizes; web.dev, Learn Accessibility, Typography (as read Dec 2026), "avoid ornate or handwritten typefaces"; Typography Handbook (2026), "Use fonts in their intended roles"; Butterick, Practical Typography, "Goofy fonts" (as read Dec 2026), of use where "the goal is to attract attention using limited space"; impeccable `operate`, no "Display fonts in UI labels, buttons, data"; strength: expert and platform guidance, none gives a size
+- era: timeless
+- owner: vault
+- stage: role
+- target: Keep a decorative face to a few words at heading size or larger, check that every word reads at once, and set everything a visitor reads through or acts on in the body or interface face.
+- reasons: design-critique/references/typeface-choice.md#where-decorative-faces-go
+- ledger: TYF-12
+- status: staged
+
+### vault.mono-scope
+- applies-when: web-surface; every text in a monospaced face that is not code, keys or sample output
+- question: Is each such text one a visitor reads character by character or compares in a column (a reference number, an ID, a hash, a column of figures), never a heading, a label or prose set in it to look technical?
+- answered-by: type
+- writes: monospace outside code
+- yields-to: vault.figure-face, level 2
+- source: USWDS, Keep a record (as read Dec 2026), "a fixed-width font … for identifiers like case numbers, to ensure numbers and letters can be differentiated easily", said of print; Dannaway (1 Jan 2026), monospace makes numbers "easier and faster to compare"; Butterick, Practical Typography, "Monospaced fonts" (as read Dec 2026), "harder to read" than proportional ones, and tabular figures come in most proportional fonts; impeccable `craft-floor`, no "Monospace as a costume"; Vercel Geist, Typography (as read Dec 2026), against: it publishes monospaced label styles; strength: design-system and expert guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: role
+- target: Outside code, use a monospaced face only for identifiers people check or copy character by character, and for figure columns whose own face lacks tabular figures.
+- reasons: design-critique/references/typeface-choice.md#monospace-outside-code
+- ledger: TYF-23
+- status: staged
+
+### vault.wordmark-legible
+- applies-when: identity or web-surface; every wordmark drawn, chosen or resized in the round
+- question: Can someone who has never met the name read every letter of the wordmark at the smallest size it is shown, whatever its style?
+- answered-by: look
+- writes: wordmark legibility
+- yields-to: vault.logo-unchanged, level 2
+- source: Whitenton, NN/g, "Website Logo Placement for Maximum Brand Recall" (21 Feb 2016), hotel names "written in difficult-to-decipher script were much less likely to be remembered at all", noticed while preparing a study and given without figures; Google Fonts Knowledge, "A checklist for choosing type" (as read Dec 2026), an elaborate script "might look great for a brand's logo"; strength: expert observation
+- era: timeless
+- owner: vault
+- stage: role
+- target: A script or decorative wordmark is fine if a stranger can spell the name from it at its smallest size; otherwise simplify the letters, or set the name in plain type beside the mark.
+- reasons: design-critique/references/typeface-choice.md#a-wordmark-people-can-read
+- ledger: TYF-25
+- status: staged
+
+### vault.font-loading
+- applies-when: web-surface; every web font the page loads for text
+- question: Does each web font's `font-display` follow the font's job: `swap` where the page's look depends on the face, `optional` where the page reads as well in its fallback?
+- answered-by: builder
+- writes: font-display value
+- yields-to: vault.font-display, vault.load, level 2
+- source: web.dev, "Best practices for fonts" (4 Oct 2022), the choice turns on "how important the web font is to the page and brand, and how jarring a late-arriving font can be", `swap` for branding and `optional` for body text; Typography Handbook (2026), `swap` "the recommended default for most body text", `optional` "best for non-critical decorative fonts"; Latin, "Preloading fonts" (2 Nov 2019), preload prominent headings, `swap` for body; HTTP Archive Web Almanac 2025, Fonts, `swap` on about half of pages and `optional` on about 0.5%; settling the two sides by the font's job is the house's; strength: platform and expert guidance, which disagree on body text
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- inputs: the font's job (brand display or heading, body, decoration), whether it draws text in the first view, how close its fallback is
+- output: brand display or heading, `swap`, and preloaded where it draws the first view; body, `swap` with `vault.fallback-metrics`' matched fallback, or `optional` where the fallback is a near match; decoration, `optional`
+- target: Load the face the brand depends on with `swap`, preloaded if it draws the first view; load body text with `swap` and a matched fallback, or `optional` where the fallback is a near match; load decoration with `optional`.
+- reasons: design-critique/references/typeface-choice.md#while-a-web-font-loads
+- ledger: TYF-47, TYF-48
+- status: staged
+
+### vault.font-preload
+- applies-when: web-surface; every `<link rel="preload" as="font">` on the page
+- question: Does the page preload two font files at most, each a `woff2` file with `crossorigin` that draws text in the first view?
+- answered-by: script
+- writes: font preload
+- yields-to: vault.load, level 2
+- source: Typography Handbook (2026), "Only preload the one or two fonts actually visible on first load – preloading everything defeats the purpose"; web.dev, Learn Performance, "Optimize web fonts" (1 Nov 2023), overuse "may divert bandwidth from other critical resources", and `crossorigin` "even if they're self-hosted"; web.dev, "Best practices for fonts" (4 Oct 2022), "should only be used to load a single font format"; strength: platform and expert guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: value
+- script: owed
+- reasons: design-critique/references/typeface-choice.md#preloading
+- ledger: TYF-48
 - status: staged

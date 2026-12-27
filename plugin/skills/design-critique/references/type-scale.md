@@ -11,7 +11,7 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 Record: `vault.type-scale`.
 
 - **Why.** A small set of related sizes keeps every step easy to see and stops sizes being picked one at a time (Rutter after Bringhurst). The ratio follows the page's job: a tool or a reading page needs calm steps, a landing page more contrast (Imperavi, impeccable). A phone has little room for large steps, so its ratio is lower (Utopia, web.dev). Below the base a full step soon reaches unreadable text, so small sizes step down more slowly (web.dev).
-- **Trade-off.** No study picks a ratio. Butterick calls it irrelevant: "When your headings look right, they are right." GOV.UK's and Carbon's scales keep no fixed ratio, so a project's published scale passes as it is. Matching a ratio to a reading page, and how far the small sizes step, are the house's choices. The ratio is where a scale starts; round each size, then move any that looks wrong.
+- **Trade-off.** No study picks a ratio. Butterick calls it irrelevant: "When your headings look right, they are right." GOV.UK's and Carbon's scales keep no fixed ratio, so a project's published scale passes as it is. Matching a ratio to a reading page, and how far the small sizes step, are the house's choices.
 - **Clash.** `vault.text-style-count` checks that the page's text stays on the scale.
 
 ### How many sizes
@@ -19,7 +19,7 @@ Record: `vault.type-scale`.
 Record: `vault.size-count`.
 
 - **Why.** Each extra size is one more level to read: "The fewer sizes you use, the clearer the structure" (Latin). Nine sizes "should be sufficient for most project needs" (USWDS).
-- **Trade-off.** No study sets a count. NN/g's three sizes and impeccable's three or four are stricter, but three heading levels, body and small print, GOV.UK's long page, already make five. USWDS lets a project go past nine "as needed", so a project's own scale wins.
+- **Trade-off.** No study sets a count. NN/g's three sizes and impeccable's three or four are stricter, but three heading levels, body and small print, GOV.UK's long page, already make five.
 - **Clash.** `vault.text-style-count` counts combinations of face, size, weight and colour; this record counts sizes alone.
 
 ### Heading against body
@@ -35,7 +35,7 @@ Record: `vault.heading-step`.
 Record: `vault.heading-sizes`.
 
 - **Why.** Readers take the order of sections from the order of sizes, so levels must differ and never reverse, and no heading goes under its text's size (Atlassian, CMS). Twice the body is enough for a page people read or work in (Atlassian; GOV.UK's 36 on 19 px).
-- **Trade-off.** A long page with many sections may open larger, at about 2.5 times (GOV.UK's 48 on 19 px). Butterick holds that no heading needs double, while Carbon's fixed headings and the Typography Handbook pass three times, so the check covers the order of levels and leaves the title's size a target.
+- **Trade-off.** A long page with many sections may open larger, at about 2.5 times (GOV.UK's 48 on 19 px). Butterick holds that no heading needs double, while Carbon's fixed headings and the Typography Handbook pass three times.
 - **Clash.** `vault.display-step` owns a hero's or banner's display line, which this record leaves out.
 
 ### Heading level and heading size
@@ -51,7 +51,7 @@ Record: `vault.heading-role-size`.
 Record: `vault.long-headline`.
 
 - **Why.** Display sizes suit a few words (Wear OS). A full sentence at that size fills the screen and breaks into many short lines, so Red Hat says to "Limit the number of words or choose a smaller heading size", and GOV.UK keeps pages with long headings on its 36 px title rather than its 48.
-- **Trade-off.** Cutting the words keeps the impact; a smaller size keeps the words. No source gives a word or line count, so the test is whether it reads as a sentence.
+- **Trade-off.** Cutting the words keeps the impact; a smaller size keeps the words. No source gives a word or line count.
 - **Clash.** Yields to `vault.display-step`, which says where display size may appear.
 
 ### Display size and where it belongs
@@ -67,7 +67,7 @@ Record: `vault.display-step`.
 Records: `vault.size-ceiling`, `vault.size-span`.
 
 - **Why.** Reading slows above about 96 px (MDN), and reading at full speed holds over about a tenfold range of print size (Legge and Bigelow 2011). A visitor who zooms until the small print is readable enlarges the headline as well, so a wide span makes one of the two hard to read (MDN).
-- **Trade-off.** MDN names no source for its 96 px, and Carbon's largest display style reaches 156 px on the widest screens, so a single word or numeral is outside both checks. Holding the page to ten times its smallest text is the house's reading of a range measured for one text at a time.
+- **Trade-off.** MDN names no source for its 96 px, and Carbon's largest display style reaches 156 px on the widest screens. Holding the page to ten times its smallest text is the house's reading of a range measured for one text at a time.
 - **Clash.** `vault.type-floor` sets the small end and `vault.fluid-zoom` the growth of any one size.
 
 ### Font sizes in relative units
@@ -83,7 +83,7 @@ Record: `vault.font-unit`.
 Record: `vault.root-size`.
 
 - **Why.** The root size is what every `rem` is measured from. At 100% it is the visitor's own setting (Latin, USWDS). The 62.5% trick makes sums easy but shrinks any third-party part or browser extension that expects 1rem to be readable (Comeau).
-- **Trade-off.** Raising the root lifts every size at once, but multiplies a setting the visitor already raised. A `clamp()` bounded in the visitor's own size avoids that (web.dev); on the root, `rem` and `em` both mean that size.
+- **Trade-off.** Raising the root lifts every size at once, but multiplies a setting the visitor already raised. A `clamp()` bounded in the visitor's own size avoids that (web.dev); on the root, `rem` and `em` both mean that size. Its middle value is in `px`, which `vault.fluid-type` does not take.
 - **Clash.** Yields to `vault.fluid-type` for the form of a fluid root and to `vault.fluid-zoom` for its bounds.
 
 ### Body size across widths
@@ -115,7 +115,7 @@ Record: `vault.container-type`.
 Record: `vault.text-fit`.
 
 - **Why.** A size says what a text is, so shrinking one label to fit makes it look less important than its neighbours. Butterick: "Better to change your text to suit the point size than vice versa." Material's density setting makes a component shorter and sets no font size.
-- **Trade-off.** Wrapping or a wider box costs room, which a dense tool may not have; a tool may take the dense size for every such part, not for the one that overflows. Atlassian's small heading styles for places "where space is limited" work that way: the component takes the style, whatever its text.
+- **Trade-off.** Wrapping or a wider box costs room, which a dense tool may not have; a tool may take the dense size for every such part, not for the one that overflows.
 - **Clash.** Yields to `vault.table-text-narrow` for a table on a phone and `vault.long-headline` for a headline.
 
 ### One body size throughout
@@ -124,4 +124,4 @@ Record: `vault.same-body-size`.
 
 - **Why.** Readers settle into one size, and a change they cannot explain reads as a change of importance. Butterick calls a size that changes between slides "annoying", "even if there's only one line of text on screen".
 - **Trade-off.** A slide or page with little on it looks empty. Space, an image or a larger heading fills it better than larger body text.
-- **Clash.** Yields to `vault.body-width-size`, which lets the size change with the screen, and to `vault.container-type`, which lets it follow a reused component's container; otherwise this record holds it across pages at one screen width.
+- **Clash.** Yields to `vault.body-width-size`, which lets the size change with the screen, and to `vault.container-type`, which lets it follow a reused component's container.
