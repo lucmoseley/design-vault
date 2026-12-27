@@ -1,0 +1,14 @@
+### vault.output-named
+- applies-when: web-surface; every field
+- question: Does it hold by the lookup in `output`?
+- answered-by: script
+- writes: output-named
+- yields-to: none
+- source: a made-up rule; strength: house judgement
+- era: timeless
+- owner: vault
+- stage: value
+- script: owed
+- reasons: design-critique/references/surface-styling.md#two-border-roles
+- ledger: none
+- status: live
