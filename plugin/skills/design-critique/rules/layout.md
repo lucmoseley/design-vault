@@ -597,7 +597,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: role
 - target: Let the main container take the viewport's width less its margins, capped by a `max-width`, never a fixed width.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-viewport.md#fluid-up-to-a-cap
 - ledger: LAY-42
 - status: staged
@@ -613,7 +613,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: treatment
 - target: Write breakpoints in `em` or `rem` (`@media (width >= 40em)`), keeping `px` only for a layout of images.
-- script: owed
+- script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/responsive-viewport.md#breakpoints-in-text-units
 - ledger: LAY-55
 - status: staged
@@ -644,7 +644,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: treatment
 - target: Under 480 px tall, make fixed and sticky bars static or collapsible.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-viewport.md#short-viewports
 - ledger: LAY-56
 - status: staged
@@ -659,7 +659,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-dom.py <page> --out <dir>
 - reasons: design-critique/references/responsive-viewport.md#both-orientations
 - ledger: LAY-57
 - status: staged
@@ -674,7 +674,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-viewport.md#enlarged-text
 - ledger: LAY-63
 - status: staged
@@ -705,7 +705,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: treatment
 - target: With `viewport-fit=cover`, pad content and controls on every edge by `max(<own padding>, env(safe-area-inset-<edge>))`, letting only backgrounds and full-bleed images reach the screen's edges.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-viewport.md#safe-areas
 - ledger: LAY-78
 - status: staged
@@ -737,7 +737,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: treatment
 - target: Lay out in flex and grid in source order with logical properties, so `dir="rtl"` mirrors navigation, panes, rows and progress without a second style sheet.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/responsive-viewport.md#right-to-left-layout
 - ledger: LAY-80
 - status: staged
@@ -754,7 +754,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - stage: treatment
 - parts: hero
 - target: Size a full-height section with `min-height: 100svh`, using `dvh` only for a part that must follow the toolbar, never `vh` or `lvh`.
-- script: owed
+- script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/responsive-viewport.md#full-height-sections
 - ledger: LAY-122
 - status: staged

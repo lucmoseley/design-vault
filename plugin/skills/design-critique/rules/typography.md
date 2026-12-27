@@ -779,7 +779,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#how-many-sizes
 - ledger: TYS-16
 - status: staged
@@ -797,7 +797,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - inputs: the body size, the page's job (reading, service or tool page; long page of many sections), the heading's level, the scale's steps from `vault.type-scale`
 - output: page title the step nearest 2 × body, or nearest 2.5 × on a long page of many sections; each lower level a step down, or the same size and lighter; the lowest at body size and bold
 - target: Give the page title about twice the body size, or two and a half times on a long page; set each lower level a step smaller, or as large and lighter than the level above, the lowest the body's size in bold; never set a heading smaller than its text.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#each-heading-levels-size
 - ledger: TYS-19, TYS-21
 - status: staged
@@ -857,7 +857,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#the-largest-size-and-the-span
 - ledger: TYS-24
 - status: staged
@@ -872,7 +872,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#the-largest-size-and-the-span
 - ledger: TYS-18
 - status: staged
@@ -887,7 +887,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#font-sizes-in-relative-units
 - ledger: TYS-1
 - status: staged
@@ -902,7 +902,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#the-root-size
 - ledger: TYS-2
 - status: staged
@@ -919,7 +919,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - stage: value
 - inputs: the body size at phone width, from `vault.type-size`
 - output: desktop body size = the phone size × 1 to 1.25
-- script: owed
+- script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#body-size-across-widths
 - ledger: TYS-3
 - status: staged
@@ -937,7 +937,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - inputs: the heading's desktop size as a multiple of the body size
 - output: phone size about 0.67 × desktop for a heading of 2.5 × body or more, 0.75 × at about 2 ×, 0.87 × at about 1.25 ×, unchanged at body size; or `vault.type-scale`'s phone ratio
 - target: Bring large headings down on a phone, about a third off the largest and little off the smallest, keeping their order.
-- script: owed
+- script: check-style.py <page> --out <dir> [--brief kind=<app or site>]
 - reasons: design-critique/references/type-scale.md#headings-on-a-phone
 - ledger: TYS-4
 - status: staged
@@ -982,7 +982,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-cross.py <home page>
 - reasons: design-critique/references/type-scale.md#one-body-size-throughout
 - ledger: TYS-32
 - status: staged
@@ -1196,7 +1196,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-12-27
 - owner: vault
 - stage: value
-- script: owed
+- script: check-load.py <page> --files --out <dir>
 - reasons: design-critique/references/typeface-choice.md#preloading
 - ledger: TYF-48
 - status: staged
