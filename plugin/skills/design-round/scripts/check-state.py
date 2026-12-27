@@ -83,9 +83,11 @@ starting with # are skipped.
                   times is not judged
   target          fill contrast <= N: a fragment link's target takes a side
                   mark, or a fill other than its ground at N:1 or less
-  visited         contrast >= N: a link in a list in main, once visited,
-                  draws less saturated and at N:1 on its ground; a navigation
-                  link draws the same (Playwright's full Chromium)
+  visited         contrast >= N: a link in a list in main draws less saturated
+                  once visited and at N:1 on its ground, where no words come
+                  before it on its line or it holds at least half the line's
+                  letters, words in an element beside it not counted; a
+                  navigation link draws the same (Playwright's full Chromium)
   timing          a checked field shows no error while a first entry is typed,
                   one on leaving it in a form of several fields and none till
                   submit on a one-question page, and clears on the fixing key
@@ -1660,44 +1662,61 @@ def check_wheel(run, line, ans):
             ans.met(line)
 
 
+LINES_JS = (
+    probe.FLOW_OF_JS
+    + r"""
+const linkLines = (link, item) => {
+  const inline = (el) => flowOf(el, getComputedStyle(el)) === "inline";
+  let block = link.parentElement;
+  while (block !== item && inline(block)) block = block.parentElement;
+  const lines = [];
+  let line;
+  const offLine = (el, cs) => cs.display === "none" || flowOf(el, cs) === "apart";
+  const shownWords = (n) => {
+    if (n.nodeType === 3) return n.data;
+    if (n.nodeType !== 1 || n.localName === "svg" || offLine(n, getComputedStyle(n))) return "";
+    return [...n.childNodes].map(shownWords).join("");
+  };
+  const newLine = () => lines.push((line = { holdsLink: false, linked: "", before: "", after: "" }));
+  const read = (n) => {
+    if (n.nodeType === 3) {
+      const keepsBreaks = /pre|break-spaces/.test(getComputedStyle(n.parentElement).whiteSpace);
+      for (const [i, words] of (keepsBreaks ? n.data.split("\n") : [n.data]).entries()) {
+        if (i) newLine();
+        if (link.contains(n)) {
+          line.holdsLink ||= /\S/.test(words);
+          line.linked += words;
+        } else if (n.parentElement.contains(link)) line[line.holdsLink ? "after" : "before"] += words;
+      }
+    }
+    if (n.nodeType !== 1) return;
+    const cs = getComputedStyle(n);
+    if (offLine(n, cs)) return;
+    const endsLines = flowOf(n, cs) === "block";
+    if (endsLines) newLine();
+    const aroundLink = n !== link && n.contains(link);
+    const readsAsOne = n.localName === "svg" || (cs.display.startsWith("inline-") && !aroundLink);
+    if (n.firstChild && !readsAsOne) n.childNodes.forEach(read);
+    else if (link.contains(n)) {
+      line.holdsLink = true;
+      line.linked += shownWords(n);
+    }
+    if (endsLines) newLine();
+  };
+  newLine();
+  block.childNodes.forEach(read);
+  return lines.filter((l) => l.holdsLink);
+};
+"""
+)
+
 WHOLE_JS = (
     r"""(inset) => {"""
-    + probe.FLOW_OF_JS
+    + LINES_JS
     + r"""
   const ACT = 'a[href], button, [role=button], [role=link], summary, input, select, textarea';
   const ROWS = 'li, tr, [role=row], [role=listitem], [role=option], article';
-  const inline = (el) => flowOf(el, getComputedStyle(el)) === "inline";
-  const inSentence = (link, row) => {
-    let block = link.parentElement;
-    while (block !== row && inline(block)) block = block.parentElement;
-    let holdsLink = false, holdsWords = false, found = false;
-    const endLine = () => {
-      found ||= holdsLink && holdsWords;
-      holdsLink = holdsWords = false;
-    };
-    const read = (n) => {
-      if (n.nodeType === 3) {
-        const keepsBreaks = /pre|break-spaces/.test(getComputedStyle(n.parentElement).whiteSpace);
-        for (const [i, words] of (keepsBreaks ? n.data.split("\n") : [n.data]).entries()) {
-          if (i) endLine();
-          if (link.contains(n)) holdsLink ||= /\S/.test(words);
-          else holdsWords ||= n.parentElement.contains(link) && /\p{L}/u.test(words);
-        }
-      }
-      if (n.nodeType !== 1) return;
-      const cs = getComputedStyle(n);
-      const flow = flowOf(n, cs);
-      if (cs.display === "none" || flow === "apart") return;
-      if (flow === "block") endLine();
-      const aroundLink = n !== link && n.contains(link);
-      if (!n.firstChild || (cs.display.startsWith("inline-") && !aroundLink)) holdsLink ||= link.contains(n);
-      else n.childNodes.forEach(read);
-      if (flow === "block") endLine();
-    };
-    block.childNodes.forEach(read);
-    endLine();
-    return found;
-  };
+  const inSentence = (link, row) => linkLines(link, row).some((l) => /\p{L}/u.test(l.before + l.after));
   const inInnerList = (link, row) => {
     for (let item = link.closest(ROWS); item !== row; item = item.parentElement.closest(ROWS)) {
       if ([...item.parentElement.children].some((o) => o !== item && o.matches(ROWS) && __st.drawn(o))) return true;
@@ -1858,16 +1877,28 @@ def check_target(run, line, ans):
             ans.met(line)
 
 
-VISITED_JS = r"""() => {
+VISITED_JS = (
+    r"""() => {"""
+    + LINES_JS
+    + r"""
   const page = location.href.split("#")[0];
   const visits = (a) => ["http:", "https:", "file:"].includes(a.protocol) && ["", "_self"].includes(a.target) && !a.hasAttribute("download");
   const ok = (a) => __st.drawn(a) && visits(a) && !a.getAttribute("href").startsWith("#") && a.href.split("#")[0] !== page;
   const chrome = 'nav, [role=navigation], header, footer';
+  const letters = (text) => (text.match(/\p{L}/gu) ?? []).length;
+  const isItsItemsPoint = (a) => {
+    const [line] = linkLines(a, a.closest("li"));
+    if (!line || !/[\p{L}\p{N}]/u.test(line.before)) return true;
+    const linkedCount = letters(line.linked);
+    // guess, #918
+    return linkedCount > 0 && linkedCount >= letters(line.before + line.after);
+  };
   const content = [...document.querySelectorAll("main li a[href]")]
-    .filter((a) => ok(a) && !a.closest(chrome) && !a.querySelector("h1, h2, h3, h4, h5, h6, img, p") && !__st.edged(a.closest("li")));
+    .filter((a) => ok(a) && !a.closest(chrome) && !a.querySelector("h1, h2, h3, h4, h5, h6, img, p") && !__st.edged(a.closest("li")) && isItsItemsPoint(a));
   const nav = [...document.querySelectorAll(`:is(${chrome}) a[href]`)].filter(ok);
   return [...content.map((a) => ["content", __st.pathOf(a), a.href]), ...nav.map((a) => ["nav", __st.pathOf(a), a.href])];
 }"""
+)
 
 
 def _ink(png):
