@@ -1,4 +1,7 @@
-# #778
+import contextlib
+import datetime
+import http.server
+import io
 import json
 import os
 import re
@@ -14,8 +17,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
 sys.path.insert(0, SCRIPTS)
 sys.path.insert(0, HERE)
-import child
-import siblings
+import child  # noqa: E402
+import localhost  # noqa: E402
+import siblings  # noqa: E402
 
 slicer = siblings.load(SCRIPTS, "page-slices.py")
 
@@ -52,13 +56,13 @@ class Slices(unittest.TestCase):
         self.dir = self.enterContext(tempfile.TemporaryDirectory())
         self.out = os.path.join(self.dir, "slices")
 
-    def slice(self, doc, *devices, code=0):
+    def slice(self, doc, *devices, code=0, now=None):
         url = os.path.join(self.dir, "page.html")
         with open(url, "w", encoding="utf8") as fh:
             fh.write(doc)
         flags = [f for d in devices or (PHONE,) for f in ("--device", d)]
         with mock.patch("builtins.print") as said:
-            got = slicer.main([url, "--out", self.out, *flags])
+            got = slicer.main([url, "--out", self.out, *flags], now)
         self.said = "\n".join(str(c.args[0]) for c in said.call_args_list)
         self.assertEqual(got, code, self.said)
         if code:
@@ -131,14 +135,14 @@ class Slices(unittest.TestCase):
         ) as shot:
             got = self.slice(page(HEADER + stripes(6000)))[PHONE]
         self.assert_every_row_shows(got, 6000, below=60)
-        self.assertEqual(shot.call_count, len(got["slices"]))
+        self.assertGreaterEqual(shot.call_count, len(got["slices"]))
         for call in shot.call_args_list:
-            self.assertEqual(set(call.kwargs), {"path"})
+            self.assertEqual(call.kwargs, {})
 
     def test_a_page_that_scrolls_inside_a_panel_is_sliced_there(self):
         css = "body{height:100vh;overflow:hidden} main{height:100%;overflow-y:auto}"
         got = self.slice(page(f"<main id=app>{HEADER}{stripes(700)}</main>", css))
-        self.assertEqual(got[PHONE]["scrolls"], "main#app")
+        self.assertEqual({s["scrolls"] for s in got[PHONE]["slices"]}, {"main#app"})
         self.assert_every_row_shows(got[PHONE], 700, below=60)
         self.assertIn("scrolling main#app", self.said)
 
@@ -178,6 +182,7 @@ class Slices(unittest.TestCase):
     def test_a_page_that_will_not_stop_between_its_snaps_is_refused(self):
         css = "html{scroll-snap-type:y mandatory!important} section{height:700px;scroll-snap-align:start}"
         self.slice(page("<section></section>" * 4, css), code=6)
+        self.assertIn("will not stop at", self.said)
 
     def test_a_timed_reveal_is_shot_at_its_end(self):
         css = "div{height:900px;background:#0f0;opacity:0;transition:opacity 30s} .in{opacity:1}"
@@ -236,15 +241,129 @@ class Slices(unittest.TestCase):
         first = self.slice(page(stripes(1000)))[PHONE]
         kept = os.path.join(self.out, "note.png")
         open(kept, "w").close()
-        with mock.patch.object(
-            slicer.conditions, "stamp", return_value="20990101T000000Z"
-        ):
-            second = self.slice(page(stripes(100)))[PHONE]
+        later = datetime.datetime(2099, 1, 1, tzinfo=datetime.UTC)
+        second = self.slice(page(stripes(100)), now=later)[PHONE]
         self.assertGreater(len(first["slices"]), 1)
         self.assertEqual(
             set(os.listdir(self.out)),
             {"note.png", "slices.json", second["slices"][0]["file"], *second["show"]},
         )
+
+    def test_every_part_that_scrolls_is_sliced(self):
+        body_scrolls = "html,body{height:100%;overflow-x:hidden}"
+        beside_footer = "html,body{height:100%} main{height:100%;overflow-y:auto}"
+        footer = "<footer style='height:40px;background:#0f0'></footer>"
+        for name, css, body in (
+            ("body", body_scrolls, stripes(700)),
+            ("panel and page", beside_footer, f"<main>{stripes(700)}</main>{footer}"),
+        ):
+            with self.subTest(name):
+                got = self.slice(page(body, css))[PHONE]
+                self.assert_every_row_shows(self.moved(got), 700)
+        self.assertTrue((self.columns(got)[-1][-40:] == GREEN).all())
+
+    def moved(self, shot):
+        inner = [s for s in shot["slices"] if s["scrolls"]]
+        return {**shot, "slices": inner}
+
+    def test_what_a_fixed_part_hides_shows_on_the_next_slice(self):
+        cookie = "position:fixed;bottom:0;left:0;right:0;height:300px;background:#00f"
+        button = "position:fixed;bottom:0;left:0;width:60px;height:60px;background:#00f"
+        for style, tall in ((cookie, 300), (button, 60)):
+            for shadow in (False, True):
+                with self.subTest(tall, shadow=shadow):
+                    bar = f'<b style="{style}"></b>'
+                    script = f"document.querySelector('span').attachShadow({{mode:'open'}}).innerHTML = '{bar}';"
+                    doc = page(
+                        stripes(700)
+                        + f"<div style='height:{tall}px'></div>"
+                        + ("<span></span>" if shadow else bar),
+                        script=script if shadow else "",
+                    )
+                    self.assert_every_row_shows(self.slice(doc)[PHONE], 700)
+
+    def test_a_fixed_part_no_scroll_moves_clear_is_reported(self):
+        style = (
+            "position:fixed;top:100px;left:0;width:100px;height:500px;background:#00f"
+        )
+        self.slice(page(stripes(700) + f"<b id=chat style='{style}'></b>"))
+        self.assertIn("b#chat is fixed over the page", self.said)
+        self.slice(page(stripes(700) + f"<b style='{style};z-index:-1'></b>"))
+        self.assertNotIn("is fixed over the page", self.said)
+
+    def test_bars_that_leave_no_room_are_refused(self):
+        bar = "position:fixed;left:0;right:0;height:332px"
+        body = f"<b style='{bar};top:0'></b><b style='{bar};bottom:0'></b>"
+        self.slice(page(stripes(700) + body), code=6)
+        self.assertIn("leave no room to read between them", self.said)
+
+    def test_a_reveal_a_script_draws_is_shot_at_its_end(self):
+        css = "div{height:2000px;background:#0f0}"
+        script = """
+          let from;
+          const draw = (now) => {
+            const shown = Math.min(1, (now - from) / 1000);
+            document.querySelector('div').style.opacity = shown;
+            if (shown < 1) requestAnimationFrame(draw);
+          };
+          addEventListener('scroll', () => { from = performance.now(); requestAnimationFrame(draw); });
+        """
+        got = self.slice(page("<div></div>", css, script))[PHONE]
+        for column in self.columns(got):
+            self.assertTrue((column == GREEN).all())
+        self.assertTrue(all(s["still"] for s in got["slices"]))
+
+    def test_a_page_that_never_stops_moving_is_shot_and_reported(self):
+        css = "b{display:block;height:664px;animation:hue 1s linear infinite} @keyframes hue{from{background:#f00}to{background:#00f}}"
+        with mock.patch.object(slicer, "MOVING_S", 0.5):
+            got = self.slice(page("<b></b>", css))[PHONE]
+        self.assertEqual([s["still"] for s in got["slices"]], [False])
+        self.assertIn("still moving when shot: slice 1", self.said)
+
+    def test_an_animation_held_at_rate_0_does_not_stop_the_run(self):
+        script = "document.body.animate({opacity:[1,1]}, 1000).playbackRate = 0;"
+        self.slice(page(stripes(100), script=script))
+
+    def test_a_run_that_fails_leaves_no_images(self):
+        css = "@media (min-width:1000px){html{scroll-snap-type:y mandatory!important} section{height:900px;scroll-snap-align:start}}"
+        doc = page("<section></section>" * 4, css)
+        self.slice(doc, PHONE, "1536x800", code=6)
+        self.assertEqual(os.listdir(self.out), [])
+
+    def test_a_live_site_sees_a_plain_browser_and_an_error_page_is_refused(self):
+        class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                refused = "Headless" in self.headers["User-Agent"] or self.path == "/x"
+                self.send_response(403 if refused else 200)
+                self.send_header("Content-Type", "text/html")
+                self.end_headers()
+                self.wfile.write(page(stripes(300)).encode())
+
+        with localhost.served(Site) as home:
+            flags = ["--out", self.out, "--device", PHONE]
+            with mock.patch("builtins.print") as said:
+                self.assertEqual(slicer.main([home + "/", *flags]), 0)
+                self.assertEqual(slicer.main([home + "/x", *flags]), 6)
+            self.assertIn("answered HTTP 403", str(said.call_args_list))
+
+    def test_the_images_are_priced_in_full_sheets(self):
+        self.slice(page(stripes(700)), LAPTOP)
+        self.assertIn("4 image(s) for a critic, counting as 5 sheet(s)", self.said)
+
+    def test_a_slices_json_it_did_not_write_stops_the_run(self):
+        os.makedirs(self.out, exist_ok=True)
+        path = os.path.join(self.out, "slices.json")
+        for text in ("{", "{}", "[]"):
+            with self.subTest(text), open(path, "w", encoding="utf8") as fh:
+                fh.write(text)
+            with (
+                self.assertRaises(SystemExit) as stop,
+                contextlib.redirect_stderr(io.StringIO()) as said,
+            ):
+                slicer.main([__file__, "--out", self.out, "--device", PHONE])
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn(f"{path} is not a run", said.getvalue())
+            self.assertTrue(os.path.exists(path))
 
     def test_a_device_must_be_a_window_the_checks_can_render(self):
         for flags, why in (

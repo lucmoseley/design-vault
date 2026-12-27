@@ -52,6 +52,7 @@
 		"plugin/skills/design-round/scripts/higgsfield.js": {},
 		"plugin/skills/design-round/scripts/look-renders.py": {},
 		"plugin/skills/design-round/scripts/look.py": {},
+		"plugin/skills/design-round/scripts/page-slices.py": {},
 		"plugin/skills/design-round/scripts/parts-map.py": {},
 		"plugin/skills/design-round/scripts/probe.py": {},
 		"plugin/skills/design-round/scripts/video-sheet.py": {},
