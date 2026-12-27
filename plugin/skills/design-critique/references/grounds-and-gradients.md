@@ -40,13 +40,13 @@ Record: `vault.section-ground`.
 - **Trade-off.** Alternating bands make a long marketing page easy to chunk, but they add no information once every section has one, and each edge risks a false floor.
 - **Clash.** How much of the page is in colour at all is `vault.tone-colour-share`'s. A project's own zone rule, such as Manta's loud marketing and calm working zones, sits in its rules file and wins.
 
-### The last footer block
+### The owner block
 
 Record: `vault.footer-ground`.
 
 - **Why.** USWDS darkens the identifier, the block naming the site's owner and its required links, past the footer's own ground ("grade 80 or higher, or black"), anchoring the page's end.
-- **Trade-off.** A dark last block adds one more ground. A short footer with no separate block needs none.
-- **Clash.** Which logo version a ground takes is `vault.logo-ground`'s.
+- **Trade-off.** A dark owner block adds one more ground. A footer that closes on a copyright line or a row of links has no separate block and needs none.
+- **Clash.** Which logo version a ground takes is `vault.logo-ground`'s. Put the block inside the page's `footer` element: `vault.landmark-elements` fails a copyright line or a lone legal link left outside one.
 
 ### Section headers in long lists
 
