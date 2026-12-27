@@ -510,7 +510,9 @@ def _blocks(url, read):
 
 def _is_on(block, others):
     return any(
-        len(a & b) * 2 > len(a | b) for other in others for a, b in zip(block, other)
+        len(a & b) * 2 > len(a | b)
+        for other in others
+        for a, b in zip(block, other, strict=True)
     )
 
 
