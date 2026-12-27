@@ -184,12 +184,19 @@ def _header(line):
     return None
 
 
+FLAGGED = {
+    "forced_colours": {"forced_colours": True},
+    "print": {"print_media": True},
+    "rtl": {"direction": "rtl"},
+}
+
+
 def _conditions(text):
     given = {}
     for word in text.split():
         key, eq, value = word.partition("=")
-        if key in ("forced_colours", "print", "rtl") and not eq:
-            given["print_media" if key == "print" else key] = True
+        if word in FLAGGED:
+            given |= FLAGGED[word]
         elif key in ("scheme", "locale", "pointer") and value:
             given[key] = value
         elif key == "block" and value in conditions.BLOCKABLE:
@@ -411,8 +418,8 @@ def _across(browser, url, block, *, parts, timeout, one_page):
         f = out.setdefault(rule.id, _finding(rule.id))
         pooled = collections.defaultdict(dict)
         judged = False
-        for page_url, got in pages.items():
-            for subject, group, value, why in got["read"][n]:
+        for page_url, got in cross.readings(pages, next(iter(pages))).items():
+            for subject, group, value, why in got[n]:
                 judged = True
                 where = f"{subject} on {page_url}"
                 if rule.read.distinct:
@@ -468,7 +475,7 @@ def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
             **conditions.device(width),
         )
         homes[width] = next(iter(pages))
-        reads[width] = {page: got["read"] for page, got in pages.items()}
+        reads[width] = cross.readings(pages, homes[width])
         for line in block.rules:
             if line.check == "site-sizes":
                 out[line.id]["unjudged"] += [

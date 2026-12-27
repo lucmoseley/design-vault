@@ -166,7 +166,7 @@ class TextResize(Case):
             "p { height: 24px; margin: 0 }",
         )
 
-    def test_text_that_scrolls_clear_of_a_bar_pinned_low_passes(self):
+    def test_text_that_scrolls_clear_of_a_bar_pinned_low_passes_795(self):
         body = "".join(f"<p>Room {n}</p>" for n in range(60))
         bar = '<nav><a href="#a">Rooms</a></nav>'
         css = "nav { position: fixed; left: 0; background: #fff; EDGE: 0 } p { margin: 0 }"
@@ -176,6 +176,41 @@ class TextResize(Case):
             "overlap",
             bar + body,
             css.replace("EDGE", "top") + " body { margin: 0; padding-top: 20px }",
+        )
+
+    def test_the_last_line_left_under_a_bar_at_the_scrolls_end_fails_795(self):
+        steps = "".join(
+            f'<p id="s{n}">Step {n}: put the key in the box by the door and pull it to.</p>'
+            for n in range(4)
+        )
+        body = steps + '<nav><a href="#a">Rooms</a><a href="#b">Book a bed</a></nav>'
+        css = (
+            "* { box-sizing: border-box } body { font: 1rem/1.5 sans-serif }"
+            " p { margin: 0 0 1.2rem; padding: 0 1rem }"
+            " #s3 { margin: 0 } nav { position: fixed; left: 0; right: 0; bottom: 0;"
+            " display: flex; justify-content: space-around; padding: 0.75rem }"
+            " body { padding-bottom: PAD }"
+        )
+        self.fails("p#s3", "overlap", body, css.replace("PAD", "56px"))
+        self.passes(body, css.replace("PAD", "7rem"))
+
+    def test_a_side_rails_foot_link_over_the_text_fails_795(self):
+        body = "".join(f"<p>Quiet rooms by the harbour {n}</p>" for n in range(60))
+        rail = '<nav><a href="#a">Reservations</a></nav>'
+        self.fails(
+            "nav",
+            "overlap",
+            body + rail,
+            "p { margin: 0 0 0 110px } nav { position: fixed; left: 0; top: 0;"
+            " bottom: 0; width: 100px } nav a { position: absolute; bottom: 0 }",
+        )
+
+    def test_a_bar_pinned_low_over_photos_that_scroll_clear_passes_795(self):
+        photo = '<img alt="Room" width="390" height="320" style="display: block" src="data:image/svg+xml,%3Csvg xmlns=\'http://www.w3.org/2000/svg\'/%3E">'
+        self.passes(
+            photo * 6 + '<nav><a href="#a">Rooms</a></nav>',
+            "body { padding-bottom: 5rem } nav { position: fixed; left: 0; right: 0;"
+            " bottom: 0; line-height: 1.5; background: #fff }",
         )
 
     def test_a_fault_the_page_has_at_its_own_size_is_not_this_records(self):
@@ -227,6 +262,14 @@ class ShortViewport(Case):
         self.fails("#bar", "stays pinned", self.page(), css)
         for slow in ("", "#bar { transition: top 0.3s }"):
             self.assertEqual(self.judged(self.page() + script, css + slow), [])
+
+    def test_a_bar_that_scroll_itself_hides_only_at_the_end_fails_795(self):
+        css = self.TOP + (
+            "#bar { position: fixed; width: 100%; animation: away linear both;"
+            " animation-timeline: scroll() }"
+            " @keyframes away { 0%, 90% { opacity: 1 } 100% { opacity: 0 } }"
+        )
+        self.fails("#bar", "stays pinned", self.page(), css)
 
     def test_small_pinned_boxes_and_table_heads_are_no_bars(self):
         body = (
@@ -281,7 +324,7 @@ class SafeArea(Case):
         css += "#bar { padding-top: env(safe-area-inset-top) }"
         self.passes(body, css, head=self.COVER)
 
-    def test_a_full_width_row_padded_clear_of_the_notch_passes(self):
+    def test_a_full_width_row_padded_clear_of_the_notch_passes_795(self):
         row = '<a href="#x"><img alt="Room" width="40" height="40"> Rooms</a>'
         css = self.PADDED + (
             "body { padding-left: 0; padding-right: 0 } a { display: block;"
@@ -295,6 +338,15 @@ class SafeArea(Case):
         )
         self.fails(
             "a", "left edge", row + FILL, css.replace("PAD", "1rem"), head=self.COVER
+        )
+
+    def test_a_filled_button_inside_the_bottom_inset_fails_795(self):
+        css = self.PADDED + (
+            "body { padding-bottom: 16px } a { display: block; padding: 20px;"
+            " background: #024; color: #fff }"
+        )
+        self.fails(
+            "a", "bottom edge", FILL + '<a href="#x">Book</a>', css, head=self.COVER
         )
 
     def test_a_strip_that_scrolls_sideways_may_run_to_the_edge(self):
@@ -376,7 +428,7 @@ class RtlLayout(Case):
         self.passes(bar, css.replace("SIDE", "inset-inline-start"))
         self.fails("div", "still fills from the left", bar, css.replace("SIDE", "left"))
 
-    def test_a_page_written_right_to_left_is_set_against_its_ltr_render(self):
+    def test_a_page_written_right_to_left_is_set_against_its_ltr_render_795(self):
         self.passes(self.ROW, "#row { display: flex }", root='dir="rtl"')
         self.fails(
             "div#row",
@@ -385,6 +437,21 @@ class RtlLayout(Case):
             "#row { display: flex; direction: ltr }",
             root='dir="rtl"',
         )
+
+    def test_a_page_that_sets_its_own_direction_is_not_judged_795(self):
+        for body, says in (
+            (
+                f'<div id="in">{self.ROW}</div><script>document.body.dir = "rtl"</script>',
+                "stays right to left",
+            ),
+            (
+                self.ROW + '<script>document.documentElement.dir = "ltr"</script>',
+                "stays left to right",
+            ),
+        ):
+            with self.subTest(says):
+                self.assertEqual(self.judged(body, "#row { display: flex }"), [])
+                self.assertIn(says, self.unmet["rtl-layout"])
 
     def test_a_page_its_css_holds_right_to_left_is_not_judged(self):
         css = "html { direction: rtl }"

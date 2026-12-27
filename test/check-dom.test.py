@@ -462,6 +462,12 @@ class TheBlocks(unittest.TestCase):
             ("", "<p>Turn your phone to silent in the dorm.</p>"),
             ("", '<p>Beds.</p><a href="#a">View landscape projects</a>'),
             ("", "<p>Use portrait prints in narrow halls.</p>"),
+            ("", "<p>A3 posters are printed in portrait only.</p>"),
+            ("", "<p>Use Portrait mode on your iPhone for the wall.</p>"),
+            (
+                "@media (orientation: landscape) { nav { display: none } }",
+                '<p>Beds by the sea, open all year.</p><nav><a href="#a">Landscape gardening</a></nav>',
+            ),
         ):
             with self.subTest(css=css, body=body):
                 got, _ = self.oriented(f"<style>{css}</style>", body)
@@ -473,6 +479,9 @@ class TheBlocks(unittest.TestCase):
             lock,
             "<p>Best to view this site in landscape.</p>",
             "<p>This planner works in landscape only.</p>",
+            "<p>This game only works in landscape.</p>",
+            "<p>Best viewed in landscape.</p>",
+            "<p>Please use landscape mode.</p>",
         ):
             with self.subTest(body):
                 _, missed = self.oriented(
