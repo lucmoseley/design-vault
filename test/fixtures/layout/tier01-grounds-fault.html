@@ -12,7 +12,6 @@
   #f-faint { background: linear-gradient(to left, #eee, #fefefe); }
   #f-full-bleed::before { content: ""; position: absolute; z-index: -1; inset: 0 -32px; background: #eee; }
   #f-spread { box-shadow: 0 0 0 100vmax #eee; clip-path: inset(0 -100vmax); background: #eee; }
-  #f-off-foot { position: fixed; top: 3000px; left: 32px; margin: 0; background: #eee; }
   #f-ruled { background: linear-gradient(transparent 45%, #888 0 55%, transparent 0); }
   #f-ticked ul { margin: 0; padding: 0; list-style: none; }
   #f-ticked li { position: relative; padding-left: 32px; }
@@ -20,7 +19,6 @@
   #f-striped::before { content: ""; position: absolute; z-index: -1; inset: 30% 0; background: #eee; }
   #f-tick-glow { background: radial-gradient(circle 120px at right, #fc6, transparent); }
   #f-tick-glow::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: #888; }
-  #f-gone { background: #eee; }
 </style>
 </head>
 <body>
@@ -42,15 +40,13 @@
   <section class="in" id="f-full-bleed"><h2>By ferry</h2></section>
   <section class="in" id="f-spread"><h2>By taxi</h2></section>
   <section class="in" id="f-ruled"><h2>By bike</h2></section>
-  <section class="in" id="f-off-foot"><h2>By boat</h2></section>
   <section class="in" id="f-striped"><h2>By van</h2></section>
   <section id="f-ticked"><ul><li>By lift</li><li>By tram</li></ul></section>
   <section class="in" id="f-tick-glow"><h2>By foot</h2></section>
-  <section class="in" id="f-gone"><h2>By sled</h2></section>
 </main>
 <script>
-new MutationObserver(() => { document.querySelector('#f-gone').style.transform = 'translateX(-9999px)'; })
-  .observe(document.querySelector('#f-gone'), { attributeFilter: ['data-box-edge'] });
+const main = document.querySelector('main'), fresh = main.innerHTML;
+new MutationObserver((_, watch) => { watch.disconnect(); main.innerHTML = fresh; }).observe(main, { attributeFilter: ['data-box-edge'], subtree: true });
 </script>
 </body>
 </html>

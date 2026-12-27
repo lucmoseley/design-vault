@@ -14,6 +14,10 @@
   .wrap > div { height: 220px; }
   .lap > div { transform: translateY(-132px); }
   .over { z-index: 1; }
+  .bar > div { position: relative; transition: all .3s; }
+  .bar > div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: #c60; }
+  .away > div { transform: translateX(-9999px); }
+  .far > div { position: fixed; top: 3000px; left: 32px; }
   .slid.in > div { animation: slide .5s; }
   @keyframes slide { from { transform: translateX(80px); } }
   .arrow { position: absolute; top: 50%; left: 10px; width: 44px; height: 44px; margin-top: -22px; background: #223; }
@@ -32,6 +36,9 @@
   <section class="card lap"><div><h2>By lift</h2></div></section>
   <section class="tall"><h2>Luggage</h2><p>Left in the hall.</p></section>
   <section class="card slid"><div><h2>By tram</h2></div></section>
+  <section class="card bar"><div><h2>By sled</h2></div></section>
+  <section class="card far"><div><h2>By raft</h2></div></section>
+  <section class="card gone"><div><h2>By canoe</h2></div></section>
   <section class="tall"><h2>Keys</h2><p>From the desk.</p></section>
   <section class="card shown"><div><h2>By plane</h2></div></section>
   <section class="tall"><h2>Parking</h2><p>Behind the house.</p></section>
@@ -50,6 +57,7 @@ new MutationObserver((_, watch) => {
   watchIn();
   if (rebuilds.length) watch.takeRecords(); else watch.disconnect();
 }).observe(main, { attributeFilter: ['data-box-edge'], subtree: true });
+new MutationObserver(() => main.querySelector('.gone:has([data-box-edge])')?.classList.add('away')).observe(main, { attributeFilter: ['data-box-edge'], subtree: true });
 </script>
 </body>
 </html>

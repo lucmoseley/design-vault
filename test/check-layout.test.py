@@ -47,6 +47,8 @@ PHONE = ["--widths", "320-320", "--records"]
 OFF_LINE = (
     "starts its text at {} px, off the {} px edge the page's other sections share"
 )
+# guess, #937: long enough that a reader which does not wait misses the picture
+LATE_S = 0.5
 NOT_IN_BAR = "sits at {}, not in a bar along the bottom an app's nav takes under 600 px"
 RECORD_FACTS = [
     "--parts",
@@ -1813,8 +1815,6 @@ class Records(unittest.TestCase):
                         "faint",
                         "full-bleed",
                         "glow",
-                        "gone",
-                        "off-foot",
                         "ruled",
                         "spread",
                         "striped",
@@ -1826,7 +1826,10 @@ class Records(unittest.TestCase):
             (
                 "paper-fault",
                 [
-                    ("section#f-drawer", OFF_LINE.format(3016, 48)),
+                    (
+                        "section#f-drawer",
+                        OFF_LINE.format("3016 px and the box around it at 3000", 48),
+                    ),
                     ("section#f-sheet", OFF_LINE.format(80, 48)),
                 ],
             ),
@@ -1881,28 +1884,39 @@ class Records(unittest.TestCase):
         faults = [x for x in found["records"]["ranges"] if x["kind"] == "text-edge"]
         self.assertEqual(faults, [])
 
-    def test_a_card_waits_for_the_band_image_that_loads_as_it_is_reached_937(self):
+    def test_a_card_passes_over_a_band_image_that_comes_late_and_fails_where_none_comes_937(
+        self,
+    ):
         class LatePicture(localhost.QuietFiles):
             def do_GET(self):  # noqa: N802 - the name http.server calls
                 if self.path.endswith(".svg"):
-                    time.sleep(0.5)
+                    time.sleep(LATE_S)
                 super().do_GET()
 
-        with tempfile.TemporaryDirectory() as out:
-            shutil.copy(os.path.join(FIXTURES, "tier01-late-clean.html"), out)
-            pathlib.Path(out, "band.svg").write_text(
-                "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><path fill='#446' d='M0 0h8v8H0z'/></svg>"
-            )
-            with localhost.served(LatePicture, directory=out) as origin:
+        def subjects(served, out):
+            with localhost.served(LatePicture, directory=served) as origin:
                 r = run_it(
                     *(f"{origin}/tier01-late-clean.html", "--out", out),
                     *("--widths", "700-700", "--records"),
                 )
+            self.assertEqual(r.returncode, 1, r.stderr)
             with open(os.path.join(out, "layout.json"), encoding="utf8") as fh:
-                found = json.load(fh)
-        self.assertEqual(r.returncode, 1, r.stderr)
-        faults = [x for x in found["records"]["ranges"] if x["kind"] == "text-edge"]
-        self.assertEqual(faults, [])
+                ranges = json.load(fh)["records"]["ranges"]
+            return [x["subject"] for x in ranges if x["kind"] == "text-edge"]
+
+        band = "main > section.band:nth-of-type({})"
+        with (
+            tempfile.TemporaryDirectory() as served,
+            tempfile.TemporaryDirectory() as out,
+        ):
+            shutil.copy(os.path.join(FIXTURES, "tier01-late-clean.html"), served)
+            self.assertEqual(
+                sorted(subjects(served, out)), [band.format(3), band.format(5)]
+            )
+            pathlib.Path(served, "band.svg").write_text(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><path fill='#446' d='M0 0h8v8H0z'/></svg>"
+            )
+            self.assertEqual(subjects(served, out), [])
 
     def test_a_record_table_with_no_phone_width_line_exits_2(self):
         with tempfile.TemporaryDirectory() as out:

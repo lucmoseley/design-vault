@@ -20,6 +20,7 @@
   <section class="tall"><h2>Parking</h2><p>Behind the house.</p></section>
   <section class="band"><img alt="" data-src="band.svg?2.svg"><div><h2>By ferry</h2></div></section>
 </main>
+<nav hidden><img alt="" loading="lazy" src="band.svg?menu.svg"></nav>
 <script>
 new IntersectionObserver((all) => all.forEach(({ isIntersecting, target }) => {
   if (isIntersecting && !target.src) target.src = target.dataset.src;

@@ -47,3 +47,4 @@
 {"id":"R783-1","issue":783,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/783#issuecomment-8118393229","governs":["plugin/skills/design-critique/rules/colour.md"]}
 {"id":"R783-2","issue":783,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/783#issuecomment-8118394541","governs":["plugin/skills/design-critique/rules/colour.md"]}
 {"id":"R937-2","issue":937,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/937#issuecomment-8118516861","governs":["plugin/skills/design-round/scripts/box-edge.py"],"supersedes":["R937-1"]}
+{"id":"R937-3","issue":937,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/937#issuecomment-8120369517","governs":["plugin/skills/design-round/scripts/box-edge.py"],"supersedes":["R937-2"]}

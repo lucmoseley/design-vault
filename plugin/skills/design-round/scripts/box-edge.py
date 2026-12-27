@@ -23,9 +23,9 @@ RETRIES = 3
 IMAGE_WAIT_MS = 2000
 
 HIDE_CSS = """
-* { pointer-events: auto !important; }
+* { pointer-events: auto !important; transition: none !important; }
 [data-box-edge] *, [data-box-edge] *::before, [data-box-edge] *::after,
-[data-box-edge~="before"]::before, [data-box-edge~="after"]::after,
+[data-box-edge]:not([data-box-edge~="before"])::before, [data-box-edge]:not([data-box-edge~="after"])::after,
 [data-box-edge="cover"] { visibility: hidden !important; }
 """
 
@@ -43,7 +43,7 @@ HOLD_JS = r"""
   };
   const spanning = (el) => ['before', 'after'].filter((pseudo) => {
     const s = getComputedStyle(el, `::${pseudo}`), r = el.getBoundingClientRect();
-    return !['none', 'normal'].includes(s.content) && parseFloat(s.width) >= r.width / 2 && parseFloat(s.height) >= r.height / 2; // ruling:R937-2
+    return !['none', 'normal'].includes(s.content) && parseFloat(s.width) >= r.width / 2 && parseFloat(s.height) >= r.height / 2; // ruling:R937-3
   });
   window.__boxEdge = {
     sheet, scrollers, spanning, scrolled: new Map(), waited: new Set(),
@@ -57,7 +57,7 @@ HOLD_JS = r"""
     },
     rowsOf: (el) => {
       const r = el.getBoundingClientRect(), clips = scrollers(el).map((e) => e.getBoundingClientRect());
-      const from = r.top + r.height / 3, to = r.bottom - r.height / 3; // ruling:R937-2
+      const from = r.top + r.height / 3, to = r.bottom - r.height / 3; // ruling:R937-3
       const top = Math.max(from, 0, ...clips.map((c) => c.top)), bottom = Math.min(to, innerHeight, ...clips.map((c) => c.bottom));
       return { left: Math.round(r.left), top, bottom, whole: top === from && bottom === to };
     },
@@ -69,7 +69,7 @@ PLACE_JS = r"""
 async ([pending, wait]) => {
   const held = window.__boxEdge, root = document.documentElement;
   const drawn = pending.filter((i) => { const el = held.find(i); return el && held.paints(el); });
-  const inView = (el) => { const r = el.getBoundingClientRect(); return r.bottom >= 0 && r.top <= innerHeight; };
+  const inView = (el) => { const r = el.getBoundingClientRect(); return el.getClientRects().length > 0 && r.bottom >= 0 && r.top <= innerHeight; };
   for (let late = [null]; drawn.length && late.length;) {
     const first = held.find(drawn[0]);
     if (first && !held.rowsOf(first).whole) {
@@ -108,17 +108,18 @@ PICK_JS = r"""
     el.dataset.boxEdge = as;
   };
   for (const c of covers) if (!picked.some((p) => c.contains(p.el))) mark(c, 'cover');
-  for (const p of picked) mark(p.el, 'drawn');
+  for (const p of picked) mark(p.el, ['drawn', ...held.spanning(p.el)].join(' '));
   held.places = picked;
-  return { rest, picked: picked.map(({ index, left, top, bottom }) => ({ index, left, top: Math.ceil(top), bottom: Math.floor(bottom) }))
-    .filter((p) => p.left >= outside && p.left + inside <= innerWidth && p.bottom > p.top) };
+  const boxes = picked.map(({ index, left, top, bottom }) => ({ index, left, top: Math.ceil(top), bottom: Math.floor(bottom) }));
+  const onScreen = (p) => p.left >= outside && p.left + inside <= innerWidth && p.bottom > p.top;
+  return { rest, picked: boxes.filter(onScreen), unreached: boxes.filter((p) => !onScreen(p)).map((p) => p.index) };
 }
 """
 
 BARE_JS = r"""
 () => {
-  for (const el of document.querySelectorAll('[data-box-edge="drawn"]')) {
-    el.dataset.boxEdge = ['bare', ...window.__boxEdge.spanning(el)].join(' ');
+  for (const el of document.querySelectorAll('[data-box-edge~="drawn"]')) {
+    el.dataset.boxEdge = 'bare';
     for (const [name, value] of [['background', 'none'], ['border-color', 'transparent'], ['border-image', 'none'], ['box-shadow', 'none']])
       el.style.setProperty(name, value, 'important');
   }
@@ -155,7 +156,7 @@ def steps(shot, rows):
 
 def seen(step):
     floor = np.log(maths.EDGE_DRAWN_RATIO)
-    return np.abs(np.median(step, axis=0)) >= floor  # ruling:R937-2
+    return np.abs(np.median(step, axis=0)) >= floor  # ruling:R937-3
 
 
 def pictured(page, boxes):
@@ -179,7 +180,7 @@ def edges_drawn(page, boxes):
         return set()
     page.evaluate(BARE_JS)
     bare = pictured(page, [b for b in boxes if b["index"] in drawn])
-    own = {i: seen(s) & seen(s - bare[i]) for i, s in drawn.items()}  # ruling:R937-2
+    own = {i: seen(s) & seen(s - bare[i]) for i, s in drawn.items()}  # ruling:R937-3
     return {i for i, channels in own.items() if channels.any()}
 
 
@@ -193,7 +194,7 @@ def visible(page, boxes):
             if page.evaluate(UNMARK_JS) and retries:
                 retries -= 1
                 continue
-            out |= found
+            out |= found.union(got["unreached"])  # ruling:R937-3
             rest, retries = got["rest"], RETRIES
     finally:
         page.evaluate(UNMARK_JS)
