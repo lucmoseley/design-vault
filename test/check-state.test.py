@@ -781,6 +781,45 @@ class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
         )
 
 
+class AListLinkThatIsWhatItsItemIsFor(PageRun, unittest.TestCase):  # #918
+    page = FIXTURES / "visited-article-links.html"
+    records = ("vault.visited-links",)
+
+    def test_each_one_with_no_visited_colour_fails(self):
+        f = self.found["vault.visited-links"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual(
+            [(m["where"].split()[0], m["what"].split(": ")[-1]) for m in f["misses"]],
+            [
+                (f"a#{link}", "once visited it looks as it did")
+                for link in (
+                    "alone",
+                    "text-after",
+                    "date-before",
+                    "number-before",
+                    "half",
+                    "time-before",
+                    "line-after",
+                    "line-before",
+                    "in-strong",
+                    "inline-block",
+                    "floated",
+                    "same-address",
+                )
+            ],
+        )
+
+
+class AListLinkThatIsAPhraseOfASentence(PageRun, unittest.TestCase):  # #918
+    page = FIXTURES / "visited-in-sentences.html"
+    records = ("vault.visited-links",)
+
+    def test_none_is_judged_and_the_page_is_no_match(self):
+        f = self.found["vault.visited-links"]
+        self.assertEqual((f["answer"], f["misses"]), ("no match", []))
+        self.assertEqual(self.code, 0, self.printed)
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError
