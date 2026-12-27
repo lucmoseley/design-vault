@@ -296,7 +296,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: function
-- target: Write the `title` as the `h1`'s words, then the site's name, so the tab or search result a visitor picked matches the heading they land on.
+- target: Write the `title` as the `h1`'s words, then the site's name.
 - reasons: design-critique/references/lists-and-headings.md#the-h1-and-the-page-title
 - ledger: PAG-10
 - status: staged
@@ -307,7 +307,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: look
 - writes: heading numbering scheme
 - yields-to: level 2
-- source: Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026): "Roman numerals and romanettes stink", and with tiered numbers "because every tiered number is unique, it's always clear where you are in the hierarchy"; strength: expert craft range
+- source: Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026): "Roman numerals and romanettes stink"; strength: expert craft range
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -326,7 +326,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
-- target: Let a list, a counter or the build step number sections, figures and footnotes, so adding one renumbers the rest.
+- target: Let a list, a counter or the build step number sections, figures and footnotes.
 - reasons: design-critique/references/lists-and-headings.md#automatic-numbers
 - ledger: TXL-70
 - status: staged
@@ -352,7 +352,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: heading indent
 - yields-to: level 2
-- source: Butterick, Practical Typography, "Headings" (as read Dec 2026): "Only use two levels of indenting, even if you use more than two levels of headings", since indenting each further "ends up looking random and messy"; strength: expert craft range
+- source: Butterick, Practical Typography, "Headings" (as read Dec 2026): "Only use two levels of indenting, even if you use more than two levels of headings"; strength: expert craft range
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -685,7 +685,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: look
 - writes: list type
 - yields-to: none
-- source: NN/g, Loranger, "7 Tips for Presenting Bulleted Lists" (2017): "Use numbered lists only when the sequence or count of items are important", since in testing people "thought that they had to complete all steps in a numbered list, when they only needed to choose one option"; GOV.UK Design System, Lists (as read Dec 2026): numbered "when the order of the items is relevant"; USWDS, List (as read Dec 2026), ordered for "some ranking, hierarchy, or series of steps"; strength: domain evidence
+- source: NN/g, Loranger, "7 Tips for Presenting Bulleted Lists" (2017): "Use numbered lists only when the sequence or count of items are important"; GOV.UK Design System, Lists (as read Dec 2026): numbered "when the order of the items is relevant"; USWDS, List (as read Dec 2026), ordered for "some ranking, hierarchy, or series of steps"; strength: domain evidence
 - era: timeless
 - owner: vault
 - stage: role
@@ -716,7 +716,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: marker colour
 - yields-to: vault.contrast, level 2
-- source: Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026), hollow bullets preferred "because they're more subtle"; web.dev Learn CSS, Pseudo-elements (as read Dec 2026), `::marker` taking its own colour; the list of colours is the house's; strength: expert craft range
+- source: Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026), hollow bullets preferred; web.dev Learn CSS, Pseudo-elements (as read Dec 2026), `::marker` taking its own colour; the list of colours is the house's; strength: expert craft range
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -732,11 +732,11 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: builder
 - writes: list numbering system
 - yields-to: vault.list-markup, level 2
-- source: Google developer documentation style guide, Lists (as read Dec 2026): nested sequential lists "are labeled with lowercase letters or lowercase Roman numerals"; Carbon, List styles (as read Dec 2026), nested ordered lists `lower-latin`; Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026), roman numerals "easy to confuse at a glance" and letters slow to count "as we go past F, G, H"; web.dev Learn CSS, Counters (updated Aug 2025), `counters(list-item, ".")` for tiers; MDN browser-compat-data (as read Dec 2026), `content` on `::marker` in Safari only from 27.3; strength: design-system guidance
+- source: Google developer documentation style guide, Lists (as read Dec 2026): nested sequential lists "are labeled with lowercase letters or lowercase Roman numerals"; Carbon, List styles (as read Dec 2026), nested ordered lists `lower-latin`; Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026), against roman numerals and letters; web.dev Learn CSS, Counters (updated Aug 2025), `counters(list-item, ".")` for tiers; MDN browser-compat-data (as read Dec 2026), `content` on `::marker` in Safari only from 27.3; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Use `decimal`, then `lower-alpha` for a short list nested in a numbered one. Hold cited tiers as `vault.number-in-html` says: an older Safari draws a tier made in `::marker` as a plain 1, 2, 3.
+- target: Use `decimal`, then `lower-alpha` for a short list nested in a numbered one. Hold cited tiers as `vault.number-in-html` says.
 - reasons: design-critique/references/lists-and-headings.md#which-numbers-a-list-uses
 - ledger: TXL-68
 - status: staged
@@ -747,7 +747,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: builder
 - writes: list start and direction
 - yields-to: none
-- source: MDN, "Styling lists" and `<ol>` (as read Dec 2026): `start` counts "from a number other than 1", `reversed` counts "down instead of up"; web.dev Learn CSS, Counters (updated Aug 2025): with `reversed` "the markers will work as expected", where a custom counter needs its start worked out by hand; when to use each is the house's; strength: platform documentation
+- source: MDN, "Styling lists" and `<ol>` (as read Dec 2026): `start` counts "from a number other than 1", `reversed` counts "down instead of up"; web.dev Learn CSS, Counters (updated Aug 2025): with `reversed` "the markers will work as expected"; when to use each is the house's; strength: platform documentation
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -809,13 +809,13 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: list indent
 - yields-to: level 2
-- source: the start indents of GOV.UK Frontend (20 px on 19 px text), USWDS (`3ch`), Carbon (24 px on 14 px text) and the browser default (40 px, MDN), all as read Dec 2026; Latin, Better Web Typography for a Better Web, ch. 6 (sample), for markers hung in the margin; marker widths measured in Chromium 149, Dec 2026, two faces: bullet with its space 0.6 em, "9." 1.0 to 1.1, "10." 1.5 to 1.7, "100." 2.0 to 2.2, "1.2.3" 2.25 to 2.5; each width counts the space after the number, which the padding may cut into; strength: design-system guidance
+- source: the start indents of GOV.UK Frontend (20 px on 19 px text), USWDS (`3ch`), Carbon (24 px on 14 px text) and the browser default (40 px, MDN), all as read Dec 2026; Latin, Better Web Typography for a Better Web, ch. 6 (sample), for markers hung in the margin; marker widths measured in Chromium 149, Dec 2026, on design-vault#790; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
 - inputs: the digits and points in the list's widest marker, the item's text size, the page margin
 - output: markers hung in a page margin at least as wide as the marker: nought; otherwise start padding, for a bullet 1 to 2.5 em, and for a number at least 0.55 em a digit plus 0.3 em a point (10. is 1.4 em, 1.2.3 is 2.25 em) and never under 1 em, at most 2.5 em or that figure plus 0.75 em, whichever is more
-- target: Set `padding-inline-start` by the lookup, on the item's own font size, so the widest marker fits and the text stays near its paragraph's edge.
+- target: Set `padding-inline-start` by the lookup, on the item's own font size.
 - script: owed
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
 - ledger: TXL-72
@@ -827,7 +827,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: space between list items
 - yields-to: vault.spacing-step, level 2
-- source: USWDS, Typography (as read Dec 2026): "Use at least 0.5em of whitespace between list items", which "need less space than paragraphs because the list item indicator also helps distinguish adjacent items", its own list style setting 0.25 em; GOV.UK Design System, Lists (as read Dec 2026): "If a list is hard to read because the items run across multiple lines you can add extra spacing", 5 px by default and 15 px spaced on 19 px text; strength: design-system guidance
+- source: USWDS, Typography (as read Dec 2026): "Use at least 0.5em of whitespace between list items", its own list style setting 0.25 em; GOV.UK Design System, Lists (as read Dec 2026): "If a list is hard to read because the items run across multiple lines you can add extra spacing", 5 px by default and 15 px spaced on 19 px text; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -845,7 +845,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: builder
 - writes: gap between entry and number
 - yields-to: level 2
-- source: Rutter after Bringhurst, webtypography.net 2.1.10 (as read Dec 2026), against "great chasms of space that the eye cannot leap" and "unenlightening rows of dots", with the number set beside its entry; Butterick, Practical Typography, "Tabs and tab stops" (as read Dec 2026): "Don't approximate this effect by typing a hundred periods"; CSS Generated Content Level 3 (as read Dec 2026) defines `leader()`, with no entry in MDN's browser-compat-data; strength: expert craft range
+- source: Rutter after Bringhurst, webtypography.net 2.1.10 (as read Dec 2026), against "great chasms of space that the eye cannot leap" and "unenlightening rows of dots", with the number set beside its entry; Butterick, Practical Typography, "Tabs and tab stops" (as read Dec 2026): "Don't approximate this effect by typing a hundred periods"; strength: expert craft range
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -860,7 +860,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: builder
 - writes: option order
 - yields-to: none
-- source: NN/g, Nielsen, "Alphabetical Sorting Must (Mostly) Die" (2010), A to Z only where people know the name they want, ordinal values "almost always" in sequence; GOV.UK Design System, Radios and Checkboxes (as read Dec 2026), alphabetical by default, most common first "with extreme caution as it can reinforce bias", and contact channels "in the same order throughout your service"; Atlassian, Radio (as read Dec 2026): "most likely to least likely to be selected", "simplest to most complex", "least to most risk"; Atlassian, Select (as read Dec 2026), alphabetical order avoided "because it isn't localization-friendly"; USWDS, Checkbox (as read Dec 2026), "alphabetical or most-frequent to least-frequent"; GOV.UK, Checkboxes, puts the "none" option last; "Other" last is the house's; strength: domain evidence
+- source: NN/g, Nielsen, "Alphabetical Sorting Must (Mostly) Die" (2010), A to Z only where people know the name they want, ordinal values "almost always" in sequence; GOV.UK Design System, Radios and Checkboxes (as read Dec 2026), alphabetical by default, most common first only "with extreme caution", and contact channels "in the same order throughout your service"; Atlassian, Radio (as read Dec 2026): "most likely to least likely to be selected", "simplest to most complex", "least to most risk"; Atlassian, Select (as read Dec 2026), alphabetical order avoided; USWDS, Checkbox (as read Dec 2026), "alphabetical or most-frequent to least-frequent"; GOV.UK, Checkboxes, puts the "none" option last; "Other" last is the house's; strength: domain evidence
 - era: timeless
 - owner: vault
 - stage: role
