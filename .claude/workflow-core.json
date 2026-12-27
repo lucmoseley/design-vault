@@ -427,16 +427,6 @@
 			"type": "choice",
 			"text": "To stop the lettered-round marking, list `mark-ruling-owed.mts` under `disabled` in `.claude/workflow-core.json`; the `claim-issue.js` and reversal routes have no switch (workflow-core#7737).",
 			"declined": true
-		},
-		{
-			"tag": "v4.16.0",
-			"type": "notice",
-			"text": "`scripts/browse.py text`, `html` and `shot` can now wait without limit for free memory, and `--timeout` does not count that wait. A timer or script that calls one sets its own limit."
-		},
-		{
-			"tag": "v4.16.0",
-			"type": "notice",
-			"text": "Where `heavySteps` in `.claude/workflow-core.json` has an entry that matches the browser process itself, a `browse.py` browser is now counted twice. Delete the entry once everything here that opens a browser goes through `queue-run.js --browser`; until then, keep it."
 		}
 	],
 	"pythonRoutes": {
