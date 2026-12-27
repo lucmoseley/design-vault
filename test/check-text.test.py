@@ -198,7 +198,6 @@ class LabelNamesPage(unittest.TestCase):
                         "Our, Rooms",
                         "Print",
                         "Disk",
-                        "Breakfast",
                         "Beds",
                     ),
                     1,
