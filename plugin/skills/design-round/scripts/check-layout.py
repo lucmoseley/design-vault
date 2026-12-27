@@ -849,7 +849,8 @@ class Records:
         self.seen = set()
         self.notes = []
         self.unmet = {}
-        self.phone_bars = []
+        self.left_out = []
+        self.bars = set()
         self.phone_under = at.checks["phone-width"].value["under"]
 
     def phone(self, width):
@@ -859,6 +860,7 @@ class Records:
         part = copy.copy(self)
         part.found = collections.defaultdict(list)
         part.seen, part.notes, part.unmet = set(), [], {}
+        part.left_out, part.bars = [], set()
         return part
 
     def take(self, part):
@@ -867,10 +869,18 @@ class Records:
         self.seen |= part.seen
         self.notes += part.notes
         self.unmet.update(part.unmet)
+        self.left_out += part.left_out
+        self.bars |= part.bars
 
     def add(self, width, faults, seen=()):
         self.found[width].extend(faults)
         self.seen.update(seen)
+
+    def settle_navs(self):
+        for width, navs in self.left_out:
+            bars = [n for n in navs if n["name"] in self.bars]  # ruling:R890-2
+            for bar in bars[:1]:
+                self.add(width, bar["faults"], bar["seen"])
 
     def lines(self, only=None):
         return {
@@ -880,31 +890,21 @@ class Records:
         }
 
 
-def read_args(at, width, rec):
-    return {
+def read_records(page, at, width, rec, *, page_as, raised, safe):
+    args = {
         "parts": at.parts,
         "brief": at.brief,
         "phone": rec.phone(width),
-        "phoneBars": rec.phone_bars,
         "edge": records.EDGE,
         "snap": records.SNAP,
         "phrase": records.PHRASE,
         "barShare": records.BAR_SHARE,
     }
-
-
-def find_phone_bars(viewer, at, rec):
-    page = viewer.page_at(conditions.LOW)
-    load_drawn(page, at.url, conditions.LOW, at.heights)
-    args = {**read_args(at, conditions.LOW, rec), "lines": {}}
-    rec.phone_bars = page.evaluate(rec.read, args)["bars"]
-
-
-def read_records(page, at, width, rec, *, page_as, raised, safe):
-    args = read_args(at, width, rec)
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     rec.add(width, got["faults"], got["seen"])
     rec.notes.append((width, got["notes"]))
+    rec.left_out.append((width, got["leftOut"]))
+    rec.bars.update(got["bars"])
     for mode in got["unread"]:
         rec.unmet[mode] = UNREAD
     checks = rec.checks
@@ -1142,8 +1142,6 @@ def run(at, when):
     tick = progress.Progress("layout").tick
     with runner.chromium() as browser:
         viewer = Viewer(browser, at, rec)
-        if rec:
-            find_phone_bars(viewer, at, rec)
 
         def share(own, some, step):
             viewer_here = viewer if own is browser else Viewer(own, at, rec)
@@ -1163,6 +1161,7 @@ def run(at, when):
             for name, got in more.items():
                 text[name].append((width, got))
         if rec:
+            rec.settle_navs()
             records_after(browser, at, rec, viewer.page_as, tick=tick)
         shooting = sorted(
             {w for w in (*SHOT_WIDTHS, *at.devices) if at.span[0] <= w <= at.span[1]}
