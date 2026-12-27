@@ -849,6 +849,7 @@ class Records:
         self.seen = set()
         self.notes = []
         self.unmet = {}
+        self.phone_bars = []
         self.phone_under = at.checks["phone-width"].value["under"]
 
     def phone(self, width):
@@ -879,16 +880,28 @@ class Records:
         }
 
 
-def read_records(page, at, width, rec, *, page_as, raised, safe):
-    args = {
+def read_args(at, width, rec):
+    return {
         "parts": at.parts,
         "brief": at.brief,
         "phone": rec.phone(width),
+        "phoneBars": rec.phone_bars,
         "edge": records.EDGE,
         "snap": records.SNAP,
         "phrase": records.PHRASE,
         "barShare": records.BAR_SHARE,
     }
+
+
+def find_phone_bars(viewer, at, rec):
+    page = viewer.page_at(conditions.LOW)
+    load_drawn(page, at.url, conditions.LOW, at.heights)
+    args = {**read_args(at, conditions.LOW, rec), "lines": {}}
+    rec.phone_bars = page.evaluate(rec.read, args)["bars"]
+
+
+def read_records(page, at, width, rec, *, page_as, raised, safe):
+    args = read_args(at, width, rec)
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     rec.add(width, got["faults"], got["seen"])
     rec.notes.append((width, got["notes"]))
@@ -1129,6 +1142,8 @@ def run(at, when):
     tick = progress.Progress("layout").tick
     with runner.chromium() as browser:
         viewer = Viewer(browser, at, rec)
+        if rec:
+            find_phone_bars(viewer, at, rec)
 
         def share(own, some, step):
             viewer_here = viewer if own is browser else Viewer(own, at, rec)
