@@ -4,6 +4,7 @@
 <title>Rows whose one control is the row's action</title>
 <style>
   .rows > li { border: 1px solid #555; margin: 8px 0; padding: 12px; }
+  .right { float: right; }
   #flex { display: flex; gap: 12px; }
 </style>
 <ul class="rows">
@@ -17,10 +18,16 @@
   <li id="status-after"><a href="#rent">Pay rent</a> <span>Due Friday</span></li>
   <li id="tag-before"><span>New</span> <a href="#rent">Pay rent</a></li>
   <li id="flex">Rent due Friday <a href="#rent">Pay</a></li>
+  <li id="floated-link">Rent due Friday <a class="right" href="#rent">Pay</a></li>
   <li id="checkbox"><input type="checkbox" aria-label="Pay rent"> Pay rent</li>
   <li id="button">Rent due Friday <button type="button">Pay</button></li>
   <li id="line-break"><a href="#rent">Pay rent</a><br>Due Friday</li>
   <li id="block-between">Lisbon<p>Twelve hostels by the river</p><a href="#lisbon">Book</a></li>
+  <li id="heading-in-link"><a href="#lisbon"><h2>Lisbon</h2></a>Twelve hostels by the river</li>
+  <li id="line-break-in-link"><a href="#rent">Pay rent<br></a>Due Friday</li>
+  <li id="line-break-in-tag"><a href="#rent">Pay rent</a><span><br></span>Due Friday</li>
+  <li id="inner-button"><h2>Rent</h2><ul><li>Due Friday</li><li><button type="button">Pay</button></li></ul></li>
+  <li id="other-item-hidden"><h2>Guides</h2><ul><li><a href="#porto">Porto</a></li><li hidden>Lisbon</li></ul></li>
   <li id="only-item"><h2>Guides</h2><ul><li><a href="#porto">Porto</a></li></ul></li>
   <li id="number">1. <a href="#lisbon">Lisbon</a>.</li>
 </ul>

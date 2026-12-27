@@ -76,7 +76,7 @@ starting with # are skipped.
   whole           inset px N: a composite part with one control and a drawn
                   extent hits that control at its corners and edge middles,
                   N px in; a part whose one link sits in a sentence, or in
-                  one of several items of a list inside it, is not judged
+                  one of several rows or items inside it, is not judged
   pinch           part NAME; zoom ratio >= Z; drift px <= N: a two-finger
                   spread on a declared zoomable part keeps the point between
                   the fingers within N px; a part it grows by less than Z
@@ -1659,34 +1659,45 @@ def check_wheel(run, line, ans):
             ans.met(line)
 
 
-WHOLE_JS = r"""(inset) => {
+WHOLE_JS = (
+    r"""(inset) => {"""
+    + probe.FLOW_OF_JS
+    + r"""
   const ACT = 'a[href], button, [role=button], [role=link], summary, input, select, textarea';
   const ROWS = 'li, tr, [role=row], [role=listitem], [role=option], article';
-  const inline = (el) => /^(inline|contents)/.test(getComputedStyle(el).display);
-  const endsLine = (n) => {
-    if (n.nodeType !== 1) return false;
-    const cs = getComputedStyle(n);
-    if (cs.display === "none" || /absolute|fixed/.test(cs.position)) return false;
-    return n.localName === "br" || !inline(n);
-  };
-  const inSentence = (t, row) => {
-    if (!t.matches('a[href], [role=link]') || !inline(t)) return false;
-    let block = t.parentElement;
+  const inline = (el) => flowOf(el, getComputedStyle(el)) === "inline";
+  const inSentence = (link, row) => {
+    let block = link.parentElement;
     while (block !== row && inline(block)) block = block.parentElement;
-    const words = (side) => {
-      for (let at = t; at !== block; at = at.parentElement) {
-        for (let n = at[side]; n; n = n[side]) {
-          if (endsLine(n)) return false;
-          if (n.nodeType === 3 && /\p{L}/u.test(n.data)) return true;
-        }
-      }
-      return false;
+    let holdsLink = false, holdsWords = false, found = false;
+    const endLine = () => {
+      found ||= holdsLink && holdsWords;
+      holdsLink = holdsWords = false;
     };
-    return words("previousSibling") || words("nextSibling");
+    const read = (n) => {
+      if (n.nodeType === 3) {
+        if (link.contains(n)) holdsLink ||= /\S/.test(n.data);
+        else holdsWords ||= n.parentElement.contains(link) && /\p{L}/u.test(n.data);
+      }
+      if (n.nodeType !== 1) return;
+      const cs = getComputedStyle(n);
+      const flow = flowOf(n, cs);
+      if (cs.display === "none" || flow === "apart") return;
+      if (flow === "block") endLine();
+      const aroundLink = n !== link && n.contains(link);
+      if (!n.firstChild || (cs.display.startsWith("inline-") && !aroundLink)) holdsLink ||= link.contains(n);
+      else n.childNodes.forEach(read);
+      if (flow === "block") endLine();
+    };
+    block.childNodes.forEach(read);
+    endLine();
+    return found;
   };
-  const inInnerList = (t, row) => {
-    const item = t.closest(ROWS);
-    return item !== row && [...item.parentElement.children].some((o) => o !== item && o.matches(ROWS) && __st.drawn(o));
+  const inInnerList = (link, row) => {
+    for (let item = link.closest(ROWS); item !== row; item = item.parentElement.closest(ROWS)) {
+      if ([...item.parentElement.children].some((o) => o !== item && o.matches(ROWS) && __st.drawn(o))) return true;
+    }
+    return false;
   };
   const out = [];
   for (const c of document.querySelectorAll(ROWS)) {
@@ -1694,7 +1705,7 @@ WHOLE_JS = r"""(inset) => {
     const acts = [...c.querySelectorAll(ACT)].filter(__st.drawn);
     if (acts.length !== 1 || !__st.edged(c)) continue;
     const t = acts[0];
-    if (inSentence(t, c) || inInnerList(t, c)) continue;
+    if (t.matches('a[href], [role=link]') && (inSentence(t, c) || inInnerList(t, c))) continue;
     c.scrollIntoView({ block: "center" });
     const r = c.getBoundingClientRect();
     const xs = [r.left + inset, (r.left + r.right) / 2, r.right - inset];
@@ -1708,6 +1719,7 @@ WHOLE_JS = r"""(inset) => {
   }
   return out;
 }"""
+)
 
 
 def check_whole(run, line, ans):
