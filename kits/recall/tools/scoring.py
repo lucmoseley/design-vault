@@ -5,8 +5,10 @@ import math
 import re
 from fractions import Fraction
 
-PLAIN, VAULT = "plain", "vault"
-ARM = {"P": PLAIN, "W": VAULT, "T": VAULT, "G": VAULT}
+PLAIN, VAULT, VARIANT = "plain", "vault", "variant"
+ARM = {"P": PLAIN, "W": VAULT, "T": VAULT, "G": VAULT} | dict.fromkeys(
+    "ABCDEF", VARIANT
+)
 LEVELS = {"part": 1, "full": 2}
 MATCHED = (("full", 2), ("full or part", 1))
 VERDICTS = ("fix", "minor", "absent", "unsure")
@@ -126,15 +128,31 @@ def times(side):
     return critic, int(k or 1)
 
 
+def members(side, runs):
+    return vault_critics(runs) if side == VAULT else side.split("+")
+
+
 def sides(runs):
     pooled = [f"P x{k}" for k in range(2, runs.get("P", 0) + 1)]
-    vault = vault_critics(runs)
-    return [c for c in runs if c == "P"] + pooled + vault + ([VAULT] if vault else [])
+    others = [c for c in runs if c != "P"]
+    beside = [f"P+{c}" for c in others] if "P" in runs else []
+    vault = [VAULT] if vault_critics(runs) else []
+    return [c for c in runs if c == "P"] + pooled + others + vault + beside
+
+
+def rivals(runs):
+    plain = [s for s in sides(runs) if s in ("P", f"P x{runs.get('P')}")]
+    variants = [c for c in runs if ARM[c] == VARIANT]
+    pairs = [(VAULT, p) for p in plain if vault_critics(runs)]
+    pairs += [(v, r) for v in variants for r in ("P", "W") if r in runs]
+    if runs.get("P", 0) > 1:
+        pairs += [(s, "P x2") for s in sides(runs) if s.startswith("P+")]
+    return pairs
 
 
 def rate(side, sources, runs, level=0):
-    if side == VAULT:
-        critics = vault_critics(runs)
+    critics = members(side, runs)
+    if side == VAULT or len(critics) > 1:
         whole = range(1, min(runs[c] for c in critics) + 1)
         named = set().union(*(runs_naming(sources, c, level) for c in critics))
         return Fraction(sum(run in named for run in whole), len(whole))
@@ -159,26 +177,28 @@ def sign_flip(differences):
     return sum(n for total, n in sums.items() if abs(total) >= seen) / sums.total()
 
 
-def page_test(items, plain, runs, level=0):
+def page_test(items, pair, runs, level=0):
+    side, rival = pair
     by_page = collections.defaultdict(Fraction)
     for page, sources in items:
-        by_page[page] += rate(VAULT, sources, runs, level) - rate(
-            plain, sources, runs, level
+        by_page[page] += rate(side, sources, runs, level) - rate(
+            rival, sources, runs, level
         )
     return round(sign_flip(list(by_page.values())), 3)
 
 
-def versus(items, plain, runs, level=0):
+def versus(items, pair, runs, level=0):
+    side, rival = pair
     out = collections.Counter()
     for _, sources in items:
-        v = rate(VAULT, sources, runs, level)
-        p = rate(plain, sources, runs, level)
-        out["both"] += v * p
-        out["vault only"] += v * (1 - p)
-        out["plain only"] += p * (1 - v)
-        out["neither"] += (1 - v) * (1 - p)
+        a = rate(side, sources, runs, level)
+        b = rate(rival, sources, runs, level)
+        out["both"] += a * b
+        out[f"{side} only"] += a * (1 - b)
+        out[f"{rival} only"] += b * (1 - a)
+        out["neither"] += (1 - a) * (1 - b)
     return {k: round(float(n), 1) for k, n in out.items()} | {
-        "sign-flip p over pages": page_test(items, plain, runs, level)
+        "sign-flip p over pages": page_test(items, pair, runs, level)
     }
 
 
