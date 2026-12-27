@@ -1883,7 +1883,7 @@ class Records(unittest.TestCase):
 
     def test_a_card_waits_for_the_band_image_that_loads_as_it_is_reached_937(self):
         class LatePicture(localhost.QuietFiles):
-            def do_GET(self):
+            def do_GET(self):  # noqa: N802 - the name http.server calls
                 if self.path.endswith(".svg"):
                     time.sleep(0.5)
                 super().do_GET()
