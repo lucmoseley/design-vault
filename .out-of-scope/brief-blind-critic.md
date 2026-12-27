@@ -4,8 +4,8 @@ A design round has no separate critic that is given only a first screen, says wh
 
 ## Why this is out of scope
 
-Holding the brief does not hide the fault: on six web first screens that never say what the page is, the critic with the brief caught at least as much, at less cost (#807 has the measurement).
+Holding the brief does not hide the fault: on six web first screens that never say what the page is, the critic with the brief caught at least as much, at less cost.
 
 ## What would reopen it
 
-A page whose first screen people misread, and which the round's critics passed. A model with no brief still knows more than a visitor, so test it on that page before adding it. The measurement covers no subtler gap, brand art or social images.
+A page whose first screen people misread, and which the round's critics passed. Test the critic on that page before adding it. The measurement covers no subtler gap, brand art or social images.
