@@ -7,6 +7,9 @@ import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import child  # noqa: E402
+
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
 sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
@@ -390,4 +393,4 @@ class RtlLayout(Case):
 
 
 if __name__ == "__main__":
-    unittest.main()
+    child.main()
