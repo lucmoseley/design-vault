@@ -23,7 +23,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: look
 - writes: colour signal
 - yields-to: vault.colour-script
-- source: WCAG 2.2 success criterion 1.4.1 Use of Color, and its Understanding page (source changed 16 Nov 2026): people on "limited-color or monochrome displays and browsers will be unable to access information that is presented only in color"; strength: WCAG 2.2 A
+- source: WCAG 2.2 success criterion 1.4.1 Use of Color, and its Understanding page (source changed 16 Nov 2026); strength: WCAG 2.2 A
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -145,7 +145,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: whole-page
 - writes: theme
 - yields-to: vault.dark-palette, level 2
-- source: Apple HIG Dark Mode (6 Aug 2024, as read Dec 2026): people "generally expect all apps and games to respect their preference", a dark-only interface "in rare cases" such as "immersive media viewing", dark colours that "aren't necessarily inversions of their light counterparts"; NN/g, Budiu, "Dark Mode vs. Light Mode" (2 Feb 2020): "in users with normal vision, light mode leads to better performance most of the time", so no dark default for "the general population"; web-features: `prefers-color-scheme` Baseline widely available since 2022-07-15; strength: domain evidence
+- source: Apple HIG Dark Mode (6 Aug 2024, as read Dec 2026): people "generally expect all apps and games to respect their preference", a dark-only interface "in rare cases" such as "immersive media viewing", dark colours that "aren't necessarily inversions of their light counterparts"; NN/g, Budiu, "Dark Mode vs. Light Mode" (2 Feb 2020): "in users with normal vision, light mode leads to better performance most of the time", so no dark default for "the general population"; strength: domain evidence
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
@@ -603,17 +603,17 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.dark-palette
 - applies-when: web-surface; every accent, link, status colour and filled container on a page that ships a light and a dark theme
-- question: In the dark theme, does each accent, link, status colour and filled container hold its role's contrast on the dark ground, keeping its light value only where that still does and otherwise taking a dark value in the same hue, with no page-wide `filter: invert()`?
+- question: In the dark theme, does each accent, link and status colour hold the contrast rung it has in light, keeping its light value only where that does, and each filled container but a brand fill take its role's dark tone, every changed colour in the same hue, with no page-wide `filter: invert()`?
 - answered-by: script
 - writes: dark palette values
-- yields-to: vault.dark-ground, vault.text-on-dark, vault.fill-text, vault.logo-anchors, level 2
-- source: Material 3 tone by role, light → dark (material-color-utilities `color_spec_2021.ts`, changed 24 Nov 2026): primary, secondary and error 40 → 80, container 90 → 30; Apple HIG Dark Mode (6 Aug 2024): "brighter foreground colors" that "aren't necessarily inversions of their light counterparts"; Atlassian, Color (as read Dec 2026): "Each color design token maps to a different value for each theme"; Strom-Awn, "How to generate color palettes for design systems" (20 Apr 2024), the scale's direction reversed on a dark ground and each step solved for its contrast; strength: design-system guidance
+- yields-to: vault.dark-ground, vault.text-on-dark, vault.fill-text, vault.dark-elevation, vault.theme-contrast, vault.logo-anchors, level 2
+- source: Material 3 tone by role, light → dark (material-color-utilities `color_spec_2021.ts`, changed 24 Nov 2026): primary, secondary and error 40 → 80, container 90 → 30; Apple HIG Dark Mode (6 Aug 2024): "brighter foreground colors"; Atlassian, Color (as read Dec 2026): "Each color design token maps to a different value for each theme"; Strom-Awn, "How to generate color palettes for design systems" (20 Apr 2024), the scale's direction reversed on a dark ground and each step solved for its contrast; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
 - inputs: the colour's role, its light value's hue, the dark ground
-- output: CIE L* in the same hue, light → dark: an accent, link or status colour about 40 → 80; a filled container 90 → 30; then moved until `vault.contrast-ladder` holds on the dark ground, and for a fill `vault.fill-text`
-- target: Check each accent, link, status colour and filled container on the dark ground, and give any that fails there its own dark value from the lookup, in the same hue; never invert the page.
+- output: CIE L* in the same hue, light → dark: an accent, link or status colour about 40 → 80, then moved until it holds its rung of `vault.contrast-ladder` on the dark ground; a filled container about 90 → 30, then moved until its text passes `vault.fill-text`
+- target: Give each filled container but a brand fill its dark tone from the lookup, and each accent, link or status colour that loses its contrast rung on the dark ground a dark value from it, in the same hue; never invert the page.
 - script: owed
 - reasons: design-critique/references/colour-schemes.md#deriving-the-dark-palette
 - ledger: COL-49
@@ -635,11 +635,11 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - status: staged
 
 ### vault.section-scheme
-- applies-when: web-surface; every part of a page drawn dark on a light page, or light on a dark one
-- question: Does each such part keep its own scheme only where its content needs it (a photo or video viewer, satellite imagery, a sample of a theme), or the rules file, the brief or a ground record sets it, and is `color-scheme` set on it to match?
+- applies-when: web-surface; every part of a page drawn dark on a light page, or light on a dark one, a toast or plain tooltip aside
+- question: Does each such part keep its own scheme only where its content needs it (a photo or video viewer, satellite imagery, a sample of a theme), or the rules file, the brief, `vault.section-ground`, `vault.footer-ground` or `vault.bar-ground` sets it, and is `color-scheme` set on it to match?
 - answered-by: builder
 - writes: colour scheme of a part
-- yields-to: vault.theme, vault.section-ground, vault.footer-ground, level 2
+- yields-to: vault.theme, vault.section-ground, vault.footer-ground, vault.bar-ground, vault.inverse-surface, level 2
 - source: CSS Color Adjustment 1, editor's draft (22 Dec 2026): a page can have "a sub-section that needs to be rendered in a particular color scheme", its samples of a theme, while "the rest of the page will respect the user's preference"; MDN `light-dark()` (10 Nov 2026): forcing a section's scheme "should not be done" as a rule, since "you generally should not override their preferences"; Apple HIG Color (16 Dec 2025), Maps dark "when in satellite mode"; web-features: `light-dark()` Baseline widely available since 2026-11-13; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
@@ -651,15 +651,15 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.placed-colours
 - applies-when: web-surface; every component placed on more than one ground: the page, a tinted aside, a coloured or dark part
-- question: Does each such component take its edge, fill and quiet-text colours from the ground it sits on, rather than keep the ones it has on the page's own ground?
+- question: Where the records this one yields to change a component's colours with its ground, does the component read those colours from custom properties the ground redefines, rather than from an override written for each placement?
 - answered-by: builder
-- writes: component colours by ground
-- yields-to: vault.fill-text, vault.contrast-ladder, level 2
-- source: Comeau, "How I Built My Blog" (updated 20 Oct 2026), "contextual styles", a code snippet taking the colours of the aside around it; web-features: container style queries Baseline newly available since 2026-05-19; strength: expert guidance
+- writes: where a placed component's colours are set
+- yields-to: vault.token-roles, vault.text-tint, vault.edge-alpha, vault.fill-text, vault.action-on-dark, vault.dark-elevation, level 2
+- source: Comeau, "How I Built My Blog" (updated 20 Oct 2026), "contextual styles", a code snippet taking the colours of the aside around it; strength: expert guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Write a reused component's colours as custom properties each ground redefines, so it belongs to whatever part it is placed on.
+- target: Set the colours that change with the ground as custom properties on each ground, and let every component placed there read them.
 - reasons: design-critique/references/colour-schemes.md#a-part-with-its-own-scheme
 - ledger: COL-54
 - status: staged
@@ -686,7 +686,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: script
 - writes: visibility under forced colours
 - yields-to: vault.forced-colours-edge, vault.forced-colour-edges, vault.ring-outline, vault.border-image, vault.gradient-text, level 2
-- source: MDN `forced-colors` (20 Apr 2026): `background-color` takes a system colour, a non-url `background-image` is "forced to 'none'", and the media query is for "small tweaks", not "a separate design"; MDN `forced-color-adjust` (12 Nov 2026): never "to prevent user choices being respected"; web.dev Learn Design, "Media features" (23 Aug 2025): opt out "on specific elements" such as "a color picker or a graph with a color key"; measured on design-vault#783 in Chromium 149: an icon drawn as a masked background and a shape drawn by a gradient vanish, an SVG with a fixed #000 fill vanishes on a dark contrast theme, and an inline SVG inheriting `currentColor` shows on both; strength: platform documentation and a measurement
+- source: MDN `forced-colors` (20 Apr 2026): `background-color` takes a system colour, a non-url `background-image` is "forced to 'none'", and the media query is for "small tweaks", not "a separate design"; MDN `forced-color-adjust` (12 Nov 2026): never "to prevent user choices being respected"; web.dev Learn Design, "Media features" (23 Aug 2025): opt out "on specific elements" such as "a color picker or a graph with a color key"; measured on design-vault#783 in Chromium 149; strength: platform documentation and a measurement
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment

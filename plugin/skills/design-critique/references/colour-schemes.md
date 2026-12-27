@@ -11,7 +11,7 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 Record: `vault.theme`.
 
 - **Why.** A visitor who set their device to dark or light has already said which they want, and expects a site with both to follow (Apple). Where one theme ships, light reads better for most people with normal vision (NN/g 2020); some people with cloudy eyes, as with a cataract, read dark better.
-- **Trade-off.** A second theme doubles the colour work and every contrast check. A dark-only site suits content people watch rather than read, such as a photo or video viewer (Apple). USWDS says light text on dark works well for all, but names no study.
+- **Trade-off.** A second theme doubles the colour work and every contrast check. A dark-only site suits content people watch rather than read, such as a photo or video viewer (Apple).
 - **Clash.** The rules file's choice of theme wins. `vault.color-scheme` declares the schemes this record picks.
 
 ### Deriving the dark palette
@@ -19,8 +19,8 @@ Record: `vault.theme`.
 Record: `vault.dark-palette`.
 
 - **Why.** A colour picked for a white ground is too dark on a near-black one: at L* 40 an accent has about 6:1 on white and under 3:1 on a near-black ground, where L* 80 has about 11:1. Material moves each role to its own tone rather than flipping the page, because a flipped page turns photos and hues over too.
-- **Trade-off.** A lighter accent looks paler than the brand colour. A brand fill may keep its light value in dark where its text and its edge still hold their contrast. A generated ramp is sound when each step is solved for its contrast on the dark ground (Strom-Awn), not mirrored.
-- **Clash.** Grounds and body text are `vault.dark-ground`'s and `vault.text-on-dark`'s, raised surfaces `vault.dark-elevation`'s, text on a fill `vault.fill-text`'s, and a logo colour stays fixed by `vault.logo-anchors`.
+- **Trade-off.** A lighter accent looks paler than the brand colour. A brand fill keeps its light value, so the brand reads the same in both themes. A pale container passes any contrast check on a dark ground and still glares there, so it goes dark by its role, not by that check. A generated ramp is sound when each step is solved for its contrast on the dark ground (Strom-Awn), not mirrored.
+- **Clash.** Grounds and body text are `vault.dark-ground`'s and `vault.text-on-dark`'s, raised surfaces `vault.dark-elevation`'s, text on a fill `vault.fill-text`'s, and `vault.theme-contrast` measures the rung in each theme; a logo colour stays fixed by `vault.logo-anchors`.
 
 ### A theme switch
 
@@ -36,7 +36,7 @@ Records: `vault.section-scheme`, `vault.placed-colours`.
 
 - **Why.** Setting `color-scheme` on the part switches its form controls, scrollbars and `light-dark()` colours together; a dark background alone leaves light browser-drawn controls on it. A component that carries fixed colours into a tinted or dark part looks pasted on (Comeau).
 - **Trade-off.** Each part held to one scheme overrides the visitor's choice there. A component can read its ground through inherited custom properties everywhere; container style queries do it with less markup, but only since May 2026.
-- **Clash.** `vault.theme` decides the page, and `vault.section-ground` and `vault.footer-ground` which bands go dark; `vault.section-scheme` holds any other part to the page's scheme.
+- **Clash.** `vault.theme` decides the page, `vault.section-ground`, `vault.footer-ground` and `vault.bar-ground` which bands and bars go dark, and `vault.inverse-surface` that a toast or plain tooltip goes the other way from the page. What a component's colours become on each ground is those colours' own records'; `vault.placed-colours` settles only where they are set.
 
 ### More contrast on request
 
@@ -59,5 +59,5 @@ Record: `vault.forced-marks`.
 Records: `vault.toolbar-colour`, `vault.toolbar-change`.
 
 - **Why.** On a phone the toolbar and status bar touch the page, so a mismatched colour draws a hard band across the top. Chrome for Android takes the `theme-color` element; Safari 26 ignores it outside installed apps and takes the colour of the root or of a bar fixed at the edge. The colour is the browser's frame around every page, so a change there is felt more than the same change in the page (web.dev).
-- **Trade-off.** Following a full-page overlay hides the seam above it, but the browser does not fade the colour, so it steps while the overlay fades. Kowalski fades it by script through 50 solid colours, and says it falls out of step when frames drop. In Safari 26 the seam above an overlay stays, since it ignores `theme-color`.
-- **Clash.** Yields to `vault.glass`: a glass bar stays translucent, and Safari then tints from the root.
+- **Trade-off.** Following a full-page overlay hides the seam above it, but the browser does not fade the colour, so it steps while the overlay fades.
+- **Clash.** Yields to `vault.glass`: a glass bar stays translucent, and Safari then, we infer, tints from the root.
