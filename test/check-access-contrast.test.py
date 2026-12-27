@@ -90,6 +90,12 @@ def setUpModule():
             )
             for key, parts in UNNEEDED.items()
         },
+        "unneeded-schemes": lambda: run(
+            "unneeded-schemes",
+            parts=declared(
+                "unneeded-schemes", **{"chart": ".chart", "unneeded-mark": ".grid"}
+            ),
+        ),
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
         "undeclared": lambda: run("clean", parts=None, key="undeclared"),
@@ -786,6 +792,33 @@ class Unneeded(unittest.TestCase):  # #507
             "against the chart's ground (#ffffff) next to it; 3:1 needed",
         )
         self.assertIn("against rect#slice-b", exempt["rect#slice-a"])
+
+    def test_a_mark_exempt_only_in_another_scheme_is_listed_there_with_its_ratio(
+        self,
+    ):  # #678
+        code, said, _, _ = self.chart("unneeded-schemes")
+        theme = DONE["unneeded-schemes"][3]["answers"]["vault.theme-contrast"]
+        self.assertEqual((code, theme["answer"], theme["faults"]), (0, "pass", []), said)
+        exempt = {f["subject"]: f["detail"] for f in theme["exempt"]}
+        mark = "is exempt as an unneeded mark by --parts unneeded-mark '.grid', and is"
+        self.assertEqual(
+            exempt["path#grid-dark"],
+            f"in the dark scheme, {mark} 1.49:1 (#333333) against the chart's ground (#111111) next to it; "
+            "3:1 needed (vault.chart-contrast)",
+        )
+        self.assertEqual(
+            exempt["path#grid-more"],
+            f"in the more contrast scheme, {mark} 3.54:1 (#888888) against the chart's ground (#ffffff) next to it; "
+            "4.5:1 needed (vault.chart-contrast)",
+        )
+
+    def test_a_mark_exempt_in_light_too_is_listed_once_under_the_chart_question(
+        self,
+    ):  # #678
+        _, _, answer, _ = self.chart("unneeded-schemes")
+        self.assertEqual([f["subject"] for f in answer["exempt"]], ["path#grid-both"])
+        theme = DONE["unneeded-schemes"][3]["answers"]["vault.theme-contrast"]
+        self.assertNotIn("path#grid-both", [f["subject"] for f in theme["exempt"]])
 
     def test_a_declared_mark_clearing_3_to_1_is_not_listed_exempt(self):
         _, said, answer, _ = self.chart("unneeded")

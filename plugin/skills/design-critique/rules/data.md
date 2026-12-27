@@ -133,8 +133,8 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - status: live
 
 ### vault.chart-carried
-- applies-when: web-surface; every chart mark `vault.chart-contrast` lists as exempt
-- question: Is each chart mark `vault.chart-contrast` lists as exempt one a visitor does not need to read the chart: a gridline no value is read against, a mark whose data a label or value on the chart carries, or a decorative mark that carries no data and that nothing is read from?
+- applies-when: web-surface; every chart mark `vault.chart-contrast` or `vault.theme-contrast` lists as exempt
+- question: Is each chart mark `vault.chart-contrast` or `vault.theme-contrast` lists as exempt one a visitor does not need to read the chart: a gridline no value is read against, a mark whose data a label or value on the chart carries, or a decorative mark that carries no data and that nothing is read from?
 - answered-by: look
 - writes: chart mark contrast
 - yields-to: vault.chart-contrast
