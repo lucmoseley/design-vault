@@ -1,6 +1,6 @@
 # Rule records: motion
 
-Animation: brand motion's pace, length and end frame, and pausing motion that starts by itself. The form is [rules.md](../rules.md)'s.
+Animation: brand motion's pace, length and end frame, pausing motion that starts by itself, loops, and what motion does for visitors who ask for less of it. The form is [rules.md](../rules.md)'s.
 
 ### vault.flow-script
 - applies-when: has-brand-motion; every brand move
@@ -172,8 +172,8 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - question: Under `prefers-reduced-motion: reduce`, does the page show a designed reduced version of each animation, keeping its meaning without the movement?
 - answered-by: whole-page
 - writes: reduced motion
-- yields-to: level 2
-- source: WCAG 2.2 SC 2.3.3 Animation from Interactions (AAA) and technique C39; strength: design-system guidance over WCAG 2.2 AAA
+- yields-to: vault.reduced-form, level 2
+- source: WCAG 2.2 SC 2.3.3 Animation from Interactions (AAA; Understanding updated 16 Sep 2025) and technique C39 (updated 12 Jan 2026); strength: design-system guidance over WCAG 2.2 AAA
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -292,3 +292,204 @@ Animation: brand motion's pace, length and end frame, and pausing motion that st
 - reasons: design-critique/references/controls-and-feedback.md#motion-on-slow-screens
 - ledger: MOT-112
 - status: live
+
+### vault.reduced-form
+- applies-when: web-surface and has-motion; every part that moves, under `prefers-reduced-motion: reduce`, where the visitor has not turned motion on with the page's own switch
+- question: Under `prefers-reduced-motion: reduce`, does each moving part take the form `output` gives for its kind, whether it starts by itself, on scroll, or on a hover or press?
+- answered-by: code
+- writes: form of the reduced version
+- yields-to: level 2
+- source: WCAG 2.2 Understanding 2.3.3 (updated 16 Sep 2025): a change of colour or opacity is not motion animation (its erratum, "Amending the definition to not exclude blurring", counts blur as one), and scrolling itself is "essential"; Apple, "Reduced Motion evaluation criteria" (as read Dec 2026): stop motion that is "purely for stylistic or decorative effect", and where it conveys meaning "don't remove the animation entirely"; Apple HIG, Accessibility (9 Jun 2025): "Replacing transitions in x-, y-, and z-axes with fades", "Tracking animations directly with people's gestures", "Avoiding animating into and out of blurs"; Freiberg, "What will you ship" (as read Dec 2026): a paused caret must not stop where it is invisible; strength: design-system guidance over WCAG 2.2 AAA
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Under reduced motion, stop decoration, turn a meaningful move into a fade or an instant change, and keep colour changes, gesture tracking and progress alive.
+- inputs: what the motion does (decoration, a change of state or place, progress, tracking a finger or the scroll), and whether it moves, scales, spins or blurs anything
+- output: decoration that moves, scales, spins or blurs: still, on a frame that shows everything; a move that tells of a change of state or place: a fade or an instant change; a progress indicator: a filling bar or changing text, never a frozen spinner; a part that follows the finger or the page's own scroll one to one: kept, with no bounce or overshoot after it; a change of colour or opacity alone: kept
+- reasons: design-critique/references/motion-access.md#the-form-reduced-motion-takes
+- ledger: MOT-1, MOT-2
+- status: staged
+
+### vault.motion-base
+- applies-when: web-surface and has-motion; every non-essential animation and transition that moves something
+- question: Is the still page the base, with each non-essential move added only under `prefers-reduced-motion: no-preference`, in the style sheet or by the script that starts it, so motion plays for a visitor who has set no preference and never for one who has asked for less, unless they turn it on with the page's own switch?
+- answered-by: script
+- writes: motion default
+- yields-to: vault.reduced-form, vault.motion-switch, vault.slow-update, level 2
+- source: Chrome for Developers, "CSS prefers-reduced-transparency" (25 Oct 2023): "motion and transparency are added if the user is ok with it"; Comeau, "Scroll-Driven Animations" (updated 20 Nov 2026): "gate our animations" behind `no-preference`; W3C technique C39 (updated 12 Jan 2026) gives the same form; that it plays where no preference is set is the house's choice; strength: platform guidance and practitioner writing
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Style the page still first, then add each non-essential move inside `@media (prefers-reduced-motion: no-preference)`, or behind the same check in script; let the page's own switch, where it has one, overrule that check either way.
+- script: owed
+- reasons: design-critique/references/motion-access.md#motion-is-added-to-a-still-page
+- ledger: MOT-3
+- status: staged
+
+### vault.motion-switch
+- applies-when: web-surface and has-motion; a page with two or more motions that start by themselves and run more than 5 s, or with parallax or another scene driven by the scroll
+- question: Does one visible control on the page stop all of the page's non-essential motion at once and start it again, begin from the visitor's system setting, and keep the visitor's choice on the site's other pages?
+- answered-by: code
+- writes: site-wide motion control
+- yields-to: none
+- source: WCAG 2.2 Understanding 2.2.2 (updated 16 Nov 2026): with more than one moving element, "consider providing a single mechanism"; Understanding 2.3.3 (updated 16 Sep 2025), example: a control at the top of each page, "a site-wide setting"; NN/g, "Homepage Design" (15 Mar 2024), 5.2: "provide an easy and noticeable way to reduce or disable the effect"; web.dev, Learn Accessibility, "Animation and motion" (30 Sep 2022): a toggle where a product "includes a lot of animations"; how much motion calls for one is the house's reading of these; strength: domain evidence
+- era: timeless
+- owner: vault
+- stage: function
+- target: Where two or more motions run by themselves past 5 s, or the scroll drives a scene, give the page one visible switch that stops all of it and starts it again, beginning from the system setting and remembered across the site.
+- reasons: design-critique/references/motion-access.md#one-switch-for-a-page-with-much-motion
+- ledger: MOT-4
+- status: staged
+
+### vault.motion-not-alone
+- applies-when: web-surface and has-motion; every part whose motion tells the visitor something
+- question: With all motion stopped, does the page still tell everything its motion tells (what changed, what is selected, what comes next, what needs attention), in text, an icon, a place or a lasting change of look?
+- answered-by: look
+- writes: second cue beside motion
+- yields-to: level 2
+- source: Apple HIG, Motion (9 Sep 2025): "avoid using it as the only way to communicate important information"; Apple, "Reduced Motion evaluation criteria" (as read Dec 2026): motion can carry a status change or a move between views, which its removal must not lose; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Give everything a motion says a still form too: a word, an icon, a place or a lasting change of look.
+- reasons: design-critique/references/motion-access.md#motion-is-never-the-only-messenger
+- ledger: MOT-9
+- status: staged
+
+### vault.feedback-first
+- applies-when: web-surface and has-motion; every error, confirmation and focus ring
+- question: Does each error, confirmation and focus ring start to show as soon as the page has it, with no `animation-delay`, no `transition-delay` and no other animation to finish first?
+- answered-by: code
+- writes: start of critical feedback
+- yields-to: level 2
+- source: Atlassian, "Applying motion" (as read Dec 2026): "Show errors, confirmations, and focus indicators without delay", and never "gate critical feedback such as errors or focus states behind a slow entrance"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Show each error, confirmation and focus ring at once; any fade it has starts then too.
+- reasons: design-critique/references/motion-access.md#feedback-never-waits-for-motion
+- ledger: MOT-22
+- status: staged
+
+### vault.focus-first
+- applies-when: web-surface and has-motion; every part that opens or arrives with an entrance and takes focus or is announced
+- question: Does whichever the part takes, focus or a screen-reader announcement, come when its entrance starts, not when it ends?
+- answered-by: code
+- writes: focus and announcement timing
+- yields-to: vault.status-no-focus, level 2
+- source: Atlassian, "Applying motion" (as read Dec 2026): "Move focus and trigger screen-reader announcements at the start of the animation"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: As an entrance starts, move focus into a part that takes it, such as a dialog, and announce one that does not, such as a toast.
+- reasons: design-critique/references/motion-access.md#feedback-never-waits-for-motion
+- ledger: MOT-22
+- status: staged
+
+### vault.motion-no-wait
+- applies-when: web-surface and has-motion; every intro, entrance, exit and transition
+- question: Can the visitor read, scroll, click and type while each motion runs, with no intro or transition holding the page back and no input ignored?
+- answered-by: code
+- writes: acting during motion
+- yields-to: level 2
+- source: Apple HIG, Motion (9 Sep 2025): "don't make people wait for an animation to complete before they can do anything"; Atlassian, Motion (as read Dec 2026): "Avoid motion that blocks the next step in a flow"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Keep the page usable while anything moves: no blocking intro and no input ignored.
+- reasons: design-critique/references/motion-access.md#nobody-waits-for-motion
+- ledger: MOT-32
+- status: staged
+
+### vault.motion-turns-back
+- applies-when: web-surface and has-motion; every move the visitor can start and reverse: a menu, a dialog, a panel, an accordion, a hover
+- question: Does a second action during a move take effect at once, the move turning from where it is rather than finishing or jumping first?
+- answered-by: code
+- writes: interrupting a move
+- yields-to: vault.drag-release, level 2
+- source: Freiberg, "Interaction Design" (Jul 2023), on interruptibility; Kowalski, "Building a toast component" (as read Dec 2026): transitions "can be interrupted and retargeted, even before the first transition has finished", where keyframes "jump into their new position"; Comeau, on `@starting-style` (as read Dec 2026): an early dismissal runs on "from that half-opaque starting point"; Apple HIG, Motion (9 Sep 2025): "Let people cancel motion"; strength: design-system guidance and practitioner writing
+- era: timeless
+- owner: vault
+- stage: function
+- target: Build each reversible move with a transition or a spring, so a second action turns it back from where it is.
+- reasons: design-critique/references/motion-access.md#nobody-waits-for-motion
+- ledger: MOT-32
+- status: staged
+
+### vault.flicker-contrast
+- applies-when: web-surface and has-motion; every decoration that flickers, strobes or sweeps between light and dark faster than the rate `vault.flash-limit` sets, at any size
+- question: Does each such flicker change relative luminance by less than 10% of the full range wherever its darker state is below 0.80, and use no saturated red, without lowering the contrast of any text?
+- answered-by: script
+- writes: contrast of rapid motion
+- yields-to: vault.flash-limit
+- source: WCAG 2.2, general flash and red flash thresholds (Understanding 2.3.1, updated 17 Sep 2025): "10% or more of the maximum relative luminance (1.0) where the relative luminance of the darker image is below 0.80", and any pair of opposing transitions "involving a saturated red"; MDN, "Web accessibility for seizures and physical reactions" (as read Dec 2026): "reducing contrast is actually a way to reduce the likelihood that the animated content will cause seizures"; holding a small flicker to the same swing is the house's choice; strength: platform documentation
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Slow a flicker to `vault.flash-limit`'s rate; where it must run faster, keep its light and dark within 10% luminance of each other, unless both are 0.80 or lighter, and use no saturated red.
+- script: owed
+- reasons: design-critique/references/motion-access.md#rapid-motion-runs-at-low-contrast
+- ledger: MOT-96
+- status: staged
+
+### vault.loop-end
+- applies-when: web-surface and has-motion; every repeating animation but a progress indicator
+- question: Does each repeating animation stop within 5 s of starting, at rest on a frame that shows everything, save a loop the brief names, which stops while it is off screen or its tab is hidden?
+- answered-by: script
+- writes: loop length
+- yields-to: vault.motion-purpose, vault.pause, level 2
+- source: web.dev, Learn Accessibility, "Animation and motion" (30 Sep 2022): "avoiding infinite animation loops"; WCAG 2.2 technique G152, for animated images: stop "after n cycles (within 5 seconds)"; impeccable 4.5.0 `animate`: "Any nonessential loop must stop when offscreen or hidden"; that an endless loop needs the brief's word is the house's choice; strength: platform guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give a repeating animation a count that ends within 5 s on a complete frame; run an endless loop only where the brief names it, and stop it off screen and in a hidden tab.
+- script: owed
+- reasons: design-critique/references/motion-access.md#loops-end
+- ledger: MOT-99
+- status: staged
+
+### vault.loop-seam
+- applies-when: web-surface and has-motion; every animation that plays more than once
+- question: Does each repeat join without a jump: a move whose last frame matches its first (a full turn, a pattern shifted by one repeat) restarts, a move with a direction (a flow, a progress sweep) fades out before it restarts, and any other plays back and forth?
+- answered-by: builder
+- writes: loop direction
+- yields-to: vault.loop-end, level 2
+- source: MDN, "Using CSS animations" (as read Dec 2026): "it's very odd having it jump back to the start each time", answered by `animation-direction: alternate`; web.dev, Learn CSS, Animations (4 May 2021), the `alternate` values; the restart and fade cases are the house's reasoning; strength: platform documentation
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Set `animation-direction: alternate` on a repeating move, unless its last frame matches its first, when it restarts, or it has a direction, when it fades out before it restarts.
+- reasons: design-critique/references/motion-access.md#how-a-loop-repeats
+- ledger: MOT-100
+- status: staged
+
+### vault.marquee
+- applies-when: web-surface and has-motion; every strip of text, logos, reviews or cards that scrolls by itself
+- question: Is there no strip that scrolls by itself, its items set still in a row, a grid or a scroller the visitor moves, save one the brief names that holds nothing the visitor must read, compare or click?
+- answered-by: look
+- writes: self-scrolling strip
+- yields-to: vault.carousel-timing
+- source: WCAG 2.2 failure F16: with a scrolling ticker that cannot be paused, "Some users are unable to read the scrolling content"; NN/g, Nielsen, "Auto-Forwarding Carousels and Accordions" (19 Jan 2013): because it moves, users "assume that it might be an advertisement", and slow readers lose it before they finish; MDN, `marquee` (as read Dec 2026): deprecated, "its use is strongly discouraged"; impeccable 4.5.0 detector rule `marquee`; strength: domain evidence
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Set logos, reviews and cards still, in a row, a grid or a scroller the visitor moves; let a strip scroll by itself only where the brief names it and the visitor need not read, compare or click anything in it.
+- reasons: design-critique/references/motion-access.md#no-self-scrolling-strip
+- ledger: NEW2-16
+- status: staged
+
+### vault.entrance-visible
+- applies-when: web-surface and has-motion; every part that animates in on load or on scroll
+- question: With script off, and again with script on, every animation and transition removed and the page scrolled to its end, is each part that animates in shown in full, at its final place and full opacity?
+- answered-by: script
+- writes: state before the entrance
+- yields-to: none
+- source: NN/g, "Scroll Fading 101" (8 Dec 2023): where content had not yet faded in, many participants "assumed there was nothing else to be found on the page"; GOV.UK Service Manual, "Building a robust frontend using progressive enhancement" (as read Dec 2026): "The JavaScript layer is not fault-tolerant"; impeccable 4.5.0 `animate`: "Keep content visible in the default state so failed scripts do not hide the page"; strength: domain evidence
+- era: dated 2027-12-27
+- owner: vault
+- stage: function
+- target: Leave every part visible in the base styles, and let only the code that plays an entrance set its hidden start.
+- script: owed
+- reasons: design-critique/references/motion-access.md#content-shows-without-its-entrance
+- ledger: NEW2-59
+- status: staged

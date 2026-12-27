@@ -962,6 +962,11 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "snap": records.SNAP,
         "phrase": records.PHRASE,
         "barShare": records.BAR_SHARE,
+        **(
+            {"shortLines": rec.checks["line-length"].value["short_lines"]}
+            if "content-width" in rec.checks
+            else {}
+        ),
     }
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     uneven = records.uneven_columns(got["textColumns"])
@@ -1659,6 +1664,8 @@ def parse(argv):
                     at.checks[name] = mode
         if "phone-width" not in at.checks:
             p.error(f"{at.table} has no phone-width line, which --records needs")
+        if "content-width" in at.checks and "line-length" not in at.checks:
+            p.error(f"{at.table} has no line-length line, which content-width needs")
     if at.step < 1:
         p.error("--step wants 1 or more")
     wants = f"--heights wants three heights in px, e.g. {','.join(map(str, conditions.HEIGHTS))}"

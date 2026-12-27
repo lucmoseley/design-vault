@@ -665,8 +665,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- inputs: the text's role (body, large, short passage), its column count, whether the column already fills the viewport less its side gutters, the characters on each full line as set (check-measure.py)
-- output: body, one column: 50–75; body, one of several columns: 40–50; large text above body size: 75 at most, any shorter length allowed; short passage of three lines or fewer: WCAG's 80 at most, any shorter length allowed; any role whose column already fills the viewport less its gutters: the floor lifts, the ceiling holds
+- inputs: the text's role (body, large, short passage), its column count, whether the column already fills the viewport less its side gutters, the characters on each full line as set (check-measure.py), whether the text sits in a list or repeated blocks that leave a wide window's sides empty
+- output: body, one column: 50–75; body, one of several columns: 40–50; large text above body size: 75 at most, any shorter length allowed; short passage of three lines or fewer: WCAG's 80 at most, any shorter length allowed; any role whose column already fills the viewport less its gutters: the floor lifts, the ceiling holds; a list or repeated blocks that leave a wide window's sides empty: set in grid columns, or beside an index or pane, each column in its own range, never the whole layout narrowed to fix one line's length
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#line-length-by-role
 - ledger: LAY-46, LAY-47, LAY-48, TYS-56, TYS-60

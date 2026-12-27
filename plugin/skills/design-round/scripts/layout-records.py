@@ -147,7 +147,7 @@ READ_JS = (
     + "  const label = "
     + "%LABEL%"
     + r""";
-  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE } = args;
+  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE, shortLines } = args;
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
@@ -210,6 +210,13 @@ READ_JS = (
     [...document.querySelectorAll('footer')].reverse().find((f) => !f.parentElement.closest('article, aside, main, nav, section')) || null;
   const mainEl = document.querySelector('main, [role="main"]');
   const main = mainEl || document.body;
+  const asides = [...document.querySelectorAll('aside, [role="complementary"]')]
+    .filter((a) => !a.parentElement.closest('article, aside, [role="complementary"]') && (!mainEl || !mainEl.contains(a) || a.parentElement === mainEl));
+  const mainBox = () => {
+    if (!mainEl || !drawn(mainEl)) return null;
+    const own = [...mainEl.children].filter((c) => drawn(c) && !asides.includes(c));
+    return asides.some((a) => a.parentElement === mainEl) ? union(own.map(box)) : box(mainEl);
+  };
   const byParentOf = (els) => { const m = new Map(); for (const e of els) { if (!m.has(e.parentElement)) m.set(e.parentElement, []); m.get(e.parentElement).push(e); } return m; };
   const contentWidth = (el) => { const s = css(el); return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); };
   const crumbs = (el) => /breadcrumb/i.test(`${el.getAttribute('aria-label') || ''} ${el.className || ''}`);
@@ -379,30 +386,122 @@ READ_JS = (
     }
   }
 
+  const LISTED = 'li, dt, dd, details, [role="listitem"]';
+  const BOXED = `${IMAGE}, ${BUTTON}, input, select, textarea, table`;
+  const hasText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data));
+  const isParagraph = (el) => el.matches('p') || (el.matches('div, section') &&
+    (hasText(el) || (el.childElementCount === 1 && isParagraph(el.firstElementChild))));
+  const letters = (nodes) => nodes.reduce((sum, n) => sum + n.data.trim().length, 0);
+  const mostOf = (part, whole) => 2 * letters(part) > letters(whole);
+  const contentText = (el) => textNodes(el).filter((n) => !n.parentElement.closest('nav, [role="navigation"]') && !(banner && banner.contains(n)) && !(footer && footer.contains(n)));
+  const isProse = (el) => {
+    const isLong = (p) => new Set(textBoxes(p).map((r) => Math.round(r.bottom))).size > shortLines;
+    const hasTwin = (p) => [...p.parentElement.children].some((o) => o !== p && o.tagName === p.tagName && o.className === p.className && isParagraph(o) && drawn(o));
+    const running = [...el.querySelectorAll('p, div, section')].filter((p) => isParagraph(p) && !p.closest(LISTED) && (isLong(p) || hasTwin(p)));
+    return mostOf(textNodes(el).filter((n) => running.some((p) => p.contains(n))), textNodes(el));
+  };
+  const isCard = (el, win) => {
+    const s = css(el);
+    return box(el).width < win - EDGE && (alphaOf(s.backgroundColor) > 0 || parseFloat(s.borderLeftWidth) > 0 || s.boxShadow !== 'none');
+  };
+  const alike = (a, b) => a.tagName === b.tagName && (a.matches(LISTED) || (!!a.className && a.className === b.className) ||
+    (!!a.firstElementChild && a.firstElementChild.tagName === b.firstElementChild?.tagName));
+  const likeItems = (within) => {
+    const out = [];
+    const walk = (el) => {
+      const kids = [...el.children].filter((c) => (drawn(c) || css(c).display === 'contents') && c !== banner && c !== footer &&
+        !c.matches(`p, h1, h2, h3, h4, h5, h6, nav, [role="navigation"], form, ${BOXED}`));
+      for (const c of kids) {
+        const block = !/^(inline|contents)$/.test(css(c).display) && !(isParagraph(c) && !c.matches(LISTED));
+        const item = block && kids.some((o) => o !== c && alike(o, c)) && (c.matches(LISTED) || isCard(c, vw) || !isProse(c));
+        if (item) out.push(c); else walk(c);
+      }
+    };
+    walk(within);
+    return out;
+  };
+  const withPadding = (el, r, win) => {
+    let { left, right } = r;
+    for (let e = el; e && e !== document.body && box(e).width < win - EDGE; e = e.parentElement) {
+      const s = css(e), b = box(e);
+      if (s.display === 'inline') continue;
+      if (Math.abs(left - b.left - parseFloat(s.borderLeftWidth) - parseFloat(s.paddingLeft)) <= EDGE) left = b.left;
+      if (Math.abs(b.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) - right) <= EDGE) right = b.right;
+    }
+    return { ...r, left, right };
+  };
+  const insetByPadding = (el) => {
+    const s = css(el), b = box(el);
+    return { top: b.top, bottom: b.bottom, left: b.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), right: b.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) };
+  };
+  const filledExtent = (el) => {
+    if (el.matches(BOXED)) return box(el);
+    const lines = [...el.childNodes].filter((n) => n.nodeType === 3 && /\S/.test(n.data)).flatMap(rectsOf);
+    const wraps = css(el).display !== 'inline' && lines.some((r) => r.top >= lines[0].bottom - EDGE);
+    return wraps ? insetByPadding(el) : union(lines);
+  };
+  const isOverlay = (el) => {
+    const p = pinned(el);
+    return !!p && (css(p).position === 'fixed' ? !isRail(box(p)) : isBar(box(p)));
+  };
+  const filledWidth = (items, win) => {
+    const rows = items.map(box);
+    const boxes = items.filter((t, i) => isCard(t, win) || items.some((o, j) => o.parentElement === t.parentElement && o.tagName === t.tagName && beside(rows[i], rows[j])));
+    const leaves = all.filter((e) => (e.matches(BOXED) || hasText(e)) && drawn(e) && !e.parentElement.closest('svg') && !isOverlay(e))
+      .map((e) => [e, filledExtent(e)]).filter(([, r]) => r && rows.some((t) => vOverlap(t, r)));
+    const m = mainBox();
+    const panes = m ? [...asides, ...navs].filter((p) => drawn(p) && !isOverlay(p) && beside(box(p), m)) : [];
+    const u = union([...leaves.map(([e, r]) => withPadding(e, r, win)), ...boxes.map((t) => withPadding(t.parentElement, box(t), win)), ...panes.map((p) => withPadding(p.parentElement, box(p), win))]);
+    return u ? Math.min(u.right, win) - Math.max(u.left, 0) : 0;
+  };
+  const scrollBox = (el) => {
+    for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (/auto|scroll/.test(css(e).overflowY) && e.scrollHeight > e.clientHeight + EDGE) return e;
+    return null;
+  };
+  const runsPastScreen = (items) => document.documentElement.scrollHeight > vh + EDGE ||
+    mostOf(items.filter(scrollBox).flatMap(contentText), contentText(main));
+  const inWindow = (win, read) => {
+    const root = document.documentElement, was = root.getAttribute('style');
+    root.style.setProperty('width', `${win}px`, 'important');
+    try { return read(); } finally { if (was === null) root.removeAttribute('style'); else root.setAttribute('style', was); }
+  };
+
   if (on('content-width') && brief.page !== 'canvas') {
-    const v = lines['content-width'], reading = brief.page === 'reading';
+    const v = lines['content-width'];
+    const items = vw > Math.min(v.reading, v.floor) + EDGE ? likeItems(main) : [];
+    const listed = mostOf(items.flatMap(contentText), contentText(main)), reading = brief.page === 'reading' && !listed;
     const cap = reading ? v.reading : v.default;
     if (vw > cap + EDGE) {
-      const items = [...main.querySelectorAll('*')].filter((e) => drawn(e) && !e.parentElement.closest('svg') &&
-        (e.matches(IMAGE) || [...e.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data))))
+      const inked = [...main.querySelectorAll('*')].filter((e) => drawn(e) && !e.parentElement.closest('svg') &&
+        (e.matches(IMAGE) || hasText(e)))
         .map((e) => [e, e.matches(IMAGE) ? box(e) : union(textBoxes(e))]).filter(([, r]) => r && r.right - r.left < vw - EDGE);
-      const u = union(items.map(([, r]) => r));
+      const u = union(inked.map(([, r]) => r));
       if (u) {
         seen.add('content-width');
         const wide = u.right - u.left;
-        const text = reading ? union(items.filter(([e]) => e.matches('p, li, blockquote')).map(([, r]) => r)) : null;
+        const text = reading ? union(inked.filter(([e]) => e.matches('p, li, blockquote')).map(([, r]) => r)) : null;
         const column = text && text.right - text.left <= wide * v.share / v.whole + EDGE;
-        const widest = items.reduce((a, b) => (b[1].right - b[1].left > a[1].right - a[1].left ? b : a))[0];
-        if (wide > cap + EDGE && !column) fault('content-width', label(widest), `spreads the main content ${px(wide)} wide, past the ${cap} px a ${brief.page || 'default'} page is capped at${reading ? ', its main text in no two-thirds column of it' : ''}`);
+        const widest = inked.reduce((a, b) => (b[1].right - b[1].left > a[1].right - a[1].left ? b : a))[0];
+        if (wide > cap + EDGE && !column) fault('content-width', label(widest), `spreads the main content ${px(wide)} wide, past the ${cap} px a ${reading ? 'reading' : 'default'} page is capped at${reading ? ', its main text in no two-thirds column of it' : ''}`);
       }
     }
-    if (!reading && vw > v.floor + EDGE) {
+    let narrow = false;
+    if (brief.page !== 'reading' && vw > v.floor + EDGE) {
       const holds = capped(document.body).filter((c) => drawn(c) && (c.contains(main) || main.contains(c)));
       const widest = holds.sort((a, b) => parseFloat(css(b).maxWidth) - parseFloat(css(a).maxWidth))[0];
       if (widest) {
         seen.add('content-width');
         const at = parseFloat(css(widest).maxWidth);
-        if (at < v.floor - EDGE) fault('content-width', label(widest), `caps the main content at ${px(at)}, under the ${v.floor} px a default page takes`);
+        narrow = at < v.floor - EDGE;
+        if (narrow) fault('content-width', label(widest), `caps the main content at ${px(at)}, under the ${v.floor} px a default page takes`);
+      }
+    }
+    if (listed && !narrow && vw > v.floor + EDGE && runsPastScreen(items)) {
+      seen.add('content-width');
+      const fills = filledWidth(items, vw);
+      const short = (wide) => wide < v.floor - EDGE;
+      if (short(fills) && (vw >= v.default || short(inWindow(v.default, () => filledWidth(items, v.default))))) {
+        fault('content-width', label(items[0].parentElement), `fills ${px(fills)} with its list or repeated blocks, under the ${v.floor} px a default page takes, and scrolls past one screen`);
       }
     }
   }
@@ -431,8 +530,7 @@ READ_JS = (
       const inner = (b) => {
         let c = b;
         for (let k = containerIn(c); k; k = containerIn(k)) c = k;
-        const r = box(c), s = css(c);
-        return { left: r.left + c.clientLeft + parseFloat(s.paddingLeft), right: r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) };
+        return insetByPadding(c);
       };
       const first = inner(bands[0]);
       for (const b of bands.slice(1)) {
@@ -689,13 +787,6 @@ READ_JS = (
     return { name: ownLabel(n), leftOut: isLeftOut(n), shown: drawn(n), faults: found, seen: [...met] };
   });
 
-  const asides = [...document.querySelectorAll('aside, [role="complementary"]')]
-    .filter((a) => !a.parentElement.closest('article, aside, [role="complementary"]') && (!mainEl || !mainEl.contains(a) || a.parentElement === mainEl));
-  const mainBox = () => {
-    if (!mainEl || !drawn(mainEl)) return null;
-    const own = [...mainEl.children].filter((c) => drawn(c) && !asides.includes(c));
-    return asides.some((a) => a.parentElement === mainEl) ? union(own.map(box)) : box(mainEl);
-  };
   const oneUnder = (v) => vw < v.wide || vh < v.tall;
   if (on('panes') && mainEl) {
     const m = mainBox();

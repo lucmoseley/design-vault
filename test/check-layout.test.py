@@ -201,6 +201,42 @@ RUNS = {
         "tier01-reading-wide.html",
         ["--widths", "1400-1400", "--records", "--brief", "page=reading"],
     ),
+    **{
+        f"fill-{name}-{role}": (
+            f"fill-{name}.html",
+            [
+                *("--widths", span, "--step", "253", "--records"),
+                *("--brief", f"page={role}"),
+                *("--parts", os.path.join(FIXTURES, "tier01-parts.json")),
+            ],
+        )
+        for name, span, roles in (
+            ("routine", "1536-1536", ("reading", "default", "canvas")),
+            ("narrow-list", "1283-1536", ("reading", "default")),
+            ("columns", "1030-1536", ("reading", "default")),
+            ("index", "1030-1536", ("reading", "default")),
+            ("pane", "1100-1353", ("reading", "default")),
+            ("gutters", "1024-1024", ("reading", "default")),
+            ("article", "1536-1536", ("reading",)),
+            ("blocks", "1536-1536", ("reading",)),
+            ("essay", "1536-1536", ("reading",)),
+            ("table", "1536-1536", ("reading",)),
+            ("posts", "1536-1536", ("reading",)),
+            ("shell", "1536-1536", ("reading",)),
+            ("settings", "1536-1536", ("default",)),
+            ("questions", "1536-1536", ("default",)),
+            ("one-screen", "1536-1536", ("reading",)),
+        )
+        for role in roles
+    },
+    "fill-narrow-window": (
+        "fill-routine.html",
+        [
+            *("--widths", "390-900", "--step", "510"),
+            *("--records", "--brief", "page=reading"),
+            *("--parts", os.path.join(FIXTURES, "tier01-parts.json")),
+        ],
+    ),
     "records-narrow": (
         "tier01-fault.html",
         ["--widths", "400-500", "--step", "100", "--records", *RECORD_FACTS],
@@ -1584,6 +1620,61 @@ class Records(unittest.TestCase):
         self.assertEqual(width("reading-column"), [])
         self.assertEqual(width("reading-wide"), ["main > img"])
 
+    def width_faults(self, run, answer):
+        code, stdout, stderr, found, _ = DONE[run]
+        self.assertEqual(code, 1 if answer == "fail" else 0, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.content-width"], answer)
+        return [
+            (r["subject"], r["detail"].split(",")[0])
+            for r in found["records"]["ranges"]
+            if r["kind"] == "content-width"
+        ]
+
+    def test_a_long_page_of_like_items_in_a_narrow_column_fails_whatever_its_role_774(
+        self,
+    ):
+        items = " with its list or repeated blocks"
+        for run, faults in {
+            "fill-routine-reading": [("ol#moves", f"fills 704 px{items}")],
+            "fill-routine-default": [("div.wrap", "caps the main content at 704 px")],
+            "fill-narrow-list-reading": [("ul#steps", f"fills 504 px{items}")],
+            "fill-narrow-list-default": [("ul#steps", f"fills 504 px{items}")],
+            "fill-posts-reading": [("main#posts", f"fills 704 px{items}")],
+            "fill-shell-reading": [("ul#steps", f"fills 480 px{items}")],
+        }.items():
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "fail"), faults)
+
+    def test_like_items_that_fill_the_width_pass_with_their_line_length_774(self):
+        for name in ("columns", "index", "pane", "gutters"):
+            for role in ("reading", "default"):
+                run = f"fill-{name}-{role}"
+                with self.subTest(run):
+                    self.assertEqual(self.width_faults(run, "pass"), [])
+                    self.assertEqual(
+                        DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
+                    )
+
+    def test_controls_and_boxed_items_count_toward_the_filled_width_774(self):
+        for run in ("fill-settings-default", "fill-questions-default"):
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "pass"), [])
+
+    def test_prose_a_table_one_screen_a_canvas_and_a_narrow_window_owe_no_filled_width_774(
+        self,
+    ):
+        for run, answer in {
+            "fill-article-reading": "pass",
+            "fill-blocks-reading": "pass",
+            "fill-essay-reading": "pass",
+            "fill-table-reading": "pass",
+            "fill-one-screen-reading": "pass",
+            "fill-routine-canvas": "no match",
+            "fill-narrow-window": "no match",
+        }.items():
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, answer), [])
+
     def test_the_narrow_checks_read_a_partial_sweeps_narrowest_width_or_say_they_cannot(
         self,
     ):
@@ -1929,20 +2020,26 @@ class Records(unittest.TestCase):
             )
             self.assertEqual(subjects(served, out), [])
 
-    def test_a_record_table_with_no_phone_width_line_exits_2(self):
-        with tempfile.TemporaryDirectory() as out:
-            table = pathlib.Path(out, "t.table")
-            table.write_text("vault.false-floor | fold | none\n")
-            r = run_it(
-                os.path.join(FIXTURES, "tier01-clean.html"),
-                "--out",
-                out,
-                "--records",
-                "--table",
-                table,
-            )
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("no phone-width line", r.stderr)
+    def test_a_record_table_missing_a_line_its_checks_read_exits_2(self):
+        width = "vault.content-width | content-width | reading 864 or text in 2/3, default 1020-1300\n"
+        phone = "vault.content-columns | phone-width | under 600\n"
+        for lines, lacks in (
+            ("vault.false-floor | fold | none\n", "no phone-width line"),
+            (width + phone, "no line-length line"),
+        ):
+            with self.subTest(lacks), tempfile.TemporaryDirectory() as out:
+                table = pathlib.Path(out, "t.table")
+                table.write_text(lines)
+                r = run_it(
+                    os.path.join(FIXTURES, "tier01-clean.html"),
+                    "--out",
+                    out,
+                    "--records",
+                    "--table",
+                    table,
+                )
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn(lacks, r.stderr)
 
     def test_a_check_lacking_its_part_or_brief_fact_is_not_judged_and_says_why(self):
         code, stdout, stderr, found, _ = DONE["records-bare"]
