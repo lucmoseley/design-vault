@@ -23,8 +23,8 @@
 | Setup, first web round | `document` | The repo already holds a built site and no DESIGN.md: record the site's current look. Otherwise leave DESIGN.md to the documenter below. |
 | Setup, first web round | `hooks on` | Turns on the detector that checks every UI edit. |
 | Every session | `impeccable context` | The skill's own setup, run once. Report a `CONTEXT_STALE` line to the founder and leave it; he may ask for `doctor`. |
-| Brief | `shape` | Its discovery interview settles a web surface's Intent: two or three questions, then a confirmed brief. Stop it before it picks a look. |
-| Round one | `concept-seed` | Run once, `--scope direction` where the look is open (a redesign, a new project) or `--scope surface` where the look is settled and only the page is new. Its assigned direction and challengers fill only the directions that neither a judged reference nor the precedent note (design-round §1b) seeds, each fused into a direction card. Skip its decision page. |
+| Brief | `shape` | Its discovery interview settles a web surface's Intent: two or three questions, in design-round's [question forms](../SKILL.md#ask-or-infer), then a confirmed brief. Stop it before it picks a look. |
+| Round one | `concept-seed` | Run once, `--scope direction` where the look is open (a redesign, a new project) or `--scope surface` where the look is settled and only the page is new, and `--mode <mode>`, the page's mode from Intent. Its assigned direction and challengers fill only the directions that neither a judged reference nor the precedent note (design-round §1b) seeds, each fused into a direction card. Skip its decision page. |
 | Round one | new-work | Builds each candidate from its card: new-work §6, code-first, then its §7 inspection and finish reviewer. The card's fields are its direction contract. |
 | Later rounds | the axis command | Each variant runs the command for its axis (below), scoped to the section the delta names. |
 | Critic | `critique`, `audit` | design-critique §1: the building session dispatches `critique`'s Assessment A and Assessment B as two isolated subagents (gate-check §3), and the whole-page critic merges their reports and runs `audit`. |
@@ -67,7 +67,7 @@ A delta naming one axis gets three variants of that command at different strengt
 
 ## House overrides
 
-The precedence levels are the house's [source precedence](../../design-critique/references/house-principles.md#source-precedence). A finding from impeccable or its detector that a struck rule raised is no finding. One that a conditioned rule raised outside its condition is no finding either. Where the house sets a rule in impeccable's place, the rule is a record in design-critique's [rules/](../../design-critique/rules/), named below; this section says which impeccable line it overrides and why (#272).
+The precedence levels are the house's [source precedence](../../design-critique/references/house-principles.md#source-precedence). A finding from impeccable or its detector that a struck rule raised is no finding. One that a conditioned rule raised outside its condition is no finding either. Where the house sets a rule in impeccable's place, the rule is a record in design-critique's [rules/](../../design-critique/rules/) or a section of design-round, named below; this section says which impeccable line it overrides and why (#272).
 
 ### Struck or corrected
 
@@ -77,6 +77,7 @@ The precedence levels are the house's [source precedence](../../design-critique/
 - **Device-width breakpoints** (`adapt`: "Mobile: 320px-767px…", "640, 768, 1024px"): struck, for `vault.breakpoints`, as `adapt`'s own next line says.
 - **Ripples as touch feedback** (`adapt`: "ripples, highlights"): `vault.press-state`. The touch feedback stands; the ripple is struck as its form, since it is one design system's pressed-state value and a value comes from the project's value system ([dependency order](../../design-critique/references/house-principles.md#dependency-order), step 4).
 - **At most 4 visible options** (`critique`: "≤4 visible options", "8+ items: Overloaded"): struck as a count, for `vault.option-sets`. Short-term memory limits what a visitor holds, not what a grouped list can show.
+- **The mode by document type** (`SKILL.md` §Modes: Read is "Docs, articles, guides, help, changelogs"): design-round's [mode test](../SKILL.md#the-mode-test), which sorts by the reader's act. A guide followed step by step is a task, and [Diátaxis](https://diataxis.fr/compass/) too sorts a page by whether it directs action or describes, for work or for study.
 
 ### Conditions added
 
