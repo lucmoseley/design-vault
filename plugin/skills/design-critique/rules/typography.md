@@ -345,9 +345,9 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: treatment
-- inputs: where the number sits (a column, table or list compared down; a value updating in place; running text; beside or in capitals); the face's `tnum`, `lnum`, `pnum` and `onum`
+- inputs: where the number sits (a column, table or list compared down; a value updating in place; running text; beside or in capitals), the script reading a number as a value where the whole text of its cell, live region or paragraph has 12 letters or fewer, and as running text above that; the face's `tnum`, `lnum`, `pnum` and `onum`
 - output: compared or updating: `tabular-nums lining-nums`; running text: proportional (the face's default if proportional); beside or in capitals: lining; old-style only in lowercase running text; a face with no `tnum`: `vault.figure-face`
-- target: Set compared and updating numbers with `font-variant-numeric: tabular-nums lining-nums`, numbers in sentences proportional, and lining figures beside capitals.
+- target: Set compared and updating numbers with `font-variant-numeric: tabular-nums lining-nums`, numbers in sentences proportional, in a table cell or live region too, and lining figures beside capitals.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#figures
 - ledger: TYF-24, TYF-40, TYF-41, TYF-43, TYF-44
