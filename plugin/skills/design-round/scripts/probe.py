@@ -1555,12 +1555,16 @@ def judged(rule, rows, refs, memo):
 def _grouped(rule, rows):
     if not rule.read.within:
         return [(row, (None, rule.select.text)) for row in rows]
-    homes = [[tuple(g) for g in row["groups"][rule.read.within]] for row in rows]
+    covered = [[tuple(g) for g in row["groups"][rule.read.within]] for row in rows]
     values = [_value(rule.read, row)[0] for row in rows]
-    settled = {(at[0], v) for at, v in zip(homes, values, strict=True) if len(at) == 1}
+    settled = {
+        (groups[0], value)
+        for groups, value in zip(covered, values, strict=True)
+        if len(groups) == 1
+    }
     return [
-        (row, next((g for g in at if (g, v) in settled), at[0]))
-        for row, at, v in zip(rows, homes, values, strict=True)
+        (row, next((g for g in groups if (g, value) in settled), groups[0]))
+        for row, groups, value in zip(rows, covered, values, strict=True)
     ]
 
 
