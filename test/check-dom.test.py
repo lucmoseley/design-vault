@@ -410,20 +410,16 @@ class TheBlocks(unittest.TestCase):
             table("when nothing here\nvault.x | css:p | count | = 0")
 
 
-LANDMARKS = [
+LANDMARK_ELEMENTS = [
     b._replace(rules=[r for r in b.rules if r.id == "vault.landmark-elements"])
     for b in BLOCKS
     if any(r.id == "vault.landmark-elements" for r in b.rules)
 ]
 HOME_IMAGE = '<img alt="Sea Hostel home" width="40" height="40">'
-FOOTER_NAMES = ("site-footer", "page-footer", "global-footer", "footer", "colophon")
-BANNER_NAMES = (
-    "site-header",
-    "global-header",
-    "header",
-    "page-header",
-    "masthead",
-)
+SITE_FOOTERS = ("site-footer", "page-footer", "global-footer")
+SITE_BANNERS = ("site-header", "global-header")
+GENERIC_FOOTERS = ("footer", "colophon")
+GENERIC_BANNERS = ("header", "page-header", "masthead")
 
 
 def named_blocks(names):
@@ -443,7 +439,7 @@ def in_each(tags, body):
 class TheLandmarkElements(unittest.TestCase):
     def missed(self, body, parts=None):
         with tempfile.TemporaryDirectory() as d:
-            f = found(local(d, body), LANDMARKS, parts or {}, set())[
+            f = found(local(d, body), LANDMARK_ELEMENTS, parts or {}, set())[
                 "vault.landmark-elements"
             ]
         self.assertEqual(f["answer"], "fail" if f["misses"] else "pass")
@@ -482,14 +478,20 @@ class TheLandmarkElements(unittest.TestCase):
             "p#mark": '<p id="mark">© 2026 Sea Hostel</p>',
             "p#range": '<p id="range">© Sea Hostel Ltd. 2019–<span>2026</span></p>',
             "p#word": '<p id="word">Copyright 2026 Sea Hostel</p>',
+            "p#name": '<p id="name">Copyright Sea Hostel Ltd. 2026. All rights reserved.</p>',
+            "p#late": '<p id="late">Sea Hostel. Copyright 2026</p>',
+            "p#typed": '<p id="typed">(c) 2026 Sea Hostel</p>',
             "p#after": '<p id="after">Sea Hostel, 2026 ©</p>',
+            "p#lines": '<p id="lines">Open since 2019<br>© 2026 Sea Hostel</p>',
             "div#beside": '<div id="beside">© 2026 Sea Hostel<ul><li>Beach Road</li></ul></div>',
             "a#privacy": '<p><a id="privacy" href="/p">Privacy &amp; cookies</a> | <a href="/c">Contact</a></p>',
             "a#terms": '<ul><li><a id="terms" href="/t">Terms and conditions</a></li></ul>',
+            "a#sale": '<p><a id="sale" href="/s">Booking terms (opens in a new tab)</a></p>',
+            "a#row": '<div style="display: flex"><p>1 Beach Road</p><a id="row" href="/r">Privacy</a></div>',
             "a#imprint": '<p>1 Beach Road<br><a id="imprint" href="/i">Imprint</a></p>',
             "a#impressum": '<p><a id="impressum" href="/i">Impressum</a></p>',
             "a#access": '<p><a id="access" href="/a">Accessibility statement</a></p>',
-            **named_blocks(FOOTER_NAMES),
+            **named_blocks(SITE_FOOTERS + GENERIC_FOOTERS),
         }
         body = "".join(signs.values())
         self.assertEqual(self.missed(body), sorted(signs))
@@ -497,9 +499,18 @@ class TheLandmarkElements(unittest.TestCase):
 
     def test_each_sign_of_a_banner_outside_one_is_named_878(self):
         signs = {
-            "a#home": f'<a id="home" href="/">{HOME_IMAGE}</a>',
+            **{
+                f"a#{name}": f'<a id="{name}" href="{to}">{HOME_IMAGE}</a>'
+                for name, to in (
+                    ("home", "/"),
+                    ("folder", "./"),
+                    ("index", "index.html"),
+                    ("root-index", "/index.html"),
+                    ("language", "/en-gb/"),
+                )
+            },
             "span#logo": '<a href="/start"><span id="logo">Sea Hostel</span></a>',
-            **named_blocks(BANNER_NAMES),
+            **named_blocks(SITE_BANNERS + GENERIC_BANNERS),
         }
         body, parts = "".join(signs.values()), {"logo": "#logo"}
         self.assertEqual(self.missed(body, parts), sorted(signs))
@@ -507,74 +518,67 @@ class TheLandmarkElements(unittest.TestCase):
             with self.subTest(landmark):
                 self.assertEqual(self.missed(in_each([landmark], body), parts), [])
 
+    def test_a_logo_in_a_home_link_is_named_once_878(self):
+        with tempfile.TemporaryDirectory() as d:
+            url = local(d, f'<a href="/"><span id="logo">{HOME_IMAGE}</span></a>')
+            f = found(url, LANDMARK_ELEMENTS, {"logo": "#logo"}, set())
+        self.assertEqual(
+            [m["subject"] for m in f["vault.landmark-elements"]["misses"]],
+            ["span#logo"],
+        )
+
     def test_what_only_resembles_a_banner_or_a_footer_passes_878(self):
         dialogs = ("dialog open", "div role=dialog", "div role=alertdialog")
-        logo = f'<a href="/">{HOME_IMAGE}</a>'
+        regions = ("main", "div role=main", "article", "section", "aside", "form")
         generic = "".join(
             f'<div class="{name}">Rooms</div>'
-            for name in (*FOOTER_NAMES[3:], *BANNER_NAMES[2:])
+            for name in GENERIC_FOOTERS + GENERIC_BANNERS
+        )
+        lone = '<a href="/p">Privacy policy</a>'
+        body = "".join(
+            (
+                f'<div hidden><p>© 2026 Sea</p><p>{lone}</p><a href="/">{HOME_IMAGE}</a></div>',
+                '<div class="footer" hidden>Sea</div>',
+                '<p id="sentence">Read our <a href="/p">privacy policy</a> first.</p>',
+                '<p style="display: flex">You agree to our <a href="/p">Privacy policy</a></p>',
+                in_each(("form", "label", "nav", "div class=gm-style", *dialogs), lone),
+                '<div class="gm-style"><p>Map data ©2026</p></div>',
+                '<p><a id="contents" href="#privacy">Privacy</a></p>',
+                '<p><a id="twin" href="/t">Terms</a></p><footer><a href="/t">Terms</a></footer>',
+                f'<div style="position: fixed; bottom: 0"><p>We use cookies.</p><p>{lone}</p></div>',
+                '<p><a id="cookies" href="/c">Cookie policy</a></p>',
+                '<h2><a id="tips" href="/b">Privacy tips for dorm guests</a></h2>',
+                "<figure>© 2023 Ana Ruiz<figcaption>© 2024 Ana Ruiz</figcaption></figure>",
+                "<pre>Copyright (c) 2020 Ana</pre>",
+                '<p id="year">Open since 2019</p>',
+                '<div class="banner">Beds from £9</div>',
+                in_each((*regions, *dialogs), generic),
+                '<div class="header"><header>Sea</header></div>',
+                '<div class="footer"><footer>Sea</footer></div>',
+                '<div id="unsigned">1 Beach Road</div>',
+            )
+        )
+        self.assertEqual(self.missed(body), [])
+
+    def test_an_image_or_a_link_that_is_no_logo_at_the_top_passes_878(self):
+        logo = f'<a href="/">{HOME_IMAGE}</a>'
+        elsewhere = "".join(
+            f'<a href="{to}">{HOME_IMAGE}</a>'
+            for to in ("/rooms", "/#rooms", "/?room=1", "https://example.org/")
         )
         for name, body in (
+            ("in main or after it", f"<main>{logo}</main>{logo}"),
             (
-                "a privacy link in a sentence",
-                '<p>Read our <a href="/p">privacy policy</a> first.</p>',
+                "below the first screen of a page with no main",
+                f'<div style="height: 100vh">Rooms</div>{logo}',
             ),
+            ("not an image link home", f'{elsewhere}<a href="/">Home</a>'),
             (
-                "a privacy link alone in a form, a label, a nav or a dialog",
-                in_each(
-                    ("form", "label", "nav", *dialogs),
-                    '<a href="/p">Privacy policy</a>',
-                ),
+                "a way back",
+                '<a href="/"><svg width="9" height="9"></svg>Back to home</a>',
             ),
-            (
-                "a privacy link alone in a notice fixed over the page",
-                '<div style="position: fixed; bottom: 0"><p>We use cookies.</p><p><a href="/p">Privacy policy</a></p></div>',
-            ),
-            (
-                "a promotion named banner",
-                '<div class="banner">Beds from £9</div>',
-            ),
-            ("a cookie link", '<p><a href="/c">Cookie policy</a></p>'),
-            (
-                "a link to a page about privacy",
-                '<h2><a href="/b">Privacy tips for dorm guests</a></h2>',
-            ),
-            (
-                "a dated photo credit",
-                "<figure>© 2023 Ana Ruiz<figcaption>© 2024 Ana Ruiz</figcaption></figure>",
-            ),
-            ("a licence in a code sample", "<pre>Copyright (c) 2020 Ana</pre>"),
-            ("a year with no copyright", "<p>Open since 2019</p>"),
-            (
-                "generic names inside a region",
-                in_each(
-                    (
-                        "main",
-                        "div role=main",
-                        "article",
-                        "section",
-                        "aside",
-                        "form",
-                        *dialogs,
-                    ),
-                    generic,
-                ),
-            ),
-            (
-                "a div round a real header and footer",
-                '<div class="header"><header>Sea</header></div><div class="footer"><footer>Sea</footer></div>',
-            ),
-            (
-                "content that is not drawn",
-                f'<div hidden><p>© 2026 Sea</p><p><a href="/p">Privacy</a></p>{logo}</div><div class="footer" hidden>Sea</div>',
-            ),
-            ("a logo in main or after it", f"<main>{logo}</main>{logo}"),
-            (
-                "a logo below the first screen of a page with no main",
-                f'<div style="height: 1200px">Rooms</div>{logo}',
-            ),
-            ("an image link elsewhere", f'<a href="/rooms">{HOME_IMAGE}</a>'),
-            ("a home link in words", '<a href="/">Home</a>'),
+            ("a footer's", f"<footer>{logo}</footer>"),
+            ("beside the header's own logo", f"<header>{logo}</header>{logo}"),
         ):
             with self.subTest(name):
                 self.assertEqual(self.missed(body), [])

@@ -73,13 +73,16 @@ are written onto it as attributes, for attr: lines to read:
                          white-space keeps spaces (pre, pre-wrap or
                          break-spaces): its text as written, each space,
                          tab and line break shown as ␠, ␉ and ␤
-  data-vault-dated       on the smallest element holding a line of text that
-                         names a year: those lines, " ␤ "-joined
-  data-vault-lone-link   on a link whose line holds no words outside links and
-                         buttons, and which no fixed box holds: its name
+  data-vault-dated       on the smallest element holding a line of text with
+                         four digits together, as a year has: those lines,
+                         " ␤ "-joined
+  data-vault-lone-link   on a link to another page whose line holds no words
+                         outside links and buttons, which no fixed box holds
+                         and whose address no link in a footer has: its name
   data-vault-top-logo    on the declared logo, and on a link that holds an
-                         image and leads to the site's home: 1 where it starts
-                         in the first screen and comes before main
+                         image, leads to the site's home and is not named as a
+                         way back: 1 where it starts in the first screen and
+                         comes before main, unless a header holds another such
   data-vault-heads       on a div or span drawn as a block, holding phrasing
                          text alone, outside a heading, label, control,
                          nav or element with a role, and followed by a
@@ -426,7 +429,9 @@ STAMP_JS = r"""
     if (n.nodeType !== Node.ELEMENT_NODE) return;
     const { display } = getComputedStyle(n);
     if (display === 'none') return;
-    const breaks = n.tagName === 'BR' || !/^(inline|contents)/.test(display);
+    const boxes = /flex|grid/.test(getComputedStyle(n.parentElement).display);
+    const inSentence = boxes && [...n.parentElement.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.textContent.trim());
+    const breaks = n.tagName === 'BR' || !(inSentence || /^(inline|contents)/.test(display));
     if (breaks) lines.push([]);
     n.childNodes.forEach(readLines);
     if (breaks) lines.push([]);
@@ -436,12 +441,14 @@ STAMP_JS = r"""
     for (let at = el; at; at = at.parentElement) if (getComputedStyle(at).position === 'fixed') return true;
     return false;
   };
+  const inFooters = new Set([...document.querySelectorAll('footer a[href]')].map((a) => a.href));
+  const elsewhere = (a) => a.href.split('#')[0] !== location.href.split('#')[0];
   const range = document.createRange();
   for (const line of lines) {
     const held = line.filter((t) => t.textContent.trim());
     if (!held.length) continue;
     const text = squash(line.map((t) => t.textContent).join(''));
-    if (/\b(19|20)\d\d\b/.test(text)) {
+    if (/\d{4}/.test(text)) {
       range.setStart(held[0], 0);
       range.setEnd(held[held.length - 1], 0);
       const at = range.commonAncestorContainer;
@@ -452,16 +459,22 @@ STAMP_JS = r"""
     if (held.some((t) => /\p{L}/u.test(t.textContent) && !t.parentElement.closest('a, button'))) continue;
     for (const t of held) {
       const link = t.parentElement.closest('a[href]');
-      if (link && !inFixed(link)) set(link, 'lone-link', accessible(link));
+      if (link && elsewhere(link) && !inFixed(link) && !inFooters.has(link.href)) set(link, 'lone-link', accessible(link));
     }
   }
 
   const mains = [...document.querySelectorAll('main, [role=main i]')].filter(drawn);
-  const home = (a) => a.origin === location.origin && a.pathname === '/' && !a.search && !a.hash;
+  const folder = new URL('.', location.href).pathname;
+  const home = (a) => {
+    if (a.origin !== location.origin || a.search || a.hash) return false;
+    const path = a.pathname.replace(/index\.html?$/, '');
+    return path === '/' || /^\/[a-z]{2}(-[a-z]{2})?\/?$/i.test(path) || (location.protocol === 'file:' && path === folder);
+  };
   const logos = logo ? [...document.querySelectorAll(logo)] : [];
   const homeImages = [...document.querySelectorAll('a[href]')]
-    .filter((a) => home(a) && a.querySelector('img, svg') && !logos.some((l) => l.contains(a) || a.contains(l)));
-  for (const el of [...logos, ...homeImages]) {
+    .filter((a) => home(a) && a.querySelector('img, svg') && !/\bback\b/i.test(accessible(a)) && !logos.some((l) => l.contains(a) || a.contains(l)));
+  const candidates = [...logos, ...homeImages];
+  for (const el of candidates.some((c) => c.closest('header') && drawn(c)) ? [] : candidates) {
     const first = el.getBoundingClientRect().top + scrollY < innerHeight;  // ruling:R878-3
     const leads = mains.every((m) => m.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING);  // ruling:R878-3
     if (first && leads) set(el, 'top-logo', 1);
