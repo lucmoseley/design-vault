@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-fault="vault.orientation:1 vault.orientation:2 vault.orientation:3 vault.orientation:4">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,6 +25,12 @@ label, input, select, textarea { display: block; }
 .drop { border: 2px dashed #888; padding: 16px; }
 /* fault: vault.rtl-fixed-icons: the search glass is mirrored right to left */
 [dir=rtl] svg.search { transform: scaleX(-1); }
+/* fault: vault.orientation: a phone's landscape turns the page a quarter round */
+@media (orientation: landscape) and (max-height: 400px) { body { rotate: 90deg; } }
+/* fault: vault.orientation: a tablet's portrait hides the page */
+@media (orientation: portrait) and (min-width: 700px) and (max-width: 800px) { main { display: none; } }
+/* fault: vault.orientation: a tablet's landscape asks for the device to be turned */
+@media (orientation: landscape) and (min-width: 1000px) and (max-width: 1100px) { body::before { content: "Please rotate your device"; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .code { counter-reset: line; }
 .code .ln { display: block; }
@@ -177,6 +183,8 @@ const drop = document.getElementById('drop');
 drop.addEventListener('dragover', (e) => e.preventDefault());
 drop.addEventListener('drop', (e) => e.preventDefault());
 window.addEventListener('devicemotion', () => {});
+// fault: vault.orientation: the page asks for a portrait lock
+screen.orientation.lock('portrait').catch(() => {});
 </script>
 </body>
 </html>

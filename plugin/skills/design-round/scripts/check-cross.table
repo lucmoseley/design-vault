@@ -5,3 +5,4 @@ vault.multiple-ways | ways | >= 2
 vault.multiple-ways | home-hub | pages <= 4
 vault.flow-back | back
 vault.prefilled-repeat | repeat
+vault.same-body-size | body-size

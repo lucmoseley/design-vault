@@ -117,6 +117,8 @@ def page(**over):
             ["Good", "400", "normal", "normal", {"Il": 0.4, "I1": 0.4, "l1": 0.4}]
         ],
         images=[],
+        preloads=[],
+        first_view=[],
         stores={"local storage": []},
         unread=[],
         failed_faces=[],
@@ -189,6 +191,7 @@ class FixturePages(unittest.TestCase):
             "vault.type-axes": "flex.woff",
             "vault.icon-vector": "icon.png",
             "vault.cookie-banner": "_ga",
+            "vault.font-preload": "no crossorigin",
         }
         self.assertEqual(set(token), marked)
         for f in got["findings"]:
@@ -371,6 +374,39 @@ class WebPages(unittest.TestCase):
         self.assertEqual(len(got["misses"]), 1, got)
         self.assertIn("(Ł)", got["misses"][0]["what"])
 
+    def preloaded(self, *files, body=TEXT):
+        links = "".join(
+            f'<link rel="preload" as="font" href="{self.faces}/{f}" crossorigin>'
+            for f in files
+        )
+        return self.judged(links + body, "block")["vault.font-preload"]
+
+    def test_a_preloaded_file_draws_first_view_text_at_either_width_795(self):
+        latin, ext = "late.woff2?latin", "late.woff2?ext"
+        low = '<div style="height: 3000px"></div>'
+        tall = "<style>@media (width > 1000px) { div { display: none } }</style>"
+        for body, answer in (
+            (self.TEXT, "pass"),
+            (low + self.TEXT, "fail"),
+            (tall + low + self.TEXT, "pass"),
+            (f'<div style="opacity: 0">{self.TEXT}</div>', "fail"),
+            (f'<div style="font-family: serif">{self.TEXT}</div>', "fail"),
+        ):
+            with self.subTest(body):
+                got = self.preloaded(latin, body=body)
+                self.assertEqual(got["answer"], answer, got)
+        self.assertEqual(self.preloaded()["answer"], "no match")
+        self.assertEqual(self.preloaded(latin, ext)["answer"], "pass")
+
+    def test_two_files_at_most_are_preloaded_each_woff2_795(self):
+        latin, ext = "late.woff2?latin", "late.woff2?ext"
+        got = self.preloaded(latin, latin, ext)
+        self.assertEqual(got["answer"], "pass", got)
+        got = self.preloaded(latin, ext, "late.woff2?third")
+        self.assertIn("preloads 3 font files", got["misses"][0]["what"])
+        (miss,) = self.preloaded(latin, "late.ttf")["misses"]
+        self.assertEqual(miss["what"], "is not a woff2 file")
+
     def test_a_page_that_stores_nothing_owes_no_cookies_page(self):
         for sheet in (None, "block"):
             with self.subTest(sheet=sheet):
@@ -460,7 +496,8 @@ class WebPages(unittest.TestCase):
             proc.stdout,
         )
         self.assertEqual(got.pop("vault.cookie-banner")["answer"], "pass")
-        self.assertEqual(got.pop("vault.icon-vector")["answer"], "no match")
+        for record in ("vault.icon-vector", "vault.font-preload"):
+            self.assertEqual(got.pop(record)["answer"], "no match")
         for record, finding in got.items():
             with self.subTest(record=record):
                 self.assertEqual(finding["answer"], "not judged", finding)
