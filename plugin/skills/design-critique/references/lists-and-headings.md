@@ -50,7 +50,7 @@ Record: `vault.heading-numbering`.
 
 Records: `vault.auto-numbering`, `vault.number-in-html`.
 
-- **Why.** Typed numbers go wrong at the first insertion. A number drawn by `::before` or by a list marker is not in the page's text, so a reader cannot search for it or copy it.
+- **Why.** Typed numbers go wrong at the first insertion. A number drawn by `::before` or by a list marker is not in the page's text, so a reader who copies the passage loses it.
 - **Trade-off.** A build step is more to set up than a CSS counter, which suits a number that only decorates.
 - **Clash.** `vault.list-markup` bars typed bullets and numbers. A number a build step writes is not typed.
 
