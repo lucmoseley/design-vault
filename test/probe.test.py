@@ -289,6 +289,33 @@ class Reads(unittest.TestCase):
             (["div.wrap > p:nth-of-type(1)", "div.wrap > p:nth-of-type(2)"],) * 2,
         )
 
+    def test_line_reads_count_the_whole_element_or_its_own_text_874(self):
+        page = (
+            "data:text/html,<style>li{width:9em;font:16px monospace}</style>"
+            "<ul><li id=own>one<p>two<br>three</p></li><li id=none><p>four</p></li></ul>"
+        )
+        got = values(
+            page,
+            "A | css:li | lines | >= 1\n"
+            "B | css:li | own-lines | >= 1\n"
+            "C | css:li | measure | present\n",
+        )
+        self.assertEqual(
+            got,
+            [
+                {"li#own": (3, "pass"), "li#none": (1, "pass")},
+                {"li#own": (1, "pass"), "li#none": (0, "miss")},
+                {"li#own": (3, "pass"), "li#none": (None, "miss")},
+            ],
+        )
+
+    def test_a_line_read_of_the_parent_is_not_the_elements_own_874(self):
+        got = values(
+            "data:text/html,<div>one<br>two<br><b id=b>three</b></div>",
+            "A | css:b | lines | = 1\nB | css:b where lines = 1 | parent lines | = 3",
+        )
+        self.assertEqual(got, [{"b#b": (1, "pass")}, {"b#b": (3, "pass")}])
+
     def test_a_value_it_cannot_compare_is_not_judged(self):
         (got,) = values(CASCADE, "A | css:#var-short | style:margin | >= 4px\n")
         self.assertEqual(got["p#var-short"], ("12px 0px", "unjudged"))
