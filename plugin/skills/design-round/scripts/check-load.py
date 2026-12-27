@@ -39,7 +39,9 @@ loaded file by its PostScript name. A stylesheet from another site whose rules
 the page may not read is parsed for its @font-face rules from the body the
 page loaded, or fetched from its address where it holds none; one it cannot
 fetch either is named, and a text whose family no read rule names is not
-judged.
+judged. An optional or fallback face is drawn however late it loads. A web face
+that fails to load is named, and no check of that face is judged on a text it
+should draw.
 --parts is the building session's parts declaration: it names the
 cookie-banner, without which vault.cookie-banner is not judged, and any icon
 parts beyond those found by size.
@@ -60,7 +62,9 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       an italic file
   features            every feature font-feature-settings switches on is in
                       the drawing file's GSUB or GPOS and has no font-variant
-                      or font-kerning property; no font-feature-settings or
+                      or font-kerning property; so is zero, frac, afrc or ordn
+                      where font-variant-numeric switches it on in a text
+                      holding a figure; no font-feature-settings or
                       font-variant declaration precedes a font shorthand in
                       one rule
   tabular             numbers in table cells, live regions and outputs are in
@@ -77,11 +81,15 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       button, navigation, list item or label at most N px
                       each way
   banner A, B, …      the declared cookie-banner shows where, and only where,
-                      the page needs consent: it sets a cookie or storage key
-                      beginning with a listed name, sets a cookie for another
-                      site, or requests or names in a script a listed host
-                      (a value holding a dot)
-  cookies-page RE     a link in the footer matches RE by its text or address
+                      the page needs consent: it sets a cookie or storage
+                      entry beginning with a listed name, sets a cookie for
+                      another site, or requests or names in a script a listed
+                      host (a value holding a dot)
+  cookies-page RE     where the page stores anything (a cookie, or a local
+                      storage, session storage, IndexedDB, Cache Storage or
+                      service worker entry) or needs consent by the banner
+                      line, a link in the footer matches RE by its text or
+                      address
 
 Each record id's finding is fail where any check misses, else not judged
 where a check could not run, else pass, or no match where nothing on the page
@@ -118,6 +126,7 @@ from fail_open import expected  # noqa: E402
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 fontfile = siblings.load(HERE, "font-file.py")
+conditions = siblings.load(HERE, "conditions.py")
 probe = siblings.load(HERE, "probe.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -315,6 +324,13 @@ EQUIVALENT = {
         "font-variant-east-asian",
     ),
 }
+# The feature tag each value switches on: https://www.w3.org/TR/css-fonts-4/#font-variant-numeric-prop
+NUMERIC = {
+    "slashed-zero": "zero",
+    "diagonal-fractions": "frac",
+    "stacked-fractions": "afrc",
+    "ordinal": "ordn",
+}
 FEATURE_PROPERTY = re.compile(r"font-feature-settings|font-variant(-[a-z-]+)?")
 PAIRS = (("I", "l"), ("I", "1"), ("l", "1"))
 SMALL_CAPS = {"small-caps": ("smcp",), "all-small-caps": ("smcp", "c2sc")}
@@ -411,7 +427,7 @@ READ_JS = (
     const read = { where: where(el), text: own, family: cs.fontFamily, weight: cs.fontWeight,
       style: cs.fontStyle, stretch: cs.fontStretch, size: parseFloat(cs.fontSize),
       caps: cs.fontVariantCaps, synthesis: cs.fontSynthesisSmallCaps,
-      features: cs.fontFeatureSettings, variations: cs.fontVariationSettings,
+      features: cs.fontFeatureSettings, numeric: cs.fontVariantNumeric, variations: cs.fontVariationSettings,
       numbers: /\d/.test(own) && !!el.closest(NUMBERS) };
     if (read.numbers) {
       const probe = document.createElement("span");
@@ -438,12 +454,9 @@ READ_JS = (
     images.push({ where: where(el), src, width: box.width, height: box.height,
       action: !!el.closest(ACTION), declared: declared.some((d) => d === el || d.contains(el)) });
   }
-  const keys = (store) => { try { return Object.keys(store()); } catch (e) { return null; } };
-  const local = keys(() => localStorage), session = keys(() => sessionStorage);
   const footer = [...document.querySelectorAll('footer, [role="contentinfo"]')];
   return {
     faces, unreadSheets, texts, images,
-    stores: local && session ? [...local, ...session] : null,
     scripts: [...document.scripts].filter((s) => !s.src).map((s) => s.textContent),
     styles: [...document.querySelectorAll("style")].map((s) => s.textContent),
     inline: [...document.querySelectorAll("[style]")].map((e) => [where(e), e.getAttribute("style")]),
@@ -455,11 +468,41 @@ READ_JS = (
 """
 )
 
+STORES_JS = r"""
+async () => {
+  const names = {
+    "local storage": () => Object.keys(localStorage),
+    "session storage": () => Object.keys(sessionStorage),
+    "IndexedDB": async () => (await indexedDB.databases()).map((d) => d.name),
+    "Cache Storage": async () => window.caches ? await caches.keys() : [],
+    "service worker": async () => navigator.serviceWorker
+      ? (await navigator.serviceWorker.getRegistrations()).map((r) => r.scope) : [],
+  };
+  const read = {};
+  for (const [store, list] of Object.entries(names)) {
+    try { read[store] = await list(); } catch (e) { read[store] = null; }
+  }
+  return read;
+}
+"""
+
+FAILED_FOR_JS = r"""
+async ({ families, weight, style, text }) => {
+  const failed = [];
+  for (const family of families) {
+    try { await document.fonts.load(`${style} ${weight} 16px ${family}`, text); }
+    catch (e) { if (e.name !== "NetworkError") throw e; failed.push(family); }
+  }
+  return failed;
+}
+"""
+
 DISTINCT_JS = r"""
 async ({ family, weight, style }) => {
   const S = 200, N = 64;
   const font = `${style} ${weight} ${S}px ${family}`;
-  await document.fonts.load(font, "Il1");
+  try { await document.fonts.load(font, "Il1"); }
+  catch (e) { if (e.name !== "NetworkError") throw e; return null; }
   const ink = (ch) => {
     const c = document.createElement("canvas"); c.width = S * 2; c.height = S * 2;
     const x = c.getContext("2d"); x.font = font; x.fillText(ch, S / 2, S * 1.5);
@@ -536,7 +579,7 @@ def unbrotli(context):
 
 
 def read_files(browser, url, *, declared, timeout):
-    context = browser.new_context()
+    context = runner.new_context(browser)
     try:
         page = context.new_page()
         page.set_default_timeout(timeout)
@@ -544,7 +587,7 @@ def read_files(browser, url, *, declared, timeout):
         page.on("response", lambda r: responses.append(r))
         page.on("request", lambda r: requested.append(r.url))
         page.goto(url, wait_until="load")
-        page.evaluate("document.fonts.ready.then(() => true)")
+        failed = conditions.failed_families(page)
         read = page.evaluate(
             READ_JS,
             {"icon": declared.get("icon"), "banner": declared.get("cookie-banner")},
@@ -561,6 +604,7 @@ def read_files(browser, url, *, declared, timeout):
             text["fonts"] = cdp.send("CSS.getPlatformFontsForNode", {"nodeId": node})[
                 "fonts"
             ]
+            text["failed"] = _failed_for(page, text, set(failed.values()))
         from playwright.sync_api import Error as PlaywrightError
 
         bodies, unread = {}, []
@@ -617,7 +661,9 @@ def read_files(browser, url, *, declared, timeout):
             ]
             for family, weight, style in faces
         ]
+        read["failed"] = list(failed)
         read["cookies"] = context.cookies()
+        read["stores"] = page.evaluate(STORES_JS)
         read["requested"] = requested
         read["unread"] = unread
         read["bodies"] = {u: (kind, data) for u, (kind, data) in bodies.items()}
@@ -626,6 +672,22 @@ def read_files(browser, url, *, declared, timeout):
         return read
     finally:
         context.close()
+
+
+def _failed_for(page, text, failed):
+    asked = {_css_family(f): f for f in _stack(text["family"]) if f in failed}
+    if not asked:
+        return []
+    got = page.evaluate(
+        FAILED_FOR_JS,
+        {
+            "families": list(asked),
+            "weight": text["weight"],
+            "style": text["style"],
+            "text": text["text"],
+        },
+    )
+    return [asked[f] for f in got]
 
 
 def _data_url(src):
@@ -688,6 +750,20 @@ class _Faces:
             return sorted(text["fonts"], key=lambda f: -f["glyphCount"])[:1]
         return [f for f in text["fonts"] if self.is_family(f, stack[0])]
 
+    def lost(self, text):
+        left = text["fonts"]
+        for family in _stack(text["family"]):
+            if family in text["failed"]:
+                return family
+            left = [f for f in left if not self.is_family(f, family)]
+            if not left:
+                break
+        return None
+
+
+def _never_loaded(family):
+    return f"the web face {family} never loaded"
+
 
 def findings(table, read, *, declared, undeclared):
     answers = rule_table.Answers(table, "where")
@@ -702,7 +778,10 @@ def findings(table, read, *, declared, undeclared):
         "opsz": _opsz,
         "vector": _vector,
         "banner": functools.partial(_banner, declared=declared, undeclared=undeclared),
-        "cookies-page": _cookies_page,
+        "cookies-page": functools.partial(
+            _cookies_page,
+            listed=[t for x in table if x.check == "banner" for t in x.value],
+        ),
     }
     for line in table:
         checks[line.check](answers, line, read, faces)
@@ -715,6 +794,9 @@ def _coverage(answers, line, read, faces):
         if not stack or not t["fonts"]:
             continue
         answers.met(line)
+        if lost := faces.lost(t):
+            answers.unjudged(line, t["where"], _never_loaded(lost))
+            continue
         first = faces.first(t)
         if read["faces_unread"] and stack[0].lower() not in faces.web:
             answers.unjudged(
@@ -761,6 +843,9 @@ def _on_purpose(used, later, faces):
 
 def _distinct(answers, line, read, faces):
     for family, weight, style, apart in read["distinct"]:
+        if apart is None:
+            answers.unjudged(line, family, _never_loaded(family))
+            continue
         for a, b in PAIRS:
             got = apart.get(a + b)
             if got is None:
@@ -779,6 +864,9 @@ def _small_caps(answers, line, read, faces):
     for t in read["texts"]:
         wanted = SMALL_CAPS.get(t["caps"])
         if not wanted:
+            continue
+        if lost := faces.lost(t):
+            answers.unjudged(line, t["where"], _never_loaded(lost))
             continue
         files = [pair for used in faces.first(t) for pair in faces.files(used)]
         if not files:
@@ -820,8 +908,14 @@ def _features(answers, line, read, faces):
             for tag, value in re.findall(r'"(\w{4})"\s*(\w*)', t["features"])
             if value in ("", "on") or (value.isdigit() and int(value) > 0)
         ]
-        if not on:
+        numeric = [
+            NUMERIC[value]
+            for value in t["numeric"].split()
+            if value in NUMERIC and re.search("[0-9]", t["text"])
+        ]
+        if not on and not numeric:
             continue
+        lost = faces.lost(t)
         files = [pair for used in faces.first(t) for pair in faces.files(used)]
         held = set().union(*(f.features for _, f in files)) if files else None
         answers.met(line)
@@ -832,6 +926,9 @@ def _features(answers, line, read, faces):
                     t["where"],
                     f'font-feature-settings switches on "{tag}", which {EQUIVALENT[tag]} sets',
                 )
+        for tag in [tag for tag in on if tag not in EQUIVALENT] + numeric:
+            if lost:
+                answers.unjudged(line, t["where"], f'"{tag}": {_never_loaded(lost)}')
             elif held is None:
                 answers.unjudged(
                     line,
@@ -882,6 +979,9 @@ def _tabular(answers, line, read, faces):
     for t in read["texts"]:
         if not t["numbers"]:
             continue
+        if lost := faces.lost(t):
+            answers.unjudged(line, t["where"], _never_loaded(lost))
+            continue
         answers.met(line)
         widths = sorted(set(t.get("advances", [])))
         if len(widths) > 1:
@@ -902,7 +1002,14 @@ def _drawn_by(read, faces):
     return [(src, read["fonts"][src], texts) for src, texts in out.items()]
 
 
+def _unread_axes(answers, line, read, faces):
+    for t in read["texts"]:
+        if lost := faces.lost(t):
+            answers.unjudged(line, t["where"], _never_loaded(lost))
+
+
 def _variable(answers, line, read, faces):
+    _unread_axes(answers, line, read, faces)
     for src, font, texts in _drawn_by(read, faces):
         answers.met(line)
         weights = {float(t["weight"]) for t in texts}
@@ -919,6 +1026,7 @@ def _variable(answers, line, read, faces):
 
 
 def _opsz(answers, line, read, faces):
+    _unread_axes(answers, line, read, faces)
     for src, font, texts in _drawn_by(read, faces):
         if "opsz" not in font.axes:
             continue
@@ -980,44 +1088,19 @@ def _banner(answers, line, read, faces, *, declared, undeclared):
         answers.unjudged(line, "page", why)
         return
     answers.met(line)
-    names = [t for t in line.value if "." not in t]
-    hosts = [t for t in line.value if "." in t]
-    site = urllib.parse.urlsplit(read["url"]).hostname or ""
-    why = []
-    for c in read["cookies"]:
-        domain = c["domain"].lstrip(".")
-        if any(c["name"].startswith(n) for n in names):
-            why.append(f"cookie {c['name']}")
-        elif not (site.endswith(domain) or domain.endswith(site)):
-            why.append(f"cookie {c['name']} for {domain}, another site")
-    why += [
-        f"storage key {k}"
-        for k in read["stores"] or ()
-        if any(k.startswith(n) for n in names)
-    ]
-    scripts = read["scripts"] + [
-        _text(d) for kind, d in read["bodies"].values() if kind == "script"
-    ]
-    for h in hosts:
-        if any(h in urllib.parse.urlsplit(u).netloc for u in read["requested"]):
-            why.append(f"a request to {h}")
-        elif any(h in s for s in scripts):
-            why.append(f"a script naming {h}")
-    if why and not read["banner"]:
-        answers.miss(
-            line,
-            "page",
-            f"needs consent ({'; '.join(why)}), and no cookie-banner shows",
-        )
-    elif why:
-        return
-    elif blind := [
-        f"{kind} {_short(url)}" for url, kind, _ in read["unread"] if kind == "script"
-    ] + (["the page's storage"] if read["stores"] is None else []):
+    storage = _storage(read, line.value)
+    if storage.consent:
+        if not read["banner"]:
+            answers.miss(
+                line,
+                "page",
+                f"needs consent ({'; '.join(storage.consent)}), and no cookie-banner shows",
+            )
+    elif storage.unread:
         answers.unjudged(
             line,
             "page",
-            f"{', '.join(blind)} could not be read, so consent is not ruled out",
+            f"{', '.join(storage.unread)} could not be read, so consent is not ruled out",
         )
     elif read["banner"]:
         answers.miss(
@@ -1027,15 +1110,68 @@ def _banner(answers, line, read, faces, *, declared, undeclared):
         )
 
 
-def _cookies_page(answers, line, read, faces):
-    answers.met(line)
-    if read["footer"] is None:
-        answers.miss(line, "page", "no footer, so no footer link to a cookies page")
-    elif not any(
+Storage = collections.namedtuple("Storage", "held consent unread")
+
+
+def _storage(read, listed):
+    names = [t for t in listed if "." not in t]
+    hosts = [t for t in listed if "." in t]
+    entries = [(store, k) for store, keys in read["stores"].items() for k in keys or ()]
+    site = urllib.parse.urlsplit(read["url"]).hostname or ""
+    consent = []
+    for c in read["cookies"]:
+        domain = c["domain"].lstrip(".")
+        if any(c["name"].startswith(n) for n in names):
+            consent.append(f"cookie {c['name']}")
+        elif not (site.endswith(domain) or domain.endswith(site)):
+            consent.append(f"cookie {c['name']} for {domain}, another site")
+    consent += [
+        f"{store} entry {k}"
+        for store, k in entries
+        if any(k.startswith(n) for n in names)
+    ]
+    scripts = read["scripts"] + [
+        _text(d) for kind, d in read["bodies"].values() if kind == "script"
+    ]
+    for h in hosts:
+        if any(h in urllib.parse.urlsplit(u).netloc for u in read["requested"]):
+            consent.append(f"a request to {h}")
+        elif any(h in s for s in scripts):
+            consent.append(f"a script naming {h}")
+    return Storage(
+        held=[f"cookie {c['name']}" for c in read["cookies"]]
+        + [f"{store} entry {k}" for store, k in entries],
+        consent=consent,
+        unread=[
+            f"{kind} {_short(url)}"
+            for url, kind, _ in read["unread"]
+            if kind == "script"
+        ]
+        + [f"the page's {s}" for s, keys in read["stores"].items() if keys is None],
+    )
+
+
+def _cookies_page(answers, line, read, faces, *, listed):
+    if any(
         line.value.search(text) or line.value.search(href)
-        for text, href in read["footer"]
+        for text, href in read["footer"] or ()
     ):
-        answers.miss(line, "footer", f"no footer link matches {line.value.pattern}")
+        answers.met(line)
+        return
+    storage = _storage(read, listed)
+    if owed := storage.held or storage.consent:
+        where, lacks = (
+            ("page", "no footer, so no footer link to a cookies page")
+            if read["footer"] is None
+            else ("footer", f"no footer link matches {line.value.pattern}")
+        )
+        answers.miss(line, where, f"{lacks}, and the page has {'; '.join(owed)}")
+    elif storage.unread:
+        answers.unjudged(
+            line,
+            "page",
+            f"{', '.join(storage.unread)} could not be read, so storage is not ruled out",
+        )
 
 
 # guess, #313
@@ -1051,6 +1187,7 @@ def files_report(url, found, read):
     lines = [f"check-load --files: {url}"]
     for src, kind, why in read["unread"]:
         lines.append(f"  {kind} not read: {_short(src)}: {why}")
+    lines += [f"  {conditions.never_loaded(name)}" for name in read["failed"]]
     for src in read["faces_unread"]:
         lines.append(
             f"  stylesheet not read: {_short(src)}: its @font-face rules are unknown"
