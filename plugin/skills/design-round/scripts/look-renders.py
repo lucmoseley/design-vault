@@ -508,11 +508,15 @@ def images_of(run):
     return run.get("sheets", []) + [r["file"] for r in rows if "file" in r]
 
 
+def clear(prog, out):
+    conditions.clear_run(prog, out, "renders.json", images_of)
+
+
 def main(argv):
     args = parse(argv)
     render, lay_out, report = MODES[args.mode]
     os.makedirs(args.out, exist_ok=True)
-    conditions.clear_run("look-renders.py", args.out, "renders.json", images_of)
+    clear("look-renders.py", args.out)
 
     def run():
         with runner.chromium(frames.HASH_ARGS) as browser:

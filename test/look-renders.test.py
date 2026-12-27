@@ -377,17 +377,11 @@ class Bends(unittest.TestCase):
             )
 
 
-def clear(out):
-    look_renders.conditions.clear_run(
-        "look-renders.py", out, "renders.json", look_renders.images_of
-    )
-
-
 class Clear(unittest.TestCase):
     def test_an_out_folder_with_no_earlier_run_is_left_alone(self):
         with tempfile.TemporaryDirectory() as out:
             open(os.path.join(out, "notes.txt"), "w").close()
-            clear(out)
+            look_renders.clear("look-renders.py", out)
             self.assertEqual(os.listdir(out), ["notes.txt"])
 
     def test_an_unreadable_renders_json_stops_the_run_naming_it(self):
@@ -399,7 +393,7 @@ class Clear(unittest.TestCase):
                 self.assertRaises(SystemExit) as stop,
                 contextlib.redirect_stderr(io.StringIO()) as said,
             ):
-                clear(out)
+                look_renders.clear("look-renders.py", out)
             self.assertEqual(stop.exception.code, 2)
             self.assertIn(f"{path} is not a run", said.getvalue())
             self.assertTrue(os.path.exists(path))
