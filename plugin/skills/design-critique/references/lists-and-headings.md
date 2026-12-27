@@ -8,11 +8,11 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 ### One h1 and no skipped level
 
-Record: `vault.heading-outline`.
+Records: `vault.one-h1`, `vault.heading-outline`.
 
 - **Why.** Screen reader users jump from heading to heading, and a missing level leaves them wondering what they passed.
 - **Trade-off.** The levels a design wants by size may not be the ones the outline needs, so size is set by style and not by level.
-- **Clash.** `vault.heading-role-size` asks that no level is picked for its size. This record checks the order that results.
+- **Clash.** `vault.heading-role-size` asks that no level is picked for its size. These records check the count and order that result.
 
 ### How many heading levels
 
@@ -27,7 +27,7 @@ Record: `vault.heading-levels`.
 Record: `vault.heading-length`.
 
 - **Why.** People scan headings and read the first words. A long one wraps to four or five lines on a phone, and search results cut a title near 65 characters.
-- **Trade-off.** A heading that states a finding needs more words than a label does. The limit leaves room for a short sentence.
+- **Trade-off.** A heading that states a finding needs more words than a label does. The limit leaves room for a short sentence, and gives way where cutting would lose the meaning.
 - **Clash.** `vault.trust-plain-words` caps the sentences of task text at 25 words. This record is the tighter of the two for a heading.
 
 ### The h1 and the page title
@@ -48,9 +48,9 @@ Record: `vault.heading-numbering`.
 
 ### Automatic numbers
 
-Record: `vault.auto-numbering`.
+Records: `vault.auto-numbering`, `vault.number-in-html`.
 
-- **Why.** Typed numbers go wrong at the first insertion. A number drawn by CSS is not in the page's text, so a reader cannot search for it or copy it, and a page read without its styles loses it.
+- **Why.** Typed numbers go wrong at the first insertion. A number drawn by `::before` is not in the page's text, so a reader cannot search for it or copy it.
 - **Trade-off.** A build step is more to set up than a CSS counter, which suits a number that only decorates.
 - **Clash.** `vault.list-markup` bars typed bullets and numbers. A number a build step writes is not typed.
 
@@ -59,7 +59,7 @@ Record: `vault.auto-numbering`.
 Record: `vault.heading-indent`.
 
 - **Why.** Headings on one edge can be scanned in a straight line down the page. Stepped ones look scattered.
-- **Trade-off.** Indents do show level at a glance in a tree or a contents list, which this record leaves alone.
+- **Trade-off.** Indents do show level at a glance in a tree or a contents list, which this record leaves alone, as it does a centred heading.
 - **Clash.** `vault.alignment-lines` sets where the shared edge falls.
 
 ### Bullets or numbers
@@ -75,7 +75,7 @@ Record: `vault.list-type`.
 Records: `vault.marker-size`, `vault.marker-colour`.
 
 - **Why.** The marker shows where an item starts, and the item is what the reader came for. A number says something too, so it stays readable.
-- **Trade-off.** An accent on bullets adds a little brand to a plain list, and costs some of the accent's force elsewhere.
+- **Trade-off.** A step number drawn as a large badge is a feature of its own, which these records leave alone. An accent on bullets adds a little brand to a plain list, and costs some of the accent's force elsewhere.
 - **Clash.** `vault.list-marker` sets the marker's shape. `vault.text-accent` limits accent colour in the words themselves.
 
 ### Which numbers a list uses
@@ -84,7 +84,7 @@ Record: `vault.list-numbering`.
 
 - **Why.** Plain numerals are read fastest and never confused. A nested list in letters is easy to tell from its parent, and tiers name an item on their own.
 - **Trade-off.** Letters stop being quick to count past about G, so a long nested list is better in numerals or as a list of its own.
-- **Clash.** `vault.auto-numbering` puts a cited number in the HTML, tiers included.
+- **Clash.** `vault.number-in-html` holds a cited number in the HTML, tiers included.
 
 ### Where a list starts
 
@@ -131,7 +131,7 @@ Record: `vault.entry-gap`.
 Record: `vault.option-order`.
 
 - **Why.** Sizes in A to Z order are out of sequence, and few visitors know what a designer called a thing. Where they do know the name, as with countries, the alphabet is quickest.
-- **Trade-off.** GOV.UK starts from the alphabet because most-picked-first can favour one group of people over another. Atlassian avoids it because the order changes with the language. The record takes GOV.UK's order for names and for groups of people, sorted afresh in each language, and use for the rest.
+- **Trade-off.** GOV.UK starts from the alphabet because most-picked-first can favour one group of people over another. Atlassian avoids it because the order changes with the language. The record takes GOV.UK's order for names and for groups of people, sorted afresh in each language, and use or logic for the rest.
 - **Clash.** `vault.option-sets` groups a long set and promotes the filters that matter. This record orders the options within each group.
 
 ### Items under a parent

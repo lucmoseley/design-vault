@@ -225,15 +225,31 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.heading-outline
 - applies-when: web-surface; every page with headings
-- question: Does the page have exactly one `h1`, and in its main content does no heading sit more than one level below the heading before it?
+- question: In the main content, does no heading sit more than one level below the heading before it?
 - answered-by: script
 - writes: heading level order
 - yields-to: none
-- source: W3C WAI, Page Structure Tutorial, Headings (as read Dec 2026): "Skipping heading ranks can be confusing and should be avoided where possible", and "It is ok to skip ranks when closing subsections"; MDN, Heading elements (as read Dec 2026): "Prefer using only one <h1> per page and nest headings without skipping levels"; Atlassian, Heading (as read Dec 2026): "There should only be one rank 1 (<h1>) heading per page"; axe-core rule heading-order; strength: design-system guidance
+- source: W3C WAI, Page Structure Tutorial, Headings (as read Dec 2026): "Skipping heading ranks can be confusing and should be avoided where possible", and "It is ok to skip ranks when closing subsections"; Atlassian, Heading (as read Dec 2026): "Never skip lower heading levels"; axe-core rule heading-order, a best practice and not a WCAG failure; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
-- target: Give the page one `h1` naming what it is for, then go down one level at a time; going back up may skip levels. Headings in the header, sidebar and footer keep the same level on every page.
+- target: Go down one heading level at a time; going back up may skip levels.
+- script: owed
+- reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
+- ledger: TXL-91
+- status: staged
+
+### vault.one-h1
+- applies-when: web-surface; every page with headings
+- question: Does the page have exactly one `h1`, naming what the page is for?
+- answered-by: script
+- writes: h1 count
+- yields-to: none
+- source: MDN, Heading elements (as read Dec 2026): "Prefer using only one <h1> per page", several being allowed by the HTML standard but "not considered a best practice"; Atlassian, Heading (as read Dec 2026): "There should only be one rank 1 (<h1>) heading per page"; WebAIM, Semantic Structure (as read Dec 2026): "A page should typically have only one <h1>"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Give the page one `h1` that says what it is for.
 - script: owed
 - reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
 - ledger: TXL-91
@@ -256,17 +272,16 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.heading-length
-- applies-when: web-surface; every heading but a form's question, a quotation, or a published work's own title
-- question: Is each heading 65 characters or fewer, spaces included?
-- answered-by: script
+- applies-when: web-surface; every heading but a question (a form's, an FAQ's), a quotation, or a published work's own title
+- question: Does each heading run to about 65 characters or fewer, spaces included, longer only where a shorter wording would be unclear?
+- answered-by: look
 - writes: heading length
 - yields-to: level 2
-- source: GOV.UK, "Clear titles" (as read Dec 2026): "Your title should be 65 characters or less (including spaces)", with more allowed where it is essential; Atlassian, Applying typography (as read Dec 2026): "Use shorter titles that can be viewed easily on all screen sizes"; USWDS, Process list (as read Dec 2026), step headings "short enough to fit on one line, if possible"; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): "Shorter headlines require less cognitive effort"; holding section headings to the page title's limit is the house's; strength: design-system guidance
+- source: GOV.UK, "Clear titles" (as read Dec 2026): "Your title should be 65 characters or less (including spaces)", with more allowed where it is essential; Atlassian, Applying typography (as read Dec 2026): "Use shorter titles that can be viewed easily on all screen sizes"; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): "Shorter headlines require less cognitive effort"; holding section headings to the page title's limit is the house's; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: role
-- target: Write each heading as one short phrase of at most 65 characters, its telling words first; keep a step's heading to one line at desktop width.
-- script: owed
+- target: Write each heading as one short phrase of at most 65 characters, its telling words first; go over only where cutting would lose the meaning.
 - reasons: design-critique/references/lists-and-headings.md#how-long-a-heading-runs
 - ledger: OTH-1
 - status: staged
@@ -303,21 +318,36 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.auto-numbering
 - applies-when: web-surface; every page with numbered headings, sections, figures or footnotes
-- question: Are these numbers produced by a CSS counter or a build step, never typed by hand, and written into the HTML wherever a reader cites or follows them?
+- question: Are these numbers produced by a native `ol`, a CSS counter or a build step, never typed by hand?
 - answered-by: builder
 - writes: how numbers are produced
-- yields-to: none
-- source: WCAG 2.2 failure F87 (as read Dec 2026): "it is a failure to use these properties to insert non-decorative content", of `::before` and `::after`; web.dev Learn CSS, Counters (updated Aug 2025), counting headings and footnotes; web-features, `counter-set` Baseline since Dec 2023; strength: WCAG 2.2 A
+- yields-to: level 2
+- source: web.dev Learn CSS, Counters (updated Aug 2025), counting headings and footnotes with counters; web-features, `counter-set` Baseline since Dec 2023; Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026), on typed numbers: "a waste of time and prone to error"; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
-- target: Number sections, figures and footnotes in the build step, so the number is text a reader can find, copy and hear; use a CSS counter only where losing the number loses nothing.
+- target: Let a list, a counter or the build step number sections, figures and footnotes, so adding one renumbers the rest.
+- reasons: design-critique/references/lists-and-headings.md#automatic-numbers
+- ledger: TXL-70
+- status: staged
+
+### vault.number-in-html
+- applies-when: web-surface; every page with numbered headings, sections, figures or footnotes
+- question: Is each number a reader cites or follows (a section's, a clause's, a figure's, a footnote's) text in the HTML or a native `ol` number, never drawn by `::before` or `::after`?
+- answered-by: code
+- writes: where a cited number is held
+- yields-to: level 2
+- source: W3C, technique F87 (as read Dec 2026), now marked obsolete as a WCAG failure, on text put in by `::before` and `::after`; holding cited numbers in the HTML, so they can be searched for and copied, is the house's; strength: house
+- era: timeless
+- owner: vault
+- stage: function
+- target: Have the build step write cited numbers into the HTML, or let a native `ol` number them.
 - reasons: design-critique/references/lists-and-headings.md#automatic-numbers
 - ledger: TXL-70
 - status: staged
 
 ### vault.heading-indent
-- applies-when: web-surface; every column of text with more than one heading level
+- applies-when: web-surface; every column of text with more than one heading level, centred headings aside
 - question: Does every heading in a column start on the column's text edge or on one shared indent, never further in at each level?
 - answered-by: script
 - writes: heading indent
@@ -665,7 +695,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.marker-size
-- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place
+- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place nor a step number drawn as a badge
 - question: Is each marker set at 0.75 to 1 times its item's text size?
 - answered-by: script
 - writes: marker size
@@ -681,16 +711,16 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.marker-colour
-- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place
-- question: Does each marker take its item's text colour or the page's secondary text colour, or, for a bullet alone, an accent that marks no link or status, with every number at 4.5:1 or more against its ground?
+- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place nor a step number drawn as a badge
+- question: Does each marker take its item's text colour or the page's secondary text colour, or, for a bullet alone, an accent that marks no link or status?
 - answered-by: script
 - writes: marker colour
-- yields-to: level 2
-- source: WCAG 2.2 success criterion 1.4.3, for a number, which is text; Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026), hollow bullets preferred "because they're more subtle"; web.dev Learn CSS, Pseudo-elements (as read Dec 2026), `::marker` taking its own colour; the list of colours is the house's; strength: expert craft range
+- yields-to: vault.contrast, level 2
+- source: Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026), hollow bullets preferred "because they're more subtle"; web.dev Learn CSS, Pseudo-elements (as read Dec 2026), `::marker` taking its own colour; the list of colours is the house's; strength: expert craft range
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Let markers inherit the text colour, or quieten them to the secondary text colour with `::marker`; keep every number at 4.5:1.
+- target: Let markers inherit the text colour, or quieten them to the secondary text colour with `::marker`.
 - script: owed
 - reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
 - ledger: TXL-67
@@ -698,15 +728,15 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.list-numbering
 - applies-when: web-surface; every numbered list
-- question: Do numbered lists count 1, 2, 3 in the page language's own digits, a nested list taking lower-case letters, or tiers (1.1, 1.2) where its items are cited by number?
+- question: Do numbered lists count 1, 2, 3 in the page language's own digits, a nested list taking lower-case letters, or numerals again where it runs past seven items, or tiers (1.1, 1.2) where its items are cited by number?
 - answered-by: builder
 - writes: list numbering system
-- yields-to: level 2
-- source: Google developer documentation style guide, Lists (as read Dec 2026): nested sequential lists "are labeled with lowercase letters or lowercase Roman numerals"; Carbon, List styles (as read Dec 2026), nested ordered lists `lower-latin`; Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026), roman numerals "easy to confuse at a glance"; web.dev Learn CSS, Counters (updated Aug 2025), `counters(list-item, ".")` for tiers; MDN browser-compat-data (as read Dec 2026), `content` on `::marker` in Safari only from 27.3; strength: design-system guidance
+- yields-to: vault.list-markup, level 2
+- source: Google developer documentation style guide, Lists (as read Dec 2026): nested sequential lists "are labeled with lowercase letters or lowercase Roman numerals"; Carbon, List styles (as read Dec 2026), nested ordered lists `lower-latin`; Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026), roman numerals "easy to confuse at a glance" and letters slow to count "as we go past F, G, H"; web.dev Learn CSS, Counters (updated Aug 2025), `counters(list-item, ".")` for tiers; MDN browser-compat-data (as read Dec 2026), `content` on `::marker` in Safari only from 27.3; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Use `decimal`, then `lower-alpha` for a nested list. For cited tiers have the build step write each full number into the HTML, since an older Safari draws a tier made in `::marker` as a plain 1, 2, 3.
+- target: Use `decimal`, then `lower-alpha` for a short nested list. Hold cited tiers as `vault.number-in-html` says: an older Safari draws a tier made in `::marker` as a plain 1, 2, 3.
 - reasons: design-critique/references/lists-and-headings.md#which-numbers-a-list-uses
 - ledger: TXL-68
 - status: staged
@@ -742,8 +772,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.unstyled-list-role
-- applies-when: web-surface; every `ul` or `ol` outside `nav` whose markers are removed with `list-style: none`
-- question: Does each such list carry `role="list"`?
+- applies-when: web-surface; every `ul` or `ol` outside `nav` whose markers are removed with `list-style: none` and which has no other role, such as `menu` or `listbox`
+- question: Does each such list carry `role="list"`, so Safari still announces it as a list?
 - answered-by: script
 - writes: plain list role
 - yields-to: none
@@ -751,7 +781,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
-- target: Add `role="list"` to every list whose markers you remove, unless it sits in a `nav`.
+- target: Add `role="list"` to every list whose markers you remove, unless it sits in a `nav` or has a role of its own.
 - script: owed
 - reasons: design-critique/references/lists-and-headings.md#styled-or-plain
 - ledger: TXL-71
@@ -775,16 +805,16 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.list-indent
 - applies-when: web-surface; every list with bullets or numbers
-- question: Is each list's start indent the lookup's for its widest marker, or nought where the markers hang in a page margin at least that wide?
+- question: Does each list's start indent fit its widest marker as the lookup gives it?
 - answered-by: script
 - writes: list indent
 - yields-to: level 2
-- source: the start indents of GOV.UK Frontend (20 px on 19 px text), USWDS (`3ch`), Carbon (24 px on 14 px text) and the browser default (40 px, MDN), all as read Dec 2026; Latin, Better Web Typography for a Better Web, ch. 6 (sample), for markers hung in the margin; marker widths measured in Chromium 149, Dec 2026, two faces: bullet with its space 0.6 em, "9." 1.0 to 1.1, "10." 1.5 to 1.7, "100." 2.0 to 2.2, "1.2.3" 2.25 to 2.5; strength: design-system guidance
+- source: the start indents of GOV.UK Frontend (20 px on 19 px text), USWDS (`3ch`), Carbon (24 px on 14 px text) and the browser default (40 px, MDN), all as read Dec 2026; Latin, Better Web Typography for a Better Web, ch. 6 (sample), for markers hung in the margin; marker widths measured in Chromium 149, Dec 2026, two faces: bullet with its space 0.6 em, "9." 1.0 to 1.1, "10." 1.5 to 1.7, "100." 2.0 to 2.2, "1.2.3" 2.25 to 2.5; each width counts the space after the number, so a digit at GOV.UK's 1.05 em still fits; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
 - inputs: the list's widest marker, the item's text size, the page margin
-- output: start padding of at least 1 em for bullets and single digits, 1.75 em for two digits and 2.5 em for three digits or a three-part number; at most 2.5 em, or 3 em for the last
+- output: markers hung in a page margin at least as wide as the marker: nought; otherwise start padding, by the widest marker: a bullet 1 to 2.5 em, one digit or letter 1.05 to 2.5 em, two digits or a two-part number (1.1) 1.75 to 2.5 em, three digits 2.25 to 3 em, a three-part number (1.2.3) 2.5 to 3 em
 - target: Set `padding-inline-start` by the lookup, on the item's own font size, so the widest marker fits and the text stays near its paragraph's edge.
 - script: owed
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
@@ -826,24 +856,24 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.option-order
 - applies-when: web-surface; every set of options, categories or contact channels a visitor picks from
-- question: Are the options in the order the lookup below gives, the same order wherever the set appears, with any "Other" or "None" last?
-- answered-by: look
+- question: Within each group, are the options in the order the lookup below gives, the same order wherever the set appears, with any "Other" or "None" last?
+- answered-by: builder
 - writes: option order
 - yields-to: none
-- source: NN/g, Nielsen, "Alphabetical Sorting Must (Mostly) Die" (2010), A to Z only where people know the name they want, ordinal values "almost always" in sequence; GOV.UK Design System, Radios and Checkboxes (as read Dec 2026), alphabetical by default, most common first "with extreme caution as it can reinforce bias", and contact channels "in the same order throughout your service"; Atlassian, Radio and Select (as read Dec 2026), most likely first and never alphabetical, which "isn't localization-friendly"; USWDS, Checkbox (as read Dec 2026), "alphabetical or most-frequent to least-frequent"; "Other" and "None" last is the house's; strength: domain evidence
+- source: NN/g, Nielsen, "Alphabetical Sorting Must (Mostly) Die" (2010), A to Z only where people know the name they want, ordinal values "almost always" in sequence; GOV.UK Design System, Radios and Checkboxes (as read Dec 2026), alphabetical by default, most common first "with extreme caution as it can reinforce bias", and contact channels "in the same order throughout your service"; Atlassian, Radio (as read Dec 2026): "most likely to least likely to be selected", "simplest to most complex", "least to most risk"; Atlassian, Select (as read Dec 2026), alphabetical order avoided "because it isn't localization-friendly"; USWDS, Checkbox (as read Dec 2026), "alphabetical or most-frequent to least-frequent"; "Other" and "None" last is the house's; strength: domain evidence
 - era: timeless
 - owner: vault
 - stage: role
-- inputs: whether the options have an order of their own, whether visitors know the name they want, whether how often each is picked is known, whether the options are groups of people
-- output: sizes, dates, amounts and levels in their own sequence; names a visitor already knows (countries, languages) and groups of people alphabetical in the page's language; anything else most picked first, or alphabetical where use is not known
-- target: Order options by their own sequence where they have one, by name where visitors look for a name, and by use otherwise; sort names again for each language, and put "Other" and "None" last.
+- inputs: whether the options have an order of their own or a logical one, whether visitors know the name they want, whether how often each is picked is known, whether the options are groups of people
+- output: sizes, dates, amounts and levels in their own sequence; names a visitor already knows (countries, languages) and groups of people alphabetical in the page's language; anything else most picked first, or in a logical order (simplest to most complex, least to most risk, related ones together); alphabetical where none of these holds
+- target: Order options by their own sequence where they have one, by name where visitors look for a name, and by use or logic otherwise; sort names again for each language, and put "Other" and "None" last.
 - reasons: design-critique/references/lists-and-headings.md#the-order-of-options
 - ledger: TXL-78
 - status: staged
 
 ### vault.child-indent
 - applies-when: web-surface; every item that belongs to the one above it (a nested checkbox, a setting another setting governs, a sub-item in a tree)
-- question: Is each subordinate item indented one step under its parent, siblings sharing one edge, so its control or text starts at the parent's label rather than at the parent's own edge?
+- question: Is each subordinate item indented one step under its parent, siblings sharing one edge, the step reaching the parent's label where a control or icon leads the parent?
 - answered-by: look
 - writes: subordinate item indent
 - yields-to: level 2
@@ -851,7 +881,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Indent children by the parent's control and its gap, so they line up with the parent's label, and keep siblings on one edge.
+- target: Indent children by the parent's leading control and its gap, or by one plain step where nothing leads the parent's label, and keep siblings on one edge.
 - reasons: design-critique/references/lists-and-headings.md#items-under-a-parent
 - ledger: TXL-83
 - status: staged
