@@ -71,3 +71,4 @@
 {"id":"R789-1","issue":789,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/789#issuecomment-8128302021","governs":["plugin/skills/design-critique/rules/colour.md#vault.text-colour-strength"]}
 {"id":"R789-2","issue":789,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/789#issuecomment-8128302690","governs":["plugin/skills/design-critique/rules/colour.md#vault.scrollbar-colour"]}
 {"id":"R879-1","issue":879,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/879#issuecomment-8108699336","governs":["plugin/skills/design-round/scripts/check-cross.py"]}
+{"id":"R778-1","issue":778,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/778#issuecomment-8129328072","governs":["plugin/skills/design-round/SKILL.md","plugin/skills/design-round/references/gate-check.md"]}
