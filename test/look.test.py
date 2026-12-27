@@ -1,3 +1,5 @@
+import contextlib
+import json
 import os
 import re
 import subprocess
@@ -31,14 +33,15 @@ STILL = os.path.join(HERE, "fixtures", "look", "still.html")
 TIMED_CHAIN = os.path.join(HERE, "fixtures", "frames", "timed-chain.html")
 SLOW_CANVAS = os.path.join(HERE, "fixtures", "look", "slow-canvas.html")
 SLOW_MOVE = os.path.join(HERE, "fixtures", "look", "slow-move.html")
+DRIVEN = os.path.join(HERE, "fixtures", "look", "driven.html")
 
 
-def end_ms(fixture):
+def ms_of(fixture, name):
     with open(fixture, encoding="utf8") as fh:
-        return int(re.search(r"const END_MS = (\d+);", fh.read())[1])
+        return int(re.search(rf"const {name} = (\d+);", fh.read())[1])
 
 
-SLOW_CANVAS_END_MS = end_ms(SLOW_CANVAS)
+SLOW_CANVAS_END_MS = ms_of(SLOW_CANVAS, "END_MS")
 BUILD_MARGIN_MS = 1000  # guess, #613
 REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements.txt"))
 SCRIPTS = os.path.dirname(SCRIPT)
@@ -219,7 +222,7 @@ class Page(unittest.TestCase):
         found = {}
         for name, extra in (
             ("default", ()),
-            ("after", ("--after", str(end_ms(SLOW_MOVE) + BUILD_MARGIN_MS))),
+            ("after", ("--after", str(ms_of(SLOW_MOVE, "END_MS") + BUILD_MARGIN_MS))),
         ):
             proc = run("measure", SLOW_MOVE, "--at", "350,50", *extra)
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
@@ -241,6 +244,142 @@ class Page(unittest.TestCase):
             self.assertEqual(grey[0], 255)
             self.assertAlmostEqual(int(grey[1]), 128, delta=3)
             self.assertEqual(grey[2], 0)
+
+
+REST, HOVERED, FOCUSED, FILLED = (
+    (200, 200, 200),
+    (255, 0, 0),
+    (0, 0, 255),
+    (0, 128, 0),
+)
+SKIP, CARD, OPEN, NEXT, PANEL, LATE_BUTTON, SLOW, FAR = (
+    (50, 40),
+    (50, 140),
+    (50, 240),
+    (250, 240),
+    (50, 340),
+    (250, 340),
+    (50, 740),
+    (50, 2040),
+)
+
+
+class Steps(unittest.TestCase):  # #873
+    @classmethod
+    def setUpClass(cls):
+        stack = contextlib.ExitStack()
+        cls.addClassCleanup(stack.close)
+        cls.browser = stack.enter_context(look.runner.chromium())
+        cls.folder = stack.enter_context(tempfile.TemporaryDirectory())
+
+    def shot(self, at, *steps):
+        out = os.path.join(self.folder, "z.png")
+        clip = f"{at[0] - 5},{at[1] - 5},10,10"
+        args = ["zoom", DRIVEN, "--clip", clip, "--scale", "1", "--out", out]
+        said = look.zoom(self.browser, look.parse([*args, "--after", "0", *steps]))
+        with Image.open(out) as png:
+            return png.convert("RGB").getpixel((5, 5)), said
+
+    def background(self, at, *steps):
+        args = ["measure", DRIVEN, "--at", f"{at[0]},{at[1]}", "--after", "0", *steps]
+        found = json.loads(look.measure(self.browser, look.parse(args)))
+        return tuple(int(n) for n in re.findall(r"\d+", found["background"])[:3])
+
+    def refused(self, *steps):
+        with tempfile.TemporaryDirectory() as d:
+            out = os.path.join(d, "z.png")
+            proc = run(
+                *("zoom", DRIVEN, "--clip", "0,600,100,50", "--out", out),
+                *("--after", "0", *steps),
+            )
+            self.assertEqual(os.listdir(d), [])
+        return proc
+
+    def test_a_zoom_shoots_the_state_each_step_leaves_and_names_the_steps(self):
+        for at, steps, want in (
+            (CARD, (), REST),
+            (CARD, ("--hover", "#card"), HOVERED),
+            (FAR, ("--hover", "#card"), HOVERED),
+            (PANEL, ("--click", "#open"), FILLED),
+            (SKIP, ("--key", "Tab"), FOCUSED),
+        ):
+            with self.subTest(at=at, steps=steps):
+                colour, said = self.shot(at, *steps)
+                self.assertEqual(colour, want)
+                ran = f", after {' '.join(steps)}" if steps else ""
+                self.assertTrue(said.endswith(f" 1920x633 screen{ran}"), said)
+
+    def test_a_measure_reads_the_state_near_the_step_and_a_screen_below_it(self):
+        for steps, near, want in (
+            (("--hover", "#card"), CARD, HOVERED),
+            (("--click", "#open"), PANEL, FILLED),
+            (("--key", "Tab"), SKIP, FOCUSED),
+        ):
+            for at in (near, FAR):
+                with self.subTest(steps=steps, at=at):
+                    self.assertEqual(self.background(at, *steps), want)
+
+    def test_steps_run_in_the_order_given_whichever_flags_they_are(self):
+        click, key = ("--click", "#open"), ("--key", "Tab")
+        self.assertEqual(self.background(NEXT, *click, *key), FOCUSED)
+        self.assertEqual(self.background(NEXT, *key, *click), REST)
+        self.assertEqual(self.background(OPEN, *key, *click), FOCUSED)
+
+    def test_each_step_settles_before_the_next_and_a_key_does_too(self):
+        steps = ("--click", "#open", "--click", "#late")
+        self.assertEqual(self.background(LATE_BUTTON, *steps), FILLED)
+        keys = [arg for key in ("Tab", "Tab", "Tab", "Enter") for arg in ("--key", key)]
+        self.assertEqual(self.background(PANEL, *keys), FILLED)
+
+    def test_after_is_waited_again_after_the_last_step(self):
+        after = str(ms_of(DRIVEN, "SLOW_MS") + BUILD_MARGIN_MS)
+        steps = ("--click", "#slow", "--after", after)
+        self.assertEqual(self.background(SLOW, *steps), FILLED)
+
+    def test_a_step_that_cannot_run_is_refused_with_its_reason(self):
+        selector = "it is not a selector the browser accepts: "
+        for steps, why in (
+            (("--hover", "#worded"), "--hover #worded: div#worded has no box"),
+            (("--click", "#under"), "--click #under: #under is covered at"),
+            (("--click", "p["), f"--click p[: {selector}"),
+            (("--click", "#1a"), f"--click #1a: {selector}"),
+            (("--click", "text=/[/"), f"--click text=/[/: {selector}"),
+            (("--hover", "#card", "--click", "#none"), "--click #none: no element"),
+        ):
+            with (
+                self.subTest(steps=steps),
+                self.assertRaisesRegex(
+                    look.StepError, f"^{re.escape(f'cannot run {why}')}"
+                ),
+            ):
+                self.background(CARD, *steps)
+
+    def test_a_refused_step_exits_2_and_writes_no_file(self):
+        for steps, why in (
+            (("--click", "#none"), "--click #none: no element matches #none"),
+            (("--key", "Tabb"), "--key Tabb: it is not a key Playwright knows, such"),
+        ):
+            with self.subTest(steps=steps):
+                proc = self.refused(*steps)
+                self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+                self.assertIn(f"look.py: cannot run {why}", proc.stderr)
+                self.assertEqual(proc.stdout, "")
+
+    def test_a_hover_at_a_width_with_a_touch_screen_is_a_usage_error(self):
+        proc = self.refused("--width", "390", "--hover", "#card")
+        self.assertEqual(proc.returncode, 2, proc.stdout + proc.stderr)
+        self.assertIn(
+            f"--hover wants a --width over {look.conditions.PHONE_MAX}: a phone has no hover",
+            proc.stderr,
+        )
+        self.assertEqual(
+            self.background(PANEL, "--width", "390", "--click", "#open"), FILLED
+        )
+
+    def test_a_web_face_a_step_first_shows_and_that_never_loads_is_named(self):
+        proc = self.refused("--click", "#face")
+        self.assertEqual(proc.returncode, 6, proc.stdout + proc.stderr)
+        self.assertIn("the web face Gone never loaded", proc.stdout)
 
 
 def first_dark_x(png, row) -> int | None:

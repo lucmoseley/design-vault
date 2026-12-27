@@ -330,6 +330,8 @@ function tallyGates(list, answers, critics, maps, settled, pass) {
   });
 }
 
+const cellsOf = ({ parts, offKey }) => [...parts.map((r) => r.cell), offKey?.verdict === "fault" ? "false" : offKey?.verdict];
+
 function affordanceRow(q, candidate, critics, map, settled) {
   const parts = map.map((p) => {
     const looked = critics.map(({ name, answers: given }) => ({ name, ...given[candidate][q.id].parts[p.id] }));
@@ -345,7 +347,7 @@ function affordanceRow(q, candidate, critics, map, settled) {
   const unlisted = critics.flatMap(({ name, answers: given }) => given[candidate][q.id].unlisted.map((line) => ({ name, line })));
   const settle = settled.get(settleKey(candidate, q.id, UNLISTED));
   const offKey = unlisted.length ? { verdict: settle ? OFF_KEY_VERDICT[settle.answer] : "split", settled: settle } : null;
-  const cells = new Set([...parts.map((r) => r.cell), offKey?.verdict === "fault" ? "false" : offKey?.verdict]);
+  const cells = new Set(cellsOf({ parts, offKey }));
   const verdict = ["hidden", "false", "dead"].some((c) => cells.has(c)) ? "fault" : ["split", "founder"].find((v) => cells.has(v)) ?? "pass";
   return { q, verdict, parts, unlisted, offKey };
 }
@@ -720,13 +722,20 @@ function printByPart(q, verdict, parts, unlisted, offKey) {
   else if (offKey) console.log("     parts off the key: split, for a settle critic");
 }
 
+function openPartsTail(rows) {
+  const cells = rows.filter((r) => r.verdict === "fault" && r.parts).flatMap(cellsOf);
+  const count = (cell) => cells.filter((c) => c === cell).length;
+  const said = [[count("split"), "split"], [count("founder"), "for the founder"]].filter(([k]) => k).map(([k, what]) => `${k} part(s) ${what}`);
+  return said.length ? ` Inside the faults: ${said.join(", ")}.` : "";
+}
+
 function printTally(results, critics, clashesNamed) {
   const questions = results[0].rows.length;
   const owed = results[0].rows.filter((r) => isScriptOwed(r.q)).length;
   console.log(`Tally of ${results.length} candidate(s) on ${questions} question(s)${owed ? `, ${owed} of them script owed` : ""}, from ${critics.map((c) => c.name).join(", ")}.`);
   for (const { candidate, rows } of results) {
     const count = (verdict) => rows.filter((r) => r.verdict === verdict).length;
-    console.log(`\n${candidate}: ${count("fault")} fault(s), ${count("split")} split, ${count("founder")} for the founder, ${count("pass")} pass.`);
+    console.log(`\n${candidate}: ${count("fault")} fault(s), ${count("split")} split, ${count("founder")} for the founder, ${count("pass")} pass.${openPartsTail(rows)}`);
     for (const row of rows) {
       const { q, verdict, measured, looked, parts, unlisted, offKey } = row;
       const answerer = q.fields["answered-by"].value;
