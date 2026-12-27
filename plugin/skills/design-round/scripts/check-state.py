@@ -83,9 +83,10 @@ starting with # are skipped.
                   times is not judged
   target          fill contrast <= N: a fragment link's target takes a side
                   mark, or a fill other than its ground at N:1 or less
-  visited         contrast >= N: a link in a list in main that comes first on
-                  its line, or holds at least half the line's letters, draws
-                  less saturated once visited and at N:1 on its ground; a
+  visited         contrast >= N: a link in a list in main draws less saturated
+                  once visited and at N:1 on its ground, where no words come
+                  before it on its line or it holds at least half the line's
+                  letters, words in an element beside it not counted; a
                   navigation link draws the same (Playwright's full Chromium)
   timing          a checked field shows no error while a first entry is typed,
                   one on leaving it in a form of several fields and none till
@@ -1670,6 +1671,12 @@ const linkLines = (link, item) => {
   while (block !== item && inline(block)) block = block.parentElement;
   const lines = [];
   let line;
+  const offLine = (el, cs) => cs.display === "none" || flowOf(el, cs) === "apart";
+  const shownWords = (n) => {
+    if (n.nodeType === 3) return n.data;
+    if (n.nodeType !== 1 || n.localName === "svg" || offLine(n, getComputedStyle(n))) return "";
+    return [...n.childNodes].map(shownWords).join("");
+  };
   const newLine = () => lines.push((line = { holdsLink: false, linked: "", before: "", after: "" }));
   const read = (n) => {
     if (n.nodeType === 3) {
@@ -1684,16 +1691,17 @@ const linkLines = (link, item) => {
     }
     if (n.nodeType !== 1) return;
     const cs = getComputedStyle(n);
-    const flow = flowOf(n, cs);
-    if (cs.display === "none" || flow === "apart") return;
-    if (flow === "block") newLine();
+    if (offLine(n, cs)) return;
+    const endsLines = flowOf(n, cs) === "block";
+    if (endsLines) newLine();
     const aroundLink = n !== link && n.contains(link);
-    if (n.firstChild && (aroundLink || !cs.display.startsWith("inline-"))) n.childNodes.forEach(read);
+    const readsAsOne = n.localName === "svg" || (cs.display.startsWith("inline-") && !aroundLink);
+    if (n.firstChild && !readsAsOne) n.childNodes.forEach(read);
     else if (link.contains(n)) {
       line.holdsLink = true;
-      line.linked += n.innerText ?? "";
+      line.linked += shownWords(n);
     }
-    if (flow === "block") newLine();
+    if (endsLines) newLine();
   };
   newLine();
   block.childNodes.forEach(read);
@@ -1881,8 +1889,9 @@ VISITED_JS = (
   const isItsItemsPoint = (a) => {
     const [line] = linkLines(a, a.closest("li"));
     if (!line || !/[\p{L}\p{N}]/u.test(line.before)) return true;
-    const linked = letters(line.linked);
-    return linked > 0 && linked >= letters(line.before + line.after);
+    const linkedCount = letters(line.linked);
+    // guess, #918
+    return linkedCount > 0 && linkedCount >= letters(line.before + line.after);
   };
   const content = [...document.querySelectorAll("main li a[href]")]
     .filter((a) => ok(a) && !a.closest(chrome) && !a.querySelector("h1, h2, h3, h4, h5, h6, img, p") && !__st.edged(a.closest("li")) && isItsItemsPoint(a));
