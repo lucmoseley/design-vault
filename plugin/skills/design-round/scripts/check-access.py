@@ -1093,9 +1093,21 @@ START_BEFORE_FIRST_STOP_JS = r"""
     if (!took) window.__tabindexBack();
     return took;
   };
+  const modals = (root) => [...root.querySelectorAll('*')].flatMap((el) => [
+    ...(el.matches('dialog:modal') ? [el] : []),
+    ...(el.shadowRoot ? modals(el.shadowRoot) : []),
+  ]);
   for (const type of MOVES) addEventListener(type, mute, true);
-  [document.documentElement, ...document.querySelectorAll('dialog:modal')].some(startAt);
+  [document.documentElement, ...modals(document)].some(startAt);
   for (const type of MOVES) removeEventListener(type, mute, true);
+}
+"""
+
+
+PUT_THERE_BY_SCRIPT_JS = r"""
+() => {
+  const el = focused();
+  return !!el && el !== document.body && el.tabIndex < 0;
 }
 """
 
@@ -1109,6 +1121,8 @@ def tab_to_first_stop(page):
     page.evaluate(START_BEFORE_FIRST_STOP_JS)
     page.keyboard.press("Tab")
     page.evaluate("() => window.__tabindexBack()")
+    if page.evaluate(prelude.page_js(PUT_THERE_BY_SCRIPT_JS)):
+        page.keyboard.press("Tab")
 
 
 def focused_texts(page, hidden_stops):

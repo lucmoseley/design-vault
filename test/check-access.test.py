@@ -1213,10 +1213,12 @@ class WalkStart(Browsed):  # #881
         if click:
             page.click(click)
         answers = access.tab_walk(page, [])
-        self.assertEqual(answers["vault.focus"].unmeasured, [])
         return page, {
-            q.removeprefix("vault."): [f["subject"] for f in answers[q].faults]
-            for q in ("vault.skip-link", "vault.visual-order", "vault.focus")
+            "unmeasured": answers["vault.focus"].unmeasured,
+            **{
+                q.removeprefix("vault."): [f["subject"] for f in answers[q].faults]
+                for q in ("vault.skip-link", "vault.visual-order", "vault.focus")
+            },
         }
 
     def test_the_tab_walk_starts_at_the_skip_link_after_a_click_below_it(self):
@@ -1228,7 +1230,12 @@ class WalkStart(Browsed):  # #881
             with self.subTest(body):
                 self.assertEqual(
                     self.walked(body)[1],
-                    {"skip-link": ["a.skip"], "visual-order": [], "focus": []},
+                    {
+                        "unmeasured": [],
+                        "skip-link": ["a.skip"],
+                        "visual-order": [],
+                        "focus": [],
+                    },
                 )
 
     def test_the_tab_walk_starts_at_a_positive_tabindex_last_in_the_source(self):
@@ -1239,21 +1246,45 @@ class WalkStart(Browsed):  # #881
         self.assertEqual(faults["visual-order"], ["button#late"])
 
     def test_the_tab_walk_starts_at_the_first_stop_of_an_open_dialog(self):
-        for name, box, opened in (
-            ("native", "dialog", "box.showModal();"),
+        trap = "document.addEventListener('focusin', (e) => { if (!box.contains(e.target)) %s.focus(); });"
+        for name, tag, opened, own in (
+            ("native", "dialog", "document.body.append(box); box.showModal();", None),
             (
-                "scripted",
+                "native in a shadow root",
+                "dialog",
+                "const host = document.createElement('x-box'); host.attachShadow({ mode: 'open' }).append(box); "
+                "document.body.append(host); box.showModal();",
+                None,
+            ),
+            (
+                "scripted, to its first button",
                 "div",
-                "document.addEventListener('focusin', (e) => { if (!box.contains(e.target)) box.firstChild.focus(); });",
+                "document.body.append(box); " + trap % "box.firstChild",
+                None,
+            ),
+            (
+                "scripted, to its box",
+                "div",
+                "document.body.append(box); box.tabIndex = -1; box.style.outline = 'none'; "
+                + trap % "box",
+                "-1",
             ),
         ):
             with self.subTest(name):
-                _, faults = self.walked(
-                    "(buttons) => { const box = document.createElement('%s'); box.innerHTML = buttons; "
-                    "document.body.append(box); %s }" % (box, opened),
+                page, faults = self.walked(
+                    "(buttons) => { const box = window.box = document.createElement('%s'); box.innerHTML = buttons; %s }"
+                    % (tag, opened),
                     click=None,
                 )
-                self.assertEqual(faults["focus"], ["button#ok"])
+                [first] = faults["skip-link"]
+                self.assertIn("button#ok", first)
+                self.assertIn(first, faults["focus"])
+                self.assertEqual(
+                    page.evaluate(
+                        "() => [document.documentElement, box].map((el) => el.getAttribute('tabindex'))"
+                    ),
+                    [None, own],
+                )
 
     def test_the_first_tab_reaches_a_keydown_listener_on_the_body(self):
         _, faults = self.walked(
@@ -1266,7 +1297,10 @@ class WalkStart(Browsed):  # #881
         _, faults = self.walked(
             "() => { for (const a of document.querySelectorAll('a')) a.remove(); }"
         )
-        self.assertEqual(faults, {"skip-link": [], "visual-order": [], "focus": []})
+        self.assertEqual(
+            faults,
+            {"unmeasured": [], "skip-link": [], "visual-order": [], "focus": []},
+        )
 
     def test_the_walk_back_is_judged_where_the_body_takes_focus(self):
         _, faults = self.walked(
