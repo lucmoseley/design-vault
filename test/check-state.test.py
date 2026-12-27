@@ -256,13 +256,15 @@ class TheFixtures(unittest.TestCase):
     def test_the_shares_run_every_record_once_and_each_record_test_s_record_is_in_the_table(
         self,
     ):
-        runs = [
-            c.records
-            for c in globals().values()
-            if isinstance(c, type) and issubclass(c, PageRun) and c is not PageRun
-        ]
-        self.assertEqual(sorted(sum(runs, ())), sorted(RECORDS * 2))
         for on_page in (OnTheFaultPage, OnTheCleanPage):
+            runs = [
+                c.records
+                for c in globals().values()
+                if isinstance(c, type)
+                and issubclass(c, PageRun)
+                and c.page == on_page.page
+            ]
+            self.assertEqual(sorted(sum(runs, ())), sorted(RECORDS), on_page.page)
             for test in vars(on_page).values():
                 if hasattr(test, "record"):
                     self.assertIn(test.record, RECORDS, test.__name__)
