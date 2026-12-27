@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="style-src 'nonce-fixture'">
+<title>Cards on the shared edge in a main that scrolls by itself, on a page that refuses added style tags, drops its loader on the first scroll and opens a tall consent sheet</title>
+<style nonce="fixture">
+  body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
+  main { height: 100vh; overflow-y: auto; scroll-behavior: smooth; }
+  section { padding: 16px 32px; }
+  .cards > div { padding: 32px; background: #eee; transition: background .5s; }
+  .wide > div { width: 640px; }
+  .tall { min-height: 120vh; }
+  .notice { position: fixed; inset: auto 0 0; height: 60vh; background: #223; color: #fff; }
+</style>
+</head>
+<body>
+<div class="loader"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<main>
+  <section><h2>Getting here</h2><p><a class="book" href="#book">Book</a></p><p>Two ways in from the airport.</p></section>
+  <section class="tall"><h2>By train</h2><p>From the main station.</p></section>
+  <section class="cards"><div><h2>By bus</h2></div></section>
+  <section class="tall"><h2>By tram</h2><p>From the old town.</p></section>
+  <section class="cards"><div><h2>By ferry</h2></div></section>
+  <section class="tall"><h2>On foot</h2><p>From the harbour.</p></section>
+  <section class="cards wide"><div><h2>By boat</h2></div></section>
+  <section class="tall"><h2>Parking</h2><p>Behind the house.</p></section>
+</main>
+<div class="notice"><p>We use cookies.</p></div>
+<script>
+document.querySelector('main').addEventListener('scroll', () => document.querySelector('.loader')?.remove());
+</script>
+</body>
+</html>
