@@ -482,6 +482,10 @@ MARKS_JS = r"""
 }
 """.replace("ID_BLUE", str(ID_BLUE))
 CHART_CSS = "[data-contrast-chart], [data-contrast-chart] * { opacity: 1 !important; }"
+LABEL_CSS = (
+    prelude.text_css("transparent")
+    + "svg text, svg text * { visibility: hidden !important; }"
+)
 
 FORCED_JS = r"""
 () => window.__contrastForced.map((el) => {
@@ -660,6 +664,13 @@ def chart_faults(chart, ids_shot, ground, table):
     ids[(ids_px == ground_px).all(axis=-1)] = -1
     ground_px = ground_px.astype(float)
     marks = {m["index"]: m for m in chart["marks"]}
+    unpainted = [
+        2 * k + p
+        for k, m in marks.items()
+        for p, paint in enumerate((m["fill"], m["stroke"]))
+        if paint is None
+    ]
+    ids[np.isin(ids, unpainted)] = -1  # #906
     owner, part = ids // 2, ids % 2
     owner[ids < 0] = -1
     owner_needed = np.where(
@@ -689,7 +700,7 @@ def chart_faults(chart, ids_shot, ground, table):
                     touch = edge & (neighbours == j) & (part == p)
                     if touch.sum() < ADJ_PX or other is None:
                         continue
-                    if p == 0 and j != k and other["fill"] is not None:
+                    if p == 0 and j != k:
                         paint_j, what = other["fill"], other["subject"]
                     elif p == 1 and (j == k or other["fill"] is not None):
                         paint_j = other["stroke"]
@@ -1109,6 +1120,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
                 f"{m} in {c['subject']} is painted with a gradient or pattern, so its colour is not one"
             )
     if any(c["marks"] for c in measured_charts):
+        label_style = page.add_style_tag(content=LABEL_CSS)
         style = page.add_style_tag(content=CHART_CSS)
         page.evaluate(prelude.labelled_js(MARKS_JS), "id")
         areas = [c["rect"] for c in measured_charts]
@@ -1118,6 +1130,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
         page.evaluate(prelude.labelled_js(MARKS_JS), "hide")
         ground = _shoot(page, areas, CHART_EDGE)
         page.evaluate(prelude.labelled_js(MARKS_JS), None)
+        label_style.evaluate("(el) => el.remove()")
         for c in measured_charts:
             if ids_shot.shape != ground.shape:
                 chart_q.unmeasured.append(

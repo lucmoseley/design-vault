@@ -151,9 +151,8 @@ READ_JS = (
     const r = box(el);
     return r.width > 0 && r.height > 0;
   };
-  const clippedAway = (el) => clippedAwayTest({ flatHides: false })(el);
-  const drawn = (el) => laidOut(el) && !clippedAway(el); // ruling:R896-1
-  const readerOnly = (el) => laidOut(el) && clippedAway(el);
+  const drawn = (el) => laidOut(el) && !clipTests({ flatHides: false }).clippedAway(el); // ruling:R896-1
+  const readerOnly = (el) => laidOut(el) && clipTests({ flatHides: false }).readerOnly(el);
   const inView = (el) => { const r = box(el); return drawn(el) && r.right > EDGE && r.left < vw - EDGE; };
   const all = [...document.body.querySelectorAll('*')];
   const place = new Map(all.map((e, i) => [e, i]));
@@ -236,7 +235,7 @@ READ_JS = (
     const near = el.parentElement.closest('header, footer, main, [role="banner"], [role="contentinfo"], [role="main"]'); // ruling:R890-1
     return !!near && near.matches('footer, main, [role="contentinfo"], [role="main"]'); // ruling:R890-1
   };
-  const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n));
+  const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n) && !readerOnly(n));
   const staysAsItGrows = (el, scroller) => {
     const was = box(el).bottom, grown = document.createElement('div');
     grown.style.cssText = 'flex:none;height:100vh';
@@ -265,6 +264,7 @@ READ_JS = (
       : [...nav.querySelectorAll('a[href]')];
     return links;
   };
+  const menuLinks = (nav) => topLinks(nav).filter((l) => !readerOnly(l));
   const isBar = (r) => Math.abs(r.bottom - vh) <= EDGE && r.width >= vw - EDGE && r.height <= vh * BAR_SHARE;
   const isRail = (r) => (r.left <= EDGE || r.right >= vw - EDGE) && r.height > r.width;
   const railBesideContent = (e) => {
@@ -435,9 +435,15 @@ READ_JS = (
     const bands = footer ? [...footer.children].filter((b) => drawn(b) && box(b).width >= box(footer).width - EDGE) : [];
     if (bands.length >= 2) {
       seen.add('footer-bands');
+      const containerIn = (b) => {
+        const k = [...b.children].filter(drawn);
+        if (k.length !== 1 || /^inline/.test(css(k[0]).display)) return null;
+        const headed = [...b.children].some(readerOnly);
+        return !headed || css(k[0]).maxWidth !== 'none' ? k[0] : null;
+      };
       const inner = (b) => {
         let c = b;
-        for (let k = [...c.children].filter(drawn); k.length === 1 && !/^inline/.test(css(k[0]).display); k = [...c.children].filter(drawn)) c = k[0];
+        for (let k = containerIn(c); k; k = containerIn(k)) c = k;
         const r = box(c), s = css(c);
         return { left: r.left + c.clientLeft + parseFloat(s.paddingLeft), right: r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) };
       };
@@ -665,7 +671,7 @@ READ_JS = (
 
   const judgeNav = (nav, fault, seen) => {
     if (on('nav-wide') && vw >= lines['nav-wide'].from) {
-      const links = topLinks(nav).filter((l) => !readerOnly(l));
+      const links = menuLinks(nav);
       if (links.length) {
         seen.add('nav-wide');
         const hid = links.filter((l) => !inView(l));
@@ -674,7 +680,7 @@ READ_JS = (
     }
 
     if (on('visible-nav') && phone) {
-      const links = topLinks(nav).filter((l) => !readerOnly(l));
+      const links = menuLinks(nav);
       if (links.length) {
         seen.add('visible-nav');
         const hid = links.filter((l) => !inView(l));

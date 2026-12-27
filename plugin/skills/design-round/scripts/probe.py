@@ -577,7 +577,7 @@ ROWS_JS = (
     + FLOW_OF_JS
     + r"""
 const drawnTest = () => {
-  const clippedAway = clippedAwayTest({ flatHides: true });
+  const { clippedAway } = clipTests({ flatHides: true });
   return (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = el.getBoundingClientRect();
@@ -683,21 +683,26 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
   };
   const shown = (c) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
   const IMAGE_TAGS = new Set(['IMG', 'PICTURE', 'VIDEO', 'CANVAS', 'svg']);
-  const overImage = (el) => {
+  const centreOf = (el) => {
     const r = el.getBoundingClientRect();
-    const x = r.left + r.width / 2, y = r.top + r.height / 2;
-    if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) {
-      const were = [];
-      for (let up = el; (up = up.assignedSlot ?? up.parentNode ?? up.host); ) if (up.scrollTo) were.push([up, up.scrollLeft, up.scrollTop]);
-      el.scrollIntoView({ block: 'center', inline: 'center' });
-      try { return overImage(el); } finally {
-        for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
-      }
-    }
-    const stack = document.elementsFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    return [r.left + r.width / 2, r.top + r.height / 2];
+  };
+  // elementsFromPoint finds nothing at a point off screen: https://drafts.csswg.org/cssom-view/#dom-document-elementsfrompoint
+  const imageUnderCentre = (el) => {
+    const stack = document.elementsFromPoint(...centreOf(el));
     const below = stack.slice(stack.indexOf(el) + 1).filter((u) => !u.contains(el) || u !== el);
     return below.some((u) => IMAGE_TAGS.has(u.tagName) || (!u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))
       || (u !== el && u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))) ? 1 : 0;
+  };
+  const overImage = (el) => {
+    const [x, y] = centreOf(el);
+    if (x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) return imageUnderCentre(el);
+    const were = [];
+    for (let up = el; (up = up.assignedSlot ?? up.parentNode ?? up.host); ) if (up.scrollTo) were.push([up, up.scrollLeft, up.scrollTop]);
+    el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    try { return imageUnderCentre(el); } finally {
+      for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
+    }
   };
   const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
   const textRuns = (el, own) => {

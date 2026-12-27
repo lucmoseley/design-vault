@@ -164,7 +164,15 @@ RUNS = {
     ),
     "hidden-labels": ("hidden-labels.html", PHONE),
     "cut-labels": ("cut-labels.html", PHONE),
+    "hidden-headings": (
+        "hidden-headings.html",
+        [
+            *("--widths", "1280-1280", "--records", "--brief", "page=default"),
+            *("--parts", os.path.join(FIXTURES, "tier01-parts.json")),
+        ],
+    ),
     "hidden-items": ("hidden-items.html", [*PHONE_AND_DESK, "--brief", "kind=site"]),
+    "shut-by-clip": ("shut-by-clip.html", PHONE),
     "shut-items": ("shut-items.html", [*PHONE_AND_DESK, "--brief", "kind=site"]),
     "main-grid": ("tier01-main-grid.html", ["--widths", "700-700", "--records"]),
     "reading-column": (
@@ -1506,14 +1514,21 @@ class Records(unittest.TestCase):
             "hidden-items",
             {
                 "vault.breadcrumb-narrow": "pass",
+                "vault.nav-by-width": "pass",
                 "vault.nav-wide": "pass",
                 "vault.side-pane": "no match",
                 "vault.visible-nav": "pass",
             },
         )
 
+    def test_a_footer_band_is_as_wide_with_a_heading_hidden_for_a_screen_reader_896(
+        self,
+    ):
+        self.assert_answers("hidden-headings", {"vault.content-width": "pass"})
+
     def test_an_item_shut_away_from_every_reader_is_behind_a_menu_896(self):
-        self.assert_each_plant_fails("shut-items", plants("shut-items.html"))
+        for run in ("shut-items", "shut-by-clip"):
+            self.assert_each_plant_fails(run, plants(f"{run}.html"))
 
     def test_a_main_element_laid_as_the_grid_has_its_children_held_to_its_lines(self):
         got = self.assert_each_plant_fails("main-grid", plants("tier01-main-grid.html"))

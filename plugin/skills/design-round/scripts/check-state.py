@@ -1711,7 +1711,7 @@ WHOLE_JS = (
     if (acts.length !== 1 || !__st.edged(c)) continue;
     const t = acts[0];
     if (t.matches('a[href], [role=link]') && (inSentence(t, c) || inInnerList(t, c))) continue;
-    c.scrollIntoView({ block: "center" });
+    c.scrollIntoView({ block: "center", behavior: "instant" });
     const r = c.getBoundingClientRect();
     const xs = [r.left + inset, (r.left + r.right) / 2, r.right - inset];
     const ys = [r.top + inset, (r.top + r.bottom) / 2, r.bottom - inset];
