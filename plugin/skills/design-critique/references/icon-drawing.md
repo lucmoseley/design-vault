@@ -24,25 +24,25 @@ Record: `vault.icon-text-scale`.
 
 ### An icon beside its label
 
-Record: `vault.icon-label-size`.
+Records: `vault.icon-label-size`, `vault.icon-label-place`.
 
 - **Why.** An icon a little taller than the letters looks the same size as them, since its drawing does not fill its box. Set on the baseline, it looks too high.
 - **Trade-off.** Material gives the icon and the text the same size and shifts the icon down. USWDS goes to 1.5 times. The range holds both.
-- **Clash.** `vault.optical-icon` has the last word on a shape that still looks off. The sources part on wrapped text: Baymard centres a banner's icon on the whole message, USWDS sets a list's icon against the first line, so the record splits by part.
+- **Clash.** `vault.optical-icon` has the last word on a shape that still looks off. The sources part on wrapped text: Baymard centres a banner's icon on the whole message, USWDS sets a list's icon against the first line, so the rule splits by part.
 
 ### The gap after an avatar
 
 Record: `vault.avatar-gap`.
 
 - **Why.** A large shape needs more air than a small icon before the two read as separate things in one row.
-- **Trade-off.** A wide gap in a dense list costs text width on a phone.
+- **Trade-off.** A wide gap in a dense list costs text width on a phone. A small icon beside its label sits closer, at 8 px or less (Atlassian).
 - **Clash.** `vault.spacing-step` holds the figure to the project's scale.
 
 ### Stroke width
 
 Record: `vault.icon-stroke`.
 
-- **Why.** Published sets agree closely: 1.5 px at 16 px and 2 px at 24 px sit well beside regular text. Smoothing makes a thinner line fainter than its colour says.
+- **Why.** Published sets agree closely on how the stroke grows with the icon, and their widths sit well beside regular text. Smoothing makes a thinner line fainter than its colour says.
 - **Trade-off.** A thin stroke looks refined and is lost first on a poor screen.
 - **Clash.** `vault.stroke-weight` keeps strokes thinner than the focus ring, so a 2 px icon needs a ring wider than 2 px.
 
@@ -50,7 +50,7 @@ Record: `vault.icon-stroke`.
 
 Record: `vault.icon-ends`.
 
-- **Why.** Round and square ends side by side show that icons came from different places.
+- **Why.** Round and square ends side by side show that icons came from different places. An outline that returns to its start without a closing Z keeps two loose ends there (Comeau).
 - **Trade-off.** The systems differ: Atlassian and Material cut ends square for a crisp edge, Lucide rounds them for a softer look. Either is right if it is kept.
 - **Clash.** `vault.icon-style` chooses which.
 
@@ -92,7 +92,7 @@ Record: `vault.icon-source`.
 
 - **Why.** Each device maker draws its own emoji, so the page cannot know what a visitor sees. An emoji also keeps its own colours and ignores the page's stroke.
 - **Trade-off.** An emoji costs nothing to load. In a person's own message it is content, and stays.
-- **Clash.** `vault.list-marker` keeps emoji out of bullets.
+- **Clash.** `vault.icon-vector` sets the file format, and `vault.list-marker` keeps emoji out of bullets.
 
 ### Padding inside the box
 
@@ -164,7 +164,7 @@ Record: `vault.icon-prominence`.
 
 - **Why.** An icon is a solid shape beside thin letters, so at the same colour it often looks louder than the words that carry the meaning.
 - **Trade-off.** In a bar of familiar tools the icon may lead, and the label only confirms.
-- **Clash.** `vault.contrast-ladder` holds the icon's floor, so it is lightened only that far.
+- **Clash.** `vault.contrast-ladder` sets no floor for an icon beside its own label, so that icon may be lightened; one that carries meaning alone may not go under its floor.
 
 ### Thinner on dark, heavier when active
 

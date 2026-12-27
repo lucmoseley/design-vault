@@ -696,15 +696,15 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-size
 - applies-when: web-surface; every interface icon on the page
-- question: Is each interface icon drawn at a size its set was drawn for, on a short list the page keeps to (16, 20 or 24 px for most icons, 12 px only for a chevron or an icon inside a tag, badge or field message), rather than scaled to a size in between?
+- question: Is each interface icon drawn at a size its set was drawn for, on a short list the page keeps to (16, 20 or 24 px for most icons, 12 px only for a chevron, a secondary icon or one inside a tag, badge or field message, and more than 24 px only beside display type or in a large space), rather than scaled to a size in between?
 - answered-by: script
 - writes: icon size
-- yields-to: vault.icon-label-size, level 2
-- source: Atlassian, Iconography (as read Dec 2026): 16 px "use in most cases", 12 px "sparingly", since small icons "aren't as legible"; Material Design 3, Icons (as read Dec 2026): 24dp standard, 20dp for dense desktop layouts, 40dp and 48dp for display type and larger screens; Carbon, Icons usage (as read Dec 2026): 16, 20, 24 and 32 px, "consistent throughout your product"; strength: design-system guidance
+- yields-to: vault.icon-label-size, vault.icon-text-scale, level 2
+- source: Atlassian, Iconography (as read Dec 2026): 16 px "use in most cases", 12 px "sparingly", since small icons "aren't as legible", among them for "Secondary actions"; Material Design 3, Icons (as read Dec 2026): 24dp standard, 20dp for dense desktop layouts, 40dp and 48dp for display type and larger screens; Carbon, Icons usage (as read Dec 2026): 16, 20, 24 and 32 px, "consistent throughout your product"; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Pick two or three of the set's own sizes and use only those: 16, 20 or 24 px for most icons, 12 px for chevrons and icons in tags or field messages, 32 to 48 px only beside display type.
+- target: Pick two or three of the set's own sizes and use only those: 16, 20 or 24 px for most icons, 12 px for chevrons, icons in tags or field messages and icons meant to recede, 32 to 48 px only beside display type.
 - parts: icon
 - script: owed
 - reasons: design-critique/references/icon-drawing.md#icon-sizes
@@ -730,17 +730,34 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-label-size
 - applies-when: web-surface; an icon, or an icon tile, beside a text label
-- question: Is each icon beside a label between the label's text size and 1.5 times it, never taller than the label's line, and centred on that line, or on the first line where a list item or paragraph wraps?
+- question: Is each icon beside a label between the label's text size and 1.5 times it, and no taller than the label's line, save a 12 px icon `vault.icon-size` allows and a tile, which matches the height of the text block beside it?
 - answered-by: script
 - writes: icon size beside a label
-- yields-to: vault.optical-icon, level 2
-- source: Carbon, Icons usage (as read Dec 2026): a 16 px icon for 14 px text and 20 px for 16 px, "center-align", never "baseline-align"; USWDS icon list code (as read Dec 2026): icon 1.5 times the text, set against the first line; Latin, "8 Tips for Remarkably Better Typography" (2 Sep 2023): "match and align the height of the icon to the line height"; Baymard, Banner UI (18 Jun 2026): a banner's icon stays centred when its message wraps; Atlassian, Tile: size a tile by "the height of its adjacent content"; strength: design-system guidance
+- yields-to: level 2
+- source: Carbon, Icons usage (as read Dec 2026): a 16 px icon for 14 px text and 20 px for 16 px; Material Design 3, Icons (as read Dec 2026): "Use the same size for your Material Symbols and text"; USWDS icon list code (as read Dec 2026): icon 1.5 times the text; Latin, "8 Tips for Remarkably Better Typography" (2 Sep 2023): "match and align the height of the icon to the line height"; Atlassian, Tile: size a tile by "the height of its adjacent content"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Take the icon size from the label's text size and line height, and centre it on the label; in a list or a paragraph that wraps, centre it on the first line, and in a short banner on the whole message.
-- inputs: the label's text size and line height, whether it is a list item or a banner, the sizes the icon set is drawn at
-- output: icon size: the set's size nearest 1.2 times the text size (14 px text → 16 px, 16 px → 20 px), at least the text size, at most the line height; a tile: the height of the text block beside it; vertical place: the middle of the line, the first line's middle in a wrapping list item or paragraph, the block's middle in a banner
+- target: Take the icon size from the label's text size and line height, and a tile's from the height of the text block beside it.
+- inputs: the label's text size and line height, whether the icon sits in a tile, the sizes the icon set is drawn at
+- output: icon size: the set's size nearest 1.2 times the text size (14 px text → 16 px, 16 px → 20 px), at least the text size, at most the line height; a tile: the height of the text block beside it; 12 px where `vault.icon-size` allows it
+- parts: icon
+- script: owed
+- reasons: design-critique/references/icon-drawing.md#an-icon-beside-its-label
+- ledger: IMG-3
+- status: staged
+
+### vault.icon-label-place
+- applies-when: web-surface; an icon beside a text label or message
+- question: Is each icon centred on its label's line, on the first line where a list item or paragraph wraps, and on the whole message in a banner?
+- answered-by: script
+- writes: icon place beside its label
+- yields-to: vault.optical-icon, level 2
+- source: Carbon, Icons usage (as read Dec 2026): "center-align icons when they're next to text", never "baseline-align"; Latin, "8 Tips for Remarkably Better Typography" (2 Sep 2023): the icon's centre meets the middle of the capital X; USWDS icon list code (as read Dec 2026): the icon sits against the first line; Baymard, Banner UI (18 Jun 2026): a banner's icon stays "vertically centered when text wraps"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Centre the icon on the label's line, never on its baseline; in a wrapping list item or paragraph centre it on the first line, and in a banner on the whole message.
 - parts: icon
 - script: owed
 - reasons: design-critique/references/icon-drawing.md#an-icon-beside-its-label
@@ -757,7 +774,8 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Leave 16 px between an avatar or large icon and its content, 12 px in a dense list and up to 24 px in a roomy one; a small icon beside its label takes 8 px or less.
+- target: Leave 16 px between an avatar or large icon and its content, 12 px in a dense list and up to 24 px in a roomy one.
+- parts: icon, image
 - script: owed
 - reasons: design-critique/references/icon-drawing.md#the-gap-after-an-avatar
 - ledger: IMG-4
@@ -765,17 +783,17 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-stroke
 - applies-when: web-surface; every line icon
-- question: Is each line icon's stroke, as drawn on the page, the width the lookup below gives its size, and never under 1 px?
+- question: Is each line icon's stroke, as drawn on the page, about 1.5 px at 16 px and 2 px at 24 px, in proportion between them, and never under 1 px, save where the weight of the text beside it or the focus ring calls for another width?
 - answered-by: script
 - writes: icon stroke width
 - yields-to: vault.stroke-weight, vault.icon-optical-size, level 2
-- source: Atlassian, Iconography (as read Dec 2026): "1.5px stroke width" at 16 px; Devouring Details, Behind scenes (as read Dec 2026): 1.5pt at 16 and 1.75pt at 18; Material Design 3, Icons (as read Dec 2026): 2dp at 24dp, and never its lightest weight at that size; Lucide, Icon design principles (as read Dec 2026): 2 px at 24 px; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026): "particularly thin lines" may show "a much fainter color"; the 1 px floor is the house's; strength: design-system guidance
+- source: Atlassian, Iconography (as read Dec 2026): "1.5px stroke width" at 16 px, its 12 px icons "downscaled" from those; Devouring Details, Behind scenes (as read Dec 2026): 1.5pt at 16 and 1.75pt at 18; Material Design 3, Icons (as read Dec 2026): 2dp at 24dp, and never its lightest weight at that size; Lucide, Icon design principles (as read Dec 2026): 2 px at 24 px; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026): "particularly thin lines" may show "a much fainter color"; the 1 px floor is the house's; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
 - target: Draw line icons with a 1.5 px stroke at 16 px and 2 px at 24 px, then move it only to match lighter or heavier text beside it.
 - inputs: the icon's drawn size, the weight of the text beside it, the focus ring's width
-- output: beside regular text: 1.5 px at 16 px, 1.5 to 1.75 px at 18 to 20 px, 1.75 to 2 px at 24 px; lighter or heavier text moves it by `vault.stroke-weight`; always under the focus ring's width, never under 1 px
+- output: beside regular text: 1 to 1.25 px at 12 px, 1.5 px at 16 px, 1.5 to 1.75 px at 18 to 20 px, 1.75 to 2 px at 24 px, and above that the width `vault.icon-optical-size` keeps; lighter or heavier text moves it by `vault.stroke-weight`; always under the focus ring's width, never under 1 px
 - parts: icon
 - script: owed
 - reasons: design-critique/references/icon-drawing.md#stroke-width
@@ -784,9 +802,9 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-ends
 - applies-when: web-surface; every line icon
-- question: Do all the line icons share one stroke end (all round or all square-cut) and one corner join, with closed outlines closed in the path so no notch shows where they meet?
+- question: Do all the line icons share one stroke finish, the ends all round or all square-cut and the corners all joined the same way?
 - answered-by: script
-- writes: icon stroke ends
+- writes: icon stroke finish
 - yields-to: vault.icon-style, level 2
 - source: Atlassian, Iconography (as read Dec 2026): ends "squared off, not rounded"; Material Design 3, Icons (as read Dec 2026): "squared stroke terminals", no "inconsistent corner radii"; Lucide, Icon design principles (as read Dec 2026): "round line caps" and "round line joins"; Comeau, "An Interactive Guide to SVG Paths" (as read Dec 2026): Z joins the start and end "removing the line caps"; strength: design-system guidance
 - era: timeless
@@ -817,7 +835,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-view
 - applies-when: web-surface; every interface icon
-- question: Is each interface icon drawn flat, seen straight on or in full profile, never tilted or in 3D perspective?
+- question: Is each interface icon drawn flat, its object seen straight on or in full profile, with no 3D perspective or depth?
 - answered-by: look
 - writes: icon viewpoint
 - yields-to: level 2
@@ -833,10 +851,10 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-set
 - applies-when: web-surface; a page with two or more interface icons
-- question: Do all the page's interface icons look drawn by one hand, with the same stroke, corners, detail, viewpoint and visual size, none borrowed from a second set that shows?
+- question: Do all the page's interface icons look drawn by one hand, matching in stroke, corners, detail, viewpoint and visual size, none borrowed from a second set that shows?
 - answered-by: look
 - writes: icon set consistency
-- yields-to: vault.icon-fill, vault.current-icon, level 2
+- yields-to: vault.icon-fill, vault.current-icon, vault.icon-stroke, vault.icon-ends, level 2
 - source: Apple HIG, Icons (as read Dec 2026): all icons, custom and system, need "a consistent size, level of detail, stroke thickness (or weight), and perspective"; Material Design 3, Icons (as read Dec 2026): "Avoid mixing styles for one icon set"; NN/g, "Using Imagery in Visual Design" (23 Jul 2023): icons share "stroke weight, height, width, type of corners"; Devouring Details, Behind scenes (as read Dec 2026): icons from different sets "looked slightly different and would not align"; strength: design-system guidance
 - era: timeless
 - owner: vault
@@ -849,7 +867,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-style
 - applies-when: web-surface; the icon set as a whole, beside the page's type and corners
-- question: Does the icon set's style fit the page's type and corners, rounded icons with round corners or curved letterforms, square-cut ones with square corners, rather than pull against them?
+- question: Does the icon set's style fit the page's type and corners, rounded icons with round corners or curved letterforms, sharp-cornered ones with square corners, rather than pull against them?
 - answered-by: look
 - writes: icon style
 - yields-to: vault.shape-family, level 2
@@ -865,10 +883,10 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-source
 - applies-when: web-surface; every mark that does an icon's job
-- question: Is each icon a drawn SVG from a real library or made for the page, with no emoji or text character standing in for one?
+- question: Is each icon a drawing, with no emoji, arrow character or other text symbol standing in for one?
 - answered-by: look
 - writes: icon source
-- yields-to: level 2
+- yields-to: vault.icon-vector, level 2
 - source: Unicode, UTS #51 (as read Dec 2026): an emoji's shape "can vary significantly" between vendors; impeccable 4.5.0 `craft-floor`: "Icons are drawn, from a real library or authored SVG"; Dannaway, "Best free icon sets" (20 May 2026), on choosing a consistent set; Comeau, "Squash and Stretch" (as read Dec 2026), builds an arrow from a Lucide SVG; strength: published standard, for the emoji half; named practitioners for the rest
 - era: dated 2027-12-27
 - owner: vault
@@ -937,7 +955,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Set each icon's fill or stroke to `currentColor`, inline or from a sprite, and colour it from its parent; give a status icon its status token.
+- target: Colour each icon from its parent through `currentColor`, or from a token, such as a status icon's, and leave no literal colour in the drawing.
 - parts: icon
 - script: owed
 - reasons: design-critique/references/icon-drawing.md#colour-from-the-text
@@ -945,16 +963,16 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - status: staged
 
 ### vault.icon-gradient
-- applies-when: web-surface; every interface icon
-- question: Is each interface icon one flat colour, with a gradient only on an icon shown large as a picture in its own right?
+- applies-when: web-surface; every interface icon, save a logo, a flag and a file-type icon with colours of its own
+- question: Is each interface icon free of gradients, save one shown large as a picture in its own right?
 - answered-by: look
 - writes: gradient in an icon
 - yields-to: vault.gradient-function, level 2
-- source: Apple HIG, SF Symbols (as read Dec 2026): gradients "look best at larger sizes"; Apple, WWDC25 session 337: they "really stand out in larger instances"; Carbon, Icons usage (as read Dec 2026): icons are "always a solid, monochromatic color"; strength: design-system guidance
+- source: Apple HIG, SF Symbols (as read Dec 2026): gradients "look best at larger sizes"; Apple, WWDC25 session 337: they "render great at all scales and sizes, but really stand out in larger instances"; Carbon, Icons usage (as read Dec 2026): icons are "always a solid, monochromatic color", which the rule follows at interface sizes; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Fill interface icons with one flat colour; keep a gradient for a large display icon the direction calls for.
+- target: Draw interface icons in flat colour; keep a gradient for a large display icon the direction calls for.
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#gradients-in-icons
 - ledger: COL-72
@@ -1018,7 +1036,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Match the icon's stroke to the label first; if the icon still looks stronger, darken the text or lighten the icon, keeping both at their contrast floors.
+- target: Match the icon's stroke to the label first; if the icon still looks stronger, darken the text or lighten the icon; never lighten the text.
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#icon-and-label-in-balance
 - ledger: TYF-69
