@@ -103,11 +103,13 @@ const place = (el) => {
   return parts.join(' > ');
 };
 const langOf = (el) => (el.closest('[lang]') || {}).lang || '';
-const lines = (el) => {
-  const range = document.createRange();
-  range.selectNodeContents(el);
+const lines = (nodes) => {
   const rows = [];
-  const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+  const rects = nodes.flatMap((n) => {
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+  });
   for (const r of rects.sort((a, b) => a.top - b.top)) {
     const mid = (r.top + r.bottom) / 2;
     if (!rows.some((row) => mid >= row.top && mid <= row.bottom)) rows.push({ top: r.top, bottom: r.bottom });
@@ -241,12 +243,42 @@ READ_JS = (
       if (text && text.trim()) labels.push({ text, transform: drawnAs, place: place(blockOf(el)) });
     }
   }
+  const capsRuns = (unit) => {
+    const runs = [];
+    let open = null, between = '';
+    const end = () => { open = null; };
+    const read = (n, cs) => {
+      if (!/\p{L}/u.test(n.data)) { between += n.data; return; }
+      const styled = isCaps(cs);
+      if (!styled && (/\p{Ll}/u.test(n.data) || !/\p{Lu}/u.test(n.data))) { end(); return; }
+      if (!open) {
+        open = { text: '', styled: false, nodes: [] };
+        between = '';
+        runs.push(open);
+      }
+      open.text += between + (cs.textTransform === 'uppercase' ? n.data.toUpperCase() : n.data);
+      open.styled ||= styled;
+      open.nodes.push(n);
+      between = '';
+    };
+    const visit = (el) => {
+      const cs = getComputedStyle(el);
+      if (cs.display !== 'contents' && !el.checkVisibility({ opacityProperty: true })) return;
+      if (el.tagName === 'BR') { between += ' '; return; }
+      const block = !/inline|ruby|contents/.test(cs.display);
+      if (block) end();
+      for (const n of el.matches(SKIP) ? [] : el.childNodes) {
+        if (n.nodeType === Node.ELEMENT_NODE) visit(n);
+        else if (n.nodeType === Node.TEXT_NODE && cs.visibility === 'visible') read(n, cs);
+      }
+      if (block) end();
+    };
+    visit(unit);
+    return runs;
+  };
   const caps = [...capsUnits]
     .filter((el) => { for (let e = el.parentElement; e; e = e.parentElement) if (capsUnits.has(e)) return false; return true; })
-    .map((el) => ({
-      place: place(el), text: el.innerText, typed: el.textContent,
-      styled: isCaps(getComputedStyle(el)), lines: lines(el),
-    }));
+    .flatMap((el) => capsRuns(el).map(({ text, styled, nodes }) => ({ place: place(el), text, styled, lines: lines(nodes) })));
   const calendars = [];
   const weekdays = new Map();
   const daysOf = (lang) => {
