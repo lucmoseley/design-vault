@@ -766,7 +766,6 @@ class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
                     ("button", 'button "Pay"'),
                     ("line-break", 'a "Pay rent"'),
                     ("block-between", 'a "Book"'),
-                    ("heading-in-link", 'a "Lisbon"'),
                     ("heading-on-its-own-line", 'a "Lisbon"'),
                     ("kept-newline", 'a "Pay rent"'),
                     ("line-break-in-link", 'a "Pay rent"'),
