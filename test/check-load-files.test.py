@@ -400,6 +400,26 @@ class WebPages(unittest.TestCase):
             ['"zero" is switched on, and the face has no zero'],
         )
 
+    def test_an_uneven_face_misses_on_a_value_and_not_in_a_sentence_891(self):
+        marked = "After food testing 41 marks the interval session of the week"
+        got = self.judged(
+            "<style>@font-face { font-family: Uneven; src: url(/late.ttf) }"
+            " body { font-family: Uneven, serif }</style>"
+            f"""<table><tr><td id="sentence">{marked}</td>
+            <td><p id="wrapped-sentence">{marked}</p></td>
+            <td>After food testing <b id="bold-in-a-sentence">41</b> marks the session</td>
+            <td id="room">101</td><td><p id="wrapped-room">101</p></td>
+            <td id="twelve">7 (abcdef-ghijkl)</td>
+            <td id="thirteen">7 (abcdef-ghijklm)</td>
+            <td id="japanese">朝食は7時から10時まで食堂で出します</td></tr></table>
+            <p id="news" aria-live="polite">{marked}</p>
+            <p id="found" aria-live="polite">3 results</p>"""
+        )["vault.figure-face"]
+        self.assertEqual(
+            {m["where"].rpartition("#")[2] for m in got["misses"]},
+            {"room", "wrapped-room", "twelve", "found"},
+        )
+
     def test_a_face_that_never_loads_is_named_and_its_text_not_judged(self):
         body = (
             f"{self.TEXT}<table><tr><td>101</td></tr></table>"

@@ -67,9 +67,9 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       holding a figure; no font-feature-settings or
                       font-variant declaration precedes a font shorthand in
                       one rule
-  tabular             numbers in table cells, live regions and outputs are in
-                      a face whose figures share one advance under
-                      tabular-nums
+  tabular             numbers in table cells, live regions and outputs whose
+                      whole text has 12 letters or fewer are in a face whose
+                      figures share one advance under tabular-nums
   variable weights >= N
                       a variable file draws N or more weights, an in-between
                       weight, a width other than 100% or a GRAD setting
@@ -428,6 +428,7 @@ READ_JS = (
   }
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TITLE"]);
   const NUMBERS = 'td, th, output, [aria-live]:not([aria-live="off"]), [role="status"], [role="timer"], [role="log"], [role="marquee"]';
+  const isValue = (el) => ((el.innerText ?? el.textContent).match(/\p{L}/gu) ?? []).length <= 12; // ruling:R891-1
   const texts = [];
   for (const el of [document.body, ...document.body.querySelectorAll("*")]) {
     if (SKIP.has(el.tagName)) continue;
@@ -435,12 +436,13 @@ READ_JS = (
       .join("").replace(/\s+/g, " ").trim();
     if (!own || !drawn(el)) continue;
     const cs = getComputedStyle(el);
+    const holder = /\d/.test(own) ? el.closest(NUMBERS) : null;
     el.setAttribute("data-vault-net", texts.length);
     const read = { where: where(el), text: own, family: cs.fontFamily, weight: cs.fontWeight,
       style: cs.fontStyle, stretch: cs.fontStretch, size: parseFloat(cs.fontSize),
       caps: cs.fontVariantCaps, synthesis: cs.fontSynthesisSmallCaps,
       features: cs.fontFeatureSettings, numeric: cs.fontVariantNumeric, variations: cs.fontVariationSettings,
-      numbers: /\d/.test(own) && !!el.closest(NUMBERS) };
+      numbers: !!holder && isValue(holder) };
     if (read.numbers) {
       const probe = document.createElement("span");
       probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font-size:100px;font-variant-numeric:tabular-nums";

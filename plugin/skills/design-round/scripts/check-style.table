@@ -15,6 +15,9 @@ define $on-light = where ground as luminance >= 0.179
 define $over-dark = where backdrop as luminance < 0.179
 define $over-light = where backdrop as luminance >= 0.179
 define $per-em = style:line-height per style:font-size
+# ruling:R891-1: 12 letters or fewer; check-load.py's isValue draws the same line
+define $value = where text matches ^[\W\d_]*([^\W\d_][\W\d_]*){0,12}$
+define $running-text = where text not matches ^[\W\d_]*([^\W\d_][\W\d_]*){0,12}$
 
 # Buttons
 vault.action-on-dark | role:button $over-dark | edge-contrast | >= 3
@@ -89,9 +92,9 @@ vault.axis-properties | $text | style:font-variation-settings | not matches "(wg
 vault.font-smoothing | $text $on-dark | style:-webkit-font-smoothing | in antialiased or grayscale
 vault.font-smoothing | $text $on-light where style:font-weight < 400 | style:-webkit-font-smoothing | not in antialiased or grayscale
 vault.prose-width | $prose | style:font-stretch | = 100%
-vault.figures | css:td, th, output, [aria-live] where text matches \d where style:font-family not matches (?i)mono | style:font-variant-numeric | matches tabular-nums
-vault.figures | css:td, th where text matches \d | style:font-variant-numeric | not matches oldstyle-nums
-vault.figures | $prose where text matches \d | style:font-variant-numeric | not matches tabular-nums
+vault.figures | css:td, th, output, [aria-live] where text matches \d $value where style:font-family not matches (?i)mono | style:font-variant-numeric | matches tabular-nums
+vault.figures | css:td, th where text matches \d $value | style:font-variant-numeric | not matches oldstyle-nums
+vault.figures | $prose where text matches \d $running-text | style:font-variant-numeric | not matches tabular-nums
 vault.figures | $text where text matches \d where style:text-transform = uppercase | style:font-variant-numeric | not matches oldstyle-nums
 vault.emphasis-form | css:em, strong, i, b | style:text-decoration-line | = none
 vault.emphasis-form | css:em, i where style:font-weight >= 600 | style:font-style | != italic
