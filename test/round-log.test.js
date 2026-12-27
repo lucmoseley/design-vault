@@ -24,6 +24,7 @@ const picked = {
   agree: false,
 };
 const noLeader = { ...picked, round: 1, first_pick: null, reason: "none carries the weight yet", confidence: null, agree: null };
+const oneCandidate = { ...picked, round: 6, first_pick: null, reason: "one-candidate pass; his answer: no, the warm-up is too far down", confidence: null, critic_pick: null, agree: null, splits: 3, settled: 2 };
 const changed = { ...picked, round: 3, first_pick: "v2-slow", critic_pick: "v2-slow", agree: true, final_pick: "v1-fast" };
 const counted = { ...picked, round: 4, rejections: 3, on_weakest: 1 };
 const settled = { ...picked, round: 5, splits: 4, settled: 3 };
@@ -35,6 +36,10 @@ test("a leader row, a no-leader row, a changed-pick row and rows with weakest-pa
   assert.deepEqual(checkRoundLog(log({ ...counted, rejections: 0, on_weakest: 0 })), []);
   assert.deepEqual(checkRoundLog(log({ ...settled, splits: 0, settled: 0 })), []);
   assert.deepEqual(checkRoundLog(""), []);
+});
+
+test("a one-candidate pass's row passes, with no pick of his or the critic's (#777)", () => {
+  assert.deepEqual(checkRoundLog(log(oneCandidate)), []);
 });
 
 test("a round dated after #170's landing day must carry the settle counts, so a skipped count is not read as no splits (#234)", () => {

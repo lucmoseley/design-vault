@@ -1,6 +1,6 @@
 ---
 name: design-round
-description: Runs a design round; invoke before rendering a candidate. The founder's method for any asset in any project — a web surface, brand art, motion or video, print or social — as rounds of candidates judged by fresh critics, narrowed by the founder, and recorded on the brief's ticket. Reads references from the design vault's library.
+description: Runs a design round; invoke before rendering a candidate. The founder's method for any asset in any project — a web surface, brand art, motion or video, print or social — as rounds of candidates judged by fresh critics, narrowed by the founder, and recorded on the brief's ticket, or as one finished version where he wants no options. Reads references from the design vault's library.
 ---
 
 # design-round
@@ -11,7 +11,9 @@ A project's own guide carries its values: its Guardrails block, its roster overr
 
 ## 0. Find the stage first
 
-Read every comment on the brief's ticket. A round record is **blind** until its Pick line is filled, and **revealed** after (§3). A record with no Pick line at all predates the blind view and counts as revealed. A revealed record whose round has no row in [the round log](#the-round-log) gets one before anything else (§3 step 5). **The reply** is the founder's first comment after the newest round record; once that record is revealed, his first comment after the one carrying his pick, or after the record where he picked in a session. Act on the first rule that matches:
+**Where the founder's words or a project ruling ask for one version, or for no options, the job is a round of one**, whatever the asset class: read [references/one-candidate.md](references/one-candidate.md) before the brief. It drops the choosing and nothing else. Never choose it yourself to save work.
+
+Read every comment on the brief's ticket. A round record is **blind** until its Pick line is filled, and **revealed** after (§3). A record with a **Look** line instead is a round of one: act on [its stages](references/one-candidate.md#stages), not on rules 2 to 7. A record with neither line predates the blind view and counts as revealed. A revealed record, or one whose Look line is filled, whose round has no row in [the round log](#the-round-log) gets one before anything else (§3 step 5). **The reply** is the founder's first comment after the newest round record; once that record is revealed, his first comment after the one carrying his pick, or after the record where he picked in a session. Act on the first rule that matches:
 
 0. **The newest round's folder holds `held.md`** (the held renders, the reason, the error and request id, the date) → held. A model was down, or the batch would pass the spend ceiling (rules 1 and 2 of [the model-selection rule](references/roster.md#the-model-selection-rule-design-vault52)). Retry the held renders first. If they now go through, delete `held.md` and finish the round. If not, tell the founder in this session, with the error and any request id, and render nothing else.
 1. **No round record** → round one. Settle the brief's Intent, run the precedent step where §1b calls for it, then write the rest of the brief if it is missing, then the direction cards, then render the directions (§1–§2).
@@ -96,7 +98,7 @@ A project with no `projects.<project>` block is not set up yet. Offer the founde
 
 ### 1b. Precedent before round one
 
-**Round one starts from the best work in the client's field, never from the client's own ideas alone, when either holds** (design-vault#79):
+**Round one, a round of one included, starts from the best work in the client's field, never from the client's own ideas alone, when either holds** (design-vault#79):
 
 - the asset is an identity, a web surface that sets the whole site's look, or a motion asset;
 - the project has fewer than three on-brand entries: `jq '[.entries[] | select((.project == null or .project == "<project>") and .fit["<project>"].verdict == "on-brand")] | length' ~/design-vault/data/gallery.json` prints under 3. An adapt verdict or an unjudged entry does not count.
@@ -154,6 +156,8 @@ Then render **five candidates**, each a distinct direction, one render per direc
 4. **Keep it about craft**, never "make it like this clip": no subject, palette, framing or layout carried over (design-vault#112). The card's Technique cites the study's path.
 
 ## 3. Review, choose, and render the next round
+
+A round of one takes step 1, then [the look request](references/one-candidate.md#the-look-request) in place of steps 2 to 9.
 
 1. **Every candidate goes to fresh critics before the founder sees it** (§4), and the building session lands its fixes until §4's re-checks stop. Run the first link check before dispatching them ([the round record](#the-round-record), part 1). Then name each candidate's [weakest parts](#weakest-parts).
 2. **The blind view.** Post the round record blind, and put the round's candidates on one review page built from the plugin's shared shell ([../../review-page/README.md](../../review-page/README.md)): one card per candidate, its `line` giving its purpose and its trace to the brief (the record's part 3), the page's `intro` giving what to judge and the stand-ins (part 2), the leader pick, and a page note asking for his reason, his confidence and the brief delta. The round keeps that page's link: a fix during the round republishes to it. Nothing he sees before his pick, on the ticket, the page or in this session, carries a score, a finding, a report link or the whole-page critic's leader (lucmoseley/mantahostels#3771 Q5, design-vault#95). The one exception: a candidate that still fails the project's gate or the craft gate after fixes carries the bare tag `can't lead: fails <gate name>`, the card's `tag` (its card also takes `"pickable": false`), with none of the critics' reasoning. It stays in the set, so a later round may borrow its traits (lucmoseley/mantahostels#3080).
@@ -335,4 +339,5 @@ A build, a fall, a landing, a heavy settle and a named hold take this section, n
 - [references/impeccable.md](references/impeccable.md) — the pinned version, every impeccable command at its stage, what takes precedence, what stays out, and the house overrides of its rules.
 - [references/polish.md](references/polish.md) — the finishing studio (tweak rung three).
 - [references/comparison.md](references/comparison.md) — the one-off two-tool calibration.
+- [references/one-candidate.md](references/one-candidate.md) — the round of one: what drops out, the look request, its stages and its log row.
 - [references/calibration.md](references/calibration.md) — the calibration run: the rounds it re-judges, its confined critics, the score and the log.

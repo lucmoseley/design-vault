@@ -212,3 +212,10 @@ test("a card's line keeps its line breaks (#406)", () => {
   assert.ok(rule, "index.html has a .line rule");
   assert.match(rule[1], /white-space:\s*pre-line/);
 });
+
+test("a page's only card sets its render beside its text on a desktop, at its full width and never fitted in the 4:3 box (#777)", () => {
+  const html = require("node:fs").readFileSync(require("node:path").join(__dirname, "../plugin/review-page/index.html"), "utf8");
+  assert.match(html, /^\.card:only-child \.shot \{[^}]*aspect-ratio: auto;/m);
+  assert.match(html, /^\.card:only-child \.shot img \{ height: auto; \}/m);
+  assert.match(html, /^@media \(min-width: 900px\) \{\n {2}\.card:only-child \{ display: grid; grid-template-columns:/m);
+});

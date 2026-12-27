@@ -24,7 +24,7 @@ Every critic of a run must run on the Claude Code version and model the canary h
 5. **The score.** `node calibration-score.js --manifest $run/manifest.json --packet $run/packet --answers $run/answers --where "<where>" --row $run/row.jsonl`. `<where>` is the session and date he is told the result in, or the comment's link where it is posted.
 6. **The log.** Append `$run/row.jsonl` to `data/calibration-log.jsonl`, run `node calibration-log.js`, and commit the log. Then delete `$run`.
 7. **The founder.** Tell him in this session, in plain words, what the score printed:
-   - how often the critics agreed with him, on leader picks, on gate questions and on his corrections, each with its likely range: a run of ten rounds cannot tell a good critic from a weak one on picks alone;
+   - how often the critics agreed with him, on leader picks, on gate questions and on his corrections, each with its likely range: a run of ten rounds cannot tell a good critic from a weak one on picks alone, and a round of one has no pick to count;
    - how often each critic said Unsure;
    - how often a settle critic settled a split, from the rounds' `splits` and `settled` (design-round's gate check, design-vault#170);
    - each disagreement: the round, the candidate, what he said, what the critic said, and the question, lens or unlanded rule it turned on;

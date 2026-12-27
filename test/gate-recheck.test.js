@@ -26,7 +26,7 @@ function parseOutcomes(out) {
     if (cleared) found[`${current} ${cleared[1]}`] = "cleared";
     const split = line.match(/^ {2}(\S+): split, for a settle critic$/);
     if (split) found[`${current} ${split[1]}`] = "split";
-    const stopped = line.match(/^ {2}(\S+): stop, for the reveal: (.*)$/);
+    const stopped = line.match(/^ {2}(\S+): stop, for the reveal or the look request: (.*)$/);
     if (stopped) found[`${current} ${stopped[1]}`] = [...stopped[2].matchAll(/stop signal (\d)/g)].map((m) => m[1]).join(",");
   }
   return found;
@@ -54,7 +54,7 @@ test("a re-check split goes to a settle critic: its Yes clears the fault, and on
   assert.equal(parseOutcomes(recheck({ settles: [settle("No")] }).out)["v2-water vault.contrast"], "2");
   const unsure = recheck({ settles: [settle("Unsure")] });
   assert.equal(parseOutcomes(unsure.out)["v2-water vault.contrast"], "3");
-  assert.match(unsure.out, /vault\.contrast: stop, for the reveal: the critics split and the settle critic is unsure \(stop signal 3\)/);
+  assert.match(unsure.out, /vault\.contrast: stop, for the reveal or the look request: the critics split and the settle critic is unsure \(stop signal 3\)/);
   refused(recheck({ settles: [writeSettle({ "v1-arches": { "vault.tone-look": { answer: "Yes", evidence: "x" } } })] }), /settles vault\.tone-look for v1-arches, which no three critics split on/);
 });
 
@@ -165,7 +165,7 @@ test("a dead link still on the re-run parts map keeps vault.affordance's fault w
   const killed = recheckAffordance({ parts: [`clean=${DEAD_PARTS}`], before: [`clean=${CLEAN_PARTS}`] });
   assert.equal(killed.status, 0, killed.out + killed.err);
   assert.equal(parseOutcomes(killed.out)["clean vault.affordance"], "2", "a link a fix aimed at vault.affordance left dead is that question failing again, not another one broken");
-  assert.match(killed.out, /vault\.affordance: stop, for the reveal: the same question fails again \(stop signal 2\)$/m);
+  assert.match(killed.out, /vault\.affordance: stop, for the reveal or the look request: the same question fails again \(stop signal 2\)$/m);
   assert.doesNotMatch(killed.out, /a link going nowhere since the fix/, "no line names a stop no fault met");
 });
 
