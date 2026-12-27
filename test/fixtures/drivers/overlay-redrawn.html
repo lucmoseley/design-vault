@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Menus the page redraws</title>
+    <style>
+      [role="menu"] {
+        border: 1px solid #555;
+        padding: 8px;
+        animation: appear 400ms;
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
+        }
+      }
+      button {
+        min-width: 48px;
+        min-height: 48px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Menus</h1>
+      <div id="menus"></div>
+    </main>
+    <script>
+      const asked = new URLSearchParams(location.search);
+      const WHOLE = asked.get("redraws") === "whole";
+      const ONCE = asked.get("once");
+      const UNNAMED = asked.has("unnamed");
+      const HIDDEN = asked.has("hidden");
+      const EXPANDED = !asked.has("bare");
+
+      function menu(key, label, { keeps, once, renames, stays }) {
+        const box = document.createElement("div");
+        document.getElementById("menus").append(box);
+        const id = (part) => (UNNAMED ? "" : ` id="${key}-${part}"`);
+        const names = (part) => (UNNAMED ? "" : ` aria-controls="${key}-${part}"`);
+        const now = { open: false, sub: false, at: -1, spent: false };
+        const trigger = () =>
+          `<button type="button"${id("trigger")} aria-haspopup="menu"${EXPANDED ? ` aria-expanded="${now.open}"` : ""}${names("menu")}>${renames && now.open ? "Shut " : ""}${label}</button>`;
+        const content = () =>
+          !now.open && !HIDDEN
+            ? ""
+            : `<div${id("menu")} role="menu"${now.open ? "" : " hidden"}>` +
+              (once === "submenu" && now.spent
+                ? ""
+                : `<button type="button" role="menuitem"${id("share")} aria-haspopup="menu" aria-expanded="${now.sub}"${names("sub")}>Share</button>`) +
+              (now.sub ? `<div${id("sub")} role="menu"><button type="button" role="menuitem">Mail</button></div>` : "") +
+              `<button type="button" role="menuitem">Rename</button></div>`;
+        const items = () => [...box.querySelectorAll("[role=menuitem]")];
+
+        function draw() {
+          if (once === "trigger" && now.spent) return box.replaceChildren();
+          if (once === "other" && now.spent) box.nextSibling?.remove();
+          if (WHOLE) box.innerHTML = `<div>${trigger()}${content()}</div>`;
+          else if (!box.firstChild) box.innerHTML = `${trigger()}<div>${content()}</div>`;
+          else {
+            box.firstChild.setAttribute("aria-expanded", now.open);
+            box.lastChild.innerHTML = content();
+          }
+          if (now.open) items().at(now.at)?.focus();
+        }
+        function show(at) {
+          if (once === "menu" && now.spent) return;
+          Object.assign(now, { open: true, at });
+          draw();
+        }
+        function shut() {
+          if (once === "never") return;
+          Object.assign(now, { open: false, sub: keeps && now.sub, spent: true });
+          draw();
+          box.querySelector("button")?.focus();
+        }
+
+        box.addEventListener("click", (e) => {
+          const pressed = e.target.closest("button");
+          if (pressed === box.querySelector("button")) now.open ? shut() : show(0);
+          else if (pressed.hasAttribute("aria-haspopup")) {
+            now.sub = !now.sub;
+            now.at = 0;
+            draw();
+          }
+        });
+        box.addEventListener("keydown", (e) => {
+          if (!now.open && e.key === "ArrowUp") show(-1);
+          else if (now.open && e.key === "ArrowDown") {
+            now.at = (items().indexOf(document.activeElement) + 1) % items().length;
+            draw();
+          } else if (now.open && stays && e.key === "Tab") draw();
+          else if (now.open && (e.key === "Escape" || e.key === "Tab")) shut();
+        });
+        draw();
+      }
+
+      menu("file", "File", { keeps: asked.has("keeps"), once: ONCE, renames: asked.has("renames") });
+      if (ONCE) menu("edit", "Edit", { keeps: true, stays: true });
+    </script>
+  </body>
+</html>

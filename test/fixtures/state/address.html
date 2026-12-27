@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>A page that changes its address</title>
+  </head>
+  <body>
+    <main>
+      <h1>Booking</h1>
+      <p id="view">Your booking</p>
+      <a id="file" download="booking.txt" href="data:text/plain,booking">Save your booking</a>
+    </main>
+    <script>
+      if (location.search.includes("heavy")) document.write('<script src="/late.js"><\/script>');
+    </script>
+    <script>
+      const HALF_HOUR = 30 * 60 * 1000;
+      const asked = new URLSearchParams(location.search);
+      const signOut = () => (document.getElementById("view").textContent = "Signed out");
+      const leave = () => (location.href = "https://example.org/signed-out");
+      const send = () => {
+        const form = document.createElement("form");
+        document.body.append(form);
+        form.submit();
+      };
+      const frame = (html) => {
+        const inner = document.createElement("iframe");
+        inner.srcdoc = html;
+        document.body.append(inner);
+      };
+      const later = {
+        redirect: () => setTimeout(leave, HALF_HOUR),
+        tidied: () =>
+          setTimeout(() => {
+            leave();
+            history.replaceState(null, "", "#tidied");
+          }, HALF_HOUR),
+        poll() {
+          const from = Date.now();
+          setInterval(() => Date.now() - from >= HALF_HOUR && leave(), 1000);
+        },
+        download: () => setTimeout(() => document.getElementById("file").click(), HALF_HOUR),
+        submit: () => setTimeout(send, HALF_HOUR),
+        slow: () => setTimeout(() => (location.href = "/slow"), HALF_HOUR),
+        landing: () => location.replace("?redirect"),
+        onload: () => addEventListener("load", () => location.replace("?heavy&redirect")),
+        again: () => setTimeout(() => (location.href = "/again"), 2 * HALF_HOUR),
+        saved() {
+          addEventListener("beforeunload", () => history.replaceState({ scrolled: 0 }, ""));
+          setTimeout(() => location.reload(), HALF_HOUR);
+        },
+        returns: () =>
+          asked.has("second")
+            ? setTimeout(() => history.back(), HALF_HOUR)
+            : setTimeout(() => (location.href = "?returns&second"), 0),
+        throws: () => setTimeout(() => signOut.missing(), 1000),
+        mail: () => setTimeout(() => (location.href = "mailto:desk@example.org"), HALF_HOUR),
+        moved: () => setTimeout(() => (location.href = "/export"), HALF_HOUR),
+        silent: () => (window.__stTime = undefined),
+        muted: () =>
+          setTimeout(() => {
+            window.__stTime = undefined;
+            leave();
+          }, HALF_HOUR),
+        early: () => setTimeout(() => history.replaceState(null, "", "#home"), 1000),
+        back() {
+          history.replaceState(null, "", "#signed-out");
+          history.pushState(null, "", "#booking");
+          setTimeout(() => history.back(), HALF_HOUR);
+        },
+        steps() {
+          for (let n = 1; n <= 7; n++) setTimeout(() => history.pushState(null, "", `#step-${n}`), n * HALF_HOUR);
+        },
+        warned: () =>
+          frame(
+            `<p></p><script>setTimeout(() => { document.querySelector("p").outerHTML =
+              "<div role=alertdialog>Signing you out <button>Stay</button></div>"; }, ${HALF_HOUR - 60000})<\/script>`,
+          ),
+        attachment: () => setTimeout(() => (location.href = "/attachment"), HALF_HOUR / 3),
+        intercept() {
+          navigation.addEventListener("navigate", (e) => e.intercept({ handler: async () => signOut() }), { once: true });
+          setTimeout(() => (location.href = "?signed-out"), HALF_HOUR);
+        },
+        reload: () => setTimeout(() => location.reload(), 2 * HALF_HOUR),
+        save: () => setTimeout(() => history.replaceState({ scrolled: 0 }, ""), HALF_HOUR),
+        push: () =>
+          setTimeout(() => {
+            history.pushState(null, "", "#signed-out");
+            signOut();
+          }, HALF_HOUR),
+        frame: () => frame(`<script>setTimeout(() => (location.hash = "next"), ${HALF_HOUR})<\/script>`),
+      };
+      if (asked.has("replace")) history.replaceState(null, "", "#home");
+      for (const name of asked.keys()) later[name]?.();
+    </script>
+  </body>
+</html>

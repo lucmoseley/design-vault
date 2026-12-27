@@ -152,6 +152,7 @@ import copy  # noqa: E402
 import re  # noqa: E402
 
 import siblings  # noqa: E402
+from fail_open import expected  # noqa: E402
 
 flow = siblings.load(HERE, "check-flow.py")
 runner = siblings.load(HERE, "runner.py")
@@ -1017,7 +1018,12 @@ def records_after(browser, at, rec, page_as, *, tick):
             for ov in overlay.find(page):
                 if ov.kind not in ("popover", "menu") or ov.trigger is None:
                     continue
-                state = overlay.open(page, ov)
+                try:
+                    state = overlay.open(page, ov)
+                except overlay.OverlayError as exc:
+                    expected(exc, "said as not judged")
+                    rec.unmet["popover-sheet"] = str(exc)
+                    continue
                 if state["open"] and ov.target:
                     rec.seen.add("popover-sheet")
                     got = page.evaluate(rec.sheet, [ov.target, records.EDGE])

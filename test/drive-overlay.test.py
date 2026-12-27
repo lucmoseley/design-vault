@@ -20,6 +20,9 @@ AT_LOAD = (
 TOUCH = (
     pathlib.Path(HERE, "fixtures", "drivers", "overlay-touch.html").resolve().as_uri()
 )
+REDRAWN = (
+    pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html").resolve().as_uri()
+)
 
 
 RUNNER = os.path.join(
@@ -245,6 +248,143 @@ class Driver(unittest.TestCase):
         self.assertEqual(self.page.evaluate(opacity), "1")
         self.assertFalse(overlay.close(self.page, ov, by="escape")["open"])
         self.assertEqual(self.page.evaluate(opacity), "0")
+
+
+class RedrawnOverlays(unittest.TestCase):  # #868
+    def opened(self, query):
+        page = browser.new_page()
+        self.addCleanup(page.close)
+        page.goto(f"{REDRAWN}?{query}")
+        (ov, *_) = overlay.find(page)
+        return page, ov
+
+    def test_a_redrawn_menu_is_read_opened_and_closed_as_the_page_now_draws_it(self):
+        for query in (
+            "redraws=whole",
+            "redraws=whole&unnamed",
+            "redraws=whole&renames",
+            "redraws=whole&unnamed&renames",
+            "redraws=whole&hidden",
+            "redraws=content",
+            "redraws=content&unnamed",
+        ):
+            for by in ("click", "keyboard"):
+                with self.subTest(query=query, by=by):
+                    page, ov = self.opened(query)
+                    for _ in range(2):
+                        state = overlay.open(page, ov, by=by)
+                        self.assertEqual(
+                            (state["open"], state["expanded"], state["gone"]),
+                            (True, "true", False),
+                        )
+                        self.assertTrue(state["focus_inside"])
+                        self.assertNotIn("File", ov.target.inner_text())
+                        self.assertEqual(
+                            page.evaluate(
+                                "getComputedStyle(document.querySelector('[role=menu]')).opacity"
+                            ),
+                            "1",
+                        )
+                        page.keyboard.press("Enter")
+                        self.assertTrue(overlay.settle_overlay(page, ov)["open"])
+                        self.assertIn("Mail", ov.target.inner_text())
+                        state = overlay.close(page, ov, by=by)
+                        self.assertEqual(
+                            (state["open"], state["expanded"], state["gone"]),
+                            (False, "false", False),
+                        )
+                        self.assertIn("File", state["control"])
+
+    def test_a_menu_redrawn_between_two_calls_is_closed_by_its_live_control(self):
+        page, ov = self.opened("redraws=whole")
+        overlay.open(page, ov)
+        page.evaluate("() => { menus.firstChild.innerHTML += ''; }")
+        self.assertFalse(overlay.close(page, ov, by="click")["open"])
+
+    def test_the_wrapper_of_a_renamed_trigger_is_not_taken_for_its_menu(self):
+        page, ov = self.opened("redraws=whole&unnamed&renames&bare")
+        state = overlay.open(page, ov)
+        self.assertEqual((state["open"], state["gone"]), (True, True))
+        self.assertNotIn("File", ov.target.inner_text())
+
+    def drawn(self, html):
+        page = browser.new_page()
+        self.addCleanup(page.close)
+        page.set_content(f"<!doctype html><title>t</title>{html}")
+        return page
+
+    def test_a_dialog_that_takes_a_shut_ones_place_is_not_taken_for_it(self):
+        dialog = "<div role=dialog>{} <button type=button>Close</button></div>"
+        both = "".join(dialog.format(name) for name in ("Cookies", "Offer"))
+        for name, html in (
+            (
+                "side by side",
+                f"{both}<script>onclick = (e) => e.target.closest('div').remove()</script>",
+            ),
+            (
+                "one after another",
+                f"<main>{dialog.format('Cookies')}</main><script>onclick = (e) =>"
+                f"{{ e.target.closest('main').innerHTML = '{dialog.format('Offer')}' }}</script>",
+            ),
+        ):
+            with self.subTest(name):
+                page = self.drawn(html)
+                (ov, *_) = overlay.find(page)
+                self.assertFalse(overlay.close(page, ov, by="click")["open"])
+
+    def test_a_menu_beside_a_shut_one_is_not_taken_for_it(self):
+        page = self.drawn(
+            "<button aria-haspopup=menu aria-expanded=false>File</button><p style='height:99px'></p>"
+            "<script>const p = document.querySelector('p');"
+            "onclick = () => { p.innerHTML = p.firstChild ? '<div role=menu>Mail</div>' :"
+            " '<div role=menu>Share</div><div role=menu>Mail</div>'; }</script>"
+        )
+        (ov,) = overlay.find(page)
+        self.assertTrue(overlay.open(page, ov)["open"])
+        self.assertFalse(overlay.close(page, ov, by="click")["open"])
+
+    def test_what_a_whole_redraw_only_draws_again_is_not_taken_for_a_panel(self):
+        for works in (True, False):
+            with self.subTest(works=works):
+                page = self.drawn(
+                    f"""<div id=app></div><script>
+                    let open = false;
+                    const draw = () => {{ app.innerHTML =
+                      `<header><button aria-expanded=${{open}}>Rooms</button>` +
+                      (open && {str(works).lower()} ? "<ul><li>Single</li></ul>" : "") +
+                      "</header><main><p style='height:400px'>Questions</p></main>"; }};
+                    onclick = () => {{ open = !open; draw(); }};
+                    draw();
+                    </script>"""
+                )
+                (ov,) = overlay.find(page)
+                self.assertEqual(overlay.open(page, ov)["open"], works)
+                if works:
+                    self.assertEqual(ov.target.inner_text(), "Single")
+
+    def test_a_trigger_the_page_draws_no_more_reads_gone_and_is_not_opened(self):
+        page, ov = self.opened("once=trigger")
+        overlay.open(page, ov)
+        state = overlay.close(page, ov)
+        self.assertEqual(
+            (state["open"], state["expanded"], state["gone"]), (False, None, True)
+        )
+        self.assertIsNone(overlay.close(page, ov, by="click")["control"])
+        with self.assertRaisesRegex(
+            overlay.OverlayError, "no longer on the page"
+        ) as raised:
+            overlay.open(page, ov)
+        self.assertIs(raised.exception.overlay, ov)
+
+    def test_another_element_in_a_gone_menus_place_is_not_taken_for_it(self):
+        page, ov = self.opened("redraws=whole&unnamed")
+        overlay.open(page, ov)
+        page.evaluate(
+            """() => { document.querySelector("#menus").innerHTML =
+              "<div><div><button type=button aria-haspopup=menu aria-expanded=true>Edit</button><div>Prices</div></div></div>"; }"""
+        )
+        state = overlay.read(page, ov)
+        self.assertEqual((state["open"], state["gone"]), (False, True))
 
 
 class TrialUnderCallerOptions(unittest.TestCase):
