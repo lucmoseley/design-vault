@@ -7,8 +7,10 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import sys
 import tempfile
+import time
 import types
 import unittest
 import unittest.mock
@@ -163,6 +165,7 @@ RUNS = {
     "paper-fault": ("tier01-paper-fault.html", RECORDS),
     "lines-fault": ("tier01-lines-fault.html", RECORDS),
     "shell-clean": ("tier01-shell-clean.html", RECORDS),
+    "screen-clean": ("tier01-screen-clean.html", RECORDS),
     "panels-clean": ("tier01-panels-clean.html", RECORDS),
     "panels-fault": ("tier01-panels-fault.html", RECORDS),
     "bleed-fault": ("tier01-bleed-fault.html", RECORDS),
@@ -1801,6 +1804,7 @@ class Records(unittest.TestCase):
         for name, want in (
             ("grounds-clean", []),
             ("shell-clean", []),
+            ("screen-clean", []),
             (
                 "grounds-fault",
                 [
@@ -1809,10 +1813,12 @@ class Records(unittest.TestCase):
                         "faint",
                         "full-bleed",
                         "glow",
+                        "gone",
                         "off-foot",
                         "ruled",
                         "spread",
                         "striped",
+                        "tick-glow",
                         "ticked",
                     )
                 ],
@@ -1870,7 +1876,31 @@ class Records(unittest.TestCase):
             )
             with open(os.path.join(out, "layout.json"), encoding="utf8") as fh:
                 found = json.load(fh)
-        self.assertEqual([x for x in found["ranges"] if x["kind"] == "cta"], [], r)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual([x for x in found["ranges"] if x["kind"] == "cta"], [])
+        faults = [x for x in found["records"]["ranges"] if x["kind"] == "text-edge"]
+        self.assertEqual(faults, [])
+
+    def test_a_card_waits_for_the_band_image_that_loads_as_it_is_reached_937(self):
+        class LatePicture(localhost.QuietFiles):
+            def do_GET(self):  # noqa: N802 - the name http.server calls
+                if self.path.endswith(".svg"):
+                    time.sleep(0.5)
+                super().do_GET()
+
+        with tempfile.TemporaryDirectory() as out:
+            shutil.copy(os.path.join(FIXTURES, "tier01-late-clean.html"), out)
+            pathlib.Path(out, "band.svg").write_text(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><path fill='#446' d='M0 0h8v8H0z'/></svg>"
+            )
+            with localhost.served(LatePicture, directory=out) as origin:
+                r = run_it(
+                    *(f"{origin}/tier01-late-clean.html", "--out", out),
+                    *("--widths", "700-700", "--records"),
+                )
+            with open(os.path.join(out, "layout.json"), encoding="utf8") as fh:
+                found = json.load(fh)
+        self.assertEqual(r.returncode, 1, r.stderr)
         faults = [x for x in found["records"]["ranges"] if x["kind"] == "text-edge"]
         self.assertEqual(faults, [])
 

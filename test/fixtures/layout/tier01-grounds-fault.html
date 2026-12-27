@@ -18,6 +18,9 @@
   #f-ticked li { position: relative; padding-left: 32px; }
   #f-ticked li::before { content: ""; position: absolute; top: 2px; left: 0; width: 20px; height: 20px; background: #888; }
   #f-striped::before { content: ""; position: absolute; z-index: -1; inset: 30% 0; background: #eee; }
+  #f-tick-glow { background: radial-gradient(circle 120px at right, #fc6, transparent); }
+  #f-tick-glow::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: #888; }
+  #f-gone { background: #eee; }
 </style>
 </head>
 <body>
@@ -32,6 +35,8 @@
   <section><h2>Laundry</h2><p>In the cellar.</p></section>
   <section><h2>Bikes</h2><p>In the shed.</p></section>
   <section><h2>Pets</h2><p>By request.</p></section>
+  <section><h2>Quiet hours</h2><p>From eleven.</p></section>
+  <section><h2>Smoking</h2><p>On the terrace.</p></section>
   <section class="in" id="f-glow"><h2>By bus</h2></section>
   <section class="in" id="f-faint"><h2>By tram</h2></section>
   <section class="in" id="f-full-bleed"><h2>By ferry</h2></section>
@@ -40,6 +45,12 @@
   <section class="in" id="f-off-foot"><h2>By boat</h2></section>
   <section class="in" id="f-striped"><h2>By van</h2></section>
   <section id="f-ticked"><ul><li>By lift</li><li>By tram</li></ul></section>
+  <section class="in" id="f-tick-glow"><h2>By foot</h2></section>
+  <section class="in" id="f-gone"><h2>By sled</h2></section>
 </main>
+<script>
+new MutationObserver(() => { document.querySelector('#f-gone').style.transform = 'translateX(-9999px)'; })
+  .observe(document.querySelector('#f-gone'), { attributeFilter: ['data-box-edge'] });
+</script>
 </body>
 </html>
