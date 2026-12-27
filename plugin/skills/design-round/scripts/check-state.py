@@ -196,6 +196,7 @@ TABLE = os.path.join(HERE, "check-state.table")
 ITEMS = "; "
 VIEWPORT = dict(zip(("width", "height"), conditions.DESKTOP_WINDOW, strict=True))
 LEAVE_POLL_MS = 50  # guess, #868
+LEAVE_MARGIN_MS = 1000  # guess, #868
 VIEWS_SAID = 5  # guess, #868
 TRACK_CLICK = 0.25  # guess, #312
 TRACK_ENDS = (0.03, 0.97)  # guess, #312
@@ -2530,14 +2531,14 @@ def _submenus(page, ov, line, ans):
         if not overlay.open(page, ov, by="click")["open"]:
             raise overlay.OverlayError(ov, "does not open again once shut")
         got = overlay.read(page, sub)
-        if got["gone"]:
-            raise overlay.OverlayError(sub, "is not there when its menu opens again")
         if got["open"] or got["expanded"] == "true":
             ans.miss(
                 line,
                 info(page, sub.trigger),
                 "closing its menu leaves this submenu open",
             )
+        elif got["gone"]:
+            raise overlay.OverlayError(sub, "is not there when its menu opens again")
         ans.met(line)
 
 
@@ -2895,34 +2896,36 @@ TIME_JS = r"""
   const doc = window.__stDoc = Math.random();
   const tell = (kind, extra, at) => window.__stTime?.({ kind, at: at ?? Date.now(), extra: extra ?? null, doc });
   const told = new Set();
-  let here = location.href, asked = null, at = 0, turned = null, loaded = false;
+  const asked = new Set();
+  let here = location.href, last = null, turned = null, loaded = false;
   addEventListener("pageshow", () => { loaded = true; });
   for (const [owner, names] of [[History, ["back", "forward", "go"]], [window.Navigation, ["back", "forward", "traverseTo"]]]) {
     for (const name of owner ? names : []) {
       const turn = owner.prototype[name];
       owner.prototype[name] = function (...to) {
         turned = Date.now();
+        tell("turning");
         return turn.apply(this, to);
       };
     }
   }
   window.navigation?.addEventListener("navigate", (e) => {
     const { url, sameDocument } = e.destination;
-    at = (e.navigationType === "traverse" && turned) || Date.now();
-    if (sameDocument || url === asked || e.downloadRequest != null) return;
-    asked = url;
-    tell("leaving", url, at);
+    last = { url, asks: !sameDocument, at: (e.navigationType === "traverse" && turned) || Date.now() };
+    if (sameDocument || asked.has(url) || !/^(https?|file|data|blob|about):/.test(url)) return;
+    asked.add(url);
+    tell("leaving", url, last.at);
   });
-  window.navigation?.addEventListener("currententrychange", () => {
+  window.navigation?.addEventListener("currententrychange", (e) => {
     const was = here;
     here = navigation.currentEntry.url;
-    if (here === asked) {
-      asked = null;
-      tell("leaving", null);
+    if (e.navigationType && last?.asks) {
+      asked.delete(last.url);
+      tell("staying", last.url);
     }
     if (!loaded || here === was || told.has(here)) return;
     told.add(here);
-    tell("view", here, at);
+    tell("view", here, last.at);
   });
   addEventListener("DOMContentLoaded", () => {
     tell("load");
@@ -2946,10 +2949,11 @@ PRESS_JS = r"""(name) => {
 }"""
 
 
-def _timed(run, run_for, press=None, then=0):
+def _timed(run, run_for, press=None, then=0, *, stops=()):
     from playwright.sync_api import Error as PlaywrightError
 
-    docs, shown = collections.defaultdict(dict), None
+    docs, shown = collections.defaultdict(lambda: {"leaving": {}}), None
+    source = {}
     with conditions.open_page(
         run.browser, "about:blank", viewport=VIEWPORT, timeout=run.timeout
     ) as page:
@@ -2964,52 +2968,72 @@ def _timed(run, run_for, press=None, then=0):
             seen = docs[shown]
             if kind == "view":
                 seen.setdefault(kind, []).append((at, extra))
-            elif kind != "leaving":
-                seen.setdefault(kind, (at, extra))
-            elif extra is None:
-                seen.pop(kind, None)
+            elif kind == "leaving":
+                seen[kind][extra] = at
+            elif kind == "staying":
+                seen["leaving"].pop(extra, None)
+            elif kind == "turning":
+                seen[kind] = at
             else:
-                seen[kind] = (at, extra)
+                seen.setdefault(kind, (at, extra))
+
+        def redirected(request):
+            if request.redirected_from:
+                was = request.redirected_from.url
+                source[request.url] = source.get(was, was)
 
         def downloaded(download):
-            if docs[shown].get("leaving", (0, None))[1] == download.url:
-                del docs[shown]["leaving"]
+            docs[shown]["leaving"].pop(source.get(download.url, download.url), None)
+
+        def ask(js):
+            try:
+                return page.evaluate(js)
+            except PlaywrightError as exc:
+                expected(exc, "read as no answer")
+                return None
 
         def after_leaving(doc):
             end = time.monotonic() + run.timeout / 1000
             while True:
                 page.wait_for_timeout(LEAVE_POLL_MS)
-                try:
-                    now = page.evaluate("window.__stDoc")
-                except PlaywrightError as exc:
-                    expected(exc, "asked again once the next document is in")
-                    now = doc
-                if now != doc or "leaving" not in docs[doc] or time.monotonic() >= end:
+                now = ask("window.__stDoc") or doc
+                if now != doc or not docs[doc]["leaving"] or time.monotonic() >= end:
                     return now
 
         def pass_time(ms):
-            stopped = None
+            stopped, ends = None, (ask("Date.now()") or math.inf) + ms
             try:
                 page.clock.run_for(int(ms))
             except PlaywrightError as exc:
-                expected(exc, "raised below unless the page left")
+                expected(exc, "raised below unless the page left or the time passed")
                 stopped = exc
             if after_leaving(doc) != doc:
-                seen["expire"] = seen.pop("leaving", (None, None))
-            elif stopped:
+                seen["expire"] = (
+                    min(seen["leaving"].values(), default=seen.get("turning")),
+                    None,
+                )
+            elif stopped and (ask("Date.now()") or 0) < ends:
                 raise stopped
 
         page.context.expose_binding("__stTime", heard)
         page.context.add_init_script(TIME_JS)
         guard(page.context, run.url)
         page.clock.install()
+        page.on("request", redirected)
         page.on("download", downloaded)
         page.goto(run.url)
-        doc, landed = None, page.evaluate("window.__stDoc")
-        end = time.monotonic() + run.timeout / 1000
-        while landed != doc and time.monotonic() < end:
-            doc, landed = landed, after_leaving(landed)
+        doc, end = None, time.monotonic() + run.timeout / 1000
+        while time.monotonic() < end:
+            landed = after_leaving(doc)
+            if landed == doc and doc is not None:
+                break
+            page.wait_for_load_state()
+            doc = landed
         seen = docs[doc]
+        for stop in stops:
+            pass_time(max(0, seen["load"][0] + stop - ask("Date.now()")))
+            if "expire" in seen or seen["leaving"]:
+                return seen
         pass_time(run_for)
         if (
             press is not None
@@ -3023,14 +3047,18 @@ def _timed(run, run_for, press=None, then=0):
 def check_time_limit(run, line, ans):
     warn, horizon = line.value["warn"], line.value["horizon"]
     seen = _timed(run, horizon)
+    if "load" in seen and len(seen["leaving"]) > 1:
+        asked = sorted(at - seen["load"][0] for at in seen["leaving"].values())
+        seen = _timed(run, horizon, stops=[at + LEAVE_MARGIN_MS for at in asked])
     if "load" not in seen:
+        ans.unjudged(line, None, "its load was not seen")
         return
     load, ends = seen["load"][0], seen.get("expire", (math.inf, None))[0]
     if ends is None:
         ans.unjudged(line, None, "it leaves for another page, at a time not seen")
         return
-    if "leaving" in seen:
-        at, address = seen["leaving"]
+    if "expire" not in seen and seen["leaving"]:
+        address, at = next(iter(seen["leaving"].items()))
         ans.unjudged(
             line,
             None,
@@ -3071,7 +3099,7 @@ def check_time_limit(run, line, ans):
     since = warned - load
     for name in seen["warn"][1] or []:
         again = _timed(run, since + 1, press=name, then=ends - warned + 1000)
-        if "expire" not in again and "leaving" not in again:
+        if "expire" not in again and not again["leaving"]:
             return
     ans.miss(line, None, "no button in the time-limit warning restarts the limit")
 

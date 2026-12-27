@@ -429,7 +429,7 @@ class TheRulesExemptions(unittest.TestCase):
 
 
 LEAVE_TIMEOUT_MS = 5000  # guess, #868
-TIME_LINE = "vault.time-limit | time-limit | warn ms >= 20000; horizon ms 72000000"
+TIME_LINE = table_for({"vault.time-limit"}).strip()
 
 
 class Answers(localhost.QuietFiles):
@@ -437,6 +437,13 @@ class Answers(localhost.QuietFiles):
     def do_GET(self):
         if self.path == "/slow":
             time.sleep(LEAVE_TIMEOUT_MS / 1000 + 1)
+        if self.path == "/late.js":
+            time.sleep(1)
+        if self.path == "/export":
+            self.send_response(302)
+            self.send_header("Location", "/attachment")
+            self.send_header("Content-Length", "0")
+            return self.end_headers()
         if self.path != "/attachment":
             return super().do_GET()
         self.send_response(200)
@@ -471,6 +478,10 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             "attachment&redirect",
             "submit",
             "landing",
+            "onload",
+            "redirect&again",
+            "saved",
+            "returns",
         ):
             with self.subTest(query):
                 self.assertEqual(
@@ -480,7 +491,15 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
                 )
 
     def test_what_keeps_the_document_and_its_view_is_no_match(self):
-        for query in ("replace", "download", "attachment", "frame", "save"):
+        for query in (
+            "replace",
+            "download",
+            "attachment",
+            "moved",
+            "mail",
+            "frame",
+            "save",
+        ):
             with self.subTest(query):
                 self.assertEqual(self.judged(query), "vault.time-limit: no match")
 
@@ -491,14 +510,16 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             r"  \? \[time-limit\] the page: it asks for \S+/slow 1800 s after load, and nothing came within 5 s$",
         )
 
-    def test_a_leave_whose_time_was_not_seen_is_not_judged(self):
-        (line,) = state.parse(TIME_LINE + "\n")
-        ans = state.rule_table.Answers([line], "where", "fault", review=True)
-        seen = {"load": (0, None), "expire": (None, None)}
-        with mock.patch.object(state, "_timed", return_value=seen):
-            state.check_time_limit(None, line, ans)
-        (found,) = ans.done()
-        self.assertEqual(found["answer"], "not judged")
+    def test_a_load_or_a_leave_the_page_hides_is_not_judged(self):
+        for query, said in (
+            ("silent", "its load was not seen"),
+            ("muted", "it leaves for another page, at a time not seen"),
+        ):
+            with self.subTest(query):
+                self.assertEqual(
+                    self.judged(query),
+                    f"vault.time-limit: not judged\n  ? [time-limit] the page: {said}",
+                )
 
     def test_a_warning_in_a_frame_counts_and_its_button_is_pressed(self):
         self.assertEqual(
@@ -523,13 +544,40 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
         self.assertIn("the page leaves itself 3600 s after load", printed)
 
     def test_a_timed_view_change_goes_to_review_with_its_time(self):
-        for query in ("push", "intercept", "replace&push", "back"):
+        for query in ("push", "intercept", "replace&push", "back", "throws&push"):
             with self.subTest(query):
                 self.assertRegex(
                     self.judged(query),
                     r"^vault\.time-limit: no match\n"
                     r"  ~ \[time-limit\] the page: its address becomes \S+signed-out 1800 s after load",
                 )
+
+
+PORTAL = """<!doctype html><html lang="en"><title>Portal</title>
+<button id="file" aria-haspopup="menu" aria-expanded="false">File</button>
+<script>
+  const file = document.getElementById("file");
+  const menu = (html) => {
+    const el = document.createElement("div");
+    el.setAttribute("role", "menu");
+    el.innerHTML = html;
+    document.body.append(el);
+    return el;
+  };
+  let open = null;
+  const shut = () => {
+    open?.remove();
+    open = null;
+    file.setAttribute("aria-expanded", false);
+  };
+  file.onclick = () => {
+    if (open) return shut();
+    file.setAttribute("aria-expanded", true);
+    open = menu('<button role="menuitem" aria-haspopup="menu" aria-expanded="false">Share</button>');
+    open.firstChild.onclick = () => menu('<button role="menuitem">Mail</button>');
+  };
+  addEventListener("keydown", (e) => e.key === "Escape" && shut());
+</script></html>"""
 
 
 class RedrawnMenus(unittest.TestCase):  # #868
@@ -561,6 +609,14 @@ class RedrawnMenus(unittest.TestCase):  # #868
                     'button#file-share "Share": closing its menu leaves this submenu open',
                     printed,
                 )
+
+    def test_a_submenu_left_open_outside_its_menu_fails_though_its_button_moved(self):
+        with tempfile.TemporaryDirectory() as out:
+            page = pathlib.Path(out, "portal.html")
+            page.write_text(PORTAL)
+            code, printed, _ = self.run_line(page, "vault.submenu-close | submenu")
+        self.assertEqual(code, 1, printed)
+        self.assertIn("closing its menu leaves this submenu open", printed)
 
     def test_a_menu_another_one_takes_away_leaves_the_check_not_judged(self):
         code, printed, _ = self.run_line(

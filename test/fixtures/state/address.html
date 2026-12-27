@@ -11,6 +11,9 @@
       <a id="file" download="booking.txt" href="data:text/plain,booking">Save your booking</a>
     </main>
     <script>
+      if (location.search.includes("heavy")) document.write('<script src="/late.js"><\/script>');
+    </script>
+    <script>
       const HALF_HOUR = 30 * 60 * 1000;
       const asked = new URLSearchParams(location.search);
       const signOut = () => (document.getElementById("view").textContent = "Signed out");
@@ -40,6 +43,25 @@
         submit: () => setTimeout(send, HALF_HOUR),
         slow: () => setTimeout(() => (location.href = "/slow"), HALF_HOUR),
         landing: () => location.replace("?redirect"),
+        onload: () => addEventListener("load", () => location.replace("?heavy&redirect")),
+        again: () => setTimeout(() => (location.href = "/again"), 2 * HALF_HOUR),
+        saved() {
+          addEventListener("beforeunload", () => history.replaceState({ scrolled: 0 }, ""));
+          setTimeout(() => location.reload(), HALF_HOUR);
+        },
+        returns: () =>
+          asked.has("second")
+            ? setTimeout(() => history.back(), HALF_HOUR)
+            : setTimeout(() => (location.href = "?returns&second"), 0),
+        throws: () => setTimeout(() => signOut.missing(), 1000),
+        mail: () => setTimeout(() => (location.href = "mailto:desk@example.org"), HALF_HOUR),
+        moved: () => setTimeout(() => (location.href = "/export"), HALF_HOUR),
+        silent: () => (window.__stTime = undefined),
+        muted: () =>
+          setTimeout(() => {
+            window.__stTime = undefined;
+            leave();
+          }, HALF_HOUR),
         early: () => setTimeout(() => history.replaceState(null, "", "#home"), 1000),
         back() {
           history.replaceState(null, "", "#signed-out");

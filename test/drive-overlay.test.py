@@ -307,6 +307,61 @@ class RedrawnOverlays(unittest.TestCase):  # #868
         self.assertEqual((state["open"], state["gone"]), (True, True))
         self.assertNotIn("File", ov.target.inner_text())
 
+    def drawn(self, html):
+        page = browser.new_page()
+        self.addCleanup(page.close)
+        page.set_content(f"<!doctype html><title>t</title>{html}")
+        return page
+
+    def test_a_dialog_that_takes_a_shut_ones_place_is_not_taken_for_it(self):
+        dialog = "<div role=dialog>{} <button type=button>Close</button></div>"
+        both = "".join(dialog.format(name) for name in ("Cookies", "Offer"))
+        for name, html in (
+            (
+                "side by side",
+                f"{both}<script>onclick = (e) => e.target.closest('div').remove()</script>",
+            ),
+            (
+                "one after another",
+                f"<main>{dialog.format('Cookies')}</main><script>onclick = (e) =>"
+                f"{{ e.target.closest('main').innerHTML = '{dialog.format('Offer')}' }}</script>",
+            ),
+        ):
+            with self.subTest(name):
+                page = self.drawn(html)
+                (ov, *_) = overlay.find(page)
+                self.assertFalse(overlay.close(page, ov, by="click")["open"])
+
+    def test_a_menu_beside_a_shut_one_is_not_taken_for_it(self):
+        page = self.drawn(
+            "<button aria-haspopup=menu aria-expanded=false>File</button><p style='height:99px'></p>"
+            "<script>const p = document.querySelector('p');"
+            "onclick = () => { p.innerHTML = p.firstChild ? '<div role=menu>Mail</div>' :"
+            " '<div role=menu>Share</div><div role=menu>Mail</div>'; }</script>"
+        )
+        (ov,) = overlay.find(page)
+        self.assertTrue(overlay.open(page, ov)["open"])
+        self.assertFalse(overlay.close(page, ov, by="click")["open"])
+
+    def test_what_a_whole_redraw_only_draws_again_is_not_taken_for_a_panel(self):
+        for works in (True, False):
+            with self.subTest(works=works):
+                page = self.drawn(
+                    f"""<div id=app></div><script>
+                    let open = false;
+                    const draw = () => {{ app.innerHTML =
+                      `<header><button aria-expanded=${{open}}>Rooms</button>` +
+                      (open && {str(works).lower()} ? "<ul><li>Single</li></ul>" : "") +
+                      "</header><main><p style='height:400px'>Questions</p></main>"; }};
+                    onclick = () => {{ open = !open; draw(); }};
+                    draw();
+                    </script>"""
+                )
+                (ov,) = overlay.find(page)
+                self.assertEqual(overlay.open(page, ov)["open"], works)
+                if works:
+                    self.assertEqual(ov.target.inner_text(), "Single")
+
     def test_a_trigger_the_page_draws_no_more_reads_gone_and_is_not_opened(self):
         page, ov = self.opened("once=trigger")
         overlay.open(page, ov)
@@ -326,7 +381,7 @@ class RedrawnOverlays(unittest.TestCase):  # #868
         overlay.open(page, ov)
         page.evaluate(
             """() => { document.querySelector("#menus").innerHTML =
-              "<div><div><button type=button aria-haspopup=menu>Edit</button><div>Prices</div></div></div>"; }"""
+              "<div><div><button type=button aria-haspopup=menu aria-expanded=true>Edit</button><div>Prices</div></div></div>"; }"""
         )
         state = overlay.read(page, ov)
         self.assertEqual((state["open"], state["gone"]), (False, True))

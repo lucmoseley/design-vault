@@ -99,12 +99,21 @@ const roleOf = (el) => (el.matches(OVERLAYS) ? el.getAttribute("role") || el.loc
 const markOf = (el) => {
   if (!el) return null;
   const path = pathOf(el);
-  return { path, unique: path === "#" + CSS.escape(el.id), role: roleOf(el), names: [describe(el)] };
+  const others = [...document.querySelectorAll(OVERLAYS)].filter((o) => o !== el && drawn(o)).map(describe);
+  return { path, unique: path === "#" + CSS.escape(el.id), role: roleOf(el), names: [describe(el)], others };
 };
 const refound = (mark) => {
   const el = mark && document.querySelector(mark.path);
   if (!el) return null;
-  return mark.unique || (mark.role ? roleOf(el) === mark.role : mark.names.includes(describe(el))) ? el : null;
+  const name = describe(el);
+  const reworded = mark.role && !mark.role.endsWith("dialog") && roleOf(el) === mark.role && !mark.others.includes(name);
+  return mark.unique || mark.names.includes(name) || reworded ? el : null;
+};
+const looks = (el) => el.cloneNode(false).outerHTML + el.textContent;
+const tally = (els) => {
+  const out = new Map();
+  for (const el of els) out.set(looks(el), (out.get(looks(el)) || 0) + 1);
+  return out;
 };
 """
 
@@ -213,7 +222,7 @@ REFIND_JS = (
 DRAWN_JS = (
     "() => {"
     + LIB_JS
-    + "return new Set([...document.querySelectorAll('*')].filter(drawn)); }"
+    + "const els = [...document.querySelectorAll('*')].filter(drawn); return { els: new Set(els), looks: tally(els) }; }"
 )
 
 DREW_JS = (
@@ -221,8 +230,10 @@ DREW_JS = (
     + LIB_JS
     + r"""
   const trigger = was.isConnected ? was : document.querySelector(mark.path) || was;
-  const fresh = new Set([...document.querySelectorAll("*")].filter((el) => !before.has(el) &&
-    !trigger.contains(el) && !el.contains(trigger) && drawn(el)));
+  const now = [...document.querySelectorAll("*")].filter(drawn);
+  const added = tally(now);
+  const fresh = new Set(now.filter((el) => !before.els.has(el) && !trigger.contains(el) && !el.contains(trigger) &&
+    added.get(looks(el)) > (before.looks.get(looks(el)) || 0)));
   const roots = [...fresh].filter((el) => !fresh.has(el.parentElement));
   const holds = (el) => el.matches(OVERLAYS) || Boolean(el.querySelector(OVERLAYS));
   const area = (el) => { const r = el.getBoundingClientRect(); return r.width * r.height; };
