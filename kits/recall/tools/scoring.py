@@ -129,7 +129,7 @@ def times(side):
 
 
 def members(side, runs):
-    return vault_critics(runs) if side == VAULT else side.split("+")
+    return vault_critics(runs) if side == VAULT else times(side)[0].split("+")
 
 
 def sides(runs):

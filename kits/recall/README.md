@@ -37,7 +37,7 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 - `P`, plain: no vault rule, asked for every fault a good designer would fix.
 - `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map. Their prompts are the planted-fault kit's (`WM.md` and `TT1.md` in `kits/planted-faults/prompts/`), so a change to the critic steps in `design-critique/SKILL.md` moves no score until those carry it.
 - `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
-- `A` to `F`, variants of `W` that find which part of it hides faults. `VARIANTS` in `recall.py` holds what each loses:
+- `A` to `F`, variants of `W` that find which part of it hides faults. Their prompts are frozen in `prompts/` as `results-829.json` scored them, so an edit to `W`'s moves only `W`:
 
 | Variant | The whole-page critic, but |
 |---|---|
@@ -46,7 +46,7 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 | `C` | the lenses alone |
 | `D` | no "No change for the sake of change" paragraph |
 | `E` | `C` without that paragraph |
-| `F` | the plain critic's task first, then the rules to add what the look missed (`prompts/look-first.md`) |
+| `F` | the plain critic's task first, then the rules to add what the look missed; none of `W`'s three steps, severity scale, scripts paragraph or "No change" paragraph |
 
 A round also gives its critics the project's rules, the direction, the tone line, phone renders, critic examples, impeccable's assessments, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
 

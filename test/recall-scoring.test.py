@@ -100,6 +100,7 @@ class Rates(unittest.TestCase):
         self.assertEqual(scoring.rate("P x2", ["r1:P:0"], RUNS), 0.5)
         self.assertEqual(scoring.rate("P x4", ["r1:P:0"], RUNS), 1)
         self.assertEqual(scoring.rate("P x4", [], RUNS), 0)
+        self.assertEqual(scoring.members("P x4", RUNS), ["P"])
 
     def test_the_vault_names_what_any_of_its_critics_names(self):
         self.assertEqual(scoring.rate("vault", ["r1:T:0"], RUNS), 1)
@@ -111,10 +112,12 @@ class Rates(unittest.TestCase):
         self.assertEqual(scoring.rate("P+A", ["r1:P:0", "r2:A:0"], runs), 1)
         self.assertEqual(scoring.rate("P+A", ["r1:P:0", "r1:A:0"], runs), 0.5)
 
-    # #829
     def test_a_variant_is_no_part_of_the_vault(self):
         runs = {"P": 2, "W": 1, "A": 1}
         self.assertEqual(scoring.rate("vault", ["r1:A:0"], runs), 0)
+
+    def test_each_side_meets_its_rivals(self):
+        runs = {"P": 2, "W": 1, "A": 1}
         want = {("vault", "P"), ("vault", "P x2"), ("A", "P"), ("A", "W")}
         beside = {("P+W", "P x2"), ("P+A", "P x2")}
         self.assertEqual(set(scoring.rivals(runs)), want | beside)
