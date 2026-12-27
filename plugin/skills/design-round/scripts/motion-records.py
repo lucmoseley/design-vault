@@ -18,7 +18,7 @@ colour_space = siblings.load(
 FLICKER_POINTS = 400  # guess, #945
 FLICKER_REACH = 6  # guess, #945: cells, 24 px
 FLICKER_TOGETHER = 0.7  # guess, #945
-FLICKER_BODY = 2  # guess, #945: cells each way, 20 px, taller than a line of body text
+FLICKER_BODY = 2  # guess, #945: cells each way, 20 px
 NUMBER = r"(\d+(?:\.\d+)?)"
 Check = collections.namedtuple("Check", "pattern parse needs")
 Line = collections.namedtuple("Line", "id mode value raw")
@@ -579,17 +579,15 @@ def flickers(kinds, times, px, v):
     return out, passing
 
 
-FLICKER_WORDS = {
-    "general": (
-        "its luminance swings by 10% or more, its darker state below 0.80",
-        "under 10% of the luminance range",
-    ),
-    "red": ("it turns to or from saturated red", "free of saturated red"),
-}
-
-
 def flicker_faults(flicker, names, screen, v):
-    swing, keep = FLICKER_WORDS[flicker["kind"]]
+    if flicker["kind"] == "red":
+        swing, keep = "it turns to or from saturated red", "free of saturated red"
+    else:
+        swing = (
+            f"its luminance swings by {v['luminance']:.0%} or more, "
+            f"its darker state below {v['darker']:.2f}"
+        )
+        keep = f"under {v['luminance']:.0%} of the luminance range"
     return [
         fault(
             "flicker",
@@ -884,19 +882,35 @@ async () => {
 """
 
 RULES_JS = r"""
-const rootStyle = getComputedStyle(document.documentElement);
-const plain = (v) => v.replace(/var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)/g, (_, name, other) => rootStyle.getPropertyValue(name) || other || '');
+const DYNAMIC = /:(hover|active|focus-visible|focus-within|focus|checked|target|open)(?![\w-])/g;
+const oddSelectors = new Set();
+const elementsOf = (selector) => {
+  const still = selector.replace(/::[\w-]+(\([^()]*\))?/g, '').replace(/:not\(([^()]*)\)/g, (not) => (not.search(DYNAMIC) < 0 ? not : ''))
+    .replace(DYNAMIC, ':is(*)');
+  try { return [...document.querySelectorAll(still.trim() || '*')]; } catch (e) { oddSelectors.add(selector); return []; }
+};
+const VAR = /var\(\s*(--[\w-]+)\s*(?:,((?:[^()]|\([^()]*\))*))?\)/g;
+const plain = (v, el) => {
+  const st = getComputedStyle(el || document.documentElement);
+  for (let n = 0; n < 9 && v.includes('var('); n++) v = v.replace(VAR, (_, name, other) => st.getPropertyValue(name) || other || '');
+  return v;
+};
 const scratch = document.createElement('i').style;
-const valueOf = (st, prop) => {
-  const own = st.getPropertyValue(prop);
-  if (own) return plain(own);
-  const short = prop.split('-')[0], set = st.getPropertyValue(short);
-  if (!set) return '';
+const valueOf = (st, prop, selector) => {
+  const short = prop.split('-')[0], own = st.getPropertyValue(prop), set = own || st.getPropertyValue(short);
+  if (!/(var|calc)\(/.test(set)) return own;
   scratch.cssText = '';
-  scratch.setProperty(short, plain(set));
+  scratch.setProperty(own ? prop : short, plain(set, selector && elementsOf(selector)[0]));
   return scratch.getPropertyValue(prop);
 };
-const selectorOf = (r) => { while (r && !r.selectorText) r = r.parentRule; return r ? r.selectorText : ''; };
+const lasts = (d) => +(d.match(/[\d.]+/) || [0])[0] > 0;
+const selectorOf = (r) => {
+  if (!r) return '';
+  const outer = selectorOf(r.parentRule);
+  if (!r.selectorText) return outer;
+  if (!outer) return r.selectorText;
+  return r.selectorText.includes('&') ? r.selectorText.replaceAll('&', `:is(${outer})`) : `:is(${outer}) ${r.selectorText}`;
+};
 const readRules = (holds) => {
   const rules = [], keyframes = [], unread = [];
   const walk = (list, held, where) => {
@@ -923,19 +937,19 @@ SLOW_JS = (
     + RULES_JS
     + r"""
   const FAST = /\(\s*update\s*:\s*fast\s*\)/;
-  const moves = (st) => {
+  const moves = (st, selector) => {
     const sets = [];
-    const names = valueOf(st, 'animation-name');
+    const names = valueOf(st, 'animation-name', selector);
     if (names && names.split(',').some((n) => n.trim() && n.trim() !== 'none')) sets.push('animation ' + names.trim());
-    const ds = valueOf(st, 'transition-duration');
-    if (ds && ds.split(',').some((d) => parseFloat(d) > 0)) sets.push('transition ' + (valueOf(st, 'transition-property') || 'all').trim());
+    const ds = valueOf(st, 'transition-duration', selector);
+    if (ds && ds.split(',').some(lasts)) sets.push('transition ' + (valueOf(st, 'transition-property', selector) || 'all').trim());
     return sets;
   };
   const read = readRules((media) => FAST.test(media) && !/^\s*not\b/.test(media));
   const { unread } = read, rules = [];
   let any = false;
   for (const r of read.rules) {
-    const sets = moves(r.style);
+    const sets = moves(r.style, r.selector);
     if (!sets.length) continue;
     any = true;
     if (!r.held) rules.push({ where: `${r.where}: ${r.selector}`, sets: sets.join(', ') });
@@ -972,7 +986,6 @@ POINT_JS = (
 """
 )
 
-# #945
 UNDER_JS = (
     "(points) => {"
     + "LABEL"

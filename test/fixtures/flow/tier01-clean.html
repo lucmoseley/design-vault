@@ -29,7 +29,7 @@
   .menu-list.open, .palette.open { opacity: 1; }
   @keyframes open-in { from { opacity: 0; } }
   .backdrop { height: 300px; background-image: linear-gradient(#bfdbfe, #1e3a8a); }
-  /* Every animation and transition runs only on a screen that updates fast, for a visitor who has asked for no less motion. */
+  /* Every animation and transition runs only on a screen that updates fast. */
   @media (update: fast) and (prefers-reduced-motion: no-preference) {
     .spinner { animation: spin 1s linear infinite; }
     .buy { transition: background-color 100ms; }
@@ -91,14 +91,13 @@
 
 
   const spinner = document.querySelector('.spinner');
-  // A script animation, run only on a screen that updates fast and where motion is welcome.
+  // A script animation, run only on a screen that updates fast.
   const glow = fast && !calm ? spinner.animate([{ opacity: 1 }, { opacity: 0.6 }], { duration: 1000, iterations: Infinity, direction: 'alternate' }) : null;
   document.querySelector('.pause').addEventListener('click', (e) => {
     const on = spinner.classList.toggle('paused');
     playGlow();
     e.currentTarget.setAttribute('aria-pressed', String(on));
   });
-  // The loop the brief names stops off screen and in a hidden tab.
   let shown = true;
   const playGlow = () => { if (glow) /paused|away/.test(spinner.className) ? glow.pause() : glow.play(); };
   const rest = () => { spinner.classList.toggle('away', !shown || document.hidden); playGlow(); };

@@ -7,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import unittest.mock
 
 import numpy as np
 
@@ -31,7 +32,7 @@ sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
 records = siblings.load(SCRIPTS, "motion-records.py")
-motion = siblings.load(SCRIPTS, "motion-access.py")
+motion_access = siblings.load(SCRIPTS, "motion-access.py")
 flow = siblings.load(SCRIPTS, os.path.basename(FLOW))
 access = siblings.load(SCRIPTS, os.path.basename(ACCESS))
 with open(flow.TABLE, encoding="utf8") as fh:
@@ -388,6 +389,7 @@ class Judgements(unittest.TestCase):
             loop = {
                 "label": "i",
                 "endless": False,
+                "long": False,
                 "ms": 5000,
                 "named": False,
                 "offScreen": False,
@@ -396,15 +398,17 @@ class Judgements(unittest.TestCase):
             }
             return [
                 f["detail"]
-                for f in motion.loop_faults([{**loop, **over}], V["loop-end"])
+                for f in motion_access.loop_faults([{**loop, **over}], V["loop-end"])
             ]
 
         self.assertEqual(faults(), [])
-        self.assertEqual(faults(ms=5100), ["repeats for 5.1 s"])
-        self.assertEqual(faults(endless=True, ms=None), ["repeats without end"])
-        self.assertEqual(faults(endless=True, ms=None, named=True), [])
+        self.assertEqual(faults(ms=5100, long=True), ["repeats for 5.1 s"])
         self.assertEqual(
-            faults(endless=True, ms=None, named=True, hidden=True),
+            faults(endless=True, long=True, ms=None), ["repeats without end"]
+        )
+        self.assertEqual(faults(endless=True, long=True, ms=None, named=True), [])
+        self.assertEqual(
+            faults(endless=True, long=True, ms=None, named=True, hidden=True),
             ["goes on in a hidden tab"],
         )
 
@@ -413,7 +417,7 @@ class Judgements(unittest.TestCase):
         part = [{"label": "p", "chain": [{"state": whole}]}]
 
         def read(got):
-            return motion.entrance_faults(part, [got], "with script off")
+            return motion_access.entrance_faults(part, [got], "with script off")
 
         self.assertEqual(read(None), ([], ["p"]))
         self.assertEqual(read({"at": 0, **whole}), ([], []))
@@ -1026,11 +1030,28 @@ class Pages(unittest.TestCase):
 
     def test_each_move_that_plays_with_neither_motion_value_matched_fails_945(self):
         found, out = self.subjects("access-fault", "vault.motion-base")
-        rules = ("html", ".slid", ".grows", ".negated", ".either", ".blurred", ".wiped")
+        rules = (
+            "html",
+            ".slid",
+            ".grows",
+            ".negated",
+            ".either",
+            ".nested",
+            ".own",
+            ".doubled",
+            ".hops",
+            ".blurred",
+            ".flown",
+            ".wiped",
+        )
         self.assertEqual(
             found,
             [f"the page's <style>: {s}" for s in rules]
-            + ["div.box.nudged:nth-of-type(1)", "div.box.framed:nth-of-type(2)"],
+            + [
+                "div.box.nudged:nth-of-type(1)",
+                "p.steered:nth-of-type(9)",
+                "div.box.framed:nth-of-type(2)",
+            ],
             out,
         )
 
@@ -1053,16 +1074,45 @@ class Pages(unittest.TestCase):
         _, got, out = self.runs["access-fault"]
         self.assertEqual(
             {
-                f["subject"].split(" > ")[-1]: f["detail"]
+                f["subject"].split(" > ")[-1].split(":")[0]: f["detail"]
                 for f in got["vault.entrance-visible"]["faults"]
             },
             {
                 "p.wiped.in": "is off its final place (clip-path) with script off",
-                "p.drawn:nth-of-type(8)": "is hidden with script off",
-                "p.enter:nth-of-type(7)": "is hidden with every animation and transition removed",
+                "p.drawn": "is hidden with script off",
+                "p.flown.in": "is hidden with script off",
+                "p.late.in": "is hidden with script off",
+                "p.enter": "is hidden with every animation and transition removed",
             },
             out,
         )
+
+    def loop_run(self, *brief):
+        page = os.path.join(SCRATCH.name, "loop.html")
+        with open(page, "w", encoding="utf8") as fh:
+            fh.write(
+                "<!doctype html><style>@keyframes k { 50% { opacity: 0.5; } }"
+                " p { animation: k 1s infinite; }</style><p class='on'>On</p>"
+            )
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = flow.main(
+                [page, "--out", os.path.join(SCRATCH.name, "loop"), "--records"]
+                + ["--table", table_of(SCRATCH.name, "loop-end"), *brief]
+            )
+        return code, out.getvalue(), err.getvalue()
+
+    def test_a_named_loop_past_the_cap_is_not_judged_945(self):
+        with unittest.mock.patch.object(motion_access, "LOOPS_CAP", 0):
+            code, out, err = self.loop_run("--brief", "loop=.on")
+        self.assertEqual(code, 0, err)
+        self.assertIn("vault.loop-end: not judged", out)
+        self.assertIn("p.on not tried off screen", out)
+
+    def test_a_brief_loop_that_is_no_selector_is_a_usage_error_945(self):
+        code, _, err = self.loop_run("--brief", "loop=.on[")
+        self.assertEqual(code, 2, err)
+        self.assertIn("--brief loop= is not a CSS selector", err)
 
     def test_gated_moves_stopped_loops_and_script_set_starts_pass_945(self):
         code, got, out = self.runs["access-clean"]
