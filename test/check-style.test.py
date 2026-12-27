@@ -687,6 +687,14 @@ class RecordsOnAPage(unittest.TestCase):
                 f'<nav style="height: {height}px; background: {colour}; {css}"></nav>'
             )
 
+        def resized(height):
+            return (
+                "<script>const frame = document.querySelector('iframe');"
+                "new MutationObserver((_, seen) => { seen.disconnect();"
+                f" frame.style.height = '{height}' }})"
+                ".observe(frame, { attributes: true })</script>"
+            )
+
         frame, screen = framed("height: 600px"), framed("height: 100vh")
         fixed = "position: fixed; inset: 0 0 auto"
         hidden = framed("height: 600px; visibility: hidden")
@@ -745,6 +753,21 @@ class RecordsOnAPage(unittest.TestCase):
                 "a frame of an odd size with round corners",
                 framed("height: 333.5px; width: 211.3px; border-radius: 40px"),
                 None,
+            ),
+            (
+                "a frame on a page that bars outlines",
+                "<style>iframe { outline: 0 !important }</style>" + frame,
+                None,
+            ),
+            (
+                "a frame that grows while it is read",
+                nav(48, "#f5f5f5") + framed("height: 200px") + resized("2000px"),
+                None,
+            ),
+            (
+                "a frame that shrinks while it is read",
+                nav(200, "#2563eb") + framed("height: 600px") + resized("100px"),
+                0.25,
             ),
             (
                 "a framed page whose policy bars injected styles",

@@ -1795,6 +1795,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/cut-labels.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/cut.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1840,6 +1844,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/layout/fold.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/hidden-labels.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

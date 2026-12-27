@@ -592,7 +592,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.side-accent
-- applies-when: web-surface; every block whose left or right border is wider than 1 px and wider than its top one; a side border of 1 px or less is a divider
+- applies-when: web-surface; every block whose left or right border is wider than 1 px and wider than its top one
 - question: Is a side border kept to a block that is a distinct kind of content (a quote, an example, an aside, an alert) or to the active item of a navigation list, used sparingly, and never the only cue for information a visitor must not miss?
 - answered-by: script
 - writes: side border

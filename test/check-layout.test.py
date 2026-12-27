@@ -1848,10 +1848,12 @@ class MainNavigation(unittest.TestCase):
         for above in (
             ARTICLE,
             '<main style="flex:1;overflow-x:hidden"><h1>What to log</h1></main>',
-            '<main style="flex:1"><textarea></textarea></main>',
-            f'<header style="position:fixed;top:0;overflow-x:auto">Log</header>{ARTICLE}',
-            '<div style="position:absolute;left:-300px;width:200px;height:200px;'
-            f'overflow:auto">Menu</div>{ARTICLE}',
+            '<main style="flex:1;display:flex"><textarea></textarea></main>',
+            f'{ARTICLE}<div style="height:80px;overflow:auto"><p>Cards</p></div>',
+            '<aside style="position:fixed;top:0;bottom:0;right:0;overflow:auto">Menu'
+            f"</aside>{ARTICLE}",
+            '<aside style="position:absolute;left:-300px;width:200px;height:100vh;'
+            f'overflow:auto">Menu</aside>{ARTICLE}',
         ):
             self.assert_judged(
                 f"{above}<footer>{RELATED}</footer>",
@@ -1912,6 +1914,16 @@ class MainNavigation(unittest.TestCase):
             "nav{top:0;right:auto;width:88px}li:last-child{display:none}}",
         )
 
+    def test_a_bar_that_becomes_a_rail_stays_ahead_of_a_pager_890(self):
+        self.assert_judged(
+            f"{ARTICLE}<footer>{nav('Health')}</footer><div>{nav()}</div>",
+            ["pass", "pass", "pass"],
+            [],
+            kinds=("app",),
+            css=f"footer nav{{{PINNED}}}@media(min-width:600px)"
+            "{main,div{margin-left:88px}footer nav{top:0;right:auto;width:88px}}",
+        )
+
     def test_a_bar_that_leaves_for_another_navigation_is_not_judged_there_890(self):
         self.assert_judged(
             f"{ARTICLE}<footer>{nav('Health')}</footer><aside>{nav('Main')}</aside>",
@@ -1930,7 +1942,7 @@ class MainNavigation(unittest.TestCase):
         for body, at in (
             (
                 f'<div style="{column}"><main style="{scrolls}"><h1>Today</h1></main>'
-                f"<footer>{health}</footer></div>",
+                f'<footer style="padding:8px">{health}</footer></div>',
                 "div > footer > nav",
             ),
             (
@@ -1943,6 +1955,12 @@ class MainNavigation(unittest.TestCase):
                 f"{health}</main>",
                 "main > nav",
             ),
+            (
+                f'<main style="height:100vh;overflow:auto"><h1>Today</h1></main>'
+                '<footer style="position:absolute;bottom:0;left:0;right:0;padding:8px">'
+                f"{health}</footer>",
+                "footer > nav",
+            ),
         ):
             self.assert_judged(
                 body, ["fail", "pass", "pass"], [(1280, at)], kinds=("app",)
@@ -1952,10 +1970,18 @@ class MainNavigation(unittest.TestCase):
         parts = self.folder / "parts.json"
         parts.write_text(json.dumps({"declared": {"nav": "footer nav"}}))
         self.assert_judged(
-            f"{ARTICLE}<footer>{RELATED}</footer>",
+            f"<div>{nav('Main')}</div>{ARTICLE}<footer>{RELATED}</footer>",
             ["fail", "pass", "pass"],
             [(320, "footer > nav"), (1280, "footer > nav")],
             *("--parts", str(parts)),
+        )
+
+    def test_navigation_in_the_top_header_comes_before_one_ahead_of_it_890(self):
+        self.assert_judged(
+            f"<div>{nav()}</div><header>{nav('Main')}</header>{ARTICLE}",
+            ["pass", "pass", "pass"],
+            [],
+            kinds=("site",),
         )
 
 
