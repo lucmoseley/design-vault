@@ -1617,7 +1617,11 @@ class Grammar(unittest.TestCase):
             ("a wash of another hue", [amber, navy], True),
             ("a wash on a grey page", [amber, grey], True),
             ("a grey on a tinted page", [grey, amber], False),
-            ("a tint near the page's own", [[31, 42, 66, 255], [24, 34, 56, 255]], False),
+            (
+                "a tint near the page's own",
+                [[31, 42, 66, 255], [24, 34, 56, 255]],
+                False,
+            ),
             ("the page itself", [amber, amber], False),
         ):
             with self.subTest(name):
