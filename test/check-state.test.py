@@ -669,6 +669,108 @@ class RedrawnMenus(unittest.TestCase):  # #868
                 )
 
 
+REDRAWN_LIST = """<ul>
+<li><button type="button" {current}>Wall stand</button>
+<li><button type="button">Chin tuck</button>
+<li><button type="button">Hip hinge</button>
+</ul>
+<section id="place"></section>
+<script>
+  const place = document.getElementById("place");
+  const rows = [...document.querySelectorAll("button")];
+  const show = (row) => {
+    const move = document.createElement("div");
+    move.innerHTML = `<h2>${row.textContent}</h2><p>Watch the form video</p>`;
+    place.replaceChildren(move);
+  };
+  rows.forEach((row) => (row.onclick = () => show(row)));
+  show(rows[0]);
+</script>"""
+TOGGLED = """<button type="button" {current}>Guides</button>
+<div id="panel" hidden>Every guide</div>
+<script>
+  const panel = document.getElementById("panel");
+  document.querySelector("button").onclick = () => (panel.hidden = !panel.hidden);
+</script>"""
+MADE_AND_REMOVED = """<button type="button">Guides</button>
+<section id="place"><h2>Library</h2></section>
+<script>
+  const place = document.getElementById("place");
+  document.querySelector("button").onclick = () => {
+    if (place.children[1]) return place.children[1].remove();
+    const panel = document.createElement("div");
+    panel.textContent = "Every guide";
+    place.append(panel);
+  };
+</script>"""
+HIDDEN_WITH_A_STATUS = """<button type="button">Guides</button>
+<div id="panel" hidden>Every guide</div>
+<p id="said" role="status"></p>
+<script>
+  const panel = document.getElementById("panel");
+  document.querySelector("button").onclick = () => {
+    panel.hidden = !panel.hidden;
+    document.getElementById("said").textContent = panel.hidden ? "Guides closed" : "";
+  };
+</script>"""
+PAGER = """<button type="button">Next tip</button>
+<section id="place"><p>Tip one</p></section>
+<script>
+  const tips = ["Tip one", "Tip two", "Tip three"];
+  let at = 0;
+  document.querySelector("button").onclick = () => {
+    const tip = document.createElement("p");
+    tip.textContent = tips[++at % tips.length];
+    document.getElementById("place").replaceChildren(tip);
+  };
+</script>"""
+
+
+class WhatASecondClickLeaves(unittest.TestCase):  # #889
+    run_line = TheCommandLine.run_line
+    CURRENT = ("", 'aria-current="page"')
+
+    def judged(self, body, current=""):
+        with tempfile.TemporaryDirectory() as out:
+            page = pathlib.Path(out, "page.html")
+            page.write_text(
+                '<!doctype html><html lang="en"><title>Page</title>'
+                + body.replace("{current}", current)
+            )
+            code, printed, _ = self.run_line(
+                page, "vault.expanded-state | expanded | axe aria-valid-attr-value"
+            )
+        return code, printed
+
+    def test_rows_that_redraw_one_pane_are_no_disclosure(self):
+        for current in self.CURRENT:
+            with self.subTest(current=current):
+                code, printed = self.judged(REDRAWN_LIST, current)
+                self.assertEqual(code, 0, printed)
+                self.assertIn("vault.expanded-state: pass", printed)
+                self.assertNotIn("[expanded]", printed)
+
+    def test_a_panel_the_second_click_leaves_empty_fails(self):
+        for body in (TOGGLED, MADE_AND_REMOVED, HIDDEN_WITH_A_STATUS):
+            for current in self.CURRENT if "{current}" in body else ("",):
+                with self.subTest(body=body, current=current):
+                    code, printed = self.judged(body, current)
+                    self.assertEqual(code, 1, printed)
+                    self.assertIn(
+                        '- [expanded] button "Guides": shows and hides div', printed
+                    )
+                    self.assertNotIn("~ [expanded]", printed)
+
+    def test_different_text_in_the_same_place_goes_to_review(self):
+        code, printed = self.judged(PAGER)
+        self.assertEqual(code, 0, printed)
+        self.assertIn("vault.expanded-state: pass", printed)
+        self.assertIn(
+            '~ [expanded] button "Next tip": a second click puts p "Tip three" where p "Tip two" was',
+            printed,
+        )
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError
