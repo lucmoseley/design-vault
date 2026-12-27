@@ -562,7 +562,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Keep every flash to three a second or fewer, or small enough to fall below WCAG's flash area; edit media that strobes.
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#flashing-stays-below-three-a-second
-- ledger: IMG-157
+- ledger: IMG-157, MOT-95
 - status: live
 
 ### vault.space-plays

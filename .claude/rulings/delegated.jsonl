@@ -54,3 +54,5 @@
 {"id":"R784-4","issue":784,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/784#issuecomment-8123392101","governs":["plugin/skills/design-critique/rules/typography.md"],"supersedes":["R784-2"]}
 {"id":"R785-1","issue":785,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/785#issuecomment-8124058409","governs":["plugin/skills/design-critique/rules/typography.md"]}
 {"id":"R785-2","issue":785,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/785#issuecomment-8124148875","governs":["plugin/skills/design-critique/rules/typography.md"],"supersedes":["R785-1"]}
+{"id":"R786-1","issue":786,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/786#issuecomment-8125142277","governs":["plugin/skills/design-critique/rules/motion.md"]}
+{"id":"R786-2","issue":786,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/786#issuecomment-8125143008","governs":["plugin/skills/design-critique/rules/motion.md"]}
