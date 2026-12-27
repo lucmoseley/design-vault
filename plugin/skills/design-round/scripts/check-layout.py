@@ -845,6 +845,9 @@ class Records:
             if "line-length" in self.checks
             else None
         )
+        self.box_edge = (
+            siblings.load(HERE, "box-edge.py") if "text-edge" in self.checks else None
+        )
         self.found = collections.defaultdict(list)
         self.seen = set()
         self.notes = []
@@ -911,6 +914,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "barShare": records.BAR_SHARE,
     }
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
+    text_columns = got["textColumns"]
     rec.add(width, got["faults"], got["seen"])
     rec.notes.append((width, got["notes"]))
     rec.navs.append((width, got["navs"]))
@@ -980,6 +984,13 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
         rec.add(width, got["faults"], ["safe-bottom"] if got["seen"] else [])
+    if text_columns:
+        rec.add(
+            width,
+            records.text_edge_faults(
+                text_columns, lambda at: rec.box_edge.shows(page, at)
+            ),
+        )
 
 
 def records_after(browser, at, rec, page_as, *, tick):

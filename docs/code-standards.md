@@ -19,6 +19,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `log-gate.js` | library: what the round, corrections and calibration logs' gates share, reading a log from git and their command line; the row reader, round-tag patterns, shape checks and strict flag parser the calibration scripts and critic examples use (#166, #168, #556) |
 | `plugin/skills/design-project/scripts/colour_space.py` | library: the colour maths every check shares (#644) |
 | `plugin/skills/design-round/scripts/access-pixels.py` | library: the pixel maths check-access.py measures its screenshots with, and the choice of a text's worst reading over the points an endless loop is held at (#198, #772) |
+| `plugin/skills/design-round/scripts/box-edge.py` | library: whether a box's own paint shows its left edge on the rendered page, for check-layout.py's text-edge check (#937) |
 | `plugin/skills/design-round/scripts/access-answers.py` | library: check-access.py's questions, and how each width's findings merge into one answer per question (#214) |
 | `plugin/skills/design-round/scripts/access-keys.py` | library: check-access.py's keyboard and focus questions read from its Tab walk and from keys and mouse presses on a page of their own (#315) |
 | `plugin/skills/design-round/scripts/access-pointer.py` | library: check-access.py's --pointer question, read from pages it opens under each pointer in the browser it is handed (#317) |
