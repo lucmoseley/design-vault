@@ -725,6 +725,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-tier01-covered-marks.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-tier01-decks.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2128,6 +2132,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/load/cross-site-moved.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/cross-site-policy.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

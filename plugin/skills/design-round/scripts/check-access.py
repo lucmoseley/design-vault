@@ -108,11 +108,11 @@ conditions.py does, and measures each question at both:
   HTML box painted with a fill or a stroke is read in a shot painting each in
   colours of its own: a filled mark against the ground, the stroke round it
   and every filled mark beside it, a line only against the ground, at the
-  table's figure. The box holding every other mark is the plot's ground. A
-  mark matching the declaration's unneeded-mark, or inside an element
-  matching it, is measured and, where it
-  falls short, listed as exempt, not faulted; no other mark is read against
-  it, so an edge it alone sits beside is read against the ground behind. An
+  table's figure. A shape whose fill encloses no area is a line. The box
+  holding every other mark is the plot's ground. A mark matching the
+  declaration's unneeded-mark, or inside an element matching it, is measured
+  and, where it falls short, listed as exempt, not faulted; every other mark
+  is read in a shot with it hidden, against what is there without it. An
   unneeded-mark matching no mark of the chart, or declared with no chart, is
   a note. Whether a visitor needs each exempt mark is vault.chart-carried's. A
   chart on a canvas or image, or a mark painted with a gradient or pattern,
@@ -1194,7 +1194,7 @@ def stop_at(frame, back, entered):
 
 
 def tab_walk(page, carousels):
-    sheets.hold_css(page, "*, html { scroll-behavior: auto !important }")
+    sheets.add_css(page, "*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
     drop_focus_at_top(page)
