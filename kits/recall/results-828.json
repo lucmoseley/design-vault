@@ -1,0 +1,441 @@
+{
+ "runs": {
+  "P": 4,
+  "W": 1,
+  "T": 1,
+  "G": 1
+ },
+ "pages": 28,
+ "second reader on the known faults": {
+  "luc": {
+   "minor": 3,
+   "fix": 8,
+   "absent": 9,
+   "unsure": 1
+  },
+  "hcb": {
+   "fix": 18,
+   "minor": 16,
+   "absent": 17
+  },
+  "plain13": {
+   "minor": 39,
+   "fix": 15,
+   "absent": 17,
+   "unsure": 1
+  }
+ },
+ "recall": {
+  "luc": {
+   "faults": 21,
+   "pages": 12,
+   "P": {
+    "full": 0.345,
+    "full or part": 0.81
+   },
+   "P x2": {
+    "full": 0.357,
+    "full or part": 0.857
+   },
+   "P x3": {
+    "full": 0.369,
+    "full or part": 0.881
+   },
+   "P x4": {
+    "full": 0.381,
+    "full or part": 0.905
+   },
+   "W": {
+    "full": 0.286,
+    "full or part": 0.619
+   },
+   "T": {
+    "full": 0.048,
+    "full or part": 0.238
+   },
+   "G": {
+    "full": 0.0,
+    "full or part": 0.0
+   },
+   "vault": {
+    "full": 0.286,
+    "full or part": 0.619
+   },
+   "vault against P": {
+    "full": {
+     "both": 6.0,
+     "vault only": 0.0,
+     "plain only": 1.2,
+     "neither": 13.8,
+     "sign-flip p over pages": 0.5
+    },
+    "full or part": {
+     "both": 12.0,
+     "vault only": 1.0,
+     "plain only": 5.0,
+     "neither": 3.0,
+     "sign-flip p over pages": 0.141
+    }
+   },
+   "vault against P x4": {
+    "full": {
+     "both": 6.0,
+     "vault only": 0.0,
+     "plain only": 2.0,
+     "neither": 13.0,
+     "sign-flip p over pages": 0.5
+    },
+    "full or part": {
+     "both": 13.0,
+     "vault only": 0.0,
+     "plain only": 6.0,
+     "neither": 2.0,
+     "sign-flip p over pages": 0.062
+    }
+   },
+   "full match by no critic": [
+    "h01.3",
+    "h01.4",
+    "h02.1",
+    "h04.1",
+    "h06.1",
+    "h07.1",
+    "h08.1",
+    "h08.2",
+    "h09.1",
+    "h14.1",
+    "h15.1",
+    "h16.2",
+    "h16.3"
+   ]
+  },
+  "hcb": {
+   "faults": 51,
+   "pages": 12,
+   "P": {
+    "full": 0.451,
+    "full or part": 0.819
+   },
+   "P x2": {
+    "full": 0.477,
+    "full or part": 0.859
+   },
+   "P x3": {
+    "full": 0.49,
+    "full or part": 0.877
+   },
+   "P x4": {
+    "full": 0.49,
+    "full or part": 0.882
+   },
+   "W": {
+    "full": 0.373,
+    "full or part": 0.745
+   },
+   "T": {
+    "full": 0.098,
+    "full or part": 0.333
+   },
+   "G": {
+    "full": 0.118,
+    "full or part": 0.373
+   },
+   "vault": {
+    "full": 0.431,
+    "full or part": 0.843
+   },
+   "vault against P": {
+    "full": {
+     "both": 18.5,
+     "vault only": 3.5,
+     "plain only": 4.5,
+     "neither": 24.5,
+     "sign-flip p over pages": 0.859
+    },
+    "full or part": {
+     "both": 38.2,
+     "vault only": 4.8,
+     "plain only": 3.5,
+     "neither": 4.5,
+     "sign-flip p over pages": 0.688
+    }
+   },
+   "vault against P x4": {
+    "full": {
+     "both": 19.0,
+     "vault only": 3.0,
+     "plain only": 6.0,
+     "neither": 23.0,
+     "sign-flip p over pages": 0.531
+    },
+    "full or part": {
+     "both": 40.0,
+     "vault only": 3.0,
+     "plain only": 5.0,
+     "neither": 3.0,
+     "sign-flip p over pages": 0.727
+    }
+   },
+   "full match by no critic": [
+    "p01.1",
+    "p01.4",
+    "p02.3",
+    "p03.1",
+    "p03.3",
+    "p04.2",
+    "p04.4",
+    "p05.2",
+    "p05.3",
+    "p06.1",
+    "p07.4",
+    "p07.6",
+    "p07.7",
+    "p08.2",
+    "p08.3",
+    "p08.5",
+    "p09.3",
+    "p10.2",
+    "p11.1",
+    "p11.2",
+    "p12.4",
+    "p12.5",
+    "p12.7"
+   ]
+  },
+  "plain13": {
+   "faults": 54,
+   "pages": 5,
+   "P": {
+    "full": 0.634,
+    "full or part": 0.819
+   },
+   "P x2": {
+    "full": 0.71,
+    "full or part": 0.873
+   },
+   "P x3": {
+    "full": 0.759,
+    "full or part": 0.894
+   },
+   "P x4": {
+    "full": 0.796,
+    "full or part": 0.907
+   },
+   "W": {
+    "full": 0.537,
+    "full or part": 0.722
+   },
+   "T": {
+    "full": 0.204,
+    "full or part": 0.315
+   },
+   "G": {
+    "full": 0.037,
+    "full or part": 0.056
+   },
+   "vault": {
+    "full": 0.593,
+    "full or part": 0.778
+   },
+   "vault against P": {
+    "full": {
+     "both": 28.5,
+     "vault only": 3.5,
+     "plain only": 5.8,
+     "neither": 16.2,
+     "sign-flip p over pages": 0.25
+    },
+    "full or part": {
+     "both": 38.8,
+     "vault only": 3.2,
+     "plain only": 5.5,
+     "neither": 6.5,
+     "sign-flip p over pages": 0.25
+    }
+   },
+   "vault against P x4": {
+    "full": {
+     "both": 32.0,
+     "vault only": 0.0,
+     "plain only": 11.0,
+     "neither": 11.0,
+     "sign-flip p over pages": 0.062
+    },
+    "full or part": {
+     "both": 42.0,
+     "vault only": 0.0,
+     "plain only": 7.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 0.125
+    }
+   },
+   "full match by no critic": [
+    "h08.p05",
+    "h08.p06",
+    "h08.p07",
+    "h08.p10",
+    "h08.p11",
+    "h09.p11",
+    "h10.p04",
+    "h11.p06",
+    "h11.p13",
+    "h11.p20",
+    "h12.p05"
+   ]
+  }
+ },
+ "agreement with one HCB judge": {
+  "judge faults": 69,
+  "one other judge": 0.167,
+  "P": {
+   "full": 0.507,
+   "full or part": 0.822
+  },
+  "P x2": {
+   "full": 0.527,
+   "full or part": 0.853
+  },
+  "P x3": {
+   "full": 0.536,
+   "full or part": 0.866
+  },
+  "P x4": {
+   "full": 0.536,
+   "full or part": 0.87
+  },
+  "W": {
+   "full": 0.449,
+   "full or part": 0.783
+  },
+  "T": {
+   "full": 0.159,
+   "full or part": 0.377
+  },
+  "G": {
+   "full": 0.13,
+   "full or part": 0.362
+  },
+  "vault": {
+   "full": 0.522,
+   "full or part": 0.87
+  }
+ },
+ "found": {
+  "P": {
+   "fix a page": 6.21,
+   "minor a page": 10.71,
+   "absent a page": 1.18,
+   "unsure a page": 0.31,
+   "tokens a page": 34994,
+   "list price a page, USD": 0.17,
+   "fix or minor per 100k tokens": 48.35,
+   "fix per 100k tokens": 17.73,
+   "fix or minor per USD": 99.42
+  },
+  "P x2": {
+   "fix a page": 6.61,
+   "minor a page": 12.49,
+   "absent a page": 1.48,
+   "unsure a page": 0.35,
+   "tokens a page": 69989,
+   "list price a page, USD": 0.34,
+   "fix or minor per 100k tokens": 27.28,
+   "fix per 100k tokens": 9.44,
+   "fix or minor per USD": 56.1
+  },
+  "P x3": {
+   "fix a page": 6.82,
+   "minor a page": 13.41,
+   "absent a page": 1.7,
+   "unsure a page": 0.36,
+   "tokens a page": 104983,
+   "list price a page, USD": 0.511,
+   "fix or minor per 100k tokens": 19.27,
+   "fix per 100k tokens": 6.5,
+   "fix or minor per USD": 39.63
+  },
+  "P x4": {
+   "fix a page": 6.96,
+   "minor a page": 13.96,
+   "absent a page": 1.89,
+   "unsure a page": 0.36,
+   "tokens a page": 139977,
+   "list price a page, USD": 0.681,
+   "fix or minor per 100k tokens": 14.95,
+   "fix per 100k tokens": 4.98,
+   "fix or minor per USD": 30.74
+  },
+  "W": {
+   "fix a page": 5.14,
+   "minor a page": 7.89,
+   "absent a page": 0.82,
+   "unsure a page": 0.75,
+   "tokens a page": 87944,
+   "list price a page, USD": 0.54,
+   "fix or minor per 100k tokens": 14.82,
+   "fix per 100k tokens": 5.85,
+   "fix or minor per USD": 24.16
+  },
+  "T": {
+   "fix a page": 1.14,
+   "minor a page": 3.79,
+   "absent a page": 0.82,
+   "unsure a page": 0.04,
+   "tokens a page": 50894,
+   "list price a page, USD": 0.23,
+   "fix or minor per 100k tokens": 9.68,
+   "fix per 100k tokens": 2.25,
+   "fix or minor per USD": 21.45
+  },
+  "G": {
+   "fix a page": 0.75,
+   "minor a page": 1.54,
+   "absent a page": 2.79,
+   "unsure a page": 0.07,
+   "tokens a page": 157000,
+   "list price a page, USD": 0.668,
+   "fix or minor per 100k tokens": 1.46,
+   "fix per 100k tokens": 0.48,
+   "fix or minor per USD": 3.42
+  },
+  "vault": {
+   "fix a page": 5.5,
+   "minor a page": 11.36,
+   "absent a page": 4.11,
+   "unsure a page": 0.79,
+   "tokens a page": 295837,
+   "list price a page, USD": 1.437,
+   "fix or minor per 100k tokens": 5.7,
+   "fix per 100k tokens": 1.86,
+   "fix or minor per USD": 11.73
+  },
+  "vault against P, fix or minor": {
+   "both": 328.2,
+   "vault only": 143.8,
+   "plain only": 145.5,
+   "neither": 79.5,
+   "sign-flip p over pages": 0.916
+  },
+  "vault against P, fix": {
+   "both": 145.8,
+   "vault only": 8.2,
+   "plain only": 28.0,
+   "neither": 15.0,
+   "sign-flip p over pages": 0.003
+  },
+  "vault against P x4, fix or minor": {
+   "both": 361.0,
+   "vault only": 111.0,
+   "plain only": 225.0,
+   "neither": 0.0,
+   "sign-flip p over pages": 0.0
+  },
+  "vault against P x4, fix": {
+   "both": 152.0,
+   "vault only": 2.0,
+   "plain only": 43.0,
+   "neither": 0.0,
+   "sign-flip p over pages": 0.0
+  }
+ }
+}

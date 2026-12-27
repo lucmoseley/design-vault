@@ -1,0 +1,1399 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ember & Origin | Artisanal Coffee</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  
+  <style>
+    /* ---- Design System & Variables ---- */
+    :root {
+      /* Color Palette */
+      --color-text: #2C1810;         /* Deep Espresso */
+      --color-text-light: #FFFAF5;   /* Light Cream for dark backgrounds */
+      --color-bg-warm: #F5F0EB;      /* Warm Cream */
+      --color-bg-light: #FFFAF5;     /* Light Cream */
+      --color-surface: #FFFFFF;      /* White */
+      --color-forest: #2A4B3C;       /* Forest Green */
+      --color-rust: #C86B47;         /* Rust */
+      --color-rust-hover: #B05A3A;   /* Darker Rust for hover */
+      --color-espresso: #2C1810;     /* Deep Espresso (Backgrounds) */
+      
+      /* Typography */
+      --font-display: 'DM Serif Display', Georgia, serif;
+      --font-body: 'Inter', system-ui, -apple-system, sans-serif;
+      
+      /* Spacing Rhythm */
+      --spacing-xs: 0.5rem;   /* 8px */
+      --spacing-sm: 1rem;     /* 16px */
+      --spacing-md: 1.5rem;   /* 24px */
+      --spacing-lg: 2rem;     /* 32px */
+      --spacing-xl: 3rem;     /* 48px */
+      --spacing-2xl: 4rem;    /* 64px */
+      --spacing-3xl: clamp(4rem, 8vw, 8rem); /* Responsive section padding */
+      
+      /* Visual Polish */
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 16px;
+      --radius-full: 9999px;
+      --shadow-soft: 0 8px 32px rgba(44, 24, 16, 0.06);
+      --shadow-hover: 0 16px 48px rgba(44, 24, 16, 0.12);
+      --transition-base: all 0.3s ease;
+    }
+
+    /* ---- Base Resets ---- */
+    *, *::before, *::after {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    html {
+      background-color: var(--color-bg-warm);
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--color-bg-warm);
+      color: var(--color-text);
+      font-family: var(--font-body);
+      font-size: 1rem;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+      transition: var(--transition-base);
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    button, input {
+      font-family: inherit;
+      color: inherit;
+      border: none;
+      background: none;
+    }
+
+    button {
+      cursor: pointer;
+    }
+
+    /* Accessibility Focus */
+    :focus-visible {
+      outline: 2px solid var(--color-rust);
+      outline-offset: 4px;
+      border-radius: var(--radius-sm);
+    }
+
+    /* ---- Layout Utilities ---- */
+    .container {
+      width: 100%;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 var(--spacing-md);
+    }
+
+    .section {
+      padding: var(--spacing-3xl) 0;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--spacing-2xl);
+    }
+
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--spacing-lg);
+    }
+
+    .text-center {
+      text-align: center;
+    }
+
+    @media (min-width: 768px) {
+      .grid-2 { grid-template-columns: repeat(2, 1fr); align-items: center; }
+      .grid-3 { grid-template-columns: repeat(2, 1fr); }
+    }
+
+    @media (min-width: 1024px) {
+      .grid-3 { grid-template-columns: repeat(3, 1fr); }
+    }
+
+    /* ---- Background Utilities ---- */
+    .bg-forest { background-color: var(--color-forest); color: var(--color-text-light); }
+    .bg-rust { background-color: var(--color-rust); color: var(--color-text); }
+    .bg-warm { background-color: var(--color-bg-warm); color: var(--color-text); }
+    .bg-light { background-color: var(--color-bg-light); color: var(--color-text); }
+    .bg-white { background-color: var(--color-surface); color: var(--color-text); }
+    .bg-espresso { background-color: var(--color-espresso); color: var(--color-text-light); }
+
+    /* ---- Typography Classes ---- */
+    .heading-display {
+      font-family: var(--font-display);
+      font-size: clamp(2.5rem, 6vw, 5rem);
+      line-height: 1.1;
+      font-weight: 400;
+      margin-bottom: var(--spacing-md);
+    }
+
+    .heading-section {
+      font-family: var(--font-display);
+      font-size: clamp(2rem, 4vw, 3.5rem);
+      line-height: 1.2;
+      font-weight: 400;
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .heading-card {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 400;
+      margin-bottom: var(--spacing-xs);
+    }
+
+    .eyebrow {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.15em;
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .text-muted {
+      opacity: 0.8;
+    }
+
+    /* ---- Components ---- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 1rem 2rem;
+      font-size: 1rem;
+      font-weight: 600;
+      letter-spacing: 0.05em;
+      border-radius: var(--radius-full);
+      transition: var(--transition-base);
+      text-align: center;
+    }
+
+    .btn-primary {
+      background-color: var(--color-rust);
+      color: var(--color-text);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--color-rust-hover);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background-color: transparent;
+      color: var(--color-text);
+      border: 1px solid var(--color-text);
+    }
+
+    .bg-forest .btn-secondary,
+    .bg-espresso .btn-secondary {
+      color: var(--color-text-light);
+      border-color: var(--color-text-light);
+    }
+
+    .btn-secondary:hover {
+      background-color: var(--color-text);
+      color: var(--color-surface);
+    }
+
+    .bg-forest .btn-secondary:hover,
+    .bg-espresso .btn-secondary:hover {
+      background-color: var(--color-text-light);
+      color: var(--color-forest);
+    }
+
+    /* ---- Ticker ---- */
+    .ticker {
+      overflow: hidden;
+      white-space: nowrap;
+      padding: var(--spacing-xs) 0;
+      display: flex;
+      align-items: center;
+    }
+
+    .ticker-track {
+      display: inline-flex;
+      animation: scroll-left 30s linear infinite;
+    }
+
+    .ticker-track-reverse {
+      animation: scroll-right 40s linear infinite;
+    }
+
+    .ticker-item {
+      display: inline-flex;
+      align-items: center;
+      padding: 0 var(--spacing-lg);
+      font-size: 0.875rem;
+      font-weight: 500;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    .ticker-dot {
+      margin: 0 var(--spacing-md);
+      font-size: 0.5rem;
+    }
+
+    .blends-ticker .ticker-item {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2.5rem);
+      text-transform: none;
+      letter-spacing: normal;
+    }
+
+    @keyframes scroll-left {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+
+    @keyframes scroll-right {
+      0% { transform: translateX(-50%); }
+      100% { transform: translateX(0); }
+    }
+
+    /* ---- Navigation ---- */
+    .nav-header {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      transition: var(--transition-base);
+      border-bottom: 1px solid rgba(44, 24, 16, 0.05);
+    }
+
+    .nav-scrolled {
+      box-shadow: var(--shadow-soft);
+      background-color: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(8px);
+    }
+
+    .nav-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 80px;
+    }
+
+    .nav-logo {
+      font-family: var(--font-display);
+      font-size: 1.5rem;
+      font-weight: 400;
+      letter-spacing: 0.02em;
+      z-index: 102;
+    }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: var(--spacing-lg);
+    }
+
+    .nav-link {
+      font-size: 0.9375rem;
+      font-weight: 500;
+      position: relative;
+    }
+
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      bottom: -4px;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background-color: var(--color-rust);
+      transition: width 0.3s ease;
+    }
+
+    .nav-link:hover::after,
+    .nav-link.active::after {
+      width: 100%;
+    }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-md);
+      z-index: 102;
+    }
+
+    .cart-btn {
+      position: relative;
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-xs);
+      font-weight: 500;
+    }
+
+    .cart-count {
+      background-color: var(--color-rust);
+      color: var(--color-text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      height: 20px;
+      min-width: 20px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    .cart-bump {
+      transform: scale(1.3);
+    }
+
+    .menu-toggle {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      padding: var(--spacing-xs);
+      z-index: 102;
+    }
+
+    .menu-line {
+      width: 24px;
+      height: 2px;
+      background-color: var(--color-text);
+      transition: var(--transition-base);
+    }
+
+    @media (min-width: 900px) {
+      .nav-links { display: flex; }
+      .menu-toggle { display: none; }
+    }
+
+    /* Mobile Menu Overlay */
+    .mobile-menu {
+      position: fixed;
+      inset: 0;
+      background-color: var(--color-surface);
+      z-index: 101;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: var(--spacing-lg);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.4s ease;
+    }
+
+    .mobile-menu.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .mobile-link {
+      font-family: var(--font-display);
+      font-size: 2rem;
+    }
+
+    /* ---- Hero Section ---- */
+    .hero {
+      position: relative;
+      min-height: 100svh;
+      display: flex;
+      align-items: flex-end;
+      padding-bottom: var(--spacing-3xl);
+      background-color: var(--color-espresso);
+    }
+
+    .hero-bg {
+      position: absolute;
+      inset: 0;
+      background-image: url('https://images.unsplash.com/photo-1497935586351-b67a49e012bf?q=80&w=2000&auto=format&fit=crop');
+      background-size: cover;
+      background-position: center;
+      z-index: 0;
+    }
+
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top right, rgba(44,24,16,0.95) 0%, rgba(44,24,16,0.4) 50%, transparent 100%);
+      z-index: 1;
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 2;
+      max-width: 800px;
+      color: var(--color-text-light);
+    }
+
+    .hero-eyebrow {
+      color: var(--color-rust);
+    }
+
+    /* ---- Product Cards (Roasts) ---- */
+    .product-card {
+      background-color: transparent;
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-lg);
+      transition: var(--transition-base);
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      position: relative;
+    }
+
+    .product-card::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background-color: var(--color-surface);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-soft);
+      z-index: -1;
+      transition: var(--transition-base);
+    }
+
+    .product-card:hover::before {
+      box-shadow: var(--shadow-hover);
+      transform: translateY(-4px);
+    }
+
+    .product-image-wrap {
+      width: 100%;
+      aspect-ratio: 4/5;
+      margin-bottom: var(--spacing-md);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, rgba(0,0,0,0.03) 0%, transparent 70%);
+      border-radius: var(--radius-md);
+    }
+
+    .product-image {
+      max-height: 90%;
+      object-fit: contain;
+      mix-blend-mode: multiply;
+      transition: transform 0.5s ease;
+    }
+
+    .product-card:hover .product-image {
+      transform: scale(1.05);
+    }
+
+    .product-price {
+      font-weight: 600;
+      font-size: 1.125rem;
+      margin-bottom: var(--spacing-sm);
+    }
+
+    .product-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--spacing-xs);
+      margin-bottom: var(--spacing-md);
+      flex-grow: 1;
+    }
+
+    .tag {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 12px;
+      background-color: var(--color-bg-warm);
+      border-radius: var(--radius-full);
+      color: var(--color-text);
+    }
+
+    .product-origin {
+      font-size: 0.875rem;
+      color: var(--color-text);
+      opacity: 0.7;
+      margin-bottom: var(--spacing-md);
+    }
+
+    /* ---- Sourcing Story ---- */
+    .story-image {
+      width: 100%;
+      height: 100%;
+      min-height: 400px;
+      border-radius: var(--radius-lg);
+      background-image: url('https://images.unsplash.com/photo-1611162458324-aae1eb4129a4?q=80&w=1000&auto=format&fit=crop');
+      background-size: cover;
+      background-position: center;
+    }
+
+    .story-content {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .story-desc {
+      margin-bottom: var(--spacing-md);
+      font-size: 1.125rem;
+      opacity: 0.9;
+    }
+
+    .story-actions {
+      margin-top: var(--spacing-md);
+    }
+
+    /* ---- Subscription Tiers ---- */
+    .section-intro {
+      text-align: center;
+      max-width: 600px;
+      margin: 0 auto var(--spacing-2xl);
+    }
+
+    .tier-card {
+      background-color: var(--color-bg-light);
+      border-radius: var(--radius-lg);
+      padding: var(--spacing-xl) var(--spacing-lg);
+      text-align: center;
+      box-shadow: var(--shadow-soft);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      border: 2px solid transparent;
+      transition: var(--transition-base);
+    }
+
+    .tier-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-hover);
+    }
+
+    .tier-card.popular {
+      border-color: var(--color-rust);
+      background-color: var(--color-surface);
+    }
+
+    .tier-badge {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background-color: var(--color-rust);
+      color: var(--color-text);
+      font-size: 0.75rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      padding: 4px 16px;
+      border-radius: var(--radius-full);
+    }
+
+    .tier-price {
+      font-family: var(--font-display);
+      font-size: 3rem;
+      margin: var(--spacing-sm) 0;
+    }
+
+    .tier-price-period {
+      font-family: var(--font-body);
+      font-size: 1rem;
+      opacity: 0.6;
+    }
+
+    .tier-features {
+      list-style: none;
+      margin: var(--spacing-lg) 0;
+      flex-grow: 1;
+    }
+
+    .tier-feature-item {
+      padding: var(--spacing-xs) 0;
+      border-bottom: 1px solid rgba(44, 24, 16, 0.1);
+      font-size: 0.9375rem;
+    }
+
+    .tier-feature-item:last-child {
+      border-bottom: none;
+    }
+
+    /* ---- Testimonials ---- */
+    .testimonial-header {
+      text-align: center;
+      margin-bottom: var(--spacing-xl);
+    }
+
+    .testimonial-carousel {
+      position: relative;
+      max-width: 800px;
+      margin: 0 auto;
+      text-align: center;
+      min-height: 300px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+    }
+
+    .testimonial-slide {
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 100%;
+      transform: translateY(-50%);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.5s ease;
+    }
+
+    .testimonial-slide.active {
+      opacity: 1;
+      pointer-events: auto;
+      position: relative;
+      transform: none;
+    }
+
+    .testimonial-quote {
+      font-family: var(--font-display);
+      font-size: clamp(1.5rem, 3vw, 2.5rem);
+      line-height: 1.3;
+      margin-bottom: var(--spacing-lg);
+    }
+
+    .testimonial-author {
+      font-weight: 600;
+      font-size: 1.125rem;
+    }
+
+    .testimonial-meta {
+      font-size: 0.875rem;
+      opacity: 0.8;
+    }
+
+    .testimonial-controls {
+      display: flex;
+      justify-content: center;
+      gap: var(--spacing-md);
+      margin-top: var(--spacing-xl);
+    }
+
+    .control-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      border: 1px solid var(--color-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: var(--transition-base);
+    }
+
+    .control-btn:hover {
+      background-color: var(--color-text);
+      color: var(--color-bg-warm);
+    }
+
+    /* ---- Conversion CTA (Bundle) ---- */
+    .bundle-image {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: var(--radius-lg);
+      background-image: url('https://images.unsplash.com/photo-1559056199-641a0ac8b55e?q=80&w=1000&auto=format&fit=crop');
+      background-size: cover;
+      background-position: center;
+    }
+
+    .bundle-desc {
+      margin-bottom: var(--spacing-md);
+      font-size: 1.125rem;
+    }
+
+    .bundle-features {
+      list-style: none;
+      margin: var(--spacing-md) 0;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .bundle-feature-item {
+      font-size: 1rem;
+    }
+
+    .bundle-price {
+      font-family: var(--font-display);
+      font-size: 2rem;
+      margin-bottom: var(--spacing-lg);
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-sm);
+    }
+
+    .bundle-original-price {
+      font-family: var(--font-body);
+      font-size: 1.25rem;
+      opacity: 0.5;
+      text-decoration: line-through;
+    }
+
+    /* ---- Newsletter ---- */
+    .newsletter-heading {
+      margin-bottom: var(--spacing-xs);
+    }
+
+    .newsletter-desc {
+      opacity: 0.9;
+    }
+
+    .newsletter-form {
+      max-width: 500px;
+      margin: var(--spacing-lg) auto 0;
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-sm);
+    }
+
+    @media (min-width: 600px) {
+      .newsletter-form {
+        flex-direction: row;
+      }
+    }
+
+    .newsletter-input {
+      flex-grow: 1;
+      padding: 1rem 1.5rem;
+      border-radius: var(--radius-full);
+      border: 1px solid rgba(255, 250, 245, 0.3);
+      background-color: rgba(255, 255, 255, 0.1);
+      color: var(--color-text-light);
+      font-size: 1rem;
+      transition: var(--transition-base);
+    }
+
+    .newsletter-input::placeholder {
+      color: rgba(255, 250, 245, 0.6);
+    }
+
+    .newsletter-input:focus {
+      outline: none;
+      border-color: var(--color-rust);
+      background-color: rgba(255, 255, 255, 0.15);
+    }
+
+    .newsletter-msg {
+      margin-top: var(--spacing-sm);
+      font-size: 0.875rem;
+      min-height: 1.5em;
+    }
+
+    .msg-error { color: #ffb4a9; }
+    .msg-success { color: #a8d5ba; }
+
+    /* ---- Footer ---- */
+    .footer {
+      padding: var(--spacing-2xl) 0 var(--spacing-lg);
+    }
+
+    .footer-top {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-xl);
+      margin-bottom: var(--spacing-2xl);
+    }
+
+    @media (min-width: 768px) {
+      .footer-top {
+        flex-direction: row;
+        justify-content: space-between;
+        align-items: center;
+      }
+    }
+
+    .footer-brand {
+      font-family: var(--font-display);
+      font-size: 2rem;
+    }
+
+    .footer-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--spacing-lg);
+    }
+
+    .footer-link {
+      opacity: 0.8;
+    }
+
+    .footer-link:hover {
+      opacity: 1;
+      color: var(--color-rust);
+    }
+
+    .footer-bottom {
+      border-top: 1px solid rgba(255, 250, 245, 0.1);
+      padding-top: var(--spacing-lg);
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-md);
+      font-size: 0.875rem;
+      opacity: 0.6;
+    }
+
+    .footer-social {
+      display: flex;
+      gap: var(--spacing-md);
+    }
+
+    @media (min-width: 768px) {
+      .footer-bottom {
+        flex-direction: row;
+        justify-content: space-between;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Ticker -->
+  <aside class="bg-forest ticker" aria-label="Promotional offers">
+    <div class="ticker-track">
+      <span class="ticker-item">Free Shipping on Subscriptions <span class="ticker-dot">●</span></span>
+      <span class="ticker-item">Use Code FIRSTBREW for 15% Off <span class="ticker-dot">●</span></span>
+      <span class="ticker-item">Freshly Roasted & Shipped Within 24hrs <span class="ticker-dot">●</span></span>
+      <span class="ticker-item">Join 12,000+ Coffee Lovers <span class="ticker-dot">●</span></span>
+      <!-- Duplicate for seamless loop -->
+      <span class="ticker-item">Free Shipping on Subscriptions <span class="ticker-dot">●</span></span>
+      <span class="ticker-item">Use Code FIRSTBREW for 15% Off <span class="ticker-dot">●</span></span>
+      <span class="ticker-item">Freshly Roasted & Shipped Within 24hrs <span class="ticker-dot">●</span></span>
+      <span class="ticker-item">Join 12,000+ Coffee Lovers <span class="ticker-dot">●</span></span>
+    </div>
+  </aside>
+
+  <!-- Navigation -->
+  <header class="bg-white nav-header" id="mainNav">
+    <div class="container nav-container">
+      <a href="#hero" class="nav-logo" aria-label="Ember & Origin Home">Ember & Origin</a>
+      
+      <nav class="nav-links" aria-label="Main navigation">
+        <a href="#roasts" class="nav-link">Roasts</a>
+        <a href="#story" class="nav-link">Our Story</a>
+        <a href="#subscribe" class="nav-link">Subscribe</a>
+      </nav>
+
+      <div class="nav-actions">
+        <button class="cart-btn" id="cartBtn" aria-label="Shopping Cart">
+          Cart <span class="cart-count" id="cartCount">0</span>
+        </button>
+        <button class="menu-toggle" id="menuToggle" aria-label="Toggle Menu" aria-expanded="false">
+          <span class="menu-line"></span>
+          <span class="menu-line"></span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Mobile Menu -->
+  <div class="mobile-menu" id="mobileMenu" aria-hidden="true">
+    <a href="#roasts" class="nav-link mobile-link">Roasts</a>
+    <a href="#story" class="nav-link mobile-link">Our Story</a>
+    <a href="#subscribe" class="nav-link mobile-link">Subscribe</a>
+  </div>
+
+  <main>
+    <!-- Hero Section -->
+    <section id="hero" class="hero">
+      <div class="hero-bg"></div>
+      <div class="hero-overlay"></div>
+      <div class="container hero-content">
+        <span class="eyebrow hero-eyebrow">Single Origin · Small Batch</span>
+        <h1 class="heading-display">Coffee Worth<br>Waking Up For</h1>
+        <a href="#subscribe" class="btn btn-primary">Start Your Ritual</a>
+      </div>
+    </section>
+
+    <!-- Roast Profiles -->
+    <section id="roasts" class="section bg-light">
+      <div class="container">
+        <span class="eyebrow">Our Roasts</span>
+        <h2 class="heading-section">Find Your Perfect Cup</h2>
+        
+        <div class="grid-3">
+          <!-- Product 1 -->
+          <article class="product-card">
+            <div class="product-image-wrap">
+              <img src="https://images.unsplash.com/photo-1559056199-641a0ac8b55e?q=80&w=600&auto=format&fit=crop" alt="Ethiopian Yirgacheffe Coffee Bag" class="product-image" loading="lazy">
+            </div>
+            <h3 class="heading-card">Ethiopian Yirgacheffe</h3>
+            <p class="product-origin">Gedeo Zone, Ethiopia</p>
+            <div class="product-tags">
+              <span class="tag">Blueberry</span>
+              <span class="tag">Jasmine</span>
+              <span class="tag">Citrus</span>
+            </div>
+            <p class="product-price">$18.00</p>
+            <button class="btn btn-secondary add-to-cart" data-id="ethiopian" data-name="Ethiopian Yirgacheffe" data-price="18">Add to Cart</button>
+          </article>
+
+          <!-- Product 2 -->
+          <article class="product-card">
+            <div class="product-image-wrap">
+              <img src="https://images.unsplash.com/photo-1587734195503-904fca47e0e9?q=80&w=600&auto=format&fit=crop" alt="Colombian Huila Coffee Bag" class="product-image" loading="lazy">
+            </div>
+            <h3 class="heading-card">Colombian Huila</h3>
+            <p class="product-origin">Huila, Colombia</p>
+            <div class="product-tags">
+              <span class="tag">Caramel</span>
+              <span class="tag">Red Apple</span>
+              <span class="tag">Chocolate</span>
+            </div>
+            <p class="product-price">$16.50</p>
+            <button class="btn btn-secondary add-to-cart" data-id="colombian" data-name="Colombian Huila" data-price="16.5">Add to Cart</button>
+          </article>
+
+          <!-- Product 3 -->
+          <article class="product-card">
+            <div class="product-image-wrap">
+              <img src="https://images.unsplash.com/photo-1611854779393-1b2da9d400fe?q=80&w=600&auto=format&fit=crop" alt="Guatemalan Antigua Coffee Bag" class="product-image" loading="lazy">
+            </div>
+            <h3 class="heading-card">Guatemalan Antigua</h3>
+            <p class="product-origin">Antigua, Guatemala</p>
+            <div class="product-tags">
+              <span class="tag">Dark Cocoa</span>
+              <span class="tag">Spice</span>
+              <span class="tag">Smoky</span>
+            </div>
+            <p class="product-price">$17.00</p>
+            <button class="btn btn-secondary add-to-cart" data-id="guatemalan" data-name="Guatemalan Antigua" data-price="17">Add to Cart</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Sourcing Story -->
+    <section id="story" class="section bg-forest">
+      <div class="container grid-2">
+        <div class="story-content">
+          <span class="eyebrow">Our Story</span>
+          <h2 class="heading-section">From Seed to Cup</h2>
+          <p class="story-desc">We travel to the world's most renowned coffee-growing regions to build direct relationships with farmers who share our passion for quality. Every bean is hand-selected, ethically sourced, and roasted in small batches at our Brooklyn roastery.</p>
+          <p class="story-desc">Our commitment goes beyond great coffee. We invest in sustainable farming practices, fair wages, and community development programs at every origin we partner with.</p>
+          <div class="story-actions">
+            <a href="#roasts" class="btn btn-secondary">Explore Origins</a>
+          </div>
+        </div>
+        <div class="story-image" role="img" aria-label="Coffee farmer inspecting beans"></div>
+      </div>
+    </section>
+
+    <!-- Blends Ticker -->
+    <aside class="bg-rust ticker blends-ticker" aria-label="Signature Blends">
+      <div class="ticker-track ticker-track-reverse">
+        <span class="ticker-item">Morning Ritual <span class="ticker-dot">✦</span></span>
+        <span class="ticker-item">Midnight Roast <span class="ticker-dot">✦</span></span>
+        <span class="ticker-item">Sunday Slow Brew <span class="ticker-dot">✦</span></span>
+        <span class="ticker-item">Explorer's Blend <span class="ticker-dot">✦</span></span>
+        <span class="ticker-item">Golden Hour <span class="ticker-dot">✦</span></span>
+        <!-- Duplicate -->
+        <span class="ticker-item">Morning Ritual <span class="ticker-dot">✦</span></span>
+        <span class="ticker-item">Midnight Roast <span class="ticker-dot">✦</span></span>
+        <span class="ticker-item">Sunday Slow Brew <span class="ticker-dot">✦</span></span>
+        <span class="ticker-item">Explorer's Blend <span class="ticker-dot">✦</span></span>
+        <span class="ticker-item">Golden Hour <span class="ticker-dot">✦</span></span>
+      </div>
+    </aside>
+
+    <!-- Subscription Tiers -->
+    <section id="subscribe" class="section bg-white">
+      <div class="container">
+        <div class="section-intro">
+          <span class="eyebrow">Subscribe & Save</span>
+          <h2 class="heading-section">Choose Your Plan</h2>
+          <p class="text-muted">Freshly roasted coffee delivered on your schedule. Pause or cancel anytime.</p>
+        </div>
+
+        <div class="grid-3">
+          <!-- Tier 1 -->
+          <article class="tier-card">
+            <h3 class="heading-card">Explorer</h3>
+            <p class="tier-price">$14<span class="tier-price-period">/mo</span></p>
+            <ul class="tier-features">
+              <li class="tier-feature-item"><strong>1 bag</strong> (12 oz)</li>
+              <li class="tier-feature-item">Delivered <strong>monthly</strong></li>
+              <li class="tier-feature-item">Roaster's choice</li>
+              <li class="tier-feature-item">Free shipping</li>
+            </ul>
+            <button class="btn btn-secondary subscribe-btn" data-tier="explorer">Select Plan</button>
+          </article>
+
+          <!-- Tier 2 -->
+          <article class="tier-card popular">
+            <span class="tier-badge">Most Popular</span>
+            <h3 class="heading-card">Enthusiast</h3>
+            <p class="tier-price">$26<span class="tier-price-period">/mo</span></p>
+            <ul class="tier-features">
+              <li class="tier-feature-item"><strong>2 bags</strong> (12 oz each)</li>
+              <li class="tier-feature-item">Delivered <strong>every 2 weeks</strong></li>
+              <li class="tier-feature-item">Choose your roasts</li>
+              <li class="tier-feature-item">Free shipping + tasting notes</li>
+            </ul>
+            <button class="btn btn-primary subscribe-btn" data-tier="enthusiast">Select Plan</button>
+          </article>
+
+          <!-- Tier 3 -->
+          <article class="tier-card">
+            <h3 class="heading-card">Connoisseur</h3>
+            <p class="tier-price">$42<span class="tier-price-period">/mo</span></p>
+            <ul class="tier-features">
+              <li class="tier-feature-item"><strong>3 bags</strong> (12 oz each)</li>
+              <li class="tier-feature-item">Delivered <strong>weekly</strong></li>
+              <li class="tier-feature-item">Exclusive micro-lots</li>
+              <li class="tier-feature-item">Free shipping + brewing guide</li>
+            </ul>
+            <button class="btn btn-secondary subscribe-btn" data-tier="connoisseur">Select Plan</button>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Testimonials -->
+    <section id="testimonials" class="section bg-warm">
+      <div class="container">
+        <div class="testimonial-header">
+          <span class="eyebrow">What They Say</span>
+        </div>
+        
+        <div class="testimonial-carousel" aria-live="polite">
+          <div class="testimonial-slide active" data-index="0">
+            <blockquote class="testimonial-quote">"This subscription completely changed my mornings. The Ethiopian Yirgacheffe is unlike anything I've tasted — bright, floral, and absolutely addictive."</blockquote>
+            <p class="testimonial-author">Sarah Chen</p>
+            <p class="testimonial-meta">Enthusiast Plan · 8 months</p>
+          </div>
+          <div class="testimonial-slide" data-index="1">
+            <blockquote class="testimonial-quote">"I've tried every coffee subscription out there. Ember & Origin is the only one that consistently delivers beans that make me excited to brew every morning."</blockquote>
+            <p class="testimonial-author">Marcus Rivera</p>
+            <p class="testimonial-meta">Connoisseur Plan · 14 months</p>
+          </div>
+          <div class="testimonial-slide" data-index="2">
+            <blockquote class="testimonial-quote">"The Discovery Bundle was the perfect introduction. Now I'm a full subscriber and my kitchen smells incredible every single day."</blockquote>
+            <p class="testimonial-author">Aisha Patel</p>
+            <p class="testimonial-meta">Explorer Plan · 3 months</p>
+          </div>
+        </div>
+
+        <div class="testimonial-controls">
+          <button class="control-btn" id="prevTestimonial" aria-label="Previous Testimonial">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+          </button>
+          <button class="control-btn" id="nextTestimonial" aria-label="Next Testimonial">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Conversion CTA -->
+    <section id="bundle" class="section bg-light">
+      <div class="container grid-2">
+        <div class="bundle-image" role="img" aria-label="Three bags of coffee on a wooden table"></div>
+        <div class="bundle-content">
+          <span class="eyebrow">Best Seller</span>
+          <h2 class="heading-section">The Discovery Bundle</h2>
+          <p class="bundle-desc">Can't decide? Start with our curated trio of single-origin coffees. Three 12oz bags featuring our most beloved roasts — perfect for finding your favorite.</p>
+          <ul class="bundle-features">
+            <li class="bundle-feature-item">✓ Ethiopian Yirgacheffe (12 oz)</li>
+            <li class="bundle-feature-item">✓ Colombian Huila (12 oz)</li>
+            <li class="bundle-feature-item">✓ Guatemalan Antigua (12 oz)</li>
+            <li class="bundle-feature-item">✓ Free tasting guide included</li>
+          </ul>
+          <div class="bundle-price">
+            $42.00 <span class="bundle-original-price">$51.50</span>
+          </div>
+          <button class="btn btn-primary add-to-cart" data-id="bundle" data-name="Discovery Bundle" data-price="42">Add Bundle to Cart</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Newsletter -->
+    <section id="newsletter" class="section bg-forest text-center">
+      <div class="container">
+        <h2 class="heading-section newsletter-heading">Stay in the Loop</h2>
+        <p class="newsletter-desc">Brewing tips, new roasts, and subscriber-only offers. No spam, ever.</p>
+        
+        <form id="newsletterForm" class="newsletter-form" novalidate>
+          <input type="email" id="emailInput" class="newsletter-input" placeholder="your@email.com" required aria-label="Email address">
+          <button type="submit" class="btn btn-primary">Subscribe</button>
+        </form>
+        <div id="newsletterMsg" class="newsletter-msg" aria-live="polite"></div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Footer -->
+  <footer class="bg-espresso footer">
+    <div class="container">
+      <div class="footer-top">
+        <div class="footer-brand">Ember & Origin</div>
+        <nav class="footer-links" aria-label="Footer navigation">
+          <a href="#roasts" class="footer-link">Shop</a>
+          <a href="#roasts" class="footer-link">Roasts</a>
+          <a href="#story" class="footer-link">Our Story</a>
+          <a href="#subscribe" class="footer-link">Subscribe</a>
+          <a href="#" class="footer-link">FAQ</a>
+          <a href="#" class="footer-link">Contact</a>
+        </nav>
+      </div>
+      <div class="footer-bottom">
+        <p>&copy; 2024 Ember & Origin Coffee Co. Brooklyn, NY.</p>
+        <div class="footer-social">
+          <a href="#" class="footer-link" aria-label="Instagram">Instagram</a>
+          <a href="#" class="footer-link" aria-label="Twitter">Twitter</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- JavaScript -->
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      
+      // ---- Sticky Nav & Active Links ----
+      const header = document.getElementById('mainNav');
+      const sections = document.querySelectorAll('section[id]');
+      const navLinks = document.querySelectorAll('.nav-links .nav-link');
+
+      const handleScroll = () => {
+        if (window.scrollY > 50) {
+          header.classList.add('nav-scrolled');
+        } else {
+          header.classList.remove('nav-scrolled');
+        }
+
+        // Active link logic
+        let current = '';
+        sections.forEach(section => {
+          const sectionTop = section.offsetTop;
+          if (scrollY >= (sectionTop - 200)) {
+            current = section.getAttribute('id');
+          }
+        });
+
+        navLinks.forEach(link => {
+          link.classList.remove('active');
+          if (link.getAttribute('href') === `#${current}`) {
+            link.classList.add('active');
+          }
+        });
+      };
+
+      window.addEventListener('scroll', handleScroll, { passive: true });
+      handleScroll(); // Init
+
+      // ---- Mobile Menu ----
+      const menuToggle = document.getElementById('menuToggle');
+      const mobileMenu = document.getElementById('mobileMenu');
+      const mobileLinks = document.querySelectorAll('.mobile-link');
+
+      const toggleMenu = () => {
+        const isOpen = mobileMenu.classList.contains('is-open');
+        mobileMenu.classList.toggle('is-open');
+        menuToggle.setAttribute('aria-expanded', !isOpen);
+        document.body.style.overflow = isOpen ? '' : 'hidden';
+      };
+
+      menuToggle.addEventListener('click', toggleMenu);
+      mobileLinks.forEach(link => link.addEventListener('click', toggleMenu));
+
+      // ---- Cart Logic (LocalStorage) ----
+      const cartCountEl = document.getElementById('cartCount');
+      const addToCartBtns = document.querySelectorAll('.add-to-cart');
+      
+      let cart = JSON.parse(localStorage.getItem('craft_cart_items')) || [];
+
+      const updateCartUI = () => {
+        const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+        cartCountEl.textContent = totalItems;
+        
+        // Animation bump
+        cartCountEl.classList.remove('cart-bump');
+        void cartCountEl.offsetWidth; // trigger reflow
+        cartCountEl.classList.add('cart-bump');
+      };
+
+      addToCartBtns.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const id = e.target.dataset.id;
+          const name = e.target.dataset.name;
+          const price = parseFloat(e.target.dataset.price);
+
+          const existing = cart.find(item => item.id === id);
+          if (existing) {
+            existing.qty += 1;
+          } else {
+            cart.push({ id, name, price, qty: 1 });
+          }
+
+          localStorage.setItem('craft_cart_items', JSON.stringify(cart));
+          updateCartUI();
+          
+          // Button feedback
+          const originalText = btn.textContent;
+          btn.textContent = 'Added!';
+          setTimeout(() => btn.textContent = originalText, 1500);
+        });
+      });
+
+      updateCartUI(); // Init
+
+      // ---- Subscription Tiers (LocalStorage) ----
+      const subscribeBtns = document.querySelectorAll('.subscribe-btn');
+      const savedTier = localStorage.getItem('craft_selected_tier');
+
+      const updateTierUI = (selectedTier) => {
+        subscribeBtns.forEach(btn => {
+          if (btn.dataset.tier === selectedTier) {
+            btn.textContent = 'Current Plan';
+            btn.classList.remove('btn-secondary');
+            btn.classList.add('btn-primary');
+          } else {
+            btn.textContent = 'Select Plan';
+            btn.classList.remove('btn-primary');
+            btn.classList.add('btn-secondary');
+          }
+        });
+      };
+
+      if (savedTier) updateTierUI(savedTier);
+
+      subscribeBtns.forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          const tier = e.target.dataset.tier;
+          localStorage.setItem('craft_selected_tier', tier);
+          updateTierUI(tier);
+        });
+      });
+
+      // ---- Testimonials Carousel ----
+      const slides = document.querySelectorAll('.testimonial-slide');
+      const prevBtn = document.getElementById('prevTestimonial');
+      const nextBtn = document.getElementById('nextTestimonial');
+      let currentSlide = parseInt(localStorage.getItem('craft_testimonial_index')) || 0;
+
+      const showSlide = (index) => {
+        slides.forEach(slide => slide.classList.remove('active'));
+        
+        if (index >= slides.length) currentSlide = 0;
+        if (index < 0) currentSlide = slides.length - 1;
+        
+        slides[currentSlide].classList.add('active');
+        localStorage.setItem('craft_testimonial_index', currentSlide);
+      };
+
+      showSlide(currentSlide); // Init
+
+      prevBtn.addEventListener('click', () => {
+        currentSlide--;
+        showSlide(currentSlide);
+      });
+
+      nextBtn.addEventListener('click', () => {
+        currentSlide++;
+        showSlide(currentSlide);
+      });
+
+      // ---- Newsletter Validation ----
+      const form = document.getElementById('newsletterForm');
+      const emailInput = document.getElementById('emailInput');
+      const msgEl = document.getElementById('newsletterMsg');
+      
+      // Check if already subscribed
+      if (localStorage.getItem('craft_newsletter_email')) {
+        form.style.display = 'none';
+        msgEl.textContent = 'You are already subscribed. Thank you!';
+        msgEl.className = 'newsletter-msg msg-success';
+      }
+
+      const validateEmail = (email) => {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      };
+
+      form.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const email = emailInput.value.trim();
+
+        if (!email) {
+          msgEl.textContent = 'Please enter an email address.';
+          msgEl.className = 'newsletter-msg msg-error';
+          return;
+        }
+
+        if (!validateEmail(email)) {
+          msgEl.textContent = 'Please enter a valid email address.';
+          msgEl.className = 'newsletter-msg msg-error';
+          return;
+        }
+
+        // Success
+        localStorage.setItem('craft_newsletter_email', email);
+        form.style.display = 'none';
+        msgEl.textContent = 'Welcome to the family! Check your inbox ☕';
+        msgEl.className = 'newsletter-msg msg-success';
+      });
+
+      // ---- Hash Routing & Smooth Scroll ----
+      const scrollToHash = (hash) => {
+        if (!hash || hash === '#') return;
+        const targetElement = document.querySelector(hash);
+        if (targetElement) {
+          const headerOffset = 80;
+          const elementPosition = targetElement.getBoundingClientRect().top;
+          const offsetPosition = elementPosition + window.pageYOffset - headerOffset;
+          
+          window.scrollTo({
+            top: offsetPosition,
+            behavior: 'smooth'
+          });
+        }
+      };
+
+      // Listen for hash changes (e.g. browser back/forward or manual URL edit)
+      window.addEventListener('hashchange', () => {
+        scrollToHash(window.location.hash);
+      });
+
+      // Handle initial load with hash
+      if (window.location.hash) {
+        setTimeout(() => scrollToHash(window.location.hash), 100);
+      }
+
+      // Intercept anchor clicks to update URL without jumping, then smooth scroll
+      document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+        anchor.addEventListener('click', function (e) {
+          const targetId = this.getAttribute('href');
+          if (targetId === '#') return;
+          
+          e.preventDefault();
+          history.pushState(null, null, targetId);
+          scrollToHash(targetId);
+        });
+      });
+
+    });
+  </script>
+</body>
+</html>

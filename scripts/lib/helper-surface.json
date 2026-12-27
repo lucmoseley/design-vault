@@ -20,6 +20,7 @@
 		"kits/planted-faults/tools/score.py": {},
 		"kits/planted-faults/tools/snap.py": {},
 		"kits/planted-faults/tools/store-refs.py": {},
+		"kits/recall/tools/recall.py": {},
 		"ledger-stop-numbers.py": {},
 		"ledger-upkeep.js": {},
 		"plugin/hooks/design-round-pointer.sh": {},
