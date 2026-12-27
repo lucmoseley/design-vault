@@ -267,7 +267,6 @@ UNITS = {
     "": ("number", 1),
 }
 STASH = "__vaultProbe"
-GREYED = "__vaultGreyed"
 
 Select = collections.namedtuple("Select", "source value all text where")
 Read = collections.namedtuple(
@@ -1357,7 +1356,7 @@ def _fetch(page, wanted, parts):
                     row["values"][specs.index(spec)] = cell
         for at, spec in enumerate(specs):
             if spec[0] == "pixels":
-                _grey_framed_pages(page)
+                _cover_framed_pages(page)
                 for row in rows:
                     row["values"][at] = {
                         "histogram": _shot(page, row["values"][at]["rect"])
@@ -1380,28 +1379,23 @@ def _passes(read, must, row):
     return not why and _meet(must, "", value, row, read=read).verdict == "pass"
 
 
-GREY_JS = r"""(key) => {
-  if (window[key]) return;
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(':root, dialog, [popover], ::backdrop { filter: grayscale(1) !important; transition: none !important }');
-  document.adoptedStyleSheets.push(sheet);
-  window[key] = true;
+COVER_JS = r"""(el) => {
+  if (!el.matches('iframe')) return;
+  const half = Math.ceil(Math.min(el.offsetWidth, el.offsetHeight) / 2);
+  const cover = { transition: 'none', outline: `${half}px solid #808080`, 'outline-offset': `-${half}px` };
+  for (const [name, value] of Object.entries(cover)) el.style.setProperty(name, value, 'important');
 }"""
 
 
-def _framed_pages(page):
-    for frame in page.frames[1:]:
-        # `playwright`: evaluate never returns on a frame that has loaded no document.
-        if not frame.url:
-            continue
-        if frame.frame_element().evaluate("(el) => el.matches('iframe, frame')"):
-            yield frame
+def _cover_framed_pages(page):  # ruling:R894-1
+    from playwright.sync_api import Error as PlaywrightError
 
-
-def _grey_framed_pages(page):  # ruling:R894-1
-    # A filter on the iframe would restack it over fixed bars: https://drafts.fxtf.org/filter-effects/#FilterProperty
-    for frame in _framed_pages(page):
-        frame.evaluate(GREY_JS, GREYED)
+    for frame in page.main_frame.child_frames:
+        try:
+            frame.frame_element().evaluate(COVER_JS)
+        except PlaywrightError:
+            if not frame.is_detached():
+                raise
 
 
 def _shot(page, rect):

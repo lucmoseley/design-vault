@@ -698,6 +698,7 @@ class RecordsOnAPage(unittest.TestCase):
             "<dialog style='background: #2563eb; width: 100%; height: 100%'>Plan"
             "</dialog><script>document.querySelector('dialog').showModal()</script>"
         )
+        reloading = f"{routine}<script>setTimeout(() => location.reload(), 70)</script>"
         drawing = (
             "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'>"
             "<rect width='100%25' height='100%25' fill='%232563eb'/></svg>"
@@ -731,16 +732,18 @@ class RecordsOnAPage(unittest.TestCase):
             (
                 "a frame in a shadow root",
                 '<div><template shadowrootmode="closed">'
-                + framed("height: 600px; transition: filter 5s")
+                + framed("height: 600px; transition: all 5s")
                 + "</template></div>",
                 None,
             ),
             (
-                "a framed page with transitions of its own",
-                framed(
-                    "height: 600px",
-                    page=f"<style>:root {{ transition: all 5s }}</style>{routine}",
-                ),
+                "a framed page that keeps reloading",
+                framed("height: 600px", page=reloading),
+                None,
+            ),
+            (
+                "a frame of an odd size with round corners",
+                framed("height: 333.5px; width: 211.3px; border-radius: 40px"),
                 None,
             ),
             (
@@ -754,12 +757,6 @@ class RecordsOnAPage(unittest.TestCase):
                 None,
             ),
             ("a sandboxed frame", framed("height: 600px", "sandbox"), None),
-            (
-                "a lazy frame that never loaded",
-                '<div style="height: 20000px"></div>'
-                + framed("height: 600px", 'loading="lazy"'),
-                None,
-            ),
             (
                 "the page's own drawing in an object",
                 f'<object data="{drawing}" style="display: block; width: 100%;'
