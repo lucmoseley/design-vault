@@ -87,19 +87,23 @@ PINNED_JS = (
   return (async () => {
     await frame();
     await frame();
-    for (const a of document.getAnimations()) if (a.effect.getComputedTiming().endTime !== Infinity) a.finish();
+    for (const a of document.getAnimations()) {
+      if (a.timeline !== document.timeline) a.play();
+      else if (a.effect.getComputedTiming().endTime !== Infinity) a.finish();
+    }
+    await frame();
     await frame();
     const hides = new RegExp(HIDING_WORDS, 'i');
     const named = (c) => c.getAttribute('aria-label') || c.innerText || c.value || c.title || '';
-    // guess, #795: the share of the window's width a bar takes
-    const BAR = 0.5;
+    // guess, #795
+    const BAR_SHARE = 0.5;
     const bars = [];
     for (const el of document.body.querySelectorAll('*')) {
       const position = getComputedStyle(el).position;
       if (position !== 'fixed' && !(position === 'sticky' && scrolls)) continue;
       if (el.matches('table *') || pinnedBox(el.parentElement) || !drawn(el)) continue;
       const r = box(el);
-      if (r.bottom <= EDGE || r.top >= vh - EDGE || r.width < vw * BAR) continue;
+      if (r.bottom <= EDGE || r.top >= vh - EDGE || r.width < vw * BAR_SHARE) continue;
       if (r.top > EDGE && r.bottom < vh - EDGE) continue;
       if (!el.innerText.trim() && !el.querySelector(CONTROLS)) continue;
       const controls = [...document.querySelectorAll('button, [role=button], summary, a[href^="#"], input[type=button], input[type=submit]')].filter(drawn);
@@ -120,16 +124,16 @@ COVERED_JS = (
     + r"""
   const controls = [...document.querySelectorAll(CONTROLS)].filter((c) => !c.disabled && c.tabIndex >= 0 && drawn(c));
   const covered = new Map();
-  // guess, #795: the shares of a control's sides its cover is read at
-  const GRID = [0.02, 0.25, 0.5, 0.75, 0.98];
+  // guess, #795
+  const COVER_GRID = [0.02, 0.25, 0.5, 0.75, 0.98];
   const over = (el) => {
     const r = box(el);
     const left = Math.max(r.left, 0), right = Math.min(r.right, innerWidth);
     const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, innerHeight);
     if (right - left <= EDGE || bottom - top <= EDGE) return null;
     let cover = null;
-    for (const x of GRID) {
-      for (const y of GRID) {
+    for (const x of COVER_GRID) {
+      for (const y of COVER_GRID) {
         const hit = document.elementFromPoint(left + (right - left) * x, top + (bottom - top) * y);
         const bar = hit && pinnedBox(hit);
         if (!bar || bar.contains(el) || el.contains(hit)) return null;
@@ -180,8 +184,8 @@ EDGES_JS = (
   const face = (el) => {
     const r = box(el), s = getComputedStyle(el), n = (v) => parseFloat(v) || 0;
     if (el.matches('input, select, textarea')) return r;
-    const left = r.left + n(s.paddingLeft), right = r.right - n(s.paddingRight);
-    const top = r.top + n(s.paddingTop), bottom = r.bottom - n(s.paddingBottom);
+    const left = r.left + (r.left <= EDGE ? n(s.paddingLeft) : 0), right = r.right - (r.right >= vw - EDGE ? n(s.paddingRight) : 0);
+    const top = r.top + (r.top <= EDGE ? n(s.paddingTop) : 0), bottom = r.bottom - (r.bottom >= vh - EDGE ? n(s.paddingBottom) : 0);
     return { left, right, top, bottom, width: right - left, height: bottom - top };
   };
   const slides = (el) => {
@@ -232,8 +236,10 @@ MIRROR_JS = (
     + r"""
   // guess, #795: the middle tenth of the page is neither side
   const MIDDLE = 0.05;
-  // guess, #795: a side pane is narrower than this share of the window and taller
-  const PANE = 0.5;
+  // guess, #795
+  const PANE_SHARE = 0.5;
+  // guess, #795
+  const FILL_INSET = EDGE * 2;
   const vw = document.documentElement.clientWidth;
   const at = new Map([...document.querySelectorAll('*')].map((e, i) => [e, i]));
   const KEPT = '[dir=ltr]:not(html), pre, code, kbd, samp, svg, math, canvas, video, audio, iframe, [role=application], [class~=map i], [class*=leaflet i], [class*=mapbox i]';
@@ -256,7 +262,7 @@ MIRROR_JS = (
     if (links.length) side(nav, 'navigation', spread(links));
   }
   const panes = [...document.querySelectorAll('aside, [role=complementary], [role=navigation], nav')]
-    .filter((el) => drawn(el) && !kept(el) && !(banner && banner.contains(el)) && box(el).width < vw * PANE && box(el).height > innerHeight * PANE);
+    .filter((el) => drawn(el) && !kept(el) && !(banner && banner.contains(el)) && box(el).width < vw * PANE_SHARE && box(el).height > innerHeight * PANE_SHARE);
   for (const el of panes) side(el, 'side pane', box(el));
   for (const c of document.querySelectorAll('[aria-controls]')) {
     const ids = c.getAttribute('aria-controls').split(/\s+/);
@@ -284,15 +290,17 @@ MIRROR_JS = (
     if (!fill) continue;
     const [, b] = fill;
     fills.push({ at: at.get(el), label: label(el),
-      side: Math.abs(b.left - r.left) <= EDGE * 2 ? 'left' : Math.abs(b.right - r.right) <= EDGE * 2 ? 'right' : 'middle' });
+      side: Math.abs(b.left - r.left) <= FILL_INSET ? 'left' : Math.abs(b.right - r.right) <= FILL_INSET ? 'right' : 'middle' });
   }
-  return { rtl: getComputedStyle(document.documentElement).direction === 'rtl', sides, rows, fills };
+  return { rtl: getComputedStyle(document.body).direction === 'rtl', sides, rows, fills };
 }
 """
 )
 
 
 def container_faults(read, edge):
+    # guess, #795
+    unchanged = edge / 2
     faults = collections.defaultdict(list)
     held = collections.defaultdict(dict)
     for width, chain in read:
@@ -311,7 +319,7 @@ def container_faults(read, edge):
                 continue
             low, high = by_width[a], by_width[b]
             if (
-                abs(high["width"] - low["width"]) <= edge / 2
+                abs(high["width"] - low["width"]) <= unchanged
                 and high["room"] - low["room"] > edge
                 and high["width"] < high["room"] - edge
                 and not (high["capped"] or low["capped"] or high["hugs"])
@@ -405,9 +413,15 @@ def edge_faults(page, load, js, *, edge):
     return found, seen
 
 
-def mirror_faults(ltr, rtl):
+def unmirrored(ltr, rtl):
     if ltr["rtl"]:
-        return None
+        return "the page stays right to left under dir=ltr, with no left-to-right render to set it against"
+    if not rtl["rtl"]:
+        return "the page stays left to right under dir=rtl, with no right-to-left render to judge"
+    return None
+
+
+def mirror_faults(ltr, rtl):
     out = []
 
     def pairs(name):

@@ -49,7 +49,8 @@ where it reads one. Blank lines and lines starting with # are skipped.
   body-size           running body text is one size on every page read, by
                       each page's commonest, and on every slide of a carousel
                       (slides marked by aria-roledescription, or the children
-                      of a scroll-snap container), at the crawl's one width
+                      of a container that snaps sideways), at the crawl's
+                      one width; a link answered by an HTTP error is no page
   back                in a flow, Back from a step shows the step before at
                       its own URL with every value typed into it
   repeat              in a flow, a field whose autocomplete token an
@@ -72,7 +73,7 @@ A family script loads it by path and calls the library:
     walks = [cross.walk(browser, first_step, timeout=ms)]
     found = cross.findings(
         table, pages, walks, phones=phones, home=next(iter(pages)), unread=unread,
-        bodies={url: got["read"] for url, got in pages.items()},
+        bodies=cross.readings(pages, next(iter(pages))),
     )
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
@@ -192,9 +193,23 @@ def on_site(home, url):
     )
 
 
+HTTP_ERROR = 400
+
+
 def _open(page, url):
-    form.after(page, lambda: page.goto(url))
-    return page.evaluate(PAGE_JS)
+    answers = []
+    form.after(page, lambda: answers.append(page.goto(url)))
+    got = page.evaluate(PAGE_JS)
+    got["broken"] = any(a and a.status >= HTTP_ERROR for a in answers)
+    return got
+
+
+def readings(pages, home):
+    return {
+        url: got["read"]
+        for url, got in pages.items()
+        if url == home or not got["broken"]
+    }
 
 
 def crawl(browser, home, read=None, *, timeout, follow=True, **context):
@@ -586,7 +601,7 @@ def main(argv):
         phones=phones,
         home=home,
         unread=unread,
-        bodies={url: got["read"] for url, got in pages.items()},
+        bodies=readings(pages, home),
     )
     answers_file.write(
         json_path,

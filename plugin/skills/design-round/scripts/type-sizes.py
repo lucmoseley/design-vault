@@ -41,6 +41,7 @@ READ_JS = (
     + flow.LABEL_JS
     + flow.CLIP_JS
     + r"""
+  if (!document.body) return { runs: [], headings: [], slides: [], height: 0 };
   const css = (el) => getComputedStyle(el);
   const { clippedAway } = clipTests({ flatHides: false });
   const known = new Map();
