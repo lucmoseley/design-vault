@@ -432,6 +432,10 @@ class TheBlocks(unittest.TestCase):
                 f"@media {down} {{ body::after {{ content: 'Turn your phone' }} }}",
                 phone | tablet,
             ),
+            (
+                f"@media {down} {{ body::after {{ content: 'Made for landscape' }} }}",
+                phone | tablet,
+            ),
         ):
             with self.subTest(css):
                 got, missed = self.oriented(f"<style>{css}</style>")
@@ -456,6 +460,8 @@ class TheBlocks(unittest.TestCase):
                 "<p>Beds by the sea.</p><i>go</i>",
             ),
             ("", "<p>Turn your phone to silent in the dorm.</p>"),
+            ("", '<p>Beds.</p><a href="#a">View landscape projects</a>'),
+            ("", "<p>Use portrait prints in narrow halls.</p>"),
         ):
             with self.subTest(css=css, body=body):
                 got, _ = self.oriented(f"<style>{css}</style>", body)
@@ -463,7 +469,11 @@ class TheBlocks(unittest.TestCase):
 
     def test_a_lock_and_a_message_shown_both_ways_fail_795(self):
         lock = "<script>screen.orientation.lock('landscape').catch(() => {})</script>"
-        for body in (lock, "<p>Best to view this site in landscape.</p>"):
+        for body in (
+            lock,
+            "<p>Best to view this site in landscape.</p>",
+            "<p>This planner works in landscape only.</p>",
+        ):
             with self.subTest(body):
                 _, missed = self.oriented(
                     "", "<p>Beds by the sea, open all year.</p>" + body

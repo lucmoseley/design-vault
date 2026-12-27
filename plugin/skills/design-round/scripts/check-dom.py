@@ -177,14 +177,12 @@ TABLE = os.path.join(HERE, "check-dom.table")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 ORIENTED = "under orientation"
-# guess, #795: a phone's landscape
-PHONE_ACROSS = (844, 340)
 ORIENTATIONS = dict(
     [
         (WIDTHS[0], conditions.HEIGHTS[0]),
-        (768, conditions.HEIGHTS[1]),
-        PHONE_ACROSS,
-        (1024, conditions.HEIGHTS[2]),
+        (conditions.BANDS[1][1], conditions.HEIGHTS[1]),
+        conditions.PHONE_ACROSS,
+        (conditions.BANDS[2][1], conditions.HEIGHTS[2]),
     ]
 )
 DEFINE = re.compile(r"define (\$[\w-]+) = (.+)")
@@ -335,12 +333,17 @@ STAMP_ROOT_JS = r"""
 """
 DEVICE = r"(?:device|phone|tablet|screen|ipad|iphone|mobile)"
 TURN = r"(?:rotate|turn|flip|tilt|switch|hold|use|view|change)"
+WAY = r"(?:landscape|portrait)"
+# guess, #795
 SIDEWAYS = re.compile(
-    rf"\b{TURN}\b[^.!?]{{0,40}}\b(?:landscape|portrait|sideways)\b", re.I
+    rf"\b{TURN}\b[^.!?]{{0,40}}\b(?:sideways|(?:in|to|into)\s+{WAY}(?!\s+(?!mode|orientation|view|to\b|for\b)\w)|{WAY}\s+(?:mode|orientation))\b"
+    rf"|\b(?:only\s+in\s+{WAY}|in\s+{WAY}\s+(?:mode\s+)?only)\b",
+    re.I,
 )
+ONE_WAY = re.compile(rf"\b(?:{WAY}|sideways)\b", re.I)
 # guess, #795
 TURN_IT = re.compile(rf"\b(?:rotate|turn|flip|tilt)\b[^.!?]{{0,20}}\b{DEVICE}\b", re.I)
-MESSAGE_CHARS = 200
+MESSAGE_CHARS = 200  # guess, #795
 QUARTER_TURNS = (90, 270)
 
 STAMP_JS = r"""
@@ -781,7 +784,10 @@ def turned_facts(here, other):
                 if len(text) <= MESSAGE_CHARS
                 and (
                     SIDEWAYS.search(text)
-                    or (TURN_IT.search(text) and text not in other["said"])
+                    or (
+                        text not in other["said"]
+                        and (TURN_IT.search(text) or ONE_WAY.search(text))
+                    )
                 )
             ),
             None,

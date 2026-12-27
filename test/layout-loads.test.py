@@ -163,6 +163,18 @@ class TextResize(Case):
             "p { height: 24px; margin: 0 }",
         )
 
+    def test_text_that_scrolls_clear_of_a_bar_pinned_low_passes(self):
+        body = "".join(f"<p>Room {n}</p>" for n in range(60))
+        bar = '<nav><a href="#a">Rooms</a></nav>'
+        css = "nav { position: fixed; left: 0; background: #fff; EDGE: 0 } p { margin: 0 }"
+        self.passes(body + bar, css.replace("EDGE", "bottom"))
+        self.fails(
+            "nav and p",
+            "overlap",
+            bar + body,
+            css.replace("EDGE", "top") + " body { margin: 0; padding-top: 20px }",
+        )
+
     def test_a_fault_the_page_has_at_its_own_size_is_not_this_records(self):
         self.passes(
             "<p>Rooms by the sea, open all year</p>",
@@ -195,11 +207,13 @@ class ShortViewport(Case):
         for inside, after in (
             ('<button aria-label="Close">×</button>', ""),
             ("<button>Hide</button>", ""),
+            ('<a href="#shut">Close</a>', ""),
             ("", '<button aria-controls="bar">Menu</button>'),
         ):
             with self.subTest(inside + after):
                 self.passes(self.page(inside, after), self.TOP)
-        self.fails("#bar", "stays pinned", self.page("<button>Book</button>"), self.TOP)
+        for inside in ("<button>Book</button>", '<a href="https://x.com">X</a>'):
+            self.fails("#bar", "stays pinned", self.page(inside), self.TOP)
 
     def test_a_bar_that_leaves_as_the_page_scrolls_passes(self):
         script = (
@@ -208,7 +222,8 @@ class ShortViewport(Case):
         )
         css = self.TOP + "#bar { position: fixed; width: 100% }"
         self.fails("#bar", "stays pinned", self.page(), css)
-        self.assertEqual(self.judged(self.page() + script, css), [])
+        for slow in ("", "#bar { transition: top 0.3s }"):
+            self.assertEqual(self.judged(self.page() + script, css + slow), [])
 
     def test_small_pinned_boxes_and_table_heads_are_no_bars(self):
         body = (
@@ -262,6 +277,22 @@ class SafeArea(Case):
         self.fails("b", "top edge", body, css, head=self.COVER)
         css += "#bar { padding-top: env(safe-area-inset-top) }"
         self.passes(body, css, head=self.COVER)
+
+    def test_a_full_width_row_padded_clear_of_the_notch_passes(self):
+        row = '<a href="#x"><img alt="Room" width="40" height="40"> Rooms</a>'
+        css = self.PADDED + (
+            "body { padding-left: 0; padding-right: 0 } a { display: block;"
+            " padding: 0 max(1rem, env(safe-area-inset-right)) 0 PAD }"
+            " p { padding: 0 60px }"
+        )
+        self.passes(
+            row + FILL,
+            css.replace("PAD", "max(1rem, env(safe-area-inset-left))"),
+            head=self.COVER,
+        )
+        self.fails(
+            "a", "left edge", row + FILL, css.replace("PAD", "1rem"), head=self.COVER
+        )
 
     def test_a_strip_that_scrolls_sideways_may_run_to_the_edge(self):
         strip = (
@@ -342,9 +373,20 @@ class RtlLayout(Case):
         self.passes(bar, css.replace("SIDE", "inset-inline-start"))
         self.fails("div", "still fills from the left", bar, css.replace("SIDE", "left"))
 
-    def test_a_page_right_to_left_itself_is_not_judged(self):
-        self.assertEqual(self.judged(self.ROW, root='dir="rtl"'), [])
-        self.assertIn("right to left itself", self.unmet["rtl-layout"])
+    def test_a_page_written_right_to_left_is_set_against_its_ltr_render(self):
+        self.passes(self.ROW, "#row { display: flex }", root='dir="rtl"')
+        self.fails(
+            "div#row",
+            "keep their left-to-right order",
+            self.ROW,
+            "#row { display: flex; direction: ltr }",
+            root='dir="rtl"',
+        )
+
+    def test_a_page_its_css_holds_right_to_left_is_not_judged(self):
+        css = "html { direction: rtl }"
+        self.assertEqual(self.judged(self.ROW, css), [])
+        self.assertIn("stays right to left", self.unmet["rtl-layout"])
 
 
 if __name__ == "__main__":

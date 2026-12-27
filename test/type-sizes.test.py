@@ -57,17 +57,19 @@ def judged(rid, body, css="", *, parts=None, brief=None, devices=None):
     with tempfile.TemporaryDirectory() as folder:
         page = pathlib.Path(folder, "page.html")
         page.write_text(paged(body, css), encoding="utf8")
-        found = style._sizes(
+        found, _ = style.run(
             BROWSER,
             page.as_uri(),
-            BLOCK,
+            [BLOCK],
+            widths=[],
+            heights=conditions.HEIGHTS,
             parts=parts or {},
             brief=brief or {},
             timeout=runner.LOAD_TIMEOUT_MS,
             one_page=True,
             devices=devices or (conditions.LOW, conditions.HIGH),
         )
-    return next(f for f in found if f["id"] == f"vault.{rid}")
+    return next(f for f in found[0][1] if f["id"] == f"vault.{rid}")
 
 
 class Case(unittest.TestCase):

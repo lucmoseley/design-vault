@@ -16,7 +16,6 @@ NOTCHES = (Notch(393, 659, 59, 0, 34, 0), Notch(852, 340, 0, 59, 21, 59))
 # A 1280 by 1024 px window at 400% zoom:
 # https://www.w3.org/WAI/WCAG22/Understanding/reflow.html
 ZOOMED_IN = (320, 256)
-ACROSS_WIDTH = 844  # guess, #795: a phone on its side
 TALL = conditions.HEIGHTS[1]
 # guess, #795: the share of its room a fluid container takes, margins aside
 FILLED = 0.8
@@ -77,33 +76,40 @@ CONTAINERS_JS = (
 )
 
 PINNED_JS = (
-    r"([EDGE, HIDES]) => {"
+    r"([EDGE, HIDING_WORDS]) => {"
     + HEAD_JS
     + r"""
   document.documentElement.style.setProperty('scroll-behavior', 'auto', 'important');
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const scrolls = document.documentElement.scrollHeight > vh + EDGE;
   scrollTo(0, (document.documentElement.scrollHeight - vh) / 2);
-  return new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
-    const hides = new RegExp(HIDES, 'i');
+  const frame = () => new Promise(requestAnimationFrame);
+  return (async () => {
+    await frame();
+    await frame();
+    for (const a of document.getAnimations()) if (a.effect.getComputedTiming().endTime !== Infinity) a.finish();
+    await frame();
+    const hides = new RegExp(HIDING_WORDS, 'i');
     const named = (c) => c.getAttribute('aria-label') || c.innerText || c.value || c.title || '';
+    // guess, #795: the share of the window's width a bar takes
+    const BAR = 0.5;
     const bars = [];
     for (const el of document.body.querySelectorAll('*')) {
       const position = getComputedStyle(el).position;
       if (position !== 'fixed' && !(position === 'sticky' && scrolls)) continue;
       if (el.matches('table *') || pinnedBox(el.parentElement) || !drawn(el)) continue;
       const r = box(el);
-      if (r.bottom <= EDGE || r.top >= vh - EDGE || r.width * 2 < vw) continue;
+      if (r.bottom <= EDGE || r.top >= vh - EDGE || r.width < vw * BAR) continue;
       if (r.top > EDGE && r.bottom < vh - EDGE) continue;
       if (!el.innerText.trim() && !el.querySelector(CONTROLS)) continue;
-      const controls = [...document.querySelectorAll('button, [role=button], summary, a[href], input[type=button], input[type=submit]')].filter(drawn);
+      const controls = [...document.querySelectorAll('button, [role=button], summary, a[href^="#"], input[type=button], input[type=submit]')].filter(drawn);
       const hideable = controls.some((c) => (el.contains(c) && hides.test(named(c)))
         || (el.id && (c.getAttribute('aria-controls') || '').split(/\s+/).includes(el.id)))
         || (el.matches('details') || !!el.querySelector(':scope > details:only-child'));
       bars.push({ label: label(el), height: Math.round(Math.min(r.bottom, vh) - Math.max(r.top, 0)), hideable });
     }
-    done(bars);
-  })));
+    return bars;
+  })();
 }
 """
 )
@@ -114,14 +120,16 @@ COVERED_JS = (
     + r"""
   const controls = [...document.querySelectorAll(CONTROLS)].filter((c) => !c.disabled && c.tabIndex >= 0 && drawn(c));
   const covered = new Map();
+  // guess, #795: the shares of a control's sides its cover is read at
+  const GRID = [0.02, 0.25, 0.5, 0.75, 0.98];
   const over = (el) => {
     const r = box(el);
     const left = Math.max(r.left, 0), right = Math.min(r.right, innerWidth);
     const top = Math.max(r.top, 0), bottom = Math.min(r.bottom, innerHeight);
     if (right - left <= EDGE || bottom - top <= EDGE) return null;
     let cover = null;
-    for (const x of [0.02, 0.25, 0.5, 0.75, 0.98]) {
-      for (const y of [0.02, 0.25, 0.5, 0.75, 0.98]) {
+    for (const x of GRID) {
+      for (const y of GRID) {
         const hit = document.elementFromPoint(left + (right - left) * x, top + (bottom - top) * y);
         const bar = hit && pinnedBox(hit);
         if (!bar || bar.contains(el) || el.contains(hit)) return null;
@@ -139,13 +147,13 @@ COVERED_JS = (
       if (bar) covered.set(el, bar);
     }
   }
-  return { controls: controls.length, covered: [...covered].map(([el, bar]) => [label(el), label(bar)]) };
+  return [...covered].map(([el, bar]) => [label(el), label(bar)]);
 }
 """
 )
 
-# Words a control that hides its bar is named by. guess, #795
-HIDES = r"\b(close|hide|dismiss|collapse|minimi[sz]e|accept|reject|decline|got it|ok)\b|^\s*[×✕✖x]\s*$"
+# guess, #795
+HIDING_WORDS = r"\b(close|hide|dismiss|collapse|minimi[sz]e|accept|reject|decline|got it|ok)\b|^\s*[×✕✖x]\s*$"
 
 COVER_JS = """
 () => {
@@ -168,7 +176,14 @@ EDGES_JS = (
     if (!n.data.trim() || el.closest('script, style, noscript, svg, option') || !drawn(el)) continue;
     things.push([el, () => { range.selectNodeContents(n); return [...range.getClientRects()]; }]);
   }
-  for (const el of document.body.querySelectorAll(CONTROLS)) if (drawn(el) && !el.contains(document.body)) things.push([el, () => [box(el)]]);
+  for (const el of document.body.querySelectorAll(CONTROLS)) if (drawn(el)) things.push([el, () => [face(el)]]);
+  const face = (el) => {
+    const r = box(el), s = getComputedStyle(el), n = (v) => parseFloat(v) || 0;
+    if (el.matches('input, select, textarea')) return r;
+    const left = r.left + n(s.paddingLeft), right = r.right - n(s.paddingRight);
+    const top = r.top + n(s.paddingTop), bottom = r.bottom - n(s.paddingBottom);
+    return { left, right, top, bottom, width: right - left, height: bottom - top };
+  };
   const slides = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       if (/auto|scroll/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + EDGE) return true;
@@ -217,9 +232,11 @@ MIRROR_JS = (
     + r"""
   // guess, #795: the middle tenth of the page is neither side
   const MIDDLE = 0.05;
+  // guess, #795: a side pane is narrower than this share of the window and taller
+  const PANE = 0.5;
   const vw = document.documentElement.clientWidth;
   const at = new Map([...document.querySelectorAll('*')].map((e, i) => [e, i]));
-  const KEPT = '[dir=ltr], pre, code, kbd, samp, svg, math, canvas, video, audio, iframe, [role=application], [class~=map i], [class*=leaflet i], [class*=mapbox i]';
+  const KEPT = '[dir=ltr]:not(html), pre, code, kbd, samp, svg, math, canvas, video, audio, iframe, [role=application], [class~=map i], [class*=leaflet i], [class*=mapbox i]';
   const kept = (el) => !!el.closest(KEPT);
   const sides = [], rows = [], fills = [];
   const side = (el, what, r) => {
@@ -239,7 +256,7 @@ MIRROR_JS = (
     if (links.length) side(nav, 'navigation', spread(links));
   }
   const panes = [...document.querySelectorAll('aside, [role=complementary], [role=navigation], nav')]
-    .filter((el) => drawn(el) && !kept(el) && !(banner && banner.contains(el)) && box(el).width * 2 < vw && box(el).height * 2 > innerHeight);
+    .filter((el) => drawn(el) && !kept(el) && !(banner && banner.contains(el)) && box(el).width < vw * PANE && box(el).height > innerHeight * PANE);
   for (const el of panes) side(el, 'side pane', box(el));
   for (const c of document.querySelectorAll('[aria-controls]')) {
     const ids = c.getAttribute('aria-controls').split(/\s+/);
@@ -326,10 +343,11 @@ def _fault(kind, subject, detail):
 
 def pinned_faults(page, load, js, *, under, edge):
     found, seen = {}, False
-    for view in ((ACROSS_WIDTH, round(under) - 1), ZOOMED_IN):
+    across = conditions.PHONE_ACROSS[0]
+    for view in ((across, round(under) - 1), ZOOMED_IN):
         size = f"{view[0]} by {view[1]} px"
         load(page, view)
-        bars = page.evaluate(js["pinned"], [edge, HIDES])
+        bars = page.evaluate(js["pinned"], [edge, HIDING_WORDS])
         seen = seen or bool(bars)
         faults = [
             _fault(
@@ -349,13 +367,13 @@ def pinned_faults(page, load, js, *, under, edge):
                     control,
                     f"is wholly under {bar} when focused in a {size} viewport",
                 )
-                for control, bar in page.evaluate(js["covered"], edge)["covered"]
+                for control, bar in page.evaluate(js["covered"], edge)
             ]
         found[view[0]] = faults
-    for view in ((ACROSS_WIDTH, TALL), (ZOOMED_IN[0], TALL)):
+    for view in ((across, TALL), (ZOOMED_IN[0], TALL)):
         if not seen:
             load(page, view)
-            seen = bool(page.evaluate(js["pinned"], [edge, HIDES]))
+            seen = bool(page.evaluate(js["pinned"], [edge, HIDING_WORDS]))
     return found, seen
 
 
@@ -399,33 +417,21 @@ def mirror_faults(ltr, rtl):
             if other:
                 yield here, other
 
+    def stays(here, other):
+        return here["side"] == other["side"] != "middle"
+
+    def fault(here, detail):
+        out.append(_fault("rtl-layout", here["label"], detail))
+
     for here, other in pairs("sides"):
-        if here["side"] == other["side"] != "middle":
-            out.append(
-                _fault(
-                    "rtl-layout",
-                    here["label"],
-                    f"the {here['what']} stays at the {here['side']} right to left",
-                )
-            )
+        if stays(here, other):
+            fault(here, f"the {here['what']} stays at the {here['side']} right to left")
     for here, other in pairs("rows"):
         if here["runs"] == other["runs"] == "on":
-            out.append(
-                _fault(
-                    "rtl-layout",
-                    here["label"],
-                    "its items keep their left-to-right order right to left",
-                )
-            )
+            fault(here, "its items keep their left-to-right order right to left")
     for here, other in pairs("fills"):
-        if here["side"] == other["side"] != "middle":
-            out.append(
-                _fault(
-                    "rtl-layout",
-                    here["label"],
-                    f"its bar still fills from the {here['side']} right to left",
-                )
-            )
+        if stays(here, other):
+            fault(here, f"its bar still fills from the {here['side']} right to left")
     return out
 
 

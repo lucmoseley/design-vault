@@ -32,6 +32,7 @@ HEIGHTS = (664, 921, 768 - DESKTOP_BARS)  # measured 390x664, 768x921, #252
 MOTION_HEIGHTS = (*HEIGHTS[:2], DESKTOP_WINDOW[1])
 PHONE_WIDTH, DESKTOP_WIDTH = 390, DESKTOP_SCREEN[0]  # guess, #197
 PHONE = {"has_touch": True}  # #229
+PHONE_ACROSS = (844, 340)  # guess, #795: a phone on its side
 MOBILE = {**PHONE, "is_mobile": True}
 
 SETTLE_JS = r"""
@@ -85,9 +86,9 @@ SCHEME_UNSET = "light"
 POINTERS = ("coarse", "fine")
 BLOCKABLE = ("script", "image")
 
-RTL_JS = r"""
+DIRECTION_JS = r"""
 (() => {
-  const set = () => document.documentElement.setAttribute('dir', 'rtl');
+  const set = () => document.documentElement.setAttribute('dir', '%s');
   if (document.documentElement) return set();
   new MutationObserver((_, observer) => {
     if (!document.documentElement) return;
@@ -96,6 +97,10 @@ RTL_JS = r"""
   }).observe(document, { childList: true });
 })();
 """
+
+
+def direction_js(direction):
+    return DIRECTION_JS % direction
 
 
 def height_at(width, heights):
@@ -193,7 +198,7 @@ def open_page(
         if timeout is not None:
             context.set_default_timeout(timeout)
         if rtl:
-            context.add_init_script(RTL_JS)
+            context.add_init_script(direction_js("rtl"))
         for script in init_scripts:
             context.add_init_script(script)
         if block:

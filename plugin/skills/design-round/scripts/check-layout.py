@@ -491,7 +491,14 @@ async ({ cta, focal }) => {
   const crosses = (a, b) => { const c = intersect(a, b); return w(c) > CROSS && h(c) > CROSS; };
   const within = (a, b) => a.left >= b.left - EDGE && a.right <= b.right + EDGE && a.top >= b.top - EDGE && a.bottom <= b.bottom + EDGE;
   const pairs = new Map();
-  const note = (subject, detail) => { if (!pairs.has(subject) || detail.startsWith('hidden')) pairs.set(subject, detail); };
+  const note = (subject, detail, clears = false) => {
+    const had = pairs.get(subject);
+    if (!had || (had.clears && !clears) || detail.startsWith('hidden')) pairs.set(subject, { detail, clears });
+  };
+  const pinnedLow = (t) => t.r.top > innerHeight / 2 && (() => {
+    for (let e = t.el; e; e = e.parentElement) if (['fixed', 'sticky'].includes(css(e).position)) return true;
+    return false;
+  })();
 
   const sorted = texts.slice().sort((a, b) => a.r.top - b.r.top);
   for (let i = 0; i < sorted.length; i++) {
@@ -500,7 +507,7 @@ async ({ cta, focal }) => {
       const b = sorted[j];
       if (a.block === b.block || !crosses(a.r, b.r)) continue;
       const names = [label(a.block), label(b.block)].sort();
-      note(`${names[0]} and ${names[1]}`, 'text lines cross');
+      note(`${names[0]} and ${names[1]}`, 'text lines cross', pinnedLow(a) !== pinnedLow(b));
     }
   }
 
@@ -527,7 +534,7 @@ async ({ cta, focal }) => {
   }
   release();
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  for (const [subject, detail] of pairs) add('overlap', subject, detail);
+  for (const [subject, { detail, clears }] of pairs) faults.push({ kind: 'overlap', subject, detail, clears });
 
   if (cta !== null) {
     const matched = matching(cta);
@@ -779,7 +786,11 @@ def load_drawn(page, url, width, heights, *, view=None):
 
 
 def unplaced(fault):
-    return {k: v for k, v in fault.items() if k not in ("place", "share", "reflow")}
+    return {
+        k: v
+        for k, v in fault.items()
+        if k not in ("place", "share", "reflow", "clears")
+    }
 
 
 def text_faults(base, got, *, grow=None):
@@ -849,13 +860,14 @@ def sized_at(page_as, at, width, *, raised):
 
 
 def resize_faults(base, sized, size):
+    still = {**sized, "faults": [f for f in sized["faults"] if not f.get("clears")]}
     return [
         {
             "kind": "text-resize",
             "subject": f["subject"],
             "detail": f"{RESIZED[f['kind']]}, with text at {size * 100:g}%: {f['detail']}",
         }
-        for f in text_faults(base, sized)
+        for f in text_faults(base, still)
         if f["kind"] in RESIZED
     ]
 
@@ -867,7 +879,7 @@ class Records:
         self.fluid = records.with_label(records.FLUID_JS, flow.LABEL_JS)
         self.inset = records.with_label(records.INSET_JS, flow.LABEL_JS)
         self.sheet = records.with_label(records.SHEET_JS, flow.LABEL_JS)
-        self.loads = {
+        self.scripts = {
             name: flow.CLIP_JS + records.with_label(js, flow.LABEL_JS)
             for name, js in (
                 ("containers", loads.CONTAINERS_JS),
@@ -956,7 +968,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
     rec.add(width, got["faults"], got["seen"])
     if "fluid-width" in rec.checks:
         got["notes"]["containers"] = page.evaluate(
-            rec.loads["containers"], records.EDGE
+            rec.scripts["containers"], records.EDGE
         )
     rec.notes.append((width, got["notes"]))
     rec.navs.append((width, got["navs"]))
@@ -1131,7 +1143,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
         page = page_as(conditions.PHONE)
         under = checks["short-viewport"].value["under"]
         return loads.pinned_faults(
-            page, load_view, rec.loads, under=under, edge=records.EDGE
+            page, load_view, rec.scripts, under=under, edge=records.EDGE
         )
 
     def safe():
@@ -1139,7 +1151,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
         context.set_default_timeout(at.timeout)
         try:
             page = context.new_page()
-            return loads.edge_faults(page, load_view, rec.loads, edge=records.EDGE)
+            return loads.edge_faults(page, load_view, rec.scripts, edge=records.EDGE)
         finally:
             context.close()
 
@@ -1148,11 +1160,11 @@ def _in_views(browser, at, rec, page_as, *, tick):
         found, seen = {}, False
         for width in {min(max(w, low), high) for w in loads.MIRRORED_AT}:
             read = []
-            for rtl in (False, True):
+            for direction in ("ltr", "rtl"):
                 with conditions.open_page(
                     browser,
                     at.url,
-                    rtl=rtl,
+                    init_scripts=(conditions.direction_js(direction),),
                     width=width,
                     viewport={
                         "width": width,
@@ -1164,13 +1176,13 @@ def _in_views(browser, at, rec, page_as, *, tick):
                     conditions.refuse_failed_faces(page)
                     read.append(
                         page.evaluate(
-                            rec.loads["mirror"], [at.parts.get("logo"), records.EDGE]
+                            rec.scripts["mirror"], [at.parts.get("logo"), records.EDGE]
                         )
                     )
             faults = loads.mirror_faults(*read)
             if faults is None:
                 rec.unmet["rtl-layout"] = (
-                    "the page is right to left itself, with no left-to-right render to set it against"
+                    "the page stays right to left under dir=ltr, with no left-to-right render to set it against"
                 )
                 return {}, False
             found[width] = faults

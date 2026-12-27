@@ -452,6 +452,8 @@
 		"plugin/skills/design-round/scripts/answers-file.py": "library",
 		"plugin/skills/design-round/scripts/probe.py": "program",
 		"plugin/skills/design-round/scripts/layout-records.py": "library",
+		"plugin/skills/design-round/scripts/layout-loads.py": "library",
+		"plugin/skills/design-round/scripts/type-sizes.py": "library",
 		"plugin/skills/design-round/scripts/motion-records.py": "library",
 		"plugin/skills/design-round/scripts/check-cross.py": "program",
 		"plugin/skills/design-round/scripts/check-dom.py": "program",

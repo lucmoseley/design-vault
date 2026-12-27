@@ -34,6 +34,8 @@ Heading = collections.namedtuple(
     "Heading", "at level label text region hero size weight"
 )
 
+At = collections.namedtuple("At", "width read")
+
 READ_JS = (
     "({ hero, logo }) => {\n"
     + flow.LABEL_JS
@@ -95,7 +97,7 @@ READ_JS = (
   };
   const marked = [...document.querySelectorAll('[aria-roledescription="carousel" i]')]
     .map((c) => [c, [...c.querySelectorAll('[aria-roledescription="slide" i]')]]);
-  const snapping = all.filter((el) => css(el).scrollSnapType !== 'none' && !marked.some(([c]) => c === el || c.contains(el) || el.contains(c)))
+  const snapping = all.filter((el) => /^(x|inline|both)\b/.test(css(el).scrollSnapType) && !marked.some(([c]) => c === el || c.contains(el) || el.contains(c)))
     .map((el) => [el, [...el.children]]);
   for (const [carousel, items] of [...marked, ...snapping]) if (items.length > 1) slides.push({ label: label(carousel), slides: items.map(tallyOf) });
   return { runs, headings: [...headings.values()], slides, height: document.documentElement.scrollHeight };
@@ -318,8 +320,8 @@ def _span(line, got, width):
     )
 
 
-def _body_growth(line, small, large, *, phone, desktop):
-    narrow, wide = body_size(small), body_size(large)
+def _body_growth(line, phone, desktop):
+    narrow, wide = body_size(phone.read), body_size(desktop.read)
     if narrow is None or wide is None:
         return
     low, high = line.value
@@ -328,9 +330,9 @@ def _body_growth(line, small, large, *, phone, desktop):
         line,
         "body text",
         growth,
-        f"is {_px(narrow)} at {phone} px and {_px(wide)} at {desktop} px, {growth:g} times, not {low:g} to {high:g}",
+        f"is {_px(narrow)} at {phone.width} px and {_px(wide)} at {desktop.width} px, {growth:g} times, not {low:g} to {high:g}",
         "pass" if low <= growth <= high else "miss",
-        desktop,
+        desktop.width,
     )
 
 
@@ -347,13 +349,13 @@ def _paired(narrow, wide):
     return [(small[k], h) for k, h in keyed(wide).items() if k in small]
 
 
-def _heading_shrink(line, narrow, wide, *, phone, desktop, brief):
-    body = body_size(wide)
+def _heading_shrink(line, phone, desktop, *, brief):
+    body = body_size(desktop.read)
     if body is None:
         return
     pairs = [
         (n, w)
-        for n, w in _paired(headings_of(narrow), headings_of(wide))
+        for n, w in _paired(headings_of(phone.read), headings_of(desktop.read))
         if w.size > line.value[0] * body
     ]
     if not pairs:
@@ -363,7 +365,7 @@ def _heading_shrink(line, narrow, wide, *, phone, desktop, brief):
             return
         if KIND not in brief:
             why = f"every heading keeps one size at both widths, which only a tool may: --brief gives no {KIND}"
-            yield Found(line, "the headings", None, why, "unjudged", phone)
+            yield Found(line, "the headings", None, why, "unjudged", phone.width)
             return
     share = {w.at: n.size / w.size for n, w in pairs}
     top_px = max(w.size for _, w in pairs)
@@ -371,7 +373,7 @@ def _heading_shrink(line, narrow, wide, *, phone, desktop, brief):
     for n, w in pairs:
         why = None
         if n.size >= w.size or alike(n.size, w.size):
-            why = f"is {_px(n.size)} at {phone} px, not smaller than its {_px(w.size)} at {desktop} px"
+            why = f"is {_px(n.size)} at {phone.width} px, not smaller than its {_px(w.size)} at {desktop.width} px"
         elif share[w.at] < share[top.at] - ROUNDING:
             why = f"comes down to {share[w.at]:.0%} of its {_px(w.size)}, further than {top.label}, the largest, at {share[top.at]:.0%}"
         else:
@@ -387,8 +389,8 @@ def _heading_shrink(line, narrow, wide, *, phone, desktop, brief):
                 None,
             )
             if passed:
-                why = f"is {_px(n.size)} at {phone} px, under {passed.label} at {_px(passed.size)}, which it tops at {desktop} px"
-        yield Found(line, w.label, n.size, why, "miss" if why else "pass", phone)
+                why = f"is {_px(n.size)} at {phone.width} px, under {passed.label} at {_px(passed.size)}, which it tops at {desktop.width} px"
+        yield Found(line, w.label, n.size, why, "miss" if why else "pass", phone.width)
 
 
 ON_A_PAGE = {
@@ -400,8 +402,7 @@ ON_A_PAGE = {
 
 
 def judge(lines, reads, *, homes, brief):
-    phone, desktop = min(reads), max(reads)
-    small, large = (reads[w][homes[w]] for w in (phone, desktop))
+    phone, desktop = (At(w, reads[w][homes[w]]) for w in (min(reads), max(reads)))
     out = []
     for line in lines:
         if line.check == "site-sizes":
@@ -410,12 +411,10 @@ def judge(lines, reads, *, homes, brief):
         elif line.check in ON_A_PAGE:
             for width, pages in reads.items():
                 out += ON_A_PAGE[line.check](line, pages[homes[width]], width)
-        elif not conditions.is_phone(phone) or conditions.is_phone(desktop):
+        elif not conditions.is_phone(phone.width) or conditions.is_phone(desktop.width):
             continue
         elif line.check == "body-growth":
-            out += _body_growth(line, small, large, phone=phone, desktop=desktop)
+            out += _body_growth(line, phone, desktop)
         else:
-            out += _heading_shrink(
-                line, small, large, phone=phone, desktop=desktop, brief=brief
-            )
+            out += _heading_shrink(line, phone, desktop, brief=brief)
     return out

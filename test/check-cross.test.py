@@ -235,6 +235,14 @@ class BodySize(unittest.TestCase):
                         (miss,) = got["misses"]
                         self.assertIn("slide div#last sets", miss["what"])
 
+    def test_whole_sections_a_page_snaps_down_through_are_no_slides(self):
+        sections = "".join(
+            f'<section><p style="font-size: {size}px">{text}</p></section>'
+            for size, text in ((20, "Beds."), (16, "Beds by the sea, open all year."))
+        )
+        snapping = f'<main style="scroll-snap-type: y mandatory">{sections}</main>'
+        self.assertEqual(self.judged(snapping)["answer"], "pass")
+
     def test_a_page_with_no_running_text_is_left_out(self):
         text = "<p>Beds by the sea.</p>"
         menu = '<nav><ul><li style="font-size: 30px">Rooms and prices</ul></nav>'

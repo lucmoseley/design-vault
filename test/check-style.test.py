@@ -49,6 +49,8 @@ sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
 style = siblings.load(SCRIPTS, "check-style.py")
+runner = siblings.load(SCRIPTS, "runner.py")
+conditions = siblings.load(SCRIPTS, "conditions.py")
 RAN = {}
 KEYS = {}
 WORK = []
@@ -346,6 +348,10 @@ class RecordsOnAPage(unittest.TestCase):
             "vault.full-height",
             {
                 (".a { min-height: 100svh }", box): "pass",
+                (
+                    ".a { display: none } @media (min-width: 64em) { .a { display: block; height: 100vh } }",
+                    box,
+                ): "no match",
                 (".a { height: 100dvh }", box): "pass",
                 (".a { min-height: 100vh }", box): "fail",
                 (".a { height: 100lvh }", box): "fail",
@@ -367,6 +373,11 @@ class RecordsOnAPage(unittest.TestCase):
                 (".a { font-size: 13.5pt }", text): "fail",
                 (".a { font: 18px/1.5 serif }", text): "fail",
                 (":root { --body: 18px } .a { font-size: var(--body) }", text): "fail",
+                (
+                    ":root { --body: 16px } .a { font-size: calc(var(--body) * 1.125) }",
+                    text,
+                ): "fail",
+                (".a { font-size: calc(1rem + 2px) }", text): "pass",
                 (":root { --body: 1rem } .a { font-size: var(--body) }", text): "pass",
                 ("@media print { .a { font-size: 12pt } }", text): "no match",
                 (".a { font-size: clamp(16px, 4vw, 20px) }", text): "no match",
@@ -386,6 +397,7 @@ class RecordsOnAPage(unittest.TestCase):
             "0.9em": "fail",
             "16px": "fail",
             "1.2vw": "fail",
+            "clamp(1rem, 2vw, 1.25rem)": "fail",
             "clamp(0.8rem, 0.5rem + 1vw, 1.25rem)": "fail",
         }
         self.answers(
@@ -1512,6 +1524,40 @@ class AcrossPages(unittest.TestCase):
         subjects, read, printed = self.ran("--one-page")
         self.assertEqual((subjects, read), (["p#own"], "page"))
         self.assertIn("across pages: only the page given (--one-page)", printed)
+
+    def test_a_linked_page_that_does_not_load_leaves_the_site_unjudged_795(self):
+        class HangsUp(localhost.QuietFiles):
+            def do_GET(self):
+                if self.path == "/gone.html":
+                    self.close_connection = True
+                else:
+                    super().do_GET()
+
+        blocks = style.parse(
+            "across pages\nS | css:p | style:padding-top | multiple of 4px\n"
+            "\ntype sizes\nT | site-sizes | <= 9\n"
+        )
+        with tempfile.TemporaryDirectory() as folder, runner.chromium() as browser:
+            pathlib.Path(folder, "index.html").write_text(
+                paged('<p>Own</p><a href="gone.html">Gone</a>'), encoding="utf8"
+            )
+            with localhost.served(HangsUp, folder) as url:
+                found, _ = style.run(
+                    browser,
+                    f"{url}/index.html",
+                    blocks,
+                    widths=[],
+                    heights=conditions.HEIGHTS,
+                    parts={},
+                    brief={},
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+        for _, (f,) in found:
+            with self.subTest(f["id"]):
+                self.assertEqual(f["answer"], "not judged")
+                self.assertTrue(
+                    all(u["subject"].endswith("/gone.html") for u in f["unjudged"])
+                )
 
 
 class Records(unittest.TestCase):

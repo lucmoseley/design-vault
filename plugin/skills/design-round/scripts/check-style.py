@@ -374,9 +374,17 @@ def _unbriefed(block, key):
 
 
 def _held(rule, subject, value, why, *, at):
+    return _entry(subject, value, why, line=rule.line, read=rule.read.text, at=at)
+
+
+def _sized(line, subject, value, why, *, at):
+    return _entry(subject, value, why, line=line.text, read=line.check, at=at)
+
+
+def _entry(subject, value, why, *, line, read, at):
     return {
-        "line": rule.line,
-        "read": rule.read.text,
+        "line": line,
+        "read": read,
         "subject": subject,
         "value": value,
         "why": why,
@@ -390,7 +398,7 @@ def _across(browser, url, block, *, parts, timeout, one_page):
     def read(page):
         return probe.values(page, block.rules, parts)
 
-    pages, _ = cross.crawl(
+    pages, unread = cross.crawl(
         browser,
         url,
         read=read,
@@ -428,6 +436,10 @@ def _across(browser, url, block, *, parts, timeout, one_page):
                 f["misses"].append(
                     _held(rule, s.subject, len(found), s.why, at=ACROSS_WIDTH)
                 )
+        f["unjudged"] += [
+            _held(rule, page, None, f"did not load: {why}", at=ACROSS_WIDTH)
+            for page, why in unread
+        ]
         if judged:
             f["_judged"] = True
     return _answered(out)
@@ -436,11 +448,12 @@ def _across(browser, url, block, *, parts, timeout, one_page):
 def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
     low, high = devices
     reads, homes = {}, {}
+    out = {line.id: _finding(line.id) for line in block.rules}
     for want in (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH):
         width = min(max(want, low), high)
         if width in reads:
             continue
-        pages, _ = cross.crawl(
+        pages, unread = cross.crawl(
             browser,
             url,
             read=functools.partial(
@@ -456,22 +469,19 @@ def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
         )
         homes[width] = next(iter(pages))
         reads[width] = {page: got["read"] for page, got in pages.items()}
-    out = {line.id: _finding(line.id) for line in block.rules}
+        for line in block.rules:
+            if line.check == "site-sizes":
+                out[line.id]["unjudged"] += [
+                    _sized(line, page, None, f"did not load: {why}", at=width)
+                    for page, why in unread
+                ]
     for got in type_sizes.judge(block.rules, reads, homes=homes, brief=brief):
         f = out[got.line.id]
         if got.verdict != "unjudged":
             f["_judged"] = True
         if got.verdict != "pass":
             f["misses" if got.verdict == "miss" else "unjudged"].append(
-                {
-                    "line": got.line.text,
-                    "read": got.line.check,
-                    "subject": got.subject,
-                    "value": got.value,
-                    "why": got.why,
-                    "from": got.width,
-                    "to": got.width,
-                }
+                _sized(got.line, got.subject, got.value, got.why, at=got.width)
             )
     return _answered(out)
 

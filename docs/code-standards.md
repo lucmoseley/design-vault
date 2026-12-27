@@ -77,7 +77,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/check-overlay.py` | program: measures how far a candidate's mark strays from its source, for vault.curves-script's trace half (#73) |
 | `plugin/skills/design-round/scripts/check-render.py` | program: checks a render's size against its model's largest output at its aspect, read from its spend-log line, and a transparent brief's render for a painted checkerboard (#328) |
 | `plugin/skills/design-round/scripts/check-seams.py` | program: measures the ground showing along every contact check-curves.js lists (#341) |
-| `plugin/skills/design-round/scripts/check-style.py` | program: answers the rule records whose answer is a computed style, an authored declaration or a font face's descriptor, through probe.py (#309) |
+| `plugin/skills/design-round/scripts/check-style.py` | program: answers the rule records whose answer is a computed style, an authored declaration or a font face's descriptor, through probe.py, or the sizes text is drawn at, through type-sizes.py (#309, #795) |
 | `plugin/skills/design-round/scripts/check-text.py` | program: reads a rendered page's words, characters, case and number and date formats against the records `check-text.table` names (#314) |
 | `plugin/skills/design-round/scripts/contact-sheet.py` | program: tiles a motion candidate's frames from time zero to its build's end at phone and desktop size (#71) |
 | `plugin/skills/design-round/scripts/cutout.py` | program: cuts a render's subject off its plain key-coloured background into a PNG (#56) |
