@@ -1676,8 +1676,12 @@ WHOLE_JS = (
     };
     const read = (n) => {
       if (n.nodeType === 3) {
-        if (link.contains(n)) holdsLink ||= /\S/.test(n.data);
-        else holdsWords ||= n.parentElement.contains(link) && /\p{L}/u.test(n.data);
+        const keepsBreaks = /pre|break-spaces/.test(getComputedStyle(n.parentElement).whiteSpace);
+        for (const [i, words] of (keepsBreaks ? n.data.split("\n") : [n.data]).entries()) {
+          if (i) endLine();
+          if (link.contains(n)) holdsLink ||= /\S/.test(words);
+          else holdsWords ||= n.parentElement.contains(link) && /\p{L}/u.test(words);
+        }
       }
       if (n.nodeType !== 1) return;
       const cs = getComputedStyle(n);

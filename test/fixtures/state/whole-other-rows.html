@@ -6,6 +6,8 @@
   .rows > li { border: 1px solid #555; margin: 8px 0; padding: 12px; }
   .positioned { position: absolute; }
   .floated { float: right; }
+  .icon-link { display: inline-flex; }
+  .icon-link svg { display: block; }
   .contents { display: contents; }
   .tag { display: inline-block; }
   .pill { display: inline-block; padding: 2px 6px; }
@@ -27,6 +29,10 @@
   <li id="floated-between">Then <span class="floated">New</span> <a href="#log">log the session</a>.</li>
   <li id="hidden-between">Then <span hidden><br></span> <a href="#log">log the session</a>.</li>
   <li id="tag-between">Then <span class="tag"><div>New</div></span> <a href="#log">log the session</a>.</li>
+  <li id="wrapped-source">Then
+    <a href="#log">log the session</a>.</li>
+  <li id="icon-link">Then <a class="icon-link" href="#log"><svg width="10" height="10"></svg><span>log the session</span></a> and rest.</li>
+  <li id="link-in-tag">Then <span class="tag"><a href="#log">log the session</a></span> and rest.</li>
   <li id="one-action-in-words">Rent due Friday <a href="#rent">Pay</a></li>
   <li id="inner-item">
     <h2>Guides</h2>
@@ -35,6 +41,15 @@
   <li id="inner-item-of-an-item">
     <h2>Guides</h2>
     <ul><li><h3>Portugal</h3><ul><li><a href="#porto">Porto</a></li></ul></li><li>Spain, soon</li></ul>
+  </li>
+  <li id="inner-row">
+    <h2>Rent</h2>
+    <table><tr><td>January</td><td>Paid</td></tr><tr><td>February</td><td><a href="#rent">Pay</a></td></tr></table>
+  </li>
+  <li id="inner-article">
+    <h2>Guides</h2>
+    <article><a href="#porto">Porto</a></article>
+    <article>Lisbon, soon</article>
   </li>
 </ul>
 </html>
