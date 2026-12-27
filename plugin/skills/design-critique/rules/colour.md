@@ -42,7 +42,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - era: timeless
 - owner: vault
 - stage: role
-- target: List what the reader must pick out at a glance (where they are, what is selected, due now against later, changed or unavailable, a warning, the figure they act on), set each apart from its neighbours, and from a mark that asks something else of the reader, by weight, size, space, shape or colour that shows with the words unread, and spend colour on those before decoration; where a page looks dull, strengthen a mark rather than add colour.
+- target: Write down the marks the reader's task needs before styling any; blur the page, strengthen each mark that sinks into its neighbours or passes for one with another meaning, and give a mark the colour before any decoration has it; where a page looks dull, strengthen a mark rather than add colour.
 - reasons: design-critique/references/brand-palette.md#the-readers-marks-stand-out
 - ledger: TXL-90
 - status: live

@@ -617,7 +617,7 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
     if (isScriptOwed(q)) return " (script owed)";
     return answerer ? ` (${q.fields["answered-by"].value})` : "";
   };
-  const item = (q, answerer) => entry(`${q.n}. ${q.id}${tag(q, answerer)}`, q, q.fields.question.value);
+  const item = (q, answerer) => buildEntry(`${q.n}. ${q.id}${tag(q, answerer)}`, q, q.fields.question.value);
   const section = (questions, answerer) => (questions.length ? questions.map((q) => item(q, answerer)).join("\n") : "None.");
   const shown = pass ? passes[pass - 1].questions : looked;
   console.log(`Gate list for ${assetLine({ asset, facts })}: ${(lookOnly ? shown : [...look, ...answered]).length} question(s).`);
@@ -643,7 +643,7 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
 const assetLine = ({ asset, facts }) => [asset, ...facts].join(", ");
 const UNNAMED_SCRIPT = "a project's script, unnamed";
 const appliesTo = (q) => `   Applies to: ${splitAppliesWhen(q.fields["applies-when"].value).part}`;
-function entry(head, q, text) {
+function buildEntry(head, q, text) {
   const lookup = text.includes("`output`") && q.fields.output ? `\n   \`output\`: ${q.fields.output.value}` : "";
   return `${head}: ${text}\n${appliesTo(q)}${lookup}`;
 }
@@ -653,7 +653,7 @@ function groupIds(records, key) {
   for (const q of records) groups.set(key(q), [...(groups.get(key(q)) ?? []), q.id]);
   return groups;
 }
-const numberedLines = (records, label, textOf) => (records.length ? records.map((q, i) => entry(`${i + 1}. ${q.id} (${label(q)})`, q, textOf(q))).join("\n") : "None.");
+const numberedLines = (records, label, textOf) => (records.length ? records.map((q, i) => buildEntry(`${i + 1}. ${q.id} (${label(q)})`, q, textOf(q))).join("\n") : "None.");
 
 function printTargets(records, given, stage, partsPresent) {
   const parts = stage === "build" ? `, for a candidate with ${partsPresent.length ? partsPresent.join(", ") : "none of the parts the records name"}` : "";
