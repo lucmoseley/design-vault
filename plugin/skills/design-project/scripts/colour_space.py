@@ -67,6 +67,12 @@ def contrast(a, b):
     return (_pick(lighter, la, lb) + FLARE) / (_pick(lighter, lb, la) + FLARE)
 
 
+def channel_tones(rgb):
+    import numpy as np
+
+    return np.log(lin(np.asarray(rgb, dtype=float) / 255) + FLARE)
+
+
 def lighter_by(y, ratio):
     return ratio * (y + FLARE) - FLARE
 

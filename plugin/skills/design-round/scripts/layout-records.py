@@ -181,16 +181,10 @@ READ_JS = (
     top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) } : null;
   const alphaOf = (c) => { const m = /^rgba\(.*,\s*([\d.]+)\)$|\/\s*([\d.]+)\)$/.exec(c); return m ? parseFloat(m[1] ?? m[2]) : 1; };
   const opaque = (c) => alphaOf(c) === 1;
-  const clear = (c) => alphaOf(c) === 0;
   const probe = document.documentElement.appendChild(document.createElement('div'));
   probe.style.cssText = 'background-color: Canvas; position: absolute';
   const canvas = css(probe).backgroundColor;
   probe.remove();
-  const paints = (el) => {
-    const s = css(el);
-    return !clear(s.backgroundColor) || s.backgroundImage !== 'none' || parseFloat(s.borderLeftWidth) > 0 || s.boxShadow !== 'none' ||
-      ['::before', '::after'].some((p) => !['none', 'normal'].includes(getComputedStyle(el, p).content));
-  };
   const vOverlap = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > EDGE;
   const beside = (a, b) => vOverlap(a, b) && (a.right <= b.left + EDGE || b.right <= a.left + EDGE);
   const rowsOf = (els) => {
@@ -445,11 +439,15 @@ READ_JS = (
   }
 
   if (on('text-edge')) {
+    window.__textBoxes = [];
     const startsOf = (t) => {
       const [first] = textNodes(t).map((n) => ({ holder: n.parentElement, left: Math.min(...rectsOf(n).map((r) => r.left)) })).sort((a, b) => a.left - b.left);
-      const boxes = [];
-      for (let e = first.holder; e !== main; e = e.parentElement) if (box(e).left > EDGE && paints(e)) boxes.push([place.get(e), Math.round(box(e).left)]); // ruling:R905-2
-      return { text: Math.round(first.left), boxes };
+      const text = Math.round(first.left), boxes = [];
+      for (let e = first.holder; e !== main; e = e.parentElement) {
+        const left = Math.round(box(e).left);
+        if (box(e).left > EDGE && left !== text) boxes.push([window.__textBoxes.push(e) - 1, left]); // ruling:R905-2
+      }
+      return { text, boxes };
     };
     const edges = [];
     for (const s of main.children) {
@@ -913,34 +911,43 @@ def line_faults(blocks, facts, v):
     return out
 
 
-def text_edge_faults(columns, shows):
-    out = []
-    for column in columns:
+def uneven_columns(columns):
+    def spread(column):
         texts = [s["text"] for s in column["sections"]]
-        if max(texts) - min(texts) <= EDGE:
-            continue
-        held = []
-        for s in column["sections"]:
-            starts = [s["text"]]
-            for at, left in s["boxes"]:
-                if left not in starts and shows(at):
-                    starts.append(left)
-            held.append((s["subject"], starts))
+        return max(texts) - min(texts)
 
-        def rank(at, held=held):
-            sharing = [starts for _, starts in held if at in starts]
-            return -len(sharing), -sum(len(s) == 1 for s in sharing), at
+    return [c for c in columns if spread(c) > EDGE]
 
-        common = min((at for _, starts in held for at in starts), key=rank)
-        for subject, starts in held:
-            if any(abs(at - common) <= EDGE for at in starts):  # ruling:R905-2
+
+def shared_line(starts):
+    def rank(line):
+        sharing = [s for s in starts if line in s]
+        return -len(sharing), -sum(len(s) == 1 for s in sharing), line
+
+    return min((line for s in starts for line in s), key=rank)
+
+
+def text_edge_faults(columns, visible):
+    out = []
+    for column in uneven_columns(columns):
+        boxes = [
+            list(dict.fromkeys(left for index, left in s["boxes"] if index in visible))
+            for s in column["sections"]
+        ]
+        starts = [
+            [s["text"], *lefts]
+            for s, lefts in zip(column["sections"], boxes, strict=True)
+        ]
+        line = shared_line(starts)
+        for section, lefts, own in zip(column["sections"], boxes, starts, strict=True):
+            if any(abs(at - line) <= EDGE for at in own):  # ruling:R905-2
                 continue
-            around = f" and the box around it at {starts[1]} px" if starts[1:] else ""
+            around = f" and the box around it at {lefts[0]} px" if lefts else ""
             out.append(
                 {
                     "kind": "text-edge",
-                    "subject": subject,
-                    "detail": f"starts its text at {starts[0]} px{around}, off the {common} px edge {column['whose']} share",
+                    "subject": section["subject"],
+                    "detail": f"starts its text at {section['text']} px{around}, off the {line} px edge {column['whose']} share",
                 }
             )
     return out
