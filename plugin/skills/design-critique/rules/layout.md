@@ -221,7 +221,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.content-width
 - applies-when: web-surface; the page's content container, and each container whose width a role below sets
-- question: At wide viewports, is each content container capped at the maximum width its role gives: a reading page's about 864 px, a default page's about 1020–1300 px, a canvas or board uncapped, stacked footer bands one shared width, an empty state's text 304–464 px; and does a page of mostly like items or blocks that scrolls past one screen fill at least the default page's 1020 px, whether the brief calls it a reading page or a default one, a canvas alone exempt?
+- question: At wide viewports, is each content container capped at the maximum width its role gives: a reading page's about 864 px, a default page's about 1020–1300 px, a canvas or board uncapped, stacked footer bands one shared width, an empty state's text 304–464 px; and does a page of mostly like items or blocks that scrolls past one screen fill at least the default page's 1020 px, whatever its role, a canvas alone exempt?
 - answered-by: script
 - writes: content width
 - yields-to: level 2
@@ -564,7 +564,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - stage: function
 - inputs: the visitor mode (operate, persuade or experience, read); whether the view serves repeat, skilled people; the content type (list, table, long form, editing view, marketing section, long text); the audience's age and culture where the brief states them; the signifier strength (strong edges and fills, or flat); the number of screens the page runs to at each rendered width, and whether a wide window's sides are empty
 - output: operate with repeat, skilled people and a list, table or long form: high density, one density held within a component, sections parted by dividers or muted surfaces; operate on a focused editing view: low density, larger targets; persuade or experience: low to moderate complexity, the priority content and main action in the first screen; read: text in paragraphs with white space and nothing competing beside it; an audience stated as over 45 moves one step lower and one whose culture prefers dense pages may go one step higher; flat signifiers only at low density; screens counted at each rendered width, page height over window height: a wide render about as many screens long as the phone one, with empty sides, is too sparse
-- target: Set each view's density by its visitor mode: dense and steady for repeat users of lists, tables and long forms, lower for a page judged at first sight, and never so sparse that the content scatters across screens: count the screens at each rendered width, and use a wide window's sides to make the page shorter than on a phone.
+- target: Set each view's density by its visitor mode: dense and steady for repeat users of lists, tables and long forms, lower for a page judged at first sight, and never so sparse that the content scatters across screens: use a wide window's sides to make the page shorter than on a phone.
 - reasons: design-critique/references/busyness.md#how-busy-for-which-visitor
 - ledger: LAY-5
 - status: live
