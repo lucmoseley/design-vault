@@ -1,0 +1,351 @@
+import contextlib
+import os
+import pathlib
+import sys
+import tempfile
+import types
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
+sys.path.insert(0, SCRIPTS)
+import siblings  # noqa: E402
+
+layout = siblings.load(SCRIPTS, "check-layout.py")
+loads = layout.loads
+conditions = layout.conditions
+MODES = layout.parse_table(pathlib.Path(layout.TABLE).read_text())
+OPEN = contextlib.ExitStack()
+BROWSER = None
+FILL = "<p>Quiet rooms a short walk from the harbour.</p>" * 40
+
+
+def setUpModule():
+    global BROWSER
+    BROWSER = OPEN.enter_context(layout.runner.chromium())
+
+
+def tearDownModule():
+    OPEN.close()
+
+
+class Case(unittest.TestCase):
+    def judged(self, body, css="", *, widths=(390,), head="", root="", parts=None):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "page.html")
+            page.write_text(
+                f'<!doctype html><html lang="en" {root}><meta charset="utf-8">'
+                "<title>Page</title>"
+                '<meta name="viewport" content="width=device-width, initial-scale=1'
+                f'{head}"><style>body {{ margin: 0 }} {css}</style><body>{body}',
+                encoding="utf8",
+            )
+            at = types.SimpleNamespace(
+                url=page.as_uri(),
+                checks={name: MODES[name] for name in ("phone-width", self.MODE)},
+                modes=MODES,
+                text=(),
+                parts=parts or {},
+                brief={},
+                cta=None,
+                focal=(),
+                heights=conditions.HEIGHTS,
+                devices=(conditions.LOW, conditions.HIGH),
+                timeout=layout.runner.LOAD_TIMEOUT_MS,
+            )
+            rec = layout.Records(at)
+            viewer = layout.Viewer(BROWSER, at, rec)
+            self.addCleanup(lambda: [p.context.close() for p in viewer.pages.values()])
+            for width in widths:
+                rec.take(layout.at_width(viewer, at, width, rec)[4])
+            layout.records_after(
+                BROWSER, at, rec, viewer.page_as, tick=lambda **_: None
+            )
+        self.unmet = rec.unmet
+        self.seen = self.MODE in rec.seen
+        return [
+            (width, f["subject"], f["detail"])
+            for width, faults in [*rec.found.items(), *rec.in_views]
+            for f in faults
+        ]
+
+    def passes(self, body, css="", **given):
+        self.assertEqual(self.judged(body, css, **given), [])
+        self.assertTrue(self.seen)
+
+    def fails(self, subject, says, body, css="", **given):
+        got = self.judged(body, css, **given)
+        self.assertTrue(
+            any(subject in s and says in detail for _, s, detail in got), got
+        )
+        return got
+
+
+class FluidWidth(Case):
+    MODE = "fluid-width"
+    WIDTHS = (390, 700, 1300, 1500)
+
+    def test_a_container_that_grows_to_a_maximum_passes(self):
+        for css in (
+            "main { padding: 0 24px }",
+            "main { max-width: 1200px; margin: auto }",
+            "main { max-width: 1200px; margin: auto; padding: 0 24px; border: 1px solid }",
+            "main { width: min(92%, 1200px); margin: auto }",
+            "main { width: 90%; margin: auto }",
+            "body { display: grid; grid-template-columns: 1fr min(60rem, 100%) 1fr }"
+            " main { grid-column: 2 }",
+        ):
+            with self.subTest(css):
+                self.passes(f"<main>{FILL}</main>", css, widths=self.WIDTHS)
+
+    def test_a_fixed_width_that_leaves_room_or_runs_off_fails(self):
+        got = self.fails(
+            "main",
+            "is 960 px wide in 390 px of room",
+            f"<main>{FILL}</main>",
+            "main { width: 960px }",
+            widths=self.WIDTHS,
+        )
+        self.assertIn(
+            (
+                1500,
+                "main",
+                "stays 960 px wide from 1300 to 1500 px, with 1500 px to fill",
+            ),
+            got,
+        )
+
+    def test_a_width_stepped_at_breakpoints_fails_at_each_step(self):
+        css = (
+            "@media (min-width: 600px) { main { width: 560px } }"
+            " @media (min-width: 1200px) { main { width: 1140px } }"
+        )
+        got = self.judged(f"<main>{FILL}</main>", css, widths=(390, 700, 900, 1300))
+        self.assertEqual([w for w, _, _ in got], [700, 900])
+
+    def test_the_container_is_found_round_main_in_it_or_with_none(self):
+        for body in (
+            f'<div id="in"><main>{FILL}</main></div>',
+            f'<main><div id="in">{FILL}</div></main>',
+            f'<header>Hostel</header><div id="in">{FILL}</div>',
+        ):
+            with self.subTest(body[:30]):
+                got = self.judged(body, "#in { width: 500px }", widths=(700, 900))
+                self.assertEqual(
+                    [(w, s) for w, s, _ in got], [(700, "div#in"), (900, "div#in")]
+                )
+
+    def test_a_box_that_hugs_its_content_is_no_fixed_width(self):
+        self.passes(
+            "<main><form>Sign in <input></form></main>",
+            "body { display: grid; justify-content: center }",
+            widths=(700, 900),
+        )
+
+
+class TextResize(Case):
+    MODE = "text-resize"
+
+    def test_text_that_wraps_in_a_box_that_grows_passes(self):
+        self.passes("<p>Rooms by the sea</p>", "p { width: 160px }")
+
+    def test_text_cut_or_overlapped_at_the_larger_size_alone_fails(self):
+        self.fails(
+            "p",
+            "text at 200%",
+            "<p>Rooms by the sea</p>",
+            "p { width: 160px; height: 24px; overflow: hidden }",
+        )
+        self.fails(
+            "p",
+            "text at 200%",
+            "<p>Quiet rooms a short walk from the sea</p><p>Breakfast until noon</p>",
+            "p { height: 24px; margin: 0 }",
+        )
+
+    def test_a_fault_the_page_has_at_its_own_size_is_not_this_records(self):
+        self.passes(
+            "<p>Rooms by the sea, open all year</p>",
+            "p { font-size: 16px; width: 90px; white-space: nowrap; overflow: hidden }",
+        )
+
+
+class ShortViewport(Case):
+    MODE = "short-viewport"
+    TOP = "#bar { position: sticky; top: 0; background: #fff }"
+
+    @staticmethod
+    def page(inside="", after=""):
+        bar = f'<header id="bar"><a href="#a">Hostel</a>{inside}</header>'
+        return bar + after + FILL
+
+    def test_a_bar_that_stays_fails_in_both_views(self):
+        for css in (self.TOP, "#bar { position: fixed; bottom: 0; width: 100% }"):
+            with self.subTest(css):
+                got = self.judged(self.page(), css)
+                self.assertEqual({w for w, _, _ in got}, {320, 844})
+
+    def test_a_bar_static_at_every_height_under_480_px_passes(self):
+        static = "@media (height < %dpx) { #bar { position: static } }"
+        self.passes(self.page(), self.TOP + static % 480)
+        got = self.judged(self.page(), self.TOP + static % 479)
+        self.assertEqual([w for w, _, _ in got], [844])
+
+    def test_a_bar_the_visitor_can_hide_passes(self):
+        for inside, after in (
+            ('<button aria-label="Close">×</button>', ""),
+            ("<button>Hide</button>", ""),
+            ("", '<button aria-controls="bar">Menu</button>'),
+        ):
+            with self.subTest(inside + after):
+                self.passes(self.page(inside, after), self.TOP)
+        self.fails("#bar", "stays pinned", self.page("<button>Book</button>"), self.TOP)
+
+    def test_a_bar_that_leaves_as_the_page_scrolls_passes(self):
+        script = (
+            "<script>addEventListener('scroll', () => {"
+            " document.getElementById('bar').style.top = '-90px' })</script>"
+        )
+        css = self.TOP + "#bar { position: fixed; width: 100% }"
+        self.fails("#bar", "stays pinned", self.page(), css)
+        self.assertEqual(self.judged(self.page() + script, css), [])
+
+    def test_small_pinned_boxes_and_table_heads_are_no_bars(self):
+        body = (
+            '<button style="position: fixed; bottom: 0; right: 0">Chat</button>'
+            '<table style="width: 100%"><thead style="position: sticky; top: 0">'
+            f"<tr><th>Room</th></tr></thead><tr><td>{FILL}</td></tr></table>"
+        )
+        self.assertEqual(self.judged(body), [])
+        self.assertFalse(self.seen)
+
+    def test_a_control_wholly_under_a_bar_when_focused_fails(self):
+        body = '<div id="bar"><button>Close</button></div>' + "".join(
+            f'<a href="#{n}">Room {n}</a>' for n in range(40)
+        )
+        css = (
+            "a { display: block; line-height: 24px } #bar { position: fixed;"
+            " bottom: 0; width: 100%; height: 60px; background: #fff }"
+        )
+        self.fails("a", "is wholly under div#bar when focused", body, css)
+        self.passes(
+            body,
+            css + "body, html { padding-bottom: 60px; scroll-padding-bottom: 60px }",
+        )
+
+
+class SafeArea(Case):
+    MODE = "safe-area"
+    COVER = ", viewport-fit=cover"
+    PADDED = "".join(
+        f"body {{ padding-{edge}: env(safe-area-inset-{edge}) }}"
+        for edge in loads.EDGES
+    )
+
+    def test_each_edge_left_unpadded_fails_alone(self):
+        body = f'<a href="#x" style="float: right">Book</a>{FILL}'
+        self.passes(body, self.PADDED, head=self.COVER)
+        for edge in loads.EDGES:
+            with self.subTest(edge):
+                css = f"{self.PADDED} body {{ padding-{edge}: 0 }}"
+                got = self.fails("", f"{edge} edge takes", body, css, head=self.COVER)
+                for _, _, detail in got:
+                    self.assertEqual(detail.count("edge takes"), 1, detail)
+
+    def test_a_page_that_leaves_the_notch_alone_is_no_match(self):
+        self.assertEqual(self.judged(FILL), [])
+        self.assertFalse(self.seen)
+
+    def test_a_bar_stuck_under_the_notch_fails(self):
+        body = f'<header id="bar"><b>Hostel</b></header>{FILL}'
+        css = self.PADDED + "#bar { position: sticky; top: 0; background: #fff }"
+        self.fails("b", "top edge", body, css, head=self.COVER)
+        css += "#bar { padding-top: env(safe-area-inset-top) }"
+        self.passes(body, css, head=self.COVER)
+
+    def test_a_strip_that_scrolls_sideways_may_run_to_the_edge(self):
+        strip = (
+            '<div style="overflow-x: auto; margin: 0 -59px">'
+            f'<p style="width: 2000px">Rooms</p></div>{FILL}'
+        )
+        self.passes(strip, self.PADDED, head=self.COVER)
+
+
+class RtlLayout(Case):
+    MODE = "rtl-layout"
+    ROW = "<div id=row><div>Book</div><div>Pay</div><div>Stay</div></div>"
+
+    def test_a_row_that_follows_the_direction_passes(self):
+        for css in (
+            "#row { display: flex }",
+            "#row { display: grid; grid-template-columns: 1fr 1fr 1fr }",
+            "#row div { display: inline-block }",
+            "#row div { float: inline-start }",
+        ):
+            with self.subTest(css):
+                self.passes(self.ROW, css)
+
+    def test_a_row_held_left_to_right_fails(self):
+        for css in (
+            "#row { display: flex; direction: ltr }",
+            "#row div { float: left }",
+            "#row { display: flex } [dir=rtl] #row { flex-direction: row-reverse }",
+        ):
+            with self.subTest(css):
+                got = self.judged(self.ROW, css)
+                self.assertEqual(
+                    {(w, s) for w, s, _ in got}, {(390, "div#row"), (1920, "div#row")}
+                )
+
+    def test_content_that_reads_one_way_everywhere_is_left_alone(self):
+        flex = "#row { display: flex }"
+        for body, css in (
+            (self.ROW.replace("id=row", 'id=row dir="ltr"'), flex),
+            (self.ROW.replace("id=row", 'id=row dir="rtl"'), flex),
+            (
+                '<div style="direction: ltr">' + '<input maxlength="1">' * 4 + "</div>",
+                "input { display: inline-block }",
+            ),
+        ):
+            with self.subTest(body):
+                self.assertEqual(self.judged(body, css), [])
+
+    def test_the_logo_navigation_and_side_pane_swap_sides(self):
+        body = (
+            '<header><b id="logo">Hostel</b><nav><a href="#a">Rooms</a></nav></header>'
+            '<aside id="side"><p>Filters</p></aside>'
+            f'<button aria-controls="side">Filters</button><main>{FILL}</main>'
+        )
+        held = (
+            "header { height: 60px; position: relative }"
+            " #logo, nav, aside, button { position: absolute; left: 0 }"
+            " nav { left: auto; right: 0 } button { top: 70px }"
+            " aside { top: 60px; width: 200px; height: 800px }"
+            " main { margin: 0 220px }"
+        )
+        parts = {"logo": "#logo"}
+        got = self.judged(body, held, parts=parts)
+        wide = " ".join(detail for w, _, detail in got if w == 1920)
+        for what in ("logo", "navigation", "side pane", "pane toggle"):
+            self.assertIn(f"the {what} stays at the", wide)
+        free = held.replace("left:", "inset-inline-start:").replace(
+            "right:", "inset-inline-end:"
+        )
+        self.passes(body, free, parts=parts)
+
+    def test_a_progress_bar_fills_from_the_right(self):
+        bar = '<div role="progressbar" aria-valuenow="40"><i></i></div>'
+        css = (
+            "[role] { height: 8px; position: relative } i { position: absolute;"
+            " height: 8px; width: 40%; background: red; SIDE: 0 }"
+        )
+        self.passes(bar, css.replace("SIDE", "inset-inline-start"))
+        self.fails("div", "still fills from the left", bar, css.replace("SIDE", "left"))
+
+    def test_a_page_right_to_left_itself_is_not_judged(self):
+        self.assertEqual(self.judged(self.ROW, root='dir="rtl"'), [])
+        self.assertIn("right to left itself", self.unmet["rtl-layout"])
+
+
+if __name__ == "__main__":
+    unittest.main()

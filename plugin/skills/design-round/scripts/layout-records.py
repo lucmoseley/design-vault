@@ -101,6 +101,11 @@ CHECKS = {
     "row-wrap": Check(r"none", _none, ()),
     "phone-width": Check(rf"under {NUMBER}", _numbers("under"), ()),
     "logo-version": Check(r"none", _none, ("part:logo",)),
+    "fluid-width": Check(r"none", _none, ()),
+    "text-resize": Check(rf"size {NUMBER}", _numbers("size"), ()),
+    "short-viewport": Check(rf"under {NUMBER}", _numbers("under"), ()),
+    "safe-area": Check(r"none", _none, ()),
+    "rtl-layout": Check(r"none", _none, ()),
 }
 BRIEF = {"kind": ("app", "site"), "page": ("reading", "default", "canvas")}
 # guess, #311
