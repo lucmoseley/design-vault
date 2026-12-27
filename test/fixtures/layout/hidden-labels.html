@@ -1,0 +1,23 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>hidden labels</title>
+<!-- No fault: each label is hidden for a screen reader, by the whole visually-hidden pattern, by one of its parts
+     alone or by a box around the pair, so no pair is drawn (#896). -->
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif }
+  fieldset, .row { display: flex; position: relative; border: 0; margin: 0; padding: 0 }
+  span, legend, dt { white-space: nowrap }
+  .vh { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%) }
+  .tiny { flex: none; width: 1px; height: 1px; overflow: hidden }
+  .inset { position: absolute; clip-path: inset(50%) }
+  .clipped { position: absolute; clip: rect(0 0 0 0) }
+  .cut { flex: none; width: 40px; overflow: hidden }
+</style>
+<fieldset id="legend"><legend class="vh">Places to train</legend><span>Gym floor</span></fieldset>
+<div class="row" id="first"><span class="tiny">Opening hours</span><span>Six until ten</span></div>
+<div class="row" id="last"><span>Six until ten</span><span class="tiny">Opening hours</span></div>
+<dl><dt class="vh" id="term">Opening hours</dt><dd>Six until ten</dd></dl>
+<div class="row" id="inset"><span class="inset">Opening hours</span><span>Six until ten</span></div>
+<div class="row" id="clipped"><span class="clipped">Opening hours</span><span>Six until ten</span></div>
+<div class="vh"><div class="row" id="wrapped"><span class="cut">Opening hours</span><span>Six until ten</span></div></div>

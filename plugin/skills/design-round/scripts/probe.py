@@ -564,51 +564,12 @@ ROWS_JS = (
     + RGBA_JS
     + r"""
 const drawnTest = () => {
-  const TOP_LAYER = ':modal, :popover-open';
-  // https://www.w3.org/TR/css-overflow-3/#overflow-control
-  const NO_OVERFLOW = /^(contents|inline|table-row|table-(row|header|footer)-group)$/;
-  const REPLACED = 'img, video, canvas, iframe, embed, object, svg, svg *';
-  // https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Containing_block
-  const holdsFixed = (cs) => ['transform', 'translate', 'scale', 'rotate', 'perspective', 'filter', 'backdropFilter'].some((p) => cs[p] !== 'none')
-    || cs.transformStyle === 'preserve-3d' || /\b(paint|layout|strict|content)\b/.test(cs.contain) || cs.contentVisibility !== 'visible'
-    || /\b(transform|translate|scale|rotate|perspective|filter|contain)\b/.test(cs.willChange);
-  const boxes = new Map();
-  const boxOf = (el) => {
-    if (!boxes.has(el)) {
-      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
-      const boxed = cs.display !== 'contents';
-      const fixed = boxed && holdsFixed(cs);
-      boxes.set(el, {
-        outOfFlow: boxed && (cs.position === 'absolute' || cs.position === 'fixed') ? cs.position : null,
-        holds: { absolute: fixed || (boxed && cs.position !== 'static'), fixed },
-        clip: boxed && (clipRectGone(cs, r) || insetGone(el, cs)),
-        overflow: (el.matches(REPLACED) || !NO_OVERFLOW.test(cs.display)) && el !== document.body && el !== document.documentElement
-          && ((r.width <= 1 && r.height <= 1 && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible'))
-            || (r.width === 0 && cs.overflowX !== 'visible') || (r.height === 0 && cs.overflowY !== 'visible')),
-        inTopLayer: el.matches(TOP_LAYER),
-      });
-    }
-    return boxes.get(el);
-  };
-  const above = (el) => el.assignedSlot ?? el.parentElement ?? el.getRootNode().host ?? null;
-  const cutOff = (el) => {
-    let { outOfFlow, inTopLayer } = boxOf(el);
-    for (let up = above(el); up && !inTopLayer; up = above(up)) {
-      const box = boxOf(up);
-      if (box.clip) return true;
-      if (!outOfFlow || box.holds[outOfFlow]) {
-        if (box.overflow) return true;
-        outOfFlow = box.outOfFlow;
-      }
-      inTopLayer = box.inTopLayer;
-    }
-    return false;
-  };
+  const clippedAway = clippedAwayTest({ collapsed: true });
   return (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = el.getBoundingClientRect();
     if (r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;
-    return !boxOf(el).clip && !boxOf(el).overflow && !cutOff(el);
+    return !clippedAway(el);
   };
 };
 const keptOf = (els, { all }) => (all ? els : els.filter(drawnTest()));
