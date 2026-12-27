@@ -504,7 +504,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - target: Give every button, chip or acting card drawn by a fill or shadow alone a `1px solid transparent` border, its fill clipped with `background-clip: padding-box` where it keeps the browser's focus ring, or a transparent outline beside a focus ring of its own, so forced colours paints its edge.
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#edges-in-forced-colours
-- ledger: BTN-11
+- ledger: BTN-11, COL-58
 - status: live
 
 ### vault.edge-alpha
