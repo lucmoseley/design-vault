@@ -1208,6 +1208,44 @@ class Sweep(unittest.TestCase):
         self.assertEqual([s.value for s in first.subjects], ["300px"])
         self.assertEqual(scrolled, [0, 0, 0])
 
+    PHOTO = "background-image: url(data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=)"
+
+    def over_image(self, body):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(f"<!doctype html>{body}", encoding="utf8")
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                (got,) = probe.read(at, probe.parse("A | css:.at | over-image | = 1"))
+                scrolled = at.evaluate("() => [scrollX, scrollY]")
+        self.assertEqual(scrolled, [0, 0])
+        return [s.value for s in got.subjects]
+
+    def test_a_centre_no_scroll_brings_on_screen_is_over_no_image_903(self):
+        for name, body in (
+            (
+                "clipped",
+                f'<div style="overflow: clip; width: 300px; {self.PHOTO}">'
+                '<svg class="at" width="3000" height="50" style="display: block"></svg></div>',
+            ),
+            (
+                "fixed",
+                f'<body style="{self.PHOTO}"><div class="at" style="position: fixed;'
+                ' left: -200px; width: 300px; height: 50px"></div><p style="height: 3000px">',
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.over_image(body), [0])
+
+    def test_a_smooth_scrolling_page_is_read_at_the_scrolled_centre_903(self):
+        self.assertEqual(
+            self.over_image(
+                "<style>html { scroll-behavior: smooth }</style>"
+                f'<div style="margin-top: 3000px; {self.PHOTO}"><a class="at">One</a></div>'
+                '<div><a class="at">Two</a></div>'
+            ),
+            [1, 0],
+        )
+
     def test_an_over_image_read_puts_a_slotted_scroller_back_924(self):
         with tempfile.TemporaryDirectory() as folder:
             page = pathlib.Path(folder, "p.html")
