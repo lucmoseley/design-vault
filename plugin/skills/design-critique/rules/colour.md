@@ -975,7 +975,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - question: Is such coloured text kept to one hue across the page, on a whole heading, eyebrow or short line of its own, never on part of a line, and never in the colour the page gives its links or text buttons?
 - answered-by: look
 - writes: accent colour in text
-- yields-to: vault.emphasis-cue, vault.logo-anchors, level 2
+- yields-to: vault.emphasis-cue, vault.gradient-text, vault.logo-anchors, level 2
 - source: Butterick, Practical Typography, "Color" (as read Dec 2026): "less color is more effective. When everything is emphasized, nothing is emphasized", and colour on "non-clickable text" "may confuse readers"; Typography Handbook (2026): "One strong accent, used sparingly, works harder than five"; Apple HIG Color (16 Dec 2025): a brand colour that marks a button is "confusing" on "noninteractive text"; strength: design-system guidance
 - era: timeless
 - owner: vault
@@ -986,36 +986,20 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - status: staged
 
 ### vault.text-colour-strength
-- applies-when: web-surface; every line of text in a hue (OKLCH chroma 0.05 or more), at less than 12:1 against its ground, links inside running text aside
+- applies-when: web-surface; every line of text in a hue (OKLCH chroma 0.05 or more) on a light ground, at less than 7:1 against it, links inside running text aside
 - question: Does each coloured line take the colour strength the lookup below gives for its size?
 - answered-by: script
 - writes: coloured text strength
-- yields-to: vault.contrast, vault.text-on-dark, vault.text-tint, vault.logo-anchors, level 2
-- source: Butterick, Practical Typography, "Color" (as read Dec 2026): "a thin or small font can carry a more intense color than a heavy or large font", and small coloured text "isn't noticed unless it's loud"; Apple HIG Color, visionOS (16 Dec 2025): "Prefer using color in bold text and large areas", since in "lightweight text or small areas" it is harder to see; Atlassian text tokens for its five statuses, measured Dec 2026: OKLCH lightness 0.48 to 0.51, chroma 0.11 to 0.17, 6:1 or more on white; the 0.08 floor is the house's; strength: design-system guidance
+- yields-to: vault.contrast, vault.text-tint, vault.logo-anchors, level 2
+- source: Butterick, Practical Typography, "Color" (as read Dec 2026): "a thin or small font can carry a more intense color than a heavy or large font", and small coloured text "isn't noticed unless it's loud"; Apple HIG Color, visionOS (16 Dec 2025): "Prefer using color in bold text and large areas", since in "lightweight text or small areas" it is harder to see; Atlassian text tokens for its five statuses, measured Dec 2026: OKLCH lightness 0.48 to 0.51, chroma 0.11 to 0.17, 6:1 or more on white; the 0.08 floor and the 7:1 cut-off are the house's; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
 - inputs: the text's size and weight
-- output: under 24 px (18.66 px bold), OKLCH chroma 0.08 or more, on a light ground from a dark step of the hue, lightness about 0.5; at or above it, a lighter or softer step is free down to the 3:1 floor
+- output: under 24 px (18.66 px bold), OKLCH chroma 0.08 or more, from a dark step of the hue, lightness about 0.5; at or above it, a lighter or softer step is free down to the 3:1 floor
 - target: Give small coloured text a dark, saturated step of its hue; keep lighter and softer steps for large text.
 - script: owed
 - reasons: design-critique/references/role-colours.md#strength-of-coloured-text
-- ledger: COL-21
-- status: staged
-
-### vault.coloured-text-weight
-- applies-when: web-surface; every line of text under 24 px in a hue (OKLCH chroma 0.05 or more), at less than 12:1 against its ground
-- question: Is each such line set at weight 400 or more?
-- answered-by: script
-- writes: coloured text weight
-- yields-to: vault.logo-anchors, level 2
-- source: Apple HIG Color, visionOS (16 Dec 2025): "Prefer using color in bold text and large areas", since in "lightweight text or small areas" it is harder to see; Butterick, Practical Typography, "Color" (as read Dec 2026), small coloured text "isn't noticed unless it's loud"; strength: design-system guidance
-- era: timeless
-- owner: vault
-- stage: treatment
-- target: Set small coloured text in regular weight or heavier, and keep thin faces for large text or the plain text colour.
-- script: owed
-- reasons: design-critique/references/role-colours.md#weight-of-coloured-text
 - ledger: COL-21
 - status: staged
 
@@ -1102,11 +1086,11 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - status: staged
 
 ### vault.icon-hue
-- applies-when: web-surface; every interface icon, save a logo, a flag and a file-type icon with colours of its own
+- applies-when: web-surface; every interface icon, save a logo, a flag, a rating star and a file-type icon with colours of its own
 - question: Does each icon beside a label take the label's colour or a lighter step of it, and each icon alone a text colour, any other colour marking its status, its selected state, its category or the page's main action?
 - answered-by: look
 - writes: icon colour
-- yields-to: vault.icon-prominence, vault.rating-star, vault.status-hue, vault.category-colour, vault.nav-colours, vault.contrast-ladder, level 2
+- yields-to: vault.icon-prominence, vault.status-hue, vault.category-colour, vault.nav-colours, vault.contrast-ladder, level 2
 - source: Carbon, Icons usage (as read Dec 2026): "Do match your icon color with your text color when pairing them", "Don't use different colors for text and icons"; USWDS, Icon (as read Dec 2026): "the color of the icon will be the text color of its parent element"; Atlassian, Iconography (as read Dec 2026), text colour tokens "for when you're matching an icon and text color"; Apple HIG Sidebars (8 Jun 2026): icon colours "serve a clear purpose"; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
@@ -1119,7 +1103,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.meter-colour
 - applies-when: web-surface; every meter, gauge and capacity bar, a bar that shows a task's progress aside
-- question: Does each meter's fill suit the value it shows, plain at an ordinary level and in a status colour only at one that needs the visitor (nearly full, too low), with the value also shown by the fill's length and a figure or word, and a spectrum only on a scale whose hues mean something, such as temperature?
+- question: Does each meter's fill suit the value it shows, in one steady colour at an ordinary level and in a warning or error colour only at one that needs the visitor (nearly full, too low), with the value also shown by the fill's length and a figure or word, and a spectrum only on a scale whose hues mean something, such as temperature?
 - answered-by: look
 - writes: meter fill colour
 - yields-to: vault.colour-look, vault.icon-level, vault.rating-star, level 2
@@ -1127,7 +1111,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Fill a meter in one neutral or action colour, switch it to the warning or error colour at a level that asks for action, and write the value beside it; keep a spectrum for a scale whose hues mean something, such as temperature.
+- target: Fill a meter in one neutral, green or action colour, switch it to the warning or error colour at a level that asks for action, and write the value beside it; keep a spectrum for a scale whose hues mean something, such as temperature.
 - reasons: design-critique/references/role-colours.md#meters-and-gauges
 - ledger: COL-74
 - status: staged
@@ -1154,7 +1138,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: script
 - writes: skeleton colour
 - yields-to: vault.text-tint, level 2
-- source: Atlassian, Skeleton (as read Dec 2026): "Keep custom colors subtle so the placeholder reads as loading content instead of a status, chart, or interactive element"; NN/g, "Skeleton Screens 101" (as read Dec 2026), "light gray boxes represent content and images"; the default skeleton colours of Atlassian, Carbon and MUI, measured Dec 2026: 1.13 to 1.71:1 on light, 1.17 to 1.57:1 on dark; strength: design-system guidance
+- source: Atlassian, Skeleton (as read Dec 2026): "Keep custom colors subtle so the placeholder reads as loading content instead of a status, chart, or interactive element"; NN/g, "Skeleton Screens 101" (as read Dec 2026), "light gray boxes represent content and images"; the default skeleton colours of Atlassian, Carbon and MUI, measured Dec 2026: 1.13 to 1.71:1 on light, 1.17 to 1.57:1 on dark; the range's low end, which lets in #f5f5f5 on white (1.09:1), is the house's; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
