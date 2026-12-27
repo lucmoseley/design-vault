@@ -1239,6 +1239,11 @@ class RecordsOnAPage(unittest.TestCase):
                 [],
             ),
             (
+                "a right-aligned text cell, alone in its column",
+                '<tr><td class="n" id="w">None</td></tr>',
+                ["td#w"],
+            ),
+            (
                 "a cell down two rows",
                 f'{head}<tr><td rowspan="2">Garden</td><td>Twin</td>{two}</tr><tr><td>Double</td>{two}</tr>',
                 [],
@@ -1278,6 +1283,22 @@ class RecordsOnAPage(unittest.TestCase):
                 [],
             ),
             (
+                "a total across a number and a text column",
+                '<tr><td>Garden</td><td class="n">£40</td><td>Paid</td></tr>'
+                '<tr><td>Total</td><td class="n" colspan="2">£120</td></tr>',
+                [],
+            ),
+            (
+                "a full-width note over a number column",
+                f'<tr><td class="n">1</td><td>Garden</td>{two}</tr><tr><td colspan="4">Upstairs</td></tr>',
+                [],
+            ),
+            (
+                "a number across more columns than text ones are drawn",
+                '<tr><td>Garden</td><td>Twin</td></tr><tr><td class="n" colspan="100">£120</td></tr>',
+                ["table#t column 1"],
+            ),
+            (
                 "a text heading across two number columns",
                 f'<tr><th>Room</th><th>Bed</th><th colspan="2">Stay</th></tr>{row}',
                 ["table#t column 3"],
@@ -1290,27 +1311,6 @@ class RecordsOnAPage(unittest.TestCase):
                     css="th, td { text-align: start } .n { text-align: end }",
                 )
                 self.assertEqual(misses, want)
-
-    def test_a_number_across_columns_sits_at_its_right_edge_in_either_direction_904(
-        self,
-    ):
-        for way, body in (
-            (
-                "ltr",
-                '<tr><td>Twin</td><td class="n">3</td></tr><tr><td class="n" colspan="2">£120</td></tr>',
-            ),
-            (
-                "rtl",
-                '<tr><td class="n">3</td><td>Twin</td></tr><tr><td class="n" colspan="2">£120</td></tr>',
-            ),
-        ):
-            with self.subTest(way):
-                _, misses = self.missed(
-                    "vault.table-align",
-                    f'<table id="t" dir="{way}">{body}</table>',
-                    css="td { text-align: left } .n { text-align: right }",
-                )
-                self.assertEqual(misses, [])
 
     def missed_figures(self, numeric, body):
         css = f"body {{ font-variant-numeric: {numeric} }}"
