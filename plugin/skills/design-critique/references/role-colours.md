@@ -11,16 +11,24 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 Record: `vault.text-accent`.
 
 - **Why.** Each extra coloured phrase makes the others weaker, and on the web a coloured phrase reads as a link.
-- **Trade-off.** Coloured headings add brand voice, most of all on a marketing page. They cost contrast, and some of the link colour's meaning.
-- **Clash.** `vault.emphasis-cue` keeps emphasis inside running text in the text's own colour.
+- **Trade-off.** A coloured heading adds brand voice, most of all on a marketing page. It costs contrast, and some of the link colour's meaning.
+- **Clash.** `vault.emphasis-cue` keeps an emphasised phrase or a key figure in the colour around it, so the accent goes on a whole line.
 
-### Size, weight and strength of coloured text
+### Strength of coloured text
 
 Record: `vault.text-colour-strength`.
 
-- **Why.** Small or thin letters cover few pixels, so a weak hue in them reads as grey. Large letters show the same hue plainly.
-- **Trade-off.** A dark step of a bright brand hue looks duller than the brand itself; large text can use the brighter step. Teal holds little chroma when dark, so the floor sits below what the other hues reach.
+- **Why.** Small letters cover few pixels, so a weak hue in them reads as grey. Large letters show the same hue plainly.
+- **Trade-off.** A dark step of a bright brand hue looks duller than the brand itself; large text can use the brighter step. Teal holds little chroma when dark, so the floor sits below what the other hues reach. A near-black navy is read as black, and is left out.
 - **Clash.** On a dark ground `vault.text-on-dark` moves a status out of the text and into an icon, edge or chip.
+
+### Weight of coloured text
+
+Record: `vault.coloured-text-weight`.
+
+- **Why.** A thin stroke loses contrast on screen, and the hue with it.
+- **Trade-off.** A light face looks refined. It keeps that at a large size, where its strokes are wide enough to hold a hue.
+- **Clash.** None.
 
 ### Colour for categories
 
@@ -35,8 +43,8 @@ Record: `vault.category-colour`.
 Record: `vault.status-hue`.
 
 - **Why.** Visitors bring these hues with them, so a green error is misread before its text is.
-- **Trade-off.** A brand that is itself red, green or orange sits close to a status. Moving the status inside its band keeps its meaning and parts the two.
-- **Clash.** `vault.colour-culture` changes a hue for a market that reads it the other way. `vault.yellow-accent` bars a yellow darkened to brown, so a warning icon on white is orange.
+- **Trade-off.** A brand that is itself red, green or orange sits close to a status. Moving the status inside its band keeps its meaning and parts the two. Tints and text steps are left to the ramp, whose hue drifts as it lightens or darkens.
+- **Clash.** `vault.colour-culture` changes a hue for a market that reads it the other way. `vault.yellow-accent` bars a yellow darkened to brown, so a warning icon on white is orange. `vault.ramp-hue` sets the hue of every other step.
 
 ### The colour of a badge
 
