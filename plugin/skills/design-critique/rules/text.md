@@ -337,7 +337,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: code
 - writes: where a cited number is held
 - yields-to: level 2
-- source: W3C, technique F87 (as read Dec 2026), now marked obsolete as a WCAG failure, on text put in by `::before` and `::after`, which "may still present other usability issues, such as unselectable text"; Chromium, tested Dec 2026, neither finds nor copies a number drawn by `::before` or by an `ol`; holding cited numbers in the HTML for that reason is the house's; strength: house
+- source: W3C, technique F87 (as read Dec 2026), now marked obsolete as a WCAG failure, on text put in by `::before` and `::after`, which "may still present other usability issues, such as unselectable text"; Chromium 149, tested Dec 2026, leaves a number drawn by `::before` or by an `ol` out of copied text; holding cited numbers in the HTML for that reason is the house's; strength: house
 - era: timeless
 - owner: vault
 - stage: function
