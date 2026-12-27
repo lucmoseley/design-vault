@@ -1490,24 +1490,27 @@ class Refusals(unittest.TestCase):
                     r"--heights wants three heights in px, e\.g\. \d+,\d+,\d+\n",
                 )
 
-    def test_the_parts_declaration_maps_part_lines_and_part_overrides_it(self):
+    def t_part(self, *args):
         with tempfile.TemporaryDirectory() as out:
-            run_at = declaring(out)
+            r = declaring(out)(*args)
+            self.assertIn(r.returncode, (0, 1), r.stderr)
+            with open(os.path.join(out, "probe.json"), encoding="utf8") as fh:
+                got = json.load(fh)
+        return r.returncode, got["answers"]["T-PART"], got["parts"]
 
-            def t_part(*args):
-                r = run_at(*args)
-                self.assertIn(r.returncode, (0, 1), r.stderr)
-                with open(os.path.join(out, "probe.json"), encoding="utf8") as fh:
-                    return r.returncode, json.load(fh)["answers"]["T-PART"]
+    def test_the_parts_declaration_maps_part_lines_and_part_overrides_it(self):
+        hero = '{"declared": {"hero": ".hero"}}'
+        self.assertEqual(self.t_part(hero), self.t_part(None, "--part", "hero=.hero"))
+        self.assertEqual(self.t_part(hero)[1], "fail")
+        over = self.t_part(hero, "--part", "hero=.nothing")
+        self.assertEqual(over[1], "no match")
 
-            hero = '{"declared": {"hero": ".hero", "form": null}}'
-            self.assertEqual(t_part(hero), t_part(None, "--part", "hero=.hero"))
-            self.assertEqual(t_part(hero)[1], "fail")
-            self.assertEqual(t_part(hero, "--part", "hero=.nothing")[1], "no match")
-            unselected = '{"declared": {"hero": null}}'
-            self.assertEqual(
-                t_part(unselected, "--part", "hero=.nothing")[1], "no match"
-            )
+    def test_a_part_line_on_a_part_declared_null_selects_nothing_933(self):
+        names = ["hero", "form", "card", "tag", "badge"]
+        null = json.dumps({"declared": dict.fromkeys(names)})
+        _, answer, parts = self.t_part(null)
+        self.assertEqual((answer, list(parts)), ("no match", names))
+        self.assertEqual(self.t_part(null, "--part", "hero=.hero")[1], "fail")
 
     def test_it_refuses_a_parts_declaration_it_cannot_use_naming_the_way_out(
         self,
@@ -1515,10 +1518,6 @@ class Refusals(unittest.TestCase):
         form = '{"declared": {<part>: <its CSS selector, or null>}}'
         with tempfile.TemporaryDirectory() as out:
             run_at = declaring(out)
-            r = run_at('{"declared": {"hero": null}}')
-            self.assertEqual(r.returncode, 2)
-            self.assertIn("declares hero with no selector", r.stderr)
-            self.assertIn("give one with --part", r.stderr)
             for text, why in (
                 ("{", "is not JSON"),
                 ('{"parts": []}', 'has no "declared" object'),

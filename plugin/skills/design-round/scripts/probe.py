@@ -18,7 +18,8 @@ parked skip link is:
   role:<role>      an ARIA role, explicit or implicit
   part:<name>      a part the round declares, by its name: the selector the
                    building session's parts declaration gives it (--parts,
-                   design-round §1c), or --part's, which wins
+                   design-round §1c), or --part's, which wins. A part declared
+                   null is one the page has none of: it selects nothing
   fonts            the page's font faces, document.fonts
   sheet            the page's own style rules and @font-face rules, each
                    with the @media and @supports conditions it sits in
@@ -1228,6 +1229,9 @@ def _key(select):
     return select.source, select.value, select.all
 
 
+NOTHING = ":not(*)"
+
+
 def _locator(page, select, parts):
     if select.source == "role":
         return page.get_by_role(select.value, include_hidden=select.all)
@@ -1240,6 +1244,8 @@ def _selector(page, select, parts):
         if select.value not in parts:
             raise ProbeError(f"no part named {select.value!r} was declared")
         selector = parts[select.value]
+        if selector is None:
+            selector = NOTHING
     if selector not in _accepted:
         problem = page.evaluate(SELECTOR_ERROR_JS, selector)
         if problem:
@@ -2017,7 +2023,7 @@ def declared_parts(text):
         )
     return (
         {n: sel.strip() for n, sel in declared.items() if sel is not None},
-        {n for n, sel in declared.items() if sel is None},
+        {n: None for n, sel in declared.items() if sel is None},
     )
 
 
@@ -2033,16 +2039,16 @@ def part_arguments(p):
         action="append",
         default=[],
         metavar="NAME=SELECTOR",
-        help="a declared part's name and its CSS selector, for part: lines",
+        help="a declared part's name and its CSS selector",
     )
 
 
 def part_options(p, at):
-    parts, unselected = {}, set()
+    parts, nulls = {}, {}
     if at.declaration:
         try:
             with open(at.declaration, encoding="utf8") as fh:
-                parts, unselected = declared_parts(fh.read())
+                parts, nulls = declared_parts(fh.read())
         except OSError as exc:
             p.error(f"cannot read --parts {at.declaration}: {exc.strerror}")
         except DeclarationError as exc:
@@ -2052,8 +2058,8 @@ def part_options(p, at):
         if not eq or not name.strip() or not selector.strip():
             p.error(f"--part wants NAME=SELECTOR, got {given!r}")
         parts[name.strip()] = selector.strip()
-        unselected.discard(name.strip())
-    return parts, unselected
+        nulls.pop(name.strip(), None)
+    return parts, nulls
 
 
 def parse_args(argv):
@@ -2070,7 +2076,8 @@ def parse_args(argv):
         help="the screen's height in each band",
     )
     at = p.parse_args(argv)
-    unselected = page_options(p, at)
+    nulls = page_options(p, at)
+    at.parts.update(nulls)
     heights_usage = f"--heights wants three heights in px, e.g. {','.join(map(str, conditions.HEIGHTS))}"
     try:
         at.heights = tuple(int(n) for n in at.heights.split(","))
@@ -2085,11 +2092,6 @@ def parse_args(argv):
         p.error(f"cannot read --table {at.table}: {exc.strerror}")
     except TableError as exc:
         p.error(f"--table {at.table}: {exc}")
-    named = {r.select.value for r in at.rules if r.select.source == "part"}
-    if named & unselected:
-        p.error(
-            f"--parts {at.declaration} declares {', '.join(sorted(named & unselected))} with no selector, which a part: line reads; give one with --part"
-        )
     at.url = runner.page_url(p, at.url)
     return p, at
 
@@ -2113,8 +2115,8 @@ def page_options(p, at):
     if at.step < 1:
         p.error("--step wants 1 or more")
     at.devices, at.span = layout.span_options(p, at)
-    at.parts, unselected = part_options(p, at)
-    return unselected
+    at.parts, nulls = part_options(p, at)
+    return nulls
 
 
 def main(argv):
