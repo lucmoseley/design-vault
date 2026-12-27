@@ -559,10 +559,19 @@ const rgba = (() => {
 })();
 """
 
+FLOW_OF_JS = r"""
+const flowOf = (el, cs) => {
+  if (cs.display === 'none' || cs.display === 'contents') return 'inline';
+  if (cs.float !== 'none' || cs.position === 'absolute' || cs.position === 'fixed') return 'apart';
+  return el.localName === 'br' || !/^(inline|ruby)/.test(cs.display) ? 'block' : 'inline';
+};
+"""
+
 ROWS_JS = (
     flow.LABEL_JS
     + flow.CLIP_JS
     + RGBA_JS
+    + FLOW_OF_JS
     + r"""
 const drawnTest = () => {
   const clippedAway = clippedAwayTest({ flatHides: true });
@@ -688,11 +697,6 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
       || (u !== el && u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))) ? 1 : 0;
   };
   const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
-  const flowOf = (el, cs) => {
-    if (cs.display === 'none' || cs.display === 'contents') return 'inline';
-    if (cs.float !== 'none' || cs.position === 'absolute' || cs.position === 'fixed') return 'apart';
-    return el.localName === 'br' || !/^(inline|ruby)/.test(cs.display) ? 'block' : 'inline';
-  };
   const textRuns = (el, own) => {
     const runs = [];
     const open = () => runs[runs.push([]) - 1];
