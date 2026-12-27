@@ -164,7 +164,6 @@ WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 DEFINE = re.compile(r"define (\$[\w-]+) = (.+)")
 NAME = re.compile(r"\$[\w-]+")
-NOTHING = ":not(*)"
 
 Block = collections.namedtuple("Block", "load when rules")
 
@@ -601,7 +600,7 @@ def missing_url(url):
 
 def run(browser, url, blocks, *, parts, timeout):
     named = {n for b in blocks for r in _rules(b) for n in part_names(r)}
-    given = {**dict.fromkeys(named, NOTHING), **parts}
+    given = {**dict.fromkeys(named), **parts}
     loads = {PAGE: url, RTL: url, MISSING: missing_url(url)}
     read = collections.defaultdict(dict)
     tick = progress.Progress("dom").tick

@@ -133,9 +133,9 @@ def page(**over):
     return {**base, **copy.deepcopy(over)}
 
 
-def judge(read, lines=SHIPPED, declared=None, undeclared=frozenset()):
+def judge(read, lines=SHIPPED, declared=None):
     declared = {"cookie-banner": "#consent"} if declared is None else declared
-    found = load.findings(lines, read, declared=declared, undeclared=undeclared)
+    found = load.findings(lines, read, declared=declared)
     return {f["id"]: f for f in found}
 
 
@@ -210,6 +210,18 @@ class FixturePages(unittest.TestCase):
             self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
             self.assertIn("vault.cookie-banner: not judged", proc.stdout)
             self.assertIn("no parts declaration names the cookie-banner", proc.stdout)
+
+    def test_a_null_cookie_banner_misses_only_where_storage_needs_consent_933(self):
+        with tempfile.TemporaryDirectory() as out:
+            parts = os.path.join(out, "parts.json")
+            with open(parts, "w", encoding="utf8") as fh:
+                json.dump({"declared": {"cookie-banner": None}}, fh)
+            clean, fault = (run(p, out, "--parts", parts) for p in (CLEAN, FAULT))
+        self.assertEqual(clean.returncode, 0, clean.stdout + clean.stderr)
+        self.assertIn("vault.cookie-banner: pass", clean.stdout)
+        self.assertEqual(fault.returncode, 1, fault.stdout + fault.stderr)
+        self.assertIn("vault.cookie-banner: fail", fault.stdout)
+        self.assertIn("no cookie-banner shows", fault.stdout)
 
 
 class CrossSite(unittest.TestCase):
@@ -899,8 +911,6 @@ class Banner(unittest.TestCase):
 
     def test_without_a_declared_banner_it_is_not_judged(self):
         self.assertEqual(answer(page(), self.R, declared={}), "not judged")
-        found = judge(page(), declared={}, undeclared={"cookie-banner"})[self.R]
-        self.assertIn("with no selector", found["unjudged"][0]["what"])
 
     def test_storage_needing_consent_with_no_banner_misses(self):
         for over in (

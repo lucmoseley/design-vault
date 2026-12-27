@@ -288,15 +288,12 @@ class Arguments(unittest.TestCase):
         got = by_id(run(FAULT, *OFFER, "--own-case")[3])
         self.assertEqual(got["vault.label-case"]["answer"], "not judged")
 
-    def test_an_undeclared_offer_part_has_no_match_and_a_null_one_is_not_judged(self):
-        self.assertEqual(
-            by_id(run(FAULT)[3])["vault.offer-end-date"]["answer"], "no match"
-        )
+    def test_an_offer_part_undeclared_or_declared_null_has_no_match_933(self):
         null = json.dumps({"declared": {"offer-deadline": None}})
-        self.assertEqual(
-            by_id(run(FAULT, parts=null)[3])["vault.offer-end-date"]["answer"],
-            "not judged",
-        )
+        for parts in (None, null):
+            with self.subTest(parts=parts):
+                got = by_id(run(FAULT, parts=parts)[3])["vault.offer-end-date"]
+                self.assertEqual((got["answer"], got["unjudged"]), ("no match", []))
 
     def test_a_ticking_deadline_fails_as_a_countdown(self):
         got = by_id(run(COUNTDOWN, *OFFER)[3])["vault.offer-end-date"]
@@ -704,7 +701,6 @@ class Sweep(unittest.TestCase):
                 values={},
                 words=WORDS,
                 parts={},
-                nulls=set(),
                 timeout=text.runner.LOAD_TIMEOUT_MS,
             )
         self.assertEqual(
