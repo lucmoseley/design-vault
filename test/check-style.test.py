@@ -146,7 +146,6 @@ class Pages(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, proc.stderr)
         by_id = {f["id"]: f for f in found}
         self.assertEqual(sorted(by_id), sorted(table_ids()))
-        # test/type-sizes.test.py plants the type sizes records' own faults
         for rid in table_ids(sized=False):
             f = by_id[rid]
             with self.subTest(rid):
