@@ -79,3 +79,4 @@
 {"id":"R790-2","issue":790,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129420019","governs":["plugin/skills/design-critique/rules/text.md#vault.heading-levels"]}
 {"id":"R779-1","issue":779,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/779#issuecomment-8129719996","governs":["plugin/skills/design-critique/rules/colour.md","plugin/skills/design-round/references/impeccable.md"]}
 {"id":"R781-1","issue":781,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/781#issuecomment-8129931911","governs":[]}
+{"id":"R951-1","issue":951,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/951#issuecomment-8130601329","governs":["docs/coverage-ledger-method.md#2-extract-blind"]}
