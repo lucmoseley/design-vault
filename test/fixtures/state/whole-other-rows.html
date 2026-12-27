@@ -4,7 +4,10 @@
 <title>Rows whose one link is not the row's action</title>
 <style>
   .rows > li { border: 1px solid #555; margin: 8px 0; padding: 12px; }
-  .note { position: absolute; }
+  .positioned { position: absolute; }
+  .floated { float: right; }
+  .contents { display: contents; }
+  .tag { display: inline-block; }
   .pill { display: inline-block; padding: 2px 6px; }
 </style>
 <ul class="rows">
@@ -17,10 +20,21 @@
   <li id="text-after"><a href="#log">Log the session</a>, then rest.</li>
   <li id="in-strong"><p>Then <strong><a href="#log">log the session</a></strong>.</p></li>
   <li id="inline-block">Then <a class="pill" href="#log">log the session</a> and rest.</li>
-  <li id="note-between">Then <span class="note">New</span> <a href="#log">log the session</a>.</li>
+  <li id="role-link">Then <span role="link" tabindex="0">log the session</span>.</li>
+  <li id="in-contents">Then <span class="contents"><a href="#log">log the session</a></span>.</li>
+  <li id="image-link">Then see <a href="#map"><img alt="the map" width="20" height="20" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'/%3E"></a>.</li>
+  <li id="positioned-between">Then <span class="positioned">New</span> <a href="#log">log the session</a>.</li>
+  <li id="floated-between">Then <span class="floated">New</span> <a href="#log">log the session</a>.</li>
+  <li id="hidden-between">Then <span hidden><br></span> <a href="#log">log the session</a>.</li>
+  <li id="tag-between">Then <span class="tag"><div>New</div></span> <a href="#log">log the session</a>.</li>
+  <li id="one-action-in-words">Rent due Friday <a href="#rent">Pay</a></li>
   <li id="inner-item">
     <h2>Guides</h2>
     <ul><li><a href="#porto">Porto</a></li><li>Lisbon, soon</li></ul>
+  </li>
+  <li id="inner-item-of-an-item">
+    <h2>Guides</h2>
+    <ul><li><h3>Portugal</h3><ul><li><a href="#porto">Porto</a></li></ul></li><li>Spain, soon</li></ul>
   </li>
 </ul>
 </html>

@@ -737,22 +737,31 @@ class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
         f = self.found["vault.whole-target"]
         self.assertEqual(self.code, 1, self.printed)
         self.assertEqual(
-            [m["where"].split()[0] for m in f["misses"]],
             [
-                f"li#{row}"
-                for row in (
-                    "label",
-                    "paragraph",
-                    "collection",
-                    "status-after",
-                    "tag-before",
-                    "flex",
-                    "checkbox",
-                    "button",
-                    "line-break",
-                    "block-between",
-                    "only-item",
-                    "number",
+                (m["where"].split()[0], m["what"].split(": not at ")[0])
+                for m in f["misses"]
+            ],
+            [
+                (f"li#{row}", f"only part of it reaches {control}")
+                for row, control in (
+                    ("label", 'a "Pay rent"'),
+                    ("paragraph", 'a "Lisbon"'),
+                    ("collection", 'a "Lisbon"'),
+                    ("status-after", 'a "Pay rent"'),
+                    ("tag-before", 'a "Pay rent"'),
+                    ("flex", 'a "Pay"'),
+                    ("floated-link", 'a "Pay"'),
+                    ("checkbox", 'input "Pay rent"'),
+                    ("button", 'button "Pay"'),
+                    ("line-break", 'a "Pay rent"'),
+                    ("block-between", 'a "Book"'),
+                    ("heading-in-link", 'a "Lisbon"'),
+                    ("line-break-in-link", 'a "Pay rent"'),
+                    ("line-break-in-tag", 'a "Pay rent"'),
+                    ("inner-button", 'button "Pay"'),
+                    ("other-item-hidden", 'a "Porto"'),
+                    ("only-item", 'a "Porto"'),
+                    ("number", 'a "Lisbon"'),
                 )
             ],
         )
