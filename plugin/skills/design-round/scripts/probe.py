@@ -58,13 +58,16 @@ READS, one value per element:
   page-contrast, fill-contrast, fill-distance  its ground against the
                        body's in WCAG contrast, against its parent's in WCAG
                        contrast, and against its parent's in CIEDE2000
-  row-distance         its ground against that of the first row after it, in
-                       CIEDE2000: the first list item, table row, ARIA row or
-                       option, or block stacked with one like it, else the first
-                       block with text, else a row not drawn. A p, a line of
-                       buttons and another element the line selects are no row.
-                       Each is read on the first cell or child that covers it;
-                       not judged where no row follows
+  row-distance         its ground against that of its rows, in CIEDE2000, the
+                       commonest where theirs differ. Its rows start at the
+                       first list item, table row, ARIA row or option, or block
+                       with one like it beside it, below the element, in its
+                       section, article or details, and before the next the
+                       line selects; else the first block with text; else a row
+                       not drawn; else those further on. A p, buttons or links
+                       in a line, and a footer, nav or aside hold no row. Each
+                       is read on its first data cell or the child that covers
+                       it; not judged where no row follows
   edge-contrast        the higher contrast of its fill or its top border
                        against its backdrop
   webfont, synthesised 1 where its first family is a loaded web face, and
@@ -75,8 +78,8 @@ READS, one value per element:
                        how many different values <read> gives across the
                        selection, exactly, or in each group `within` names:
                        grouping near values, as designlang buckets shadows,
-                       is the calling rule's. A miss lists the values at the
-                       first width it holds at, and says where they change
+                       is the calling rule's. A miss lists the values, and
+                       the width each later one first shows at
 A read may start parent, prev, next, body or root to read that element
 instead, prev and next the element siblings either side, and two
 reads may be joined by per, minus or times: style:line-height per
@@ -260,7 +263,9 @@ Read = collections.namedtuple(
 Must = collections.namedtuple("Must", "op values text ref")
 Ref = collections.namedtuple("Ref", "select read text")
 Rule = collections.namedtuple("Rule", "id select read must line")
-Subject = collections.namedtuple("Subject", "subject value verdict why")
+Subject = collections.namedtuple(
+    "Subject", "subject value verdict why values", defaults=((),)
+)
 Result = collections.namedtuple("Result", "rule subjects")
 Sweep = collections.namedtuple("Sweep", "widths given answer")
 Wanted = collections.namedtuple("Wanted", "select specs groups")
@@ -547,9 +552,9 @@ ROWS_JS = (
     + RGBA_JS
     + r"""
 const drawnTest = () => {
-  const TOP_LAYER = ':modal, :popover-open, :fullscreen';
+  const TOP_LAYER = ':modal, :popover-open';
   // https://www.w3.org/TR/css-overflow-3/#overflow-control
-  const NO_OVERFLOW = /^(contents|inline|table-(row|column)(-group)?|table-(header|footer)-group)$/;
+  const NO_OVERFLOW = /^(contents|inline|table-row|table-(row|header|footer)-group)$/;
   const REPLACED = 'img, video, canvas, iframe, embed, object, svg, svg *';
   // https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Containing_block
   const holdsFixed = (cs) => ['transform', 'translate', 'scale', 'rotate', 'perspective', 'filter', 'backdropFilter'].some((p) => cs[p] !== 'none')
@@ -636,25 +641,49 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
   const ROW = 'li, tr, dt, dd, [role=row], [role=listitem], [role=option], [role=treeitem], [role=menuitem]';
   const rectOf = (el) => el.getBoundingClientRect();
   const beside = (a, b) => rectOf(a).top < rectOf(b).bottom && rectOf(b).top < rectOf(a).bottom;
-  const likes = (el) => [el.previousElementSibling, el.nextElementSibling].filter((s) => s && s.localName === el.localName && s.classList[0] === el.classList[0]);
+  const siblingsAlike = (el) => [el.previousElementSibling, el.nextElementSibling].filter((s) => s && s.localName === el.localName && s.classList[0] === el.classList[0]);
   const letters = (el) => el.textContent.replace(/\s+/g, '');
-  const onlyButtons = (el) => letters(el) === [...el.querySelectorAll('button, [role=button]')].map(letters).join('');
-  const isBlock = (el) => el.localName !== 'p' && letters(el) !== '' && !getComputedStyle(el).display.startsWith('inline');
+  const CONTROL = 'button, [role=button], a:not(:has(div, p, h1, h2, h3, h4, h5, h6, ul, img))';
+  const PHRASE = 'span, b, strong, em, i, small, a, button';
+  const ELSEWHERE = 'footer, nav, aside, [role=contentinfo], [role=navigation], [role=complementary]';
+  const onlyControls = (el) => letters(el) === (el.matches(CONTROL) ? [el] : [...el.querySelectorAll(CONTROL)]).map(letters).join('');
+  const isTextBlock = (el) => el.localName !== 'p' && letters(el) !== '' && !getComputedStyle(el).display.startsWith('inline');
   const isRow = (el) => {
-    const inLine = likes(el).some((s) => beside(el, s));
-    return el.matches(ROW) ? !(inLine && onlyButtons(el)) : !inLine && likes(el).length > 0 && isBlock(el);
+    const inLine = siblingsAlike(el).some((s) => beside(el, s));
+    if (inLine && onlyControls(el)) return false;
+    return el.matches(ROW) || (siblingsAlike(el).length > 0 && isTextBlock(el) && !(inLine && el.matches(PHRASE)));
   };
-  const rowAfter = (el) => {
-    const under = rectOf(el).bottom;
-    const first = (fits) => {
-      for (let at = el; at; at = at.parentElement)
-        for (let next = at.nextElementSibling; next; next = next.nextElementSibling)
-          for (const one of [next, ...next.querySelectorAll('*')])
-            if (fits(one) && !els.some((h) => h.contains(one) || one.contains(h))) return one;
-      return null;
+  const headers = new Set(els);
+  const holdsHeader = (el) => els.some((h) => el.contains(h));
+  const following = function* (el, within) {
+    for (let at = el; at && at !== within; at = at.parentElement)
+      for (let next = at.nextElementSibling; next; next = next.nextElementSibling)
+        for (const one of [next, ...next.querySelectorAll('*')])
+          if (one.closest(ELSEWHERE)?.contains(el) ?? true) yield one;
+  };
+  const rowsUnder = (el) => {
+    const middle = (rectOf(el).top + rectOf(el).bottom) / 2;
+    const below = (one) => drawn(one) && rectOf(one).top >= middle;
+    const firstOf = (all) => {
+      const found = all.filter((one) => !holdsHeader(one) && !els.some((h) => h.contains(one)));
+      return found.find((one) => below(one) && isRow(one)) ?? found.find((one) => below(one) && isTextBlock(one) && !onlyControls(one))
+        ?? found.find((one) => one.matches(ROW)) ?? found.find((one) => below(one) && isTextBlock(one));
     };
-    const below = (one) => drawn(one) && rectOf(one).top >= under;
-    return first((one) => below(one) && isRow(one)) ?? first((one) => below(one) && isBlock(one)) ?? first((one) => one.matches(ROW));
+    const group = [];
+    for (const one of following(el, el.parentElement?.closest('section, article, details'))) {
+      if (headers.has(one)) break;
+      group.push(one);
+    }
+    const first = firstOf(group) ?? firstOf([...following(el)]);
+    const rows = first ? [first] : [];
+    for (let next = first?.nextElementSibling; next && !holdsHeader(next); next = next.nextElementSibling)
+      if (next.localName === first.localName) rows.push(next);
+    return rows;
+  };
+  const commonest = (all) => {
+    const counts = new Map();
+    for (const c of all) counts.set(String(c), (counts.get(String(c)) ?? 0) + 1);
+    return all.find((c) => counts.get(String(c)) === Math.max(...counts.values()));
   };
   const surfaceOf = (el) => {
     const r = rectOf(el);
@@ -663,7 +692,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
       const k = rectOf(kid);
       return k.left <= r.left && k.top <= r.top && k.right >= r.right && k.bottom >= r.bottom;
     };
-    const kid = el.matches('tr, [role=row]') ? el.firstElementChild : [...el.children].find(covers);
+    const kid = el.matches('tr, [role=row]') ? el.querySelector(':scope > td, :scope > [role=cell], :scope > [role=gridcell]') ?? el.firstElementChild : [...el.children].find(covers);
     return kid ? surfaceOf(kid) : el;
   };
   const shown = (c) => `rgb(${c[0]}, ${c[1]}, ${c[2]})`;
@@ -750,8 +779,8 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
       case 'fill-contrast':
       case 'fill-distance': return { pair: [ground(target), ground(target.parentElement)] };
       case 'row-distance': {
-        const row = rowAfter(target);
-        return row ? { pair: [ground(surfaceOf(target)), ground(surfaceOf(row))] } : { value: null, why: 'no row follows it' };
+        const rows = rowsUnder(target).map((row) => ground(surfaceOf(row)));
+        return rows.length ? { pair: [ground(surfaceOf(target)), commonest(rows)] } : { value: null, why: 'no row follows it' };
       }
       case 'page-contrast': return { pair: [ground(target), ground(document.body)] };
       case 'edge-contrast': {
@@ -1084,11 +1113,11 @@ def meet_distinct(rule, subject, found):
     s = _meet(rule.must, subject, len(found), {})
     if s.verdict != "miss":
         return s
-    listed = "; ".join(
+    listed = tuple(
         shown(value) + (f" on {found[value]}" if found[value] else "")
         for value in sorted(found, key=_by_size)
     )
-    return s._replace(why=f"{s.why}: {listed}")
+    return s._replace(why=f"{s.why}: {'; '.join(listed)}", values=listed)
 
 
 def _by_size(value):
@@ -1818,10 +1847,10 @@ def findings(rules, swept):
                 held = open_.get(key)
                 if held and held["_last"] == i - 1:
                     held["to"], held["_last"] = width, i
-                    if result.rule.read.distinct and s.why != held["_why"]:
-                        held["why"] = (
-                            f"{held['_why']} (at {held['from']} px; the values change at wider widths)"
-                        )
+                    new = [v for v in s.values if v not in held["_values"]]
+                    if new:
+                        held["_values"] += new
+                        held["why"] += f"; at {width} px also {'; '.join(new)}"
                     continue
                 held = {
                     "line": result.rule.line,
@@ -1832,7 +1861,7 @@ def findings(rules, swept):
                     "from": width,
                     "to": width,
                     "_last": i,
-                    "_why": s.why,
+                    "_values": list(s.values),
                 }
                 open_[key] = held
                 bucket = "misses" if s.verdict == "miss" else "unjudged"
@@ -1841,7 +1870,7 @@ def findings(rules, swept):
     for f in out.values():
         for held in f["misses"] + f["unjudged"]:
             held.pop("_last", None)
-            held.pop("_why", None)
+            held.pop("_values", None)
         f["answer"] = rule_table.answer(
             misses=f["misses"], unjudged=f["unjudged"], judged=f["id"] in answered
         )

@@ -239,6 +239,12 @@ def paged(body, css=""):
     )
 
 
+def rounded_boxes(*sizes):
+    return "".join(
+        f'<div style="border-radius: {n}px; height: 60px">Box</div>' for n in sizes
+    )
+
+
 class RecordsOnAPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -281,7 +287,9 @@ class RecordsOnAPage(unittest.TestCase):
     ):
         css = (
             ".tint { background: #ededed } .card { background: #fff }"
-            ".line { display: flex } .chip { background: #ddd } .gap { height: 8px } body { background: #fff }"
+            ".line { display: flex } .chip { background: #ddd } .gap { height: 8px } .dark { background: #222; color: #fff }"
+            " .two { display: grid; grid-template-columns: 1fr 2fr } .two h2 { margin: 0 }"
+            " .up { margin-top: -21px } .card { background: #fff } body { background: #fff }"
         )
         rows = "<ul><li>Pear</li><li>Plum</li></ul>"
         for name, body, want in (
@@ -352,6 +360,95 @@ class RecordsOnAPage(unittest.TestCase):
                 f"<div><b class='tint'>New</b> <b class='tint'>Ripe</b></div>{rows}",
                 "fail",
             ),
+            (
+                "one block row and a dark footer list",
+                '<main><h2 id="h">Fruit</h2><div class="row">Pear</div></main>'
+                '<footer class="dark"><ul><li>Home</li><li>Help</li></ul></footer>',
+                "fail",
+            ),
+            (
+                "one block row and another section's dark rows",
+                '<section><h2 id="h">Fruit</h2><div class="row">Pear</div></section>'
+                '<section class="dark"><div class="row">Kale</div><div class="row">Leek</div></section>',
+                "fail",
+            ),
+            (
+                "one linked block row and a dark nav list",
+                '<main><h2 id="h">Fruit</h2><div><a href="#">Pear</a></div></main>'
+                '<nav class="dark"><ul><li>Home</li><li>Help</li></ul></nav>',
+                "fail",
+            ),
+            (
+                "rows stretched beside it",
+                f'<div class="two"><h2 id="h">Fruit</h2>{rows}</div>',
+                "fail",
+            ),
+            (
+                "a row a pixel under its edge",
+                '<h2 id="h">Fruit</h2><ul class="up"><li>Pear</li></ul>'
+                '<div class="dark">Notes</div>',
+                "fail",
+            ),
+            (
+                "rows of stacked buttons before a dark note",
+                '<h2 id="h">Fruit</h2><ul><li><button>Pear</button></li>'
+                '<li><button>Plum</button></li></ul><div class="dark">Notes</div>',
+                "fail",
+            ),
+            (
+                "a filled bar of buttons before its one block row",
+                '<h2 id="h">Fruit</h2><div class="tint"><button>All</button>'
+                '<button>New</button></div><div class="row">Pear</div>',
+                "fail",
+            ),
+            (
+                "filled lines after its one block row",
+                '<h2 class="tint" id="h">Fruit</h2><div class="row">Pear</div>'
+                '<p class="tint">Ripe</p><p class="tint">Fresh</p>',
+                "pass",
+            ),
+            (
+                "a filled line of links between it and its rows",
+                '<h2 id="h">Fruit</h2><ul class="line"><li class="chip"><a href="#">All</a></li>'
+                f'<li class="chip"><a href="#">New</a></li></ul>{rows}',
+                "fail",
+            ),
+            (
+                "white cards side by side on a tinted page",
+                '<main class="tint"><h2 id="h">Fruit</h2><div class="line">'
+                '<div class="card">Pear</div><div class="card">Plum</div></div></main>',
+                "pass",
+            ),
+            (
+                "a white band over white cards side by side",
+                '<main class="tint"><h2 class="card" id="h">Fruit</h2><div class="line">'
+                '<div class="card">Pear</div><div class="card">Plum</div></div></main>',
+                "fail",
+            ),
+            (
+                "filled badges side by side in its one block row",
+                '<h2 id="h">Fruit</h2><div class="line"><span class="tint">New</span>'
+                '<span class="tint">Ripe</span></div>',
+                "fail",
+            ),
+            (
+                "a first row filled alike as the one chosen",
+                '<h2 class="tint" id="h">Fruit</h2><ul><li class="tint">Pear</li>'
+                "<li>Plum</li><li>Fig</li></ul>",
+                "pass",
+            ),
+            (
+                "a header row filled on its cells",
+                '<table><tr id="h"><th class="tint">Fruit</th><th class="tint">Kilos</th></tr>'
+                "<tr><td>Pear</td><td>2</td></tr></table>",
+                "pass",
+            ),
+            (
+                "a table row whose own header cell is filled alike",
+                '<table><tr class="tint" id="h"><th colspan="2">Fruit</th></tr>'
+                '<tr><th class="tint">Pear</th><td>2</td></tr></table>',
+                "pass",
+            ),
             ("no fill", f'<h2 id="h">Fruit</h2>{rows}', "fail"),
             (
                 "one filled card for both",
@@ -381,7 +478,8 @@ class RecordsOnAPage(unittest.TestCase):
                 self.assertEqual(got["answer"], want, got)
 
     def test_another_list_header_is_no_row_of_the_one_before_it_866(self):
-        css = "body { background: #fff } .h, .new { background: #ededed }"
+        plain = "body { background: #fff } .dark { background: #222 }"
+        css = plain + " .h, .new { background: #ededed }"
         closed = "<details><summary class='h'>Fruit</summary><ul><li>Pear</li></ul></details>"
         for name, body in (
             ("groups all closed", closed * 3),
@@ -392,10 +490,26 @@ class RecordsOnAPage(unittest.TestCase):
             ),
             (
                 "an empty group",
-                '<ul><li class="h">A</li><li class="h">B</li><li>Bean</li></ul>',
+                '<ul><li class="h">A</li><li class="h"><div>B</div><div>2</div></li>'
+                "<li>Bean</li></ul>",
+            ),
+            (
+                "one list row before the next group's dark rows",
+                '<ul><li class="h">A</li><li>Pear</li><li class="h">B</li>'
+                + '<li class="dark">Kale</li>' * 3
+                + "</ul>",
+            ),
+            (
+                "one block row before the next group's dark rows",
+                '<h2 class="h">Fruit</h2><div>Pear</div><h2 class="h">Veg</h2>'
+                '<div class="dark">Kale</div><div class="dark">Leek</div>',
+            ),
+            (
+                "a closed group and a list in another section",
+                f'{closed}<section class="new"><ul><li>Post</li><li>Mail</li></ul></section>',
             ),
         ):
-            for fill, want in ((css, "pass"), ("body { background: #fff }", "fail")):
+            for fill, want in ((css, "pass"), (plain, "fail")):
                 with self.subTest(name, want=want):
                     got = self.finding(
                         "vault.list-header-fill",
@@ -406,13 +520,19 @@ class RecordsOnAPage(unittest.TestCase):
                     self.assertEqual(got["answer"], want, got)
 
     def test_a_list_header_with_no_row_after_it_is_not_judged_866(self):
-        got = self.finding(
-            "vault.list-header-fill",
-            '<h2 id="h">Fruit</h2>',
-            parts={"list-header": "#h"},
-        )
-        self.assertEqual(got["answer"], "not judged")
-        self.assertEqual(got["unjudged"][0]["why"], "no row follows it")
+        for name, body in (
+            ("nothing", '<h2 class="h">Fruit</h2>'),
+            (
+                "a hidden header",
+                '<ul><li class="h">Fruit</li><li class="h" hidden>Veg</li></ul>',
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding(
+                    "vault.list-header-fill", body, parts={"list-header": ".h"}
+                )
+                self.assertEqual(got["answer"], "not judged")
+                self.assertEqual(got["unjudged"][0]["why"], "no row follows it")
 
     def test_a_measure_is_judged_by_the_unit_its_var_was_authored_in_866(self):
         css = (
@@ -461,25 +581,19 @@ class RecordsOnAPage(unittest.TestCase):
         self.assertIn("--m is registered", got["unjudged"][0]["why"])
 
     def test_a_distinct_miss_lists_every_value_it_found_866(self):
-        radii = "".join(
-            f'<div style="border-radius: {n}px; height: 60px">Box</div>'
-            for n in (12, 2, 4, 6, 8, 10)
-        )
+        radii = rounded_boxes(12, 2, 4, 6, 8, 10)
         listed = "2px; 4px; 6px; 8px; 10px; 12px"
         got = self.finding("vault.radius-scale", radii, headers=[style.DEFAULT])
         (miss,) = got["misses"]
         self.assertEqual((miss["value"], miss["why"]), (6, f"not <= 5: {listed}"))
 
-    def test_a_distinct_miss_says_where_its_values_change_with_the_width_866(self):
-        boxes = "".join(
-            f'<div id="b{n}" style="border-radius: {n}px; height: 60px">Box</div>'
-            for n in (2, 4, 6, 8, 10, 12)
-        )
+    def test_a_distinct_miss_names_the_values_wider_widths_add_866(self):
+        boxes = rounded_boxes(2, 4, 6, 8, 10, 12)
         for css, note in (
             ("", ""),
             (
-                "@media (min-width: 1000px) { #b2 { border-radius: 14px !important } }",
-                " (at 320 px; the values change at wider widths)",
+                "@media (min-width: 1000px) { div:first-child { border-radius: 14px !important } }",
+                "; at 1120 px also 14px",
             ),
         ):
             with self.subTest(css):
@@ -497,18 +611,12 @@ class RecordsOnAPage(unittest.TestCase):
                 )
 
     def test_an_across_pages_distinct_miss_names_a_page_for_each_value_866(self):
-        def boxes(*sizes):
-            return "".join(
-                f'<div style="border-radius: {n}px; height: 60px">Box</div>'
-                for n in sizes
-            )
-
         (self.folder / "other.html").write_text(
-            paged(boxes(8, 10, 12)), encoding="utf8"
+            paged(rounded_boxes(8, 10, 12)), encoding="utf8"
         )
         got = self.finding(
             "vault.radius-scale",
-            boxes(2, 4, 6, 8) + '<a href="other.html">Other</a>',
+            rounded_boxes(2, 4, 6, 8) + '<a href="other.html">Other</a>',
             headers=["across pages"],
         )
         home, other = (
