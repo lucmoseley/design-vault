@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>contrast tier 0 and 1 chart marks under labels</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<style>
+body { margin: 0; padding: 20px; background: #fff; color: #111; font: 16px/1.5 sans-serif; }
+.chart { margin: 0 0 24px; }
+#chart-i { position: relative; width: 300px; height: 120px; }
+#chart-i div { position: absolute; }
+</style>
+</head>
+<body>
+<main>
+<h1>Labels over chart marks</h1>
+<!-- marks take ids in page order: over #bar-g's fill id (1, 0, 167) this half-clear ink makes (2, 0, 167), the id of the stroke #bar-g lacks -->
+<figure id="chart-g" class="chart">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <rect id="bar-g" x="20" y="20" width="100" height="80" fill="#1f4e79"/>
+    <rect id="ring-g" x="121" y="21" width="100" height="78" fill="#7a3b00" stroke="#ccc" stroke-width="2"/>
+    <text x="50" y="80" font-size="60" font-weight="700" fill="rgb(3, 0, 167)" fill-opacity=".5">I</text>
+  </svg>
+</figure>
+<figure id="chart-h" class="chart">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <polyline id="line-h" points="10,60 290,60" fill="none" stroke="#1f4e79" stroke-width="4"/>
+    <polyline id="line-h2" points="150,10 150,50" fill="none" stroke="#7a3b00" stroke-width="4"/>
+    <text x="30" y="80" font-size="60" font-weight="700" fill="#1f4e79">III</text>
+  </svg>
+</figure>
+<figure id="chart-i" class="chart">
+  <div id="bar-i" style="left:20px;top:20px;width:100px;height:40px;background:#1f4e79"></div>
+  <div id="bar-i2" style="left:20px;top:80px;width:200px;height:30px;background:#7a3b00"></div>
+  <div id="label-i" style="left:90px;top:0;font:700 60px/80px sans-serif;color:#1f4e79">III</div>
+</figure>
+</main>
+</body>
+</html>
