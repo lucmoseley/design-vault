@@ -637,7 +637,11 @@ async (back) => {
   await settled();
   const w = window.__walk;
   const el = focused();
-  if (!el || el === document.body || el === document.documentElement) return { end: true };
+  if (!el || el === document.body || el === document.documentElement) {
+    if (!el || !el.matches(':focus') || el === w.last) return { end: true };
+    w.last = el;
+    return { inside: true };
+  }
   const frame = el.localName === 'iframe';
   const open = frame && !!el.contentDocument;
   if (el === w.last && frame) return open ? { frame: true } : { inside: true };
@@ -1077,16 +1081,32 @@ async (i) => {
 }
 """
 
-TOP_JS = r"""
+FIRST_IN_TAB_ORDER_JS = r"""
 () => {
-  const b = document.body, had = b.getAttribute('tabindex');
-  b.tabIndex = -1;
-  b.focus({ preventScroll: true });
-  b.blur();
-  had === null ? b.removeAttribute('tabindex') : b.setAttribute('tabindex', had);
-  scrollTo({ left: 0, top: 0, behavior: 'instant' });
+  const root = document.documentElement, had = root.getAttribute('tabindex');
+  root.tabIndex = 1;
+  root.focus({ preventScroll: true });
+  return had;
 }
 """
+
+TABINDEX_BACK_JS = r"""
+(had) => {
+  const root = document.documentElement;
+  had === null ? root.removeAttribute('tabindex') : root.setAttribute('tabindex', had);
+}
+"""
+
+
+def drop_focus_at_top(page):
+    drive_pointer.blur(page)
+    page.evaluate("() => scrollTo({ left: 0, top: 0, behavior: 'instant' })")
+
+
+def tab_to_first_stop(page):
+    had = page.evaluate(FIRST_IN_TAB_ORDER_JS)
+    page.keyboard.press("Tab")
+    page.evaluate(TABINDEX_BACK_JS, had)
 
 
 def focused_texts(page, hidden_stops):
@@ -1100,7 +1120,7 @@ def focused_texts(page, hidden_stops):
             for phase in prelude.phases_or_none(page)
         ]
         found += [(t, phased) for t in texts]
-    page.evaluate(TOP_JS)
+    drop_focus_at_top(page)
     return found
 
 
@@ -1170,13 +1190,16 @@ def tab_walk(page, carousels):
     page.add_style_tag(content="*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
-    page.evaluate(TOP_JS)
+    drop_focus_at_top(page)
     faults, notes, cut, entered, readings, unseen = {}, [], [], {}, [], set()
     for key in ("Tab", "Shift+Tab"):
         n = 0
         while n < 2 * (focusable + sum(entered.values())) + WALK_SLACK:
             n += 1
-            page.keyboard.press(key)
+            if key == "Tab" and n == 1:
+                tab_to_first_stop(page)
+            else:
+                page.keyboard.press(key)
             stop = stop_at(page.main_frame, key != "Tab", entered)
             if stop.get("end"):
                 break
