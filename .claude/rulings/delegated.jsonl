@@ -44,3 +44,4 @@
 {"id":"R918-1","issue":918,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/918#issuecomment-8115958589","governs":[]}
 {"id":"R905-2","issue":905,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/905#issuecomment-8115971680","governs":["plugin/skills/design-round/scripts/layout-records.py","plugin/skills/design-critique/rules/layout.md"],"supersedes":["R905-1"]}
 {"id":"R937-1","issue":937,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/937#issuecomment-8118079957","governs":["plugin/skills/design-round/scripts/box-edge.py"]}
+{"id":"R937-2","issue":937,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/937#issuecomment-8118516861","governs":["plugin/skills/design-round/scripts/box-edge.py"],"supersedes":["R937-1"]}

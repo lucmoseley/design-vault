@@ -42,6 +42,9 @@ pathlib.Path(NO_CHANGE).write_text(
 RECORDS = ["--widths", "390-1400", "--step", "310", "--records"]
 DEVICES = ["--widths", "320-2560", "--step", "320", "--records"]
 PHONE = ["--widths", "320-320", "--records"]
+OFF_LINE = (
+    "starts its text at {} px, off the {} px edge the page's other sections share"
+)
 NOT_IN_BAR = "sits at {}, not in a bar along the bottom an app's nav takes under 600 px"
 RECORD_FACTS = [
     "--parts",
@@ -159,7 +162,6 @@ RUNS = {
     "grounds-fault": ("tier01-grounds-fault.html", RECORDS),
     "paper-fault": ("tier01-paper-fault.html", RECORDS),
     "lines-fault": ("tier01-lines-fault.html", RECORDS),
-    "near-clean": ("tier01-near-clean.html", RECORDS),
     "shell-clean": ("tier01-shell-clean.html", RECORDS),
     "panels-clean": ("tier01-panels-clean.html", RECORDS),
     "panels-fault": ("tier01-panels-fault.html", RECORDS),
@@ -1760,25 +1762,24 @@ class Records(unittest.TestCase):
             self.assertEqual(answers["vault.alignment-lines"], "pass", name)
 
     def test_text_and_box_both_off_the_line_or_no_visible_box_fails_905(self):
-        off = "starts its text at {} px, off the {} px edge the page's other sections share"
         for name, want in (
             (
                 "cards-fault",
                 [
-                    ("section#f-band", off.format(64, 32)),
+                    ("section#f-band", OFF_LINE.format(64, 32)),
                     (
                         "section#f-card-off",
-                        off.format("96 px and the box around it at 64", 32),
+                        OFF_LINE.format("96 px and the box around it at 64", 32),
                     ),
-                    ("section#f-clear-border", off.format(65, 32)),
-                    ("section#f-clear-oklch", off.format(65, 32)),
-                    ("section#f-clear-shadow", off.format(64, 32)),
-                    ("section#f-rule-above", off.format(64, 32)),
-                    ("section#f-same-fill", off.format(64, 32)),
-                    ("section#f-same-shadow", off.format(64, 32)),
-                    ("section#f-shadow-above", off.format(64, 32)),
-                    ("section#f-shadow-none", off.format(64, 32)),
-                    ("section#f-shadow-right", off.format(64, 32)),
+                    ("section#f-clear-border", OFF_LINE.format(65, 32)),
+                    ("section#f-clear-oklch", OFF_LINE.format(65, 32)),
+                    ("section#f-clear-shadow", OFF_LINE.format(64, 32)),
+                    ("section#f-rule-above", OFF_LINE.format(64, 32)),
+                    ("section#f-same-fill", OFF_LINE.format(64, 32)),
+                    ("section#f-same-shadow", OFF_LINE.format(64, 32)),
+                    ("section#f-shadow-above", OFF_LINE.format(64, 32)),
+                    ("section#f-shadow-none", OFF_LINE.format(64, 32)),
+                    ("section#f-shadow-right", OFF_LINE.format(64, 32)),
                 ],
             ),
             (
@@ -1786,25 +1787,24 @@ class Records(unittest.TestCase):
                 [
                     (
                         "section#f-panel",
-                        off.format("96 px and the box around it at 32", 64),
+                        OFF_LINE.format("96 px and the box around it at 32", 64),
                     ),
-                    ("section#f-same-as-page", off.format(96, 64)),
+                    ("section#f-same-as-page", OFF_LINE.format(96, 64)),
                 ],
             ),
-            ("bleed-fault", [("section#f-bleed", off.format(64, 32))]),
+            ("bleed-fault", [("section#f-bleed", OFF_LINE.format(64, 32))]),
         ):
             got = sorted({f[2:] for f in self.faults_of(name, "text-edge")})
             self.assertEqual(got, want, name)
 
     def test_a_boxs_left_edge_is_read_from_the_rendered_page_937(self):
-        off = "starts its text at 64 px, off the {} px edge the page's other sections share"
         for name, want in (
             ("grounds-clean", []),
             ("shell-clean", []),
             (
                 "grounds-fault",
                 [
-                    (f"section#f-{at}", off.format(32))
+                    (f"section#f-{at}", OFF_LINE.format(64, 32))
                     for at in (
                         "faint",
                         "full-bleed",
@@ -1812,22 +1812,16 @@ class Records(unittest.TestCase):
                         "off-foot",
                         "ruled",
                         "spread",
+                        "striped",
+                        "ticked",
                     )
-                ],
-            ),
-            ("near-clean", []),
-            (
-                "lines-fault",
-                [
-                    (f"section#f-{at}", off.format(32).replace("64", "48"))
-                    for at in ("off", "off-filled")
                 ],
             ),
             (
                 "paper-fault",
                 [
-                    ("section#f-drawer", off.format(48).replace("64", "3016")),
-                    ("section#f-sheet", off.format(48).replace("64", "80")),
+                    ("section#f-drawer", OFF_LINE.format(3016, 48)),
+                    ("section#f-sheet", OFF_LINE.format(80, 48)),
                 ],
             ),
         ):
@@ -1835,6 +1829,50 @@ class Records(unittest.TestCase):
             self.assertEqual(got, want, name)
             answer = DONE[name][3]["records"]["answers"]["vault.alignment-lines"]
             self.assertEqual(answer, "fail" if want else "pass", name)
+
+    def test_the_shared_line_is_the_one_most_sections_start_on_937(self):
+        got = sorted({f[2:] for f in self.faults_of("lines-fault", "text-edge")})
+        self.assertEqual(
+            got,
+            [
+                ("section#f-off", OFF_LINE.format(48, 32)),
+                (
+                    "section#f-off-card",
+                    OFF_LINE.format("88 px and the box around it at 56", 32),
+                ),
+                ("section#f-off-filled", OFF_LINE.format(48, 32)),
+            ],
+        )
+
+    def test_text_within_a_pixel_keeps_the_line_whatever_boxes_share_937(self):
+        def column(*texts):
+            sections = [
+                {"subject": f"s{n}", "text": text, "boxes": [[n, 16]] if n else []}
+                for n, text in enumerate(texts)
+            ]
+            return [{"whose": "the page's other sections", "sections": sections}]
+
+        records = layout.records
+        near, apart = column(33, 32, 32, 32), column(34, 32, 32, 32)
+        self.assertEqual(records.text_edge_faults(near, {1, 2, 3}), [])
+        for visible, line in (({1, 2, 3}, 16), (set(), 32)):
+            self.assertEqual(
+                [f["detail"] for f in records.text_edge_faults(apart, visible)],
+                [OFF_LINE.format(34, line)],
+            )
+
+    def test_reading_the_edges_leaves_the_page_as_it_was_937(self):
+        url = pathlib.Path(FIXTURES, "tier01-shell-clean.html").as_uri() + "#/inbox"
+        with tempfile.TemporaryDirectory() as out:
+            r = run_it(
+                *(url, "--out", out, "--widths", "700-1320", "--step", "310"),
+                *("--cta", ".book", "--records"),
+            )
+            with open(os.path.join(out, "layout.json"), encoding="utf8") as fh:
+                found = json.load(fh)
+        self.assertEqual([x for x in found["ranges"] if x["kind"] == "cta"], [], r)
+        faults = [x for x in found["records"]["ranges"] if x["kind"] == "text-edge"]
+        self.assertEqual(faults, [])
 
     def test_a_record_table_with_no_phone_width_line_exits_2(self):
         with tempfile.TemporaryDirectory() as out:

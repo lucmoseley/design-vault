@@ -914,7 +914,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "barShare": records.BAR_SHARE,
     }
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
-    text_columns = got["textColumns"]
+    uneven = records.uneven_columns(got["textColumns"])
     rec.add(width, got["faults"], got["seen"])
     rec.notes.append((width, got["notes"]))
     rec.navs.append((width, got["navs"]))
@@ -984,12 +984,10 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
         rec.add(width, got["faults"], ["safe-bottom"] if got["seen"] else [])
-    if text_columns:
+    if uneven:
+        boxes = [i for c in uneven for s in c["sections"] for i, _ in s["boxes"]]
         rec.add(
-            width,
-            records.text_edge_faults(
-                text_columns, lambda at: rec.box_edge.shows(page, at)
-            ),
+            width, records.text_edge_faults(uneven, rec.box_edge.visible(page, boxes))
         )
 
 
