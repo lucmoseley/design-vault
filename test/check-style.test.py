@@ -732,7 +732,10 @@ class RecordsOnAPage(unittest.TestCase):
         ):
             for rid, css in (
                 ("vault.hyphens-body", UNDER_40_A_LINE),
-                ("vault.type-leading", "#w { line-height: 1.2 } #w li { line-height: 1.5 }"),
+                (
+                    "vault.type-leading",
+                    "#w { line-height: 1.2 } #w li { line-height: 1.5 }",
+                ),
             ):
                 with self.subTest(name, rid=rid):
                     got = self.finding(rid, f'<ul><li id="w">{body}</li></ul>', css=css)
