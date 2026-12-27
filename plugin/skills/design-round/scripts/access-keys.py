@@ -7,6 +7,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
+from fail_open import expected  # noqa: E402
 
 
 answering = siblings.load(HERE, "access-answers.py")
@@ -540,66 +541,68 @@ def _closed(page, ov):
 
     try:
         page.wait_for_function(
-            "(el) => !el.isConnected || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })",
+            "(el) => {" + overlay.LIB_JS + "return !isOpen(el); }",
             arg=ov.target,
             timeout=overlay.SETTLE_CAP_MS,
         )
-        return True
     except PlaywrightTimeoutError:
         return False
+    return not overlay.settle_overlay(page, ov)["open"]
+
+
+def _menu(page, ov, wrong):
+    def focused():
+        return page.evaluate(prelude.labelled_js(MENU_JS), ov.target)
+
+    if not overlay.open(page, ov, by="keyboard")["open"]:
+        wrong.append("does not open its menu when Enter is pressed on it")
+        return
+    got = focused()
+    if got["items"] and got["at"] != 0:
+        wrong.append(
+            f"opening it by Enter leaves focus on {got['focus']}, not its first item"
+        )
+    if got["at"] == 0 and len(got["items"]) > 1:
+        page.keyboard.press("ArrowDown")
+        if not overlay.settle_overlay(page, ov)["open"] or focused()["at"] != 1:
+            wrong.append("Down Arrow does not move focus to its next item")
+    state = overlay.close(page, ov, by="escape")
+    if state["open"]:
+        wrong.append("Escape does not close it")
+    elif not ov.trigger.evaluate(
+        "(t) => t === document.activeElement || t.contains(document.activeElement)"
+    ):
+        wrong.append(
+            f"Escape leaves focus on {state['focus'] or 'the page'}, not the button that opened it"
+        )
+    if not state["open"] and overlay.open(page, ov, by="keyboard")["open"]:
+        page.keyboard.press("Tab")
+        if not _closed(page, ov):
+            wrong.append("Tab leaves it open")
+            overlay.close(page, ov, by="escape")
+    if overlay.open(page, ov, by="keyboard", key="ArrowUp")["open"]:
+        got = focused()
+        if got["items"] and got["at"] != len(got["items"]) - 1:
+            wrong.append(
+                f"opening it by Up Arrow leaves focus on {got['focus']}, not its last item"
+            )
+        overlay.close(page, ov, by="escape")
 
 
 def _menus(page):
-    faults = []
+    faults, unmeasured = [], []
     for ov in overlay.find(page):
         if ov.kind != "menu" or ov.trigger is None:
             continue
         wrong = []
-        state = overlay.open(page, ov, by="keyboard")
-        if not state["open"] or ov.target is None:
-            faults.append(
-                {
-                    "subject": ov.name,
-                    "detail": "does not open its menu when Enter is pressed on it",
-                }
-            )
-            continue
-        got = page.evaluate(prelude.labelled_js(MENU_JS), ov.target)
-        if got["items"] and got["at"] != 0:
-            wrong.append(
-                f"opening it by Enter leaves focus on {got['focus']}, not its first item"
-            )
-        if got["at"] == 0 and len(got["items"]) > 1:
-            page.keyboard.press("ArrowDown")
-            _frames(page)
-            if page.evaluate(prelude.labelled_js(MENU_JS), ov.target)["at"] != 1:
-                wrong.append("Down Arrow does not move focus to its next item")
-        state = overlay.close(page, ov, by="escape")
-        if state["open"]:
-            wrong.append("Escape does not close it")
-        elif not ov.trigger.evaluate(
-            "(t) => t === document.activeElement || t.contains(document.activeElement)"
-        ):
-            wrong.append(
-                f"Escape leaves focus on {state['focus'] or 'the page'}, not the button that opened it"
-            )
-        if not state["open"]:
-            overlay.open(page, ov, by="keyboard")
-            page.keyboard.press("Tab")
-            if not _closed(page, ov):
-                wrong.append("Tab leaves it open")
-                overlay.close(page, ov, by="escape")
-        state = overlay.open(page, ov, by="keyboard", key="ArrowUp")
-        if state["open"]:
-            got = page.evaluate(prelude.labelled_js(MENU_JS), ov.target)
-            if got["items"] and got["at"] != len(got["items"]) - 1:
-                wrong.append(
-                    f"opening it by Up Arrow leaves focus on {got['focus']}, not its last item"
-                )
-            overlay.close(page, ov, by="escape")
+        try:
+            _menu(page, ov, wrong)
+        except overlay.OverlayError as exc:
+            expected(exc, "said as unmeasured")
+            unmeasured.append(str(exc))
         if wrong:
             faults.append({"subject": ov.name, "detail": "; ".join(wrong)})
-    return faults
+    return faults, unmeasured
 
 
 SIG_JS = r"""
@@ -876,6 +879,8 @@ def driven(context, url, carousels, *, mouse):
         faults, unmeasured = _presses(page)
         out["vault.focus-visible"].faults.extend(faults)
         out["vault.focus-visible"].unmeasured.extend(unmeasured)
-    out["vault.menu-focus"].faults.extend(_menus(page))
+    faults, unmeasured = _menus(page)
+    out["vault.menu-focus"].faults.extend(faults)
+    out["vault.menu-focus"].unmeasured.extend(unmeasured)
     page.close()
     return Driven(out, spans)
