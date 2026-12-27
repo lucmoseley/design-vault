@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sections that start on the shared edge, whose paint shows no edge there, with their text off it</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
+  section { padding: 16px 32px; }
+  .in { position: relative; margin: 0 32px; padding: 32px; }
+  #f-glow { background: radial-gradient(circle 120px at right, #fc6, transparent); }
+  #f-faint { background: linear-gradient(to left, #eee, #fefefe); }
+  #f-full-bleed::before { content: ""; position: absolute; z-index: -1; inset: 0 -32px; background: #eee; }
+  #f-spread { box-shadow: 0 0 0 100vmax #eee; clip-path: inset(0 -100vmax); background: #eee; }
+  #f-off-foot { position: fixed; top: 3000px; left: 32px; margin: 0; background: #eee; }
+  #f-ruled { background: linear-gradient(#888 0 8px, transparent 0); }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Getting here</h2><p>Two ways in from the airport.</p></section>
+  <section><h2>By train</h2><p>From the main station.</p></section>
+  <section><h2>Parking</h2><p>Behind the house.</p></section>
+  <section><h2>Luggage</h2><p>Left in the hall.</p></section>
+  <section><h2>Keys</h2><p>From the desk.</p></section>
+  <section><h2>Breakfast</h2><p>From seven.</p></section>
+  <section class="in" id="f-glow"><h2>By bus</h2></section>
+  <section class="in" id="f-faint"><h2>By tram</h2></section>
+  <section class="in" id="f-full-bleed"><h2>By ferry</h2></section>
+  <section class="in" id="f-spread"><h2>By taxi</h2></section>
+  <section class="in" id="f-ruled"><h2>By bike</h2></section>
+  <section class="in" id="f-off-foot"><h2>By boat</h2></section>
+</main>
+</body>
+</html>

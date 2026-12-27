@@ -435,6 +435,7 @@
 		"plugin/skills/design-project/scripts/colour_space.py": "library",
 		"plugin/skills/design-round/scripts/access-pixels.py": "library",
 		"plugin/skills/design-round/scripts/access-answers.py": "library",
+		"plugin/skills/design-round/scripts/box-edge.py": "library",
 		"plugin/skills/design-round/scripts/access-keys.py": "library",
 		"plugin/skills/design-round/scripts/access-pointer.py": "library",
 		"plugin/skills/design-round/scripts/access-page.py": "library",
