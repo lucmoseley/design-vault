@@ -40,6 +40,10 @@ def radius(page):
     )
 
 
+def radius_and_sizes(page):
+    return {"radius": radius(page), "sizes": cross.body_sizes(page)}
+
+
 def url(site, page):
     return (FIXTURES / site / page).as_uri()
 
@@ -47,7 +51,7 @@ def url(site, page):
 def run(site, browser):
     home = url(site, "index.html")
     ms = cross.runner.LOAD_TIMEOUT_MS
-    pages, unread = cross.crawl(browser, home, read=radius, timeout=ms)
+    pages, unread = cross.crawl(browser, home, read=radius_and_sizes, timeout=ms)
     walks = [cross.walk(browser, url(site, "book.html"), "main form", timeout=ms)]
     phones = cross.phone_urls(browser, list(pages), DEVICES["phone"], timeout=ms)
     return pages, unread, walks, phones
@@ -68,7 +72,13 @@ def found(site, table=TABLE):
     return {
         f["id"]: f
         for f in cross.findings(
-            table, pages, walks, phones=phones, home=home, unread=unread
+            table,
+            pages,
+            walks,
+            phones=phones,
+            home=home,
+            unread=unread,
+            bodies={u: p["read"]["sizes"] for u, p in pages.items()},
         )
     }
 
@@ -114,6 +124,11 @@ class TheFixtures(unittest.TestCase):
                 "ways",
                 "faq.html",
                 "reached 1 way(s) (navigation)",
+            ),
+            "vault.same-body-size": (
+                "body-size",
+                "contact.html",
+                "the page sets its body text at 19 px, where the others set 16 px",
             ),
             "vault.prefilled-repeat": (
                 "repeat",
@@ -167,7 +182,7 @@ class TheFixtures(unittest.TestCase):
 
     def test_the_crawl_hands_each_page_to_a_caller_s_read(self):
         pages, _, _, _ = swept("site-fault")
-        steps = {u.rsplit("/", 1)[1]: p["read"] for u, p in pages.items()}
+        steps = {u.rsplit("/", 1)[1]: p["read"]["radius"] for u, p in pages.items()}
         self.assertEqual(steps.pop("rooms.html"), "12px")
         self.assertEqual(set(steps.values()), {"8px"})
 
@@ -184,6 +199,53 @@ class TheFixtures(unittest.TestCase):
         self.assertEqual(
             w.steps[1].arrived[0][1:], ("email", w.steps[0].typed["#email"])
         )
+
+
+class BodySize(unittest.TestCase):
+    TABLE = cross.parse("vault.same-body-size | body-size")
+
+    def judged(self, *bodies):
+        with tempfile.TemporaryDirectory() as folder:
+            read = {}
+            page = BROWSER.new_page()
+            self.addCleanup(page.close)
+            for n, body in enumerate(bodies):
+                at = pathlib.Path(folder, f"{n}.html")
+                at.write_text(f"<!doctype html><title>Page</title>{body}")
+                page.goto(at.as_uri())
+                read[str(n)] = cross.body_sizes(page)
+        (got,) = cross.findings(self.TABLE, {}, [], phones=None, home="0", bodies=read)
+        return got
+
+    def test_each_slide_of_a_carousel_is_held_to_one_size_hidden_or_not(self):
+        slide = '<div {}><p style="font-size: {}px">Beds by the sea.</p></div>'
+        marked = 'aria-roledescription="slide"'
+        for shape in (
+            '<div id="c" aria-roledescription="carousel">{}</div>',
+            '<div id="c" style="scroll-snap-type: x mandatory">{}</div>',
+        ):
+            for last, answer in ((16, "pass"), (18, "fail")):
+                with self.subTest(shape, last=last):
+                    slides = slide.format(marked, 16) * 2 + slide.format(
+                        f"{marked} id=last hidden", last
+                    )
+                    got = self.judged(shape.format(slides))
+                    self.assertEqual(got["answer"], answer, got)
+                    if answer == "fail":
+                        (miss,) = got["misses"]
+                        self.assertIn("slide div#last sets", miss["what"])
+
+    def test_a_page_with_no_running_text_is_left_out(self):
+        text = "<p>Beds by the sea.</p>"
+        menu = '<nav><ul><li style="font-size: 30px">Rooms and prices</ul></nav>'
+        self.assertEqual(self.judged(text, menu)["answer"], "no match")
+        self.assertEqual(self.judged(text, menu, text)["answer"], "pass")
+
+    def test_the_commonest_size_is_the_pages_own(self):
+        lede = (
+            '<p style="font-size: 22px">Beds.</p><p>Quiet rooms a short walk away.</p>'
+        )
+        self.assertEqual(self.judged("<p>Beds by the sea.</p>", lede)["answer"], "pass")
 
 
 class TheTableGivesTheValues(unittest.TestCase):
@@ -649,7 +711,7 @@ class TheCommandLine(unittest.TestCase):
             )
             self.assertEqual(code, 2)
             self.assertIn(
-                "no check 'hover'; the checks are phone, order, ways, home-hub, back, repeat",
+                "no check 'hover'; the checks are phone, order, ways, home-hub, body-size, back, repeat",
                 err,
             )
 
