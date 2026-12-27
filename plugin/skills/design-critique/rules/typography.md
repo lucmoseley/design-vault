@@ -127,7 +127,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - output: running text 1.4–1.6 at 45–65 characters, 1.5 at a middling x-height; past 65 plus 0.01 a character up to +0.1; under 45 down toward 1.3; never under 1.3; short UI copy of one or two lines and captions or text under a paragraph 1.3–1.43, 1.35 at a middling x-height; text set to stay on one line (a button, a nav item, a one-line list row) 1.0–1.25, a height-limited row of two lines at the band's lower end and of three or more never under its band; headings 20 px and under 1.25–1.4, 24–40 px 1.15–1.3, 48 px and over 1.0–1.15, 72 px and over 0.9–1.05, the upper end from three lines; within a band, x-height 0.53 or more the upper half and 0.49 or less the lower; text in a script with stacked diacritics or tall glyphs (Vietnamese, Thai, Devanagari) or a language of long compound words (German) the band's top, through a `:lang()` rule; unchanged by the ground's polarity
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#line-height-by-role-face-and-measure
-- ledger: TYS-11, TYS-39, TYS-40, TYS-41, TYS-42, TYS-45, TYS-48, TYS-50
+- ledger: TYS-11, TYS-39, TYS-40, TYS-41, TYS-42, TYS-45, TYS-48, TYS-50, TYS-47
 - status: live
 
 ### vault.type-tracking
@@ -270,7 +270,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Give emphasised text one cue, weight or slant, at its surroundings' size and colour; keep each view to three levels of text contrast.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#ranking-text
-- ledger: TXL-85, TYS-26, TYS-27
+- ledger: TXL-85, TYS-26, TYS-27, COL-20
 - status: live
 
 ### vault.weight-count
