@@ -329,7 +329,7 @@ def main(argv):
             lines.append(f"pass {c['name']} ({c['cls']}): {UNMEASURED[c['cls']]}")
     if measured:
         look = look_args(args, measured)
-        renders.clear(look.out)
+        renders.clear("check-seams.py", look.out)
 
         def run():
             with runner.chromium(frames.HASH_ARGS) as browser:

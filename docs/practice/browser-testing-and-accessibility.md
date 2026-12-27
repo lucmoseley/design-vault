@@ -59,6 +59,7 @@ Researched: 2026-11-13
 - A page is stable when it has no pending macrotask: Angular's Testability waits for no outstanding timers (`setTimeout`, `setInterval`, `requestAnimationFrame`) before a test reads the page (angular.dev/api/core/Testability; NG0506) [named expert]
 - A new tab reaches Playwright's `page` event and `context.pages` only once its first response starts loading (playwright.dev, `BrowserContext` event `page`) [standard or field body, for the tool's own behaviour], so a single read after a click can miss it. Chromium's `Target.getTargets`, on a `new_browser_cdp_session`, lists it as it opens (measured, #913).
 - Agreement (Playwright, Checkly): wait on what the page does, not on a fixed time. Ending a quiet-window wait once nothing the page has queued can still change it rests on Angular alone. drive-pointer.py's `WATCH_JS` does so, with a 100 ms floor for what it cannot see (#462). Measured: check-state's suite 701 s to 211 s on one lane.
+- With script off (`java_script_enabled=False`), `page.evaluate` still runs and CSS animations still play, but a frame callback or timer it awaits never fires, so the call hangs: poll from Playwright's side (measured, #945).
 - Research: #462.
 
 ## A browser that stops answering

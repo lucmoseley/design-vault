@@ -19,3 +19,8 @@ vault.flash-limit | flash | flashes 3, luminance 0.1, darker 0.8, red 0.8, chrom
 vault.drag-release | drag-release | deceleration 0.998, slack 2
 vault.motion-frequency | frequent | under 150
 vault.slow-update | slow-update | none
+vault.motion-base | motion-base | none
+# It reads the flash line's film at that line's rate, luminance and red limits.
+vault.flicker-contrast | flicker | none
+vault.loop-end | loop-end | at most 5 s
+vault.entrance-visible | entrance | none

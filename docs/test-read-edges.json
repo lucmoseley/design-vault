@@ -1242,6 +1242,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/flow/access-clean.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/access-fault.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/flow/canvas.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1267,6 +1275,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/flow/embed.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/flicker.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3273,6 +3285,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/page-shot.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/page-slices.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
