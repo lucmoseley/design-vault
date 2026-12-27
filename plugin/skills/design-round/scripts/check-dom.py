@@ -121,8 +121,10 @@ are written onto it as attributes, for attr: lines to read:
                          over those drawn the other way round
   data-vault-turn-asked  on the root, under orientation: an English message,
                          generated content included, to turn the device to
-                         landscape, portrait or sideways, or one to turn it
-                         at all that is not shown the other way round
+                         landscape, portrait or sideways or that it works in
+                         one of them, or, where it is not shown the other way
+                         round, one to turn it at all or that names an
+                         orientation, a mode or sideways
   data-vault-status      on the root, on the missing page: the HTTP status
 
 --parts is the building session's parts declaration, {"declared": {<part>:
@@ -334,13 +336,20 @@ STAMP_ROOT_JS = r"""
 DEVICE = r"(?:device|phone|tablet|screen|ipad|iphone|mobile)"
 TURN = r"(?:rotate|turn|flip|tilt|switch|hold|use|view|change)"
 WAY = r"(?:landscape|portrait)"
+WORKS = r"(?:works?|runs|viewed|viewable|played|playable|enjoyed|supported)"
+HELD_WAY = rf"{WAY}\b(?!\s+(?!mode|orientation|view|only|to\b|for\b)\w)"
+HELD = rf"(?:in|to|into)\s+{HELD_WAY}"
 # guess, #795
 SIDEWAYS = re.compile(
-    rf"\b{TURN}\b[^.!?]{{0,40}}\b(?:sideways|(?:in|to|into)\s+{WAY}(?!\s+(?!mode|orientation|view|to\b|for\b)\w)|{WAY}\s+(?:mode|orientation))\b"
-    rf"|\b(?:only\s+in\s+{WAY}|in\s+{WAY}\s+(?:mode\s+)?only)\b",
+    rf"\b{TURN}\b[^.!?]{{0,40}}\b(?:sideways\b|{HELD}|landscape\s+mode\b|{WAY}\s+orientation\b)"
+    rf"|\b{WORKS}\b[^.!?]{{0,40}}\b{HELD}",
     re.I,
 )
-ONE_WAY = re.compile(rf"\b(?:{WAY}|sideways)\b", re.I)
+# guess, #795
+ONE_WAY = re.compile(
+    rf"\b(?:sideways\b|{HELD}|for\s+{HELD_WAY}|{WAY}\s+(?:mode|orientation|only)\b)",
+    re.I,
+)
 # guess, #795
 TURN_IT = re.compile(rf"\b(?:rotate|turn|flip|tilt)\b[^.!?]{{0,20}}\b{DEVICE}\b", re.I)
 MESSAGE_CHARS = 200  # guess, #795
@@ -712,7 +721,7 @@ def run(browser, url, blocks, *, parts, timeout):
         with conditions.open_page(
             browser,
             target,
-            rtl=load == RTL,
+            direction="rtl" if load == RTL else None,
             init_scripts=(LISTEN_JS,),
             timeout=timeout,
         ) as page:

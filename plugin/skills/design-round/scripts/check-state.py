@@ -1459,7 +1459,7 @@ def check_slider_keys(run, line, ans):
 
 def check_direction(run, line, ans):
     for rtl in (False, True):
-        with run.page(rtl=rtl) as page:
+        with run.page(direction="rtl" if rtl else None) as page:
             for el in elements(page, "() => __st.sliders()"):
                 at = info(page, el)
                 start, end = TRACK_ENDS[::-1] if rtl else TRACK_ENDS

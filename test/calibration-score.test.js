@@ -49,15 +49,16 @@ const PACKED = {
     candidates: { "v2a-still": fixture("hero-r2", "v2a-still.html") } },
 };
 
-function setUp({ canary = { held: true, verdict: "held", model: run.model, claude_code: run.claude_code }, change = {}, roundRows = 1, rounds = ["hero-r1"], firstPick, stance = "rejected", goldRuling, settle, then } = {}) {
+function setUp({ canary = { held: true, verdict: "held", model: run.model, claude_code: run.claude_code }, change = {}, roundRows = 1, rounds = ["hero-r1"], firstPick, noPickOn, r2Entry, stance = "rejected", goldRuling, settle, then } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "calibration-score-"));
   scratch.push(dir);
   const corrections = path.join(dir, "corrections-log.jsonl");
   const [gold, ...rest] = fs.readFileSync(fixture("corrections-log.jsonl"), "utf8").trim().split("\n");
-  fs.writeFileSync(corrections, [JSON.stringify({ ...JSON.parse(gold), stance, ...(goldRuling ? { ruling: goldRuling } : {}) }), ...rest, JSON.stringify(ruled)].join("\n") + "\n");
+  fs.writeFileSync(corrections, [JSON.stringify({ ...JSON.parse(gold), stance, ...(goldRuling ? { ruling: goldRuling } : {}) }), ...rest, JSON.stringify(ruled), ...(r2Entry ? [JSON.stringify(r2Entry)] : [])].join("\n") + "\n");
   const roundLog = path.join(dir, "round-log.jsonl");
   const rows = fs.readFileSync(fixture("round-log.jsonl"), "utf8").trim().split("\n").slice(0, roundRows).map((l) => JSON.parse(l));
   if (firstPick) rows[0] = { ...rows[0], first_pick: firstPick, agree: firstPick === rows[0].critic_pick };
+  if (noPickOn !== undefined) rows[noPickOn] = { ...rows[noPickOn], first_pick: null, confidence: null, agree: null };
   if (settle) rows[0] = { ...rows[0], ...settle };
   fs.writeFileSync(roundLog, rows.map((r) => JSON.stringify(r)).join("\n") + "\n");
   const manifest = path.join(dir, "manifest.json");
@@ -67,7 +68,7 @@ function setUp({ canary = { held: true, verdict: "held", model: run.model, claud
   assert.equal(built.status, 0, built.stderr);
   for (const r of rounds) fs.mkdirSync(path.join(dir, "answers", FOLDER[r]), { recursive: true });
   fs.writeFileSync(path.join(dir, "answers", "canary.json"), JSON.stringify(canary));
-  const answer = { "hero-r1": (name) => change[name] ?? critic(critics[name]), "hero-r2": () => HERO_R2_ANSWER };
+  const answer = { "hero-r1": (name) => change[name] ?? critic(critics[name]), "hero-r2": () => (r2Entry ? { ...HERO_R2_ANSWER, principles: { "v2a-still": { 4: say("yes") } } } : HERO_R2_ANSWER) };
   for (const r of rounds) for (const name of Object.keys(critics)) fs.writeFileSync(path.join(dir, "answers", FOLDER[r], `critic-${name}.json`), JSON.stringify(answer[r](name)));
   const calibrationLog = path.join(dir, "calibration-log.jsonl");
   fs.writeFileSync(calibrationLog, "");
@@ -170,6 +171,32 @@ test("an entry whose trait he kept is a Yes on its candidate, so a critic's No d
   assert.deepEqual(row().entries[1], { agree: 1, of: 3, unsure: 1 });
   assert.deepEqual(row().disagreements.filter((d) => d.kind === "entry" && d.on === 1).map((d) => [d.critic, d.founder, d.answer]), [["a", "yes", "no"]]);
   assert.match(result.stdout, /critic a: v1-arches breaks "the accent gold stays muted against the navy" \(corrections-log line 1, an unlanded rule\), where he kept it/);
+});
+
+test("a one-candidate round adds nothing to the pick figure, while his correction on it still scores (#777)", () => {
+  const r2Entry = { ...ruled, candidate: "rounds/hero-r2 v2a-still" };
+  const { score, row } = setUp({ roundRows: 2, rounds: ["hero-r1", "hero-r2"], noPickOn: 1, r2Entry });
+  const result = score();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(row().pick, { agree: 2, of: 3 });
+  const onR2 = row().disagreements.filter((d) => d.round.endsWith(" r2"));
+  assert.deepEqual(onR2.map((d) => [d.kind, d.critic]), ["a", "b", "c"].flatMap((c) => [["question", c], ["entry", c]]));
+  assert.deepEqual(row().entries[4], { agree: 0, of: 3, unsure: 0 });
+});
+
+test("a round packed with one candidate still counts the first pick its row logs (#777)", () => {
+  const { score, row } = setUp({ roundRows: 2, rounds: ["hero-r1", "hero-r2"] });
+  const result = score();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(row().pick, { agree: 5, of: 6 });
+});
+
+test("a several-candidate round he named no leader in still counts each critic's leader as a disagreement (#777)", () => {
+  const { score, row } = setUp({ noPickOn: 0 });
+  const result = score();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(row().pick, { agree: 0, of: 3 });
+  assert.deepEqual(row().disagreements.filter((d) => d.kind === "pick").map((d) => [d.critic, d.founder, d.leader]), [["a", null, "v2-slow"], ["b", null, "v1-arches"], ["c", null, "v2-slow"]]);
 });
 
 test("a manifest that leaves out a round logged since the last run, or packs no first pick of his, scores nothing", () => {

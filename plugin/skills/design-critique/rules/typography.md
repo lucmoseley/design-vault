@@ -110,7 +110,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - output: at body size and under, weight 400 or more and 700 or less at 14 px and under; 300 only from 18 px in a face drawing 300 as a text weight; 800–900 at display sizes alone; on a dark ground under 24 px (18.66 px bold) the light-ground weight; at or above it, GRAD −25 to −50 where the face has it, else wght −50, as a look choice; one weight on every platform, the 400 floor absorbing a lighter rendering, with no per-platform weight swap
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#weight-by-size-and-ground
-- ledger: TYF-13, TYF-54, TYF-55
+- ledger: TYF-13, TYF-54, TYF-55, COL-21
 - status: live
 
 ### vault.type-leading

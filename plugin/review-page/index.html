@@ -59,6 +59,15 @@ textarea { width: 100%; box-sizing: border-box; min-height: 56px; resize: vertic
 .set { background: var(--frame); border: 1px solid var(--rule); border-top: 3px solid var(--ink); padding: 14px 16px; display: grid; gap: 10px; }
 .set textarea { min-height: 96px; }
 .foot { font-size: 13px; color: var(--dim); }
+.wrap:has(.card:only-child) { max-width: 1800px; }
+.card:only-child { grid-column: 1 / -1; }
+.card:only-child .shot { aspect-ratio: auto; place-items: start center; max-height: 70vh; overflow: auto; }
+.card:only-child .shot img { height: auto; }
+@media (min-width: 900px) {
+  .card:only-child { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(320px, 1fr); height: calc(100vh - 56px); }
+  .card:only-child .shot { max-height: none; }
+  .card:only-child .body { overflow: auto; align-content: start; }
+}
 @media (prefers-reduced-motion: no-preference) { .card { transition: outline-color .15s, box-shadow .15s; } }
 </style>
 

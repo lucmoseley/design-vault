@@ -495,10 +495,25 @@ async ({ cta, focal }) => {
     const had = pairs.get(subject);
     if (!had || (had.clears && !clears) || detail.startsWith('hidden')) pairs.set(subject, { detail, clears });
   };
-  const pinnedLow = (t) => t.r.top > innerHeight / 2 && (() => {
-    for (let e = t.el; e; e = e.parentElement) if (['fixed', 'sticky'].includes(css(e).position)) return true;
-    return false;
-  })();
+  const pinOf = (el) => {
+    for (let e = el; e; e = e.parentElement) if (['fixed', 'sticky'].includes(css(e).position)) return e;
+    return null;
+  };
+  const scrollLeft = (el) => {
+    let left = document.documentElement.scrollHeight - innerHeight;
+    for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (/auto|scroll/.test(css(e).overflowY)) left += e.scrollHeight - e.clientHeight;
+    }
+    return left;
+  };
+  const scrollsClear = (a, b) => {
+    const pins = [pinOf(a.el), pinOf(b.el)];
+    if (!pins[0] === !pins[1]) return false;
+    const [pin, flowing] = pins[0] ? [pins[0], b] : [pins[1], a];
+    const over = pin.getBoundingClientRect().top;
+    const end = flowing.block ? Math.max(flowing.r.bottom, flowing.block.getBoundingClientRect().bottom) : flowing.r.bottom;
+    return over >= Math.min(h(a.r), h(b.r)) && end - scrollLeft(flowing.el) <= over + EDGE;
+  };
 
   const sorted = texts.slice().sort((a, b) => a.r.top - b.r.top);
   for (let i = 0; i < sorted.length; i++) {
@@ -507,7 +522,7 @@ async ({ cta, focal }) => {
       const b = sorted[j];
       if (a.block === b.block || !crosses(a.r, b.r)) continue;
       const names = [label(a.block), label(b.block)].sort();
-      note(`${names[0]} and ${names[1]}`, 'text lines cross', pinnedLow(a) !== pinnedLow(b));
+      note(`${names[0]} and ${names[1]}`, 'text lines cross', scrollsClear(a, b));
     }
   }
 
@@ -516,7 +531,7 @@ async ({ cta, focal }) => {
     for (const im of images) {
       if (im.el.contains(t.el) || t.el.contains(im.el) || !crosses(t.r, im.r)) continue;
       const subject = `${label(t.block)} text and ${label(im.el)}`;
-      if (!within(t.r, im.r)) note(subject, 'the text crosses the image\'s edge');
+      if (!within(t.r, im.r)) note(subject, 'the text crosses the image\'s edge', scrollsClear(t, im));
       else stackCheck.push({ t, im, subject });
     }
   }
@@ -860,14 +875,17 @@ def sized_at(page_as, at, width, *, raised):
 
 
 def resize_faults(base, sized, size):
-    still = {**sized, "faults": [f for f in sized["faults"] if not f.get("clears")]}
+    kept, still = (
+        {**got, "faults": [f for f in got["faults"] if not f.get("clears")]}
+        for got in (base, sized)
+    )
     return [
         {
             "kind": "text-resize",
             "subject": f["subject"],
             "detail": f"{RESIZED[f['kind']]}, with text at {size * 100:g}%: {f['detail']}",
         }
-        for f in text_faults(base, still)
+        for f in text_faults(kept, still)
         if f["kind"] in RESIZED
     ]
 
@@ -1169,7 +1187,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
                 with conditions.open_page(
                     browser,
                     at.url,
-                    init_scripts=(conditions.direction_js(direction),),
+                    direction=direction,
                     width=width,
                     viewport={
                         "width": width,
@@ -1184,13 +1202,11 @@ def _in_views(browser, at, rec, page_as, *, tick):
                             rec.scripts["mirror"], [at.parts.get("logo"), records.EDGE]
                         )
                     )
-            faults = loads.mirror_faults(*read)
-            if faults is None:
-                rec.unmet["rtl-layout"] = (
-                    "the page stays right to left under dir=ltr, with no left-to-right render to set it against"
-                )
+            why = loads.unmirrored(*read)
+            if why:
+                rec.unmet["rtl-layout"] = why
                 return {}, False
-            found[width] = faults
+            found[width] = loads.mirror_faults(*read)
             seen = seen or loads.mirrored(read[0])
         return found, seen
 

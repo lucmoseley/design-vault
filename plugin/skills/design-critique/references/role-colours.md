@@ -19,16 +19,8 @@ Record: `vault.text-accent`.
 Record: `vault.text-colour-strength`.
 
 - **Why.** Small letters cover few pixels, so a weak hue in them reads as grey. Large letters show the same hue plainly.
-- **Trade-off.** A dark step of a bright brand hue looks duller than the brand itself; large text can use the brighter step. Teal holds little chroma when dark, so the floor sits below what the other hues reach. A near-black navy is read as black, and is left out.
-- **Clash.** On a dark ground `vault.text-on-dark` moves a status out of the text and into an icon, edge or chip.
-
-### Weight of coloured text
-
-Record: `vault.coloured-text-weight`.
-
-- **Why.** A thin stroke loses contrast on screen, and the hue with it.
-- **Trade-off.** A light face looks refined. It keeps that at a large size, where its strokes are wide enough to hold a hue.
-- **Clash.** None.
+- **Trade-off.** A dark step of a bright brand hue looks duller than the brand itself. Teal holds little chroma when dark, so the floor sits below what the other hues reach. Text at 7:1 or more is dark enough to read whatever its hue, so a navy or deep teal is left out.
+- **Clash.** `vault.type-weight` sets the lightest weight, coloured or not. On a dark ground, left out here, `vault.text-on-dark` moves a status out of the text and into an icon, edge or chip.
 
 ### Colour for categories
 
@@ -44,7 +36,7 @@ Record: `vault.status-hue`.
 
 - **Why.** Visitors bring these hues with them, so a green error is misread before its text is.
 - **Trade-off.** A brand that is itself red, green or orange sits close to a status. Moving the status inside its band keeps its meaning and parts the two. Tints and text steps are left to the ramp, whose hue drifts as it lightens or darkens.
-- **Clash.** `vault.colour-culture` changes a hue for a market that reads it the other way. `vault.yellow-accent` bars a yellow darkened to brown, so a warning icon on white is orange. `vault.ramp-hue` sets the hue of every other step.
+- **Clash.** `vault.colour-culture` changes a hue for a market that reads it the other way. `vault.yellow-accent` bars a yellow darkened to brown, so a warning icon on white is orange.
 
 ### The colour of a badge
 
@@ -76,7 +68,7 @@ Record: `vault.icon-hue`.
 
 - **Why.** An icon and its label are one thing to the visitor. Two colours split them, and suggest a meaning that is not there.
 - **Trade-off.** Coloured icons liven up a feature list. There they are illustration, and the direction card can ask for them.
-- **Clash.** `vault.icon-colour` sets how the colour reaches the drawing. `vault.icon-prominence` may lighten an icon that outweighs its label.
+- **Clash.** `vault.icon-prominence` may lighten an icon that outweighs its label.
 
 ### Meters and gauges
 
@@ -98,7 +90,7 @@ Record: `vault.nav-colours`.
 
 Record: `vault.skeleton-colour`.
 
-- **Why.** A skeleton should be seen and then forgotten. A strong grey looks like content, and a coloured one like a status.
+- **Why.** A strong grey looks like content, and a coloured one like a status.
 - **Trade-off.** The faintest greys vanish on a poor screen or in sunlight.
 - **Clash.** None: a skeleton is not content, so no contrast floor binds it.
 
