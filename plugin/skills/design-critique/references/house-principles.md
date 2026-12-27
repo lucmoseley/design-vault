@@ -25,7 +25,7 @@ Record: `vault.token-roles`.
 - **Trade-off.** Function first takes signifier properties away from brand expression. The [brand-layer line](#the-brand-layer-line) says where expression stays free.
 - **Clash.** The earlier step wins: where the brand radius makes a static chip look like a filter chip, the chip takes another shape. A later step's finding against an earlier decision is reported, never dropped: it goes back to the brief or to the founder. Where a project's rules file fixes one look across functions (one pill for buttons, filter chips and static facts), the walk's fault on each part where that look means two functions stands, and goes to the founder as a clash until the project rules on it.
 - **Era.** Timeless.
-- **Source.** House synthesis over WAI-ARIA 1.2, Material 3 and Apple HIG for step 1, and the sources of each later step (`principle-interactions.md` §1, #121; confidence 0.7). The direction, abstract before concrete, is Garrett's (The Elements of User Experience, 2000) and Material 3's token tiers (a role named once, a value filling it). Garrett also names "a ripple effect up and down the planes" (#183 item 1).
+- **Source.** House synthesis over WAI-ARIA 1.2, Material 3 and Apple HIG for step 1, and the sources of each later step (`principle-interactions.md` §1, #121; confidence 0.7). The direction, abstract before concrete, is Garrett's (The Elements of User Experience, 2000) and Material 3's token tiers (a role named once, a value filling it; #183 item 1).
 
 ### Source precedence
 
@@ -128,9 +128,9 @@ Records: `vault.whole-target`, `vault.whole-target-look`.
 
 Record: `vault.top-tasks`.
 
-- **Why.** Visitors come to a homepage for a few things, and look for a way into each; NN/g found a homepage should give clear starting points for its main one to four tasks, and McGovern that the tasks that matter are often fewer than five. A homepage built around one action leaves the visitor who came for the second thing hunting. On any page, what comes first is seen most, so the part a reader needs on every visit opens it; a changelog above the day's task costs every visit a scroll past something read once.
-- **Exceptions.** Steps, warnings and prerequisites go where the act needs them, however rarely they are read: placed later, they reach the reader after the mistake. A blog's or a release-notes page's reader came for the latest entry, so the news is the task there.
-- **Trade-off.** Each starting point given a place on the first screen takes weight from the main action; past four or so they flatten into a list of equal links. Ordering by use puts news where a regular reader may miss it, which is why a change that matters today goes in its part.
+- **Why.** Visitors come to a homepage for a few things, and look for a way into each; NN/g found a homepage should give clear starting points for its main one to four tasks, and McGovern that the tasks that matter are often fewer than five. A homepage built around one action leaves the visitor who came for the second thing hunting. On any page, what comes first is seen most.
+- **Exceptions.** Steps, warnings and prerequisites go where the act needs them, however rarely they are read: placed later, they reach the reader after the mistake.
+- **Trade-off.** Each starting point given a place on the first screen takes weight from the main action; past four or so they flatten into a list of equal links. Ordering by use puts news where a regular reader may miss it.
 - **Clash.** `vault.primary-action` wins on weight: the first task is the main action and the rest are quieter entries. Which tasks they are is the brief's, from what visitors ask the client (`design-project` §1, S2).
 
 ### The beauty guard
