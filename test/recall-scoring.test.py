@@ -105,6 +105,20 @@ class Rates(unittest.TestCase):
         self.assertEqual(scoring.rate("vault", ["r1:T:0"], RUNS), 1)
         self.assertEqual(scoring.rate("vault", ["r1:P:0"], RUNS), 0)
 
+    # #829
+    def test_a_critic_beside_a_plain_run_names_what_either_names(self):
+        runs = {"P": 2, "A": 2}
+        self.assertEqual(scoring.rate("P+A", ["r1:P:0", "r2:A:0"], runs), 1)
+        self.assertEqual(scoring.rate("P+A", ["r1:P:0", "r1:A:0"], runs), 0.5)
+
+    # #829
+    def test_a_variant_is_no_part_of_the_vault(self):
+        runs = {"P": 2, "W": 1, "A": 1}
+        self.assertEqual(scoring.rate("vault", ["r1:A:0"], runs), 0)
+        want = {("vault", "P"), ("vault", "P x2"), ("A", "P"), ("A", "W")}
+        beside = {("P+W", "P x2"), ("P+A", "P x2")}
+        self.assertEqual(set(scoring.rivals(runs)), want | beside)
+
     def test_a_partial_match_is_no_full_one(self):
         self.assertEqual(scoring.rate("W", {"r1:W:0": 1}, RUNS, 2), 0)
         self.assertEqual(scoring.rate("W", {"r1:W:0": 1}, RUNS, 1), 1)
@@ -118,9 +132,9 @@ class Rates(unittest.TestCase):
 class Comparisons(unittest.TestCase):
     def test_versus_splits_each_item_between_the_sides(self):
         items = [("p01", ["r1:W:0", "r1:P:0"]), ("p01", ["r2:P:0"]), ("p02", [])]
-        got = scoring.versus(items, "P", RUNS)
+        got = scoring.versus(items, ("vault", "P"), RUNS)
         self.assertEqual(got.pop("sign-flip p over pages"), 1)
-        want = {"both": 0.2, "vault only": 0.8, "plain only": 0.2, "neither": 1.8}
+        want = {"both": 0.2, "vault only": 0.8, "P only": 0.2, "neither": 1.8}
         self.assertEqual(got, want)
 
     def test_sign_flip_is_exact(self):
@@ -130,7 +144,7 @@ class Comparisons(unittest.TestCase):
 
     def test_the_page_test_takes_each_page_as_one_cluster(self):
         items = [(f"p{i // 5}", ["r1:W:0"]) for i in range(15)]
-        self.assertEqual(scoring.page_test(items, "P", RUNS), 0.25)
+        self.assertEqual(scoring.page_test(items, ("vault", "P"), RUNS), 0.25)
 
     def test_the_versions_of_one_page_share_its_path(self):
         pages = [{"id": "h01", "path": "a"}, {"id": "h02", "path": "a"}, {"id": "p01"}]
