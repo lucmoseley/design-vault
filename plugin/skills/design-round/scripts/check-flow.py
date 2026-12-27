@@ -92,20 +92,21 @@ must sit inside @media (update: fast), and no script animation may run once
 matchMedia says the screen updates slowly (vault.slow-update). Every style rule
 that moves something must sit where only prefers-reduced-motion: no-preference
 turns it on, and with reduce set no script may move anything on load or on
-scroll; a transition of `all`, or of moving properties beside others, counts
-where a rule for the same element sets one that moves (vault.motion-base). In
-the flash check's films no part, however small, may flicker faster than its
-rate past its luminance or red limits (vault.flicker-contrast). Each repeating
-CSS or script animation must end inside the record's time and not come to rest
-hidden; one --brief loop=SELECTOR names may go on, but not off screen nor once
-document.hidden is true. A loop drawn frame by frame is not read
-(vault.loop-end). Each part that animates in on load or scroll must reach the
-same opacity and place with script off, and again with every animation and
-transition removed; a part that is on the page only once script has run is not
-judged, and one that rests on a transform, an inset or a margin is judged only
-on whether it shows (vault.entrance-visible). A record whose part the
-declaration does not give is not judged. It prints each fault with its fix,
-writes DIR/motion.json and exits 0 with no fault, 1 with one.
+scroll; a transition of `all`, or of a moving property listed beside colours,
+counts only where a rule for a state of the same element moves it or the page
+moves it on load or scroll (vault.motion-base). In the flash check's films no
+part, however small, may flicker faster than its rate past its luminance or
+red limits (vault.flicker-contrast). Each repeating CSS or script animation
+must end inside the record's time and not come to rest hidden; one --brief
+loop=SELECTOR names may go on, but not off screen nor once document.hidden is
+true. A loop drawn frame by frame is not read (vault.loop-end). Each part that
+animates in on load or scroll must reach the same opacity and place with
+script off, and again with every animation and transition removed; a part that
+is on the page only once script has run is not judged, nor is a property that
+comes to rest off its zero, such as a margin of 16px (vault.entrance-visible).
+A record whose part the declaration does not give is not judged. It prints
+each fault with its fix, writes DIR/motion.json and exits 0 with no fault, 1
+with one.
 
 EXITS 0 measured, no pause, jolt, jump or step / 1 measured, one or more (each
 printed) / 2 the arguments are wrong / 3 Playwright or its browser is missing,
@@ -1559,23 +1560,18 @@ def slow_update_check(open_page, at, values, phone):
 
 
 def motion_base_check(open_page, at, values, phone):
-    def still(page):
-        pass
+    def swept(**how):
+        page = open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
+        motion_access.sweep(page, SETTLE_MS)
+        return page
 
-    page = open_page(
-        at.viewport_size,
-        extra={"reduced_motion": "reduce"},
-        init=[motion_access.LOG_INIT],
-    )
-    motion_access.sweep(page, SETTLE_MS, still)
+    page = swept(extra={"reduced_motion": "reduce"})
     got = page.evaluate(
         records.with_label(motion_access.BASE_RULES_JS, LABEL_JS), REWRITE_FRAMES
     )
     absent = [r["selector"] for r in got["rules"] if r["absent"]]
     if absent:
-        page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
-        motion_access.sweep(page, SETTLE_MS, still)
-        present = page.evaluate(motion_access.PRESENT_JS, absent)
+        present = swept().evaluate(motion_access.PRESENT_JS, absent)
         gated = {s for s, there in zip(absent, present, strict=True) if there}
         got["rules"] = [r for r in got["rules"] if r["selector"] not in gated]
     why = [

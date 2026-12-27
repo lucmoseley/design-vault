@@ -15,6 +15,12 @@
   .box { width: 40px; height: 40px; background: #1d4ed8; }
   .tinted { transition: all 200ms; }
   .tinted:hover { color: #1d4ed8; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: var(--none, 0s) !important; } }
+  .pill { position: relative; left: 50%; transform: translateX(-50%); transition: all 200ms; }
+  .pill:hover { background: #dbeafe; }
+  @media (prefers-reduced-motion: no-preference) { .drifts { transform: translateY(var(--y, 0)); } }
+  .read { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: #1d4ed8; }
+  .halts.on { animation: dim 1s infinite; }
   .listed { transition: color 200ms, transform 200ms; }
   .listed:hover { color: #1d4ed8; }
   .motion-ok .scripted { transition: transform 200ms; }
@@ -32,8 +38,8 @@
   @keyframes dim { 50% { opacity: 0.6; } }
   .js .rises { opacity: 0; transform: translateY(20px); transition: opacity 300ms; }
   .js .rises.in { opacity: 1; transform: none; }
-  .blinks { transition: opacity 100ms; }
-  .blinks.off { opacity: 0.2; }
+  .blinks { opacity: 0.2; transition: opacity 100ms; }
+  .blinks.on { opacity: 1; }
   .slides { position: relative; height: 40px; }
   .slides p { position: absolute; margin: 0; opacity: 0; transition: opacity 200ms; }
   .slides .on { opacity: 1; }
@@ -47,6 +53,10 @@
 <section>
   <h1>Motion and access</h1>
   <p class="tinted">Tinted</p>
+  <div class="read"></div>
+  <p class="pill">Pill</p>
+  <p class="drifts">Drifts</p>
+  <p class="halts on">Halts</p>
   <p class="listed">Listed</p>
   <p class="scripted">Scripted</p>
   <p class="plate">Plate</p>
@@ -69,6 +79,12 @@
     document.querySelector('.nudged').animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400);
   }
   setTimeout(() => document.querySelector('.gone').remove(), 900);
+  const drifts = document.querySelector('.drifts'), read = document.querySelector('.read');
+  addEventListener('scroll', () => {
+    if (matchMedia('(prefers-reduced-motion: no-preference)').matches) read.style.width = `${(100 * scrollY) / (document.documentElement.scrollHeight - innerHeight)}%`;
+    drifts.style.setProperty('--y', `${scrollY / 10}px`);
+  });
+  setTimeout(() => document.querySelector('.halts').classList.remove('on'), 1500);
   let n = 0;
   const fill = document.querySelector('.fill');
   const step = () => { fill.style.width = `${40 + n++}px`; if (n < 30) requestAnimationFrame(step); };
@@ -83,8 +99,8 @@
   const rises = document.querySelector('.rises');
   new IntersectionObserver(([e]) => { if (e.isIntersecting) rises.classList.add('in'); }).observe(rises.parentElement);
   const blinks = document.querySelector('.blinks');
-  blinks.addEventListener('transitionend', () => blinks.classList.toggle('off'));
-  blinks.classList.add('off');
+  blinks.addEventListener('transitionend', () => blinks.classList.toggle('on'));
+  blinks.classList.add('on');
   const slides = [...document.querySelectorAll('.slides p')];
   setTimeout(() => slides.forEach((s) => s.classList.toggle('on')), 500);
 </script>

@@ -881,18 +881,20 @@ async () => {
 }
 """
 
+VAR_DEPTH = 9  # guess, #945
 RULES_JS = r"""
-const DYNAMIC = /:(hover|active|focus-visible|focus-within|focus|checked|target|open)(?![\w-])/g;
+const DYNAMIC = /(?<!\\):(hover|active|focus-visible|focus-within|focus|checked|target|open)(?![\w-])/g;
 const oddSelectors = new Set();
 const elementsOf = (selector) => {
-  const still = selector.replace(/::[\w-]+(\([^()]*\))?/g, '').replace(/:not\(([^()]*)\)/g, (not) => (not.search(DYNAMIC) < 0 ? not : ''))
+  const still = selector.replace(/(^|[\s,>+~(])?(?<!\\)::[\w-]+(\([^()]*\))?/g, (_, before) => (before === undefined ? '' : before + '*'))
+    .replace(/:not\((?:[^()]|\([^()]*\))*\)/g, (not) => (not.search(DYNAMIC) < 0 ? not : ':is(*)'))
     .replace(DYNAMIC, ':is(*)');
-  try { return [...document.querySelectorAll(still.trim() || '*')]; } catch (e) { oddSelectors.add(selector); return []; }
+  try { return [...document.querySelectorAll(still)]; } catch (e) { oddSelectors.add(selector); return []; }
 };
 const VAR = /var\(\s*(--[\w-]+)\s*(?:,((?:[^()]|\([^()]*\))*))?\)/g;
 const plain = (v, el) => {
   const st = getComputedStyle(el || document.documentElement);
-  for (let n = 0; n < 9 && v.includes('var('); n++) v = v.replace(VAR, (_, name, other) => st.getPropertyValue(name) || other || '');
+  for (let n = 0; n < VAR_DEPTH && v.includes('var('); n++) v = v.replace(VAR, (_, name, other) => st.getPropertyValue(name) || other || '');
   return v;
 };
 const scratch = document.createElement('i').style;
@@ -929,7 +931,7 @@ const readRules = (holds) => {
   for (const sh of [...document.styleSheets, ...document.adoptedStyleSheets]) readSheet(sh, false);
   return { rules, keyframes, unread };
 };
-"""
+""".replace("VAR_DEPTH", str(VAR_DEPTH))
 
 SLOW_JS = (
     "() => {"

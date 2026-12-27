@@ -13,6 +13,8 @@
   .slid { transition: transform var(--quick); }
   .grows { transition: all 200ms; }
   .grows:hover { transform: scale(1.1); }
+  .opens { transition: all 200ms; }
+  .opens.open { transform: translateX(10px); }
   @media not (prefers-reduced-motion: reduce) { .negated { transition: translate 200ms; } }
   @media (prefers-reduced-motion: no-preference), (max-width: 400px) { .either { transition: rotate 200ms; } }
   .nested { transition: all 200ms; &:hover { transform: scale(1.1); } }
@@ -20,6 +22,11 @@
   .doubled { transition: translate calc(100ms * 2); }
   .hops { position: relative; transition: all 200ms; }
   .hops:not(:active):hover { top: -6px; }
+  .drawer { position: relative; left: -30px; transition: all 200ms; }
+  .drawer.open { left: 0; }
+  .track { transition: transform 200ms, opacity 200ms; }
+  .utility { transition: color 150ms, transform 150ms; }
+  .md\:hover\:up:hover { transform: translateY(-4px); }
   .steered { transform: translateY(var(--y, 0)); }
   .blurred { animation: sharpen 300ms; }
   @keyframes sharpen { from { filter: blur(8px); } }
@@ -46,12 +53,16 @@
   <h1>Motion and access</h1>
   <p class="slid">Slid</p>
   <p class="grows">Grows</p>
+  <p class="opens">Opens</p>
   <p class="negated">Negated</p>
   <p class="either">Either</p>
   <p class="nested">Nested</p>
   <p class="own">Own</p>
   <p class="doubled">Doubled</p>
   <p class="hops">Hops</p>
+  <p class="drawer">Drawer</p>
+  <p class="track">Track</p>
+  <p class="utility md:hover:up">Utility</p>
   <p class="steered">Steered</p>
   <p class="blurred">Blurred</p>
   <div class="box nudged"></div>

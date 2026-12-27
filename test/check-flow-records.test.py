@@ -390,6 +390,7 @@ class Judgements(unittest.TestCase):
                 "label": "i",
                 "endless": False,
                 "long": False,
+                "stopped": False,
                 "ms": 5000,
                 "named": False,
                 "offScreen": False,
@@ -1034,12 +1035,16 @@ class Pages(unittest.TestCase):
             "html",
             ".slid",
             ".grows",
+            ".opens",
             ".negated",
             ".either",
             ".nested",
             ".own",
             ".doubled",
             ".hops",
+            ".drawer",
+            ".track",
+            ".utility",
             ".blurred",
             ".flown",
             ".wiped",
@@ -1049,7 +1054,7 @@ class Pages(unittest.TestCase):
             [f"the page's <style>: {s}" for s in rules]
             + [
                 "div.box.nudged:nth-of-type(1)",
-                "p.steered:nth-of-type(9)",
+                "p.steered:nth-of-type(13)",
                 "div.box.framed:nth-of-type(2)",
             ],
             out,
@@ -1087,32 +1092,52 @@ class Pages(unittest.TestCase):
             out,
         )
 
-    def loop_run(self, *brief):
-        page = os.path.join(SCRATCH.name, "loop.html")
+    def run_page(self, record, body, *brief):
+        page = os.path.join(SCRATCH.name, f"{record}.html")
         with open(page, "w", encoding="utf8") as fh:
             fh.write(
-                "<!doctype html><style>@keyframes k { 50% { opacity: 0.5; } }"
-                " p { animation: k 1s infinite; }</style><p class='on'>On</p>"
+                "<!doctype html><style>@keyframes k { 50% { opacity: 0.5; } }</style>"
+                + body
             )
         out, err = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = flow.main(
-                [page, "--out", os.path.join(SCRATCH.name, "loop"), "--records"]
-                + ["--table", table_of(SCRATCH.name, "loop-end"), *brief]
+                [page, "--out", os.path.join(SCRATCH.name, record), "--records"]
+                + ["--table", table_of(SCRATCH.name, record), *brief]
             )
         return code, out.getvalue(), err.getvalue()
 
+    LOOP = "<style>p { animation: k 1s infinite; }</style><p class='on'>On</p>"
+
     def test_a_named_loop_past_the_cap_is_not_judged_945(self):
         with unittest.mock.patch.object(motion_access, "LOOPS_CAP", 0):
-            code, out, err = self.loop_run("--brief", "loop=.on")
+            code, out, err = self.run_page("loop-end", self.LOOP, "--brief", "loop=.on")
         self.assertEqual(code, 0, err)
         self.assertIn("vault.loop-end: not judged", out)
         self.assertIn("p.on not tried off screen", out)
 
     def test_a_brief_loop_that_is_no_selector_is_a_usage_error_945(self):
-        code, _, err = self.loop_run("--brief", "loop=.on[")
+        code, _, err = self.run_page("loop-end", self.LOOP, "--brief", "loop=.on[")
         self.assertEqual(code, 2, err)
         self.assertIn("--brief loop= is not a CSS selector", err)
+
+    def test_a_loop_over_the_limit_that_ended_before_its_turn_fails_945(self):
+        code, out, err = self.run_page(
+            "loop-end",
+            "<style>p { animation: k 1.02s 5; }</style><p>On</p>"
+            "<script>setTimeout(() => {}, 4990)</script>",
+        )
+        self.assertEqual(code, 1, err)
+        self.assertIn("repeats for 5.1 s", out)
+
+    def test_a_selector_it_cannot_read_is_named_not_passed_945(self):
+        code, out, err = self.run_page(
+            "motion-base",
+            "<style>slot::slotted(:is(:not(.x))) { transition: all 1s; }</style><p>On</p>",
+        )
+        self.assertEqual(code, 0, err)
+        self.assertIn("vault.motion-base: not judged", out)
+        self.assertIn("cannot match the selector(s) slot::slotted", out)
 
     def test_gated_moves_stopped_loops_and_script_set_starts_pass_945(self):
         code, got, out = self.runs["access-clean"]
