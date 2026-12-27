@@ -245,6 +245,14 @@ def rounded_boxes(*sizes):
     )
 
 
+TALE = (
+    "Quiet rooms a short walk from the harbour, with breakfast served until noon"
+    " and a garden to sit in when the weather is kind, and a library of old books"
+    " in the hall."
+)
+UNDER_40_A_LINE = "body { font: 16px/1.5 monospace }"
+
+
 class RecordsOnAPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -645,6 +653,160 @@ class RecordsOnAPage(unittest.TestCase):
                     "vault.stacked-row-header",
                     f"<table>{head}<tbody><tr>{cell}<td>2</td></tr></tbody></table>",
                     css=css,
+                )
+                self.assertEqual(got, want)
+
+    def test_a_wrapper_is_not_hyphenated_by_the_blocks_nested_in_it_874(self):
+        short = "<li>Eggs</li><li>Oats</li><li>Plums</li>"
+        nested = f'<li id="in">{TALE}</li>'
+        block = f'<p id="in">{TALE}</p>'
+        justified = 'style="text-align: justify"'
+        for name, body, want in (
+            (
+                "a heading and a nested list",
+                f'<ul><li id="w"><h3>Now</h3><ul>{short}{nested}</ul></li></ul>',
+                ["li#in"],
+            ),
+            (
+                "a word and a nested list",
+                f'<ul><li id="w">Breakfast<ul>{short}{nested}</ul></li></ul>',
+                ["li#in"],
+            ),
+            (
+                "an item's text all in a paragraph",
+                f'<ul><li id="w">{block}</li></ul>',
+                ["p#in"],
+            ),
+            (
+                "a quotation's text all in a paragraph",
+                f'<blockquote id="w">{block}</blockquote>',
+                ["p#in"],
+            ),
+            (
+                "a justified item around a hyphenated paragraph",
+                f'<ul><li id="w" {justified}><p style="hyphens: auto">{TALE}</p></li></ul>',
+                [],
+            ),
+            (
+                "a justified item around a paragraph left whole",
+                f'<ul><li id="w" {justified}>{block}</li></ul>',
+                ["p#in"],
+            ),
+            (
+                "a block of code",
+                '<ul><li id="w">Run<pre>one\ntwo\nthree\nfour</pre></li></ul>',
+                [],
+            ),
+            (
+                "a long heading",
+                f'<ul><li id="w">Now<h3>{TALE}</h3></li></ul>',
+                [],
+            ),
+            (
+                "a definition list",
+                f'<ul><li id="w">Now<dl><dt>{TALE}</dt><dd id="in">{TALE}</dd></dl></li></ul>',
+                ["dd#in"],
+            ),
+            (
+                "a captioned figure and table",
+                f'<ul><li id="w">Now<figure><figcaption>{TALE}</figcaption></figure>'
+                f"<table><caption>{TALE}</caption><tr><th>{TALE}</th></tr>"
+                f"<tr><td>{TALE}</td></tr></table></li></ul>",
+                [],
+            ),
+            (
+                "a quotation nested in an item",
+                f'<ul><li id="w">Now<blockquote id="in">{TALE}</blockquote></li></ul>',
+                ["blockquote#in"],
+            ),
+        ):
+            with self.subTest(name):
+                _, misses = self.missed("vault.hyphens-body", body, css=UNDER_40_A_LINE)
+                self.assertEqual(misses, want)
+
+    def test_an_item_with_long_text_of_its_own_is_still_judged_874(self):
+        for name, body in (
+            ("beside a nested list", f"{TALE}<ul><li>Eggs</li><li>Oats</li></ul>"),
+            ("in a plain div", f"<div>{TALE}</div>"),
+            ("in inline children", f"<b>Now</b> <span>{TALE}</span>"),
+        ):
+            for rid, css in (
+                ("vault.hyphens-body", UNDER_40_A_LINE),
+                (
+                    "vault.type-leading",
+                    "#w { line-height: 1.2 } #w li { line-height: 1.5 }",
+                ),
+            ):
+                with self.subTest(name, rid=rid):
+                    got = self.finding(rid, f'<ul><li id="w">{body}</li></ul>', css=css)
+                    self.assertEqual({m["subject"] for m in got["misses"]}, {"li#w"})
+
+    def test_line_height_is_judged_on_the_block_that_holds_the_text_874(self):
+        for name, body, want in (
+            (
+                "a tight item around a paragraph set right",
+                '<ul><li style="line-height: 0.9">'
+                f'<p style="line-height: 1.5">{TALE}</p></li></ul>',
+                set(),
+            ),
+            (
+                "a loose button around a paragraph",
+                '<div role="button" id="b" style="line-height: 2"><p>Book</p></div>',
+                {"div#b"},
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding("vault.type-leading", body)
+                self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_centred_text_counts_an_items_own_lines_and_a_whole_quotation_874(self):
+        css = "li, blockquote { text-align: center; margin: 0; width: 240px }"
+        two = "Quiet rooms a short walk from the harbour."
+        three = f"{two} Breakfast is served until noon."
+        for name, body, want in (
+            (
+                "a card of a heading and three lines",
+                f"<ul><li><h3>Rooms</h3><p>{three}</p></li></ul>",
+                [],
+            ),
+            (
+                "a card with a long paragraph",
+                f'<ul><li><h3>Rooms</h3><p id="in">{TALE}</p></li></ul>',
+                ["p#in"],
+            ),
+            (
+                "a quotation of two short paragraphs",
+                f'<blockquote id="w"><p>{two}</p><p>{two}</p></blockquote>',
+                ["blockquote#w"],
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.missed("vault.centred-text", body, css=css),
+                    ("fail" if want else "pass", want),
+                )
+
+    def test_a_wrappers_alignment_is_not_counted_beside_its_paragraphs_874(self):
+        for align, want in (("start", "pass"), ("end", "fail")):
+            with self.subTest(align):
+                got = self.finding(
+                    "vault.alignment-count",
+                    f'<section><p style="text-align: start">{TALE}</p>'
+                    '<ul style="text-align: center"><li>'
+                    f'<p style="text-align: {align}">{TALE}</p></li></ul></section>',
+                )
+                self.assertEqual(got["answer"], want)
+
+    def test_a_long_quotation_in_a_paragraph_needs_no_balance_874(self):
+        for text, want in (
+            (f"{TALE} {TALE}", ("pass", [])),
+            ("Quiet rooms.", ("fail", ["blockquote#w"])),
+        ):
+            with self.subTest(text):
+                got = self.missed(
+                    "vault.text-wrap",
+                    f'<blockquote id="w"><p>{text}</p></blockquote>',
+                    css="p { text-wrap: pretty }",
                 )
                 self.assertEqual(got, want)
 

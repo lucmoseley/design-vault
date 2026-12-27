@@ -46,9 +46,15 @@ READS, one value per element:
   decl:<property>, media, selector  with sheet: a rule's declaration, its
                        conditions, and its selector
   text, tag, lang      the element's text, its tag name, the nearest lang
-  lines, measure, hyphen-run  its line boxes: how many, the characters on its
-                       median full line, the longest run of lines ending in a
-                       word broken across two
+  lines, hyphen-run    the line boxes of all the text under it: how many, and
+                       the longest run of them ending in a word broken across
+                       two
+  own-lines, measure   the line boxes of its own text: how many, and the
+                       characters on the median full one, absent where it has
+                       no such text. Own text sits in no p, li, dt, dd,
+                       blockquote, figcaption, caption, td, th, pre or h1-h6
+                       nested in it; text in a nested div or inline element
+                       is its own
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
   ground, backdrop     the colour painted behind its text, every ancestor's
@@ -175,6 +181,7 @@ KEYWORD_READS = (
     "tag",
     "lang",
     "lines",
+    "own-lines",
     "measure",
     "hyphen-run",
     "screens",
@@ -709,10 +716,14 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
     return below.some((u) => IMAGE_TAGS.has(u.tagName) || (!u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))
       || (u !== el && u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))) ? 1 : 0;
   };
-  const lineInfo = (el) => {
+  const TEXT_BLOCK = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
+  const ownTextOnly = (node) => (node.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT
+    : node.matches(TEXT_BLOCK) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP);
+  const lineInfo = (el, own) => {
     const lines = new Map();
     const breaks = new Set();
-    const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const walker = own ? document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, ownTextOnly)
+      : document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       const words = node.data.matchAll(/\S+\s*/g);
@@ -738,7 +749,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
     const counts = full.map((l) => l.chars).sort((a, b) => a - b);
     let run = 0, best = 0;
     for (const l of merged) { run = l.broken ? run + 1 : 0; best = Math.max(best, run); }
-    return { lines: merged.length, measure: counts.length ? counts[Math.floor(counts.length / 2)] : 0, run: best };
+    return { lines: merged.length, measure: counts.length ? counts[Math.floor(counts.length / 2)] : null, run: best };
   };
   const loadedFaces = () => [...document.fonts].filter((f) => f.status === 'loaded');
   const family = (cs) => cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
@@ -750,7 +761,8 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
     const target = { parent: el.parentElement, prev: el.previousElementSibling, next: el.nextElementSibling, body: document.body, root: document.documentElement }[read.scope] ?? (read.scope === 'self' ? el : null);
     if (!target) return { value: null };
     const tcs = target === el ? cs : getComputedStyle(target);
-    const lines = () => (info.lines ??= lineInfo(target));
+    const lines = () => (info[`${read.scope} lines`] ??= lineInfo(target, false));
+    const ownLines = () => (info[`${read.scope} own-lines`] ??= lineInfo(target, true));
     switch (read.kind) {
       case 'style': {
         const s = read.pseudo ? getComputedStyle(target, read.pseudo) : tcs;
@@ -763,7 +775,8 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
       case 'tag': return { value: target.tagName.toLowerCase() };
       case 'lang': return { value: target.closest('[lang]')?.getAttribute('lang') ?? null };
       case 'lines': return { value: lines().lines };
-      case 'measure': return { value: lines().measure };
+      case 'own-lines': return { value: ownLines().lines };
+      case 'measure': return { value: ownLines().measure };
       case 'hyphen-run': return { value: lines().run };
       case 'screens': return { value: fixed(target.getBoundingClientRect().height / innerHeight) };
       case 'height': return { value: `${fixed(target.getBoundingClientRect().height)}px` };
