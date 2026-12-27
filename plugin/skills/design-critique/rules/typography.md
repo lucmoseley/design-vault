@@ -119,7 +119,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: line height
 - yields-to: level 2
-- source: Material 3 typography, body about 1.5 and headings 1.2, and type scale tokens (28 Aug 2026; tokens 6 Mar 2026); USWDS line-height guidance and tokens (as read Oct 2026); IBM Carbon type sets, long and short body (30 Jul 2026); Google Fonts Knowledge, line height by x-height, size and measure; Butterick, "fonts that run small will need less line spacing"; Latin, Better Web Typography (2019, 2023); Typography Handbook, +0.1 per 10 characters past 65 (2026); Refactoring UI, 1.5 narrow to 2 wide; WCAG 2.2 SC 1.4.8 and 1.4.12; Apple HIG Typography, tight leading for a height-limited list row but "avoid tight leading" for three or more lines (16 Dec 2025); USWDS line-height token 1 for text "not meant to break over a line" and token 3 (1.35) for captions and text under a paragraph (as read Oct 2026); web.dev, Learn Design, "Internationalization", line height that accommodates diacritics (2021); Latin, "8 more tips", tip 8, more line height for long compound words (Sep 2023); strength: design-system guidance, the measure step from expert writing
+- source: Material 3 typography, body about 1.5 and headings 1.2, and type scale tokens (28 Aug 2026; tokens 6 Mar 2026); USWDS line-height guidance and tokens (as read Oct 2026); IBM Carbon type sets, long and short body (30 Jul 2026); Google Fonts Knowledge, line height by x-height, size and measure; Butterick, "fonts that run small will need less line spacing"; Latin, Better Web Typography (2019, 2023); Typography Handbook, +0.1 per 10 characters past 65 (2026); Refactoring UI, 1.5 narrow to 2 wide; WCAG 2.2 SC 1.4.8 and 1.4.12; Apple HIG Typography, tight leading for a height-limited list row but "avoid tight leading" for three or more lines (16 Dec 2025); USWDS line-height token 1 for text "not meant to break over a line" and token 3 (1.35) for captions and text under a paragraph (as read Oct 2026); web.dev, Learn Design, "Internationalization", line height that accommodates diacritics (2021); Latin, "8 more micro tips", tip 8, more line height for long compound words (Sep 2023); strength: design-system guidance, the measure step from expert writing
 - era: dated 2027-10-16
 - owner: vault
 - stage: value
@@ -1004,7 +1004,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.letter-variation
 - applies-when: web-surface; the face running body text is set in
-- question: In a paragraph at body size, does no single letter catch the eye by an odd shape, while neighbouring letters stay easy to tell apart?
+- question: In a paragraph at body size, does no single letter catch the eye by an odd shape, while the letters vary enough that it does not read as one unbroken pattern?
 - answered-by: type
 - writes: letterform variation
 - yields-to: vault.glyph-distinct, level 2
@@ -1012,7 +1012,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: role
-- target: Set a real paragraph in each candidate body face and drop any whose odd letters you notice before the words, or whose letters blur into one pattern.
+- target: Set a real paragraph in each candidate body face and drop any whose odd letters you notice before the words, or whose lines read as one pattern.
 - reasons: design-critique/references/typeface-choice.md#odd-letters-and-even-ones
 - ledger: TYF-17
 - status: staged
@@ -1038,7 +1038,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: type
 - writes: face pairing
 - yields-to: vault.face-count, vault.tone-face, vault.tone-mix, level 2
-- source: Butterick, Practical Typography, "Mixing fonts" (as read Dec 2026), "You can mix any two fonts that are identifiably different", and pairing by one designer "works reliably"; Google Fonts Knowledge, "Pairing typefaces" (as read Dec 2026), "different enough from our primary choice, but not too different", Hische's shared traits, and Santa Maria's "pair a serif and a sans serif" when in doubt; Latin, "A Guide to Combining Fonts" (15 Aug 2018), x-heights that match or differ widely, never in between, one foundry or author, superfamilies, and faces of one period or of periods far apart; Apple HIG, Typography (as read Dec 2026), New York drawn to work "alongside the SF fonts"; asking for a shared trait as well as a difference is the house's joining of Butterick, who asks only the difference, with Google Fonts; strength: expert guidance
+- source: Butterick, Practical Typography, "Mixing fonts" (as read Dec 2026), "You can mix any two fonts that are identifiably different", and pairing by one designer "works reliably"; Google Fonts Knowledge, "Pairing typefaces" (as read Dec 2026), "different enough from our primary choice, but not too different", Hische's shared traits, and Santa Maria's "pair a serif and a sans serif" when in doubt; Latin, "A Guide to Combining Fonts" (15 Aug 2018), x-heights that match or differ widely, never in between, one foundry or author, superfamilies, and faces of one period or of periods far apart; Apple HIG, Typography (as read Dec 2026), New York drawn to work "alongside the SF fonts"; asking for a shared trait as well as a difference is the house's, from Google Fonts: Butterick asks only the difference, and Latin also pairs by contrast alone; strength: expert guidance
 - era: timeless
 - owner: vault
 - stage: role
@@ -1048,7 +1048,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - status: staged
 
 ### vault.face-quality
-- applies-when: web-surface; every face that sets text, wordmarks and the decorative faces of `vault.decorative-face` aside
+- applies-when: web-surface; every face that sets text, wordmarks and script, handwritten and novelty faces aside
 - question: Is each face evenly drawn at the sizes it is set, its weight, width and spacing steady from letter to letter?
 - answered-by: type
 - writes: face quality
@@ -1057,7 +1057,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-12-27
 - owner: vault
 - stage: role
-- target: Judge a face by its drawing and its files, not its price: before choosing it check the weights, true italic, figures and languages the site needs, then set a real paragraph and headline in it. Pass over the stock faces typographers name as poor: Papyrus, Comic Sans, Copperplate, Brush Script.
+- target: Judge a face by its drawing and its files, not its price: before choosing it check the weights, true italic, figures and languages the site needs, then set a real paragraph and headline in it.
 - reasons: design-critique/references/typeface-choice.md#how-good-the-face-is
 - ledger: TYF-8
 - status: staged
@@ -1094,16 +1094,16 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.font-source
 - applies-when: web-surface; each text role's choice between the device's own face and a downloaded web font
-- question: Does each text role load a web font only where the font does a job the device's own face cannot: carry a brand the page is there to express, hold a look its publication or design system has named, or bring characters, figures or styles the text needs?
+- question: Does each text role load a web font only where the font does a job the device's own face cannot: carry a brand the page is there to express, hold a look its publication or design system has named, or bring characters, figures, styles or a clear I, l and 1 the text needs?
 - answered-by: builder
 - writes: font source
 - yields-to: vault.ai-look, vault.glyph-coverage, vault.glyph-distinct, level 2
-- source: web.dev, "Best practices for fonts" (4 Oct 2022), "The fastest font to deliver is a font that isn't requested in the first place", and system fonts "can work particularly well for body text"; Typography Handbook (2026), system fonts "an excellent choice for interfaces, dashboards, and utility-focused sites", a custom font for "editorial or brand-heavy work"; HTTP Archive Web Almanac 2025, Fonts, a median file of 35 to 36 KB and a 90th percentile of about 115 KB; Latin, "How to choose a font for a project" (20 Oct 2019), a brand heading face over the system face for body; Butterick, "System fonts" (as read Dec 2026), against: "All system fonts are overexposed"; strength: platform and expert guidance
+- source: web.dev, "Best practices for fonts" (4 Oct 2022), "The fastest font to deliver is a font that isn't requested in the first place", and system fonts "can work particularly well for body text"; Typography Handbook (2026), system fonts "an excellent choice for interfaces, dashboards, and utility-focused sites", a custom font for "editorial or brand-heavy work"; HTTP Archive Web Almanac 2025, Fonts, a median file of 35 to 36 KB and a 90th percentile of about 115 KB; Latin, "How to choose a font for a project" (20 Oct 2019), a brand heading face over the system face for body; Butterick, "System fonts" (as read Dec 2026), against: "All system fonts are overexposed"; USWDS, Font (as read Dec 2026), a public design system that loads its own faces; strength: platform and expert guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: role
 - inputs: the page's job (tool or service, reading, marketing or brand), the text's role (body, interface, heading or display), what the text needs that the system face lacks
-- output: a tool or service page, the system stack in every role, or the one web font its design system or rules file names; a marketing or brand page, a web font for display and the system stack or a second web font for body; a reading page, a web font for body where its look is part of the publication, else the system stack; any role whose characters, figures or styles the system face lacks, or whose I, l and 1 it draws alike, a web font
+- output: a tool or service page, the system stack in every role, or the web fonts its design system or rules file names; a marketing or brand page, a web font for display and the system stack or a second web font for body; a reading page, a web font for body where its look is part of the publication, else the system stack; any role whose characters, figures or styles the system face lacks, or whose I, l and 1 it draws alike, a web font
 - target: Start from the system stack and add a web font only for a role where you can name its job, a design system's own interface face included; on a brand page spend the first one on the display face.
 - reasons: design-critique/references/typeface-choice.md#system-or-web-font
 - ledger: TYF-10
@@ -1126,17 +1126,17 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.decorative-face
 - applies-when: web-surface; every script, handwritten, novelty or display face, a wordmark aside
-- question: Is each decorative face kept to short headings, a hero line or a pull quote at heading size or larger, never setting body text, a label, a button, a field, a caption or data?
+- question: Is each decorative face something other than a stock novelty face (Papyrus, Comic Sans, Copperplate, Brush Script), and kept to short headings, a hero line or a pull quote at heading size or larger, never setting body text, a label, a button, a field, a caption or data?
 - answered-by: type
 - writes: decorative face scope
 - yields-to: vault.brand-layer, vault.high-stakes, level 2
-- source: Dannaway, "Best free typefaces for UI design in 2026" (1 Jan 2026), scripts and display faces unsuited to small sizes; web.dev, Learn Accessibility, Typography (as read Dec 2026), "avoid ornate or handwritten typefaces", stricter than this record; Typography Handbook (2026), "Use fonts in their intended roles"; Butterick, Practical Typography, "Goofy fonts" (as read Dec 2026), of use where "the goal is to attract attention using limited space"; impeccable `operate`, no "Display fonts in UI labels, buttons, data"; heading size as the floor is the house's, since none gives a size; strength: expert and platform guidance
+- source: Dannaway, "Best free typefaces for UI design in 2026" (1 Jan 2026), scripts and display faces unsuited to small sizes; web.dev, Learn Accessibility, Typography (as read Dec 2026), "avoid ornate or handwritten typefaces", stricter than this record; Typography Handbook (2026), "Use fonts in their intended roles"; Butterick, Practical Typography, "Goofy fonts" (as read Dec 2026), of use where "the goal is to attract attention using limited space", and "System fonts", whose F list, "Fatal to your credibility", names the four stock faces; impeccable `operate`, no "Display fonts in UI labels, buttons, data"; heading size as the floor is the house's, since none gives a size; strength: expert and platform guidance
 - era: timeless
 - owner: vault
 - stage: role
-- target: Keep a decorative face to a few words at heading size or larger, check that every word reads at once, and set everything a visitor reads through or acts on in the body or interface face.
+- target: Leave out stock novelty faces; keep any other decorative face to a few words at heading size or larger, check that every word reads at once, and set everything a visitor reads through or acts on in the body or interface face.
 - reasons: design-critique/references/typeface-choice.md#where-decorative-faces-go
-- ledger: TYF-12
+- ledger: TYF-8, TYF-12
 - status: staged
 
 ### vault.mono-scope
