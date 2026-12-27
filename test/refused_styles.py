@@ -1,6 +1,5 @@
 import pathlib
 
-# #939
 POLICY = (
     '<meta http-equiv="Content-Security-Policy" content="style-src \'nonce-fixture\'">'
 )

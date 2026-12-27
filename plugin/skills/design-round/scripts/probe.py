@@ -929,10 +929,9 @@ SHEET_RULES_JS = r"""
       style.textContent = text;
       if (style.sheet) return { rules: style.sheet.cssRules, base: sheet.href };
       // #939
-      if (/@import/i.test(text)) return null;
       const made = new CSSStyleSheet();
       made.replaceSync(text);
-      return { rules: made.cssRules, base: sheet.href };
+      return { rules: made.cssRules, base: sheet.href, importsDropped: /@import/i.test(text) };
     } catch { return null; }
   };
 """
@@ -1041,7 +1040,7 @@ CASCADE_JS = (
   const sheet = (s, under = []) => {
     if (importing.has(s.href)) return;
     const got = rulesOf(s);
-    if (!got) { keyless = unsure = true; return; }
+    if (!got || got.importsDropped) { keyless = unsure = true; return; }
     const { rules, base } = got;
     const css = [...rules].map((r) => r.cssText);
     for (const t of css) for (const m of t.matchAll(/\[\s*(?:[-\w*]*\|)?([^\s~|^$*=\]]+)/g)) named.add(m[1].replaceAll('\\', '').toLowerCase());

@@ -105,7 +105,7 @@ PICK_JS = r"""
     for (const c of coversOf(el, rows)) covers.add(c);
   }
   const mark = (el, as) => {
-    if (el.hasAttribute('style')) el.dataset.boxEdgeStyle = el.getAttribute('style');
+    if (el.hasAttribute('style')) Object.assign(el.dataset, { boxEdgeStyle: el.getAttribute('style'), boxEdgeDeclared: el.style.cssText });
     el.dataset.boxEdge = as;
   };
   for (const c of covers) if (!picked.some((p) => c.contains(p.el))) mark(c, 'cover');
@@ -132,9 +132,15 @@ UNMARK_JS = r"""
   const held = window.__boxEdge;
   const moved = (held.places || []).some(({ el, left, top }) => { const at = held.rowsOf(el); return at.left !== left || at.top !== top; });
   for (const el of document.querySelectorAll('[data-box-edge]')) {
-    if ('boxEdgeStyle' in el.dataset) el.style.cssText = el.dataset.boxEdgeStyle; else el.removeAttribute('style');
+    const { boxEdgeStyle: written, boxEdgeDeclared: declared } = el.dataset;
+    if (written === undefined) el.removeAttribute('style');
+    else {
+      el.style.cssText = declared; // #939
+      if (el.getAttribute('style') !== written) el.setAttribute('style', written);
+    }
     delete el.dataset.boxEdge;
     delete el.dataset.boxEdgeStyle;
+    delete el.dataset.boxEdgeDeclared;
   }
   return moved;
 }

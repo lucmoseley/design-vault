@@ -1194,7 +1194,7 @@ def stop_at(frame, back, entered):
 
 
 def tab_walk(page, carousels):
-    sheets.hold_css(page, "*, html { scroll-behavior: auto !important }")
+    sheets.add_css(page, "*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
     drop_focus_at_top(page)

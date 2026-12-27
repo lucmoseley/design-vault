@@ -1163,6 +1163,30 @@ class Sweep(unittest.TestCase):
                 values(page.as_uri(), "A | sheet | decl:color | present")
         self.assertEqual(said.getvalue().count("gone.css is left out"), 1)
 
+    def test_a_linked_sheet_with_an_import_reads_where_the_page_refuses_added_styles_939(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, css in (
+                ("p", '@import "q.css";\n#a { color: rgb(1, 2, 3); }'),
+                ("q", "#b { color: rgb(4, 5, 6); }"),
+            ):
+                pathlib.Path(folder, f"{name}.css").write_text(css, encoding="utf8")
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                '<!doctype html><meta http-equiv="Content-Security-Policy" content="style-src file:">'
+                '<link rel="stylesheet" href="p.css"><p id="a">Text</p><p id="b">Text</p>',
+                encoding="utf8",
+            )
+            sheet, _ = self.asked(
+                page.as_uri(), "A | sheet | decl:color | present", [320]
+            )
+            authored, _ = self.asked(
+                page.as_uri(), "A | css:p | authored:color | present", [320]
+            )
+        self.assertEqual(sheet, [[{"#a": "rgb(1, 2, 3)"}]])
+        self.assertEqual(authored, [[{"p#a": "rgb(1, 2, 3)", "p#b": "rgb(4, 5, 6)"}]])
+
     def test_a_linked_sheet_s_rules_are_selected_from_a_file_850(self):
         table = "A | sheet where decl:src matches local | decl:size-adjust | present"
         (from_file,) = values(LINKED, table)

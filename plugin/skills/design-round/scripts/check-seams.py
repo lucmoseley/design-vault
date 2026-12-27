@@ -64,6 +64,7 @@ from PIL import Image  # noqa: E402
 renders = siblings.load(HERE, "look-renders.py")
 frames = siblings.load(HERE, "check-frames.py")
 runner = siblings.load(HERE, "runner.py")
+sheets = siblings.load(HERE, "sheets.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -97,17 +98,6 @@ MATTE_CSS = """
 *:not(clipPath *, mask *, pattern *) {{ visibility: hidden !important; }}
 clipPath, mask, pattern, {shown} {{ visibility: visible !important; }}
 """
-MATTE_JS = r"""
-(css) => {
-  const root = document.documentElement;
-  const ns = root.namespaceURI === 'http://www.w3.org/2000/svg' ? root.namespaceURI : 'http://www.w3.org/1999/xhtml';
-  const style = document.createElementNS(ns, 'style');
-  style.textContent = css;
-  root.appendChild(style);
-  window.__seamMatte = style;
-}
-"""
-UNMATTE_JS = "() => { window.__seamMatte.remove(); delete window.__seamMatte; }"
 COVERS_JS = r"""
 (sels) => sels.map((sel) => {
   const el = document.querySelector(sel);
@@ -216,14 +206,11 @@ def shoot_mattes(page, full_page, *, contact, point, png):
             ground=colour,
             shown=", ".join([contact["lower"], contact["upper"], *covers]),
         )
-        page.evaluate(MATTE_JS, css)
-        try:
+        with sheets.held_css(page, css):
             png = page.screenshot(
                 clip=renders.square(point, renders.CONTACT_SIZE),
                 full_page=full_page,
             )
-        finally:
-            page.evaluate(UNMATTE_JS)
         out[ground] = png
     return out
 
