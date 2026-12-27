@@ -18,6 +18,9 @@ as it loads:
   when SELECTS       only at a width where SELECTS, in probe.py's form,
                      finds an element; elsewhere its lines find nothing
   under rtl          on the page loaded right to left (conditions.py)
+  under orientation  on the page at a phone's and a tablet's portrait and
+                     landscape, in place of the two widths, each set against
+                     the same width turned the other way round
   on missing page    on what the page's site serves for an address it does
                      not have; a local file has no site, and its lines are
                      not judged
@@ -109,6 +112,17 @@ are written onto it as attributes, for attr: lines to read:
   data-vault-row-loose   on that table: its tbody th cells without
                          scope="row"
   data-vault-button-names on the root: every drawn button's name, " / "-joined
+  data-vault-locks       on the root: each orientation the page's script asked
+                         screen.orientation.lock() for while it loaded
+  data-vault-turned      on the root, under orientation: how far most of the
+                         page's text stands turned, where that is a quarter
+                         turn from how it stands the other way round
+  data-vault-shown-share on the root, under orientation: the letters drawn
+                         over those drawn the other way round
+  data-vault-turn-asked  on the root, under orientation: an English message,
+                         generated content included, to turn the device to
+                         landscape, portrait or sideways, or one to turn it
+                         at all that is not shown the other way round
   data-vault-status      on the root, on the missing page: the HTTP status
 
 --parts is the building session's parts declaration, {"declared": {<part>:
@@ -162,6 +176,15 @@ answers_file = siblings.load(HERE, "answers-file.py")
 TABLE = os.path.join(HERE, "check-dom.table")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
+ORIENTED = "under orientation"
+ORIENTATIONS = dict(
+    [
+        (WIDTHS[0], conditions.HEIGHTS[0]),
+        (conditions.BANDS[1][1], conditions.HEIGHTS[1]),
+        conditions.PHONE_ACROSS,
+        (conditions.BANDS[2][1], conditions.HEIGHTS[2]),
+    ]
+)
 DEFINE = re.compile(r"define (\$[\w-]+) = (.+)")
 NAME = re.compile(r"\$[\w-]+")
 
@@ -192,9 +215,12 @@ def parse(text):
             names[m.group(1)] = _expand(n, m.group(2), names)
             continue
         line = _expand(n, line, names)
-        if line in (RTL, MISSING, "end") or line.startswith("when "):
+        if line in (RTL, MISSING, ORIENTED, "end") or line.startswith("when "):
             close()
-            load, when = (line if line in (RTL, MISSING) else PAGE), None
+            load, when = (
+                (PAGE if line == "end" or line.startswith("when ") else line),
+                None,
+            )
             if line.startswith("when "):
                 when = _when(n, line[5:])
             continue
@@ -240,6 +266,16 @@ LISTEN_JS = r"""
   const read = (target, key) => {
     try { return target[key]; } catch (e) { return null; }
   };
+  const locks = [];
+  const turn = window.ScreenOrientation?.prototype;
+  if (turn?.lock) {
+    const lock = turn.lock;
+    turn.lock = function (...way) {
+      locks.push(String(way[0]));
+      return lock.apply(this, way);
+    };
+  }
+  window.__vaultLocks = () => locks.join(' ');
   window.__vaultHeard = (target) => {
     const types = new Set(heard.get(target) || []);
     for (const key in target) {
@@ -249,6 +285,66 @@ LISTEN_JS = r"""
   };
 })();
 """
+
+TURN_JS = r"""
+() => {
+  const NEAR = 5; // guess, #795: degrees
+  const letters = {}, said = [];
+  const turned = (cs) => {
+    const m = new DOMMatrix(cs.transform === 'none' ? '' : cs.transform);
+    const own = /^(-?[\d.e-]+)deg$/.exec(cs.rotate);
+    return (Math.atan2(m.b, m.a) * 180) / Math.PI + (own ? Number(own[1]) : 0);
+  };
+  const quarter = (deg) => {
+    const near = Math.round(deg / 90) * 90;
+    return Math.abs(deg - near) <= NEAR ? ((near % 360) + 360) % 360 : 'askew';
+  };
+  const visit = (el, deg) => {
+    const cs = getComputedStyle(el);
+    if (cs.display === 'none' || Number(cs.opacity) === 0) return;
+    const at = deg + turned(cs);
+    const r = el.getBoundingClientRect();
+    const seen = cs.visibility === 'visible' && (cs.display === 'contents' || (r.width > 1 && r.height > 1));
+    if (seen) {
+      let own = '';
+      for (const n of el.childNodes) if (n.nodeType === 3) own += n.data;
+      for (const side of ['::before', '::after']) {
+        const made = /^"(.*)"$/s.exec(getComputedStyle(el, side).content);
+        if (made) said.push(made[1]);
+      }
+      const count = (own.match(/\p{L}/gu) || []).length;
+      if (count) {
+        letters[quarter(at)] = (letters[quarter(at)] || 0) + count;
+        said.push(el.textContent.trim().replace(/\s+/g, ' '));
+      }
+    }
+    for (const c of el.children) if (!c.matches('script, style, noscript, template')) visit(c, at);
+  };
+  if (document.body) visit(document.documentElement, 0);
+  return { letters, said };
+}
+"""
+STAMP_ROOT_JS = r"""
+(facts) => {
+  for (const [name, value] of Object.entries(facts)) {
+    if (value !== null) document.documentElement.setAttribute('data-vault-' + name, value);
+  }
+}
+"""
+DEVICE = r"(?:device|phone|tablet|screen|ipad|iphone|mobile)"
+TURN = r"(?:rotate|turn|flip|tilt|switch|hold|use|view|change)"
+WAY = r"(?:landscape|portrait)"
+# guess, #795
+SIDEWAYS = re.compile(
+    rf"\b{TURN}\b[^.!?]{{0,40}}\b(?:sideways|(?:in|to|into)\s+{WAY}(?!\s+(?!mode|orientation|view|to\b|for\b)\w)|{WAY}\s+(?:mode|orientation))\b"
+    rf"|\b(?:only\s+in\s+{WAY}|in\s+{WAY}\s+(?:mode\s+)?only)\b",
+    re.I,
+)
+ONE_WAY = re.compile(rf"\b(?:{WAY}|sideways)\b", re.I)
+# guess, #795
+TURN_IT = re.compile(rf"\b(?:rotate|turn|flip|tilt)\b[^.!?]{{0,20}}\b{DEVICE}\b", re.I)
+MESSAGE_CHARS = 200  # guess, #795
+QUARTER_TURNS = (90, 270)
 
 STAMP_JS = r"""
 ({ parts, logo, places }) => {
@@ -260,6 +356,8 @@ STAMP_JS = r"""
     return r.width > 0 && r.height > 0;
   };
   const root = document.documentElement;
+  const locks = window.__vaultLocks?.();
+  if (locks) root.setAttribute('data-vault-locks', locks);
   const set = (el, name, value) => el.setAttribute(`data-vault-${name}`, String(value));
   const squash = (text) => text.replace(/\s+/g, ' ').trim();
   const labelOf = (el) => {
@@ -601,7 +699,7 @@ def missing_url(url):
 def run(browser, url, blocks, *, parts, timeout):
     named = {n for b in blocks for r in _rules(b) for n in part_names(r)}
     given = {**dict.fromkeys(named), **parts}
-    loads = {PAGE: url, RTL: url, MISSING: missing_url(url)}
+    loads = {PAGE: url, RTL: url, ORIENTED: url, MISSING: missing_url(url)}
     read = collections.defaultdict(dict)
     tick = progress.Progress("dom").tick
     to_load = [
@@ -618,8 +716,12 @@ def run(browser, url, blocks, *, parts, timeout):
             init_scripts=(LISTEN_JS,),
             timeout=timeout,
         ) as page:
-            for n, width in enumerate(WIDTHS, 1):
-                layout.load(page, target, width, conditions.HEIGHTS)
+            widths = tuple(ORIENTATIONS) if load == ORIENTED else WIDTHS
+            for n, width in enumerate(widths, 1):
+                if load == ORIENTED:
+                    load_turned(page, target, (width, ORIENTATIONS[width]))
+                else:
+                    layout.load(page, target, width, conditions.HEIGHTS)
                 stamp(page, parts)
                 if load == MISSING:
                     page.evaluate(
@@ -629,13 +731,15 @@ def run(browser, url, blocks, *, parts, timeout):
                 for i, block in enumerate(blocks):
                     if block.load == load:
                         read[width][i] = _block(page, block, given)
-                tick(load=(k, len(to_load)), width=(n, len(WIDTHS)))
+                tick(load=(k, len(to_load)), width=(n, len(widths)))
     swept = []
-    for width in WIDTHS:
+    for width in dict.fromkeys((*WIDTHS, *read)):
         results = []
         for i, block in enumerate(blocks):
             got = read[width].get(i)
-            if got is None:
+            if got is None and loads[block.load] is not None:
+                got = [probe.Result(r, []) for r in block.rules]
+            elif got is None:
                 got = [
                     probe.Result(
                         r,
@@ -653,6 +757,49 @@ def run(browser, url, blocks, *, parts, timeout):
             ]
         swept.append((width, results))
     return swept
+
+
+def load_turned(page, url, view):
+    width, height = view
+    square = width - 1 if height > width else width + 1
+    layout.load(page, url, width, None, view=(width, square))
+    other = page.evaluate(TURN_JS)
+    layout.load(page, url, width, None, view=view)
+    page.evaluate(STAMP_ROOT_JS, turned_facts(page.evaluate(TURN_JS), other))
+
+
+def turned_facts(here, other):
+    ways = [_most(got["letters"]) for got in (here, other)]
+    turn = (ways[0] - ways[1]) % 360 if None not in ways else 0
+    shown, elsewhere = (sum(got["letters"].values()) for got in (here, other))
+    return {
+        "turned": f"{ways[0]} degrees" if ways[0] and turn in QUARTER_TURNS else None,
+        "shown-share": str(round(shown / elsewhere, probe.PLACES))
+        if elsewhere
+        else None,
+        "turn-asked": next(
+            (
+                text
+                for text in here["said"]
+                if len(text) <= MESSAGE_CHARS
+                and (
+                    SIDEWAYS.search(text)
+                    or (
+                        text not in other["said"]
+                        and (TURN_IT.search(text) or ONE_WAY.search(text))
+                    )
+                )
+            ),
+            None,
+        ),
+    }
+
+
+def _most(letters):
+    way = max(letters, key=letters.get, default=None)
+    if way in (None, "askew") or letters[way] * 2 <= sum(letters.values()):
+        return None
+    return int(way)
 
 
 def _rules(block):
@@ -695,7 +842,9 @@ def report(url, found):
 def _widths(held):
     if held["from"] == held["to"]:
         return f"{held['from']} px"
-    return " and ".join(str(w) for w in WIDTHS) + " px"
+    if (held["from"], held["to"]) == WIDTHS:
+        return " and ".join(str(w) for w in WIDTHS) + " px"
+    return f"{held['from']}–{held['to']} px"
 
 
 def parse_args(argv):

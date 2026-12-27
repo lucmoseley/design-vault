@@ -32,6 +32,7 @@ python3 test/check-measure.test.py	chromium
 python3 test/face-profile.test.py	images chromium
 python3 test/contact-sheet.test.py	images chromium
 python3 test/check-layout.test.py	chromium
+python3 test/layout-loads.test.py	chromium
 python3 test/check-access.test.py	images chromium
 python3 test/check-access-contrast.test.py	images chromium
 python3 test/check-access-pointer.test.py	images chromium
@@ -62,6 +63,7 @@ python3 test/check-cross.test.py	chromium
 python3 test/check-dom.test.py	images chromium
 python3 test/check-markup.test.py	chromium
 python3 test/check-style.test.py	images chromium
+python3 test/type-sizes.test.py	images chromium
 python3 test/check-state.test.py	images chromium
 python3 test/check-text.test.py	chromium
 python3 test/load-timeout.test.py	images chromium

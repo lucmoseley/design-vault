@@ -46,6 +46,10 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       page once every other page outside a flow, a page that
                       would not load included, links back to it; a home-hub
                       line on a record with no ways line is refused
+  body-size           running body text is one size on every page read, by
+                      each page's commonest, and on every slide of a carousel
+                      (slides marked by aria-roledescription, or the children
+                      of a scroll-snap container), at the crawl's one width
   back                in a flow, Back from a step shows the step before at
                       its own URL with every value typed into it
   repeat              in a flow, a field whose autocomplete token an
@@ -61,11 +65,14 @@ holds every finding and what each page read; an earlier run's is deleted.
 A family script loads it by path and calls the library:
 
     phone = cross.device("Pixel 7")
-    pages, unread = cross.crawl(browser, home, timeout=ms)  # {url: read}, [(url, why)]
+    pages, unread = cross.crawl(
+        browser, home, read=cross.body_sizes, timeout=ms
+    )  # {url: read}, [(url, why)]
     phones = cross.phone_urls(browser, list(pages), phone, timeout=ms)
     walks = [cross.walk(browser, first_step, timeout=ms)]
     found = cross.findings(
-        table, pages, walks, phones=phones, home=next(iter(pages)), unread=unread
+        table, pages, walks, phones=phones, home=next(iter(pages)), unread=unread,
+        bodies={url: got["read"] for url, got in pages.items()},
     )
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
@@ -100,6 +107,7 @@ runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 form = siblings.load(HERE, "drive-form.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+type_sizes = siblings.load(HERE, "type-sizes.py")
 
 TABLE = os.path.join(HERE, "check-cross.table")
 CHECKS = {
@@ -107,6 +115,7 @@ CHECKS = {
     "order": None,
     "ways": re.compile(r">=\s*(\d+)"),
     "home-hub": re.compile(r"pages\s*<=\s*(\d+)"),
+    "body-size": None,
     "back": None,
     "repeat": None,
 }
@@ -221,6 +230,17 @@ def crawl(browser, home, read=None, *, timeout, follow=True, **context):
     return pages, unread
 
 
+def body_sizes(page):
+    got = type_sizes.read(page)
+    return {
+        "body": type_sizes.body_size(got),
+        "carousels": [
+            {"label": c["label"], "slides": type_sizes.slide_sizes(c)}
+            for c in got["slides"]
+        ],
+    }
+
+
 def phone_urls(browser, urls, device, *, timeout):
     ctx = browser.new_context(**device)
     try:
@@ -289,7 +309,7 @@ def _token(token):
     return words if form.name_of(words) else None
 
 
-def findings(table, pages, walks, *, phones, home, unread=()):
+def findings(table, pages, walks, *, phones, home, unread=(), bodies=None):
     answers = rule_table.Answers(table, "page")
     hubs = {line.id: line for line in table if line.check == "home-hub"}
     for line in {(line.id, line.check): line for line in table}.values():
@@ -307,6 +327,8 @@ def findings(table, pages, walks, *, phones, home, unread=()):
                 walks=walks,
                 home=home,
             )
+        elif line.check == "body-size" and bodies is not None:
+            _body_size(answers, line, bodies)
         elif line.check == "back":
             for w in walks:
                 _back(answers, line, w)
@@ -348,6 +370,35 @@ def _order(answers, line, pages):
                         f"its navigation orders {_names(there)}; {a} orders {_names(here)}",
                     )
                 break
+
+
+def _body_size(answers, line, bodies):
+    sized = [(url, r["body"]) for url, r in bodies.items() if r["body"] is not None]
+    _one_size(answers, line, sized, lambda url: (url, "the page"))
+    for url, r in bodies.items():
+        for carousel in r["carousels"]:
+            _one_size(
+                answers,
+                line,
+                carousel["slides"],
+                lambda slide, url=url: (url, f"slide {slide}"),
+            )
+
+
+def _one_size(answers, line, sized, place):
+    if len(sized) < 2:
+        return
+    answers.met(line)
+    ranked = collections.Counter(size for _, size in sized).most_common()
+    usual = ranked[0][0]
+    for name, size in sized:
+        if not type_sizes.alike(size, usual):
+            url, what = place(name)
+            answers.miss(
+                line,
+                url,
+                f"{what} sets its body text at {size:g} px, where the others set {usual:g} px",
+            )
 
 
 def _names(items):
@@ -504,7 +555,7 @@ def main(argv):
     def run():
         phone = device(phone_line.value) if phone_line else None
         with runner.chromium() as browser:
-            pages, unread = crawl(browser, at.url, timeout=at.timeout)
+            pages, unread = crawl(browser, at.url, read=body_sizes, timeout=at.timeout)
             walks = []
             for start in at.flow:
                 walks.append(walk(browser, start, at.form, timeout=at.timeout))
@@ -528,7 +579,15 @@ def main(argv):
         return code
     pages, unread, walks, phones = got
     home = next(iter(pages))
-    found = findings(at.lines, pages, walks, phones=phones, home=home, unread=unread)
+    found = findings(
+        at.lines,
+        pages,
+        walks,
+        phones=phones,
+        home=home,
+        unread=unread,
+        bodies={url: got["read"] for url, got in pages.items()},
+    )
     answers_file.write(
         json_path,
         at.url,

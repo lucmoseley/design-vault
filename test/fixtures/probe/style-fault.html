@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" id="f-root-size">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -68,6 +68,7 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
 .pic { position: relative; height: 8rem; background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAJElEQVR4nGM8ceLEhg0bGBgYGBgYmOAsBgYGJgYkgOAcOXIEACgbCMzch5TjAAAAAElFTkSuQmCC") center / cover; }
 .pic > * { position: absolute; }
 @media (max-width: 640px) { table.stack tr { display: block; } }
+@media (min-width: 600px) { #f-breakpoint-unit { margin: 0 0 1rem; } }
 @media print { #f-table-print-header { display: table-row-group; } }
 #f-caption-colours::cue { color: #ff0; background-color: rgba(0, 0, 0, 0.3); }
 #f-caption-colours.bare::cue { background-color: #fff; }
@@ -176,6 +177,9 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <table><tbody><tr><td id="f-figures" class="num" style="font-variant-numeric: normal">£12</td></tr></tbody></table>
   <p>An <em id="f-emphasis-form" style="text-decoration: underline">underlined</em> word.</p>
   <p>A <strong id="f-emphasis-cue" style="font-size: 1.25em">bigger</strong> word.</p>
+  <p id="f-font-unit" style="font-size: 18px">Prose in fixed pixels.</p>
+  <p id="f-breakpoint-unit">Prose laid out from a pixel breakpoint.</p>
+  <div id="f-full-height" style="min-height: 100vh"></div>
   <p id="f-type-size" style="font-size: 15px">Small prose.</p>
   <table><tbody><tr><td id="f-type-size-tall" style="font-size: 13.5px">Garden</td><td id="f-type-size-short" style="font-size: 14px; font-size-adjust: 0.45">Harbour</td></tr></tbody></table>
   <p id="f-type-size-nearest" style="font-size: 17px; font-size-adjust: 0.481">Prose rounded to the nearest pixel.</p>

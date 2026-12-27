@@ -96,7 +96,8 @@ for size the default text sizes set, proportional and monospace, in px.
 
 --records runs each table line whose mode is a check of layout-records.py
 (its CHECKS), at every width and on loads of its own: zoomed and with a larger
-default text size, script off, an emulated safe-area inset and each popover
+default text size, script off, emulated safe-area insets, windows under 480 px
+tall, right to left beside left to right (layout-loads.py), and each popover
 or menu opened. --parts is the round's parts declaration, which names the
 card, the logo, the empty state and the category tile; --brief gives the brief's facts a check reads. A record
 answers fail where any of its checks found a fault at any width, not judged
@@ -149,6 +150,7 @@ crash_exit.guard(__name__)
 import argparse  # noqa: E402
 import collections  # noqa: E402
 import copy  # noqa: E402
+import functools  # noqa: E402
 import re  # noqa: E402
 
 import siblings  # noqa: E402
@@ -163,6 +165,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 
 records = siblings.load(HERE, "layout-records.py")
+loads = siblings.load(HERE, "layout-loads.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
 
@@ -224,7 +227,19 @@ MODES = {
 }
 Mode = collections.namedtuple("Mode", "id name value")
 RECORD_KINDS = tuple(Kind(name, name, None) for name in records.CHECKS)
-APART = ("fluid-zoom", "tabs-narrow", "popover-sheet", "line-length", "phone-width")
+APART = (
+    "fluid-zoom",
+    "tabs-narrow",
+    "popover-sheet",
+    "line-length",
+    "phone-width",
+    "fluid-width",
+    "text-resize",
+    "short-viewport",
+    "safe-area",
+    "rtl-layout",
+)
+RESIZED = {k.key: k.title for k in TEXT_KINDS if k.fails}
 UNREAD = "a style sheet from another origin cannot be read"
 
 
@@ -476,7 +491,14 @@ async ({ cta, focal }) => {
   const crosses = (a, b) => { const c = intersect(a, b); return w(c) > CROSS && h(c) > CROSS; };
   const within = (a, b) => a.left >= b.left - EDGE && a.right <= b.right + EDGE && a.top >= b.top - EDGE && a.bottom <= b.bottom + EDGE;
   const pairs = new Map();
-  const note = (subject, detail) => { if (!pairs.has(subject) || detail.startsWith('hidden')) pairs.set(subject, detail); };
+  const note = (subject, detail, clears = false) => {
+    const had = pairs.get(subject);
+    if (!had || (had.clears && !clears) || detail.startsWith('hidden')) pairs.set(subject, { detail, clears });
+  };
+  const pinnedLow = (t) => t.r.top > innerHeight / 2 && (() => {
+    for (let e = t.el; e; e = e.parentElement) if (['fixed', 'sticky'].includes(css(e).position)) return true;
+    return false;
+  })();
 
   const sorted = texts.slice().sort((a, b) => a.r.top - b.r.top);
   for (let i = 0; i < sorted.length; i++) {
@@ -485,7 +507,7 @@ async ({ cta, focal }) => {
       const b = sorted[j];
       if (a.block === b.block || !crosses(a.r, b.r)) continue;
       const names = [label(a.block), label(b.block)].sort();
-      note(`${names[0]} and ${names[1]}`, 'text lines cross');
+      note(`${names[0]} and ${names[1]}`, 'text lines cross', pinnedLow(a) !== pinnedLow(b));
     }
   }
 
@@ -512,7 +534,7 @@ async ({ cta, focal }) => {
   }
   release();
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  for (const [subject, detail] of pairs) add('overlap', subject, detail);
+  for (const [subject, { detail, clears }] of pairs) faults.push({ kind: 'overlap', subject, detail, clears });
 
   if (cta !== null) {
     const matched = matching(cta);
@@ -764,7 +786,11 @@ def load_drawn(page, url, width, heights, *, view=None):
 
 
 def unplaced(fault):
-    return {k: v for k, v in fault.items() if k not in ("place", "share", "reflow")}
+    return {
+        k: v
+        for k, v in fault.items()
+        if k not in ("place", "share", "reflow", "clears")
+    }
 
 
 def text_faults(base, got, *, grow=None):
@@ -827,10 +853,23 @@ def zoomed_at(page_as, at, width, base):
     return text_faults(base, got, grow=factor)
 
 
-def sized_at(page_as, at, width, base, *, raised):
+def sized_at(page_as, at, width, *, raised):
     page = page_as(conditions.device(width), raised)
     load_drawn(page, at.url, width, at.heights)
-    return text_faults(base, measure(page, None), grow=at.modes["size"].value)
+    return measure(page, None)
+
+
+def resize_faults(base, sized, size):
+    still = {**sized, "faults": [f for f in sized["faults"] if not f.get("clears")]}
+    return [
+        {
+            "kind": "text-resize",
+            "subject": f["subject"],
+            "detail": f"{RESIZED[f['kind']]}, with text at {size * 100:g}%: {f['detail']}",
+        }
+        for f in text_faults(base, still)
+        if f["kind"] in RESIZED
+    ]
 
 
 class Records:
@@ -840,6 +879,16 @@ class Records:
         self.fluid = records.with_label(records.FLUID_JS, flow.LABEL_JS)
         self.inset = records.with_label(records.INSET_JS, flow.LABEL_JS)
         self.sheet = records.with_label(records.SHEET_JS, flow.LABEL_JS)
+        self.scripts = {
+            name: flow.CLIP_JS + records.with_label(js, flow.LABEL_JS)
+            for name, js in (
+                ("containers", loads.CONTAINERS_JS),
+                ("pinned", loads.PINNED_JS),
+                ("covered", loads.COVERED_JS),
+                ("edges", loads.EDGES_JS),
+                ("mirror", loads.MIRROR_JS),
+            )
+        }
         self.measure = (
             siblings.load(HERE, "check-measure.py")
             if "line-length" in self.checks
@@ -849,6 +898,7 @@ class Records:
             siblings.load(HERE, "box-edge.py") if "text-edge" in self.checks else None
         )
         self.found = collections.defaultdict(list)
+        self.in_views = []
         self.seen = set()
         self.notes = []
         self.unmet = {}
@@ -921,6 +971,10 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     uneven = records.uneven_columns(got["textColumns"])
     rec.add(width, got["faults"], got["seen"])
+    if "fluid-width" in rec.checks:
+        got["notes"]["containers"] = page.evaluate(
+            rec.scripts["containers"], records.EDGE
+        )
     rec.notes.append((width, got["notes"]))
     rec.navs.append((width, got["navs"]))
     rec.bars.update(got["bars"])
@@ -1020,6 +1074,13 @@ def records_after(browser, at, rec, page_as, *, tick):
             rec.seen.add("logo-version")
         for w, faults in records.logo_faults(logos):
             rec.add(w, faults)
+    if "fluid-width" in checks:
+        chains = sorted((w, n["containers"]) for w, n in rec.notes)
+        if any(chain for _, chain in chains):
+            rec.seen.add("fluid-width")
+        for w, faults in loads.container_faults(chains, records.EDGE).items():
+            rec.add(w, faults)
+    _in_views(browser, at, rec, page_as, tick=tick)
     if "tabs-narrow" in checks:
         off = runner.new_context(browser, java_script_enabled=False, **conditions.PHONE)
         off.set_default_timeout(at.timeout)
@@ -1077,13 +1138,86 @@ def records_after(browser, at, rec, page_as, *, tick):
             tick(popover=(n, len(popped)))
 
 
+def _in_views(browser, at, rec, page_as, *, tick):
+    checks = rec.checks
+
+    def load_view(page, view):
+        load_drawn(page, at.url, view[0], at.heights, view=view)
+
+    def short():
+        page = page_as(conditions.PHONE)
+        under = checks["short-viewport"].value["under"]
+        return loads.pinned_faults(
+            page, load_view, rec.scripts, under=under, edge=records.EDGE
+        )
+
+    def safe():
+        context = runner.new_context(browser, **conditions.PHONE)
+        context.set_default_timeout(at.timeout)
+        try:
+            page = context.new_page()
+            return loads.edge_faults(page, load_view, rec.scripts, edge=records.EDGE)
+        finally:
+            context.close()
+
+    def mirror():
+        low, high = at.devices
+        found, seen = {}, False
+        for width in {min(max(w, low), high) for w in loads.MIRRORED_AT}:
+            read = []
+            for direction in ("ltr", "rtl"):
+                with conditions.open_page(
+                    browser,
+                    at.url,
+                    init_scripts=(conditions.direction_js(direction),),
+                    width=width,
+                    viewport={
+                        "width": width,
+                        "height": conditions.height_at(width, at.heights),
+                    },
+                    timeout=at.timeout,
+                ) as page:
+                    conditions.settle(page)
+                    conditions.refuse_failed_faces(page)
+                    read.append(
+                        page.evaluate(
+                            rec.scripts["mirror"], [at.parts.get("logo"), records.EDGE]
+                        )
+                    )
+            faults = loads.mirror_faults(*read)
+            if faults is None:
+                rec.unmet["rtl-layout"] = (
+                    "the page stays right to left under dir=ltr, with no left-to-right render to set it against"
+                )
+                return {}, False
+            found[width] = faults
+            seen = seen or loads.mirrored(read[0])
+        return found, seen
+
+    asked = [
+        (name, judge)
+        for name, judge in (
+            ("short-viewport", short),
+            ("safe-area", safe),
+            ("rtl-layout", mirror),
+        )
+        if name in checks
+    ]
+    for n, (name, judge) in enumerate(asked, 1):
+        found, seen = judge()
+        rec.in_views += sorted(found.items())
+        if seen:
+            rec.seen.add(name)
+        tick(view=(n, len(asked)))
+
+
 class Viewer:
     def __init__(self, browser, at, rec):
         self.browser, self.at, self.pages = browser, at, {}
         defaults = (
             self.page_at(conditions.LOW).evaluate(DEFAULT_SIZES_JS)
             if "size" in at.text
-            or (rec and {"fluid-zoom", "label-value"} & set(at.checks))
+            or (rec and {"fluid-zoom", "label-value", "text-resize"} & set(at.checks))
             else None
         )
         self.raised = None
@@ -1092,7 +1226,11 @@ class Viewer:
             self.raised = tuple(round(px * factor) for px in defaults)
         self.safe, self.record_sizes = None, {}
         if rec:
-            for name, key in (("fluid-zoom", "grow"), ("label-value", "size")):
+            for name, key in (
+                ("fluid-zoom", "grow"),
+                ("label-value", "size"),
+                ("text-resize", "size"),
+            ):
                 if name in at.checks:
                     factor = at.checks[name].value[key]
                     self.record_sizes[name] = tuple(
@@ -1146,6 +1284,16 @@ def at_width(viewer, at, width, rec):
             raised=viewer.record_sizes,
             safe=viewer.safe,
         )
+    sized = functools.cache(
+        lambda raised: sized_at(viewer.page_as, at, width, raised=raised)
+    )
+    if part and "text-resize" in rec.checks:
+        size = rec.checks["text-resize"].value["size"]
+        part.add(
+            width,
+            resize_faults(base, sized(viewer.record_sizes["text-resize"]), size),
+            ["text-resize"] if base["sizes"] else [],
+        )
     text = {}
     if "spacing" in at.text:
         text["spacing"] = spaced_at(page, at, width, base)
@@ -1154,7 +1302,9 @@ def at_width(viewer, at, width, rec):
         if got is not None:
             text["zoom"] = got
     if "size" in at.text:
-        text["size"] = sized_at(viewer.page_as, at, width, base, raised=viewer.raised)
+        text["size"] = text_faults(
+            base, sized(viewer.raised), grow=at.modes["size"].value
+        )
     return width, looping, base["arts"], faults, part, text
 
 
@@ -1562,6 +1712,8 @@ def main(argv):
         at.unmet.update(rec.unmet)
         swept = [(w, rec.found.get(w, [])) for w in sorted(rec.found)]
         record_runs = ranges(swept, RECORD_KINDS)
+        for view in rec.in_views:
+            record_runs += ranges([view], RECORD_KINDS)
         by_mode = collections.defaultdict(list)
         for r in record_runs:
             by_mode[r["kind"]].append(r)

@@ -3192,6 +3192,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/layout-loads.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/ledger-check.test.js": [
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
@@ -3459,6 +3463,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/two_origins.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/type-sizes.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

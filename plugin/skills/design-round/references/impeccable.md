@@ -77,7 +77,7 @@ The precedence levels are the house's [source precedence](../../design-critique/
 - **Device-width breakpoints** (`adapt`: "Mobile: 320px-767px…", "640, 768, 1024px"): struck, for `vault.breakpoints`, as `adapt`'s own next line says.
 - **Ripples as touch feedback** (`adapt`: "ripples, highlights"): `vault.press-state`. The touch feedback stands; the ripple is struck as its form, since it is one design system's pressed-state value and a value comes from the project's value system ([dependency order](../../design-critique/references/house-principles.md#dependency-order), step 4).
 - **At most 4 visible options** (`critique`: "≤4 visible options", "8+ items: Overloaded"): struck as a count, for `vault.option-sets`. Short-term memory limits what a visitor holds, not what a grouped list can show.
-- **The mode by document type** (`SKILL.md` §Modes: Read is "Docs, articles, guides, help, changelogs"): design-round's [mode test](../SKILL.md#the-mode-test), which sorts by the reader's act. A guide followed step by step is a task, and [Diátaxis](https://diataxis.fr/compass/) too sorts a page by whether it directs action or describes, for work or for study.
+- **The mode by document type** (`SKILL.md` §Modes: Read is "Docs, articles, guides, help, changelogs"): design-round's [mode test](../SKILL.md#the-mode-test), which sorts by the reader's act. A guide followed step by step is a task.
 
 ### Conditions added
 

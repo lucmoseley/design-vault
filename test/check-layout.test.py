@@ -802,7 +802,8 @@ class Detectors(unittest.TestCase):
 
     def test_the_record_reloads_print_their_own_lines_834(self):
         self.assert_units_counted(
-            DONE["records-overlay"][2], ["width", "tab", "popover", "screenshot"]
+            DONE["records-overlay"][2],
+            ["width", "view", "tab", "popover", "screenshot"],
         )
 
     def test_a_clean_page_exits_0(self):
@@ -1739,7 +1740,7 @@ class Records(unittest.TestCase):
     ):
         for name, kinds in (
             ("records-site", {"line-length", "footer-narrow"}),
-            ("records-app", {"safe-bottom"}),
+            ("records-app", {"safe-bottom", "short-viewport", "safe-area"}),
             ("records-overlay", set()),
         ):
             got = DONE[name][3]["records"]

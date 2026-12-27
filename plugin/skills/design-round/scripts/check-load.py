@@ -93,6 +93,11 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       line, a link in the footer matches RE by its text or
                       address
 
+  preload files <= N  the font files the page's <link rel="preload" as="font">
+                      name are N at most, each a woff2 file by its bytes, its
+                      link with crossorigin, and each draws text in the first
+                      view at PHONE_WIDTH or DESKTOP_WIDTH (conditions.py)
+
 Each record id's finding is fail where any check misses, else not judged
 where a check could not run, else pass, or no match where nothing on the page
 fell under a check. DIR/files.json holds every finding and each file read; an
@@ -289,6 +294,7 @@ CHECKS = {
     "vector": re.compile(r"icon\s*<=\s*(\d+(?:\.\d+)?)px"),
     "banner": re.compile(r"(\S.*)"),
     "cookies-page": re.compile(r"(\S.*)"),
+    "preload": re.compile(r"files\s*<=\s*(\d+)"),
 }
 # CSS Fonts 4's generic families, and two vendor system-font keywords:
 # https://www.w3.org/TR/css-fonts-4/#generic-font-families
@@ -349,6 +355,8 @@ WIDTHS = {
     200: "ultra-expanded",
 }
 SMALL_CAPS = {"small-caps": ("smcp",), "all-small-caps": ("smcp", "c2sc")}
+# https://www.w3.org/TR/WOFF2/#woff20Header
+WOFF2 = b"wOF2"
 # Image file signatures: https://mimesniff.spec.whatwg.org/#matching-an-image-type-pattern
 RASTER = (
     (b"\x89PNG\r\n\x1a\n", "PNG"),
@@ -373,7 +381,7 @@ def _line_value(n, check, m):
     raw = m[1]
     if check in ("distinct", "opsz", "vector"):
         return float(raw)
-    if check in ("tabular", "variable"):
+    if check in ("tabular", "variable", "preload"):
         return int(raw)
     if check == "banner":
         return [t.strip() for t in raw.split(",") if t.strip()]
@@ -474,6 +482,8 @@ READ_JS = (
   const footer = [...document.querySelectorAll('footer, [role="contentinfo"]')];
   return {
     faces, unreadSheets, texts, images,
+    preloads: [...document.querySelectorAll('link[rel~="preload" i][as="font" i][href]')]
+      .map((l) => ({ href: l.href, crossorigin: l.hasAttribute("crossorigin") })),
     scripts: [...document.scripts].filter((s) => !s.src).map((s) => s.textContent),
     styles: [...document.querySelectorAll("style")].map((s) => s.textContent),
     inline: [...document.querySelectorAll("[style]")].map((e) => [where(e), e.getAttribute("style")]),
@@ -610,6 +620,75 @@ def unbrotli(context):
         server.shutdown()
 
 
+FIRST_VIEW_JS = r"""
+() => {
+  const texts = [];
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+    const el = n.parentElement;
+    if (!n.data.trim() || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const seen = [...range.getClientRects()].some((r) => r.width > 0 && r.height > 0
+      && r.top < innerHeight && r.bottom > 0 && r.left < innerWidth && r.right > 0);
+    if (!seen) continue;
+    if (!el.hasAttribute("data-vault-first")) {
+      el.setAttribute("data-vault-first", texts.length);
+      texts.push("");
+    }
+    texts[el.getAttribute("data-vault-first")] += n.data;
+  }
+  return texts;
+}
+"""
+
+
+FETCH_JS = r"""
+async (url) => {
+  try {
+    const got = await fetch(url);
+    return got.ok ? [...new Uint8Array(await got.arrayBuffer())] : null;
+  } catch (e) { return null; }
+}
+"""
+
+
+def _platform_fonts(cdp, attribute, count):
+    cdp.send("DOM.enable")
+    cdp.send("CSS.enable")
+    root = cdp.send("DOM.getDocument")["root"]["nodeId"]
+    fonts = []
+    for n in range(count):
+        node = cdp.send(
+            "DOM.querySelector",
+            {"nodeId": root, "selector": f'[{attribute}="{n}"]'},
+        )["nodeId"]
+        got = cdp.send("CSS.getPlatformFontsForNode", {"nodeId": node})
+        fonts.append(got["fonts"])
+    return fonts
+
+
+def _first_views(context, url, timeout):
+    seen = []
+    for width in (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH):
+        page = context.new_page()
+        try:
+            page.set_default_timeout(timeout)
+            probe.layout.load(page, url, width, conditions.HEIGHTS)
+            conditions.family_by_failed_face(page)
+            texts = page.evaluate(FIRST_VIEW_JS)
+            fonts = _platform_fonts(
+                context.new_cdp_session(page), "data-vault-first", len(texts)
+            )
+            seen += [
+                {"text": text, "fonts": used}
+                for text, used in zip(texts, fonts, strict=True)
+            ]
+        finally:
+            page.close()
+    return seen
+
+
 def read_files(browser, url, *, declared, timeout):
     context = runner.new_context(browser)
     try:
@@ -624,18 +703,11 @@ def read_files(browser, url, *, declared, timeout):
             READ_JS,
             {"icon": declared.get("icon"), "banner": declared.get("cookie-banner")},
         )
-        cdp = context.new_cdp_session(page)
-        cdp.send("DOM.enable")
-        cdp.send("CSS.enable")
-        root = cdp.send("DOM.getDocument")["root"]["nodeId"]
-        for n, text in enumerate(read["texts"]):
-            node = cdp.send(
-                "DOM.querySelector",
-                {"nodeId": root, "selector": f'[data-vault-net="{n}"]'},
-            )["nodeId"]
-            text["fonts"] = cdp.send("CSS.getPlatformFontsForNode", {"nodeId": node})[
-                "fonts"
-            ]
+        used = _platform_fonts(
+            context.new_cdp_session(page), "data-vault-net", len(read["texts"])
+        )
+        for text, fonts in zip(read["texts"], used, strict=True):
+            text["fonts"] = fonts
             text["failed_families"] = _failed_for(page, text, failed.values())
         from playwright.sync_api import Error as PlaywrightError
 
@@ -650,6 +722,10 @@ def read_files(browser, url, *, declared, timeout):
                 except PlaywrightError as exc:
                     expected(exc, "said as not judged")
                     unread.append((r.url, kind, runner.first_line(exc)))
+        for href in {link["href"] for link in read["preloads"]} - set(bodies):
+            data = page.evaluate(FETCH_JS, href)
+            if data is not None:
+                bodies[href] = ("font", bytes(data))
         read["faces_unread"] = []
         for href in read.pop("unreadSheets"):
             kind, body = bodies.get(href, (None, None))
@@ -699,6 +775,9 @@ def read_files(browser, url, *, declared, timeout):
             ]
             for family, weight, style, width in faces
         ]
+        read["first_view"] = (
+            _first_views(context, url, timeout) if read["preloads"] else []
+        )
         read["failed_faces"] = list(failed)
         read["cookies"] = context.cookies()
         read["stores"] = page.evaluate(STORES_JS)
@@ -828,6 +907,7 @@ def findings(table, read, *, declared):
         "variable": _variable,
         "opsz": _opsz,
         "vector": _vector,
+        "preload": _preload,
         "banner": functools.partial(_banner, declared=declared),
         "cookies-page": functools.partial(
             _cookies_page,
@@ -881,6 +961,43 @@ def _coverage(answers, line, read, faces):
                 t["where"],
                 f"{used['glyphCount']} glyph(s){missing} of {_quote(t['text'])} fall to "
                 f"{used['familyName']}, {how}, not {stack[0]}",
+            )
+
+
+def _preload(answers, line, read, faces):
+    links = read["preloads"]
+    if not links:
+        return
+    answers.met(line)
+    files = list(dict.fromkeys(link["href"] for link in links))
+    if len(files) > line.value:
+        answers.miss(
+            line,
+            "head",
+            f"preloads {len(files)} font files, over {line.value}: "
+            f"{', '.join(map(_short, files))}",
+        )
+    drawing = {
+        src
+        for text in read["first_view"]
+        for used in text["fonts"]
+        for src, font in faces.files(used)
+        if any(ord(c) in font.chars for c in text["text"] if not c.isspace())
+    }
+    for link in links:
+        href = link["href"]
+        where = f"preload of {_short(href)}"
+        if not link["crossorigin"]:
+            answers.miss(line, where, "has no crossorigin, so the file loads twice")
+        _, data = read["bodies"].get(href, (None, None))
+        if data is None:
+            answers.unjudged(line, where, "its file was not read")
+            continue
+        if not data.startswith(WOFF2):
+            answers.miss(line, where, "is not a woff2 file")
+        elif href not in drawing:
+            answers.miss(
+                line, where, "draws no text in the first view of a phone or a desktop"
             )
 
 
