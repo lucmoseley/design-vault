@@ -301,6 +301,10 @@ class RedrawnOverlays(unittest.TestCase):  # #868
         page.evaluate("() => { menus.firstChild.innerHTML += ''; }")
         self.assertFalse(overlay.close(page, ov, by="click")["open"])
 
+    def test_a_renamed_trigger_is_found_again_by_its_id(self):
+        page, ov = self.opened("redraws=whole&renames&bare")
+        self.assertFalse(overlay.open(page, ov)["gone"])
+
     def test_the_wrapper_of_a_renamed_trigger_is_not_taken_for_its_menu(self):
         page, ov = self.opened("redraws=whole&unnamed&renames&bare")
         state = overlay.open(page, ov)

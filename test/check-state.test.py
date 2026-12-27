@@ -479,6 +479,7 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             "submit",
             "landing",
             "onload",
+            "soon",
             "redirect&again",
             "saved",
             "returns",
@@ -504,11 +505,13 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
                 self.assertEqual(self.judged(query), "vault.time-limit: no match")
 
     def test_a_page_that_asks_to_leave_and_gets_no_answer_is_not_judged(self):
-        self.assertRegex(
-            self.judged("slow"),
-            r"^vault\.time-limit: not judged\n"
-            r"  \? \[time-limit\] the page: it asks for \S+/slow 1800 s after load, and nothing came within 5 s$",
-        )
+        for query in ("slow", "slow&again"):
+            with self.subTest(query):
+                self.assertRegex(
+                    self.judged(query),
+                    r"^vault\.time-limit: not judged\n"
+                    r"  \? \[time-limit\] the page: it asks for \S+/slow 1800 s after load, and nothing came within 5 s$",
+                )
 
     def test_a_load_or_a_leave_the_page_hides_is_not_judged(self):
         for query, said in (
