@@ -8,6 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
+from fail_open import expected  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -80,6 +81,10 @@ FAILED_FACES_JS = r"""
 NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
 TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
 
+PLAIN_UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+)
 SCHEMES = ("light", "dark")
 # https://playwright.dev/python/docs/api/class-browser#browser-new-context-option-color-scheme
 SCHEME_UNSET = "light"
@@ -220,6 +225,30 @@ def open_page(
         yield page
     finally:
         context.close()
+
+
+def clear_run(prog, out, manifest, images_of):
+    path = os.path.join(out, manifest)
+    try:
+        with open(path, encoding="utf8") as fh:
+            images = images_of(json.load(fh))
+    except FileNotFoundError as exc:
+        expected(exc, "no earlier run to clear")
+        return
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        print(
+            f"{prog}: {path} is not a run this script wrote ({exc!r}); "
+            "delete it and the images beside it",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    for name in {*images, manifest}:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(out, os.path.basename(name)))
+
+
+def stamp(when):
+    return when.strftime("%Y%m%dT%H%M%SZ")
 
 
 def date_shown(page):
