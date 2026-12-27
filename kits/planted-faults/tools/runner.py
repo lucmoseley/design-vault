@@ -221,7 +221,8 @@ def fence(text):
     return None
 
 
-def run_child(folder, prompt, flags, expect, *, valid=None):
+def run_child(folder, prompt, flags, expect, *, valid=None, model=None):
+    model = model or MODEL
     done = folder / "result.json"
     if done.exists() and json.load(open(done)).get("parsed") is not None:
         return True
@@ -231,7 +232,7 @@ def run_child(folder, prompt, flags, expect, *, valid=None):
         t0 = time.time()
         try:
             p = subprocess.run(
-                [claude_bin(), *CONFINED, *flags, "--model", MODEL],
+                [claude_bin(), *CONFINED, *flags, "--model", model],
                 cwd=folder,
                 input=prompt,
                 capture_output=True,
@@ -282,7 +283,7 @@ def run_child(folder, prompt, flags, expect, *, valid=None):
                     "cost": final.get("total_cost_usd"),
                     "turns": final.get("num_turns"),
                     "secs": round(time.time() - t0),
-                    "model": MODEL,
+                    "model": model,
                     "attempt": attempt,
                 },
                 open(done, "w"),
@@ -316,6 +317,36 @@ def findings_of(run, critic, cid):
     ]
 
 
+def parts_of(html, packet):
+    mapped = subprocess.run(
+        [
+            sys.executable,
+            str(VAULT / "plugin/skills/design-round/scripts/parts-map.py"),
+            str(html),
+            "--out",
+            str(packet / "pm"),
+        ],
+        capture_output=True,
+        text=True,
+        cwd=VAULT,
+        timeout=RENDER_TIMEOUT,
+    )
+    if mapped.returncode > 1 or not (packet / "pm/parts.json").exists():
+        raise RuntimeError(
+            f"parts-map.py exit {mapped.returncode} on {html}: {mapped.stderr.strip()}"
+        )
+    subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "tools/parts-txt.py"),
+            str(packet / "pm/parts.json"),
+            str(packet / "parts.txt"),
+        ],
+        check=True,
+        cwd=ROOT,
+    )
+
+
 def render(page_dir, packet, parts=True):
     packet.mkdir(parents=True, exist_ok=True)
     if (packet / "overview.png").exists():
@@ -332,28 +363,7 @@ def render(page_dir, packet, parts=True):
         timeout=RENDER_TIMEOUT,
     )
     if parts:
-        subprocess.run(
-            [
-                sys.executable,
-                str(VAULT / "plugin/skills/design-round/scripts/parts-map.py"),
-                str(idx),
-                "--out",
-                str(packet / "pm"),
-            ],
-            capture_output=True,
-            cwd=VAULT,
-            timeout=RENDER_TIMEOUT,
-        )
-        subprocess.run(
-            [
-                sys.executable,
-                str(ROOT / "tools/parts-txt.py"),
-                str(packet / "pm/parts.json"),
-                str(packet / "parts.txt"),
-            ],
-            check=True,
-            cwd=ROOT,
-        )
+        parts_of(idx, packet)
     from PIL import Image
     import glob
 
@@ -367,7 +377,7 @@ def render(page_dir, packet, parts=True):
     full.save(packet / "overview.png")
 
 
-def require_canary():
+def require_canary(*, model=None):
     f = WORK / "canary.json"
     installed = subprocess.run(
         [claude_bin(), "--version"], capture_output=True, text=True
@@ -376,7 +386,7 @@ def require_canary():
     if not held.get("held") or [held.get("claude_code")] != installed:
         sys.exit(
             f"no canary held on Claude Code {' '.join(installed) or '?'} in {f}: "
-            f"run node calibration-critic.js --canary --model {MODEL} --out {f} first"
+            f"run node calibration-critic.js --canary --model {model or MODEL} --out {f} first"
         )
 
 

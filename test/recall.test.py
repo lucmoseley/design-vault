@@ -1,26 +1,43 @@
+import io
 import json
 import os
 import pathlib
+import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 VAULT = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(VAULT / "plugin/skills/design-round/scripts"))
-import siblings  # noqa: E402
-
-HERE = tempfile.mkdtemp()
-with mock.patch.dict(os.environ, {"RECALL_WORK": HERE}):
-    recall = siblings.load(str(VAULT / "kits/recall/tools"), "recall.py")
+SCRIPT = VAULT / "kits/recall/tools/recall.py"
 SET = VAULT / "kits/recall"
-FULL_RUNS = {"P": 4, "W": 1, "T": 1, "G": 1}
-SHORT_RUNS = {"P": 2, "W": 1}
+CLAUDE = VAULT / "test/claude-fake.js"
+VERSION = "2.1.358 (Claude Code)"
+CHILD_MODES = ("confirm", "critics", "match", "group", "real")
+CRITICS = ("--critics", "P=2,W,T,G", "--jobs", "1")
+PAGE = {"id": "p01", "source": "hcb", "viewport": [400, 300], "brief": "A page."}
+PANE_PAGE = """<!doctype html><title>Pane</title><style>body{margin:0;height:500px}
+div{height:200px;overflow-y:auto}p{margin:0;height:200px}</style>
+<div><p style="background:#f00">Top</p><p style="background:#0f0">Below</p></div>"""
+GH_STUB = """#!/usr/bin/env python3
+import sys
+assert sys.argv[1:] == ["api", "repos/o/r/issues/comments/7"]
+print({body!r})
+"""
 
 
-def tearDownModule():
-    shutil.rmtree(HERE)
+def fault(fid, source, **more):
+    row = {"id": fid, "page": fid.split(".")[0], "source": source}
+    return row | {"what": "x", "where": "y"} | more
+
+
+def verdicts(**said):
+    return {"verdicts": {k: {"verdict": v} for k, v in said.items()}}
+
+
+def model_of(call):
+    return call["args"][call["args"].index("--model") + 1]
 
 
 # #828
@@ -48,227 +65,221 @@ class PublicSet(unittest.TestCase):
         self.assertEqual({r["source"] for r in self.key}, {"hcb"})
 
 
-# #828
-class Blindness(unittest.TestCase):
-    def test_a_finding_loses_the_rule_id_that_names_its_critic(self):
-        self.assertEqual(
-            recall.plain_words("The label is small (`vault.type-floor`, vault.size)."),
-            "The label is small.",
-        )
-        self.assertEqual(
-            recall.plain_words("Too dense, per `rules/tone.md`."), "Too dense, per."
-        )
+class Kit:
+    def __init__(self, *key):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.work = self.tmp / "work"
+        self.env = os.environ | {
+            "RECALL_SET": str(self.tmp / "set"),
+            "RECALL_PRIVATE": str(self.tmp / "private"),
+            "RECALL_WORK": str(self.work),
+            "HEALTH_REPO": str(self.tmp / "app"),
+            "WFC_GH": str(self.tmp / "gh"),
+            "WFC_CLAUDE_BIN": str(CLAUDE),
+            "FAKE_CLAUDE_VERSION": VERSION,
+            "FAKE_CLAUDE_REPLIES": str(self.tmp / "replies.json"),
+        }
+        where = {"repo": "o/r", "comments": [7]}
+        data = {"pages": [PAGE], "private": where, "judges": {"p01": 5}}
+        self.write("set/pages.json", data)
+        self.write("set/key.json", key)
+        for name in ("brief.md", "parts.txt", "shots/shot-01.png"):
+            self.write(f"work/packets/p01/{name}", name)
 
-    def test_a_scorer_sees_shuffled_ids_and_no_source(self):
-        with tempfile.TemporaryDirectory() as d:
-            folder = pathlib.Path(d) / "match/p01-1"
-            rows = [{"src": f"r1:W:{i}", "fault": str(i)} for i in range(9)]
-            ids = recall.blind(folder, "findings", rows, seed="s")
-            shown = (folder / "findings.json").read_text()
-            self.assertNotIn("r1:W", shown)
-            self.assertEqual([f.name for f in folder.iterdir()], ["findings.json"])
-            for r in json.loads(shown):
-                self.assertEqual(ids[r["id"]], f"r1:W:{r['fault']}")
-            with self.assertRaises(SystemExit):
-                recall.blind(folder, "findings", rows[:3], seed="s")
+    def write(self, name, data):
+        path = self.tmp / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data if isinstance(data, str) else json.dumps(data))
+
+    def read(self, name):
+        return json.loads((self.tmp / name).read_text())
+
+    def run(self, *args, code=0):
+        cmd = [sys.executable, str(SCRIPT), *args]
+        done = subprocess.run(cmd, env=self.env, capture_output=True, text=True)
+        if done.returncode != code:
+            raise AssertionError(f"exit {done.returncode}: {done.stdout}{done.stderr}")
+        return done
+
+    def serve(self, *replies):
+        said = [{"text": f"```json\n{json.dumps(r)}\n```"} for r in replies]
+        self.write("replies.json", said)
+        self.calls = self.tmp / f"calls-{len(list(self.tmp.glob('calls-*')))}.jsonl"
+        self.calls.touch()
+        self.env["FAKE_CLAUDE_LOG"] = str(self.calls)
+
+    def called(self):
+        return [json.loads(line) for line in self.calls.read_text().splitlines()]
+
+    def step(self, mode, *replies):
+        self.serve(*replies)
+        self.run(mode, *CRITICS)
+        calls = self.called()
+        if len(calls) != len(replies):
+            raise AssertionError(f"{mode} made {len(calls)} calls, not {len(replies)}")
+        return calls
+
+
+class Refusals(unittest.TestCase):
+    def setUp(self):
+        self.kit = Kit(fault("p01.1", "hcb", judges=["a"]))
+        self.addCleanup(shutil.rmtree, self.kit.tmp)
+
+    def refused(self, *args, code=1):
+        return self.kit.run(*args, code=code).stderr
+
+    def test_no_child_starts_before_the_canary_holds(self):
+        self.kit.serve({})
+        for mode in CHILD_MODES:
+            self.assertIn("no canary held", self.refused(mode), mode)
+        self.assertEqual(self.kit.called(), [])
+
+    def test_a_page_or_critic_the_set_has_not_is_named(self):
+        self.assertIn("no page p99", self.refused("packets", "--pages", "p99"))
+        for bad in ("X", "P=0", "P=x"):
+            said = self.refused("critics", "--critics", bad, code=2)
+            self.assertIn(f"{bad}: a critic of P, W, T, G", said)
+
+    def test_a_score_before_the_second_reader_has_run_is_refused(self):
+        self.assertIn("no second reader on p01", self.refused("tally"))
+
+
+class Private(unittest.TestCase):
+    def setUp(self):
+        self.kit = Kit()
+        self.addCleanup(shutil.rmtree, self.kit.tmp)
+
+    def git(self, *args):
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        cmd = ["git", "-C", str(self.kit.tmp / "app"), *who, *args]
+        return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+    def test_a_private_page_is_fetched_and_shot_to_the_end_of_its_pane(self):
+        from PIL import Image
+
+        self.kit.write("app/guides/a.html", PANE_PAGE)
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("commit", "-qm", "page")
+        sha = self.git("rev-parse", "HEAD").strip()
+        page = PAGE | {"id": "h01", "sha": sha, "repo": "app", "path": "guides/a.html"}
+        half = json.dumps({"pages": [page], "key": [fault("h01.1", "luc")]})
+        body = json.dumps({"body": f"```json\n{half}\n```"})
+        self.kit.write("gh", GH_STUB.format(body=body))
+        (self.kit.tmp / "gh").chmod(0o755)
+
+        self.assertIn("1 pages, 1 faults", self.kit.run("private").stdout)
+        self.kit.run("packets", "--pages", "h01")
+        packet = self.kit.work / "packets/h01"
+        shots = sorted((packet / "shots").iterdir())
+        self.assertEqual([s.name for s in shots], [f"shot-0{n}.png" for n in (1, 2, 3)])
+        images = [Image.open(io.BytesIO(shots[n].read_bytes())) for n in (0, 2)]
+        colours = [im.convert("RGB").getpixel((200, 100)) for im in images]
+        self.assertEqual(colours, [(255, 0, 0), (0, 255, 0)])
+        brief = (packet / "brief.md").read_text()
+        self.assertIn("A pane scrolls inside the page", brief)
+        self.assertTrue((packet / "parts.txt").exists())
+
+
+def confirm(kit):
+    minor = verdicts(f1="minor", f2="minor", f3="minor")
+    kit.step("confirm", verdicts(f1="minor"), minor)
+    folder = "work/runs/score/confirm/p01-1"
+    reply = kit.read(f"{folder}/result.json")
+    for shown, known in kit.read(f"{folder}.ids.json").items():
+        said = "fix" if known == "p01.2" else "absent"
+        reply["parsed"]["verdicts"][shown]["verdict"] = said
+    kit.write(f"{folder}/result.json", reply)
+
+
+def judge(kit):
+    gate = VAULT / "plugin/skills/design-round/scripts/gate.js"
+    rules = VAULT / "plugin/skills/design-critique/rules"
+    cmd = f"node {gate} list --asset web-surface --fact has-cta --look {rules}".split()
+    asked = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    passes = int(re.search(r"in (\d+) passes", asked).group(1))
+    ids = re.findall(r"^\d+\. (vault\.[\w-]+)", asked, re.MULTILINE)
+    answers = {q: {"answer": "yes", "evidence": "seen"} for q in ids}
+    answers[ids[0]] = {"answer": "No", "evidence": "small (vault.type-floor)"}
+    found = {"findings": [{"where": "Header", "fault": "Too small."}]}
+    none = {"findings": []}
+    gate_replies = [{"answers": {}}] + [{"answers": answers}] * passes
+    return passes, kit.step("critics", found, none, none, none, *gate_replies)
+
+
+class Score(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = kit = Kit(
+            fault("p01.1", "hcb", judges=["a"]),
+            fault("p01.2", "plain13"),
+            fault("p01.3", "plain13"),
+        )
+        cls.addClassCleanup(shutil.rmtree, kit.tmp)
+        held = {"held": True, "claude_code": VERSION.split()[0]}
+        kit.write("work/canary.json", held)
+        confirm(kit)
+        cls.passes, cls.judged = judge(kit)
+        named = {"f1": "full", "f2": "full"}
+        wrong = {"matches": {"k1": {"f1": "Full"}, "k2": {}}}
+        match = {"matches": {"k1": named, "k2": named}}
+        cls.matched = kit.step("match", wrong, match, match, match)
+        whole = {"groups": [{"fault": "small", "findings": ["f1", "f2"]}]}
+        kit.step("group", {"groups": []}, whole)
+        fix, absent = verdicts(f1="fix"), verdicts(f1="absent")
+        kit.step("real", verdicts(f1="Fix"), fix, absent, fix)
+        kit.run("tally", *CRITICS, "--out", str(kit.tmp / "score.json"))
+
+    def test_the_modes_score_a_set_end_to_end(self):
+        got = self.kit.read("score.json")
+        second = got["second reader on the known faults"]
+        self.assertEqual(second["plain13"], {"fix": 1, "absent": 1})
+        self.assertEqual(second["hcb"], {"absent": 1})
+        self.assertEqual(got["recall"]["plain13"]["faults"], 1)
+        hcb = got["recall"]["hcb"]
+        self.assertEqual(hcb["faults"], 1)
+        for side, share in (("P", 0.5), ("P x2", 1), ("W", 0), ("G", 1), ("vault", 1)):
+            self.assertEqual(hcb[side]["full"], share, side)
+            self.assertEqual(got["found"][side]["fix a page"], share, side)
+        self.assertEqual(got["found"]["P x2"]["tokens a page"], 4)
+        self.assertEqual(got["found"]["G"]["tokens a page"], 2 * self.passes)
+        alone = {"P": [], "W": [], "T": [], "G": []}
+        self.assertEqual(hcb["full match by one critic alone"], alone)
+        self.assertEqual(hcb["full match by no critic"], [])
+
+    def test_critics_and_judges_run_on_different_models(self):
+        self.assertEqual({model_of(c) for c in self.judged}, {"claude-opus-5-6"})
+        self.assertEqual({model_of(c) for c in self.matched}, {"claude-sonnet-5-6"})
+
+    def test_a_rerun_keeps_finished_children_and_refuses_another_tests_folder(self):
+        self.kit.serve({})
+        self.kit.run("critics", *CRITICS)
+        self.assertEqual(self.kit.called(), [])
+        said = self.kit.run("group", "--critics", "P=2", code=1).stderr
+        self.assertIn("give this test its own RECALL_WORK", said)
+
+    # #828
+    def test_no_child_is_shown_the_known_faults_or_whose_finding_it_reads(self):
+        own = {"brief.md", "shots", "rules", "parts.txt", "look.txt"}
+        for call in self.judged:
+            held = {f.name for f in pathlib.Path(call["cwd"]).iterdir()}
+            extra = {f for f in held - own if not f.startswith("transcript")}
+            self.assertEqual(extra, {"result.json"})
+        for call in self.matched:
+            folder = pathlib.Path(call["cwd"])
+            shown = {f.name for f in folder.glob("*.json")}
+            self.assertEqual(shown, {"findings.json", "faults.json", "result.json"})
+            rows = json.loads((folder / "findings.json").read_text())
+            said = {r["fault"] for r in rows}
+            self.assertEqual(said, {"Header: Too small.", "small"})
+            self.assertEqual({tuple(r) for r in rows}, {("id", "fault")})
+            self.assertNotIn("p01.", (folder / "faults.json").read_text())
 
     def test_the_vault_critics_are_told_of_the_shots_they_get(self):
-        for critic in ("W", "T"):
-            prompt = recall.vault_prompt(critic)
-            self.assertIn("shot-01", prompt)
-            self.assertNotIn("desktop-", prompt)
-            self.assertNotIn("{EXTRA_FILES}", prompt)
-
-
-# #828
-class GatePasses(unittest.TestCase):
-    def test_the_look_list_is_cut_in_the_passes_gate_js_names(self):
-        self.assertEqual(
-            recall.pass_count("Look questions, in 4 passes of at most 20:"), 4
-        )
-        self.assertEqual(recall.pass_count("1. vault.a: Is it?"), 1)
-
-    def test_a_long_list_naming_no_pass_count_is_refused(self):
-        whole = "\n".join(f"{n}. vault.q-{n}: Is it?" for n in range(1, 22))
-        with self.assertRaises(ValueError):
-            recall.pass_count(whole)
-
-
-# #828
-class PrivateHalf(unittest.TestCase):
-    def test_one_json_block_of_pages_and_key_is_read(self):
-        half = {"pages": [{"id": "h01"}], "key": []}
-        body = f"Words.\n\n```json\n{json.dumps(half)}\n```\n"
-        self.assertEqual(recall.private_half(body), half)
-
-    def test_any_other_comment_is_refused(self):
-        for body in ("Words.", '```json\n{"pages": []}\n```'):
-            with self.assertRaises(ValueError):
-                recall.private_half(body)
-
-
-# #828
-class Rates(unittest.TestCase):
-    def test_a_critic_is_the_share_of_its_runs(self):
-        self.assertEqual(recall.rate("P", ["r1:P:0", "r3:P:2"], FULL_RUNS), 0.5)
-
-    def test_plain_run_k_times_is_the_any_of_k_estimate(self):
-        self.assertAlmostEqual(recall.rate("P x2", ["r1:P:0"], FULL_RUNS), 0.5)
-        self.assertEqual(recall.rate("P x4", ["r1:P:0"], FULL_RUNS), 1)
-        self.assertEqual(recall.rate("P x4", [], FULL_RUNS), 0)
-
-    def test_the_vault_names_what_any_of_its_critics_names(self):
-        self.assertEqual(recall.rate("vault", ["r1:T:0"], FULL_RUNS), 1)
-        self.assertEqual(recall.rate("vault", ["r1:P:0"], FULL_RUNS), 0)
-
-    def test_a_partial_match_is_no_full_one(self):
-        self.assertEqual(recall.rate("W", {"r1:W:0": 1}, FULL_RUNS, 2), 0)
-        self.assertEqual(recall.rate("W", {"r1:W:0": 1}, FULL_RUNS, 1), 1)
-
-    def test_versus_splits_each_item_between_the_sides(self):
-        items = [("p01", ["r1:W:0", "r1:P:0"]), ("p01", ["r2:P:0"]), ("p02", [])]
-        got = recall.versus(items, "P", FULL_RUNS)
-        p = got.pop("sign-flip p over pages")
-        self.assertEqual(
-            got, {"both": 0.2, "vault only": 0.8, "plain only": 0.2, "neither": 1.8}
-        )
-        self.assertEqual(p, 1)
-
-    def test_the_page_test_takes_each_page_as_one_cluster(self):
-        items = [(f"p{i // 5}", ["r1:W:0"]) for i in range(15)]
-        self.assertEqual(recall.page_test(items, "P", FULL_RUNS), 0.25)
-
-
-# #828
-class Verdicts(unittest.TestCase):
-    def test_sign_flip_is_exact(self):
-        self.assertEqual(recall.sign_flip([1, 1, 1, 0]), 0.25)
-        self.assertEqual(recall.sign_flip([0, 0]), 1)
-        self.assertAlmostEqual(recall.sign_flip([0.25] * 40), 2**-39)
-
-    def test_two_readers_settle_a_fault(self):
-        for said, want in (
-            (["fix", "fix"], "fix"),
-            (["fix", "minor"], "minor"),
-            (["fix", "absent", "minor"], "minor"),
-            (["fix", "absent", "absent"], "absent"),
-            (["unsure", "absent", "fix"], "unsure"),
-        ):
-            self.assertEqual(recall.settled(said), want, said)
-
-    def test_a_group_reply_dropping_or_doubling_a_finding_is_refused(self):
-        reply = {"groups": [{"findings": ["f1", "f2"]}, {"findings": ["f2"]}]}
-        self.assertEqual(recall.ungrouped(reply, ["f1", "f2", "f3"]), ["f3", "f2"])
-
-
-# #828
-class Tally(unittest.TestCase):
-    def setUp(self):
-        self.work = pathlib.Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, self.work)
-        for name, value in (
-            ("WORK", self.work),
-            ("PRIVATE", self.work / "none"),
-            ("all_known", lambda: self.known),
-        ):
-            patch = mock.patch.object(recall, name, value)
-            patch.start()
-            self.addCleanup(patch.stop)
-        self.known = [
-            {"id": "h01.1", "page": "h01", "source": "luc", "what": "a"},
-            {"id": "h01.p01", "page": "h01", "source": "plain13", "what": "b"},
-            {"id": "h01.p02", "page": "h01", "source": "plain13", "what": "c"},
-        ]
-
-    def reply(self, folder, parsed, ids=None):
-        recall.dump(
-            folder / "result.json",
-            {
-                "parsed": parsed,
-                "usage": {"input_tokens": 1000, "cache_read_input_tokens": 9000},
-                "cost": 0.5,
-            },
-        )
-        if ids:
-            recall.dump(folder.parent / f"{folder.name}.ids.json", ids)
-
-    def seed(self):
-        found = {"findings": [{"where": "x", "fault": "y"}]}
-        self.reply(recall.critic_folder(1, "P", "h01"), found)
-        self.reply(recall.critic_folder(2, "P", "h01"), {"findings": []})
-        self.reply(recall.critic_folder(1, "W", "h01"), found)
-        self.reply(
-            recall.score_folder("confirm", "h01"),
-            {
-                "verdicts": {
-                    "f1": {"verdict": "absent"},
-                    "f2": {"verdict": "minor"},
-                    "f3": {"verdict": "absent"},
-                }
-            },
-            {"f1": "h01.1", "f2": "h01.p01", "f3": "h01.p02"},
-        )
-        both = {"f1": "r1:P:0", "f2": "r1:W:0"}
-        for reader, level in ((1, "full"), (2, "full"), (3, "part")):
-            folder = recall.score_folder("match", "h01", reader)
-            vault = {1: {"f2": "full"}, 2: {"f2": "part"}, 3: {}}[reader]
-            lone = {"f2": "full"} if reader == 3 else {}
-            named = {"k1": {"f1": level, **vault}, "k2": lone}
-            self.reply(folder, {"matches": named}, both)
-            recall.dump(
-                folder.parent / f"{folder.name}-known.ids.json",
-                {"k1": "h01.1", "k2": "h01.p01"},
-            )
-        self.reply(
-            recall.score_folder("group", "h01"),
-            {
-                "groups": [
-                    {"fault": "y", "findings": ["f1"]},
-                    {"fault": "z", "findings": ["f2"]},
-                ]
-            },
-            both,
-        )
-        for reader in (1, 2):
-            self.reply(
-                recall.score_folder("real", "h01", reader),
-                {
-                    "verdicts": {
-                        "f1": {"verdict": "fix"},
-                        "f2": {"verdict": "absent"},
-                    }
-                },
-                {"f1": "h01.g1", "f2": "h01.g2"},
-            )
-
-    def test_recall_faults_found_and_cost_add_up(self):
-        self.seed()
-        got = recall.tally(["h01"], SHORT_RUNS)
-        luc = got["recall"]["luc"]
-        self.assertEqual(luc["P"], {"full": 0.5, "full or part": 0.5})
-        self.assertEqual(luc["P x2"], {"full": 1.0, "full or part": 1.0})
-        self.assertEqual(luc["vault"], {"full": 0.0, "full or part": 1.0})
-        lone = got["recall"]["plain13"]["vault"]
-        self.assertEqual(lone, {"full": 0.0, "full or part": 0.0})
-        self.assertEqual(got["found"]["P x2"]["fix a page"], 1)
-        self.assertEqual(got["found"]["P x2"]["tokens a page"], 20000)
-        self.assertEqual(got["found"]["vault"]["absent a page"], 1)
-        self.assertEqual(got["found"]["vault"]["fix or minor per 100k tokens"], 0)
-
-    def test_a_pooled_fault_the_second_reader_refuses_is_not_scored(self):
-        self.seed()
-        got = recall.tally(["h01"], SHORT_RUNS)
-        self.assertEqual(got["recall"]["plain13"]["faults"], 1)
-
-    def test_a_founder_fault_the_second_reader_refuses_still_counts(self):
-        self.seed()
-        got = recall.tally(["h01"], SHORT_RUNS)
-        self.assertEqual(got["recall"]["luc"]["faults"], 1)
-        self.assertEqual(got["second reader on the known faults"]["luc"], {"absent": 1})
-
-    def test_scoring_before_the_second_reader_has_run_is_refused(self):
-        with self.assertRaises(SystemExit):
-            recall.key()
+        for call in self.judged[2:4]:
+            self.assertIn("shot-01", call["prompt"])
+            self.assertNotIn("desktop-", call["prompt"])
+            self.assertNotIn("{EXTRA_FILES}", call["prompt"])
 
 
 if __name__ == "__main__":

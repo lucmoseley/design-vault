@@ -179,6 +179,15 @@ class GateReplies(unittest.TestCase):
         self.assertFalse((folder / "result.json").exists())
 
 
+class PartsOf(unittest.TestCase):
+    def test_a_page_that_cannot_be_mapped_is_named_with_the_scripts_own_words(self):
+        work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        runner = load_runner(str(work))
+        with self.assertRaisesRegex(RuntimeError, r"exit \d+ on .*none\.html: \S"):
+            runner.parts_of(work / "none.html", work)
+
+
 class ClaudeBin(unittest.TestCase):
     def test_the_bare_name_stands_where_the_var_is_unset(self):
         runner = load_runner(tempfile.gettempdir())

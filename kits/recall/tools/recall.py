@@ -11,16 +11,15 @@
   tally     recall, real faults found and cost, for each critic and side [--out <file>]
 
 Run them in that order with one --critics throughout. A finished child is skipped, so a rerun resumes; a usage limit
-stops the run. Everything a run writes goes to $RECALL_WORK or .claude/tmp/recall/, and critics refuse to start until
-its canary.json holds (calibration-critic.js --canary). HEALTH_REPO names the private pages' clone, ~/health-and-fitness
-by default.
+stops the run. Every mode but private writes to $RECALL_WORK or .claude/tmp/recall/, and none that starts a child does so
+until canary.json there holds (calibration-critic.js --canary). HEALTH_REPO names the private pages' clone,
+~/health-and-fitness by default, and RECALL_SET and RECALL_PRIVATE a set's public and private halves.
 """
 
 import argparse
 import collections
 import io
 import json
-import math
 import os
 import pathlib
 import random
@@ -30,34 +29,49 @@ import subprocess
 import sys
 import tarfile
 from concurrent.futures import ThreadPoolExecutor
+from typing import NamedTuple
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-VAULT = ROOT.parents[1]
+HERE = pathlib.Path(__file__).resolve().parent
+VAULT = HERE.parents[2]
+SET = pathlib.Path(os.environ.get("RECALL_SET") or HERE.parent)
 KIT = VAULT / "kits/planted-faults"
 SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
-PRIVATE = VAULT / "private/recall"
+PRIVATE = pathlib.Path(os.environ.get("RECALL_PRIVATE") or VAULT / "private/recall")
 WORK = pathlib.Path(
     os.environ.get("RECALL_WORK") or VAULT / ".claude/tmp/recall"
 ).resolve()
 os.environ["KIT_WORK"] = str(WORK)
-os.environ.setdefault("CRITIC_MODEL", "claude-opus-5-6")
-sys.path[:0] = [str(KIT / "tools"), str(SCRIPTS)]
+sys.path[:0] = [str(HERE), str(KIT / "tools"), str(SCRIPTS)]
 import runner  # noqa: E402
+import scoring  # noqa: E402
 import siblings  # noqa: E402
 
-CRITIC_MODEL = runner.MODEL
+CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-sonnet-5-6")
-PLAIN, VAULT_ARM = "plain", "vault"
-ARM = {"P": PLAIN, "W": VAULT_ARM, "T": VAULT_ARM, "G": VAULT_ARM}
 STORE = {"W": "whole-page", "T": "type"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
-SOURCES = ("luc", "hcb", "plain13")
-LEVELS = {"none": 0, "part": 1, "full": 2}
-MATCHED = (("full", 2), ("full or part", 1))
-VERDICTS = ("fix", "minor", "absent", "unsure")
-REAL = VERDICTS[:2]
-MATCHERS = (1, 2, 3)
+SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
+MATCHERS = (1, 2, 3)  # guess, #828
+CRITICS = "P=4,W,T,G"  # guess, #828
+JOBS = 3  # guess, #828
+SETTLE_MS = 2500  # guess, #828
+USAGE = (
+    "input_tokens",
+    "cache_creation_input_tokens",
+    "cache_read_input_tokens",
+    "output_tokens",
+)
 MODES = ("private", "packets", "confirm", "critics", "match", "group", "real", "tally")
+CHILD_MODES = MODES[2:-1]
+
+SCROLLED = "A pane scrolls inside the page: after the full page, the last shots show the screen with that pane scrolled down."
+PANES = """() => [...document.querySelectorAll("body *")]
+  .filter((e) => /auto|scroll/.test(getComputedStyle(e).overflowY) && e.clientHeight)
+  .map((e, i) => { e.dataset.pane = i; return e; })
+  .filter((e) => e.scrollHeight > e.clientHeight)
+  .map((e) => [e.dataset.pane, Math.ceil(e.scrollHeight / e.clientHeight) - 1])"""
+SCROLL_PANE = """(e) => { e.scrollIntoView({ behavior: "instant", block: "nearest" });
+  e.scrollBy({ top: e.clientHeight, behavior: "instant" }); }"""
 
 SHOTS_LINE = re.compile(r"^- `shots/`: .*$", re.MULTILINE)
 SHOTS = (
@@ -118,40 +132,43 @@ def dump(path, data):
 def pages():
     return {
         p["id"]: p
-        for p in load_json(ROOT / "pages.json")["pages"]
+        for p in load_json(SET / "pages.json")["pages"]
         + load_json(PRIVATE / "pages.json", [])
     }
 
 
 def all_known():
-    return load_json(ROOT / "key.json") + load_json(PRIVATE / "key.json", [])
+    return load_json(SET / "key.json") + load_json(PRIVATE / "key.json", [])
 
 
-def key():
-    said = confirm_verdicts()
-    return [r for r in all_known() if r["source"] != "plain13" or said[r["id"]] in REAL]
+def known_on(chosen):
+    return [r for r in all_known() if r["page"] in chosen]
 
 
-def private_half(body):
-    blocks = [
-        json.loads(b) for b in re.findall(r"```json\n(.*?)\n```", body, re.DOTALL)
+def key(chosen):
+    said = confirm_verdicts(chosen)
+    return [
+        r
+        for r in known_on(chosen)
+        if r["source"] != "plain13" or said[r["id"]] in scoring.REAL
     ]
-    if len(blocks) != 1 or set(blocks[0]) != {"pages", "key"}:
-        raise ValueError("the comment holds no one json block of pages and key")
-    return blocks[0]
 
 
 def fetch_private():
-    where = load_json(ROOT / "pages.json")["private"]
+    where = load_json(SET / "pages.json")["private"]
     half = {"pages": [], "key": []}
     for comment in where["comments"]:
         body = subprocess.run(
-            ["gh", "api", f"repos/{where['repo']}/issues/comments/{comment}"],
+            [
+                os.environ.get("WFC_GH") or "gh",
+                "api",
+                f"repos/{where['repo']}/issues/comments/{comment}",
+            ],
             capture_output=True,
             text=True,
             check=True,
         ).stdout
-        got = private_half(json.loads(body)["body"])
+        got = scoring.private_half(json.loads(body)["body"])
         half = {k: half[k] + got[k] for k in half}
     dump(PRIVATE / "pages.json", half["pages"])
     dump(PRIVATE / "key.json", half["key"])
@@ -191,15 +208,23 @@ def shoot(page, html, out):
         if page.get("clock"):
             tab.clock.set_fixed_time(page["clock"])
         tab.goto(html.resolve().as_uri(), wait_until="load")
-        tab.wait_for_timeout(2500)
+        tab.wait_for_timeout(SETTLE_MS)
         full = out / "full.png"
         page_shot.save(tab, str(full))
+        scrolled = []
+        for pane, screens in tab.evaluate(PANES):
+            for _ in range(screens):
+                tab.eval_on_selector(f'[data-pane="{pane}"]', SCROLL_PANE)
+                scrolled.append(tab.screenshot())
         browser.close()
     Image.MAX_IMAGE_PIXELS = None
     with Image.open(full) as image:
         for n, cut in slices(image.convert("RGB"), height):
             cut.save(out / f"shot-{n:02d}.png")
     full.unlink()
+    for m, shot in enumerate(scrolled, n + 1):
+        (out / f"shot-{m:02d}.png").write_bytes(shot)
+    return bool(scrolled)
 
 
 def make_packet(page):
@@ -207,38 +232,20 @@ def make_packet(page):
     if (packet / "parts.txt").exists():
         return
     packet.mkdir(parents=True, exist_ok=True)
-    width, height = page["viewport"]
-    (packet / "brief.md").write_text(
-        f"# The page\n\n{page['brief']}\n\nScreen: {width} × {height} px, the size each shot shows.\n"
-    )
+    brief = page["brief"]
     if page.get("sha"):
         html = private_source(page)
-        shoot(page, html, packet / "shots")
+        scrolled = shoot(page, html, packet / "shots")
+        if scrolled:
+            brief = f"{brief} {SCROLLED}"
     else:
-        html = ROOT / "hcb" / page["id"] / "page.html"
+        html = SET / "hcb" / page["id"] / "page.html"
         shutil.copytree(html.parent / "shots", packet / "shots", dirs_exist_ok=True)
-    subprocess.run(
-        [
-            sys.executable,
-            str(SCRIPTS / "parts-map.py"),
-            str(html),
-            "--out",
-            str(packet / "pm"),
-        ],
-        check=False,
-        capture_output=True,
-        cwd=VAULT,
-        timeout=runner.RENDER_TIMEOUT,
+    width, height = page["viewport"]
+    (packet / "brief.md").write_text(
+        f"# The page\n\n{brief}\n\nScreen: {width} × {height} px, the size each shot shows.\n"
     )
-    subprocess.run(
-        [
-            sys.executable,
-            str(KIT / "tools/parts-txt.py"),
-            str(packet / "pm/parts.json"),
-            str(packet / "parts.txt"),
-        ],
-        check=True,
-    )
+    runner.parts_of(html, packet)
     runner.log("packet", page["id"], len(list((packet / "shots").iterdir())), "shots")
 
 
@@ -266,15 +273,6 @@ def rules_folder(critic):
     return out
 
 
-def pass_count(whole):
-    said = re.search(r"in (\d+) passes of at most", whole)
-    if not said and len(runner.QUESTION.findall(whole)) > runner.LOOK_LIMIT:
-        raise ValueError(
-            f"gate.js printed over {runner.LOOK_LIMIT} questions with no pass count this reads"
-        )
-    return int(said.group(1)) if said else 1
-
-
 def look_lists():
     out = WORK / "rules/G"
     if not out.exists():
@@ -296,7 +294,9 @@ def look_lists():
             ).stdout
 
         whole = cut()
-        passes = pass_count(whole)
+        passes = scoring.pass_count(
+            whole, len(runner.QUESTION.findall(whole)), runner.LOOK_LIMIT
+        )
         texts = (
             [cut("--pass", str(n)) for n in range(1, passes + 1)]
             if passes > 1
@@ -325,8 +325,16 @@ def vault_prompt(critic):
     return head + task + (KIT / "prompts/common-tail.md").read_text()
 
 
-def critic_folder(run, critic, page, n=None):
-    return WORK / f"runs/r{run}/{critic}{n or ''}/{page}"
+class Job(NamedTuple):
+    run: int
+    critic: str
+    page: str
+    n: int | None = None
+    look: pathlib.Path | None = None
+
+    @property
+    def folder(self):
+        return WORK / f"runs/r{self.run}/{self.critic}{self.n or ''}/{self.page}"
 
 
 def fill(folder, page, *files):
@@ -338,33 +346,23 @@ def fill(folder, page, *files):
 
 
 def child(folder, prompt, expect, *, model, valid=None):
-    runner.MODEL = model
-    ok = runner.run_child(folder, prompt, runner.READ_ONLY, expect, valid=valid)
+    ok = runner.run_child(
+        folder, prompt, runner.READ_ONLY, expect, valid=valid, model=model
+    )
     runner.log("done" if ok else "FAILED", folder.relative_to(WORK))
     return ok
-
-
-def unanswered(parsed, asked):
-    given = parsed.get("answers") if isinstance(parsed.get("answers"), dict) else {}
-    return [
-        q
-        for q in asked
-        if not isinstance(given.get(q), dict)
-        or str(given[q].get("answer", "")).lower() not in runner.LOOKED
-    ]
 
 
 def critic_jobs(run, critic, page):
     if critic == "G":
         for n, look in enumerate(look_lists(), 1):
-            yield run, critic, page, n, look
+            yield Job(run, critic, page, n, look)
     else:
-        yield run, critic, page, None, None
+        yield Job(run, critic, page)
 
 
 def run_critic(job):
-    run, critic, page, n, look = job
-    folder = critic_folder(run, critic, page, n)
+    critic, page, folder = job.critic, job.page, job.folder
     if (folder / "result.json").exists():
         return True
     if critic == "P":
@@ -376,55 +374,42 @@ def run_critic(job):
         return child(folder, prompt, "findings", model=CRITIC_MODEL)
     if critic == "G":
         fill(folder, page)
-        shutil.copy(look, folder / "look.txt")
-        asked = list(questions(look))
+        shutil.copy(job.look, folder / "look.txt")
+        asked = list(questions(job.look))
         return child(
             folder,
             GATE_PROMPT.replace("{GATE_SHOTS}", GATE_SHOTS),
             "answers",
             model=CRITIC_MODEL,
-            valid=lambda parsed: unanswered(parsed, asked),
+            valid=lambda parsed: scoring.unanswered(parsed, asked, runner.LOOKED),
         )
     fill(folder, page, "parts.txt")
     shutil.copytree(rules_folder(critic), folder / "rules", dirs_exist_ok=True)
     return child(folder, vault_prompt(critic), "findings", model=CRITIC_MODEL)
 
 
-def plain_words(text):
-    text = re.sub(
-        r"\s*[(\[]?`?\bvault\.[\w-]+`?(?:\s*,\s*`?vault\.[\w-]+`?)*[)\]]?",
-        "",
-        str(text),
-    )
-    return re.sub(r"\s*\(?`?rules/[\w./#-]+`?\)?", "", text).strip()
-
-
 def findings(run, critic, page):
     out = []
-    for *_, n, look in critic_jobs(run, critic, page):
-        got = load_json(critic_folder(run, critic, page, n) / "result.json")
+    for job in critic_jobs(run, critic, page):
+        got = load_json(job.folder / "result.json")
         if got is None:
             raise SystemExit(f"no {critic} r{run} on {page}: run critics first")
         if critic == "G":
-            words = questions(look)
-            for q, a in got["parsed"]["answers"].items():
-                if q in words and str(a.get("answer", "")).lower() == "no":
-                    out.append(
-                        {
-                            "src": f"r{run}:G:{q}",
-                            "where": "",
-                            "fault": plain_words(a.get("evidence", "")),
-                        }
-                    )
-            continue
-        for i, f in enumerate(got["parsed"]["findings"]):
-            out.append(
-                {
-                    "src": f"r{run}:{critic}:{i}",
-                    "where": plain_words(f.get("where", "")),
-                    "fault": plain_words(f.get("fault", "")),
-                }
-            )
+            asked = questions(job.look)
+            said = [
+                (q, "", a["evidence"])
+                for q, a in got["parsed"]["answers"].items()
+                if q in asked and a["answer"].lower() == "no"
+            ]
+        else:
+            said = [
+                (i, f.get("where", ""), f.get("fault", ""))
+                for i, f in enumerate(got["parsed"]["findings"])
+            ]
+        out += [
+            {"src": f"r{run}:{critic}:{i}", "fault": scoring.one_line(where, fault)}
+            for i, where, fault in said
+        ]
     return out
 
 
@@ -477,7 +462,7 @@ def fault_rows(page, rows):
 def run_match(job):
     page, reader, runs = job
     folder = score_folder("match", page, reader)
-    known = fault_rows(page, key())
+    known = fault_rows(page, key([page]))
     fids = blind(folder, "findings", pooled(page, runs), seed=f"m{page}{reader}")
     kfolder = folder.parent / f"{folder.name}-known"
     kids = blind(kfolder, "known", known, seed=f"k{page}{reader}")
@@ -488,19 +473,7 @@ def run_match(job):
         MATCH_PROMPT,
         "matches",
         model=JUDGE_MODEL,
-        valid=lambda p: (
-            sorted(set(kids) - set(p["matches"]))
-            + sorted({f for m in p["matches"].values() for f in m} - set(fids))
-        ),
-    )
-
-
-def ungrouped(parsed, ids):
-    seen = collections.Counter(
-        f for g in parsed["groups"] for f in g.get("findings", [])
-    )
-    return sorted(set(ids) - set(seen)) + sorted(
-        f for f, n in seen.items() if n > 1 or f not in ids
+        valid=lambda p: scoring.unmatched(p, kids, fids),
     )
 
 
@@ -513,7 +486,7 @@ def run_group(job):
         GROUP_PROMPT,
         "groups",
         model=JUDGE_MODEL,
-        valid=lambda p: ungrouped(p, ids),
+        valid=lambda p: scoring.ungrouped(p, ids),
     )
 
 
@@ -551,7 +524,7 @@ def run_reader(folder, page, rows, seed):
         REAL_PROMPT,
         "verdicts",
         model=JUDGE_MODEL,
-        valid=lambda p: sorted(set(ids) - set(p["verdicts"])),
+        valid=lambda p: scoring.unjudged(p, ids),
     )
 
 
@@ -565,7 +538,7 @@ def group_rows(page, only=None):
 
 def split_of(page):
     a, b = (verdicts(score_folder("real", page, r)) for r in (1, 2))
-    return {g for g in a if (a[g] in REAL) != (b.get(g) in REAL)}
+    return {g for g in a if (a[g] in scoring.REAL) != (b.get(g) in scoring.REAL)}
 
 
 def run_real(job):
@@ -579,17 +552,9 @@ def run_real(job):
     )
 
 
-def settled(said):
-    if said.count("fix") >= 2:
-        return "fix"
-    if sum(v in REAL for v in said) >= 2:
-        return "minor"
-    return "absent" if said.count("absent") >= 2 else "unsure"
-
-
 def real_verdicts(page):
     readers = [verdicts(score_folder("real", page, r)) for r in (1, 2, 3)]
-    return {g: settled([r[g] for r in readers if g in r]) for g in readers[0]}
+    return {g: scoring.settled([r[g] for r in readers if g in r]) for g in readers[0]}
 
 
 def run_confirm(page):
@@ -601,9 +566,9 @@ def run_confirm(page):
     )
 
 
-def confirm_verdicts():
+def confirm_verdicts(chosen):
     out = {}
-    for page in {r["page"] for r in all_known()}:
+    for page in sorted({r["page"] for r in known_on(chosen)}):
         got = verdicts(score_folder("confirm", page))
         if not got:
             raise SystemExit(f"no second reader on {page}: run confirm first")
@@ -613,213 +578,136 @@ def confirm_verdicts():
 
 def fault_levels(page):
     votes = collections.defaultdict(list)
+    out = {}
     for reader in MATCHERS:
         folder = score_folder("match", page, reader)
         fids = load_json(folder.parent / f"{folder.name}.ids.json")
         kids = load_json(folder.parent / f"{folder.name}-known.ids.json")
-        got = load_json(folder / "result.json")["parsed"]["matches"]
-        for k, found in got.items():
+        out |= {fault: {} for fault in kids.values()}
+        for k, found in load_json(folder / "result.json")["parsed"]["matches"].items():
             for f, level in found.items():
-                if k in kids and f in fids:
-                    votes[kids[k], fids[f]].append(LEVELS.get(level, 0))
-    out = {k: {} for k in kids.values()}
+                votes[kids[k], fids[f]].append(scoring.LEVELS[level])
     for (fault, src), levels in votes.items():
-        level = sorted(levels, reverse=True)[1] if len(levels) > 1 else 0
-        if level:
-            out[fault][src] = level
+        agreed = scoring.agreed_level(levels)
+        if agreed:
+            out[fault][src] = agreed
     return out
-
-
-def critic_of(src):
-    return src.split(":")[1]
-
-
-def runs_naming(sources, critic, level=0):
-    levels = sources if isinstance(sources, dict) else dict.fromkeys(sources, 0)
-    return {
-        int(src.split(":")[0][1:])
-        for src, n in levels.items()
-        if critic_of(src) == critic and n >= level
-    }
-
-
-def rate(side, sources, runs, level=0):
-    if side == VAULT_ARM:
-        critics = [c for c in runs if ARM[c] == VAULT_ARM]
-        whole = range(1, min(runs[c] for c in critics) + 1)
-        named = set().union(*(runs_naming(sources, c, level) for c in critics))
-        return sum(run in named for run in whole) / len(whole)
-    critic, _, k = side.partition(" x")
-    n, c, k = runs[critic], len(runs_naming(sources, critic, level)), int(k or 1)
-    return 1 - math.comb(n - c, k) / math.comb(n, k)
-
-
-def sides(runs):
-    plain = [f"P x{k}" for k in range(2, runs.get("P", 0) + 1)]
-    vault = [c for c in runs if ARM[c] == VAULT_ARM]
-    return (
-        [c for c in runs if c == "P"] + plain + vault + ([VAULT_ARM] if vault else [])
-    )
-
-
-def sign_flip(differences):
-    sums = collections.Counter({0: 1})
-    for d in differences:
-        flipped = collections.Counter()
-        for total, ways in sums.items():
-            flipped[round(total + d, 6)] += ways
-            flipped[round(total - d, 6)] += ways
-        sums = flipped
-    seen = abs(sum(differences)) - 1e-5
-    return sum(n for total, n in sums.items() if abs(total) >= seen) / sums.total()
 
 
 def cost_of(run, critic, page):
     tokens = dollars = 0
     for job in critic_jobs(run, critic, page):
-        got = load_json(critic_folder(run, critic, page, job[3]) / "result.json")
-        u = got["usage"]
-        tokens += sum(
-            u.get(k) or 0
-            for k in (
-                "input_tokens",
-                "cache_creation_input_tokens",
-                "cache_read_input_tokens",
-                "output_tokens",
-            )
-        )
+        got = load_json(job.folder / "result.json")
+        tokens += sum(got["usage"].get(k) or 0 for k in USAGE)
         dollars += got["cost"] or 0
     return tokens, dollars
 
 
-def judge_agreement(rows, levels, runs):
-    panel = load_json(ROOT / "pages.json")["judges"]
-    pairs = [r for r in rows for _ in r["judges"]]
-    other = [(len(r["judges"]) - 1) / (panel[r["page"]] - 1) for r in pairs]
-    return {
-        "judge faults": len(pairs),
-        "one other judge": mean(other),
-        **{side: both_levels(pairs, levels, side, runs) for side in sides(runs)},
-    }
-
-
-def mean(values):
-    values = list(values)
-    return round(sum(values) / len(values), 3) if values else None
-
-
-def both_levels(rows, levels, side, runs):
-    return {
-        name: mean(rate(side, levels[r["id"]], runs, n) for r in rows)
-        for name, n in MATCHED
-    }
-
-
-def versus(items, plain, runs, level=0):
-    out = collections.Counter()
-    for _, sources in items:
-        v = rate(VAULT_ARM, sources, runs, level)
-        p = rate(plain, sources, runs, level)
-        out["both"] += v * p
-        out["vault only"] += v * (1 - p)
-        out["plain only"] += p * (1 - v)
-        out["neither"] += (1 - v) * (1 - p)
-    return {k: round(n, 1) for k, n in out.items()} | {
-        "sign-flip p over pages": page_test(items, plain, runs, level)
-    }
-
-
-def page_test(items, plain, runs, level=0):
-    by_page = collections.defaultdict(float)
-    for page, sources in items:
-        by_page[page] += rate(VAULT_ARM, sources, runs, level) - rate(
-            plain, sources, runs, level
-        )
-    return round(sign_flip(list(by_page.values())), 3)
-
-
-def tally(chosen, runs):
-    known = [r for r in key() if r["page"] in chosen]
-    levels = {
-        f: v for p in {r["page"] for r in known} for f, v in fault_levels(p).items()
-    }
-    said = confirm_verdicts()
-    out = {
-        "runs": runs,
-        "pages": len(chosen),
-        "second reader on the known faults": {
-            source: dict(
-                collections.Counter(
-                    said[r["id"]] for r in all_known() if r["source"] == source
-                )
-            )
-            for source in SOURCES
-        },
-        "recall": {},
-    }
-    plains = [s for s in sides(runs) if s in ("P", f"P x{runs.get('P')}")]
-    paired = plains if VAULT_ARM in sides(runs) else []
-    for source in SOURCES:
-        rows = [r for r in known if r["source"] == source]
-        if not rows:
-            continue
-        table = {"faults": len(rows), "pages": len({r["page"] for r in rows})}
-        table |= {side: both_levels(rows, levels, side, runs) for side in sides(runs)}
-        for plain in paired:
-            table[f"vault against {plain}"] = {
-                name: versus(
-                    [(r["page"], levels[r["id"]]) for r in rows], plain, runs, n
-                )
-                for name, n in MATCHED
-            }
-        table["full match by no critic"] = sorted(
-            r["id"]
-            for r in rows
-            if not any(rate(s, levels[r["id"]], runs, 2) for s in sides(runs))
-        )
-        out["recall"][source] = table
-    hcb = [r for r in known if r["source"] == "hcb"]
-    if hcb:
-        out["agreement with one HCB judge"] = judge_agreement(hcb, levels, runs)
-    judged = [
-        (p, g["found_by"], real_verdicts(p)[g["src"]])
-        for p in chosen
-        for g in groups(p)
-    ]
-    out["found"] = {}
-    for side in sides(runs):
-        count = collections.Counter()
-        for _, by, verdict in judged:
-            count[verdict] += rate(side, by, runs) / len(chosen)
-        tokens, dollars = side_cost(side, chosen, runs)
-        real = count["fix"] + count["minor"]
-        out["found"][side] = {
-            **{f"{v} a page": round(count[v], 2) for v in VERDICTS},
-            "tokens a page": round(tokens),
-            "list price a page, USD": round(dollars, 3),
-            "fix or minor per 100k tokens": round(real / tokens * 1e5, 2),
-            "fix per 100k tokens": round(count["fix"] / tokens * 1e5, 2),
-            "fix or minor per USD": round(real / dollars, 2),
-        }
-    for plain in paired:
-        for name, kept in (("fix or minor", REAL), ("fix", ("fix",))):
-            rows = [(p, by) for p, by, verdict in judged if verdict in kept]
-            out["found"][f"vault against {plain}, {name}"] = versus(rows, plain, runs)
-    return out
-
-
 def side_cost(side, chosen, runs):
-    critic, _, k = side.partition(" x")
-    critics = (
-        [c for c in runs if ARM[c] == VAULT_ARM] if side == VAULT_ARM else [critic]
-    )
+    critic, k = scoring.times(side)
+    critics = scoring.vault_critics(runs) if side == scoring.VAULT else [critic]
     tokens = dollars = 0
     for run, c in asked_runs(runs, critics):
         for page in chosen:
             t, d = cost_of(run, c, page)
             tokens += t / runs[c] / len(chosen)
             dollars += d / runs[c] / len(chosen)
-    return tokens * int(k or 1), dollars * int(k or 1)
+    return tokens * k, dollars * k
+
+
+def recall_table(rows, levels, runs, subject):
+    named = [levels[r["id"]] for r in rows]
+    items = [(subject[r["page"]], levels[r["id"]]) for r in rows]
+    alone = collections.defaultdict(list)
+    for r in rows:
+        alone[scoring.only_critic(levels[r["id"]], runs, 2)].append(r["id"])
+    return {
+        "faults": len(rows),
+        "page versions": len({r["page"] for r in rows}),
+        "pages": len({page for page, _ in items}),
+        **{s: scoring.both_levels(named, s, runs) for s in scoring.sides(runs)},
+        **{
+            f"vault against {plain}": {
+                name: scoring.versus(items, plain, runs, n)
+                for name, n in scoring.MATCHED
+            }
+            for plain in paired(runs)
+        },
+        "full match by one critic alone": {c: alone[c] for c in runs},
+        "full match by no critic": [
+            r["id"]
+            for r in rows
+            if not any(scoring.runs_naming(levels[r["id"]], c, 2) for c in runs)
+        ],
+    }
+
+
+def paired(runs):
+    if not scoring.vault_critics(runs):
+        return []
+    return [s for s in scoring.sides(runs) if s in ("P", f"P x{runs.get('P')}")]
+
+
+def found_table(judged, side, chosen, runs):
+    count = collections.Counter()
+    for _, by, verdict in judged:
+        count[verdict] += float(scoring.rate(side, by, runs)) / len(chosen)
+    tokens, dollars = side_cost(side, chosen, runs)
+    real = count["fix"] + count["minor"]
+    return {
+        **{f"{v} a page": round(count[v], 2) for v in scoring.VERDICTS},
+        "tokens a page": round(tokens),
+        "list price a page, USD": round(dollars, 3),
+        "fix or minor per 100k tokens": round(real / tokens * 1e5, 2),
+        "fix per 100k tokens": round(count["fix"] / tokens * 1e5, 2),
+        "fix or minor per USD": round(real / dollars, 2),
+    }
+
+
+def tally(chosen, runs):
+    known = key(chosen)
+    subject = scoring.subjects(pages().values())
+    levels = {}
+    for page in sorted({r["page"] for r in known}):
+        levels |= fault_levels(page)
+    said = confirm_verdicts(chosen)
+    by_source = {s: [r for r in known if r["source"] == s] for s in SOURCES}
+    out = {
+        "runs": runs,
+        "page versions": len(chosen),
+        "pages": len({subject[p] for p in chosen}),
+        "second reader on the known faults": {
+            source: collections.Counter(
+                said[r["id"]] for r in known_on(chosen) if r["source"] == source
+            )
+            for source in SOURCES
+        },
+        "recall": {
+            source: recall_table(rows, levels, runs, subject)
+            for source, rows in by_source.items()
+            if rows
+        },
+    }
+    if by_source["hcb"]:
+        out["agreement with one HCB judge"] = scoring.judge_agreement(
+            by_source["hcb"], levels, runs, load_json(SET / "pages.json")["judges"]
+        )
+    judged = [
+        (subject[p], g["found_by"], said_real[g["src"]])
+        for p in chosen
+        for said_real in [real_verdicts(p)]
+        for g in groups(p)
+    ]
+    out["found"] = {
+        side: found_table(judged, side, chosen, runs) for side in scoring.sides(runs)
+    }
+    for plain in paired(runs):
+        for name, kept in (("fix or minor", scoring.REAL), ("fix", ("fix",))):
+            items = [(page, by) for page, by, verdict in judged if verdict in kept]
+            out["found"][f"vault against {plain}, {name}"] = scoring.versus(
+                items, plain, runs
+            )
+    return out
 
 
 def spread(jobs, work, workers):
@@ -842,9 +730,9 @@ def run_counts(text):
     counts = {}
     for part in text.split(","):
         critic, _, n = part.partition("=")
-        if critic not in ARM or not (n or "1").isdigit() or int(n or 1) < 1:
+        if critic not in scoring.ARM or not (n or "1").isdigit() or int(n or 1) < 1:
             raise argparse.ArgumentTypeError(
-                f"{part}: a critic of {', '.join(ARM)}, then =<runs>"
+                f"{part}: a critic of {', '.join(scoring.ARM)}, then =<runs>"
             )
         counts[critic] = int(n or 1)
     return counts
@@ -856,8 +744,8 @@ def options(argv):
     )
     ap.add_argument("mode", choices=list(MODES))
     ap.add_argument("--pages", type=lambda s: s.split(","))
-    ap.add_argument("--critics", type=run_counts, default="P=4,W,T,G")
-    ap.add_argument("--jobs", type=int, default=3)
+    ap.add_argument("--critics", type=run_counts, default=CRITICS)
+    ap.add_argument("--jobs", type=int, default=JOBS)
     ap.add_argument("--out")
     return ap.parse_args(argv)
 
@@ -869,11 +757,12 @@ def main(argv):
     known = pages()
     chosen = pick(args.pages, known)
     runs = args.critics
+    if args.mode in CHILD_MODES:
+        runner.require_canary(model=CRITIC_MODEL)
     if args.mode == "packets":
         for p in chosen:
             make_packet(known[p])
     elif args.mode == "critics":
-        runner.require_canary()
         for c in STORE:
             rules_folder(c)
         jobs = [
@@ -888,7 +777,7 @@ def main(argv):
             [p for p in chosen if fault_rows(p, all_known())], run_confirm, args.jobs
         )
     elif args.mode == "match":
-        with_faults = [p for p in chosen if fault_rows(p, key())]
+        with_faults = [p for p in chosen if fault_rows(p, key([p]))]
         spread(
             [(p, r, runs) for p in with_faults for r in MATCHERS], run_match, args.jobs
         )
