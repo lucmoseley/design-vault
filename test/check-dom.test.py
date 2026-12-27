@@ -38,7 +38,7 @@ PARTS_FILE = FIXTURES / "dom-parts.json"
 with open(dom.TABLE, encoding="utf8") as fh:
     BLOCKS = dom.parse(fh.read())
 with open(PARTS_FILE, encoding="utf8") as fh:
-    PARTS, UNSET = dom.probe.declared_parts(fh.read())
+    PARTS = dom.probe.declared_parts(fh.read())[0]
 RECORDS = list(dict.fromkeys(r.id for b in BLOCKS for r in b.rules))
 MARKED = ("data-fault", "data-fault-absent")
 OPEN = contextlib.ExitStack()
@@ -79,16 +79,16 @@ def tearDownModule():
     OPEN.close()
 
 
-def found(url, blocks=BLOCKS, parts=PARTS, unset=UNSET):
-    return sweep(url, blocks, parts, unset)[0]
+def found(url, blocks=BLOCKS, parts=PARTS):
+    return sweep(url, blocks, parts)[0]
 
 
-def ticked(url, blocks=BLOCKS, parts=PARTS, unset=UNSET):
-    return ticks(sweep(url, blocks, parts, unset)[1], "dom")
+def ticked(url, blocks=BLOCKS, parts=PARTS):
+    return ticks(sweep(url, blocks, parts)[1], "dom")
 
 
-def sweep(url, blocks, parts, unset):
-    key = (url, id(blocks), tuple(sorted(parts.items())), tuple(sorted(unset)))
+def sweep(url, blocks, parts):
+    key = (url, id(blocks), tuple(sorted(parts.items())))
     if key not in SWEPT:
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
@@ -97,7 +97,6 @@ def sweep(url, blocks, parts, unset):
                 url,
                 blocks,
                 parts=parts,
-                unset=unset,
                 timeout=runner.LOAD_TIMEOUT_MS,
             )
         rules = [r.rule for r in swept[0][1]]
@@ -163,7 +162,6 @@ def landings(url):
         url,
         picks + [block for block, _ in inventory.values()],
         parts=PARTS,
-        unset=UNSET,
         timeout=runner.LOAD_TIMEOUT_MS,
     )
     carried = collections.defaultdict(set)
@@ -355,7 +353,7 @@ class TheBlocks(unittest.TestCase):
             blocks = table(
                 "on missing page\nvault.x | css:html | attr:data-vault-status | = 404"
             )
-            f = found(url, blocks, {}, set())["vault.x"]
+            f = found(url, blocks, {})["vault.x"]
         self.assertEqual(f["answer"], "not judged")
         self.assertIn("no site", f["unjudged"][0]["why"])
 
@@ -366,25 +364,31 @@ class TheBlocks(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(
-                found(local(d, "<p>Hi</p>"), blocks, {}, set())["vault.x"]["answer"],
+                found(local(d, "<p>Hi</p>"), blocks, {})["vault.x"]["answer"],
                 "no match",
             )
             url = local(
                 d, "<script>addEventListener('devicemotion', () => {})</script>"
             )
-            self.assertEqual(found(url, blocks, {}, set())["vault.x"]["answer"], "fail")
-            self.assertEqual(
-                found(url, blocks, {}, {"motion-control"})["vault.x"]["answer"],
-                "not judged",
-            )
+            self.assertEqual(found(url, blocks, {})["vault.x"]["answer"], "fail")
 
-    def test_a_part_named_in_a_when_and_declared_with_no_selector_is_not_judged(self):
-        blocks = table(
-            "when part:pull-to-refresh\nvault.x | role:button | count | >= 1"
+    def test_a_part_declared_null_is_one_the_page_has_none_of_882(self):
+        declared = dict.fromkeys(
+            ("carousel", "pull-to-refresh", "resizable-sheet", "motion-control")
         )
         with tempfile.TemporaryDirectory() as d:
-            f = found(local(d, "<p>Hi</p>"), blocks, {}, {"pull-to-refresh"})["vault.x"]
-        self.assertEqual(f["answer"], "not judged")
+            page = pathlib.Path(d, "p.html")
+            page.write_text(
+                "<!doctype html><title>t</title><p>Hi</p>"
+                "<script>addEventListener('devicemotion', () => {})</script>"
+            )
+            parts = pathlib.Path(d, "parts.json")
+            parts.write_text(json.dumps({"declared": declared}))
+            ran = program(str(page), "--out", d, "--parts", str(parts))
+        said = ran.stdout.splitlines()
+        self.assertIn("vault.drag-buttons: pass", said)
+        self.assertIn("vault.grabber: no match", said)
+        self.assertIn("vault.motion-control: fail", said)
 
     def test_a_local_file_counts_no_missing_page_load_834(self):
         blocks = table(
@@ -392,14 +396,14 @@ class TheBlocks(unittest.TestCase):
             "under rtl\nvault.y | css:html | attr:dir | = rtl"
         )
         with tempfile.TemporaryDirectory() as d:
-            got = ticked(local(d, "<p>Hi</p>"), blocks, {}, set())
+            got = ticked(local(d, "<p>Hi</p>"), blocks, {})
         self.assertEqual(got, [f"dom: load 1/1, width {n}" for n in counted(2)])
 
     def test_under_rtl_reads_the_page_right_to_left(self):
         blocks = table("under rtl\nvault.x | css:html | attr:dir | = rtl")
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(
-                found(local(d, "<p>Hi</p>"), blocks, {}, set())["vault.x"]["answer"],
+                found(local(d, "<p>Hi</p>"), blocks, {})["vault.x"]["answer"],
                 "pass",
             )
 

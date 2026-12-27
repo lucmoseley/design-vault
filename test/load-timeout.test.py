@@ -87,9 +87,7 @@ class TimeoutBoundsTheLoad(unittest.TestCase):
     def test_692_check_dom_times_out_a_stalled_first_load_at_its_timeout(self):
         block = types.SimpleNamespace(load=dom.PAGE, when=None, rules=[])
         self.assert_bounded(
-            lambda: dom.run(
-                BROWSER, URL, [block], parts={}, unset=set(), timeout=TIMEOUT_MS
-            )
+            lambda: dom.run(BROWSER, URL, [block], parts={}, timeout=TIMEOUT_MS)
         )
 
     def test_692_an_across_block_times_out_a_stalled_first_load_at_its_timeout(self):

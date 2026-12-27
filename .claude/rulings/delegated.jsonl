@@ -19,5 +19,6 @@
 {"id":"R873-2","issue":873,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/873#issuecomment-8107650372","governs":[]}
 {"id":"R874-1","issue":874,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/874#issuecomment-8107789643","governs":[]}
 {"id":"R878-1","issue":878,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/878#issuecomment-8108056172","governs":["plugin/skills/design-round/scripts/check-dom.table"]}
+{"id":"R880-1","issue":880,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/880#issuecomment-8109087600","governs":["plugin/skills/design-critique/rules/text.md"]}
 {"id":"R878-2","issue":878,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/878#issuecomment-8108807714","governs":["plugin/skills/design-round/scripts/check-dom.table"]}
 {"id":"R878-3","issue":878,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/878#issuecomment-8108808355","governs":["plugin/skills/design-round/scripts/check-dom.py"]}
