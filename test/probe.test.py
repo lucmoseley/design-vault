@@ -11,6 +11,7 @@ import unittest
 import unittest.mock
 
 import numpy as np
+from playwright.sync_api import Error as PlaywrightError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -1639,6 +1640,19 @@ class Grammar(unittest.TestCase):
         self.assertEqual(
             probe._pixels(read, probe._histogram(iter(tiles))), (0.6667, None)
         )
+
+    def test_a_frame_the_page_drops_mid_read_is_skipped_and_any_other_error_is_not_894(
+        self,
+    ):
+        def page(detached):
+            frame = unittest.mock.Mock()
+            frame.frame_element.side_effect = PlaywrightError("Frame was detached")
+            frame.is_detached.return_value = detached
+            return unittest.mock.Mock(**{"main_frame.child_frames": [frame]})
+
+        probe._cover_framed_pages(page(detached=True))
+        with self.assertRaises(PlaywrightError):
+            probe._cover_framed_pages(page(detached=False))
 
     def test_a_bad_line_is_refused(self):
         for line, why in (
