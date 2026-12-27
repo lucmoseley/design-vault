@@ -148,7 +148,6 @@ import collections
 import contextlib
 import itertools
 import json
-import math
 import os
 import re
 import sys
@@ -1603,8 +1602,8 @@ def _one(read, row):
         a, b = got["pair"]
         return round(colour_space.contrast(_hex(a), _hex(b)), PLACES), None
     if read.kind == "page-tint":
-        a, b = (colour_space.oklab(_hex(c))[1:] for c in got["pair"])
-        return round(min(math.hypot(*a), math.dist(a, b)), PLACES), None
+        a, b = got["pair"]
+        return round(colour_space.tint(_hex(a), _hex(b)), PLACES), None
     if read.kind in ("fill-distance", "row-distance"):
         a, b = got["pair"]
         return round(
