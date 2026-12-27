@@ -20,6 +20,7 @@ sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
 from progress_lines import counted, runs, ticks  # noqa: E402
 import localhost  # noqa: E402
+import refused_styles  # noqa: E402
 import roomy  # noqa: E402
 
 SCRIPT = os.path.join(
@@ -62,6 +63,7 @@ RUNS = {
     "overflow": ("overflow.html", ["--widths", "320-620"]),
     "nested": ("nested.html", ["--widths", "320-620"]),
     "probe": ("probe.html", ["--widths", "420-430"]),
+    "refused": ("probe.html", ["--widths", "420-430"]),
     "cut": ("cut.html", ["--widths", "320-520"]),
     "clip": ("clip.html", ["--widths", "320-420", "--step", "100"]),
     "deferred": ("deferred.html", ["--widths", "320-320"]),
@@ -287,9 +289,12 @@ def setUpModule():
 
 def sweep(name):
     fixture, extra = RUNS[name]
+    page = os.path.join(FIXTURES, fixture)
+    if name == "refused":
+        page = refused_styles.refusing(page, SCRATCH.name)
     out = os.path.join(SCRATCH.name, name)
     r = child.run(
-        [sys.executable, SCRIPT, os.path.join(FIXTURES, fixture), "--out", out, *extra],
+        [sys.executable, SCRIPT, page, "--out", out, *extra],
         timeout=SWEEP_S,
     )
     found = None
@@ -710,6 +715,11 @@ class Detectors(unittest.TestCase):
         )
         self.assertTrue(all("hidden under" in d for _, _, _, d in found))
         self.assertIn("p.caption text and", stdout)
+
+    def test_a_page_that_refuses_added_styles_gets_the_same_answers_939(self):
+        code, stdout, stderr, found, _ = DONE["refused"]
+        self.assertEqual(code, 1, stdout + stderr)
+        self.assertEqual(found["ranges"], DONE["probe"][3]["ranges"])
 
     def test_captions_hidden_for_a_screen_reader_over_a_photo_do_not_overlap_it(
         self,

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="style-src 'nonce-fixture'">
+<title>An authored read through a linked sheet on a page that refuses added styles</title>
+<link rel="stylesheet" href="linked/wide.css" nonce="fixture">
+</head>
+<body>
+<p id="wide">A linked sheet sets this colour.</p>
+<p id="bare">No rule sets this colour.</p>
+</body>
+</html>

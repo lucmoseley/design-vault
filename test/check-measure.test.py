@@ -173,6 +173,18 @@ class Breakpoints(unittest.TestCase):
         self.assertIn("breakpoints: 800px\n", proc.stdout)
         self.assertNotIn("UNREAD", proc.stdout)
 
+    def test_a_sheet_from_another_site_is_read_on_a_page_that_refuses_added_styles_939(
+        self,
+    ):
+        with two_origins.serve(FIXTURES) as (page, _):
+            proc = child.run(
+                [sys.executable, SCRIPT, f"{page}/cross-site-policy.html"],
+                timeout=RUN_TIMEOUT_S,
+            )
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("breakpoints: 800px\n", proc.stdout)
+        self.assertNotIn("UNREAD", proc.stdout)
+
     def test_a_sheet_from_another_site_that_refuses_the_fetch_is_named_687(self):
         with two_origins.serve(FIXTURES, refuse_fetch=True) as (page, other):
             proc = child.run(

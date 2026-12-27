@@ -164,6 +164,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 records = siblings.load(HERE, "layout-records.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 
 STEPPED = 1920  # guess, #197
@@ -284,6 +285,7 @@ def parse_table(text):
 MEASURE_JS = (
     flow.LABEL_JS
     + flow.CLIP_JS
+    + sheets.HOLD_CSS_JS
     + r"""
 async ({ cta, focal }) => {
   const EDGE = 1, CROSS = 2, HIDDEN = 2, EMPTY = 0.5, MIN_IMAGE = 4; // guess, #501
@@ -496,9 +498,7 @@ async ({ cta, focal }) => {
       else stackCheck.push({ t, im, subject });
     }
   }
-  const probe = document.createElement('style');
-  probe.textContent = '* { pointer-events: auto !important }';
-  document.head.append(probe);
+  const release = holdCss('* { pointer-events: auto !important }');
   for (const { t, im, subject } of stackCheck) {
     const c = intersect(t.r, im.r);
     const x = (c.left + c.right) / 2, y = (c.top + c.bottom) / 2;
@@ -510,7 +510,7 @@ async ({ cta, focal }) => {
     const j = stack.indexOf(t.el);
     if (i >= 0 && j >= 0 && i < j) note(subject, 'the text is hidden under the image');
   }
-  probe.remove();
+  release();
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
   for (const [subject, detail] of pairs) add('overlap', subject, detail);
 

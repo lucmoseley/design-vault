@@ -927,7 +927,12 @@ SHEET_RULES_JS = r"""
       const doc = new DOMParser().parseFromString(`${doctype}<style></style>`, 'text/html');
       const style = doc.querySelector('style');
       style.textContent = text;
-      return { rules: style.sheet.cssRules, base: sheet.href };
+      if (style.sheet) return { rules: style.sheet.cssRules, base: sheet.href };
+      // #939
+      if (/@import/i.test(text)) return null;
+      const made = new CSSStyleSheet();
+      made.replaceSync(text);
+      return { rules: made.cssRules, base: sheet.href };
     } catch { return null; }
   };
 """

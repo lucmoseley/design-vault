@@ -45,6 +45,7 @@ NAMES = pathlib.Path(FIXTURES, "cascade-names.html").resolve().as_uri()
 ATTRIBUTE = pathlib.Path(FIXTURES, "cascade-attribute.html").resolve().as_uri()
 LINKED = pathlib.Path(FIXTURES, "cascade-linked.html").resolve().as_uri()
 ODD = pathlib.Path(FIXTURES, "cascade-linked-odd.html").resolve().as_uri()
+POLICY = pathlib.Path(FIXTURES, "cascade-policy.html").resolve().as_uri()
 QUIRKS = pathlib.Path(FIXTURES, "cascade-linked-quirks.html").resolve().as_uri()
 CONDITIONS = (
     pathlib.Path(HERE, "fixtures", "drivers", "conditions.html").resolve().as_uri()
@@ -1067,6 +1068,16 @@ class Sweep(unittest.TestCase):
             served = self.asked(f"{base}/cascade-linked-quirks.html", table, [320, 330])
         self.assertEqual(from_file, served)
         self.assertEqual(from_file[0][0][0], {"p#bare": "", "p#unitless": "20px"})
+
+    def test_a_linked_sheet_reads_from_a_file_that_refuses_added_styles_939(self):
+        table = "A | css:p | authored:color | present\nB | sheet where selector matches #wide | decl:color | present"
+        for text in table.splitlines():
+            with self.subTest(text):
+                from_file = self.asked(POLICY, text, [320, 330])
+                with localhost.served(directory=FIXTURES) as base:
+                    served = self.asked(f"{base}/cascade-policy.html", text, [320, 330])
+                self.assertEqual(from_file, served)
+                self.assertTrue(from_file[0][0][0])
 
     def test_a_linked_sheet_with_an_odd_address_reads_as_over_http_850(self):
         table = "A | css:p | authored:color | present\nB | sheet | decl:color | present"
