@@ -142,7 +142,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Declare a chart mark `unneeded-mark` only where it is a gridline no value is read against, its data is labelled on the chart, or it is decorative, carrying no data and nothing read from it; a band or shade marking a span or region a visitor reads is not decorative. Give any other faint mark the ratio its exemption says it needs.
+- target: Declare a chart mark `unneeded-mark` only where it is a gridline no value is read against, its data is labelled on the chart, or it is decorative, carrying no data and nothing read from it; a band or shade marking a span or region a visitor reads is not decorative. Give any other faint mark 3:1, or 4.5:1 under more contrast.
 - parts: chart
 - reasons: design-critique/references/layout-and-data.md#chart-marks
 - ledger: COL-3
