@@ -14,7 +14,7 @@ Record: `vault.hyphens-body`.
 - **Trade-off.** Browsers give almost no control over where they break, so some breaks look clumsy (Butterick), and a browser lacking the language's dictionary does not hyphenate at all (MDN).
 - **The switch.** check-style.py judges each block on its own rendered line at every width of the sweep. A card one across on a phone and three across on a desktop is narrow at both, so a media query for the phone misses the desktop's and a container query on the card catches each. Two traps:
   - `40ch` is not 40 characters: `ch` is the width of a `0` (MDN, `<length>`), wider than the average letter of most text faces, so set the threshold from the rendered line.
-  - A table cell cannot be the container: size containment does not apply to internal table boxes (CSS Containment Level 3), and a `td` container matched nothing in the vault's Chromium. Put a wrapper inside the cell and make that the container.
+  - A table cell cannot be the container: size containment does not apply to internal table boxes (CSS Containment Level 3). Make it a wrapper inside the cell.
 - **Clash.** Butterick and Rutter give no number for "narrow". The house's 40 characters is the lower edge of Bringhurst's 40–50 for columns (webtypography.net 2.1.2), and 50 for long-word languages its upper edge: the house's mapping, not measured. `5 2 3` likewise joins CSS's word total to Bringhurst's limits. Justified text always hyphenates; `vault.justify-space` sets its word spacing.
 
 ### Hyphenation limits

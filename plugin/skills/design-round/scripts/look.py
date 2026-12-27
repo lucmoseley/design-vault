@@ -32,8 +32,7 @@ USAGE
 A STEP puts the settled page in a state before zoom shoots it or measure reads
 it. Give as many as it takes; they run in the order given, each once the page
 has gone quiet from the one before, and --after is waited again after the last:
-  --hover SEL   rest the pointer on the part. Refused at a phone's width, whose
-                visitors have no hover
+  --hover SEL   rest the pointer on the part; refused at a phone's width
   --click SEL   click it, the pointer left there
   --key KEY     press a key by Playwright's name: Tab, Enter, Shift+Tab
 
@@ -42,11 +41,11 @@ zoom and measure the one check-layout.py shoots (633 at 1920); for scrub the
 motion scripts' window (945 at 1920). The settled page is the page once its
 fonts load and SETTLE_MS have passed.
 
-EXITS 0 done / 2 the arguments are wrong, or a step cannot run (why, on stderr:
-no part matches, it has no box or is covered, no such key) / 3 Playwright, its
-browser, numpy or Pillow is missing / 4 the page did not load in time / 5 the
-browser refused the page / 6 a web face the page asks for never loaded, or scrub
-cannot seek the page (why, on stdout) / 7 a call hung that would never return.
+EXITS 0 done / 2 the arguments are wrong, or a step cannot run (why, on stderr) /
+3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not load
+in time / 5 the browser refused the page / 6 a web face the page asks for never
+loaded, or scrub cannot seek the page (why, on stdout) / 7 a call hung that would
+never return.
 """
 
 import argparse
