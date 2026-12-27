@@ -2047,6 +2047,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/tier01-late-clean.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/tier01-lines-fault.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2088,6 +2092,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/layout/tier01-real-site.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/tier01-screen-clean.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3238,6 +3246,10 @@
 		"test/ps.contract.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/recall-scoring.test.py": [
+			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/recall.test.py": [
