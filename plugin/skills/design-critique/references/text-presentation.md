@@ -125,7 +125,7 @@ Record: `vault.dark-ground`.
 
 Records: `vault.text-case`, `vault.label-case`, `vault.badge-case`.
 
-- **Why.** Every design system checked sets headings, buttons, tags and list items in sentence case (GOV.UK, Atlassian, USWDS), and GOV.UK moved its tags off uppercase in 2023 because capitals read worse in longer tags. Title case marks words as a title when a heading is a statement (Butterick). An odd case among its siblings reads as emphasis nobody meant (NN/g).
+- **Why.** Every design system checked sets headings, buttons, tags and list items in sentence case (GOV.UK, Atlassian, USWDS), and GOV.UK moved its tags off uppercase in 2023 because capitals read worse in longer tags. Title case marks words as a title when a heading is a statement (Butterick). An odd case among its siblings reads as emphasis nobody meant (NN/g). A label the text names keeps its capital, so the reader sees which control or heading is meant (Google, Microsoft).
 - **Trade-off.** Title case reads as formal and sentence case as casual (Apple), so a brand that wants a formal voice gives up a little of it.
 - **Clash.** Apple leaves the case to each app, so long as each kind of element keeps one; the house takes the design systems' sentence case, and the candidate's own direction card, the brief's ask of it or the rules file may name another, the project's chosen look. A published title is the client's text, not the page's label, so its case is not the page's to change. Atlassian's typography page lists capitals for the lozenge and its lozenge page sentence case; the house follows the component page.
 

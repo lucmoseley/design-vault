@@ -116,6 +116,36 @@ with
 you
 your
 
+# Verbs that open an instruction: vault.label-case reads a label of the page
+# after one that opens an item, as in "Press Save", as that label's name.
+[instruction-verbs]
+choose
+click
+enter
+press
+select
+tap
+
+# Nouns for a page's elements: vault.label-case reads a label's opening words
+# before one, as in "the Tingle button", as that label's name.
+[element-nouns]
+box
+button
+checkbox
+field
+heading
+icon
+link
+list
+menu
+option
+page
+pane
+panel
+section
+switch
+tab
+
 # Elisions an apostrophe opens: vault.prose-quotes fails ‘ before one.
 [elisions]
 cause

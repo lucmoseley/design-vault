@@ -77,6 +77,8 @@ RUNS = (
     "resting",
     "resting-faint",
     "resting-strip",
+    "skip-away",
+    "skip-away-elsewhere",
     "menu-redrawn",
     "menu-wrapped",
     "menu-gone",
@@ -1198,6 +1200,22 @@ class TimedChange(unittest.TestCase):  # #545
         )
 
 
+class WalkStart(Browsed):  # #881
+    def test_the_tab_walk_starts_at_the_skip_link_after_a_click_below_it(self):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.add_init_script(access.LISTEN_JS)
+        page.goto(fixture_page("skip-away.html"))
+        page.click("h1")
+        answers = access.tab_walk(page, [])
+        self.assertEqual(
+            page.evaluate("() => [...window.__walk.forward].map((el) => el.hash)"),
+            ["#main", "#foot", "#deal"],
+        )
+        self.assertEqual(answers["vault.skip-link"].faults, [])
+
+
 class LateTimerRead(Browsed):  # #730
     # guess, #730: a watch ending 1 ms after load, and a timeout past it
     WATCH = (0, 1)
@@ -1685,6 +1703,21 @@ class Questions(unittest.TestCase):
                 "focused, and generated text is not read there"
             ],
         )
+
+    def test_a_skip_link_held_off_the_page_until_focused_is_the_first_tab_stop_judged(
+        self,
+    ):  # #881
+        code, stdout, stderr, found = DONE["skip-away"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
+
+    def test_a_skip_link_held_off_the_page_that_points_outside_main_fails_by_name(
+        self,
+    ):  # #881
+        [fault] = DONE["skip-away-elsewhere"][3]["answers"]["vault.skip-link"]["faults"]
+        self.assertEqual(fault["subject"], "a.skip")
+        self.assertIn("links to #foot, which is not the main content", fault["detail"])
+        self.assertEqual(fault["at"], ["desktop", "phone"])
 
     def test_links_off_the_page_in_a_scrolling_strip_are_still_measured_for_target_size(
         self,
