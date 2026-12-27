@@ -11,7 +11,7 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 Record: `vault.icon-size`.
 
 - **Why.** An icon is drawn on a pixel grid for one size. Scaled to a size in between, its lines land between pixels and blur.
-- **Trade-off.** Atlassian starts at 16 px and Material at 24 px, so a tool can go smaller than a page read on a phone. A smaller icon also reads as less important, which Atlassian uses for secondary actions.
+- **Trade-off.** A smaller icon reads as less important, which Atlassian uses for secondary actions.
 - **Clash.** `vault.icon-label-size` picks which of the page's sizes sits beside a given label.
 
 ### Icons that grow with text
@@ -27,8 +27,8 @@ Record: `vault.icon-text-scale`.
 Records: `vault.icon-label-size`, `vault.icon-label-place`.
 
 - **Why.** An icon a little taller than the letters looks the same size as them, since its drawing does not fill its box. Set on the baseline, it looks too high.
-- **Trade-off.** Material gives the icon and the text the same size and shifts the icon down. USWDS goes to 1.5 times. The range holds both.
-- **Clash.** `vault.optical-icon` has the last word on a shape that still looks off. The sources part on wrapped text: Baymard centres a banner's icon on the whole message, USWDS sets a list's icon against the first line, so the rule splits by part.
+- **Trade-off.** Material gives the icon and the text the same size and shifts the icon down. USWDS goes to 1.5 times.
+- **Clash.** `vault.optical-icon` wins although it is judged by eye: a lopsided shape centred by measurement can still look off.
 
 ### The gap after an avatar
 
@@ -42,7 +42,7 @@ Record: `vault.avatar-gap`.
 
 Record: `vault.icon-stroke`.
 
-- **Why.** Published sets agree closely on how the stroke grows with the icon, and their widths sit well beside regular text. Smoothing makes a thinner line fainter than its colour says.
+- **Why.** Smoothing makes a thinner line fainter than its colour says.
 - **Trade-off.** A thin stroke looks refined and is lost first on a poor screen.
 - **Clash.** `vault.stroke-weight` keeps strokes thinner than the focus ring, so a 2 px icon needs a ring wider than 2 px.
 
@@ -50,7 +50,7 @@ Record: `vault.icon-stroke`.
 
 Record: `vault.icon-ends`.
 
-- **Why.** Round and square ends side by side show that icons came from different places. An outline that returns to its start without a closing Z keeps two loose ends there (Comeau).
+- **Why.** Round and square ends side by side show that icons came from different places.
 - **Trade-off.** The systems differ: Atlassian and Material cut ends square for a crisp edge, Lucide rounds them for a softer look. Either is right if it is kept.
 - **Clash.** `vault.icon-style` chooses which.
 
@@ -67,7 +67,7 @@ Record: `vault.icon-detail`.
 Record: `vault.icon-view`.
 
 - **Why.** An object seen at an angle takes longer to recognise, more so for some people with cognitive disabilities (Atlassian).
-- **Trade-off.** Icons with depth can give a page character. At display size they are illustrations, and this record does not reach them.
+- **Trade-off.** Icons with depth can give a page character.
 - **Clash.** None.
 
 ### One set
@@ -114,7 +114,7 @@ Record: `vault.icon-keylines`.
 
 Record: `vault.icon-pixel-grid`.
 
-- **Why.** An edge between two pixels is drawn as two grey ones. Aligned at normal density, it stays aligned at two and three times.
+- **Why.** An edge between two pixels is drawn as two grey ones.
 - **Trade-off.** It shows most on ordinary-density desktop screens, and hardly at all on a phone.
 - **Clash.** `vault.icon-optical-centre` wins where a part-pixel shift makes the icon look right.
 
@@ -131,7 +131,7 @@ Record: `vault.icon-colour`.
 Record: `vault.icon-gradient`.
 
 - **Why.** At 16 to 24 px a gradient has too few pixels to show and leaves one end of a line faint.
-- **Trade-off.** Apple draws gradients in symbols at any size since 2025, and says they look best large.
+- **Trade-off.** Apple draws gradients in symbols at any size, and says they look best large.
 - **Clash.** `vault.gradient-function` still asks what job the gradient does.
 
 ### Levels in an icon
@@ -147,7 +147,7 @@ Record: `vault.icon-level`.
 Record: `vault.icon-tile`.
 
 - **Why.** An icon drawn for 16 to 24 px looks crude at 64 px, and a tile fills the space without enlarging it.
-- **Trade-off.** The tile is a shape to notice, and repeated above every heading it is a mark of a machine-made page (impeccable).
+- **Trade-off.** The tile is a shape to notice.
 - **Clash.** A filled tile can look like a button: `vault.affordance` decides.
 
 ### Badges in a column

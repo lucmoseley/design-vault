@@ -334,13 +334,23 @@ def page(url, navs=(), links=(), search=False):
         "url": url,
         "navs": [list(n) for n in navs],
         "links": list(links),
+        "trails": [],
         "search": search,
         "mobile": [],
     }
 
 
 def link(href, nav=False):
-    return {"href": href, "nav": nav}
+    return {"href": href, "block": 0 if nav else None}
+
+
+def nav(*names, label=""):
+    items = "".join(f'<li><a href="{n}.html">{n}</a></li>' for n in names)
+    return f'<nav aria-label="{label}"><ul>{items}</ul></nav>'
+
+
+def prose(*names):
+    return "".join(f'<p>See <a href="{n}.html">{n}</a>.</p>' for n in names)
 
 
 ORDER = cross.parse("vault.order | order")
@@ -412,7 +422,7 @@ class TheWaysCheck(unittest.TestCase):
             p0=page("p0", links=[link("p1", nav=True)]),
             p2=page("p2", links=[link("p1")]),
         )
-        misses = {m["page"] for m in answer(WAYS, pages)["misses"]}
+        misses = {m["page"] for m in answer(WAYS, pages, home="p0")["misses"]}
         self.assertNotIn("p1", misses)
 
     def test_two_navigation_links_are_one_way(self):
@@ -421,7 +431,8 @@ class TheWaysCheck(unittest.TestCase):
             p0=page("p0", links=[link("p1", nav=True)]),
             p2=page("p2", links=[link("p1", nav=True)]),
         )
-        self.assertIn("p1", {m["page"] for m in answer(WAYS, pages)["misses"]})
+        got = answer(WAYS, pages, home="p0")
+        self.assertIn("p1", {m["page"] for m in got["misses"]})
 
     def test_a_search_anywhere_is_a_way_to_every_page(self):
         pages = self.site(
@@ -511,6 +522,148 @@ class TheWaysCheck(unittest.TestCase):
             for f in cross.findings(table, pages, [], phones=None, home="h")
         }
         self.assertEqual(got, {"vault.x": set(), "vault.y": {"h", "a"}})
+
+
+class TheSitesNavigationAndAPagesOwnLinks(unittest.TestCase):  # #879
+    TABLE = cross.parse("vault.ways | ways | >= 2")
+    BAR = ("index", "a", "b", "c", "d", "e")
+
+    def misses(self, site):
+        with tempfile.TemporaryDirectory() as folder:
+            root = pathlib.Path(folder).resolve()
+            for name, body in site.items():
+                root.joinpath(f"{name}.html").write_text(
+                    f"<!doctype html><title>{name}</title>{body}"
+                )
+            home = root.joinpath("index.html").as_uri()
+            pages, unread = cross.crawl(
+                BROWSER, home, timeout=cross.runner.LOAD_TIMEOUT_MS
+            )
+        self.assertEqual((len(pages), unread), (len(site), []))
+        got = answer(self.TABLE, pages, home=home)
+        return {
+            pathlib.PurePosixPath(m["page"]).stem: m["what"]
+            .removeprefix("reached ")
+            .removesuffix(", wants 2")
+            for m in got["misses"]
+        }
+
+    def one_way(self, way, *names):
+        return dict.fromkeys(names, f"1 way(s) ({way})")
+
+    def barred(self, **own):
+        bar = f"<header>{nav(*self.BAR)}</header>"
+        return {name: bar + own.get(name, "") for name in self.BAR}
+
+    def test_a_footer_s_related_pages_nav_is_a_way_apart_from_the_bar(self):
+        site = self.barred(a=f"<footer>{nav('b', 'c', label='Related')}</footer>")
+        self.assertEqual(
+            self.misses(site), self.one_way("navigation", "index", "a", "d", "e")
+        )
+
+    def test_a_plain_related_list_is_told_from_the_repeated_links_beside_it(self):
+        every = '<p><a href="index.html">Home</a> <a href="e.html">Terms</a></p>'
+        related = (
+            '<ul><li><a href="b.html">b</a></li><li><a href="c.html">c</a></li></ul>'
+        )
+        site = self.barred(**{n: f"<footer>{every}</footer>" for n in self.BAR})
+        site["a"] = site["a"].replace("<footer>", f"<footer>{related}")
+        self.assertEqual(
+            self.misses(site), self.one_way("navigation", "index", "a", "d", "e")
+        )
+
+    def test_a_footer_on_every_page_but_the_home_page_is_navigation(self):
+        footer = '<footer><a href="d.html">d</a> <a href="e.html">e</a></footer>'
+        site = {n: footer for n in "abcde"}
+        site["index"] = prose("a", "b", "c")
+        got = self.misses(site)
+        self.assertEqual(
+            {n: got[n] for n in "de"}, self.one_way("navigation", "d", "e")
+        )
+
+    def test_a_block_on_just_half_of_the_other_pages_is_links(self):
+        footer = '<footer><a href="d.html">d</a> <a href="e.html">e</a></footer>'
+        site = {n: footer if n in "abc" else "" for n in "abcde"}
+        site["index"] = prose("a", "b", "c")
+        self.assertEqual(self.misses(site)["d"], "1 way(s) (links)")
+
+    def test_a_bar_that_leaves_out_its_own_page_is_the_same_bar(self):
+        for names in (("index", "a"), ("index", "a", "b"), self.BAR):
+            with self.subTest(names):
+                site = {n: nav(*(m for m in names if m != n)) for n in names}
+                self.assertEqual(self.misses(site), self.one_way("navigation", *names))
+
+    def test_a_bar_with_an_item_added_or_removed_is_the_same_bar(self):
+        site = self.barred()
+        site["a"] = nav("index", "a", "b", "c", "d")
+        site["b"] = nav(*self.BAR, "f")
+        site["f"] = nav(*self.BAR)
+        self.assertEqual(self.misses(site), self.one_way("navigation", *self.BAR, "f"))
+
+    def test_a_footer_of_one_home_link_is_navigation(self):
+        footer = '<footer><a href="index.html">Home</a></footer>'
+        site = {n: footer for n in "abc"} | {"index": prose("a", "b", "c")}
+        self.assertEqual(self.misses(site)["index"], "1 way(s) (navigation)")
+
+    def test_related_lists_and_links_in_the_text_are_one_way(self):
+        site = self.barred(
+            a=f"<footer>{nav('f', 'b', label='Related')}</footer>", b=prose("f")
+        )
+        site["f"] = ""
+        self.assertEqual(self.misses(site)["f"], "1 way(s) (links)")
+
+    def test_a_bar_on_the_home_page_alone_is_navigation(self):
+        site = {"index": nav("a", "b", "c")}
+        site |= {"a": prose("b"), "b": prose("c"), "c": prose("a", "index")}
+        self.assertEqual(self.misses(site), self.one_way("links", "index"))
+
+    def test_the_home_page_s_bar_is_navigation_on_the_one_page_that_repeats_it(self):
+        bar = nav("a", "b", "c", "d")
+        site = {"index": bar, "a": bar, "b": "", "c": "", "d": ""}
+        self.assertEqual(self.misses(site)["b"], "1 way(s) (navigation)")
+
+    def test_a_section_s_menu_on_under_half_of_the_pages_is_links(self):
+        menu = f"<aside>{nav('a', 'b', label='Guides')}</aside>"
+        self.assertEqual(
+            self.misses(self.barred(a=menu, b=menu)),
+            self.one_way("navigation", "index", "c", "d", "e"),
+        )
+
+    def test_a_breadcrumb_trail_is_navigation_however_it_is_marked(self):
+        items = '<li><a href="b.html">b</a></li><li><a href="c.html">c</a></li>'
+        listed = [
+            {"@type": "ListItem", "position": 1, "item": "b.html"},
+            {"@type": "ListItem", "position": 2, "item": {"@id": "c.html"}},
+            {"@type": "ListItem", "position": 3, "name": "a"},
+            None,
+        ]
+        data = json.dumps(
+            {"@graph": [{"@type": "BreadcrumbList", "itemListElement": listed}]}
+        )
+        ld = '<script type="application/ld+json">{}</script>'
+        plain = f"<nav><ol>{items}</ol></nav>"
+        for trail in (
+            f'<nav aria-label="Breadcrumb"><ol>{items}</ol></nav>',
+            f'<nav aria-labelledby="t"><h2 id="t">Breadcrumbs</h2><ol>{items}</ol></nav>',
+            f'<nav><ol itemscope itemtype="https://schema.org/BreadcrumbList">{items}</ol></nav>',
+            f'<nav><ol vocab="https://schema.org/" typeof="BreadcrumbList">{items}</ol></nav>',
+            ld.format(data) + plain,
+        ):
+            with self.subTest(trail):
+                self.assertEqual(
+                    self.misses(self.barred(a=trail)),
+                    self.one_way("navigation", *self.BAR),
+                )
+        for no_trail in (plain, ld.format("{") + plain, ld.format("{}") + plain):
+            with self.subTest(no_trail):
+                self.assertNotIn("b", self.misses(self.barred(a=no_trail)))
+
+    def test_a_block_with_no_other_page_to_compare_is_navigation(self):
+        site = {"index": prose("a"), "a": nav("index")}
+        self.assertEqual(
+            self.misses(site),
+            self.one_way("navigation", "index") | self.one_way("links", "a"),
+        )
 
 
 def step(url, typed, arrived, *, back_url=None, held=None):

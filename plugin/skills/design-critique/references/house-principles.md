@@ -104,12 +104,13 @@ For each part, in this order, the whole-page critic answers:
 3. whether a visitor will know the action they want is here: `vault.findable-action`;
 4. which properties carry its function, and whether it takes one reserved for another: the carrier records above and `vault.borrowing`;
 5. whether each look on the page and the site means one function: `vault.borrowing`;
-6. its rank by visual weight against its rank by task priority, with one primary action and no button colour past the action colour and the danger hue: `vault.weight-order`, `vault.primary-action`, `vault.action-colour`;
+6. its rank by visual weight, and its place in reading order, each against its rank by task priority, with one primary action and no button colour past the action colour and the danger hue: `vault.weight-order`, `vault.top-tasks`, `vault.primary-action`, `vault.action-colour`;
 7. whether decoration sits where the visitor works: `vault.decoration-place`;
 8. on a surface a visitor taps, whether each target has one action: `vault.one-target`;
 9. whether the moment is high-stakes, and its signifiers conventional: `vault.high-stakes`, `vault.brand-layer`.
 
 - **When.** Every candidate with a part a visitor acts on or reads. A render answers whether a part looks actable; only the DOM or the code answers whether it is (its role and `href`), its hover and focus rules, its hit area and nesting. Where neither is given, answer those Unsure, never from the render.
+- **What defends a fault.** A founder ruling, his words or a project file's rule. An Assumption marked inferred never does: where it is the only defence, the fault stands at its own severity, and the finding names that line. Where an inferred Assumption contradicts the brief's own rank, the rank wins.
 - **Trade-off of the rules.** Every actable part looking actable costs a quiet surface some calm: a dimmed field or a borderless control reads cleaner but is found later or not at all (Gaver 1991; NN/g on low contrast). One main action per view lets a visitor find the next step at a glance; a second action of near-equal priority pays, taking a lesser look and being found less, and where two choices are truly equal `vault.primary-action`'s "at most one" lets neither take the main look. Ranking parts by task priority puts information above decoration, which spends a hero image's pull; the brand speaks through the brand layer instead (`vault.brand-layer`).
 - **Trade-off of the walk.** One more pass costs critic time, and a critic loses accuracy as checklists are added (#99 V8). A model's "no fault" on questions 4 and 5 is unverified until a seeded test shows it catches a static pill copying a button.
 - **Clash.** A false or hidden affordance, a borrowed property, or a primary-action conflict that stops a task is P0, and bars the candidate from leading however it looks. Any other is reported at its severity on design-critique §4's scale.
@@ -123,12 +124,13 @@ Records: `vault.whole-target`, `vault.whole-target-look`.
 - **Trade-off.** A row or card that is one target cannot hold a second action without hiding it; the second action splits the part into separate targets.
 - **Clash.** `vault.one-target` wins: a part with two actions is two targets, each with its own signifier.
 
-### Top tasks on the homepage
+### Top tasks first
 
 Record: `vault.top-tasks`.
 
-- **Why.** Visitors come to a homepage for a few things, and look for a way into each; NN/g found a homepage should give clear starting points for its main one to four tasks, and McGovern that the tasks that matter are often fewer than five. A homepage built around one action leaves the visitor who came for the second thing hunting.
-- **Trade-off.** Each starting point given a place on the first screen takes weight from the main action; past four or so they flatten into a list of equal links.
+- **Why.** Visitors come to a homepage for a few things, and look for a way into each; NN/g found a homepage should give clear starting points for its main one to four tasks, and McGovern that the tasks that matter are often fewer than five. A homepage built around one action leaves the visitor who came for the second thing hunting. On any page, what comes first is seen most, so the part a reader needs on every visit opens it; a changelog above the day's task costs every visit a scroll past something read once.
+- **Exceptions.** Steps, warnings and prerequisites go where the act needs them, however rarely they are read: placed later, they reach the reader after the mistake. A blog's or a release-notes page's reader came for the latest entry, so the news is the task there.
+- **Trade-off.** Each starting point given a place on the first screen takes weight from the main action; past four or so they flatten into a list of equal links. Ordering by use puts news where a regular reader may miss it, which is why a change that matters today goes in its part.
 - **Clash.** `vault.primary-action` wins on weight: the first task is the main action and the rest are quieter entries. Which tasks they are is the brief's, from what visitors ask the client (`design-project` §1, S2).
 
 ### The beauty guard
