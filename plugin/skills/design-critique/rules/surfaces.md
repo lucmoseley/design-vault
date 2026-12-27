@@ -316,7 +316,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.forced-colour-edges
-- applies-when: web-surface; every form control and button whose edge the page's CSS draws: a radio, checkbox or range input only where its `appearance` is `none`, a file input by its `::file-selector-button`, and by its own border where it has a `box-shadow`
+- applies-when: web-surface; every form control and button whose edge the page's CSS draws: a radio, checkbox or range input only where its `appearance` is `none`, a file input by its `::file-selector-button` where it has no border of its own, and by its own border where it has a `box-shadow`
 - question: Is each such edge drawn by a `border` or `outline`, or a `box-shadow` backed by a border of some width, so it survives forced-colours mode?
 - answered-by: script
 - writes: meaningful edge mechanism

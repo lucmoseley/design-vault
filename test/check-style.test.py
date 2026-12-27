@@ -673,59 +673,73 @@ class RecordsOnAPage(unittest.TestCase):
             }
         self.assertEqual(set(self.missed("vault.side-accent", body)[1]), accents)
 
+    def edgeless(self, header, inputs, css=""):
+        body = "".join(
+            f'<input id="{name}" type="{kind}" aria-label="A" style="{look}">'
+            for name, kind, look in inputs
+        )
+        answer, missed = self.missed(
+            "vault.forced-colour-edges", body, css=css, headers=[header]
+        )
+        self.assertEqual(answer, "fail")
+        return {subject.removeprefix("input#") for subject in missed}
+
     def test_a_control_misses_its_forced_colours_edge_unless_the_browser_draws_it_897(
         self,
     ):
-        own = "appearance: none; border: 0"
-        shadow = "box-shadow: 0 0 0 1px #767676"
-        body = "".join(
-            f'<input id="{name}" type="{kind}" aria-label="A" style="{css}">'
-            for name, kind, css in (
+        restyled = "appearance: none; border: 0"
+        missed = self.edgeless(
+            "under forced_colours",
+            (
                 ("native-radio", "radio", "border: 0"),
                 ("native-checkbox", "checkbox", "border: 0"),
                 ("native-range", "range", "border: 0"),
                 ("native-file", "file", "border: 0"),
-                ("native-radio-shadow", "radio", f"border: 0; {shadow}"),
-                ("native-checkbox-shadow", "checkbox", f"border: 0; {shadow}"),
-                ("native-range-shadow", "range", f"border: 0; {shadow}"),
-                ("drawn-checkbox-bordered", "checkbox", "appearance: none"),
-                ("drawn-radio", "radio", own),
-                ("drawn-checkbox", "checkbox", own),
-                ("drawn-range", "range", own),
+                ("restyled-bordered", "checkbox", "appearance: none; border: 1px solid"),
+                ("restyled-radio", "radio", restyled),
+                ("restyled-checkbox", "checkbox", restyled),
+                ("restyled-range", "range", restyled),
                 ("text", "text", "border: 0"),
                 ("bare-file", "file", "border: 0"),
-            )
+                ("zero-width-file", "file", "border: 0 solid"),
+                ("framed-file", "file", "border: 1px solid"),
+            ),
+            css="""#bare-file::file-selector-button { border: 0 }
+            #zero-width-file::file-selector-button { border: 0 solid }
+            #framed-file::file-selector-button { border: 0 }""",
         )
-        css = (
-            "#drawn-checkbox-bordered { border: 1px solid }"
-            " #bare-file::file-selector-button { border: 0 }"
+        self.assertEqual(
+            missed,
+            {
+                "restyled-radio",
+                "restyled-checkbox",
+                "restyled-range",
+                "text",
+                "bare-file",
+                "zero-width-file",
+            },
         )
-        want = {"drawn-radio", "drawn-checkbox", "drawn-range", "text", "bare-file"}
-        answer, missed = self.missed(
-            "vault.forced-colour-edges", body, css=css, headers=["under forced_colours"]
-        )
-        self.assertEqual((answer, set(missed)), ("fail", {f"input#{n}" for n in want}))
 
     def test_a_shadowed_control_needs_a_border_unless_the_browser_draws_it_897(self):
-        shadow = "border: 0; box-shadow: 0 0 0 1px #767676"
-        body = "".join(
-            f'<input id="{name}" type="{kind}" aria-label="A" style="{css}; {shadow}">'
-            for name, kind, css in (
-                ("native-radio", "radio", ""),
-                ("native-checkbox", "checkbox", ""),
-                ("native-range", "range", ""),
-                ("drawn-radio", "radio", "appearance: none"),
-                ("drawn-checkbox", "checkbox", "appearance: none"),
-                ("drawn-range", "range", "appearance: none"),
-                ("text", "text", ""),
-                ("file", "file", ""),
-            )
+        native = "border: 0; box-shadow: 0 0 0 1px #767676"
+        restyled = f"appearance: none; {native}"
+        missed = self.edgeless(
+            style.DEFAULT,
+            (
+                ("native-radio", "radio", native),
+                ("native-checkbox", "checkbox", native),
+                ("native-range", "range", native),
+                ("restyled-radio", "radio", restyled),
+                ("restyled-checkbox", "checkbox", restyled),
+                ("restyled-range", "range", restyled),
+                ("text", "text", native),
+                ("file", "file", native),
+            ),
         )
-        want = {"drawn-radio", "drawn-checkbox", "drawn-range", "text", "file"}
-        answer, missed = self.missed(
-            "vault.forced-colour-edges", body, headers=[style.DEFAULT]
+        self.assertEqual(
+            missed,
+            {"restyled-radio", "restyled-checkbox", "restyled-range", "text", "file"},
         )
-        self.assertEqual((answer, set(missed)), ("fail", {f"input#{n}" for n in want}))
 
     def test_a_framed_page_is_area_and_not_colour_in_the_calm_share_894(self):
         routine = "<body style='background: #fde68a'>Routine"
