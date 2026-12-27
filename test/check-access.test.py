@@ -1201,21 +1201,22 @@ class TimedChange(unittest.TestCase):  # #545
 
 
 class WalkStart(Browsed):  # #881
-    def faults(self, change):
+    THREE_BUTTONS = "<button id=ok style='outline: none'>OK</button><button>No</button><button>More</button>"
+
+    def walked(self, change, fixture="skip-away-elsewhere.html", click="h1"):
         access = siblings.load(SCRIPTS, "check-access.py")
         page = self.browser.new_page()
         self.addCleanup(page.close)
         page.add_init_script(access.LISTEN_JS)
-        page.goto(fixture_page("skip-away-elsewhere.html"))
-        page.evaluate(change)
-        page.click("h1")
+        page.goto(fixture_page(fixture))
+        page.evaluate(change, self.THREE_BUTTONS)
+        if click:
+            page.click(click)
         answers = access.tab_walk(page, [])
-        self.assertIsNone(
-            page.evaluate("() => document.documentElement.getAttribute('tabindex')")
-        )
-        return {
-            q: [f["subject"] for f in answers[q].faults]
-            for q in ("vault.skip-link", "vault.visual-order")
+        self.assertEqual(answers["vault.focus"].unmeasured, [])
+        return page, {
+            q.removeprefix("vault."): [f["subject"] for f in answers[q].faults]
+            for q in ("vault.skip-link", "vault.visual-order", "vault.focus")
         }
 
     def test_the_tab_walk_starts_at_the_skip_link_after_a_click_below_it(self):
@@ -1226,17 +1227,62 @@ class WalkStart(Browsed):  # #881
         ):
             with self.subTest(body):
                 self.assertEqual(
-                    self.faults(body),
-                    {"vault.skip-link": ["a.skip"], "vault.visual-order": []},
+                    self.walked(body)[1],
+                    {"skip-link": ["a.skip"], "visual-order": [], "focus": []},
                 )
 
     def test_the_tab_walk_starts_at_a_positive_tabindex_last_in_the_source(self):
-        self.assertEqual(
-            self.faults(
-                "() => document.body.insertAdjacentHTML('beforeend', '<button id=late tabindex=1>Late</button>')"
-            ),
-            {"vault.skip-link": ["button#late"], "vault.visual-order": ["button#late"]},
+        _, faults = self.walked(
+            "() => document.body.insertAdjacentHTML('beforeend', '<button id=late tabindex=1>Late</button>')"
         )
+        self.assertEqual(faults["skip-link"], ["button#late"])
+        self.assertEqual(faults["visual-order"], ["button#late"])
+
+    def test_the_tab_walk_starts_at_the_first_stop_of_an_open_dialog(self):
+        for name, box, opened in (
+            ("native", "dialog", "box.showModal();"),
+            (
+                "scripted",
+                "div",
+                "document.addEventListener('focusin', (e) => { if (!box.contains(e.target)) box.firstChild.focus(); });",
+            ),
+        ):
+            with self.subTest(name):
+                _, faults = self.walked(
+                    "(buttons) => { const box = document.createElement('%s'); box.innerHTML = buttons; "
+                    "document.body.append(box); %s }" % (box, opened),
+                    click=None,
+                )
+                self.assertEqual(faults["focus"], ["button#ok"])
+
+    def test_the_first_tab_reaches_a_keydown_listener_on_the_body(self):
+        _, faults = self.walked(
+            "() => { document.head.insertAdjacentHTML('beforeend', '<style>.skip { top: 8px } body:not(.keys) :focus { outline: none }</style>'); "
+            "document.body.addEventListener('keydown', () => document.body.classList.add('keys')); }"
+        )
+        self.assertEqual(faults["focus"], [])
+
+    def test_a_page_with_no_tab_stop_is_walked_to_its_end(self):
+        _, faults = self.walked(
+            "() => { for (const a of document.querySelectorAll('a')) a.remove(); }"
+        )
+        self.assertEqual(faults, {"skip-link": [], "visual-order": [], "focus": []})
+
+    def test_the_walk_back_is_judged_where_the_body_takes_focus(self):
+        _, faults = self.walked(
+            "() => { document.body.tabIndex = 0; }", "focus.html", click=None
+        )
+        self.assertIn("a.hours:nth-of-type(3)", faults["focus"])
+
+    def test_the_walk_gives_the_page_its_own_tabindex_back(self):
+        for had in (None, "0"):
+            with self.subTest(had):
+                page, _ = self.walked(
+                    "() => {}"
+                    if had is None
+                    else "() => { document.documentElement.tabIndex = 0; }"
+                )
+                self.assertEqual(page.locator("html").get_attribute("tabindex"), had)
 
 
 class LateTimerRead(Browsed):  # #730
@@ -1734,7 +1780,9 @@ class Questions(unittest.TestCase):
     def test_a_skip_link_held_off_the_page_that_points_outside_main_fails_by_name(
         self,
     ):  # #881
-        [fault] = DONE["skip-away-elsewhere"][3]["answers"]["vault.skip-link"]["faults"]
+        code, stdout, stderr, found = DONE["skip-away-elsewhere"]
+        self.assertEqual(code, 1, stdout + stderr)
+        [fault] = found["answers"]["vault.skip-link"]["faults"]
         self.assertEqual(fault["subject"], "a.skip")
         self.assertIn("links to #foot, which is not the main content", fault["detail"])
         self.assertEqual(fault["at"], ["desktop", "phone"])

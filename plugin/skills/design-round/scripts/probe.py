@@ -46,6 +46,7 @@ READS, one value per element:
   decl:<property>, media, selector  with sheet: a rule's declaration, its
                        conditions, and its selector
   text, tag, lang      the element's text, its tag name, the nearest lang
+  letters              how many letters its text holds, in any script
   lines, hyphen-run    the line boxes of all the text under it: how many, and
                        the longest run of them ending in a word broken across
                        two
@@ -179,6 +180,7 @@ KEYWORD_READS = (
     "count",
     "xheight",
     "text",
+    "letters",
     "tag",
     "lang",
     "lines",
@@ -806,6 +808,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
       case 'attr': return { value: target.getAttribute(read.name) };
       case 'xheight': return { value: xheight(tcs) };
       case 'text': return { value: (target.innerText ?? target.textContent ?? '').replace(/\s+/g, ' ').trim() };
+      case 'letters': return { value: ((target.innerText ?? target.textContent ?? '').match(/\p{L}/gu) ?? []).length };
       case 'tag': return { value: target.tagName.toLowerCase() };
       case 'lang': return { value: target.closest('[lang]')?.getAttribute('lang') ?? null };
       case 'lines': return { value: lines().lines };
