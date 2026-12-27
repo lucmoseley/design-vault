@@ -132,7 +132,8 @@ conditions.py does, and measures each question at both:
   each fault there is this question's, as is each part, by subject and role,
   read in light and dark whose worst ratio sits on a lower rung of the
   ladder in dark, a rung being the highest of its role's floor and top it
-  clears, capped at the top;
+  clears, capped at the top. A mark or logotype exempt in either scheme but
+  not on the light page is listed here as exempt;
 - vault.keyboard: Tab walks the page from its top to its end, then Shift+Tab
   walks it back. Every part a pointer can work must take
   focus: a link, button, form control or ARIA widget, or an element with a
