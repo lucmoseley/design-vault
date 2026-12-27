@@ -75,7 +75,8 @@ starting with # are skipped.
                   next control that move it
   whole           inset px N: a composite part with one control and a drawn
                   extent hits that control at its corners and edge middles,
-                  N px in
+                  N px in; a part whose one link sits in a sentence, or in
+                  one of several items of a list inside it, is not judged
   pinch           part NAME; zoom ratio >= Z; drift px <= N: a two-finger
                   spread on a declared zoomable part keeps the point between
                   the fingers within N px; a part it grows by less than Z
@@ -1660,12 +1661,40 @@ def check_wheel(run, line, ans):
 
 WHOLE_JS = r"""(inset) => {
   const ACT = 'a[href], button, [role=button], [role=link], summary, input, select, textarea';
+  const ROWS = 'li, tr, [role=row], [role=listitem], [role=option], article';
+  const inline = (el) => /^(inline|contents)/.test(getComputedStyle(el).display);
+  const endsLine = (n) => {
+    if (n.nodeType !== 1) return false;
+    const cs = getComputedStyle(n);
+    if (cs.display === "none" || /absolute|fixed/.test(cs.position)) return false;
+    return n.localName === "br" || !inline(n);
+  };
+  const inSentence = (t, row) => {
+    if (!t.matches('a[href], [role=link]') || !inline(t)) return false;
+    let block = t.parentElement;
+    while (block !== row && inline(block)) block = block.parentElement;
+    const words = (side) => {
+      for (let at = t; at !== block; at = at.parentElement) {
+        for (let n = at[side]; n; n = n[side]) {
+          if (endsLine(n)) return false;
+          if (n.nodeType === 3 && /\p{L}/u.test(n.data)) return true;
+        }
+      }
+      return false;
+    };
+    return words("previousSibling") || words("nextSibling");
+  };
+  const inInnerList = (t, row) => {
+    const item = t.closest(ROWS);
+    return item !== row && [...item.parentElement.children].some((o) => o !== item && o.matches(ROWS) && __st.drawn(o));
+  };
   const out = [];
-  for (const c of document.querySelectorAll('li, tr, [role=row], [role=listitem], [role=option], article')) {
+  for (const c of document.querySelectorAll(ROWS)) {
     if (!__st.drawn(c) || c.matches(ACT)) continue;
     const acts = [...c.querySelectorAll(ACT)].filter(__st.drawn);
     if (acts.length !== 1 || !__st.edged(c)) continue;
     const t = acts[0];
+    if (inSentence(t, c) || inInnerList(t, c)) continue;
     c.scrollIntoView({ block: "center" });
     const r = c.getBoundingClientRect();
     const xs = [r.left + inset, (r.left + r.right) / 2, r.right - inset];
