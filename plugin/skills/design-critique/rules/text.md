@@ -241,7 +241,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.one-h1
 - applies-when: web-surface; every page with headings
-- question: Does the page have exactly one `h1`, naming what the page is for?
+- question: Does the page have exactly one `h1`, no more and no fewer?
 - answered-by: script
 - writes: h1 count
 - yields-to: none
@@ -303,7 +303,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.heading-numbering
 - applies-when: web-surface; a page whose headings are numbered because readers cite its sections by number (terms, a policy, a standard, a manual)
-- question: Are nested headings numbered in tiers of plain numerals (1, 1.1, 1.1.1), never in roman numerals or letters?
+- question: Are nested headings numbered in tiers of plain numerals (1, 1.1, 1.1.1), never in roman numerals or letters, save an appendix lettered to stand apart (A, A.1)?
 - answered-by: look
 - writes: heading numbering scheme
 - yields-to: level 2
@@ -332,16 +332,16 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.number-in-html
-- applies-when: web-surface; every page with numbered headings, sections, figures or footnotes
-- question: Is each number a reader cites or follows (a section's, a clause's, a figure's, a footnote's) text in the HTML or a native `ol` number, never drawn by `::before` or `::after`?
+- applies-when: web-surface; every page whose sections, clauses or figures readers cite by number
+- question: Is each such number text in the HTML, never drawn by `::before`, `::after` or a list marker?
 - answered-by: code
 - writes: where a cited number is held
 - yields-to: level 2
-- source: W3C, technique F87 (as read Dec 2026), now marked obsolete as a WCAG failure, on text put in by `::before` and `::after`; holding cited numbers in the HTML, so they can be searched for and copied, is the house's; strength: house
+- source: W3C, technique F87 (as read Dec 2026), now marked obsolete as a WCAG failure, on text put in by `::before` and `::after`, which "may still present other usability issues, such as unselectable text"; Chromium, tested Dec 2026, neither finds nor copies a number drawn by `::before` or by an `ol`; holding cited numbers in the HTML for that reason is the house's; strength: house
 - era: timeless
 - owner: vault
 - stage: function
-- target: Have the build step write cited numbers into the HTML, or let a native `ol` number them.
+- target: Have the build step write each cited number into the HTML as text; leave steps, and the list of footnotes, to a native `ol`.
 - reasons: design-critique/references/lists-and-headings.md#automatic-numbers
 - ledger: TXL-70
 - status: staged
@@ -728,7 +728,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.list-numbering
 - applies-when: web-surface; every numbered list
-- question: Do numbered lists count 1, 2, 3 in the page language's own digits, a nested list taking lower-case letters, or numerals again where it runs past seven items, or tiers (1.1, 1.2) where its items are cited by number?
+- question: Do numbered lists count 1, 2, 3 in the page language's own digits, a list nested in a numbered one taking lower-case letters, or numerals again where it runs past seven items, or tiers (1.1, 1.2) where its items are cited by number?
 - answered-by: builder
 - writes: list numbering system
 - yields-to: vault.list-markup, level 2
@@ -736,7 +736,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Use `decimal`, then `lower-alpha` for a short nested list. Hold cited tiers as `vault.number-in-html` says: an older Safari draws a tier made in `::marker` as a plain 1, 2, 3.
+- target: Use `decimal`, then `lower-alpha` for a short list nested in a numbered one. Hold cited tiers as `vault.number-in-html` says: an older Safari draws a tier made in `::marker` as a plain 1, 2, 3.
 - reasons: design-critique/references/lists-and-headings.md#which-numbers-a-list-uses
 - ledger: TXL-68
 - status: staged
@@ -758,7 +758,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.list-style-kept
 - applies-when: web-surface; every list of text items
-- question: Does every list inside running text keep its bullets or numbers and its indent, with plain lists kept for items the layout already sets apart (navigation, cards, rows with rules or clear gaps, tags)?
+- question: Does every list inside running text keep its bullets or numbers, indented or hung in the margin, with plain lists kept for items the layout already sets apart (navigation, cards, rows with rules or clear gaps, tags)?
 - answered-by: look
 - writes: list styling kept or removed
 - yields-to: level 2
@@ -766,7 +766,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Restore bullets, numbers and indent on lists in prose after a CSS reset; strip them only where space, rules or boxes already part the items.
+- target: Restore bullets, numbers and their indent, or hang them in the margin, on lists in prose after a CSS reset; strip them only where space, rules or boxes already part the items.
 - reasons: design-critique/references/lists-and-headings.md#styled-or-plain
 - ledger: TXL-71
 - status: staged
@@ -809,12 +809,12 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: list indent
 - yields-to: level 2
-- source: the start indents of GOV.UK Frontend (20 px on 19 px text), USWDS (`3ch`), Carbon (24 px on 14 px text) and the browser default (40 px, MDN), all as read Dec 2026; Latin, Better Web Typography for a Better Web, ch. 6 (sample), for markers hung in the margin; marker widths measured in Chromium 149, Dec 2026, two faces: bullet with its space 0.6 em, "9." 1.0 to 1.1, "10." 1.5 to 1.7, "100." 2.0 to 2.2, "1.2.3" 2.25 to 2.5; each width counts the space after the number, so a digit at GOV.UK's 1.05 em still fits; strength: design-system guidance
+- source: the start indents of GOV.UK Frontend (20 px on 19 px text), USWDS (`3ch`), Carbon (24 px on 14 px text) and the browser default (40 px, MDN), all as read Dec 2026; Latin, Better Web Typography for a Better Web, ch. 6 (sample), for markers hung in the margin; marker widths measured in Chromium 149, Dec 2026, two faces: bullet with its space 0.6 em, "9." 1.0 to 1.1, "10." 1.5 to 1.7, "100." 2.0 to 2.2, "1.2.3" 2.25 to 2.5; each width counts the space after the number, which the padding may cut into; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
-- inputs: the list's widest marker, the item's text size, the page margin
-- output: markers hung in a page margin at least as wide as the marker: nought; otherwise start padding, by the widest marker: a bullet 1 to 2.5 em, one digit or letter 1.05 to 2.5 em, two digits or a two-part number (1.1) 1.75 to 2.5 em, three digits 2.25 to 3 em, a three-part number (1.2.3) 2.5 to 3 em
+- inputs: the digits and points in the list's widest marker, the item's text size, the page margin
+- output: markers hung in a page margin at least as wide as the marker: nought; otherwise start padding, for a bullet 1 to 2.5 em, and for a number at least 0.55 em a digit plus 0.3 em a point (10. is 1.4 em, 1.2.3 is 2.25 em) and never under 1 em, at most 2.5 em or that figure plus 0.75 em, whichever is more
 - target: Set `padding-inline-start` by the lookup, on the item's own font size, so the widest marker fits and the text stays near its paragraph's edge.
 - script: owed
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
@@ -823,7 +823,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.list-item-space
 - applies-when: web-surface; every bulleted or numbered list in running text
-- question: Is the space between items the lookup's, and less than the space between paragraphs?
+- question: Is the space between items the lookup's, and, where the page spaces its paragraphs, less than the space between them?
 - answered-by: script
 - writes: space between list items
 - yields-to: vault.spacing-step, level 2
@@ -832,8 +832,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: whether any item wraps at that width, the item's text size, the space between paragraphs
-- output: 0.25 to 0.5 em where every item fits one line; 0.5 to 0.8 em where any item wraps; always under the paragraph space
-- target: Give one-line items a quarter to half an em between them, and items that wrap half to four fifths of an em, always less than between paragraphs.
+- output: 0.25 to 0.5 em where every item fits one line; 0.5 to 0.8 em where any item wraps; under the paragraph space where paragraphs are spaced, not indented
+- target: Give one-line items a quarter to half an em between them, and items that wrap half to four fifths of an em, less than between spaced paragraphs.
 - script: owed
 - reasons: design-critique/references/lists-and-headings.md#space-between-items
 - ledger: TXL-74
@@ -860,7 +860,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: builder
 - writes: option order
 - yields-to: none
-- source: NN/g, Nielsen, "Alphabetical Sorting Must (Mostly) Die" (2010), A to Z only where people know the name they want, ordinal values "almost always" in sequence; GOV.UK Design System, Radios and Checkboxes (as read Dec 2026), alphabetical by default, most common first "with extreme caution as it can reinforce bias", and contact channels "in the same order throughout your service"; Atlassian, Radio (as read Dec 2026): "most likely to least likely to be selected", "simplest to most complex", "least to most risk"; Atlassian, Select (as read Dec 2026), alphabetical order avoided "because it isn't localization-friendly"; USWDS, Checkbox (as read Dec 2026), "alphabetical or most-frequent to least-frequent"; "Other" and "None" last is the house's; strength: domain evidence
+- source: NN/g, Nielsen, "Alphabetical Sorting Must (Mostly) Die" (2010), A to Z only where people know the name they want, ordinal values "almost always" in sequence; GOV.UK Design System, Radios and Checkboxes (as read Dec 2026), alphabetical by default, most common first "with extreme caution as it can reinforce bias", and contact channels "in the same order throughout your service"; Atlassian, Radio (as read Dec 2026): "most likely to least likely to be selected", "simplest to most complex", "least to most risk"; Atlassian, Select (as read Dec 2026), alphabetical order avoided "because it isn't localization-friendly"; USWDS, Checkbox (as read Dec 2026), "alphabetical or most-frequent to least-frequent"; GOV.UK, Checkboxes, puts the "none" option last; "Other" last is the house's; strength: domain evidence
 - era: timeless
 - owner: vault
 - stage: role
@@ -873,7 +873,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.child-indent
 - applies-when: web-surface; every item that belongs to the one above it (a nested checkbox, a setting another setting governs, a sub-item in a tree)
-- question: Is each subordinate item indented one step under its parent, siblings sharing one edge, the step reaching the parent's label where a control or icon leads the parent?
+- question: Is each subordinate item indented one step under its parent, every step the same and siblings sharing one edge, the step reaching the parent's label where the parent is a checkbox or a setting with its control in front?
 - answered-by: look
 - writes: subordinate item indent
 - yields-to: level 2
@@ -881,7 +881,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Indent children by the parent's leading control and its gap, or by one plain step where nothing leads the parent's label, and keep siblings on one edge.
+- target: Indent children by the parent's leading checkbox and its gap, or by one constant step in a tree or where nothing leads the parent's label, and keep siblings on one edge.
 - reasons: design-critique/references/lists-and-headings.md#items-under-a-parent
 - ledger: TXL-83
 - status: staged
