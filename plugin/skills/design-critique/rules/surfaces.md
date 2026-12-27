@@ -316,12 +316,12 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.forced-colour-edges
-- applies-when: web-surface; every form control and button
-- question: Is each form control's and button's edge drawn by a `border` or `outline`, or a `box-shadow` backed by a border of some width, so it survives forced-colours mode?
+- applies-when: web-surface; every form control and button whose edge the page's CSS draws: a radio, checkbox or range input only where its `appearance` is `none`, a file input by its `::file-selector-button`, and by its own border where it has a `box-shadow`
+- question: Is each such edge drawn by a `border` or `outline`, or a `box-shadow` backed by a border of some width, so it survives forced-colours mode?
 - answered-by: script
 - writes: meaningful edge mechanism
 - yields-to: level 2
-- source: MDN, `forced-colors` (last modified 20 Apr 2026, as read Oct 2026): in forced colors mode "box-shadow is forced to 'none'", while `border-color` and `outline-color` take system colours; Josh Comeau, "Introducing Shadow Palette Generator" (16 Nov 2021): "Shadows can be thought of as a progressive enhancement; the product should still be fully usable even without shadows"; strength: platform guidance
+- source: MDN, `forced-colors` (last modified 20 Apr 2026, as read Oct 2026): in forced colors mode "box-shadow is forced to 'none'", while `border-color` and `outline-color` take system colours; Josh Comeau, "Introducing Shadow Palette Generator" (16 Nov 2021): "Shadows can be thought of as a progressive enhancement; the product should still be fully usable even without shadows"; HTML Standard, Rendering, Widgets (last updated 21 Dec 2026): radio, checkbox and range inputs are each a "non-devolvable widget", so they keep their native drawing whatever border the page sets, while buttons and text fields are devolvable and lose it; strength: platform guidance
 - era: timeless
 - owner: vault
 - stage: treatment
