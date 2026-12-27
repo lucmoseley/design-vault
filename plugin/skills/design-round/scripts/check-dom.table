@@ -130,3 +130,10 @@ vault.rtl-fixed-icons | css:[data-vault-icon-name] where attr:data-vault-icon-na
 on missing page
 vault.missing-page | css:html | attr:data-vault-status | = 404
 vault.missing-page | css:a where attr:data-vault-href matches $home | count | >= 1
+
+under orientation
+vault.orientation | css:html | attr:data-vault-locks | absent
+vault.orientation | css:html | attr:data-vault-turned | absent
+vault.orientation | css:html | attr:data-vault-turn-asked | absent
+# guess, #795
+vault.orientation | css:html where attr:data-vault-shown-share matches . | attr:data-vault-shown-share | >= 0.5

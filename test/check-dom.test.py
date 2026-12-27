@@ -289,10 +289,14 @@ class TheFixtures(unittest.TestCase):
             self.assertEqual((f["misses"], f["unjudged"]), ([], []))
 
     def test_each_load_and_width_prints_one_stderr_line_834(self):
-        loads = len(dict.fromkeys(b.load for b in BLOCKS))
+        loads = list(dict.fromkeys(b.load for b in BLOCKS))
         self.assertEqual(
             ticked(SITES["clean-one"]),
-            [f"dom: load {k}, width {n}" for k in counted(loads) for n in counted(2)],
+            [
+                f"dom: load {k}, width {n}"
+                for k, load in zip(counted(len(loads)), loads, strict=True)
+                for n in counted(4 if load == dom.ORIENTED else 2)
+            ],
         )
 
     def test_the_clean_one_question_page_reports_nothing(self):
@@ -403,6 +407,68 @@ class TheBlocks(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             got = ticked(local(d, "<p>Hi</p>"), blocks, {})
         self.assertEqual(got, [f"dom: load 1/1, width {n}" for n in counted(2)])
+
+    def oriented(self, head, body="<p>Beds by the sea, open all year.</p>"):
+        blocks = [b for b in BLOCKS if b.load == dom.ORIENTED]
+        with tempfile.TemporaryDirectory() as d:
+            got = found(local(d, body, head), blocks, {})["vault.orientation"]
+        missed = {
+            w
+            for w in dom.ORIENTATIONS
+            for m in got["misses"]
+            if m["from"] <= w <= m["to"]
+        }
+        return got, missed
+
+    def test_a_page_held_to_one_orientation_fails_at_the_views_that_hold_it_795(self):
+        across, down = "(orientation: landscape)", "(orientation: portrait)"
+        phone, tablet = {390}, {768}
+        for css, at in (
+            (f"@media {across} {{ body {{ rotate: -90deg }} }}", {844, 1024}),
+            (f"@media {across} {{ html {{ transform: rotate(90deg) }} }}", {844, 1024}),
+            (f"@media {down} {{ p {{ display: none }} }}", phone | tablet),
+            (f"@media {down} {{ p {{ visibility: hidden }} }}", phone | tablet),
+            (
+                f"@media {down} {{ body::after {{ content: 'Turn your phone' }} }}",
+                phone | tablet,
+            ),
+        ):
+            with self.subTest(css):
+                got, missed = self.oriented(f"<style>{css}</style>")
+                self.assertEqual(missed, at, got)
+
+    def test_a_layout_that_answers_width_or_height_alone_passes_795(self):
+        for css, body in (
+            (
+                "@media (min-width: 800px) { p { display: none } }",
+                "<p>Beds by the sea.</p>",
+            ),
+            (
+                "@media (orientation: landscape) { p { color: red } }",
+                "<p>Beds by the sea.</p>",
+            ),
+            (
+                "p { writing-mode: vertical-rl; rotate: 180deg }",
+                "<p>Beds by the sea.</p>",
+            ),
+            (
+                "@media (orientation: landscape) { i { rotate: 90deg; display: block } }",
+                "<p>Beds by the sea.</p><i>go</i>",
+            ),
+            ("", "<p>Turn your phone to silent in the dorm.</p>"),
+        ):
+            with self.subTest(css=css, body=body):
+                got, _ = self.oriented(f"<style>{css}</style>", body)
+                self.assertEqual(got["answer"], "pass", got)
+
+    def test_a_lock_and_a_message_shown_both_ways_fail_795(self):
+        lock = "<script>screen.orientation.lock('landscape').catch(() => {})</script>"
+        for body in (lock, "<p>Best to view this site in landscape.</p>"):
+            with self.subTest(body):
+                _, missed = self.oriented(
+                    "", "<p>Beds by the sea, open all year.</p>" + body
+                )
+                self.assertEqual(missed, set(dom.ORIENTATIONS))
 
     def test_under_rtl_reads_the_page_right_to_left(self):
         blocks = table("under rtl\nvault.x | css:html | attr:dir | = rtl")
