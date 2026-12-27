@@ -250,6 +250,12 @@ class CrossSite(unittest.TestCase):
         self.assert_faces_found(proc, found)
         self.assertEqual(found["vault.font-features"]["unjudged"], [], proc.stdout)
 
+    def test_a_sheet_from_another_site_is_read_on_a_page_that_refuses_added_styles_939(
+        self,
+    ):
+        proc, found, _ = self._run("cross-site-policy.html", refuse_fetch=True)
+        self.assert_faces_found(proc, found)
+
     def test_a_sheet_from_another_site_with_no_body_held_is_fetched_687(self):
         proc, found, _ = self._run("cross-site-moved.html", refuse_fetch=False)
         self.assert_faces_found(proc, found)

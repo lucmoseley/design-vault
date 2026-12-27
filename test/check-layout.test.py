@@ -63,7 +63,10 @@ RUNS = {
     "overflow": ("overflow.html", ["--widths", "320-620"]),
     "nested": ("nested.html", ["--widths", "320-620"]),
     "probe": ("probe.html", ["--widths", "420-430"]),
-    "refused": ("probe.html", ["--widths", "420-430"]),
+    "refused": (
+        refused_styles.refusing(os.path.join(FIXTURES, "probe.html"), SCRATCH.name),
+        ["--widths", "420-430"],
+    ),
     "cut": ("cut.html", ["--widths", "320-520"]),
     "clip": ("clip.html", ["--widths", "320-420", "--step", "100"]),
     "deferred": ("deferred.html", ["--widths", "320-320"]),
@@ -289,12 +292,9 @@ def setUpModule():
 
 def sweep(name):
     fixture, extra = RUNS[name]
-    page = os.path.join(FIXTURES, fixture)
-    if name == "refused":
-        page = refused_styles.refusing(page, SCRATCH.name)
     out = os.path.join(SCRATCH.name, name)
     r = child.run(
-        [sys.executable, SCRIPT, page, "--out", out, *extra],
+        [sys.executable, SCRIPT, os.path.join(FIXTURES, fixture), "--out", out, *extra],
         timeout=SWEEP_S,
     )
     found = None
@@ -2184,6 +2184,30 @@ class MainNavigation(unittest.TestCase):
             [],
             kinds=("site",),
         )
+
+
+class RefusedStyles(unittest.TestCase):  # #939
+    def test_reading_a_box_s_edge_leaves_its_own_style_as_the_page_drew_it(self):
+        box_edge = siblings.load(SCRIPTS, "box-edge.py")
+        drawn = (
+            "() => [...document.querySelectorAll('div')].map((el) =>"
+            " [getComputedStyle(el).paddingLeft, el.getAttribute('style')])"
+        )
+        with layout.runner.chromium() as browser:
+            page = browser.new_page()
+            page.set_content(
+                f"<!doctype html>{refused_styles.POLICY}"
+                '<style nonce="fixture">div { background: #036; margin: 20px; padding: 10px }</style>'
+                '<div style="padding-left: 200px">Refused</div><div id="scripted">Scripted</div>'
+            )
+            page.evaluate(
+                "() => { document.getElementById('scripted').style.paddingLeft = '30px';"
+                " window.__textBoxes = [...document.querySelectorAll('div')].map((el) => [[el, 0]]); }"
+            )
+            before = page.evaluate(drawn)
+            self.assertEqual([padding for padding, _ in before], ["10px", "30px"])
+            self.assertEqual(box_edge.visible(page, [0, 1]), {0, 1})
+            self.assertEqual(page.evaluate(drawn), before)
 
 
 class Screenshots(unittest.TestCase):

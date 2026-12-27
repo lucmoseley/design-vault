@@ -123,7 +123,9 @@ class Pointer(unittest.TestCase):
             self.assertEqual(f["at"], ["desktop", "phone"])
 
     def test_a_page_that_refuses_added_styles_gets_the_same_answers_939(self):
-        self.assertEqual(DONE["refused"][2]["answers"], DONE["fault"][2]["answers"])
+        code, said, found = DONE["refused"]
+        self.assertEqual(code, 1, said)
+        self.assertEqual(found["answers"], DONE["fault"][2]["answers"])
 
     def test_the_clean_page_passes_with_its_prose_link_skip_link_and_labelled_checkbox_and_no_contrast_table(
         self,

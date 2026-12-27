@@ -21,7 +21,7 @@ const holdCss = (text) => {
 """
 
 
-def hold_css(page, css):
+def add_css(page, css):
     return page.evaluate_handle(
         f"(css) => {{{HOLD_CSS_JS} return holdCss(css); }}", css
     )
@@ -29,7 +29,7 @@ def hold_css(page, css):
 
 @contextlib.contextmanager
 def held_css(page, css):
-    release = hold_css(page, css)
+    release = add_css(page, css)
     try:
         yield
     finally:

@@ -14,6 +14,7 @@ from PIL import Image
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import refused_styles  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-seams.py"
@@ -78,6 +79,13 @@ class Seams(unittest.TestCase):
                 "covers",
             )
         }
+        cls.refused = {
+            name: run(
+                refused_styles.refusing(fixture(name), cls.tmp.name),
+                os.path.join(cls.tmp.name, f"refused-{name}"),
+            )
+            for name in ("gap", "translucent")
+        }
 
     @classmethod
     def tearDownClass(cls):
@@ -105,6 +113,18 @@ class Seams(unittest.TestCase):
         self.assertIn("at or over 0.5″ at 0 ms 1x, 0 ms 2x, 0 ms 3x;", proc.stdout)
         self.assertIn("run one on under the other by at least 1 CSS px", proc.stdout)
         self.assertIn("--contact 'left.2-right.4=#right@40.87,50.125'", proc.stdout)
+
+    def test_a_page_that_refuses_added_styles_gets_the_same_answers_939(self):
+        for name, proc in self.refused.items():
+            with self.subTest(name):
+                plain = self.runs[name]
+                self.assertEqual(proc.returncode, plain.returncode, proc.stderr)
+                found, wanted = (
+                    [said for said in run.stdout.splitlines() if " ms " in said]
+                    for run in (proc, plain)
+                )
+                self.assertTrue(wanted, plain.stdout)
+                self.assertEqual(found, wanted)
 
     def test_a_gaps_figures_match_the_research_instrument_at_every_scale(self):
         with open(RESEARCH, newline="") as fh:
