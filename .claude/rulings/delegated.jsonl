@@ -31,3 +31,4 @@
 {"id":"R895-1","issue":895,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/895#issuecomment-8111872778","governs":[]}
 {"id":"R894-1","issue":894,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/894#issuecomment-8111896927","governs":[]}
 {"id":"R893-2","issue":893,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/893#issuecomment-8111883883","governs":["plugin/skills/design-critique/rules/surfaces.md#vault.ground-step"],"supersedes":["R893-1"]}
+{"id":"R896-1","issue":896,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/896#issuecomment-8112008532","governs":["plugin/skills/design-round/scripts/layout-records.py"]}
