@@ -146,11 +146,14 @@ READ_JS = (
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
-  const drawn = (el) => {
+  const laidOut = (el) => {
     if (!el || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = box(el);
-    return r.width > 0 && r.height > 0 && !clippedAwayTest({ collapsed: false })(el); // ruling:R896-1
+    return r.width > 0 && r.height > 0;
   };
+  const clippedAway = (el) => clippedAwayTest({ flatHides: false })(el);
+  const drawn = (el) => laidOut(el) && !clippedAway(el); // ruling:R896-1
+  const readerOnly = (el) => laidOut(el) && clippedAway(el);
   const inView = (el) => { const r = box(el); return drawn(el) && r.right > EDGE && r.left < vw - EDGE; };
   const all = [...document.body.querySelectorAll('*')];
   const place = new Map(all.map((e, i) => [e, i]));
@@ -589,7 +592,7 @@ READ_JS = (
   if (on('breadcrumb') && phone) {
     for (const nav of [...document.querySelectorAll('nav, [role="navigation"], ol, ul')].filter((e) => crumbs(e) && !e.parentElement.closest('nav, [role="navigation"], ol, ul'))) {
       seen.add('breadcrumb');
-      const items = [...nav.querySelectorAll('li')];
+      const items = [...nav.querySelectorAll('li')].filter((i) => !readerOnly(i));
       const shown = items.filter(drawn);
       if (!drawn(nav) || !shown.length) { fault('breadcrumb', label(nav), `is not shown`); continue; }
       const rows = rowsOf(shown), nr = box(nav);
@@ -627,7 +630,7 @@ READ_JS = (
 
   const judgeNav = (nav, fault, seen) => {
     if (on('nav-wide') && vw >= lines['nav-wide'].from) {
-      const links = topLinks(nav);
+      const links = topLinks(nav).filter((l) => !readerOnly(l));
       if (links.length) {
         seen.add('nav-wide');
         const hid = links.filter((l) => !inView(l));
@@ -636,7 +639,7 @@ READ_JS = (
     }
 
     if (on('visible-nav') && phone) {
-      const links = topLinks(nav);
+      const links = topLinks(nav).filter((l) => !readerOnly(l));
       if (links.length) {
         seen.add('visible-nav');
         const hid = links.filter((l) => !inView(l));
@@ -690,7 +693,7 @@ READ_JS = (
 
   if (on('side-pane') && mainEl && oneUnder(lines['side-pane'])) {
     const m = mainBox();
-    for (const a of asides) {
+    for (const a of asides.filter((a) => !readerOnly(a))) {
       if (!m) break;
       seen.add('side-pane');
       if (!drawn(a)) {

@@ -49,10 +49,7 @@ RECORD_FACTS = [
     "--brief",
     "kind=site",
 ]
-LABEL_RECORDS = {
-    "vault.label-value-stack": "label-value",
-    "vault.row-wrap": "row-wrap",
-}
+PHONE_AND_DESK = ["--widths", "320-1280", "--step", "960", "--records"]
 FOCAL_BOX = "1100,350,200,200"
 RUNS = {
     "overflow": ("overflow.html", ["--widths", "320-620"]),
@@ -162,6 +159,8 @@ RUNS = {
     ),
     "hidden-labels": ("hidden-labels.html", PHONE),
     "cut-labels": ("cut-labels.html", PHONE),
+    "hidden-items": ("hidden-items.html", [*PHONE_AND_DESK, "--brief", "kind=site"]),
+    "shut-items": ("shut-items.html", [*PHONE_AND_DESK, "--brief", "kind=site"]),
     "main-grid": ("tier01-main-grid.html", ["--widths", "700-700", "--records"]),
     "reading-column": (
         "tier01-reading-column.html",
@@ -1479,20 +1478,37 @@ class Records(unittest.TestCase):
             ],
         )
 
+    def assert_answers(self, run, answers):
+        code, stdout, stderr, found, _ = DONE[run]
+        self.assertEqual(code, 0, stdout + stderr)
+        for record, answer in answers.items():
+            self.assertEqual(found["records"]["answers"][record], answer, record)
+            self.assertIn(f"\n{record}: {answer}\n", stdout)
+
     def test_a_label_hidden_for_a_screen_reader_is_in_no_pair_or_row_896(self):
-        got = DONE["hidden-labels"][3]["records"]
-        for record, kind in LABEL_RECORDS.items():
-            self.assertEqual([r for r in got["ranges"] if r["kind"] == kind], [])
-            self.assertEqual(got["answers"][record], "no match", record)
+        self.assert_answers(
+            "hidden-labels",
+            {"vault.label-value-stack": "no match", "vault.row-wrap": "no match"},
+        )
 
     def test_a_label_a_reader_sees_cut_off_fails_out_of_a_hidden_box_too_896(self):
-        got = DONE["cut-labels"][3]["records"]
-        for record, kind in LABEL_RECORDS.items():
-            subjects = [r["subject"] for r in got["ranges"] if r["kind"] == kind]
-            self.assertEqual(len(subjects), 4, subjects)
-            for row in ("visible", "squeezed", "fixed", "absolute"):
-                self.assertTrue(any(f"#{row}" in s for s in subjects), (row, subjects))
-            self.assertEqual(got["answers"][record], "fail", record)
+        planted = plants("cut-labels.html")
+        self.assertEqual({len(rows) for rows in planted.values()}, {4})
+        self.assert_each_plant_fails("cut-labels", planted)
+
+    def test_an_item_hidden_for_a_screen_reader_is_not_behind_a_menu_896(self):
+        self.assert_answers(
+            "hidden-items",
+            {
+                "vault.breadcrumb-narrow": "pass",
+                "vault.nav-wide": "pass",
+                "vault.side-pane": "no match",
+                "vault.visible-nav": "pass",
+            },
+        )
+
+    def test_an_item_shut_away_from_every_reader_is_behind_a_menu_896(self):
+        self.assert_each_plant_fails("shut-items", plants("shut-items.html"))
 
     def test_a_main_element_laid_as_the_grid_has_its_children_held_to_its_lines(self):
         got = self.assert_each_plant_fails("main-grid", plants("tier01-main-grid.html"))
