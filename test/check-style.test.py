@@ -567,13 +567,15 @@ class RecordsOnAPage(unittest.TestCase):
         cards = "".join(
             f'<div class="card"><p id="{n}">{text * 6}</p></div>' for n in "abc"
         )
+        with open(TABLE, encoding="utf8") as fh:
+            narrow = re.search(r"vault\.hyphens-body .* measure < (\d+)", fh.read())[1]
         css = (
-            "body { margin: 0 } .row { display: grid } .card { container-type: inline-size }"
-            " p { font: 16px/1.5 monospace; margin: 0; hyphens: manual }"
+            "body { margin: 0; font: 16px/1.5 monospace } p { margin: 0; hyphens: manual }"
+            " .row { display: grid } .card { container-type: inline-size }"
             " @media (min-width: 900px) { .row { grid-template-columns: repeat(3, 1fr) } }"
         )
         for switch, want in (
-            ("@container (max-width: 24em)", "pass"),
+            (f"@container (max-width: {narrow}ch)", "pass"),
             ("@media (max-width: 899px)", "fail"),
         ):
             with self.subTest(switch=switch):

@@ -31,7 +31,7 @@ USAGE
 
 A STEP puts the settled page in a state before zoom shoots it or measure reads
 it. Give as many as it takes; they run in the order given, each once the page
-has settled from the one before:
+has gone quiet from the one before, and --after is waited again after the last:
   --hover SEL   rest the pointer on the part. Refused at a phone's width, whose
                 visitors have no hover
   --click SEL   click it, the pointer left there
@@ -55,7 +55,6 @@ import functools
 import json
 import os
 import pathlib
-import re
 import sys
 import typing
 
@@ -80,8 +79,6 @@ colour_space = siblings.load(
 
 WIDTH = conditions.DESKTOP_WIDTH
 SETTLE_MS = 4000  # guess, #170
-# measured: what Playwright 1.61 says of a key or a selector it cannot read, #873
-UNREADABLE = re.compile(r"Unknown key|while parsing|is not a valid ")
 
 MEASURE_JS = r"""
 ([x, y]) => {
@@ -101,12 +98,30 @@ MEASURE_JS = r"""
 """
 
 
-def press_key(page, key):
+class StepError(Exception):
+    pass
+
+
+def find(page, selector):
+    page.query_selector(selector)
+
+
+def press(page, key):
     page.keyboard.press(key)
+
+
+def settle(page, _key):
     pointer.settle(page)
 
 
-STEPS = {"hover": pointer.hover, "click": pointer.click, "key": press_key}
+SELECTOR = "a selector the browser accepts"
+KEY = "a key Playwright knows, such as Tab, Enter or Shift+Tab"
+Act = collections.namedtuple("Act", "metavar wants first then")
+ACTS = {
+    "hover": Act("SEL", SELECTOR, find, pointer.hover),
+    "click": Act("SEL", SELECTOR, find, pointer.click),
+    "key": Act("KEY", KEY, press, settle),
+}
 
 
 class Step(typing.NamedTuple):
@@ -153,14 +168,14 @@ def parse(argv):
     pages["measure"].add_argument("--at", required=True)
     for name in ("zoom", "measure"):
         pages[name].add_argument("--after", type=int, default=SETTLE_MS)
-        for step in STEPS:
+        for act, (metavar, *_) in ACTS.items():
             pages[name].add_argument(
-                f"--{step}",
+                f"--{act}",
                 dest="steps",
-                metavar="KEY" if step == "key" else "SEL",
+                metavar=metavar,
                 action="append",
                 default=[],
-                type=functools.partial(Step, step),
+                type=functools.partial(Step, act),
             )
     px = sub.add_parser("pixels")
     px.add_argument("png")
@@ -204,24 +219,27 @@ def parse(argv):
 def run_step(page, step):
     from playwright.sync_api import Error as PlaywrightError
 
+    act = ACTS[step.name]
     try:
-        STEPS[step.name](page, step.arg)
-    except (pointer.PointerError, PlaywrightError) as err:
-        if isinstance(err, PlaywrightError) and not UNREADABLE.search(str(err)):
-            raise
-        raise pointer.PointerError(
-            f"cannot run {step}: {runner.first_line(err)}"
+        act.first(page, step.arg)
+    except PlaywrightError as err:
+        raise StepError(
+            f"cannot run {step}: it is not {act.wants}: {runner.first_line(err)}"
         ) from err
+    try:
+        act.then(page, step.arg)
+    except pointer.PointerError as err:
+        raise StepError(f"cannot run {step}: {err}") from err
 
 
-def settled_page(browser, args, scale=1):
+def settled_page(browser, args, scale=1, steps=()):
     context = runner.new_context(
         browser,
         viewport={"width": args.width, "height": args.height},
         device_scale_factor=scale,
         **conditions.device(args.width),
     )
-    if args.steps:
+    if steps:
         context.add_init_script(pointer.WATCH_JS)
     page = context.new_page()
     page.set_default_timeout(runner.LOAD_TIMEOUT_MS)
@@ -229,15 +247,16 @@ def settled_page(browser, args, scale=1):
     page.evaluate("document.fonts.ready")
     page.wait_for_timeout(args.after)
     conditions.refuse_failed_faces(page)
-    for step in args.steps:
+    for step in steps:
         run_step(page, step)
-    if args.steps:
+    if steps:
+        page.wait_for_timeout(args.after)
         conditions.refuse_failed_faces(page)
     return page
 
 
 def zoom(browser, args):
-    page = settled_page(browser, args, args.scale)
+    page = settled_page(browser, args, args.scale, args.steps)
     x, y, w, h = args.clip
     page_shot.save(page, args.out, {"x": x, "y": y, "width": w, "height": h})
     ran = f", after {' '.join(map(str, args.steps))}" if args.steps else ""
@@ -273,7 +292,7 @@ def scrub(browser, args):
 
 
 def measure(browser, args):
-    page = settled_page(browser, args)
+    page = settled_page(browser, args, steps=args.steps)
     found = page.evaluate(MEASURE_JS, args.at)
     if found is None:
         return f"nothing is drawn at {args.at[0]:g},{args.at[1]:g}"
@@ -347,7 +366,7 @@ def main(argv):
             args.url,
             (f"cannot {args.cmd} {args.url}, because this page:", command.refused),
         )
-    except pointer.PointerError as err:
+    except StepError as err:
         print(f"look.py: {err}", file=sys.stderr)
         return 2
     if code:
