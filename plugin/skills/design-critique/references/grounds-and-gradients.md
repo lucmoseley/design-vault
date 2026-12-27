@@ -45,7 +45,7 @@ Record: `vault.section-ground`.
 Record: `vault.footer-ground`.
 
 - **Why.** USWDS darkens the identifier, the block naming the site's owner and its required links, past the footer's own ground ("grade 80 or higher, or black"), anchoring the page's end.
-- **Trade-off.** A dark owner block adds one more ground. A footer that closes on a copyright line or a row of links has no separate block and needs none.
+- **Trade-off.** A dark owner block adds one more ground. A footer with no separate block needs none.
 - **Clash.** Which logo version a ground takes is `vault.logo-ground`'s. Put the block inside the page's `footer` element: `vault.landmark-elements` fails a copyright line or a lone legal link left outside one.
 
 ### Section headers in long lists
