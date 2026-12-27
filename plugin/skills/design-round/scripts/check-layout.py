@@ -302,7 +302,7 @@ async ({ cta, focal }) => {
 
   const clippedAway = (el, cs) => {
     const box = el.getBoundingClientRect();
-    return (box.width <= 1 && box.height <= 1 && clips(cs)) || clipRectGone(cs, box) || insetGone(el, cs);
+    return (box.width <= READER_ONLY_PX && box.height <= READER_ONLY_PX && clips(cs)) || clipRectGone(cs, box) || insetGone(el, cs);
   };
   const shownCache = new Map();
   const shown = (el) => {

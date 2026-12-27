@@ -519,7 +519,8 @@ const insetGone = (el, cs) => {
   const s = insetSides(el, cs);
   return !!s && (s.top + s.bottom >= s.h || s.left + s.right >= s.w);
 };
-const clippedAwayTest = ({ collapsed }) => {
+const READER_ONLY_PX = 1; // https://www.w3.org/WAI/WCAG22/Techniques/css/C7
+const clippedAwayTest = ({ flatHides }) => {
   const TOP_LAYER = ':modal, :popover-open';
   // https://www.w3.org/TR/css-overflow-3/#overflow-control
   const NO_OVERFLOW = /^(contents|inline|table-row|table-(row|header|footer)-group)$/;
@@ -538,8 +539,8 @@ const clippedAwayTest = ({ collapsed }) => {
         holds: (position) => boxed && ((position === 'absolute' && cs.position !== 'static') || holdsFixed(cs)),
         clip: boxed && (clipRectGone(cs, r) || insetGone(el, cs)),
         overflow: (el.matches(REPLACED) || !NO_OVERFLOW.test(cs.display)) && el !== document.body && el !== document.documentElement
-          && ((r.width <= 1 && r.height <= 1 && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible'))
-            || (collapsed && ((r.width === 0 && cs.overflowX !== 'visible') || (r.height === 0 && cs.overflowY !== 'visible')))),
+          && ((r.width <= READER_ONLY_PX && r.height <= READER_ONLY_PX && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible'))
+            || (flatHides && ((r.width === 0 && cs.overflowX !== 'visible') || (r.height === 0 && cs.overflowY !== 'visible')))),
         inTopLayer: el.matches(TOP_LAYER),
       });
     }
