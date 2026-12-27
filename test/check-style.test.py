@@ -695,7 +695,11 @@ class RecordsOnAPage(unittest.TestCase):
                 ("native-checkbox", "checkbox", "border: 0"),
                 ("native-range", "range", "border: 0"),
                 ("native-file", "file", "border: 0"),
-                ("restyled-bordered", "checkbox", "appearance: none; border: 1px solid"),
+                (
+                    "restyled-bordered",
+                    "checkbox",
+                    "appearance: none; border: 1px solid",
+                ),
                 ("restyled-radio", "radio", restyled),
                 ("restyled-checkbox", "checkbox", restyled),
                 ("restyled-range", "range", restyled),
