@@ -16,3 +16,4 @@ vault.icon-vector | vector | icon <= 48px
 # Store-name prefixes and hosts of analytics and advertising tags: GA4 and Google Ads, Meta Pixel, Hotjar, Microsoft Clarity and UET, Matomo, Segment, Mixpanel, Amplitude.
 vault.cookie-banner | banner | _ga, _gid, _gat, _gcl_, __utm, _fbp, _fbc, _hj, _clck, _clsk, _uet, _pk_, ajs_, mp_, amp_, google-analytics.com, googletagmanager.com, doubleclick.net, connect.facebook.net, static.hotjar.com, clarity.ms, bat.bing.com, cdn.segment.com, cdn.mxpnl.com, cdn.amplitude.com
 vault.cookie-banner | cookies-page | (?i)cookie
+vault.font-preload | preload | files <= 2
