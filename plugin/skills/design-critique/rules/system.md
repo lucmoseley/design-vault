@@ -282,7 +282,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - question: Is every control built from the HTML element that carries its role (`button`, `a href`, `input`, `select`), never a `div` or `span` given that role by ARIA, and does no element restate or override its own role?
 - answered-by: script
 - writes: element choice
-- yields-to: none
+- yields-to: vault.unstyled-list-role
 - source: for native elements before ARIA, W3C, Using ARIA, the first rule of ARIA use: where a native element has the semantics and behaviour required, use it (Discontinued Draft, 24 Feb 2026), and web.dev, Learn Accessibility, "ARIA and HTML", "Rule 1: Don't use ARIA" (2022); for restated roles, W3C, ARIA in HTML (Recommendation, 11 Aug 2026), §1: setting a role that matches an element's implicit role is NOT RECOMMENDED; strength: W3C guidance
 - era: timeless
 - owner: vault

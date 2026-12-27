@@ -19,7 +19,10 @@ define $drop-control = :has(input[type=file i], button, label)
 define $file-input-near = :has(input[type=file i])
 define $columns = [^␤]*[^␠␉␤](?:␠{2,}|␉)[^␠␉␤][^␤]*␤[^␤]*[^␠␉␤](?:␠{2,}|␉)[^␠␉␤]
 define $control-role = (?i)^(button|link|checkbox|radio|switch|textbox|searchbox|combobox|listbox|option|slider|spinbutton)$
-define $restated = css:button[role=button i], a[href][role=link i], input[type=checkbox i][role=checkbox i], input[type=radio i][role=radio i], select[role=combobox i], select[role=listbox i], textarea[role=textbox i], nav[role=navigation i], main[role=main i], ul[role=list i], ol[role=list i], li[role=listitem i], table[role=table i], h1[role=heading i], h2[role=heading i], h3[role=heading i], h4[role=heading i], h5[role=heading i], h6[role=heading i], progress[role=progressbar i], article[role=article i], aside[role=complementary i], dialog[role=dialog i]
+define $restated = css:button[role=button i], a[href][role=link i], input[type=checkbox i][role=checkbox i], input[type=radio i][role=radio i], select[role=combobox i], select[role=listbox i], textarea[role=textbox i], nav[role=navigation i], main[role=main i], li[role=listitem i], table[role=table i], h1[role=heading i], h2[role=heading i], h3[role=heading i], h4[role=heading i], h5[role=heading i], h6[role=heading i], progress[role=progressbar i], article[role=article i], aside[role=complementary i], dialog[role=dialog i]
+define $list-role = :is(ul, ol)[role=list i]
+# Safari drops an unmarked list's role outside a nav, so vault.unstyled-list-role has it restated.
+define $unmarked-list = :is(ul, ol):not(nav *, [role=navigation i] *, [role]:not([role=list i])) > li:first-child
 define $overridden = css:button[role]:not([role=button i]), a[href][role]:not([role=link i]), select[role]:not([role=combobox i], [role=listbox i]), textarea[role]:not([role=textbox i]), :is(h1, h2, h3, h4, h5, h6)[role]:not([role=heading i])
 define $in-dialog = dialog *, [role=dialog i] *, [role=alertdialog i] *
 define $in-region = main *, [role=main i] *, article *, section *, aside *, form *, $in-dialog
@@ -76,6 +79,8 @@ vault.paste-allowed | $sign-in-field | attr:data-vault-paste | absent
 # Markup: native elements, landmarks, names, tables
 vault.native-html | css::is(div, span)[role] | attr:role | not matches $control-role
 vault.native-html | $restated | count | = 0
+vault.native-html | css:$list-role > li:first-child where style:list-style-type != none | count | = 0
+vault.native-html | css:nav $list-role | count | = 0
 vault.native-html | $overridden | count | = 0
 vault.landmark-elements | css:[role=banner i], [role=navigation i], [role=contentinfo i] | count | = 0
 vault.landmark-elements | css::is(div, section):is($footer-name, $footer-name-outer):not(footer *, :has(footer)) | tag | = footer
@@ -108,6 +113,25 @@ vault.grabber | part:resizable-sheet | attr:data-vault-top-control | = 1
 vault.list-markup | css:p:not(li p), div$phrasing-only:not(li div) | text | not matches $bullet
 vault.list-markup | css:body *:not(li, summary) | style:display | != list-item
 vault.typed-rules | css:body *$phrasing-only$not-code | text | not matches $typed-rule
+vault.heading-outline | all css:[data-vault-step-down] | attr:data-vault-step-down | <= 1
+vault.heading-levels | css:html:not([data-vault-contents]) where attr:data-vault-heading-levels present | attr:data-vault-heading-levels | <= 3
+vault.heading-levels | css:html[data-vault-contents] where attr:data-vault-heading-levels present | attr:data-vault-heading-levels | <= 4
+vault.heading-indent | css:[data-vault-heading-indents] | attr:data-vault-heading-indents | <= 1
+vault.marker-size | css:[data-vault-marker-size] | attr:data-vault-marker-size | between 0.75 and 1
+vault.marker-colour | css:[data-vault-marker-colour] | attr:data-vault-marker-colour | in text or accent
+vault.unstyled-list-role | css:$unmarked-list where style:list-style-type = none where style:list-style-image = none | parent attr:role | = list
+vault.marker-outside | css:[data-vault-marker-place] | attr:data-vault-marker-place | = outside
+vault.list-indent | css:[data-vault-indent] | attr:data-vault-indent | >= self attr:data-vault-indent-least
+vault.list-indent | css:[data-vault-indent] | attr:data-vault-indent | <= self attr:data-vault-indent-most
+vault.list-indent | css:[data-vault-marker-room] | attr:data-vault-marker-room | >= self attr:data-vault-indent-least
+vault.list-item-space | css:[data-vault-items-wrap="0"] | attr:data-vault-item-gap-least | >= 0.25
+vault.list-item-space | css:[data-vault-items-wrap="0"] | attr:data-vault-item-gap-most | <= 0.5
+vault.list-item-space | css:[data-vault-items-wrap="1"] | attr:data-vault-item-gap-least | >= 0.5
+vault.list-item-space | css:[data-vault-items-wrap="1"] | attr:data-vault-item-gap-most | <= 0.8
+vault.list-item-space | css:[data-vault-paragraph-gap] | attr:data-vault-item-gap-most | < self attr:data-vault-paragraph-gap
+
+when css:html[data-vault-headings]
+vault.one-h1 | all css:[data-vault-heading="1"] | count | = 1
 
 when part:pull-to-refresh
 vault.drag-buttons | role:button where attr:data-vault-name matches (?i)\b(refresh|reload)\b | count | >= 1

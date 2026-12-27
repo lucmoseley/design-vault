@@ -18,6 +18,10 @@ label, input, select, textarea { display: block; }
 .sheet button.grabber { width: 36px; height: 5px; padding: 0; border: 0; background: #999; }
 .drop { border: 2px dashed #888; padding: 16px; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+li + li { margin-top: 4px; }
+.long-items li + li { margin-top: 8px; }
+.hung { padding-left: 0; }
+.plain-list { list-style: none; padding: 0; }
 .code { counter-reset: line; }
 .code .ln { display: block; }
 .code .ln::before { counter-increment: line; content: counter(line) / ""; margin-right: 8px; }
@@ -40,6 +44,15 @@ label, input, select, textarea { display: block; }
 <ul><li>Free wifi</li><li>Lockers</li></ul>
 <div>Open all year.</div>
 <p>Check-in from 2pm.</p>
+<section>
+<h2>House guide</h2>
+<p>Quiet after eleven.</p>
+<h3>What to bring</h3>
+<ol class="long-items"><li>Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave. Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave.</li><li>A towel.</li></ol>
+<h3>What we lend</h3>
+<ul class="hung"><li>Hair dryers</li><li>Adaptors</li></ul>
+<ul class="plain-list" role="list"><li>Beach</li><li>Harbour</li></ul>
+</section>
 <table class="rates"><caption>Prices per night</caption><thead><tr><th scope="col">Room</th><th scope="col">Price</th></tr></thead><tbody><tr><th scope="row">Dorm</th><td>£20</td></tr><tr><th scope="row">Twin</th><td>£45</td></tr></tbody></table>
 <pre class="code"><code><span class="ln">let beds = 12;</span><span class="ln">let rooms = 4;</span></code></pre>
 <video controls width="160" height="90"><track kind="captions" src="dom-icons/captions.vtt" srclang="en" label="English"></video>
