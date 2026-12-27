@@ -159,7 +159,7 @@ def open_page(
     scheme=None,
     print_media=False,
     locale=None,
-    rtl=False,
+    direction=None,
     pointer=None,
     block=(),
     scripts_off=False,
@@ -197,8 +197,8 @@ def open_page(
     try:
         if timeout is not None:
             context.set_default_timeout(timeout)
-        if rtl:
-            context.add_init_script(direction_js("rtl"))
+        if direction:
+            context.add_init_script(direction_js(direction))
         for script in init_scripts:
             context.add_init_script(script)
         if block:

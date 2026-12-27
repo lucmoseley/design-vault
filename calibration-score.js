@@ -11,7 +11,7 @@
  * logged), each with his first pick among its candidates.
  *
  * The critics answer the look questions as the gates stand now, each round's gate_list. His verdicts,
- * from the logs: a round's first pick, which each critic's leader agrees with or not; a gate question worded as in
+ * from the logs: a round's first pick, which each critic's leader agrees with or not, save in a one-candidate round with no first pick; a gate question worded as in
  * the round's gate_list_then is a Yes on the candidate he picked first, and a No on a candidate an entry names whose ruling is that question's
  * rule; an entry's principle is a Yes on the candidate it names where he kept the trait, a No where he rejected it. Each critic's answer where his verdict is known is
  * counted: agreeing, Unsure, or a disagreement, listed with the question, lens or unlanded rule it turned on. A
@@ -86,9 +86,11 @@ function score(rounds) {
             if (a.answer === "unsure") critics[i].unsure++;
           }
 
-      pick.of++;
-      if (data.leader.candidate === row.first_pick) pick.agree++;
-      else disagreements.push({ kind: "pick", round: name, critic, founder: row.first_pick, leader: data.leader.candidate, turned_on: data.leader.turned_on });
+      if (row.first_pick !== null || asked.candidates.length > 1) {
+        pick.of++;
+        if (data.leader.candidate === row.first_pick) pick.agree++;
+        else disagreements.push({ kind: "pick", round: name, critic, founder: row.first_pick, leader: data.leader.candidate, turned_on: data.leader.turned_on });
+      }
 
       for (const q of ruleTests) {
         const { answer, evidence } = data.answers[row.first_pick][q];

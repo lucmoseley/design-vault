@@ -1556,6 +1556,40 @@ class AcrossPages(unittest.TestCase):
                     all(u["subject"].endswith("/gone.html") for u in f["unjudged"])
                 )
 
+    def test_a_drawing_and_an_error_page_set_no_sizes_795(self):
+        drawing = '<svg xmlns="http://www.w3.org/2000/svg"><text>Map</text></svg>'
+        blocks = style.parse("type sizes\nT | site-sizes | <= 1\n")
+        with tempfile.TemporaryDirectory() as folder, runner.chromium() as browser:
+            site = pathlib.Path(folder)
+            (site / "map.svg").write_text(drawing, encoding="utf8")
+            (site / "index.html").write_text(
+                '<!doctype html><title>Home</title><p style="font-size: 18px">Own'
+                ' <a href="map.svg">Map</a> <a href="none.html">None</a>',
+                encoding="utf8",
+            )
+            with localhost.served(directory=folder) as url:
+                pages, unread = style.cross.crawl(
+                    browser,
+                    f"{url}/index.html",
+                    read=style.cross.body_sizes,
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+                found, _ = style.run(
+                    browser,
+                    f"{url}/index.html",
+                    blocks,
+                    widths=[],
+                    heights=conditions.HEIGHTS,
+                    parts={},
+                    brief={},
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+        self.assertEqual((len(pages), unread), (3, []))
+        bodies = style.cross.readings(pages, next(iter(pages)))
+        self.assertEqual([b["body"] for b in bodies.values()], [18, None])
+        ((_, (f,)),) = found
+        self.assertEqual(f["answer"], "pass", f)
+
 
 class Records(unittest.TestCase):
     def test_every_record_the_table_answers_names_this_script(self):

@@ -8,7 +8,7 @@ USAGE
 
 The page loads at conditions.py's phone and desktop widths, and
 every text check runs at both. It loads again at desktop width right to
-left (conditions.py's rtl) for vault.rtl-digit-order, and under each
+left (conditions.py's direction) for vault.rtl-digit-order, and under each
 browser locale vault.locale-numbers and vault.week-hour name. Each text's
 locale is its nearest lang attribute's, else the browser's; vault.week-hour
 also takes the browser's as the visitor's choice. The checks themselves are
@@ -399,7 +399,7 @@ def sweep(browser, url, *, values, words, parts, timeout):
 
     plan = [(PAGE, width, {}) for width in WIDTHS]
     if "vault.rtl-digit-order" in values:
-        plan.append((RTL, conditions.DESKTOP_WIDTH, {"rtl": True}))
+        plan.append((RTL, conditions.DESKTOP_WIDTH, {"direction": "rtl"}))
     locales = []
     for rid in ("vault.locale-numbers", "vault.week-hour"):
         for tag in values.get(rid, {}).get("locales", "").split():
