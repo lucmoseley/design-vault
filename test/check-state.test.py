@@ -957,7 +957,7 @@ class ATabReportedLate(unittest.TestCase):  # #913
                 self.assertEqual(self.misses("tabs.html", line), [(where, what)])
 
 
-class APageThatDoesNotAnswer(unittest.TestCase):  # #913
+class APageThatDoesNotAnswer(unittest.TestCase):
     def test_only_a_page_that_is_leaving_is_read_as_opening_no_dialog(self):
         from playwright.sync_api import Error as PlaywrightError
 
