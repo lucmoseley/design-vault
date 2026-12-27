@@ -142,7 +142,7 @@ READ_JS = (
     + "  const label = "
     + "%LABEL%"
     + r""";
-  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE, phoneBars } = args;
+  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE } = args;
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
@@ -206,22 +206,28 @@ READ_JS = (
   };
   const namesMain = (name) => /^(main|primary|site)$|\b(main|primary|site)[\s-]+(navigation|nav|menu)\b/i.test(name); // ruling:R890-1
   const inFooterOrMain = (el) => {
-    const near = el.parentElement.closest('header, footer, main, [role="banner"], [role="contentinfo"], [role="main"]');
+    const near = el.parentElement.closest('header, footer, main, [role="banner"], [role="contentinfo"], [role="main"]'); // ruling:R890-1
     return !!near && near.matches('footer, main, [role="contentinfo"], [role="main"]'); // ruling:R890-1
   };
-  const mainScrollsApartFrom = (el) => {
-    for (let e = mainEl; e && !e.contains(el); e = e.parentElement) if (/auto|scroll/.test(css(e).overflowY)) return true;
-    return false;
+  const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n));
+  const staysAsItGrows = (el, scroller) => {
+    const was = box(el).bottom, grown = document.createElement('div');
+    grown.style.cssText = 'flex:none;height:100vh';
+    scroller.prepend(grown);
+    const stays = scroller.scrollHeight >= vh && Math.abs(box(el).bottom - was) <= EDGE;
+    grown.remove();
+    return stays;
   };
-  const navs = [...document.querySelectorAll('nav, [role="navigation"]')];
-  const isBottomBar = (el) => (pinned(el) || mainScrollsApartFrom(el)) && (isBar(box(el)) || heldInBar(el));
+  const underAScroller = (el) => all.some((o) => /auto|scroll/.test(css(o).overflowY) && inView(o) && !pinned(o)
+    && box(o).bottom <= box(el).top + EDGE && staysAsItGrows(el, o));
+  const isBottomBar = (el) => (isBar(box(el)) || heldInBar(el)) && (!!pinned(el) || underAScroller(el)); // ruling:R890-2
   const isFooterOrContentsList = (el) => {
     const name = ownLabel(el);
-    return !!name && !namesMain(name) && inFooterOrMain(el) && !isBottomBar(el) && !phoneBars.includes(navs.indexOf(el)); // ruling:R890-1
+    return !!name && !namesMain(name) && inFooterOrMain(el) && !isBottomBar(el); // ruling:R890-1
   };
   const mainNav = () => {
     if (parts.nav) return document.querySelector(parts.nav);
-    const able = navs.filter((n) => !crumbs(n) && !isFooterOrContentsList(n)); // ruling:R890-1
+    const able = navs.filter((n) => !isFooterOrContentsList(n)); // ruling:R890-1
     return able.find((n) => banner && banner.contains(n)) || able[0] || null;
   };
   const topLinks = (nav) => {
@@ -619,38 +625,46 @@ READ_JS = (
     }
   }
 
+  const judgeNav = (nav, fault, seen) => {
+    if (on('nav-wide') && vw >= lines['nav-wide'].from) {
+      const links = topLinks(nav);
+      if (links.length) {
+        seen.add('nav-wide');
+        const hid = links.filter((l) => !inView(l));
+        if (hid.length) fault('nav-wide', label(nav), `hides ${hid.length} of its ${links.length} top-level links behind a menu`);
+      }
+    }
+
+    if (on('visible-nav') && phone) {
+      const links = topLinks(nav);
+      if (links.length) {
+        seen.add('visible-nav');
+        const hid = links.filter((l) => !inView(l));
+        if (links.length <= lines['visible-nav'].most && hid.length) fault('visible-nav', label(nav), `hides ${hid.length} of its ${links.length} links behind a menu, though ${lines['visible-nav'].most} or fewer stay in view`);
+      }
+    }
+
+    if (on('nav-place') && brief.kind) {
+      const shown = drawn(nav) && topLinks(nav).some(inView) ? nav : toggleFor(nav);
+      if (shown && drawn(shown)) {
+        seen.add('nav-place');
+        const r = box(shown), narrow = vw < lines['nav-place'].under;
+        const inHeader = banner && banner.contains(shown) && box(banner).top + scrollY < vh;
+        let want = null;
+        if (brief.kind === 'site' && !inHeader) want = 'in the top header';
+        if (brief.kind === 'app' && narrow && !isBar(r) && !(shown === nav && heldInBar(nav))) want = 'in a bar along the bottom';
+        if (brief.kind === 'app' && !narrow && !isRail(r) && !(shown === nav && heldInRail(nav))) want = 'in a rail beside the content';
+        if (want) fault('nav-place', label(shown), `sits at ${px(r.left)}, ${px(r.top)}, not ${want} ${brief.kind === 'app' ? 'an app' : 'a site'}'s nav takes ${narrow ? 'under' : 'from'} ${lines['nav-place'].under} px`);
+      }
+    }
+  };
   const nav = mainNav();
-  if (on('nav-wide') && nav && vw >= lines['nav-wide'].from) {
-    const links = topLinks(nav);
-    if (links.length) {
-      seen.add('nav-wide');
-      const hid = links.filter((l) => !inView(l));
-      if (hid.length) fault('nav-wide', label(nav), `hides ${hid.length} of its ${links.length} top-level links behind a menu`);
-    }
-  }
-
-  if (on('visible-nav') && nav && phone) {
-    const links = topLinks(nav);
-    if (links.length) {
-      seen.add('visible-nav');
-      const hid = links.filter((l) => !inView(l));
-      if (links.length <= lines['visible-nav'].most && hid.length) fault('visible-nav', label(nav), `hides ${hid.length} of its ${links.length} links behind a menu, though ${lines['visible-nav'].most} or fewer stay in view`);
-    }
-  }
-
-  if (on('nav-place') && nav && brief.kind) {
-    const shown = drawn(nav) && topLinks(nav).some(inView) ? nav : toggleFor(nav);
-    if (shown && drawn(shown)) {
-      seen.add('nav-place');
-      const r = box(shown), narrow = vw < lines['nav-place'].under;
-      const inHeader = banner && banner.contains(shown) && box(banner).top + scrollY < vh;
-      let want = null;
-      if (brief.kind === 'site' && !inHeader) want = 'in the top header';
-      if (brief.kind === 'app' && narrow && !isBar(r) && !(shown === nav && heldInBar(nav))) want = 'in a bar along the bottom';
-      if (brief.kind === 'app' && !narrow && !isRail(r) && !(shown === nav && heldInRail(nav))) want = 'in a rail beside the content';
-      if (want) fault('nav-place', label(shown), `sits at ${px(r.left)}, ${px(r.top)}, not ${want} ${brief.kind === 'app' ? 'an app' : 'a site'}'s nav takes ${narrow ? 'under' : 'from'} ${lines['nav-place'].under} px`);
-    }
-  }
+  if (nav) judgeNav(nav, fault, seen);
+  const leftOut = nav || parts.nav ? [] : navs.map((n) => {
+    const found = [], met = new Set();
+    judgeNav(n, (kind, subject, detail) => found.push({ kind, subject, detail }), met);
+    return { name: ownLabel(n), faults: found, seen: [...met] };
+  });
 
   const asides = [...document.querySelectorAll('aside, [role="complementary"]')]
     .filter((a) => !a.parentElement.closest('article, aside, [role="complementary"]') && (!mainEl || !mainEl.contains(a) || a.parentElement === mainEl));
@@ -818,7 +832,7 @@ READ_JS = (
       if (r) notes.logo = { variant: `${images.map((e) => `${place.get(e)} ${e.currentSrc || e.getAttribute('href') || ''}`).join(', ')}${text.length ? ' + text' : ''}`, label: label(logo), aspect: (r.right - r.left) / (r.bottom - r.top) };
     }
   }
-  return { faults, seen: [...seen], notes, unread: [...unread], bars: navs.flatMap((n, i) => isBottomBar(n) ? [i] : []) };
+  return { faults, seen: [...seen], notes, unread: [...unread], leftOut, bars: navs.filter(isBottomBar).map(ownLabel) };
 }
 """
 )
