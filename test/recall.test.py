@@ -317,17 +317,18 @@ class Variants(unittest.TestCase):
             self.assertNotIn("{SHOTS}", prompt)
             self.assertIn("reply with only one JSON object", prompt)
 
-    def test_only_the_variants_named_for_it_drop_the_restraint(self):
-        said = {
-            c for c, call in self.calls.items() if "No change for" in call["prompt"]
-        }
-        self.assertEqual(said, set("WABC"))
-
-    def test_a_variant_that_cuts_the_whole_page_prompt_adds_nothing_to_it(self):
-        for critic in "ABD":
-            words = re.findall(r"\w+", self.calls[critic]["prompt"])
-            whole = iter(re.findall(r"\w+", self.calls["W"]["prompt"]))
-            self.assertEqual([w for w in words if w not in whole], [], critic)
+    def test_each_variant_is_told_only_what_the_readme_leaves_it(self):
+        for words, told in (
+            ("No change for the sake of change", "ABC"),
+            ("Out of scope: scripts", "AD"),
+            ("The `function` records.", "D"),
+            ("Severity (impeccable's scale)", "ABCDE"),
+            ("finishing each step", "ABD"),
+            ("**Look.**", "F"),
+        ):
+            said = {c for c in "ABCDEF" if words in self.calls[c]["prompt"]}
+            with self.subTest(words):
+                self.assertEqual(said, set(told))
 
 
 if __name__ == "__main__":
