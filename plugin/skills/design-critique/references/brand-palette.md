@@ -20,8 +20,8 @@ Record: `vault.palette-roles`.
 
 Record: `vault.colour-look`.
 
-- **Why.** A visitor who cannot tell two colours apart loses any meaning only colour carries (WCAG 2.2 SC 1.4.1): an error, a required field, a selected option, a chart series.
-- **Trade-off.** The second cue costs room and ink: a dense chart grows direct labels, markers or dash patterns, a dense table an icon per state.
+- **Why.** A visitor who cannot tell two colours apart loses any meaning only colour carries (WCAG 2.2 SC 1.4.1): an error, a required field, a selected option, a chart series. So does everyone on a greyscale screen, such as an e-reader, which is why the page needs no greyscale palette of its own.
+- **Trade-off.** The second cue costs room and ink: a dense chart grows direct labels, markers or dash patterns, a dense table an icon per state. A `monochrome` style sheet is no substitute: it does not reach a colour phone set to greyscale.
 - **Clash.** SC 1.4.1 beats any brand or density preference. A hover tint or a press's darker fill is feedback on the visitor's own pointer, not a meaning to read, so neither needs a second cue; a selected tint does.
 
 ### The same colour or clearly different

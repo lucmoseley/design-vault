@@ -23,13 +23,13 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: look
 - writes: colour signal
 - yields-to: vault.colour-script
-- source: WCAG 2.2 success criterion 1.4.1 Use of Color; strength: WCAG 2.2 A
+- source: WCAG 2.2 success criterion 1.4.1 Use of Color, and its Understanding page (source changed 16 Nov 2026); strength: WCAG 2.2 A
 - era: timeless
 - owner: vault
 - stage: treatment
 - target: Carry every meaning shown in colour by text, an icon, a shape or a position as well.
 - reasons: design-critique/references/brand-palette.md#colour-never-carries-meaning-alone
-- ledger: BTN-74, COL-4, COL-36, COL-62, COL-106, FFB-1, FFB-7, IMG-31, IMG-32, IMG-59, NAV-114, NAV-262, OTH-21, OTH-24
+- ledger: BTN-74, COL-4, COL-36, COL-60, COL-62, COL-106, FFB-1, FFB-7, IMG-31, IMG-32, IMG-59, NAV-114, NAV-262, OTH-21, OTH-24
 - status: live
 
 ### vault.palette-roles
@@ -140,12 +140,12 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - status: live
 
 ### vault.theme
-- applies-when: web-surface; every page, under a light and a dark system setting
+- applies-when: web-surface; every page, in each theme it ships
 - question: Does a project with both themes follow the visitor's system setting, one with a single theme ship light unless its rules file rules dark, and is any dark theme designed for its own grounds rather than the light one inverted?
 - answered-by: whole-page
 - writes: theme
 - yields-to: vault.dark-palette, level 2
-- source: Apple HIG Dark Mode (6 Aug 2024, as read Dec 2026): people "generally expect all apps and games to respect their preference", a dark-only interface "in rare cases" such as "immersive media viewing", dark colours that "aren't necessarily inversions of their light counterparts"; NN/g, Budiu, "Dark Mode vs. Light Mode" (2 Feb 2020): "in users with normal vision, light mode leads to better performance most of the time", so no dark default for "the general population"; web-features: `prefers-color-scheme` Baseline widely available since 2022-07-15; strength: domain evidence
+- source: Apple HIG Dark Mode (6 Aug 2024, as read Dec 2026): people "generally expect all apps and games to respect their preference", a dark-only interface "in rare cases" such as "immersive media viewing", dark colours that "aren't necessarily inversions of their light counterparts"; NN/g, Budiu, "Dark Mode vs. Light Mode" (2 Feb 2020): "in users with normal vision, light mode leads to better performance most of the time", so no dark default for "the general population"; strength: domain evidence
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
@@ -603,17 +603,17 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.dark-palette
 - applies-when: web-surface; every accent, link, status colour and filled container on a page that ships a light and a dark theme
-- question: In the dark theme, does each accent, link, status colour and filled container take a dark value of its own in the same hue, holding its role's contrast on the dark ground, with no page-wide `filter: invert()` and no light value carried over where it falls below that contrast?
+- question: In the dark theme, does each accent, link and status colour hold the contrast rung it has in light, keeping its light value only where that does, and each filled container but a brand fill take its role's dark tone, every changed colour in the same hue, with no page-wide `filter: invert()`?
 - answered-by: script
 - writes: dark palette values
-- yields-to: vault.dark-ground, vault.text-on-dark, vault.fill-text, vault.logo-anchors, level 2
-- source: Material 3 tone by role, light → dark (material-color-utilities `color_spec_2021.ts`, changed 24 Nov 2026): primary, secondary and error 40 → 80, text on them 100 → 20, container 90 → 30, text on it 30 → 90; Apple HIG Dark Mode (6 Aug 2024): "brighter foreground colors" that "aren't necessarily inversions of their light counterparts"; Atlassian, Color (as read Dec 2026): "Each color design token maps to a different value for each theme"; Strom-Awn, "How to generate color palettes for design systems" (20 Apr 2024), the scale's direction reversed on a dark ground and each step solved for its contrast; strength: design-system guidance
+- yields-to: vault.dark-ground, vault.text-on-dark, vault.fill-text, vault.dark-elevation, vault.theme-contrast, vault.logo-anchors, level 2
+- source: Material 3 tone by role, light → dark (material-color-utilities `color_spec_2021.ts`, changed 24 Nov 2026): primary, secondary and error 40 → 80, container 90 → 30; Apple HIG Dark Mode (6 Aug 2024): "brighter foreground colors"; Atlassian, Color (as read Dec 2026): "Each color design token maps to a different value for each theme"; Strom-Awn, "How to generate color palettes for design systems" (20 Apr 2024), the scale's direction reversed on a dark ground and each step solved for its contrast; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
 - inputs: the colour's role, its light value's hue, the dark ground
-- output: CIE L* in the same hue, light → dark: an accent, link or status colour about 40 → 80; text on an accent fill 100 → 20; a filled container 90 → 30; text on that container 30 → 90; then moved until `vault.contrast-ladder` holds on the dark ground
-- target: Give each accent, link, status colour and filled container its own dark value from the lookup, in the same hue, and check its contrast on the dark ground; never invert the page or reuse a light value that fails there.
+- output: CIE L* in the same hue, light → dark: an accent, link or status colour about 40 → 80, then moved until it holds its rung of `vault.contrast-ladder` on the dark ground; a filled container about 90 → 30, then moved until its text passes `vault.fill-text`
+- target: Give each filled container but a brand fill its dark tone from the lookup, and each accent, link or status colour that loses its contrast rung on the dark ground a dark value from it, in the same hue; never invert the page.
 - script: owed
 - reasons: design-critique/references/colour-schemes.md#deriving-the-dark-palette
 - ledger: COL-49
@@ -621,7 +621,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.theme-switch
 - applies-when: web-surface; every control that changes the site's theme, colours or contrast
-- question: Does each control that changes the theme, colours or contrast start from the visitor's system setting, offer that setting as one of its choices, set `color-scheme` along with the colours, keep the choice across pages and visits, and apply it before the page first paints?
+- question: Does each such control keep the visitor's choice across pages and visits and apply it before the page first paints, and does one that picks light or dark start from the system setting, offer that setting as a choice, and set `color-scheme` along with the colours?
 - answered-by: code
 - writes: theme control behaviour
 - yields-to: level 2
@@ -635,23 +635,38 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - status: staged
 
 ### vault.section-scheme
-- applies-when: web-surface; every part of a page that keeps a colour scheme other than the page's, or a component placed on grounds of different colours
-- question: Does a part keep its own light or dark scheme only where its content needs it (a photo or video viewer, satellite imagery, a sample of a theme) or the rules file or brief sets it, with `color-scheme` set on that part, and does a component set on a coloured or dark part take its text, edge and fill colours from that part?
+- applies-when: web-surface; every part of a page drawn dark on a light page, or light on a dark one, a toast or plain tooltip aside
+- question: Does each such part keep its own scheme only where its content needs it (a photo or video viewer, satellite imagery, a sample of a theme), or the rules file, the brief, `vault.section-ground`, `vault.footer-ground` or `vault.bar-ground` sets it, and is `color-scheme` set on it to match?
 - answered-by: builder
 - writes: colour scheme of a part
-- yields-to: vault.theme, level 2
-- source: CSS Color Adjustment 1, editor's draft (22 Dec 2026): a page can have "a sub-section that needs to be rendered in a particular color scheme", its samples of a theme, while "the rest of the page will respect the user's preference"; MDN `light-dark()` (10 Nov 2026): forcing a section's scheme "should not be done" as a rule, since "you generally should not override their preferences"; Apple HIG Color (16 Dec 2025), Maps dark "when in satellite mode"; Comeau, "How I Built My Blog" (updated 20 Oct 2026), a code snippet taking the colours of the aside around it; web-features: `light-dark()` Baseline widely available since 2026-11-13, container style queries newly available since 2026-05-19; strength: platform documentation
+- yields-to: vault.theme, vault.section-ground, vault.footer-ground, vault.bar-ground, vault.inverse-surface, level 2
+- source: CSS Color Adjustment 1, editor's draft (22 Dec 2026): a page can have "a sub-section that needs to be rendered in a particular color scheme", its samples of a theme, while "the rest of the page will respect the user's preference"; MDN `light-dark()` (10 Nov 2026): forcing a section's scheme "should not be done" as a rule, since "you generally should not override their preferences"; Apple HIG Color (16 Dec 2025), Maps dark "when in satellite mode"; web-features: `light-dark()` Baseline widely available since 2026-11-13; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Let every part follow the page's scheme; where one must stay light or dark, set `color-scheme` on it and write its colours with `light-dark()` or tokens redefined on it, so text, controls, scrollbars and nested components change together.
+- target: Let every part follow the page's scheme; where one must stay light or dark, set `color-scheme` on it and write its colours with `light-dark()` or tokens redefined on it, so text, controls and scrollbars change together.
+- reasons: design-critique/references/colour-schemes.md#a-part-with-its-own-scheme
+- ledger: COL-54
+- status: staged
+
+### vault.placed-colours
+- applies-when: web-surface; every component placed on more than one ground: the page, a tinted aside, a coloured or dark part
+- question: Where the records this one yields to change a component's colours with its ground, does the component read those colours from custom properties the ground redefines, rather than from an override written for each placement?
+- answered-by: builder
+- writes: where a placed component's colours are set
+- yields-to: vault.token-roles, vault.text-tint, vault.edge-alpha, vault.fill-text, vault.action-on-dark, vault.dark-elevation, level 2
+- source: Comeau, "How I Built My Blog" (updated 20 Oct 2026), "contextual styles", a code snippet taking the colours of the aside around it; strength: expert guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Set the colours that change with the ground as custom properties on each ground, and let every component placed there read them.
 - reasons: design-critique/references/colour-schemes.md#a-part-with-its-own-scheme
 - ledger: COL-54
 - status: staged
 
 ### vault.more-contrast
 - applies-when: web-surface; a page where any text, or any icon, edge or mark a visitor needs, sits on the lower rung `vault.contrast-ladder` gives its role
-- question: Does the page answer `prefers-contrast: more` by raising each such part to its role's next rung, in every theme it ships?
+- question: Does the page answer `prefers-contrast: more` by giving each such part more contrast, in every theme it ships?
 - answered-by: script
 - writes: response to a request for more contrast
 - yields-to: vault.theme-contrast, vault.glass, level 2
@@ -659,19 +674,19 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Redefine the colour tokens under `prefers-contrast: more` so secondary text, thin edges and faint marks each go up one rung, in light and in dark.
+- target: Redefine the colour tokens under `prefers-contrast: more` so secondary text, thin edges and faint marks all gain contrast, in light and in dark, as far as `vault.theme-contrast` asks.
 - script: owed
 - reasons: design-critique/references/colour-schemes.md#more-contrast-on-request
 - ledger: COL-57
 - status: staged
 
-### vault.forced-colours
+### vault.forced-marks
 - applies-when: web-surface; every text, icon, state and chart mark, under `forced-colors: active` with a light and with a dark contrast theme
 - question: Under forced colours, does every text, icon, state and chart mark that shows normally still show against its ground, with `forced-color-adjust: none` only on a part whose colours are its content, such as a swatch, a colour picker or a chart and its key?
 - answered-by: script
 - writes: visibility under forced colours
 - yields-to: vault.forced-colours-edge, vault.forced-colour-edges, vault.ring-outline, vault.border-image, vault.gradient-text, level 2
-- source: MDN `forced-colors` (20 Apr 2026): `background-color` takes a system colour, a non-url `background-image` is "forced to 'none'", and the media query is for "small tweaks", not "a separate design"; MDN `forced-color-adjust` (12 Nov 2026): never "to prevent user choices being respected"; web.dev Learn Design, "Media features" (23 Aug 2025): opt out "on specific elements" such as "a color picker or a graph with a color key"; measured on design-vault#783 in Chromium 149: an icon drawn as a masked background and a shape drawn by a gradient vanish, an SVG with a fixed #000 fill vanishes on a dark contrast theme, and an inline SVG inheriting `currentColor` shows on both; strength: platform documentation and a measurement
+- source: MDN `forced-colors` (20 Apr 2026): `background-color` takes a system colour, a non-url `background-image` is "forced to 'none'", and the media query is for "small tweaks", not "a separate design"; MDN `forced-color-adjust` (12 Nov 2026): never "to prevent user choices being respected"; web.dev Learn Design, "Media features" (23 Aug 2025): opt out "on specific elements" such as "a color picker or a graph with a color key"; measured on design-vault#783 in Chromium 149; strength: platform documentation and a measurement
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -681,32 +696,17 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - ledger: COL-58
 - status: staged
 
-### vault.greyscale
-- applies-when: web-surface; every link, state, status, error or required mark, category and chart series that a colour tells apart
-- question: With every hue taken away, as on an e-ink or other greyscale screen, is each of these still told apart by its text, shape, weight or place, or by a 3:1 difference in lightness?
-- answered-by: look
-- writes: difference without hue
-- yields-to: vault.colour-script, vault.chart-contrast, level 2
-- source: WCAG 2.2 Understanding 1.4.1 Use of Color (source changed 16 Nov 2026): people on "limited-color or monochrome displays and browsers will be unable to access information that is presented only in color", and a lightness difference counts "as long as the difference in relative luminance between the colors leads to a contrast ratio of 3:1 or greater"; web.dev Learn Design, "Media features" (23 Aug 2025), `monochrome` styles in black on white; strength: W3C guidance
-- era: dated 2027-12-27
-- owner: vault
-- stage: treatment
-- target: Tell links, states, statuses, categories and series apart by a word, shape, weight or place, or by a 3:1 step in lightness, so the page needs no greyscale palette of its own.
-- reasons: design-critique/references/colour-schemes.md#greyscale-screens
-- ledger: COL-60
-- status: staged
-
 ### vault.toolbar-colour
 - applies-when: web-surface; the browser's toolbar and status bar around the page, in each colour scheme the page ships
-- question: Does the head give one `theme-color` per colour scheme the page ships, each the solid colour at the top of the page in that scheme, and do the page's root and any bar fixed to its top or bottom carry the solid `background-color` they are meant to lend the browser?
+- question: Does the head give one `theme-color` per colour scheme the page ships, each the solid colour at the top of the page in that scheme, and does the page's root, with any bar fixed to its top or bottom that is not glass, carry the solid `background-color` it is meant to lend the browser?
 - answered-by: builder
 - writes: browser toolbar colour
-- yields-to: level 2
-- source: MDN `theme-color` (22 Apr 2026): "a suggested color", one per scheme through `media`; MDN browser-compat-data (11 Nov 2026): Chrome for Android since 92, desktop Chrome installed apps alone, Firefox none, and "From Safari 26, the theme color is only used for installed web apps"; WebKit bug 301756 (Hsieh, 7 Nov 2025), Safari extending the colour of "a viewport-constrained (fixed or sticky) element near one of the edges of the viewport"; web.dev Learn Design, "Theming" (2021), the meta element read before the CSS; strength: platform documentation
+- yields-to: vault.glass, level 2
+- source: MDN `theme-color` (22 Apr 2026): "a suggested color", one per scheme through `media`; MDN browser-compat-data (11 Nov 2026): Chrome for Android since 92, desktop Chrome installed apps alone, Firefox none, and "From Safari 26, the theme color is only used for installed web apps"; WebKit bug 301756 (Hsieh, 7 Nov 2025), Safari drawing "a solid background color extension" from "a viewport-constrained (fixed or sticky) element near one of the edges of the viewport", so that a glass bar lends it none is the house's inference; web.dev Learn Design, "Theming" (2021), the meta element read before the CSS; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Put a `theme-color` meta element for each scheme in the head, matching the header or page ground at the top, repeat it in any web app manifest, and give the root and each fixed bar that same solid `background-color`, which Safari 26 reads instead.
+- target: Put a `theme-color` meta element for each scheme in the head, matching the header or page ground at the top, repeat it in any web app manifest, and give the root and each fixed bar that is not glass the same solid `background-color`, which Safari 26 reads instead.
 - reasons: design-critique/references/colour-schemes.md#the-browser-toolbar
 - ledger: COL-97
 - status: staged
@@ -717,11 +717,11 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: builder
 - writes: browser toolbar colour change
 - yields-to: vault.toolbar-colour, level 2
-- source: web.dev Learn Design, "Theming" (2021, as read Dec 2026): "It can be overwhelming for users if their browser's color scheme changes too often", and where changes "are too jarring, users will leave in annoyance"; Kowalski, "Building a drawer component" (as read Dec 2026): "you can't use CSS transitions and semi-transparent colors in the theme bar", so an overlay's tint is worked out as a solid; WebKit bug 302272 (Nov 2025), iOS 26.1 taking the colour of an open dialog or popover; keeping it still while scrolling is the house's reading of "too often"; strength: expert guidance
+- source: web.dev Learn Design, "Theming" (2021, as read Dec 2026): "It can be overwhelming for users if their browser's color scheme changes too often", and where changes "are too jarring, users will leave in annoyance"; Kowalski, "Building a drawer component" (as read Dec 2026): "you can't use CSS transitions and semi-transparent colors in the theme bar", so an overlay's tint is worked out as a solid; he fades it by script through 50 solids, which "doesn't match the overlay transition when some frames are dropped", so one step, and no change on scroll, are the house's choice; WebKit bug 302272 (Nov 2025): in iOS 26.1 a shown dialog's own background took over the toolbar's tint, since fixed; strength: expert guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Leave the toolbar colour alone in use; behind a full-page overlay, set `theme-color` once to the overlay mixed over the ground as a solid, and set it back on close.
+- target: Leave the toolbar colour alone in use; behind a full-page overlay, set `theme-color` once to the overlay mixed over the ground as a solid, and set it back on close; Safari 26 takes no such change outside an installed app.
 - reasons: design-critique/references/colour-schemes.md#the-browser-toolbar
 - ledger: COL-98
 - status: staged
