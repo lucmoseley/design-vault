@@ -1424,7 +1424,13 @@ class RecordsOnAPage(unittest.TestCase):
     def test_a_space_up_to_8px_takes_a_2px_step_and_a_larger_one_4px_791(self):
         sizes = {"two": 2, "five": 5, "six": 6, "eight": 8, "ten": 10, "twelve": 12}
         off_step = {"five", "ten"}
-        for prop in ("padding-top", "padding-left", "margin-top", "row-gap", "column-gap"):
+        for prop in (
+            "padding-top",
+            "padding-left",
+            "margin-top",
+            "row-gap",
+            "column-gap",
+        ):
             for sign in ("", "-") if prop == "margin-top" else ("",):
                 with self.subTest(prop=prop, sign=sign):
                     body = "".join(
