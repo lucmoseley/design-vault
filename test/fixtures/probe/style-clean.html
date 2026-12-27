@@ -57,6 +57,8 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
 .raised { border-color: transparent; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2); }
 .centre { text-align: center; }
 .cols { column-count: 2; }
+.split { display: flex; gap: 1rem; }
+.rail { border-right: 1px solid #d4d4d4; padding-right: 1rem; }
 .cols h3 { column-span: all; }
 .stroke { -webkit-text-stroke: 1px #1a1a1a; paint-order: stroke fill; }
 @media (max-width: 640px) { table.stack tr { display: block; } }
@@ -82,6 +84,7 @@ video::cue { color: #fff; background-color: rgba(0, 0, 0, 0.8); }
   <p>Rooms cost from <span class="price">£24</span> a night. Run <code>npm test</code> to check the booking script before you change it, then tell <span class="who">Ana Silva</span> what you found.</p>
   <p class="centre">Open all year.</p>
   <div class="cols"><h3>Getting here</h3><p>Take the coast road to the harbour and turn left at the <span class="stroke">lighthouse</span>.</p><p>The <ruby>quay<rt>key</rt></ruby> is a minute away on foot.</p></div>
+  <div class="split"><nav class="rail">Guides</nav><p>Our guides cover the coast path, the ferry and the market.</p></div>
   <blockquote>The best night's sleep I have had on the coast in years.</blockquote>
   <article class="card">
     <h3>Garden room</h3>
@@ -124,7 +127,7 @@ Penzance</p>
   </div>
   <form>
     <label for="name">Name</label>
-    <input id="name" type="text">
+    <input id="name" type="text" style="border-width: 2px">
     <label for="note">Note</label>
     <textarea id="note"></textarea>
     <select aria-label="Nights"><option>One night</option></select>

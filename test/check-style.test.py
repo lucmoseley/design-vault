@@ -653,6 +653,26 @@ class RecordsOnAPage(unittest.TestCase):
                     (answer, len(missed)), (want, 1 if want == "fail" else 0), missed
                 )
 
+    def test_a_side_border_of_1px_is_a_divider_and_a_wider_one_an_accent_895(self):
+        body, accents = "", set()
+        for side in ("left", "right"):
+            thin = f"border-{side}: 1px solid #d4d4d4"
+            body += f"""
+                <div style="display: flex; height: 300px">
+                <nav id="rail-{side}" style="{thin}">Guides</nav>
+                <nav id="short-rail-{side}" style="height: 90px; {thin}">Guides</nav>
+                </div>
+                <table><tr><td id="cell-{side}" style="{thin}">£24</td></tr></table>
+                <div id="coloured-{side}" style="border-{side}: 4px solid #1d4ed8">A</div>
+                <div id="neutral-{side}" style="border-{side}: 2px solid #d4d4d4">A</div>
+                <div id="bordered-card-{side}" style="border: 1px solid #d4d4d4;
+                border-{side}: 2px solid #1d4ed8">A</div>"""
+            accents |= {
+                f"div#{name}-{side}"
+                for name in ("coloured", "neutral", "bordered-card")
+            }
+        self.assertEqual(set(self.missed("vault.side-accent", body)[1]), accents)
+
     def test_a_framed_page_is_area_and_not_colour_in_the_calm_share_894(self):
         routine = "<body style='background: #fde68a'>Routine"
 
@@ -678,6 +698,7 @@ class RecordsOnAPage(unittest.TestCase):
             "<dialog style='background: #2563eb; width: 100%; height: 100%'>Plan"
             "</dialog><script>document.querySelector('dialog').showModal()</script>"
         )
+        reloading = f"{routine}<script>setTimeout(() => location.reload(), 70)</script>"
         drawing = (
             "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'>"
             "<rect width='100%25' height='100%25' fill='%232563eb'/></svg>"
@@ -711,16 +732,18 @@ class RecordsOnAPage(unittest.TestCase):
             (
                 "a frame in a shadow root",
                 '<div><template shadowrootmode="closed">'
-                + framed("height: 600px; transition: filter 5s")
+                + framed("height: 600px; transition: all 5s")
                 + "</template></div>",
                 None,
             ),
             (
-                "a framed page with transitions of its own",
-                framed(
-                    "height: 600px",
-                    page=f"<style>:root {{ transition: all 5s }}</style>{routine}",
-                ),
+                "a framed page that keeps reloading",
+                framed("height: 600px", page=reloading),
+                None,
+            ),
+            (
+                "a frame of an odd size with round corners",
+                framed("height: 333.5px; width: 211.3px; border-radius: 40px"),
                 None,
             ),
             (
@@ -734,12 +757,6 @@ class RecordsOnAPage(unittest.TestCase):
                 None,
             ),
             ("a sandboxed frame", framed("height: 600px", "sandbox"), None),
-            (
-                "a lazy frame that never loaded",
-                '<div style="height: 20000px"></div>'
-                + framed("height: 600px", 'loading="lazy"'),
-                None,
-            ),
             (
                 "the page's own drawing in an object",
                 f'<object data="{drawing}" style="display: block; width: 100%;'
