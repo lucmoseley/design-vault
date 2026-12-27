@@ -172,7 +172,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - question: Under `prefers-reduced-motion: reduce`, does the page show a designed reduced version of each animation, keeping its meaning without the movement?
 - answered-by: whole-page
 - writes: reduced motion
-- yields-to: level 2
+- yields-to: vault.reduced-form, level 2
 - source: WCAG 2.2 SC 2.3.3 Animation from Interactions (AAA; Understanding updated 16 Sep 2025) and technique C39 (updated 12 Jan 2026); strength: design-system guidance over WCAG 2.2 AAA
 - era: timeless
 - owner: vault
@@ -294,12 +294,12 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - status: live
 
 ### vault.reduced-form
-- applies-when: web-surface and has-motion; every part that moves, under `prefers-reduced-motion: reduce`
+- applies-when: web-surface and has-motion; every part that moves, under `prefers-reduced-motion: reduce`, where the visitor has not turned motion on with the page's own switch
 - question: Under `prefers-reduced-motion: reduce`, does each moving part take the form `output` gives for its kind, whether it starts by itself, on scroll, or on a hover or press?
 - answered-by: code
 - writes: form of the reduced version
 - yields-to: level 2
-- source: WCAG 2.2 Understanding 2.3.3 (updated 16 Sep 2025): a change of colour or opacity is not motion animation (its erratum, "Amending the definition to not exclude blurring", counts blur as one), and scrolling itself is "essential"; Apple, "Reduced Motion evaluation criteria" (as read Dec 2026): stop motion that is "purely for stylistic or decorative effect", and where it conveys meaning "don't remove the animation entirely"; Apple HIG, Accessibility (9 Jun 2025): "Replacing transitions in x-, y-, and z-axes with fades", "Tracking animations directly with people's gestures", "Avoiding animating into and out of blurs"; against, on progress alone, Atlassian, Spinner (as read Dec 2026): which keeps its spinner turning, since "a frozen spinner can make it seem like the process has stopped"; Freiberg, "What will you ship" (as read Dec 2026): a paused caret must not stop where it is invisible; strength: design-system guidance over WCAG 2.2 AAA
+- source: WCAG 2.2 Understanding 2.3.3 (updated 16 Sep 2025): a change of colour or opacity is not motion animation (its erratum, "Amending the definition to not exclude blurring", counts blur as one), and scrolling itself is "essential"; Apple, "Reduced Motion evaluation criteria" (as read Dec 2026): stop motion that is "purely for stylistic or decorative effect", and where it conveys meaning "don't remove the animation entirely"; Apple HIG, Accessibility (9 Jun 2025): "Replacing transitions in x-, y-, and z-axes with fades", "Tracking animations directly with people's gestures", "Avoiding animating into and out of blurs"; against, on progress alone, Atlassian, Spinner (as read Dec 2026): which keeps its spinner turning, since "a frozen spinner can make it seem like the process has stopped"; Freiberg, "What will you ship" (as read Dec 2026): a paused caret must not stop where it is invisible, and against, on hover and press, "we don't intentionally reduce" them; strength: design-system guidance over WCAG 2.2 AAA
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -320,7 +320,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Style the page still first, then add each non-essential move inside `@media (prefers-reduced-motion: no-preference)`, or behind the same check in script.
+- target: Style the page still first, then add each non-essential move inside `@media (prefers-reduced-motion: no-preference)`, or behind the same check in script; let the page's own switch, where it has one, overrule that check either way.
 - script: owed
 - reasons: design-critique/references/motion-access.md#motion-is-added-to-a-still-page
 - ledger: MOT-3
@@ -328,7 +328,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 
 ### vault.motion-switch
 - applies-when: web-surface and has-motion; a page with two or more motions that start by themselves and run more than 5 s, or with parallax or another scene driven by the scroll
-- question: Does one visible control on the page stop all of its non-essential motion at once, start from the visitor's system setting, and keep the visitor's choice on the site's other pages?
+- question: Does one visible control on the page stop all of the page's non-essential motion at once and start it again, begin from the visitor's system setting, and keep the visitor's choice on the site's other pages?
 - answered-by: code
 - writes: site-wide motion control
 - yields-to: none
@@ -336,7 +336,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - era: timeless
 - owner: vault
 - stage: function
-- target: Where two or more motions run by themselves past 5 s, or the scroll drives a scene, give the page one visible switch that stops all of it, starting from the system setting and remembered across the site.
+- target: Where two or more motions run by themselves past 5 s, or the scroll drives a scene, give the page one visible switch that stops all of it and starts it again, beginning from the system setting and remembered across the site.
 - reasons: design-critique/references/motion-access.md#one-switch-for-a-page-with-much-motion
 - ledger: MOT-4
 - status: staged
@@ -373,15 +373,15 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 
 ### vault.focus-first
 - applies-when: web-surface and has-motion; every part that opens or arrives with an entrance and takes focus or is announced
-- question: Do focus and the screen-reader announcement move when the part's entrance starts, not when it ends?
+- question: Does whichever the part takes, focus or a screen-reader announcement, come when its entrance starts, not when it ends?
 - answered-by: code
 - writes: focus and announcement timing
-- yields-to: level 2
+- yields-to: vault.status-no-focus, level 2
 - source: Atlassian, "Applying motion" (as read Dec 2026): "Move focus and trigger screen-reader announcements at the start of the animation", since waiting "creates a lag between visual and assistive feedback"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
-- target: Move focus and write the announcement as the entrance starts.
+- target: As an entrance starts, move focus into a part that takes it, such as a dialog, and announce one that does not, such as a toast.
 - reasons: design-critique/references/motion-access.md#feedback-never-waits-for-motion
 - ledger: MOT-22
 - status: staged
@@ -407,7 +407,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: code
 - writes: interrupting a move
 - yields-to: vault.drag-release, level 2
-- source: Freiberg, "Interaction Design" (Jul 2023), on interruptibility: "imagine if it were an animation that you had to wait for!"; Apple HIG, Motion (9 Sep 2025): "Let people cancel motion"; strength: design-system guidance and practitioner writing
+- source: Freiberg, "Interaction Design" (Jul 2023), on interruptibility: "imagine if it were an animation that you had to wait for!"; Kowalski, "Building a toast component" (as read Dec 2026): transitions "can be interrupted and retargeted, even before the first transition has finished", where keyframes "jump into their new position"; Comeau, on `@starting-style` (as read Dec 2026): an early dismissal runs on "from that half-opaque starting point"; Apple HIG, Motion (9 Sep 2025): "Let people cancel motion"; strength: design-system guidance and practitioner writing
 - era: timeless
 - owner: vault
 - stage: function
