@@ -10,10 +10,14 @@ define $headings = css:h1, h2, h3, h4, h5, h6
 define $controls = css:input, select, textarea, button
 define $not-pill = where style:border-top-left-radius per height < 0.5
 define $gradient = where style:background-image matches gradient\(
+# 0.179 is where white and black text tie, vault.fill-text
 define $on-dark = where ground as luminance < 0.179
 define $on-light = where ground as luminance >= 0.179
+define $on-dark-page = where body ground as luminance < 0.179
+define $on-light-page = where body ground as luminance >= 0.179
 define $over-dark = where backdrop as luminance < 0.179
 define $over-light = where backdrop as luminance >= 0.179
+define $greys = css:body * where style:background-color as alpha = 1 where ground as oklch-c < 0.05
 define $per-em = style:line-height per style:font-size
 # measured: 12 letters or fewer in 2,913 of 3,095 table cells holding a digit, #891 ruling:R891-1
 define $value = where letters <= 12
@@ -43,10 +47,11 @@ vault.image-wash | css:body * where over-image = 1 where text matches ^$ where s
 vault.heading-fill | $headings | style:background-color as alpha | = 0
 vault.disabled-dim | css:button:disabled, input:disabled, select:disabled, textarea:disabled, [aria-disabled="true"] | style:opacity | = 1
 vault.disabled-dim | css:button:disabled, button[aria-disabled="true"] | style:background-color | != all of (css:button:enabled:not([aria-disabled="true"])) style:background-color
-vault.ground-step | css:body * where style:background-color as alpha = 1 where ground as oklch-c < 0.05 where body ground as luminance >= 0.179 | page-contrast | <= 1.3
-# measured: at 0.025 no grey of Radix Colors 3.0.0's or Tailwind 4.3.5's dark scales reads as tinted on its own scale's page, #893 ruling:R893-1
-vault.ground-step | css:body * where style:background-color as alpha = 1 where ground as oklch-c < 0.05 where body ground as luminance < 0.179 where page-tint < 0.025 | page-contrast | <= 1.3
-vault.ground-step | css:body * where style:background-color as alpha = 1 where ground as oklch-c < 0.05 where fill-distance > 0 | fill-distance | >= 3
+vault.ground-step | $greys $on-light-page | page-contrast | <= 1.3
+# measured: at 0.025 no grey of Radix Colors 3.0.0's or Tailwind 4.3.5's dark scales reads as tinted on its own scale's page, #893 ruling:R893-2
+vault.ground-step | $greys $on-dark-page $on-dark where page-tint < 0.025 | page-contrast | <= 1.3
+vault.ground-step | $greys $on-dark-page $on-light | page-contrast | <= 1.3
+vault.ground-step | $greys where fill-distance > 0 | fill-distance | >= 3
 vault.price-ground | css:body * where text matches ^\s*[£$€]\s?\d | ground | = parent ground
 vault.footer-ground | part:owner-block | ground as luminance | < all of (css:footer:not(:is(article, aside, section, nav, blockquote, figure, li, dialog) footer), [role=contentinfo]) ground as luminance
 vault.region-fill | css:nav, aside, [role=navigation], [role=complementary] | ground as oklch-c | < 0.05
