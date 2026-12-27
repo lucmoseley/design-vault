@@ -754,7 +754,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.type-scale
 - applies-when: web-surface; every text size the site defines
-- question: Are the site's text sizes one scale, each built from its body size by a ratio the page's job and the screen's width pick?
+- question: Are the site's text sizes one scale, either the project's published one or steps from the body size by a ratio picked for the page's job and the screen's width, then rounded or moved by eye?
 - answered-by: builder
 - writes: type scale ratio
 - yields-to: vault.type-size, vault.type-floor, vault.size-ceiling, level 2
@@ -795,7 +795,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - owner: vault
 - stage: treatment
 - inputs: the body size, the page's job (reading, service or tool page; long page of many sections), the heading's level, the scale's steps from `vault.type-scale`
-- output: page title the step nearest 2 × body, or nearest 2.5 × on a long page of many sections; each lower level a step down, or the same size and heavier; the lowest at body size and bold
+- output: page title the step nearest 2 × body, or nearest 2.5 × on a long page of many sections; each lower level a step down, or the same size and lighter; the lowest at body size and bold
 - target: Give the page title about twice the body size, or two and a half times on a long page; set each lower level a step smaller, or as large and lighter than the level above, the lowest the body's size in bold; never set a heading smaller than its text.
 - script: owed
 - reasons: design-critique/references/type-scale.md#each-heading-levels-size
@@ -898,7 +898,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: root font size
 - yields-to: vault.fluid-type, vault.fluid-zoom, level 2
-- source: Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), "Do not set your base font size in pixels", 100% rising to 112.5%; Comeau, "The Surprising Truth About Pixels and Accessibility" (15 May 2025), 62.5% "can break compatibility with third-party packages"; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), `clamp(1em, 17px + 0.24vw, 1.125em)` on the root, where `rem` and `em` both mean the visitor's own size; USWDS, "the root font size is set to 100%" where the visitor's size is respected; strength: expert and platform guidance
+- source: Latin, "5 Keys to Accessible Web Typography" (as read Dec 2026), "Do not set your base font size in pixels", 100% rising to 112.5%; Comeau, "The Surprising Truth About Pixels and Accessibility" (15 May 2025), 62.5% "can break compatibility with third-party packages"; web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), `clamp(1em, 17px + 0.24vw, 1.125em)` on the root, where `rem` and `em` both mean the visitor's own size; its middle value in `px` is not taken, since `vault.fluid-type` mixes `rem` with `vw`; USWDS, "the root font size is set to 100%" where the visitor's size is respected; strength: expert and platform guidance
 - era: timeless
 - owner: vault
 - stage: value
@@ -948,7 +948,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: code
 - writes: container-relative font size
 - yields-to: vault.fluid-type, vault.fluid-zoom, level 2
-- source: web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), sizing by container comes "at the cost of page-wide consistency" and makes zoom "less effective"; MDN, Container queries (8 Jul 2026), a heading at `max(1.5em, 1.23em + 2cqi)`; web.dev, "Baseline in action: container queries" (23 Oct 2025), body text at `clamp(1rem, 0.875rem + 0.5cqi, 1.25rem)`; strength: platform guidance
+- source: web.dev, "Responsive and fluid typography with Baseline CSS features" (16 Dec 2025), sizing by container comes "at the cost of page-wide consistency" and makes zoom "less effective"; MDN, Container queries (8 Jul 2026), a heading at `max(1.5em, 1.23em + 2cqi)`; web.dev, "Container queries and units in action" (23 Oct 2025), body text at `clamp(1rem, 0.875rem + 0.5cqi, 1.25rem)`; strength: platform guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -977,7 +977,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - question: At one viewport width, is running body text one size on every page, slide and step, however little text one of them holds?
 - answered-by: script
 - writes: body size across pages
-- yields-to: vault.body-width-size, level 2
+- yields-to: vault.body-width-size, vault.container-type, level 2
 - source: Butterick, Practical Typography, "Presentations", "use this same point size for every slide—even if there's only one line of text on screen. Constantly changing the point size between slides is annoying"; impeccable `typeset`, "Keep repeated roles consistent across screens and states"; carrying it from slides to pages is the house's reading; strength: expert guidance
 - era: timeless
 - owner: vault

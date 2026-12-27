@@ -11,7 +11,7 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 Record: `vault.type-scale`.
 
 - **Why.** A small set of related sizes keeps every step easy to see and stops sizes being picked one at a time (Rutter after Bringhurst). The ratio follows the page's job: a tool or a reading page needs calm steps, a landing page more contrast (Imperavi, impeccable). A phone has little room for large steps, so its ratio is lower (Utopia, web.dev). Below the base a full step soon reaches unreadable text, so small sizes step down more slowly (web.dev).
-- **Trade-off.** No study picks a ratio. Butterick calls it irrelevant: "When your headings look right, they are right." GOV.UK's and Carbon's scales keep no fixed ratio. Matching a ratio to a reading page, and how far the small sizes step, are the house's choices. The ratio is where a scale starts; round each size, then move any that looks wrong.
+- **Trade-off.** No study picks a ratio. Butterick calls it irrelevant: "When your headings look right, they are right." GOV.UK's and Carbon's scales keep no fixed ratio, so a project's published scale passes as it is. Matching a ratio to a reading page, and how far the small sizes step, are the house's choices. The ratio is where a scale starts; round each size, then move any that looks wrong.
 - **Clash.** `vault.text-style-count` checks that the page's text stays on the scale.
 
 ### How many sizes
@@ -124,4 +124,4 @@ Record: `vault.same-body-size`.
 
 - **Why.** Readers settle into one size, and a change they cannot explain reads as a change of importance. Butterick calls a size that changes between slides "annoying", "even if there's only one line of text on screen".
 - **Trade-off.** A slide or page with little on it looks empty. Space, an image or a larger heading fills it better than larger body text.
-- **Clash.** `vault.body-width-size` lets the size change with the screen; this record holds it across pages at one screen width.
+- **Clash.** Yields to `vault.body-width-size`, which lets the size change with the screen, and to `vault.container-type`, which lets it follow a reused component's container; otherwise this record holds it across pages at one screen width.
