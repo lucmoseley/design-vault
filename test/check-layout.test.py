@@ -1775,9 +1775,9 @@ class MainNavigation(unittest.TestCase):
         )
         rec = layout.Records(at)
         viewer = layout.Viewer(self.browser, at, rec)
-        layout.find_phone_bars(viewer, at, rec)
         for width in (320, 1280):
             rec.take(layout.at_width(viewer, at, width, rec)[4])
+        rec.settle_navs()
         for opened in viewer.pages.values():
             opened.context.close()
         faults = [(w, f) for w, found in rec.found.items() for f in found]
@@ -1800,14 +1800,29 @@ class MainNavigation(unittest.TestCase):
             f"{ARTICLE}<footer>{RELATED}</footer>",
             f'{ARTICLE}<div role="contentinfo">{RELATED}</div>',
             f"{ARTICLE}<footer>{nav('Site map')}</footer>",
-            '<div style="display:flex;flex-direction:column;height:100vh">'
-            f'{ARTICLE}<footer style="margin-top:auto">{RELATED}</footer></div>',
             f"<main><h1>What to log</h1>{CONTENTS}<p>Weight.</p></main>",
             f'<div role="main"><h1>What to log</h1>{CONTENTS}</div>',
             '<main><h1>What to log</h1><aside style="position:sticky;top:0">'
             f"{CONTENTS}</aside><p>Weight.</p></main>",
         ):
             self.assert_judged(body, ["no match"] * 3, [])
+
+    def test_a_footer_list_a_short_page_ends_on_is_no_bottom_bar_890(self):
+        for above in (
+            ARTICLE,
+            '<main style="flex:1;overflow-x:hidden"><h1>What to log</h1></main>',
+            '<main style="flex:1"><textarea></textarea></main>',
+            f'<header style="position:fixed;top:0;overflow-x:auto">Log</header>{ARTICLE}',
+            '<div style="position:absolute;left:-300px;width:200px;height:200px;'
+            f'overflow:auto">Menu</div>{ARTICLE}',
+        ):
+            self.assert_judged(
+                f"{above}<footer>{RELATED}</footer>",
+                ["no match"] * 3,
+                [],
+                css="body{display:flex;flex-direction:column;min-height:100vh}"
+                "footer{margin-top:auto}nav{height:60px}nav ul{height:100%;overflow:auto}",
+            )
 
     def test_a_footers_main_or_unlabelled_navigation_is_still_judged_890(self):
         for named in (
@@ -1860,15 +1875,41 @@ class MainNavigation(unittest.TestCase):
             "nav{top:0;right:auto;width:88px}li:last-child{display:none}}",
         )
 
-    def test_a_bar_under_a_main_that_scrolls_by_itself_is_an_apps_navigation_890(self):
+    def test_a_bar_that_leaves_for_another_navigation_is_not_judged_there_890(self):
         self.assert_judged(
-            '<div style="display:flex;flex-direction:column;height:100vh">'
-            '<main style="flex:1;overflow:auto"><h1>Today</h1></main>'
-            f"<footer>{nav('Health')}</footer></div>",
-            ["fail", "pass", "pass"],
-            [(1280, "div > footer > nav")],
+            f"{ARTICLE}<footer>{nav('Health')}</footer><aside>{nav('Main')}</aside>",
+            ["pass", "pass", "pass"],
+            [],
             kinds=("app",),
+            css=f"footer{{{PINNED}}}aside{{position:fixed;inset:0 auto 0 0;width:88px}}"
+            "@media(max-width:599px){aside{display:none}}"
+            "@media(min-width:600px){footer{display:none}main{margin-left:88px}}",
         )
+
+    def test_a_bar_under_content_that_scrolls_by_itself_is_an_apps_navigation_890(self):
+        column = "display:flex;flex-direction:column;height:100vh"
+        scrolls = "flex:1;min-height:0;overflow:auto"
+        health = nav("Health")
+        for body, at in (
+            (
+                f'<div style="{column}"><main style="{scrolls}"><h1>Today</h1></main>'
+                f"<footer>{health}</footer></div>",
+                "div > footer > nav",
+            ),
+            (
+                f'<div style="{column}"><div style="{scrolls}">{ARTICLE}</div>'
+                f"<footer>{health}</footer></div>",
+                "div > footer > nav",
+            ),
+            (
+                f'<main style="{column}"><div style="{scrolls}"><h1>Today</h1></div>'
+                f"{health}</main>",
+                "main > nav",
+            ),
+        ):
+            self.assert_judged(
+                body, ["fail", "pass", "pass"], [(1280, at)], kinds=("app",)
+            )
 
     def test_a_footer_list_declared_as_the_nav_part_is_judged_890(self):
         parts = self.folder / "parts.json"
