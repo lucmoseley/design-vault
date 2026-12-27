@@ -18,14 +18,25 @@ STOPPED_MS = (
 )
 LOOPS_CAP = 10  # guess, #945
 FULL_SLACK = 0.02  # guess, #945
+PLACE_SLACK = 0.01  # guess, #945
+PLACE_PX = 1  # guess, #945
+TIMER_CAP_MS = 5000  # guess, #945
 
-PROGRESS_JS = "const isProgress = (el) => !!el.closest('progress, [role=progressbar], [role=meter]');"
+PROGRESS_JS = "const isProgress = (el) => !!el.closest('progress, [role=progressbar], [role=meter], [role=status], [aria-busy=true]');"
 
 LOG_INIT = r"""
 (() => {
   const REWRITTEN = ['transform', 'translate', 'scale', 'rotate', 'opacity', 'filter', 'clip-path',
     'left', 'top', 'right', 'bottom', 'width', 'height', 'margin-left', 'margin-top'];
-  const log = window.__motionLog = { ran: new Map(), rewritten: new Map(), scripted: [], rewroteAt: -Infinity };
+  const log = window.__motionLog = { ran: new Map(), rewritten: new Map(), scripted: [], rewroteAt: -Infinity, timers: new Map() };
+  const { setTimeout: set, clearTimeout: clear } = window;
+  window.setTimeout = (fn, ms, ...args) => {
+    if (typeof fn !== 'function') return set(fn, ms, ...args);
+    const id = set((...a) => { log.timers.delete(id); fn.apply(window, a); }, ms, ...args);
+    log.timers.set(id, performance.now() + (+ms || 0));
+    return id;
+  };
+  window.clearTimeout = (id) => { log.timers.delete(id); clear(id); };
   const count = (into, el, prop) => {
     if (!into.has(el)) into.set(el, new Map());
     into.get(el).set(prop, (into.get(el).get(prop) || 0) + 1);
@@ -68,7 +79,7 @@ LOG_INIT = r"""
     for (const el of new Set(changes.map((c) => c.target))) {
       if (!el.style) continue;
       const before = values.get(el) || {}, now = {};
-      for (const p of REWRITTEN) {
+      for (const p of [...REWRITTEN, ...[...el.style].filter((name) => name.startsWith('--'))]) {
         now[p] = el.style.getPropertyValue(p) + (p === 'transform' ? el.getAttribute('transform') || '' : '');
         if (now[p] === (before[p] || '')) continue;
         count(log.rewritten, el, p);
@@ -86,6 +97,11 @@ NO_MOTION_INIT = (
     + " holdCss('*, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; }'); })();"
 )
 
+TIMERS_JS = """
+(cap) => Math.max(0, ...[...(window.__motionLog ? window.__motionLog.timers.values() : [])]
+  .map((due) => due - performance.now()).filter((ms) => ms <= cap))
+"""
+
 BUSY_JS = r"""
 ([quiet, rewrites]) => document.getAnimations().some((a) => a.playState === 'running' && a.timeline === document.timeline
     && a.effect && a.effect.getComputedTiming().iterations <= 1)
@@ -93,7 +109,7 @@ BUSY_JS = r"""
 """
 
 
-def sweep(page, cap_ms, read):
+def sweep(page, cap_ms, read=lambda page: None):
     rewrites = True
 
     def settle():
@@ -118,7 +134,7 @@ def sweep(page, cap_ms, read):
         if y >= end:
             break
         y = end if n + 1 >= STOPS_CAP else min(end, y + tall * STOP_SHARE)
-    page.wait_for_timeout(DWELL_MS)
+    page.wait_for_timeout(max(DWELL_MS, page.evaluate(TIMERS_JS, TIMER_CAP_MS)))
     settle()
     read(page)
 
@@ -128,7 +144,7 @@ const MOVES = /^(transform|translate|scale|rotate|offset(-.*)?|perspective(-orig
 """
 
 BASE_RULES_JS = (
-    "() => {"
+    "(frames) => {"
     + "LABEL"
     + records.RULES_JS
     + MOVES_JS
@@ -143,24 +159,44 @@ BASE_RULES_JS = (
     .filter((k) => [...k.cssRules].some((f) => [...f.style].some((p) => (MOVES.test(p) && f.style.getPropertyValue(p) !== 'initial') || (/filter$/.test(p) && /blur\(/.test(f.style.getPropertyValue(p))))))
     .map((k) => k.name));
 
-  const elementsOf = (selector) => {
-    const bare = selector.replace(/::[\w-]+(\([^()]*\))?|:(hover|active|focus-visible|focus-within|focus|checked|target|open)(?![\w-])/g, '');
-    try { return [...document.querySelectorAll(bare.trim() || '*')]; } catch (e) { return []; }
+  const { scripted, rewritten, ran } = window.__motionLog;
+  const TRANSFORMS = /^(transform|translate|scale|rotate)$/;
+  const STATE = /\.([\w-]*-)?(open|opened|active|show|shown|visible|in|expanded|collapsed|closed|hidden|on|selected|current|entered|scrolled|stuck)(?![\w-])|\[(open|hidden|aria-|data-)/;
+  const wanted = (p, only) => MOVES.test(p) && (!only || p === only || p.startsWith(only + '-'));
+  const places = (r, p) => !['', 'none', 'initial'].includes(r.style.getPropertyValue(p));
+  const lastClasses = (selector) => selector.split(',').flatMap((s) => s.trim().split(/[\s>+~]+/).pop().match(/\.(\\.|[\w-])+/g) || [])
+    .map((c) => c.slice(1).replace(/\\/g, ''));
+  const loose = rules.filter((r) => !r.held);
+  const reached = (selector, only) => {
+    const els = elementsOf(selector), all = new Set(els);
+    if (els.some((el) => [ran, rewritten].some((log) => [...(log.get(el) || new Map()).keys()].some((p) => wanted(p, only))))) return true;
+    const reaches = (r) => {
+      const own = elementsOf(r.selector);
+      return own.length ? own.some((el) => all.has(el)) : lastClasses(r.selector).some((c) => els.some((el) => el.classList.contains(c)));
+    };
+    return loose.some((r) => {
+      const state = r.selector.search(DYNAMIC) >= 0 || STATE.test(r.selector);
+      const props = [...r.style].filter((p) => wanted(p, only) && (state || TRANSFORMS.test(p)));
+      if (!props.length || !(state || !elementsOf(r.selector).length) || !reaches(r)) return false;
+      return props.some((p) => places(r, p) || loose.some((other) => other !== r && places(other, p) && reaches(other)));
+    });
   };
-  const shifted = rules.filter((r) => ['transform', 'translate', 'scale', 'rotate'].some((p) => ![ '', 'none' ].includes(r.style.getPropertyValue(p))));
-  const allMoves = (selector) => {
-    const els = new Set(elementsOf(selector));
-    return shifted.some((r) => elementsOf(r.selector).some((el) => els.has(el)));
-  };
+  const fills = (els, p) => /^((min-|max-)?(width|height)|scale)$/.test(p) && els.length > 0 && els.every(isProgress);
 
   const movesOf = (style, selector, el) => {
     const sets = [];
-    const names = valueOf(style, 'animation-name').split(',').map((n) => n.trim()).filter((n) => moving.has(n));
+    const names = valueOf(style, 'animation-name', selector).split(',').map((n) => n.trim()).filter((n) => moving.has(n));
     if (names.length) sets.push('animation ' + names.join(', '));
-    const lasts = valueOf(style, 'transition-duration').split(',').map(parseFloat);
-    if (lasts.some((d) => d > 0)) {
-      const props = (valueOf(style, 'transition-property') || 'all').split(',').map((p) => p.trim())
-        .filter((p, i) => lasts[i % lasts.length] > 0 && (p === 'all' ? (el ? el.style.transform !== '' : allMoves(selector)) : MOVES.test(p)));
+    const times = valueOf(style, 'transition-duration', selector).split(',').map(lasts);
+    if (times.some(Boolean)) {
+      const listed = (valueOf(style, 'transition-property', selector) || 'all').split(',').map((p) => p.trim());
+      const colours = listed.some((p) => /color$|^(background|border|fill|stroke|box-shadow)$/.test(p));
+      const props = listed.filter((p, i) => {
+        if (!times[i % times.length] || (p !== 'all' && !MOVES.test(p))) return false;
+        if (el) return p === 'all' ? el.style.transform !== '' : !fills([el], p);
+        if (fills(elementsOf(selector), p)) return false;
+        return p === 'all' ? reached(selector) : !colours || reached(selector, p);
+      });
       if (props.length) sets.push('transition ' + props.join(', '));
     }
     if (style.getPropertyValue('scroll-behavior') === 'smooth') sets.push('scroll-behavior smooth');
@@ -169,37 +205,39 @@ BASE_RULES_JS = (
 
   const out = [];
   let any = false;
+  for (const r of rules) if (r.held && movesOf(r.style, r.selector)) any = true;
+  oddSelectors.clear();
   for (const r of rules) {
-    const sets = movesOf(r.style, r.selector);
+    const sets = r.held ? '' : movesOf(r.style, r.selector);
     if (!sets) continue;
     any = true;
-    if (!r.held) out.push({ where: `${r.where}: ${r.selector}`, sets });
+    out.push({ where: `${r.where}: ${r.selector}`, sets, selector: r.selector, absent: !elementsOf(r.selector).length });
   }
   for (const el of document.querySelectorAll('[style]')) {
-    const sets = isProgress(el) ? '' : movesOf(el.style, null, el);
+    const sets = movesOf(el.style, null, el);
     if (sets) { any = true; out.push({ where: `${label(el)}'s style attribute`, sets }); }
   }
-  return { rules: out, unread, any };
+
+  const moved = scripted.filter((s) => s.props.some((p) => MOVES.test(p) && !fills([s.el], p))).map((s) => s.el);
+  const steering = new Set(rules.filter((r) => !r.held).flatMap((r) => [...r.style].filter((p) => MOVES.test(p))
+    .flatMap((p) => [...r.style.getPropertyValue(p).matchAll(/var\(\s*(--[\w-]+)/g)].map((m) => m[1]))));
+  for (const [el, props] of rewritten) {
+    const bar = (p) => fills([el], p) || (p === 'transform' && isProgress(el) && /^scale/.test(el.style.transform));
+    if ([...props].some(([p, n]) => (MOVES.test(p) || steering.has(p)) && n >= frames && !bar(p))) moved.push(el);
+  }
+  return { rules: out, unread, odd: [...oddSelectors], any, scripted: [...new Set(moved)].map((el) => label(el)) };
 }
 """
 )
 
-BASE_SCRIPT_JS = (
-    "(frames) => {"
-    + "LABEL"
-    + MOVES_JS
-    + PROGRESS_JS
-    + r"""
-  const { scripted, rewritten } = window.__motionLog;
-  const moved = scripted.filter((s) => s.props.some((p) => MOVES.test(p))).map((s) => s.el);
-  for (const [el, props] of rewritten) if ([...props].some(([p, n]) => MOVES.test(p) && n >= frames)) moved.push(el);
-  return [...new Set(moved)].filter((el) => !isProgress(el)).map((el) => label(el));
-}
-"""
+PRESENT_JS = (
+    "(selectors) => {"
+    + records.RULES_JS
+    + " return selectors.map((s) => elementsOf(s).length > 0); }"
 )
 
 
-def base_faults(got, scripted):
+def base_faults(got):
     out = [
         records.fault(
             "motion-base",
@@ -216,7 +254,7 @@ def base_faults(got, scripted):
             "a script moves it under prefers-reduced-motion: reduce",
             "start it only where matchMedia('(prefers-reduced-motion: no-preference)') matches",
         )
-        for name in scripted
+        for name in got["scripted"]
     ]
     return out
 
@@ -266,17 +304,20 @@ LOOPS_END_JS = (
   };
 
   const loops = window.__loops || [], out = [];
+  let tried = 0;
   for (const loop of loops) {
-    const got = { label: label(loop.el, loop.pseudo), endless: !Number.isFinite(loop.ms), ms: Number.isFinite(loop.ms) ? loop.ms : null,
-      named: !!named && !!loop.el.closest(named), offScreen: false, hidden: false, endsHidden: false };
+    const got = { label: label(loop.el, loop.pseudo), long: loop.ms > limit, endless: !Number.isFinite(loop.ms), ms: Number.isFinite(loop.ms) ? loop.ms : null,
+      named: !!named && !!loop.el.closest(named), offScreen: false, hidden: false, endsHidden: false, untested: false, stopped: false };
+    if (!loop.el.isConnected) continue;
     out.push(got);
-    if (!got.endless && got.ms <= limit) {
+    if (!got.long) {
       if (loop.a.playState === 'running') loop.a.finish();
       const shows = loop.el.checkVisibility({ visibilityProperty: true }) && +getComputedStyle(loop.el).opacity > 0;
       got.endsHidden = !loop.pseudo && loop.el.isConnected && !shows && (loop.el.matches('img') || !!loop.el.textContent.trim());
       continue;
     }
-    if (out.length > cap || !(await show(loop))) continue;
+    if (++tried > cap) { got.untested = true; continue; }
+    if (!(await show(loop))) { got.stopped = got.endless || loop.a.playState === 'idle'; continue; }
     const end = document.scrollingElement.scrollHeight;
     for (const top of [end, 0]) {
       go(top);
@@ -306,7 +347,7 @@ def loop_faults(loops, v):
             )
             if loop[key]
         )
-        long = loop["endless"] or loop["ms"] > v["most"] * 1000
+        long = loop["long"] and not loop["stopped"]
         if loop["named"] and long:
             if away:
                 out.append(
@@ -344,34 +385,42 @@ def loop_faults(loops, v):
 
 SHOWN_JS = r"""
 const PLACED = {
-  transform: (v) => v === 'none' || [...new DOMMatrix(v).toFloat64Array()].every((n, i) => Math.abs(n - (i % 5 ? 0 : 1)) < 0.01),
+  transform: (v) => v === 'none' || [...new DOMMatrix(v).toFloat64Array()].every((n, i) => Math.abs(n - (i % 5 ? 0 : 1)) < PLACE_SLACK),
   translate: (v) => /^(none|0(px|%)?( 0(px|%)?)*)$/.test(v),
   scale: (v) => /^(none|1( 1)*)$/.test(v),
   rotate: (v) => /^(none|0deg)$/.test(v),
   'clip-path': (v) => /^(none|inset\(0(px|%)?( 0(px|%)?)*( round .*)?\))$/.test(v),
   filter: (v) => !/blur\((?!0px)/.test(v),
+  ...Object.fromEntries(['left', 'right', 'top', 'bottom', 'margin-left', 'margin-right', 'margin-top', 'margin-bottom']
+    .map((p) => [p, (v) => v === 'auto' || Math.abs(parseFloat(v)) < PLACE_PX])),
+};
+const onPage = (el) => {
+  const r = el.getBoundingClientRect();
+  return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && el.checkVisibility({ visibilityProperty: true });
 };
 const note = (states, el) => {
   const st = getComputedStyle(el), s = states.get(el) || { opacity: 0, placed: [] };
-  const opacity = el.checkVisibility({ visibilityProperty: true }) ? +st.opacity : 0;
+  const opacity = onPage(el) ? +st.opacity : 0;
   s.opacity = Math.max(s.opacity, opacity);
   s.placed = Object.keys(PLACED).filter((p) => s.placed.includes(p) || PLACED[p](st.getPropertyValue(p)));
   states.set(el, s);
 };
 const chainOf = (el) => { const up = []; for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) up.push(e); return up; };
-"""
+""".replace("PLACE_SLACK", str(PLACE_SLACK)).replace("PLACE_PX", str(PLACE_PX))
 
 ENTRANCE_RUNS = 2  # guess, #945
 ENTRANCES_JS = (
     "([frames, runs, skip]) => {"
     + SHOWN_JS
     + r"""
-  const REVEALS = /^(opacity|visibility|transform|translate|scale|rotate|clip-path|filter)$/;
+  const REVEALS = /^(opacity|visibility|transform|translate|scale|rotate|clip-path|filter|left|right|top|bottom|margin-.*|(max-)?(width|height))$/;
   const SKIP = 'dialog, [popover], [role=dialog], [role=alertdialog], [role=status], [role=alert], [aria-roledescription=carousel]' + (skip ? `, ${skip}` : '');
   const { ran, rewritten } = window.__motionLog;
+  const gauge = (el, p) => !el.textContent.trim() && !el.matches('img, picture, svg, video, canvas') && !el.querySelector('img, svg, video, canvas')
+    && (/^((max-)?(width|height)|scale)$/.test(p) || (p === 'transform' && /^scale/.test(el.style.transform)));
   const entered = new Set();
   for (const [el, props] of ran) if ([...props].some(([p, n]) => REVEALS.test(p) && n <= runs)) entered.add(el);
-  for (const [el, props] of rewritten) if ([...props].some(([p, n]) => REVEALS.test(p) && n >= frames)) entered.add(el);
+  for (const [el, props] of rewritten) if ([...props].some(([p, n]) => REVEALS.test(p) && n >= frames && !gauge(el, p))) entered.add(el);
   window.__entered = [...entered].filter((el) => el.isConnected && document.body.contains(el) && el !== document.body && !el.closest(SKIP));
   window.__states = window.__states || new Map();
   for (const el of new Set(window.__entered.flatMap(chainOf))) note(window.__states, el);

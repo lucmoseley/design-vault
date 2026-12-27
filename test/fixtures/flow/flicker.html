@@ -9,13 +9,10 @@
   section { padding: 40px; overflow: hidden; }
   div, span { height: 24px; }
   div { width: 24px; margin: 16px; }
-  /* vault.flicker-contrast: a dot blinking black and white ten times a second, which no pointer can reach. */
   .spark { pointer-events: none; animation: spark 100ms steps(1) infinite; }
   @keyframes spark { 0% { background: #000; } 50% { background: #fff; } }
-  /* The same dot in saturated red against black. */
   .ember { animation: ember 100ms steps(1) infinite; }
   @keyframes ember { 0% { background: #000; } 50% { background: #f00; } }
-  /* Met: the same rate at a swing of under 10%, twice a second at full swing, and strokes that pass each point as they slide. */
   .shimmer { animation: shimmer 100ms steps(1) infinite; }
   @keyframes shimmer { 0% { background: #777; } 50% { background: #828282; } }
   .slow { animation: spark 500ms steps(1) infinite; }

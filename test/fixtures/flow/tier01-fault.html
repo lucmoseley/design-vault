@@ -8,14 +8,12 @@
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
   section { padding: 40px; }
   .spacer { height: 1400px; }
-  /* vault.pause, vault.motion-base, vault.loop-end: a loader that spins forever, for everyone, with no control to stop it. */
+  /* vault.pause: a loader that spins forever with no control to stop it. */
   .spinner { width: 40px; height: 40px; border: 4px solid #999; border-top-color: #111; border-radius: 50%; animation: spin 1s linear infinite; }
   @keyframes spin { to { transform: rotate(1turn); } }
   /* vault.flash-limit: a 400 px square strobing black and white at 10 a second for 3 s. */
   .strobe { width: 400px; height: 400px; animation: strobe 100ms steps(1) 30; }
-  /* vault.flicker-contrast: a 24 px dot at the same rate, too small for vault.flash-limit. */
   .dot { width: 24px; height: 24px; animation: strobe 100ms steps(1) 30; }
-  /* vault.entrance-visible: a line only its animation shows. */
   .enter { opacity: 0; animation: enter 400ms forwards; }
   @keyframes enter { to { opacity: 1; } }
   @keyframes strobe { 0% { background: #000; } 50% { background: #fff; } }
