@@ -21,6 +21,16 @@ define $columns = [^␤]*[^␠␉␤](?:␠{2,}|␉)[^␠␉␤][^␤]*␤[^␤]
 define $control-role = (?i)^(button|link|checkbox|radio|switch|textbox|searchbox|combobox|listbox|option|slider|spinbutton)$
 define $restated = css:button[role=button i], a[href][role=link i], input[type=checkbox i][role=checkbox i], input[type=radio i][role=radio i], select[role=combobox i], select[role=listbox i], textarea[role=textbox i], nav[role=navigation i], main[role=main i], ul[role=list i], ol[role=list i], li[role=listitem i], table[role=table i], h1[role=heading i], h2[role=heading i], h3[role=heading i], h4[role=heading i], h5[role=heading i], h6[role=heading i], progress[role=progressbar i], article[role=article i], aside[role=complementary i], dialog[role=dialog i]
 define $overridden = css:button[role]:not([role=button i]), a[href][role]:not([role=link i]), select[role]:not([role=combobox i], [role=listbox i]), textarea[role]:not([role=textbox i]), :is(h1, h2, h3, h4, h5, h6)[role]:not([role=heading i])
+define $in-dialog = dialog *, [role=dialog i] *, [role=alertdialog i] *
+define $in-region = main *, [role=main i] *, article *, section *, aside *, form *, $in-dialog
+define $footer-name = [class~=site-footer i], [class~=page-footer i], [class~=global-footer i], [id=site-footer i], [id=page-footer i], [id=global-footer i]
+define $footer-name-outer = :is([class~=footer i], [class~=colophon i], [id=footer i], [id=colophon i]):not($in-region)
+define $header-name = [class~=site-header i], [class~=global-header i], [id=site-header i], [id=global-header i]
+define $header-name-outer = :is([class~=header i], [class~=page-header i], [class~=masthead i], [id=header i], [id=page-header i], [id=masthead i]):not($in-region)
+define $year = \b(19|20)\d\d\b
+define $copyright = (?i)©[^␤]*$year|$year\s*©|\bcopyright\s+(\(c\)\s*)?$year
+define $legal-word = our|your|the|site|website|data|legal|privacy|terms|imprint|impressum|accessibility|statement|policy|policies|notice|conditions|use|service|services|of|and|cookies?|security|protection|choices|centre|center
+define $legal = (?i)^(?=.*\b(privacy|terms|imprint|impressum|accessibility statement)\b)(\W*\b($legal-word)\b)+\W*$
 define $home = ^https?://[^/]+/?$
 
 # Buttons
@@ -68,8 +78,11 @@ vault.native-html | css::is(div, span)[role] | attr:role | not matches $control-
 vault.native-html | $restated | count | = 0
 vault.native-html | $overridden | count | = 0
 vault.landmark-elements | css:[role=banner i], [role=navigation i], [role=contentinfo i] | count | = 0
-vault.landmark-elements | css:header | count | >= 1
-vault.landmark-elements | css:footer | count | >= 1
+vault.landmark-elements | css::is(div, section):is($footer-name, $footer-name-outer):not(footer *, :has(footer)) | tag | = footer
+vault.landmark-elements | css:[data-vault-dated]$not-code:not(footer, footer *, figure, figure *) | attr:data-vault-dated | not matches $copyright
+vault.landmark-elements | css:[data-vault-lone-link]:not(footer *, nav *, form *, label *, $in-dialog) | attr:data-vault-lone-link | not matches $legal
+vault.landmark-elements | css::is(div, section):is($header-name, $header-name-outer):not(header *, nav *, :has(header)) | tag | = header
+vault.landmark-elements | css:[data-vault-top-logo]:not(header *, nav *) | attr:data-vault-top-logo | absent
 vault.landmark-elements | css:header :is(ul, ol):not(nav *):has(> li > a[href]) | count | = 0
 vault.badge-name | part:badge | attr:data-vault-said | matches [A-Za-z]
 vault.progress-element-name | css:progress | attr:data-vault-label | present

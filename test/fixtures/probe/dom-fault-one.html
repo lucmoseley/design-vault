@@ -10,9 +10,12 @@
 <!-- fault: vault.favicon: no touch icon -->
 <style>body { font: 16px/1.5 sans-serif; margin: 0 16px; } label, input { display: block; }</style>
 </head>
-<body data-fault-absent="vault.landmark-elements:2 vault.landmark-elements:3">
-<!-- fault: vault.landmark-elements: no header -->
-<!-- fault: vault.landmark-elements: no footer -->
+<body>
+<!-- fault: vault.landmark-elements: a banner in a div -->
+<div class="site-header" data-fault="vault.landmark-elements:5">
+<!-- fault: vault.landmark-elements: the logo outside the header -->
+<a href="/" data-fault="vault.landmark-elements:6"><img src="dom-icons/touch-120.png" alt="Sea Hostel home" width="40" height="40"></a>
+</div>
 <main>
 <form action="/email">
 <!-- fault: vault.question-heading: a one-question page whose h1 is not the question's label -->
@@ -23,5 +26,12 @@
 <!-- fault: vault.question-heading: a second h1 on a one-question page -->
 <h1 data-fault="vault.question-heading:2">Need help?</h1>
 </main>
+<!-- fault: vault.landmark-elements: a footer in a div -->
+<div class="site-footer" data-fault="vault.landmark-elements:2">
+<!-- fault: vault.landmark-elements: a copyright line outside the footer -->
+<p data-fault="vault.landmark-elements:3">© 2026 Sea Hostel</p>
+<!-- fault: vault.landmark-elements: a privacy link outside the footer -->
+<p><a href="/privacy" data-fault="vault.landmark-elements:4">Privacy policy</a></p>
+</div>
 </body>
 </html>

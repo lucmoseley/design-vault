@@ -275,15 +275,15 @@ What a page says and in what order: proof and trust among it. The form is [rules
 
 ### vault.landmark-elements
 - applies-when: web-surface; every page
-- question: Does each page mark its site banner with `header`, each navigation block with `nav` and its site footer with `footer`, rather than with plain `div`s or ARIA roles that restate them?
+- question: Does each page mark its site banner with `header` and its site footer with `footer`, where it has one, and each navigation block with `nav`, rather than with plain `div`s or ARIA roles that restate them?
 - answered-by: script
 - writes: landmark regions
 - yields-to: none
-- source: WCAG 2.2 success criterion 1.3.1 Info and Relationships, techniques H101, "Using semantic HTML elements to identify regions of a page", and ARIA11; MDN, `<main>` (modified Sep 2026, read Oct 2026): no more than one `main` without `hidden`, and "Prefer using the `<main>` element over declaring `role="main"`"; strength: WCAG 2.2 A
+- source: WCAG 2.2 success criterion 1.3.1 Info and Relationships, techniques H101, "Using semantic HTML elements to identify regions of a page", and ARIA11; WAI-ARIA 1.2, `banner` (the logo or identity of the site sponsor) and `contentinfo` (copyrights and links to privacy statements); MDN, `<main>` (modified Sep 2026, read Oct 2026): no more than one `main` without `hidden`, and "Prefer using the `<main>` element over declaring `role="main"`"; strength: WCAG 2.2 A
 - era: timeless
 - owner: vault
 - stage: function
-- target: Wrap the site banner in `header`, each navigation block in `nav` and the site footer in `footer`.
+- target: Where the page has a site banner, wrap it in `header`; where it has a site footer, wrap it in `footer`; wrap each navigation block in `nav`.
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/markup-and-navigation.md#native-elements-carry-their-role
 - ledger: OTH-19, PAG-6

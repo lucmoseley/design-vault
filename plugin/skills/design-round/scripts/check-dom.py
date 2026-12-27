@@ -73,6 +73,13 @@ are written onto it as attributes, for attr: lines to read:
                          white-space keeps spaces (pre, pre-wrap or
                          break-spaces): its text as written, each space,
                          tab and line break shown as ␠, ␉ and ␤
+  data-vault-dated       on the smallest element holding a line of text that
+                         names a year: those lines, " ␤ "-joined
+  data-vault-lone-link   on a link whose line holds no words outside links and
+                         buttons, and which no fixed box holds: its name
+  data-vault-top-logo    on the declared logo, and on a link that holds an
+                         image and leads to the site's home: 1 where it starts
+                         in the first screen and comes before main
   data-vault-heads       on a div or span drawn as a block, holding phrasing
                          text alone, outside a heading, label, control,
                          nav or element with a role, and followed by a
@@ -242,7 +249,7 @@ LISTEN_JS = r"""
 """
 
 STAMP_JS = r"""
-({ parts, places }) => {
+({ parts, logo, places }) => {
   const round = (x) => Math.round(x * 10 ** places) / 10 ** places;
   const CONTROLS = 'button, [role=button], input[type=button], input[type=submit]';
   const drawn = (el) => {
@@ -413,6 +420,53 @@ STAMP_JS = r"""
     if (!outer && el.textContent.trim()) set(el, 'spaced-text', el.textContent.replace(/[ \t\n]/g, (c) => shown[c]));
   }
 
+  const lines = [[]];
+  const readLines = (n) => {
+    if (n.nodeType === Node.TEXT_NODE) return lines[lines.length - 1].push(n);
+    if (n.nodeType !== Node.ELEMENT_NODE) return;
+    const { display } = getComputedStyle(n);
+    if (display === 'none') return;
+    const breaks = n.tagName === 'BR' || !/^(inline|contents)/.test(display);
+    if (breaks) lines.push([]);
+    n.childNodes.forEach(readLines);
+    if (breaks) lines.push([]);
+  };
+  readLines(document.body);
+  const inFixed = (el) => {
+    for (let at = el; at; at = at.parentElement) if (getComputedStyle(at).position === 'fixed') return true;
+    return false;
+  };
+  const range = document.createRange();
+  for (const line of lines) {
+    const held = line.filter((t) => t.textContent.trim());
+    if (!held.length) continue;
+    const text = squash(line.map((t) => t.textContent).join(''));
+    if (/\b(19|20)\d\d\b/.test(text)) {
+      range.setStart(held[0], 0);
+      range.setEnd(held[held.length - 1], 0);
+      const at = range.commonAncestorContainer;
+      const holder = at.nodeType === Node.TEXT_NODE ? at.parentElement : at;
+      const before = holder.getAttribute('data-vault-dated');
+      set(holder, 'dated', before ? `${before} \u2424 ${text}` : text);
+    }
+    if (held.some((t) => /\p{L}/u.test(t.textContent) && !t.parentElement.closest('a, button'))) continue;
+    for (const t of held) {
+      const link = t.parentElement.closest('a[href]');
+      if (link && !inFixed(link)) set(link, 'lone-link', accessible(link));
+    }
+  }
+
+  const mains = [...document.querySelectorAll('main, [role=main i]')].filter(drawn);
+  const home = (a) => a.origin === location.origin && a.pathname === '/' && !a.search && !a.hash;
+  const logos = logo ? [...document.querySelectorAll(logo)] : [];
+  const homeImages = [...document.querySelectorAll('a[href]')]
+    .filter((a) => home(a) && a.querySelector('img, svg') && !logos.some((l) => l.contains(a) || a.contains(l)));
+  for (const el of [...logos, ...homeImages]) {
+    const first = el.getBoundingClientRect().top + scrollY < innerHeight;  // ruling:R878-3
+    const leads = mains.every((m) => m.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING);  // ruling:R878-3
+    if (first && leads) set(el, 'top-logo', 1);
+  }
+
   const PHRASING = 'br, b, strong, i, em, span, a, small, sup, sub, abbr, cite, q, mark';
   const HOLDERS = 'h1, h2, h3, h4, h5, h6, [role], label, legend, caption, summary, th, dt, button, a, nav, pre, code';
   for (const el of document.body.querySelectorAll('div, span')) {
@@ -495,7 +549,14 @@ STATUS_JS = "() => performance.getEntriesByType('navigation')[0]?.responseStatus
 
 
 def stamp(page, parts):
-    page.evaluate(STAMP_JS, {"parts": list(parts.values()), "places": probe.PLACES})
+    page.evaluate(
+        STAMP_JS,
+        {
+            "parts": list(parts.values()),
+            "logo": parts.get("logo"),
+            "places": probe.PLACES,
+        },
+    )
     page.evaluate(ICON_FILES_JS)
     shots = page.locator("[data-vault-ink-want]")
     for i in range(shots.count()):
