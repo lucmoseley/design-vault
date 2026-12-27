@@ -43,8 +43,9 @@ judged. An optional or fallback face is drawn however late it loads. A web face
 whose file fails to load is named, and no check of that face is judged on a
 text it should draw.
 --parts is the building session's parts declaration: it names the
-cookie-banner, without which vault.cookie-banner is not judged, and any icon
-parts beyond those found by size.
+cookie-banner, and any icon parts beyond those found by size. A part declared
+null is one the page has none of, so a null cookie-banner is judged as a page
+that shows no banner; where it is not named, vault.cookie-banner is not judged.
 
 THE TABLE, by default check-load.table beside this script, gives each line as
 fields split by " | ": the record id, the check, and the value it reads,
@@ -202,11 +203,12 @@ def parse(argv):
         p.error(f"cannot read --table {at.table}: {exc.strerror}")
     except TableError as exc:
         p.error(f"--table {at.table}: {exc}")
-    at.declared, at.undeclared = {}, set()
+    at.declared = {}
     if at.parts:
         try:
             with open(at.parts, encoding="utf8") as fh:
-                at.declared, at.undeclared = probe.declared_parts(fh.read())
+                selected, nulls = probe.declared_parts(fh.read())
+            at.declared = {**selected, **dict.fromkeys(nulls)}
         except OSError as exc:
             p.error(f"cannot read --parts {at.parts}: {exc.strerror}")
         except probe.DeclarationError as exc:
@@ -814,7 +816,7 @@ def _left_unjudged(answers, line, text, faces):
     return True
 
 
-def findings(table, read, *, declared, undeclared):
+def findings(table, read, *, declared):
     answers = rule_table.Answers(table, "where")
     faces = _Faces(read)
     checks = {
@@ -826,7 +828,7 @@ def findings(table, read, *, declared, undeclared):
         "variable": _variable,
         "opsz": _opsz,
         "vector": _vector,
-        "banner": functools.partial(_banner, declared=declared, undeclared=undeclared),
+        "banner": functools.partial(_banner, declared=declared),
         "cookies-page": functools.partial(
             _cookies_page,
             listed=[t for x in table if x.check == "banner" for t in x.value],
@@ -1123,14 +1125,9 @@ def _raster(data):
     return "a file of no format read here"
 
 
-def _banner(answers, line, read, faces, *, declared, undeclared):
+def _banner(answers, line, read, faces, *, declared):
     if "cookie-banner" not in declared:
-        why = (
-            "the declaration names the cookie-banner with no selector"
-            if "cookie-banner" in undeclared
-            else "no parts declaration names the cookie-banner"
-        )
-        answers.unjudged(line, "page", why)
+        answers.unjudged(line, "page", "no parts declaration names the cookie-banner")
         return
     answers.met(line)
     storage = _storage(read, line.value)
@@ -1264,7 +1261,7 @@ def files_main(at):
             server.shutdown()
     if code:
         return code
-    found = findings(at.lines, read, declared=at.declared, undeclared=at.undeclared)
+    found = findings(at.lines, read, declared=at.declared)
     answers_file.write(
         json_path,
         at.url,

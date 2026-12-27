@@ -20,11 +20,12 @@ A rule id axe does not know is refused before any record is answered. Rules axe
 tags experimental run where a line names them.
 
 --parts is the building session's parts declaration (design-round §1c); --part gives one
-part's selector and wins. A part: line whose part has no selector is not
+part's selector and wins. A part declared null is one the page has none of, so
+a part: line on it has no match. A part: line whose part is not named is not
 judged, and goes to the look critics.
 
 Each record id's finding is fail where a rule finds a violation at either
-width, else not judged where its part has no selector, else no match where
+width, else not judged where its part is not named, else no match where
 none of its rules passed or failed anything on the page, else pass. What axe
 could not decide ("incomplete", its needs-review list) is printed under its
 record as review and kept in the JSON, and never changes an answer and
@@ -179,7 +180,9 @@ def sweep(browser, url, *, table, parts, source, timeout):
             if line.part is not None and line.part not in parts:
                 out[width][line.id] = NO_PART
                 continue
-            selector = parts[line.part] if line.part is not None else None
+            selector = None
+            if line.part is not None:
+                selector = parts[line.part] or probe.NOTHING
             out[width][line.id] = run_axe(page, line.rules, selector)
         tick(width=(n, len(WIDTHS)))
     version = page.evaluate("axe.version")
@@ -249,7 +252,8 @@ def parse_args(argv):
         help="for each load",
     )
     at = p.parse_args(argv)
-    at.parts, _ = probe.part_options(p, at)
+    at.parts, nulls = probe.part_options(p, at)
+    at.parts.update(dict.fromkeys(nulls))
     try:
         with open(at.table, encoding="utf8") as fh:
             at.table = parse(fh.read())

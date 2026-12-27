@@ -30,12 +30,11 @@ or a repeated key is refused before any page loads.
 THE WORD LISTS, by default check-text.words beside this script, give a
 `[list]` header and one entry a line.
 
---parts is the building session's parts declaration (design-round §1c);
---part gives one part's selector and wins. vault.offer-end-date reads
-the part its table line names: a part the declaration does not name is
-absent, so the record has no match; one declared with no selector is not
-judged. --own-case says the project's rules file names a case other than
-sentence case: vault.label-case is then not judged.
+--parts is the building session's parts declaration (design-round §1c); --part
+gives one part's selector and wins. vault.offer-end-date reads the part its
+table line names. A part declared null, or not named, is one the page has none
+of, so the record has no match. --own-case says the project's rules file names
+a case other than sentence case: vault.label-case is then not judged.
 
 Each record id's finding is fail where any check misses under any load,
 else not judged where it could not be read, else pass where it found
@@ -361,7 +360,7 @@ def read_page(page, values):
     )
 
 
-def sweep(browser, url, *, values, words, parts, nulls, timeout):
+def sweep(browser, url, *, values, words, parts, timeout):
     loads = []
 
     def one(condition, width, **given):
@@ -395,9 +394,7 @@ def sweep(browser, url, *, values, words, parts, nulls, timeout):
                 and width == conditions.DESKTOP_WIDTH
                 and "vault.offer-end-date" in values
             ):
-                data["offer"] = read_offer(
-                    page, values["vault.offer-end-date"], parts, nulls
-                )
+                data["offer"] = read_offer(page, values["vault.offer-end-date"], parts)
             loads.append(Load(condition, width, data))
 
     plan = [(PAGE, width, {}) for width in WIDTHS]
@@ -418,10 +415,8 @@ def sweep(browser, url, *, values, words, parts, nulls, timeout):
     return loads
 
 
-def read_offer(page, v, parts, nulls):
+def read_offer(page, v, parts):
     name = v["part"]
-    if name in nulls:
-        return f"the part {name} is declared with no selector"
     if name not in parts:
         return None
     first = page.evaluate(PART_JS, parts[name])
@@ -453,19 +448,7 @@ def parse_args(argv):
     )
     p.add_argument("url", help="an http(s) URL, or a local HTML file")
     p.add_argument("--out", required=True, metavar="DIR", help="where text.json goes")
-    p.add_argument(
-        "--parts",
-        dest="declaration",
-        metavar="FILE",
-        help=f"the building session's parts declaration, {probe.DECLARATION}",
-    )
-    p.add_argument(
-        "--part",
-        action="append",
-        default=[],
-        metavar="NAME=SELECTOR",
-        help="a declared part's name and its CSS selector",
-    )
+    probe.part_arguments(p)
     p.add_argument(
         "--words",
         action="append",
@@ -487,22 +470,7 @@ def parse_args(argv):
         help="for each load",
     )
     at = p.parse_args(argv)
-    at.parts, at.nulls = {}, set()
-    if at.declaration:
-        try:
-            with open(at.declaration, encoding="utf8") as fh:
-                at.parts, nulls = probe.declared_parts(fh.read())
-                at.nulls = set(nulls)
-        except OSError as exc:
-            p.error(f"cannot read --parts {at.declaration}: {exc.strerror}")
-        except probe.DeclarationError as exc:
-            p.error(f"--parts {at.declaration}: {exc}")
-    for given in at.part:
-        name, eq, selector = given.partition("=")
-        if not eq or not name.strip() or not selector.strip():
-            p.error(f"--part wants NAME=SELECTOR, got {given!r}")
-        at.parts[name.strip()] = selector.strip()
-        at.nulls.discard(name.strip())
+    at.parts, _ = probe.part_options(p, at)
     try:
         with open(at.table, encoding="utf8") as fh:
             at.values = checks.parse_table(fh.read())
@@ -531,7 +499,6 @@ def main(argv):
                 values=at.values,
                 words=at.lists,
                 parts=at.parts,
-                nulls=at.nulls,
                 timeout=at.timeout,
             )
 

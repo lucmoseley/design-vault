@@ -1504,10 +1504,9 @@ class Refusals(unittest.TestCase):
             self.assertEqual(t_part(hero), t_part(None, "--part", "hero=.hero"))
             self.assertEqual(t_part(hero)[1], "fail")
             self.assertEqual(t_part(hero, "--part", "hero=.nothing")[1], "no match")
-            unselected = '{"declared": {"hero": null}}'
-            self.assertEqual(
-                t_part(unselected, "--part", "hero=.nothing")[1], "no match"
-            )
+            null = '{"declared": {"hero": null}}'
+            self.assertEqual(t_part(null)[1], "no match")
+            self.assertEqual(t_part(null, "--part", "hero=.hero")[1], "fail")
 
     def test_it_refuses_a_parts_declaration_it_cannot_use_naming_the_way_out(
         self,
@@ -1515,10 +1514,6 @@ class Refusals(unittest.TestCase):
         form = '{"declared": {<part>: <its CSS selector, or null>}}'
         with tempfile.TemporaryDirectory() as out:
             run_at = declaring(out)
-            r = run_at('{"declared": {"hero": null}}')
-            self.assertEqual(r.returncode, 2)
-            self.assertIn("declares hero with no selector", r.stderr)
-            self.assertIn("give one with --part", r.stderr)
             for text, why in (
                 ("{", "is not JSON"),
                 ('{"parts": []}', 'has no "declared" object'),

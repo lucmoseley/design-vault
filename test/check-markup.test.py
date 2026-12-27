@@ -146,6 +146,13 @@ class ThePartLine(unittest.TestCase):
             {u["what"] for u in got["unjudged"]}, {"no selector for the part logo"}
         )
 
+    def test_a_part_declared_null_has_no_match_933(self):
+        with tempfile.TemporaryDirectory() as d:
+            parts = pathlib.Path(d, "parts.json")
+            parts.write_text('{"declared": {"logo": null}}')
+            got = found(FAULT, "--parts", str(parts))["vault.logo-link-name"]
+        self.assertEqual((got["answer"], got["unjudged"]), ("no match", []))
+
     def test_a_parts_declaration_gives_the_part_its_selector(self):
         with tempfile.TemporaryDirectory() as d:
             declared = pathlib.Path(d, "parts.json")
