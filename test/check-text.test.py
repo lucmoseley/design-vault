@@ -31,6 +31,7 @@ COUNTDOWN = FIXTURES / "countdown.html"
 TOUCH = FIXTURES / "touch.html"
 LABEL_NAMES = FIXTURES / "label-names.html"
 CAPITALS = FIXTURES / "capitals.html"
+LANG_TAG = FIXTURES / "lang-tag.html"
 OFFER = ("--part", "offer-deadline=.offer")
 TABLE = checks.parse_table(pathlib.Path(TABLE_FILE).read_text())
 RECORDS = list(TABLE)
@@ -211,7 +212,8 @@ class LabelNamesPage(unittest.TestCase):
 
 class CapitalsPage(unittest.TestCase):
     def test_fails_each_long_run_of_capitals_on_its_own_words_and_lines_900(self):
-        _, out, _, data = run(CAPITALS)
+        code, out, _, data = run(CAPITALS)
+        self.assertEqual(code, 1, out)
         got = by_id(data)["vault.caps-extent"]["misses"]
         nine = "EVERY ROOM ON THIS FLOOR IS BOOKED OUT TODAY"
         self.assertEqual(
@@ -232,6 +234,9 @@ class CapitalsPage(unittest.TestCase):
                         ("HOURS CALL US ON 111 AT NIGHT", "6 words on 1 line(s)"),
                         ("DORM BEDS FOR EVERY GUEST", "5 words on 1 line(s)"),
                         ("every room on this floor", "5 words on 1 line(s)"),
+                        ("EVERY ROOM ON THIS FLOOR", "5 words on 1 line(s)"),
+                        ("HER MİSAFİR İÇİN İKİ YATAK", "5 words on 1 line(s)"),
+                        ("EVERY ROOM ON THIS FLOOR", "5 words on 1 line(s)"),
                     ),
                     1,
                 )
@@ -244,6 +249,17 @@ class CapitalsPage(unittest.TestCase):
         ]
         for m in got:
             self.assertEqual(m["under"], widths, m)
+
+
+class LangTagPage(unittest.TestCase):
+    def test_a_malformed_lang_leaves_its_numbers_not_judged(self):
+        code, out, _, data = run(LANG_TAG)
+        self.assertEqual(code, 0, out)
+        got = by_id(data)["vault.locale-numbers"]
+        self.assertEqual(
+            (got["answer"], [u["what"] for u in got["unjudged"]]),
+            ("not judged", ["lang 'en_GB' is no locale tag"]),
+        )
 
 
 class Arguments(unittest.TestCase):
