@@ -205,17 +205,17 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 
 ### vault.top-tasks
-- applies-when: web-surface; a site's homepage
-- question: Does the homepage give a clear starting point for each of the visitor's main tasks, about one to four, ranked by prominence and named in the visitor's words, rather than one action alone where visitors come for several?
+- applies-when: web-surface; every page, and a site's homepage for its starting points
+- question: In reading order, does the page open on what its reader needs on every visit, the rest following by how often it is needed and one-off parts (a changelog, news, history) last, where steps done in sequence keep their sequence, a warning or prerequisite needed before acting sits directly before the act it covers, or first at its shortest where it covers the whole page, and a page visitors open for the news itself has news as its task; does a change that affects today's use show inside the part it changes, not in a news section above it; and does a homepage give a clear starting point for each of the visitor's main tasks, about one to four, ranked by prominence and named in the visitor's words, rather than one action alone where visitors come for several?
 - answered-by: whole-page
-- writes: homepage task entry points
+- writes: part order by need, homepage task entry points
 - yields-to: vault.primary-action
-- source: NN/g, Nielsen, "Top 10 Guidelines for Homepage Usability" (2002), guideline 4: "clear starting points for the main 1–4 tasks they'll undertake when visiting your site"; McGovern, "What Really Matters: Focusing on Top Tasks", A List Apart (2015): top tasks are "usually less than 10, often less than five"; strength: domain evidence
+- source: NN/g, Nielsen, "Top 10 Guidelines for Homepage Usability" (2002), guideline 4: "clear starting points for the main 1–4 tasks they'll undertake when visiting your site"; McGovern, "What Really Matters: Focusing on Top Tasks", A List Apart (2015): top tasks are "usually less than 10, often less than five"; HHS/GSA, Research-Based Web Design & Usability Guidelines, 6:3 (archived 2004): "Important information should appear higher on the page"; FAA Human Factors Design Standard (2003), 8.8.3.2.2, on query screens: "The most frequently used information should be located in the upper left portion of a screen", and 8.2.9.5, on lists, ordered by "frequency of use, related functionality, or the normal sequence of user actions"; NN/g, "Scrolling and Attention" (2018): "Reserve the top of the page for high-priority content"; Google developer style guide, Notices, on prerequisites: "Information like this should precede the step"; applying the FAA's rules to a web page, and putting one-off parts last, are the house's inference from frequency of use; strength: domain evidence, with a house inference
 - era: timeless
 - owner: vault
 - stage: function
-- target: On the homepage give each of the visitor's top tasks, one to four, a clear starting point in their words, the first as the main action and the rest quieter.
-- reasons: design-critique/references/house-principles.md#top-tasks-on-the-homepage
+- target: Open each page on what its reader needs on every visit, then the rest by how often it is needed, one-off parts such as a changelog last; keep steps in sequence and a warning directly before the act it covers. On the homepage give each of the visitor's top tasks, one to four, a clear starting point in their words, the first as the main action and the rest quieter.
+- reasons: design-critique/references/house-principles.md#top-tasks-first
 - ledger: PAG-56
 - status: live
 
