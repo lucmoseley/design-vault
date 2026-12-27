@@ -771,16 +771,23 @@ class RecordsOnAPage(unittest.TestCase):
                     {"li#list", "li#div", "li#inline"},
                 )
 
-    def test_a_cards_one_line_parts_are_no_narrow_column_874(self):
-        card = (
-            '<ul><li id="w" style="line-height: 1.7"><div>12 December 2026</div>'
-            f"<h2>Rooms</h2><p>{TALE} {TALE}</p><div>Four minutes</div>"
-            '<a href="#">Read on</a></li></ul>'
+    def test_a_wrappers_one_line_parts_are_no_narrow_column_874(self):
+        long = f"<p>{TALE} {TALE}</p>"
+        wrappers = (
+            f"<ul><li><div>12 December 2026</div><h2>Rooms</h2>{long}"
+            '<div>Four minutes</div><a href="#">Read on</a></li>'
+            f"<li><b>Jane Smith</b><br>Director<br>Since March 2019{long}</li>"
+            '<li><i style="position: absolute; right: 0">Sold out</i>'
+            f'<a href="#">Rooms</a><div>12 December 2026</div>{long}</li></ul>'
+            f"<blockquote>{long}Jane Smith<br>Director<br>Harbour Rooms</blockquote>"
         )
         for rid in ("vault.hyphens-body", "vault.type-leading"):
             with self.subTest(rid):
                 got = self.finding(
-                    rid, card, css="h2 { line-height: 1.3 }", widths=(1000,)
+                    rid,
+                    wrappers,
+                    css="li, blockquote { line-height: 1.7 } h2 { line-height: 1.3 }",
+                    widths=(1000,),
                 )
                 self.assertEqual([m["subject"] for m in got["misses"]], [])
 
@@ -803,22 +810,24 @@ class RecordsOnAPage(unittest.TestCase):
                 self.assertEqual({m["subject"] for m in got["misses"]}, want)
 
     def test_an_item_of_two_lines_takes_no_rule_for_three_from_its_paragraph_874(self):
-        for wide, item, paragraph in (
-            (30, "manual", "auto"),
-            (55, "auto", "manual"),
-            (80, "auto", "manual"),
-        ):
-            own = TALE[: wide * 7 // 5]
-            body = (
-                f'<ul><li style="width: {wide}ch; line-height: 1.8; hyphens: {item}">{own}'
-                f'<p style="line-height: 1.5; hyphens: {paragraph}">{TALE}</p></li></ul>'
+        items = "".join(
+            f'<li style="width: {wide}ch; hyphens: {item}">{TALE[: wide * 7 // 5]}'
+            f'<p style="line-height: 1.5; hyphens: {paragraph}">{TALE}</p></li>'
+            for wide, item, paragraph in (
+                (30, "manual", "auto"),
+                (55, "auto", "manual"),
+                (80, "auto", "manual"),
             )
-            for rid in ("vault.type-leading", "vault.hyphens-body"):
-                with self.subTest(wide, rid=rid):
-                    got = self.finding(
-                        rid, body, css="li { font: 16px monospace }", widths=(1000,)
-                    )
-                    self.assertEqual(got["misses"], [])
+        )
+        for rid in ("vault.type-leading", "vault.hyphens-body"):
+            with self.subTest(rid):
+                got = self.finding(
+                    rid,
+                    f"<ul>{items}</ul>",
+                    css="li { font: 16px/1.8 monospace }",
+                    widths=(1000,),
+                )
+                self.assertEqual(got["misses"], [])
 
     def test_centred_text_counts_an_items_own_lines_and_a_whole_quotation_874(self):
         css = "li, blockquote { text-align: center; margin: 0; width: 240px }"

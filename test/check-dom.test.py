@@ -38,7 +38,7 @@ PARTS_FILE = FIXTURES / "dom-parts.json"
 with open(dom.TABLE, encoding="utf8") as fh:
     BLOCKS = dom.parse(fh.read())
 with open(PARTS_FILE, encoding="utf8") as fh:
-    PARTS, UNSET = dom.probe.declared_parts(fh.read())
+    PARTS = dom.probe.declared_parts(fh.read())[0]
 RECORDS = list(dict.fromkeys(r.id for b in BLOCKS for r in b.rules))
 MARKED = ("data-fault", "data-fault-absent")
 OPEN = contextlib.ExitStack()
@@ -79,16 +79,16 @@ def tearDownModule():
     OPEN.close()
 
 
-def found(url, blocks=BLOCKS, parts=PARTS, unset=UNSET):
-    return sweep(url, blocks, parts, unset)[0]
+def found(url, blocks=BLOCKS, parts=PARTS):
+    return sweep(url, blocks, parts)[0]
 
 
-def ticked(url, blocks=BLOCKS, parts=PARTS, unset=UNSET):
-    return ticks(sweep(url, blocks, parts, unset)[1], "dom")
+def ticked(url, blocks=BLOCKS, parts=PARTS):
+    return ticks(sweep(url, blocks, parts)[1], "dom")
 
 
-def sweep(url, blocks, parts, unset):
-    key = (url, id(blocks), tuple(sorted(parts.items())), tuple(sorted(unset)))
+def sweep(url, blocks, parts):
+    key = (url, id(blocks), tuple(sorted(parts.items())))
     if key not in SWEPT:
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
@@ -97,7 +97,6 @@ def sweep(url, blocks, parts, unset):
                 url,
                 blocks,
                 parts=parts,
-                unset=unset,
                 timeout=runner.LOAD_TIMEOUT_MS,
             )
         rules = [r.rule for r in swept[0][1]]
@@ -163,7 +162,6 @@ def landings(url):
         url,
         picks + [block for block, _ in inventory.values()],
         parts=PARTS,
-        unset=UNSET,
         timeout=runner.LOAD_TIMEOUT_MS,
     )
     carried = collections.defaultdict(set)
@@ -355,7 +353,7 @@ class TheBlocks(unittest.TestCase):
             blocks = table(
                 "on missing page\nvault.x | css:html | attr:data-vault-status | = 404"
             )
-            f = found(url, blocks, {}, set())["vault.x"]
+            f = found(url, blocks, {})["vault.x"]
         self.assertEqual(f["answer"], "not judged")
         self.assertIn("no site", f["unjudged"][0]["why"])
 
@@ -366,25 +364,36 @@ class TheBlocks(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(
-                found(local(d, "<p>Hi</p>"), blocks, {}, set())["vault.x"]["answer"],
+                found(local(d, "<p>Hi</p>"), blocks, {})["vault.x"]["answer"],
                 "no match",
             )
             url = local(
                 d, "<script>addEventListener('devicemotion', () => {})</script>"
             )
-            self.assertEqual(found(url, blocks, {}, set())["vault.x"]["answer"], "fail")
-            self.assertEqual(
-                found(url, blocks, {}, {"motion-control"})["vault.x"]["answer"],
-                "not judged",
-            )
+            self.assertEqual(found(url, blocks, {})["vault.x"]["answer"], "fail")
 
-    def test_a_part_named_in_a_when_and_declared_with_no_selector_is_not_judged(self):
-        blocks = table(
-            "when part:pull-to-refresh\nvault.x | role:button | count | >= 1"
+    def test_a_part_declared_null_is_one_the_page_has_none_of_882(self):
+        declared = dict.fromkeys(
+            ("carousel", "pull-to-refresh", "resizable-sheet", "motion-control")
         )
         with tempfile.TemporaryDirectory() as d:
-            f = found(local(d, "<p>Hi</p>"), blocks, {}, {"pull-to-refresh"})["vault.x"]
-        self.assertEqual(f["answer"], "not judged")
+            page = pathlib.Path(d, "p.html")
+            page.write_text(
+                "<!doctype html><title>t</title><p>Hi</p>"
+                "<script>addEventListener('devicemotion', () => {})</script>"
+            )
+            parts = pathlib.Path(d, "parts.json")
+            parts.write_text(json.dumps({"declared": declared}))
+            ran = program(str(page), "--out", d, "--parts", str(parts))
+        self.assertEqual(ran.returncode, 1)
+        said = ran.stdout.splitlines()
+        self.assertIn("vault.drag-buttons: pass", said)
+        self.assertIn("vault.grabber: no match", said)
+        self.assertIn("vault.motion-control: fail", said)
+        self.assertIn(
+            "vault.motion-control | part:motion-control | count | >= 1: part:motion-control 0: not >= 1",
+            ran.stdout,
+        )
 
     def test_a_local_file_counts_no_missing_page_load_834(self):
         blocks = table(
@@ -392,14 +401,14 @@ class TheBlocks(unittest.TestCase):
             "under rtl\nvault.y | css:html | attr:dir | = rtl"
         )
         with tempfile.TemporaryDirectory() as d:
-            got = ticked(local(d, "<p>Hi</p>"), blocks, {}, set())
+            got = ticked(local(d, "<p>Hi</p>"), blocks, {})
         self.assertEqual(got, [f"dom: load 1/1, width {n}" for n in counted(2)])
 
     def test_under_rtl_reads_the_page_right_to_left(self):
         blocks = table("under rtl\nvault.x | css:html | attr:dir | = rtl")
         with tempfile.TemporaryDirectory() as d:
             self.assertEqual(
-                found(local(d, "<p>Hi</p>"), blocks, {}, set())["vault.x"]["answer"],
+                found(local(d, "<p>Hi</p>"), blocks, {})["vault.x"]["answer"],
                 "pass",
             )
 
@@ -408,6 +417,186 @@ class TheBlocks(unittest.TestCase):
             table("vault.x | $nope | count | = 0")
         with self.assertRaisesRegex(dom.TableError, "when wants a SELECTS"):
             table("when nothing here\nvault.x | css:p | count | = 0")
+
+
+LANDMARKS = [
+    b._replace(rules=[r for r in b.rules if r.id == "vault.landmark-elements"])
+    for b in BLOCKS
+    if any(r.id == "vault.landmark-elements" for r in b.rules)
+]
+HOME_IMAGE = '<img alt="Sea Hostel home" width="40" height="40">'
+FOOTER_NAMES = ("site-footer", "page-footer", "global-footer", "footer", "colophon")
+BANNER_NAMES = (
+    "site-header",
+    "global-header",
+    "header",
+    "page-header",
+    "masthead",
+)
+
+
+def named_blocks(names):
+    return {
+        **{f"div#{n}": f'<div id="{n}">Sea Hostel</div>' for n in names},
+        **{
+            f"section#{n}-class": f'<section id="{n}-class" class="{n}">Sea Hostel</section>'
+            for n in names
+        },
+    }
+
+
+def in_each(tags, body):
+    return "".join(f"<{tag}>{body}</{tag.split()[0]}>" for tag in tags)
+
+
+class TheLandmarkElements(unittest.TestCase):
+    def missed(self, body, parts=None):
+        with tempfile.TemporaryDirectory() as d:
+            f = found(local(d, body), LANDMARKS, parts or {})["vault.landmark-elements"]
+        self.assertEqual(f["answer"], "fail" if f["misses"] else "pass")
+        return sorted({m["subject"] for m in f["misses"]})
+
+    def test_a_page_fails_only_the_banner_and_footer_it_has_878(self):
+        banner = "<header><p>Sea Hostel</p></header>"
+        for name, body, wanted in (
+            ("no footer content", f"{banner}<main><p>Rooms</p></main>", []),
+            (
+                "an app shell",
+                '<a href="#m">Skip to content</a><nav><a href="/log">Log</a></nav><main id="m"><p>Rooms</p></main>',
+                [],
+            ),
+            (
+                "a footer in a div after main",
+                f'{banner}<main><p>Rooms</p></main><div id="end" class="footer">Sea Hostel</div>',
+                ["div#end"],
+            ),
+            (
+                "a footer in a div inside main",
+                f'{banner}<main><p>Rooms</p><div id="end" class="site-footer">Sea Hostel</div></main>',
+                ["div#end"],
+            ),
+            (
+                "a footer in a div beside an article's footer",
+                f'{banner}<main><article><p>Rooms</p><footer>By Ana</footer></article></main><div><p id="end">© 2026 Sea Hostel</p></div>',
+                ["p#end"],
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.missed(body), wanted)
+
+    def test_each_sign_of_a_footer_outside_one_is_named_878(self):
+        signs = {
+            "p#mark": '<p id="mark">© 2026 Sea Hostel</p>',
+            "p#range": '<p id="range">© Sea Hostel Ltd. 2019–<span>2026</span></p>',
+            "p#word": '<p id="word">Copyright 2026 Sea Hostel</p>',
+            "p#after": '<p id="after">Sea Hostel, 2026 ©</p>',
+            "div#beside": '<div id="beside">© 2026 Sea Hostel<ul><li>Beach Road</li></ul></div>',
+            "a#privacy": '<p><a id="privacy" href="/p">Privacy &amp; cookies</a> | <a href="/c">Contact</a></p>',
+            "a#terms": '<ul><li><a id="terms" href="/t">Terms and conditions</a></li></ul>',
+            "a#imprint": '<p>1 Beach Road<br><a id="imprint" href="/i">Imprint</a></p>',
+            "a#impressum": '<p><a id="impressum" href="/i">Impressum</a></p>',
+            "a#access": '<p><a id="access" href="/a">Accessibility statement</a></p>',
+            **named_blocks(FOOTER_NAMES),
+        }
+        body = "".join(signs.values())
+        self.assertEqual(self.missed(body), sorted(signs))
+        self.assertEqual(self.missed(f"<footer>{body}</footer>"), [])
+
+    def test_each_sign_of_a_banner_outside_one_is_named_878(self):
+        signs = {
+            "a#home": f'<a id="home" href="/">{HOME_IMAGE}</a>',
+            "span#logo": '<a href="/start"><span id="logo">Sea Hostel</span></a>',
+            **named_blocks(BANNER_NAMES),
+        }
+        body, parts = "".join(signs.values()), {"logo": "#logo"}
+        self.assertEqual(self.missed(body, parts), sorted(signs))
+        for landmark in ("header", "nav"):
+            with self.subTest(landmark):
+                self.assertEqual(self.missed(in_each([landmark], body), parts), [])
+
+    def test_what_only_resembles_a_banner_or_a_footer_passes_878(self):
+        dialogs = ("dialog open", "div role=dialog", "div role=alertdialog")
+        logo = f'<a href="/">{HOME_IMAGE}</a>'
+        generic = "".join(
+            f'<div class="{name}">Rooms</div>'
+            for name in (*FOOTER_NAMES[3:], *BANNER_NAMES[2:])
+        )
+        for name, body in (
+            (
+                "a privacy link in a sentence",
+                '<p>Read our <a href="/p">privacy policy</a> first.</p>',
+            ),
+            (
+                "a privacy link alone in a form, a label, a nav or a dialog",
+                in_each(
+                    ("form", "label", "nav", *dialogs),
+                    '<a href="/p">Privacy policy</a>',
+                ),
+            ),
+            (
+                "a privacy link alone in a notice fixed over the page",
+                '<div style="position: fixed; bottom: 0"><p>We use cookies.</p><p><a href="/p">Privacy policy</a></p></div>',
+            ),
+            (
+                "a promotion named banner",
+                '<div class="banner">Beds from £9</div>',
+            ),
+            ("a cookie link", '<p><a href="/c">Cookie policy</a></p>'),
+            (
+                "a link to a page about privacy",
+                '<h2><a href="/b">Privacy tips for dorm guests</a></h2>',
+            ),
+            (
+                "a dated photo credit",
+                "<figure>© 2023 Ana Ruiz<figcaption>© 2024 Ana Ruiz</figcaption></figure>",
+            ),
+            ("a licence in a code sample", "<pre>Copyright (c) 2020 Ana</pre>"),
+            ("a year with no copyright", "<p>Open since 2019</p>"),
+            (
+                "generic names inside a region",
+                in_each(
+                    (
+                        "main",
+                        "div role=main",
+                        "article",
+                        "section",
+                        "aside",
+                        "form",
+                        *dialogs,
+                    ),
+                    generic,
+                ),
+            ),
+            (
+                "a div round a real header and footer",
+                '<div class="header"><header>Sea</header></div><div class="footer"><footer>Sea</footer></div>',
+            ),
+            (
+                "content that is not drawn",
+                f'<div hidden><p>© 2026 Sea</p><p><a href="/p">Privacy</a></p>{logo}</div><div class="footer" hidden>Sea</div>',
+            ),
+            ("a logo in main or after it", f"<main>{logo}</main>{logo}"),
+            (
+                "a logo below the first screen of a page with no main",
+                f'<div style="height: 1200px">Rooms</div>{logo}',
+            ),
+            ("an image link elsewhere", f'<a href="/rooms">{HOME_IMAGE}</a>'),
+            ("a home link in words", '<a href="/">Home</a>'),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.missed(body), [])
+
+    def test_a_restating_role_and_a_bare_banner_list_fail_878(self):
+        for role in ("banner", "navigation", "contentinfo"):
+            with self.subTest(role):
+                self.assertEqual(
+                    self.missed(f'<div role="{role}">Sea</div>'),
+                    ["css:[role=banner i], [role=navigation i], [role=contentinfo i]"],
+                )
+        self.assertEqual(
+            self.missed('<header><ul><li><a href="/o">Offers</a></li></ul></header>'),
+            ["css:header :is(ul, ol):not(nav *):has(> li > a[href])"],
+        )
 
 
 class TheStamps(unittest.TestCase):

@@ -885,6 +885,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/skip-away-elsewhere.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/skip-away.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/strokes.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2552,6 +2560,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/text/countdown.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/text/label-names.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

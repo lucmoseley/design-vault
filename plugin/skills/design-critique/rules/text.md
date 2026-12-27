@@ -638,7 +638,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.text-case
 - applies-when: web-surface; every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
-- question: Is each of these in sentence case, capitals kept for the first word, proper nouns and acronyms, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case that the rules file, this candidate's own card or the brief's ask of it sets, and the title of the client's own published article or work, quoted as published?
+- question: Is each of these in sentence case, capitals kept for the first word, proper nouns, acronyms and a label of the page that running text names, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case that the rules file, this candidate's own card or the brief's ask of it sets, and the title of the client's own published article or work, quoted as published?
 - answered-by: look
 - writes: letter case by element
 - yields-to: vault.label-case, vault.badge-case, vault.caps-extent, level 2
@@ -646,22 +646,22 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
-- target: Write headings, titles, buttons, links, tags, list items, menu items and tooltips in sentence case, capitalising only the first word, names and acronyms, and keep one case per kind of element across the site, unless the direction card, the brief or the rules file names another case; quote the client's published titles as published.
+- target: Write headings, titles, buttons, links, tags, list items, menu items and tooltips in sentence case, capitalising only the first word, names, acronyms and a label of the page named as it is written there, and keep one case per kind of element across the site, unless the direction card, the brief or the rules file names another case; quote the client's published titles as published.
 - reasons: design-critique/references/text-presentation.md#sentence-case-by-element
 - ledger: TXL-95, TXL-96, TXL-97, BTN-51
 - status: live
 
 ### vault.label-case
 - applies-when: web-surface; every heading, button label, link, list item and menu item shown on the page
-- question: Does each of these that starts with a letter start with a capital, with no title case: no common word after the first capitalised where the page's own text or the common-words list has it in lower case, beyond the names and acronyms the word lists hold, where the project's rules file sets no other case?
+- question: Does each of these that starts with a letter start with a capital, with no title case: no common word after the first capitalised where the page's own text or the common-words list has it in lower case, beyond the names and acronyms the word lists hold and a label the text names, of another heading or control on the page: any such label in a list item's running text ("Press Save"), and before an element noun in any of these ("the Tingle button"), where the project's rules file sets no other case?
 - answered-by: script
 - writes: letter case by element
 - yields-to: vault.badge-case, vault.caps-extent, level 2
-- source: GOV.UK Design System, Headings (as read Nov 2026): "Write all headings in sentence case"; GOV.UK style guide, A to Z, Capitalisation (as read Nov 2026): "Always use sentence case, even in page titles and service names"; GOV.UK Button: "Write button text in sentence case"; GOV.UK Tag, changed in GOV.UK Frontend v5.0.0 (Dec 2023) from uppercase bold to sentence case, since "uppercase text can be harder to read, particularly for longer tag text"; Atlassian Button and Lozenge (as read Nov 2026): "Use sentence-case capitalization. Don't use title case capitalization or all caps"; Atlassian Empty state: "Always use sentence case for titles and headings"; USWDS Button: "Use sentence-case capitalization for button labels", and USWDS List: "Use sentence case and begin lists with a capital letter"; Butterick, "Headings": "Always Avoid Title Case, Because Your Headings Aren't Titles"; Apple HIG, Writing (as read Nov 2026): "Choose a style for each UI element type and use it consistently"; NN/g, Nielsen and Tahir 2001, homepage guideline: "Use consistent capitalization", as an odd item "gives that one item undue emphasis"; strength: design-system guidance
+- source: GOV.UK Design System, Headings (as read Nov 2026): "Write all headings in sentence case"; GOV.UK style guide, A to Z, Capitalisation (as read Nov 2026): "Always use sentence case, even in page titles and service names"; GOV.UK Button: "Write button text in sentence case"; GOV.UK Tag, changed in GOV.UK Frontend v5.0.0 (Dec 2023) from uppercase bold to sentence case, since "uppercase text can be harder to read, particularly for longer tag text"; Atlassian Button and Lozenge (as read Nov 2026): "Use sentence-case capitalization. Don't use title case capitalization or all caps"; Atlassian Empty state: "Always use sentence case for titles and headings"; USWDS Button: "Use sentence-case capitalization for button labels", and USWDS List: "Use sentence case and begin lists with a capital letter"; Butterick, "Headings": "Always Avoid Title Case, Because Your Headings Aren't Titles"; Apple HIG, Writing (as read Nov 2026): "Choose a style for each UI element type and use it consistently"; NN/g, Nielsen and Tahir 2001, homepage guideline: "Use consistent capitalization", as an odd item "gives that one item undue emphasis"; for a named label, Google developer style guide, UI elements (as read Dec 2026): "In most cases, follow the capitalization as it appears on the page", and Microsoft Writing Style Guide, Formatting text in instructions (as read Dec 2026): "Use sentence-style capitalization unless you need to match the UI"; strength: design-system guidance
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
-- target: Write headings, buttons, links, list items and menu items in sentence case, capitalising only the first word, names and acronyms.
+- target: Write headings, buttons, links, list items and menu items in sentence case, capitalising only the first word, names, acronyms and a label of the page named as it is written there.
 - script: check-text.py <page> --out <dir> [--parts <declaration>] [--words <file>] [--own-case]
 - reasons: design-critique/references/text-presentation.md#sentence-case-by-element
 - ledger: TXL-95, TXL-97, BTN-51

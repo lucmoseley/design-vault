@@ -53,8 +53,9 @@ READS, one value per element:
                        characters on the median full one, a line whose text
                        runs on to the next; absent where none does. Own text
                        sits in no p, li, dt, dd, blockquote, figcaption,
-                       caption, td, th, pre or h1-h6 nested in it; text in a
-                       nested div or inline element is its own
+                       caption, td, th, pre or h1-h6 nested in it and is not
+                       clipped to nothing; text in a nested div or inline
+                       element is its own
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
   ground, backdrop     the colour painted behind its text, every ancestor's
@@ -717,24 +718,31 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
       || (u !== el && u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))) ? 1 : 0;
   };
   const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
-  const startsBlock = (el) => {
-    const cs = getComputedStyle(el);
-    return !/^(none|contents|inline.*|ruby.*)$/.test(cs.display) && cs.float === 'none' && !/^(absolute|fixed)$/.test(cs.position);
+  const flowOf = (el, cs) => {
+    if (cs.display === 'none' || cs.display === 'contents') return 'inline';
+    if (cs.float !== 'none' || cs.position === 'absolute' || cs.position === 'fixed') return 'apart';
+    return el.localName === 'br' || !/^(inline|ruby)/.test(cs.display) ? 'block' : 'inline';
   };
   const textRuns = (el, own) => {
-    const runs = [[]];
-    const walk = (parent) => {
+    const runs = [];
+    const open = () => runs[runs.push([]) - 1];
+    const walk = (parent, into) => {
+      let run = into;
+      const shut = parent.localName === 'details' && !parent.open;
       for (const node of parent.childNodes) {
-        if (node.nodeType === Node.TEXT_NODE) runs.at(-1).push(node);
+        if (shut && node.localName !== 'summary') continue;
+        if (node.nodeType === Node.TEXT_NODE) run.push(node);
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
-        const nested = own && node.matches(HOLDS_OWN_TEXT);
-        const block = nested || startsBlock(node);
-        if (block) runs.push([]);
-        if (!nested) walk(node);
-        if (block) runs.push([]);
+        const cs = getComputedStyle(node);
+        const flow = flowOf(node, cs);
+        const unread = own && (node.matches(HOLDS_OWN_TEXT) || clipRectGone(cs, node.getBoundingClientRect()) || insetGone(node, cs));
+        const end = unread ? run : walk(node, flow === 'inline' ? run : open());
+        if (flow === 'inline') run = end;
+        if (flow === 'block') run = open();
       }
+      return run;
     };
-    walk(el);
+    walk(el, open());
     return runs;
   };
   const lineInfo = (el, own) => {
@@ -743,7 +751,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
     const runs = textRuns(el, own);
     const topsOf = runs.map(() => new Set());
     const range = document.createRange();
-    for (const [run, nodes] of runs.entries()) for (const node of nodes) {
+    for (const [n, nodes] of runs.entries()) for (const node of nodes) {
       const words = node.data.matchAll(/\S+\s*/g);
       for (const w of words) {
         range.setStart(node, w.index);
@@ -752,7 +760,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
         if (!boxes.length) continue;
         const tops = [...new Set(boxes.map((b) => Math.round(b.top)))];
         for (const t of tops) {
-          topsOf[run].add(t);
+          topsOf[n].add(t);
           if (!lines.has(t)) lines.set(t, 0);
         }
         lines.set(tops[0], lines.get(tops[0]) + w[0].length);
