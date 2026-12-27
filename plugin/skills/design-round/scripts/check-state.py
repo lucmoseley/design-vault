@@ -3345,7 +3345,7 @@ def parse_args(argv):
         help="for each load, and for a link to reach the site it leaves for",
     )
     at = p.parse_args(argv)
-    at.parts, at.absent = {}, set()
+    at.parts, at.absent = {}, {}
     if at.declaration:
         try:
             with open(at.declaration, encoding="utf8") as fh:

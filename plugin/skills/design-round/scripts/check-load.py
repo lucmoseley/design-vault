@@ -208,7 +208,7 @@ def parse(argv):
         try:
             with open(at.parts, encoding="utf8") as fh:
                 selected, nulls = probe.declared_parts(fh.read())
-            at.declared = {**selected, **dict.fromkeys(nulls)}
+            at.declared = {**selected, **nulls}
         except OSError as exc:
             p.error(f"cannot read --parts {at.parts}: {exc.strerror}")
         except probe.DeclarationError as exc:

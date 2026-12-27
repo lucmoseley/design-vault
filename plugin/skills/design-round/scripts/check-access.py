@@ -1836,7 +1836,7 @@ def parse(argv):
         p.error(f"cannot read --contrast-table {at.contrast_table}: {exc.strerror}")
     except contrasts.TableError as exc:
         p.error(f"--contrast-table {at.contrast_table}: {exc}")
-    at.parts, at.absent = {}, set()
+    at.parts, at.absent = {}, {}
     if at.parts_file:
         probe = siblings.load(HERE, "probe.py")
         try:
