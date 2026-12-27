@@ -67,7 +67,7 @@ Records: `vault.border-width`, `vault.border-style`, `vault.border-image`, `vaul
 
 Record: `vault.side-accent`.
 
-- **Why.** GOV.UK marks quotes, examples and asides with a wide side border, and Refactoring UI uses one on alerts and the active nav item. GOV.UK found visitors overlook such a block on a busy page, so it never carries what they must not miss. A side border of 1 px or less divides two regions, such as a rail from its page, and marks no block, so the record leaves it out.
+- **Why.** GOV.UK marks quotes, examples and asides with a wide side border, and Refactoring UI uses one on alerts and the active nav item. GOV.UK found visitors overlook such a block on a busy page, so it never carries what they must not miss. A side border of 1 px or less divides two regions, such as a rail from its page, and marks no block.
 - **Trade-off.** Used on every card, a side border becomes decoration that marks nothing.
 - **Clash.** `vault.ai-look` bans the coloured side border as card decoration; this record names where a side border carries meaning, which is not that default.
 
