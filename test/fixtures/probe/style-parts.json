@@ -13,6 +13,7 @@
     "badge": ".badge",
     "misspelling": ".typo",
     "image": "img.photo",
-    "pixel-image": "img.pixel"
+    "pixel-image": "img.pixel",
+    "owner-block": ".legal"
   }
 }

@@ -239,6 +239,79 @@ RUNS = {
         ],
     ),
 }
+LINKS = "".join(
+    f'<li><a href="/{at.lower()}">{at}</a></li>' for at in ("Gym", "Food", "Sleep")
+)
+
+
+def nav(label=None, attrs=""):
+    named = "" if label is None else f'aria-label="{label}"'
+    return f"<nav {named} {attrs}><ul>{LINKS}</ul></nav>"
+
+
+ARTICLE = "<main><h1>What to log</h1><p>Weight, sets and reps.</p></main>"
+RELATED = '<h2 id="related">Related pages</h2>' + nav(attrs='aria-labelledby="related"')
+CONTENTS = nav("On this page")
+PINNED = "position:fixed;bottom:0;left:0;right:0"
+NAV_PAGES = {
+    "footer-related": f"{ARTICLE}<footer>{RELATED}</footer>",
+    "footer-role": f'{ARTICLE}<div role="contentinfo">{RELATED}</div>',
+    "footer-map": f"{ARTICLE}<footer>{nav('Site map')}</footer>",
+    "footer-at-bottom": (
+        '<div style="display:flex;flex-direction:column;height:100vh">'
+        f'{ARTICLE}<footer style="margin-top:auto">{RELATED}</footer></div>'
+    ),
+    "main-contents": f"<main><h1>What to log</h1>{CONTENTS}<p>Weight.</p></main>",
+    "main-role": f'<div role="main"><h1>What to log</h1>{CONTENTS}</div>',
+    "main-aside": (
+        '<main><h1>What to log</h1><aside style="position:sticky;top:0">'
+        f"{CONTENTS}</aside><p>Weight.</p></main>"
+    ),
+    "footer-first": (
+        f'<footer>{RELATED}</footer><div id="late">{nav("Main")}</div>{ARTICLE}'
+    ),
+    "footer-main": f"{ARTICLE}<footer>{nav('Main')}</footer>",
+    "footer-primary": f"{ARTICLE}<footer>{nav('Primary')}</footer>",
+    "footer-site": f"{ARTICLE}<footer>{nav('Site')}</footer>",
+    "footer-long-label": f"{ARTICLE}<footer>{nav('Hostel main navigation')}</footer>",
+    "footer-unlabelled": f"{ARTICLE}<footer>{nav()}</footer>",
+    "footer-empty-label": (
+        f"{ARTICLE}<footer>{nav(' ', attrs='aria-labelledby=gone')}</footer>"
+    ),
+    "main-header": f"<main><header>{nav('Health')}</header><h1>Today</h1></main>",
+    "footer-bar": (
+        f"{ARTICLE}<footer>{nav('Health', attrs=f'style={PINNED}')}</footer>"
+    ),
+    "footer-held-bar": (
+        f'{ARTICLE}<footer style="{PINNED};padding:8px">{nav("Health")}</footer>'
+    ),
+}
+JUDGED_AS_A_SITE_TOO = (
+    *("footer-related", "main-contents", "main-aside"),
+    *("footer-main", "footer-primary", "footer-site"),
+)
+for name, body in NAV_PAGES.items():
+    page = pathlib.Path(SCRATCH.name, f"{name}.html")
+    page.write_text(
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        "<style>body,ul{margin:0;padding:0;list-style:none}</style></head>"
+        f"<body>{body}</body></html>\n"
+    )
+    for kind in ("app", "site") if name in JUDGED_AS_A_SITE_TOO else ("app",):
+        RUNS[f"{name}-{kind}"] = (
+            page,
+            [
+                *("--widths", "320-1280", "--step", "960"),
+                *("--records", "--brief", f"kind={kind}"),
+            ],
+        )
+RELATED_PART = pathlib.Path(SCRATCH.name, "related-parts.json")
+RELATED_PART.write_text(json.dumps({"declared": {"nav": "footer nav"}}))
+RUNS["footer-declared"] = (
+    RUNS["footer-related-app"][0],
+    [*RUNS["footer-related-app"][1], "--parts", RELATED_PART],
+)
 PARALLEL = 4  # guess, #501
 SWEEP_S = 600  # guess, #501
 REFUSED_S = 120  # guess, #501
@@ -1650,6 +1723,71 @@ class Records(unittest.TestCase):
                     NOT_IN_BAR.format("8 px, 624 px"),
                 )
             ],
+        )
+
+    def assert_nav_answers(self, pages, want):
+        for run in (f"{page}-{kind}" for page in pages for kind in ("app", "site")):
+            if run not in RUNS:
+                continue
+            with self.subTest(run):
+                answers = DONE[run][3]["records"]["answers"]
+                got = [
+                    answers[f"vault.{name}"]
+                    for name in ("nav-by-width", "nav-wide", "visible-nav")
+                ]
+                self.assertEqual(got, want)
+
+    def test_a_labelled_list_in_a_footer_or_main_is_not_the_main_navigation_890(self):
+        self.assert_nav_answers(
+            (
+                "footer-related",
+                "footer-role",
+                "footer-map",
+                "footer-at-bottom",
+                "main-contents",
+                "main-role",
+                "main-aside",
+            ),
+            ["no match", "no match", "no match"],
+        )
+
+    def test_a_footers_main_or_unlabelled_navigation_is_still_judged_890(self):
+        self.assert_nav_answers(
+            (
+                "footer-main",
+                "footer-primary",
+                "footer-site",
+                "footer-long-label",
+                "footer-unlabelled",
+                "footer-empty-label",
+            ),
+            ["fail", "pass", "pass"],
+        )
+
+    def test_the_main_navigation_is_found_after_a_labelled_footer_list_890(self):
+        self.assertEqual(
+            {f[2] for f in self.faults_of("footer-first-app", "nav-place")},
+            {"div#late > nav"},
+        )
+
+    def test_navigation_in_a_header_inside_main_is_judged_by_any_label_890(self):
+        self.assertEqual(
+            {f[2] for f in self.faults_of("main-header-app", "nav-place")},
+            {"main > header > nav"},
+        )
+
+    def test_a_footer_bar_pinned_to_the_bottom_is_an_apps_navigation_890(self):
+        for page in ("footer-bar", "footer-held-bar"):
+            with self.subTest(page):
+                self.assertEqual(
+                    [f[:2] for f in self.faults_of(f"{page}-app", "nav-place")],
+                    [(1280, 1280)],
+                )
+
+    def test_a_footer_list_declared_as_the_nav_part_is_judged_890(self):
+        self.assertEqual(
+            {f[2] for f in self.faults_of("footer-declared", "nav-place")},
+            {"footer > nav"},
         )
 
     def test_a_list_of_links_with_running_text_is_no_nav_strip_867(self):

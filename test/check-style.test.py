@@ -273,6 +273,7 @@ class RecordsOnAPage(unittest.TestCase):
         page.write_text(paged(body, css), encoding="utf8")
         with open(TABLE, encoding="utf8") as fh:
             blocks = style.parse(fh.read())
+        self.assertIn(rid, [r.id for b in blocks for r in b.rules])
         parts = parts or {}
         blocks = [
             style.without(b._replace(rules=[r for r in b.rules if r.id == rid]), parts)
@@ -289,7 +290,7 @@ class RecordsOnAPage(unittest.TestCase):
             brief={},
             timeout=style.runner.LOAD_TIMEOUT_MS,
         )
-        (found,) = style.merged(ran)
+        (found,) = style.for_every([rid], style.merged(ran))
         return found
 
     def missed(self, rid, body, **given):
@@ -548,6 +549,84 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(got["answer"], "not judged")
                 self.assertEqual(got["unjudged"][0]["why"], "no row follows it")
+
+    def test_an_owner_block_is_judged_against_the_pages_footer_892(self):
+        css = (
+            "body { background: #fff } footer { background: #ddd }"
+            " .dark { background: #999 } .darker { background: #555 }"
+        )
+        links = '<ul><li><a href="/a">Rooms</a></li></ul>'
+        plain = '<div class="owner">Run by Acme Ltd</div>'
+        same = '<div class="owner" style="background: #ddd">Run by Acme Ltd</div>'
+        dark = '<div class="owner dark">Run by Acme Ltd</div>'
+        for name, body, want in (
+            (
+                "the footer's child, on its ground",
+                f"<footer>{links}{plain}</footer>",
+                "fail",
+            ),
+            (
+                "after the footer, on its ground",
+                f"<footer>{links}</footer>{same}",
+                "fail",
+            ),
+            (
+                "in a footer inside main, on its ground",
+                f"<main><footer>{links}{plain}</footer></main>",
+                "fail",
+            ),
+            ("the footer's child, darker", f"<footer>{links}{dark}</footer>", "pass"),
+            (
+                "a wrapper's darker fill",
+                f'<footer>{links}<div class="dark">{plain}</div></footer>',
+                "pass",
+            ),
+            ("after the footer, darker", f"<footer>{links}</footer>{dark}", "pass"),
+            (
+                "a contentinfo that is no footer element, on its ground",
+                f'<div role="contentinfo" style="background: #ddd">{links}{plain}</div>',
+                "fail",
+            ),
+            *(
+                (
+                    f"a footer in {tag}, darker still",
+                    f'<{tag} open><footer class="darker">By Ann</footer></{tag}>'
+                    f"<footer>{links}{dark}</footer>",
+                    "pass",
+                )
+                for tag in (
+                    "article",
+                    "aside",
+                    "section",
+                    "nav",
+                    "blockquote",
+                    "figure",
+                    "li",
+                    "dialog",
+                )
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding(
+                    "vault.footer-ground",
+                    body,
+                    css=css,
+                    parts={"owner-block": ".owner"},
+                )
+                self.assertEqual(got["answer"], want, got)
+
+    def test_a_footer_with_no_owner_block_declared_is_no_match_892(self):
+        links = '<ul><li><a href="/a">Rooms</a></li></ul>'
+        for name, body in (
+            ("one list of links", f"<footer>{links}</footer>"),
+            (
+                "links and a copyright line",
+                f"<footer>{links}<p>© 2026 Acme</p></footer>",
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding("vault.footer-ground", body)
+                self.assertEqual(got["answer"], "no match", got)
 
     def test_a_measure_is_judged_by_the_unit_its_var_was_authored_in_866(self):
         css = (

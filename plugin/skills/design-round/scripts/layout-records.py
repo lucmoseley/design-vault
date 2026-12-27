@@ -200,9 +200,23 @@ READ_JS = (
   const byParentOf = (els) => { const m = new Map(); for (const e of els) { if (!m.has(e.parentElement)) m.set(e.parentElement, []); m.get(e.parentElement).push(e); } return m; };
   const contentWidth = (el) => { const s = css(el); return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); };
   const crumbs = (el) => /breadcrumb/i.test(`${el.getAttribute('aria-label') || ''} ${el.className || ''}`);
+  const ownLabel = (el) => {
+    const by = (el.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => id && document.getElementById(id)).filter(Boolean);
+    const read = (t) => (t || '').trim().replace(/\s+/g, ' ');
+    return read(by.map((e) => e.getAttribute('aria-label') || e.textContent).join(' ')) || read(el.getAttribute('aria-label'));
+  };
+  const namesMain = (name) => /^(main|primary|site)$|\b(main|primary|site)[\s-]+(navigation|nav|menu)\b/i.test(name);
+  const inFooterOrMain = (el) => {
+    const near = el.parentElement.closest('header, footer, main, [role="banner"], [role="contentinfo"], [role="main"]');
+    return !!near && near.matches('footer, main, [role="contentinfo"], [role="main"]');
+  };
+  const secondaryNav = (el) => {
+    const name = ownLabel(el);
+    return !!name && !namesMain(name) && inFooterOrMain(el) && !(pinned(el) && (isBar(box(el)) || heldInBar(el)));
+  };
   const mainNav = () => {
     if (parts.nav) return document.querySelector(parts.nav);
-    const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n));
+    const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n) && !secondaryNav(n)); // ruling:R890-1
     return navs.find((n) => banner && banner.contains(n)) || navs[0] || null;
   };
   const topLinks = (nav) => {

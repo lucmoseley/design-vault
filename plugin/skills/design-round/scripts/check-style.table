@@ -46,7 +46,7 @@ vault.disabled-dim | css:button:disabled, button[aria-disabled="true"] | style:b
 vault.ground-step | css:body * where style:background-color as alpha = 1 where ground as oklch-c < 0.05 | page-contrast | <= 1.3
 vault.ground-step | css:body * where style:background-color as alpha = 1 where ground as oklch-c < 0.05 where fill-distance > 0 | fill-distance | >= 3
 vault.price-ground | css:body * where text matches ^\s*[£$€]\s?\d | ground | = parent ground
-vault.footer-ground | css:footer > :last-child | ground as luminance | < parent ground as luminance
+vault.footer-ground | part:owner-block | ground as luminance | < all of (css:footer:not(:is(article, aside, section, nav, blockquote, figure, li, dialog) footer), [role=contentinfo]) ground as luminance
 vault.region-fill | css:nav, aside, [role=navigation], [role=complementary] | ground as oklch-c | < 0.05
 vault.bar-ground | css:header, nav, [role=banner], [role=navigation] where ground as oklch-c >= 0.05 | count | <= 1
 vault.bar-ground | part:service-bar | ground as oklch-l | > all of (part:brand-bar) ground as oklch-l

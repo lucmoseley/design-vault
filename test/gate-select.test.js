@@ -134,10 +134,16 @@ test("the build stage reads a parts map's roles as the candidate's parts, and jo
   const mapped = ids(ok(list(builder("build", "--parts", PARTS_MAP))));
   assert.ok(mapped.includes("vault.field-build") && mapped.includes("vault.radius-look"), mapped.join(", "));
   assert.ok(!mapped.includes("vault.card-build"));
-  const both = ids(ok(list(builder("build", "--parts", PARTS_MAP, "--parts", DECLARED({ card: null })))));
+  const both = ids(ok(list(builder("build", "--parts", PARTS_MAP, "--parts", DECLARED({ card: ".card" })))));
   for (const id of ["vault.field-build", "vault.radius-look", "vault.card-build"]) assert.ok(both.includes(id), id);
   const carried = buildCopy(PARTS_MAP, (data) => (data.declared = { card: ".card" }));
   assert.deepEqual(ids(ok(list(builder("build", "--parts", carried)))), both);
+});
+
+test("the build stage leaves out the records for a part the candidate declares null (#892)", () => {
+  const none = ids(ok(list(builder("build", "--parts", DECLARED({})))));
+  assert.ok(!none.includes("vault.card-build"));
+  assert.deepEqual(ids(ok(list(builder("build", "--parts", DECLARED({ card: null }))))), none);
 });
 
 test("the build stage refuses a parts map holding a part that is not an object, naming it, rather than crashing (#154)", () => {
