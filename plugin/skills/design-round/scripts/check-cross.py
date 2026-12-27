@@ -34,11 +34,20 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       would not load and each step of a flow, and counting
                       an app routed by URL fragment as the one page it is,
                       each page outside a flow is reached in N or more
-                      ways: navigation (a link to it in a navigation
-                      landmark, the header or the footer of another page),
-                      links (a link to it anywhere else on another page),
-                      search (the site has a search: role=search, <search>
-                      or a search field)
+                      ways: navigation (a link to it in the site's own
+                      navigation on another page), links (any other link to
+                      it on another page, one in a list of related pages or
+                      a section's own menu included), search (the site has a
+                      search: role=search, <search> or a search field). The
+                      site's navigation is each block of links in a nav,
+                      header or footer that is on the home page, or repeats
+                      on more than half of the other pages, or has no page to
+                      be compared with, and every breadcrumb trail there,
+                      known by its label or BreadcrumbList data. A nav or a
+                      list is a block of its own. Two blocks are the same
+                      where they share more than half of their combined
+                      targets, as they stand or with each page's own address
+                      added to its block
   home-hub pages <= N on a site of N pages or fewer whose home page links
                       every other page, a page that links back to the home
                       page passes the ways line on the home-hub line's own
@@ -158,12 +167,41 @@ PAGE_JS = r"""
 () => {
   const NAV = 'nav, [role="navigation"]';
   const CHROME = `${NAV}, header, footer, [role="banner"], [role="contentinfo"]`;
+  const BLOCK = `${CHROME}, ul, ol, menu, [role="list"]`;
   const bare = (href) => { const u = new URL(href, location.href); u.hash = ""; return u.href; };
   const drawn = (el) => el.getClientRects().length > 0;
   const text = (el) => (el.innerText ?? el.textContent).replace(/\s+/g, " ").trim();
-  const links = [...document.querySelectorAll("a[href], area[href]")]
-    .filter((a) => drawn(a) && !/^(mailto|tel|javascript):/i.test(a.getAttribute("href")))
-    .map((a) => ({ href: bare(a.href), nav: !!a.closest(CHROME) }));
+  const anchors = [...document.querySelectorAll("a[href], area[href]")]
+    .filter((a) => drawn(a) && !/^(mailto|tel|javascript):/i.test(a.getAttribute("href")));
+  const blockOf = (a) => a.closest(CHROME) && a.closest(BLOCK);
+  const blocks = [...new Set(anchors.map(blockOf).filter(Boolean))];
+  const links = anchors.map((a) => {
+    const at = blocks.indexOf(blockOf(a));
+    return { href: bare(a.href), block: at < 0 ? null : at };
+  });
+  const label = (el) => [el.getAttribute("aria-label"),
+    ...(el.getAttribute("aria-labelledby") ?? "").split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent)].join(" ");
+  const saysTrail = (el) => !!el && (/bread-?\s?crumb/i.test(label(el))
+    || /BreadcrumbList/.test(`${el.getAttribute("itemtype")} ${el.getAttribute("typeof")}`)
+    || saysTrail(el.parentElement));
+  const path = (href) => URL.canParse(href, location.href) ? new URL(href, location.href).pathname : null;
+  const trailPaths = (data) => {
+    if (!data || typeof data !== "object") return [];
+    if (![data["@type"]].flat().includes("BreadcrumbList"))
+      return Object.values(data).flatMap(trailPaths);
+    return [data.itemListElement ?? []].flat()
+      .map((i) => i?.item?.["@id"] ?? i?.item?.url ?? i?.item)
+      .filter((href) => typeof href === "string").map(path);
+  };
+  const parsed = (script) => { try { return JSON.parse(script.textContent); } catch { return null; } };
+  const listed = [...document.querySelectorAll('script[type="application/ld+json"]')]
+    .map((script) => new Set(trailPaths(parsed(script))));
+  const isTrail = (block) => {
+    const paths = anchors.filter((a) => blockOf(a) === block).map((a) => path(a.href));
+    return saysTrail(block) || listed.some((trail) => paths.every((p) => trail.has(p)));
+  };
+  const trails = blocks.flatMap((block, at) => isTrail(block) ? [at] : []);
   const navs = [...document.querySelectorAll(NAV)]
     .filter((n) => drawn(n) && !n.parentElement?.closest(NAV))
     .map((n) => [...n.querySelectorAll("a[href]")].filter(drawn)
@@ -172,7 +210,7 @@ PAGE_JS = r"""
     '[role="search"], search, input[type="search"]');
   const mobile = [...document.querySelectorAll('link[rel~="alternate"][media][href]')]
     .map((l) => bare(l.href));
-  return { url: bare(location.href), links, navs, search, mobile };
+  return { url: bare(location.href), links, trails, navs, search, mobile };
 }
 """
 
@@ -421,6 +459,7 @@ def _ways(answers, line, hub, *, pages, unread, walks, home):
     linking_home = {
         u for u in pages if any(a["href"] == home for a in pages[u]["links"])
     }
+    navigation = _navigation(pages, home)
     for url in pages:
         if url in steps:
             continue
@@ -431,7 +470,8 @@ def _ways(answers, line, hub, *, pages, unread, walks, home):
                 continue
             for link in read["links"]:
                 if link["href"] == url:
-                    ways.add("navigation" if link["nav"] else "links")
+                    in_navigation = link["block"] in navigation[other]
+                    ways.add("navigation" if in_navigation else "links")
         if len(ways) >= line.value:
             continue
         must_link_home = (others | unread) - steps if url == home else {url}
@@ -441,6 +481,39 @@ def _ways(answers, line, hub, *, pages, unread, walks, home):
         answers.miss(
             line, url, f"reached {len(ways)} way(s) ({found}), wants {line.value}"
         )
+
+
+def _navigation(pages, home):
+    blocks = {url: _blocks(url, read) for url, read in pages.items()}
+    at_home = blocks.get(home, {}).values()
+    out = {}
+    for url, own in blocks.items():
+        others = [blocks[u].values() for u in pages if u not in (url, home)]
+        out[url] = set(pages[url]["trails"])
+        for n, block in own.items():
+            if not others or _is_on(block, at_home):
+                out[url].add(n)
+                continue
+            repeats = sum(_is_on(block, other) for other in others)
+            if repeats * 2 > len(others):  # ruling:R879-1
+                out[url].add(n)
+    return out
+
+
+def _blocks(url, read):
+    out = collections.defaultdict(set)
+    for link in read["links"]:
+        if link["block"] is not None:
+            out[link["block"]].add(link["href"])
+    return {n: (targets, targets | {url}) for n, targets in out.items()}
+
+
+def _is_on(block, others):
+    return any(
+        len(a & b) * 2 > len(a | b)
+        for other in others
+        for a, b in zip(block, other, strict=True)
+    )
 
 
 def _back(answers, line, w):
