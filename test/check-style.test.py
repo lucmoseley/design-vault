@@ -723,8 +723,10 @@ class RecordsOnAPage(unittest.TestCase):
                 [],
             ),
             (
-                "a long heading",
-                f'<ul><li id="w">Now<h3>{TALE}</h3></li></ul>',
+                "a long heading of each level",
+                '<ul><li id="w">Now'
+                + "".join(f"<h{n}>{TALE}</h{n}>" for n in range(1, 7))
+                + "</li></ul>",
                 [],
             ),
             (
@@ -750,21 +752,37 @@ class RecordsOnAPage(unittest.TestCase):
                 self.assertEqual(misses, want)
 
     def test_an_item_with_long_text_of_its_own_is_still_judged_874(self):
-        for name, body in (
-            ("beside a nested list", f"{TALE}<ul><li>Eggs</li><li>Oats</li></ul>"),
-            ("in a plain div", f"<div>{TALE}</div>"),
-            ("in inline children", f"<b>Now</b> <span>{TALE}</span>"),
+        items = (
+            f'<ul><li id="list">{TALE}<ul><li>Eggs</li><li>Oats</li></ul></li>'
+            f'<li id="div"><div>{TALE}</div></li>'
+            f'<li id="inline"><b>Now</b> <span>{TALE}</span></li></ul>'
+        )
+        for rid, css in (
+            ("vault.hyphens-body", UNDER_40_A_LINE),
+            (
+                "vault.type-leading",
+                "li { line-height: 1.2 } li li { line-height: 1.5 }",
+            ),
         ):
-            for rid, css in (
-                ("vault.hyphens-body", UNDER_40_A_LINE),
-                (
-                    "vault.type-leading",
-                    "#w { line-height: 1.2 } #w li { line-height: 1.5 }",
-                ),
-            ):
-                with self.subTest(name, rid=rid):
-                    got = self.finding(rid, f'<ul><li id="w">{body}</li></ul>', css=css)
-                    self.assertEqual({m["subject"] for m in got["misses"]}, {"li#w"})
+            with self.subTest(rid):
+                got = self.finding(rid, items, css=css)
+                self.assertEqual(
+                    {m["subject"] for m in got["misses"]},
+                    {"li#list", "li#div", "li#inline"},
+                )
+
+    def test_a_cards_one_line_parts_are_no_narrow_column_874(self):
+        card = (
+            '<ul><li id="w" style="line-height: 1.7"><div>12 December 2026</div>'
+            f"<h2>Rooms</h2><p>{TALE} {TALE}</p><div>Four minutes</div>"
+            '<a href="#">Read on</a></li></ul>'
+        )
+        for rid in ("vault.hyphens-body", "vault.type-leading"):
+            with self.subTest(rid):
+                got = self.finding(
+                    rid, card, css="h2 { line-height: 1.3 }", widths=(1000,)
+                )
+                self.assertEqual([m["subject"] for m in got["misses"]], [])
 
     def test_line_height_is_judged_on_the_block_that_holds_the_text_874(self):
         for name, body, want in (
@@ -783,6 +801,24 @@ class RecordsOnAPage(unittest.TestCase):
             with self.subTest(name):
                 got = self.finding("vault.type-leading", body)
                 self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_an_item_of_two_lines_takes_no_rule_for_three_from_its_paragraph_874(self):
+        for wide, item, paragraph in (
+            (30, "manual", "auto"),
+            (55, "auto", "manual"),
+            (80, "auto", "manual"),
+        ):
+            own = TALE[: wide * 7 // 5]
+            body = (
+                f'<ul><li style="width: {wide}ch; line-height: 1.8; hyphens: {item}">{own}'
+                f'<p style="line-height: 1.5; hyphens: {paragraph}">{TALE}</p></li></ul>'
+            )
+            for rid in ("vault.type-leading", "vault.hyphens-body"):
+                with self.subTest(wide, rid=rid):
+                    got = self.finding(
+                        rid, body, css="li { font: 16px monospace }", widths=(1000,)
+                    )
+                    self.assertEqual(got["misses"], [])
 
     def test_centred_text_counts_an_items_own_lines_and_a_whole_quotation_874(self):
         css = "li, blockquote { text-align: center; margin: 0; width: 240px }"

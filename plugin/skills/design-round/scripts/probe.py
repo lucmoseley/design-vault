@@ -50,11 +50,11 @@ READS, one value per element:
                        the longest run of them ending in a word broken across
                        two
   own-lines, measure   the line boxes of its own text: how many, and the
-                       characters on the median full one, absent where it has
-                       no such text. Own text sits in no p, li, dt, dd,
-                       blockquote, figcaption, caption, td, th, pre or h1-h6
-                       nested in it; text in a nested div or inline element
-                       is its own
+                       characters on the median full one, a line whose text
+                       runs on to the next; absent where none does. Own text
+                       sits in no p, li, dt, dd, blockquote, figcaption,
+                       caption, td, th, pre or h1-h6 nested in it; text in a
+                       nested div or inline element is its own
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
   ground, backdrop     the colour painted behind its text, every ancestor's
@@ -716,16 +716,34 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
     return below.some((u) => IMAGE_TAGS.has(u.tagName) || (!u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))
       || (u !== el && u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))) ? 1 : 0;
   };
-  const TEXT_BLOCK = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
-  const ownTextOnly = (node) => (node.nodeType === Node.TEXT_NODE ? NodeFilter.FILTER_ACCEPT
-    : node.matches(TEXT_BLOCK) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_SKIP);
+  const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
+  const startsBlock = (el) => {
+    const cs = getComputedStyle(el);
+    return !/^(none|contents|inline.*|ruby.*)$/.test(cs.display) && cs.float === 'none' && !/^(absolute|fixed)$/.test(cs.position);
+  };
+  const textRuns = (el, own) => {
+    const runs = [[]];
+    const walk = (parent) => {
+      for (const node of parent.childNodes) {
+        if (node.nodeType === Node.TEXT_NODE) runs.at(-1).push(node);
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        const nested = own && node.matches(HOLDS_OWN_TEXT);
+        const block = nested || startsBlock(node);
+        if (block) runs.push([]);
+        if (!nested) walk(node);
+        if (block) runs.push([]);
+      }
+    };
+    walk(el);
+    return runs;
+  };
   const lineInfo = (el, own) => {
     const lines = new Map();
     const breaks = new Set();
-    const walker = own ? document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, ownTextOnly)
-      : document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    const runs = textRuns(el, own);
+    const topsOf = runs.map(() => new Set());
     const range = document.createRange();
-    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    for (const [run, nodes] of runs.entries()) for (const node of nodes) {
       const words = node.data.matchAll(/\S+\s*/g);
       for (const w of words) {
         range.setStart(node, w.index);
@@ -733,20 +751,28 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
         const boxes = [...range.getClientRects()].filter((b) => b.width > 0);
         if (!boxes.length) continue;
         const tops = [...new Set(boxes.map((b) => Math.round(b.top)))];
-        for (const t of tops) if (!lines.has(t)) lines.set(t, 0);
+        for (const t of tops) {
+          topsOf[run].add(t);
+          if (!lines.has(t)) lines.set(t, 0);
+        }
         lines.set(tops[0], lines.get(tops[0]) + w[0].length);
         for (const t of tops.slice(0, -1)) breaks.add(t);
       }
     }
     const half = parseFloat(getComputedStyle(el).fontSize) / 2;
     const merged = [];
+    const lineAt = new Map();
     for (const t of [...lines.keys()].sort((a, b) => a - b)) {
       const last = merged[merged.length - 1];
       if (last && t - last.top < half) { last.chars += lines.get(t); last.broken ||= breaks.has(t); }
       else merged.push({ top: t, chars: lines.get(t), broken: breaks.has(t) });
+      lineAt.set(t, merged.length - 1);
     }
-    const full = merged.length > 1 ? merged.slice(0, -1) : merged;
-    const counts = full.map((l) => l.chars).sort((a, b) => a - b);
+    const full = new Set(topsOf.flatMap((tops) => {
+      const at = [...tops].map((t) => lineAt.get(t));
+      return at.filter((n) => n < Math.max(...at));
+    }));
+    const counts = [...full].map((n) => merged[n].chars).sort((a, b) => a - b);
     let run = 0, best = 0;
     for (const l of merged) { run = l.broken ? run + 1 : 0; best = Math.max(best, run); }
     return { lines: merged.length, measure: counts.length ? counts[Math.floor(counts.length / 2)] : null, run: best };
