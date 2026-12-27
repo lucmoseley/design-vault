@@ -104,7 +104,7 @@ For each part, in this order, the whole-page critic answers:
 3. whether a visitor will know the action they want is here: `vault.findable-action`;
 4. which properties carry its function, and whether it takes one reserved for another: the carrier records above and `vault.borrowing`;
 5. whether each look on the page and the site means one function: `vault.borrowing`;
-6. its rank by visual weight, and its place in reading order, each against its rank by task priority, with one primary action and no button colour past the action colour and the danger hue: `vault.weight-order`, `vault.top-tasks`, `vault.primary-action`, `vault.action-colour`;
+6. its rank by visual weight, and its place in reading order, each against its rank by task priority, whether each state, rank and warning in it stands out, with one primary action and no button colour past the action colour and the danger hue: `vault.weight-order`, `vault.marks-stand-out`, `vault.top-tasks`, `vault.primary-action`, `vault.action-colour`;
 7. whether decoration sits where the visitor works: `vault.decoration-place`;
 8. on a surface a visitor taps, whether each target has one action: `vault.one-target`;
 9. whether the moment is high-stakes, and its signifiers conventional: `vault.high-stakes`, `vault.brand-layer`.

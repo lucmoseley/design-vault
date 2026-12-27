@@ -617,7 +617,7 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
     if (isScriptOwed(q)) return " (script owed)";
     return answerer ? ` (${q.fields["answered-by"].value})` : "";
   };
-  const item = (q, answerer) => `${q.n}. ${q.id}${tag(q, answerer)}: ${q.fields.question.value}\n${appliesTo(q)}`;
+  const item = (q, answerer) => entry(`${q.n}. ${q.id}${tag(q, answerer)}`, q, q.fields.question.value);
   const section = (questions, answerer) => (questions.length ? questions.map((q) => item(q, answerer)).join("\n") : "None.");
   const shown = pass ? passes[pass - 1].questions : looked;
   console.log(`Gate list for ${assetLine({ asset, facts })}: ${(lookOnly ? shown : [...look, ...answered]).length} question(s).`);
@@ -643,18 +643,22 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
 const assetLine = ({ asset, facts }) => [asset, ...facts].join(", ");
 const UNNAMED_SCRIPT = "a project's script, unnamed";
 const appliesTo = (q) => `   Applies to: ${splitAppliesWhen(q.fields["applies-when"].value).part}`;
+function entry(head, q, text) {
+  const lookup = text.includes("`output`") && q.fields.output ? `\n   \`output\`: ${q.fields.output.value}` : "";
+  return `${head}: ${text}\n${appliesTo(q)}${lookup}`;
+}
 const stageOf = (q) => q.fields.stage?.value ?? "no stage";
 function groupIds(records, key) {
   const groups = new Map();
   for (const q of records) groups.set(key(q), [...(groups.get(key(q)) ?? []), q.id]);
   return groups;
 }
-const numberedLines = (records, line) => (records.length ? records.map((q, i) => `${i + 1}. ${line(q)}\n${appliesTo(q)}`).join("\n") : "None.");
+const numberedLines = (records, label, textOf) => (records.length ? records.map((q, i) => entry(`${i + 1}. ${q.id} (${label(q)})`, q, textOf(q))).join("\n") : "None.");
 
 function printTargets(records, given, stage, partsPresent) {
   const parts = stage === "build" ? `, for a candidate with ${partsPresent.length ? partsPresent.join(", ") : "none of the parts the records name"}` : "";
   console.log(`Targets for the building session, ${assetLine(given)}, at the ${stage} stage${parts}: ${records.length} record(s).\n`);
-  console.log(numberedLines(records, (q) => `${q.id} (${stageOf(q)}): ${(q.fields.target ?? q.fields.question).value}`));
+  console.log(numberedLines(records, stageOf, (q) => (q.fields.target ?? q.fields.question).value));
 }
 
 function printChanges(changes, since, kinds) {
@@ -686,7 +690,7 @@ const READER_NAMES = { "whole-page": "the whole-page critic", type: "the type cr
 function printRecords(records, given, reader) {
   console.log(`Records for ${READER_NAMES[reader]}, ${assetLine(given)}, coarse to fine: ${records.length} record(s).\n`);
   const label = (q) => (reader === "script" ? (isScriptOwed(q) ? "script owed" : q.fields.script?.value ?? UNNAMED_SCRIPT) : stageOf(q));
-  console.log(numberedLines(records, (q) => `${q.id} (${label(q)}): ${q.fields.question.value}`));
+  console.log(numberedLines(records, label, (q) => q.fields.question.value));
   if (reader === "script") return;
   const sections = groupIds(records.filter((r) => r.fields.reasons), (q) => q.fields.reasons.value);
   console.log(`\nReference sections they cite, in skills/:\n\n${sections.size ? [...sections].map(([s, ids]) => `- ${s}: ${ids.join(", ")}`).join("\n") : "None."}`);
