@@ -299,7 +299,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: code
 - writes: form of the reduced version
 - yields-to: level 2
-- source: WCAG 2.2 Understanding 2.3.3 (updated 16 Sep 2025): a change of colour or opacity is not motion animation (its erratum, "Amending the definition to not exclude blurring", counts blur as one), and scrolling itself is "essential"; Apple, "Reduced Motion evaluation criteria" (as read Dec 2026): stop motion that is "purely for stylistic or decorative effect", and where it conveys meaning "don't remove the animation entirely"; Apple HIG, Accessibility (9 Jun 2025): "Replacing transitions in x-, y-, and z-axes with fades", "Tracking animations directly with people's gestures", "Avoiding animating into and out of blurs"; against, on progress alone, Atlassian, Spinner (as read Dec 2026): which keeps its spinner turning, since "a frozen spinner can make it seem like the process has stopped"; Freiberg, "What will you ship" (as read Dec 2026): a paused caret must not stop where it is invisible, and against, on hover and press, "we don't intentionally reduce" them; strength: design-system guidance over WCAG 2.2 AAA
+- source: WCAG 2.2 Understanding 2.3.3 (updated 16 Sep 2025): a change of colour or opacity is not motion animation (its erratum, "Amending the definition to not exclude blurring", counts blur as one), and scrolling itself is "essential"; Apple, "Reduced Motion evaluation criteria" (as read Dec 2026): stop motion that is "purely for stylistic or decorative effect", and where it conveys meaning "don't remove the animation entirely"; Apple HIG, Accessibility (9 Jun 2025): "Replacing transitions in x-, y-, and z-axes with fades", "Tracking animations directly with people's gestures", "Avoiding animating into and out of blurs"; Freiberg, "What will you ship" (as read Dec 2026): a paused caret must not stop where it is invisible; strength: design-system guidance over WCAG 2.2 AAA
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -316,7 +316,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: script
 - writes: motion default
 - yields-to: vault.reduced-form, vault.motion-switch, vault.slow-update, level 2
-- source: Chrome for Developers, "CSS prefers-reduced-transparency" (25 Oct 2023): "motion and transparency are added if the user is ok with it", from "a healthy baseline experience that's sturdy on its own"; Comeau, "Scroll-Driven Animations" (updated 20 Nov 2026): "gate our animations" behind `no-preference`; W3C technique C39 (updated 12 Jan 2026) gives the same form; web.dev, Learn Accessibility, "Animation and motion" (30 Sep 2022) goes further, with motion off until asked for; that it plays where no preference is set is the house's choice; strength: platform guidance and practitioner writing
+- source: Chrome for Developers, "CSS prefers-reduced-transparency" (25 Oct 2023): "motion and transparency are added if the user is ok with it"; Comeau, "Scroll-Driven Animations" (updated 20 Nov 2026): "gate our animations" behind `no-preference`; W3C technique C39 (updated 12 Jan 2026) gives the same form; that it plays where no preference is set is the house's choice; strength: platform guidance and practitioner writing
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -377,7 +377,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: code
 - writes: focus and announcement timing
 - yields-to: vault.status-no-focus, level 2
-- source: Atlassian, "Applying motion" (as read Dec 2026): "Move focus and trigger screen-reader announcements at the start of the animation", since waiting "creates a lag between visual and assistive feedback"; strength: design-system guidance
+- source: Atlassian, "Applying motion" (as read Dec 2026): "Move focus and trigger screen-reader announcements at the start of the animation"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
@@ -392,7 +392,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: code
 - writes: acting during motion
 - yields-to: level 2
-- source: Apple HIG, Motion (9 Sep 2025): "don't make people wait for an animation to complete before they can do anything, especially if they have to experience the animation more than once"; Atlassian, Motion (as read Dec 2026): "Avoid motion that blocks the next step in a flow"; strength: design-system guidance
+- source: Apple HIG, Motion (9 Sep 2025): "don't make people wait for an animation to complete before they can do anything"; Atlassian, Motion (as read Dec 2026): "Avoid motion that blocks the next step in a flow"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
@@ -407,7 +407,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: code
 - writes: interrupting a move
 - yields-to: vault.drag-release, level 2
-- source: Freiberg, "Interaction Design" (Jul 2023), on interruptibility: "imagine if it were an animation that you had to wait for!"; Kowalski, "Building a toast component" (as read Dec 2026): transitions "can be interrupted and retargeted, even before the first transition has finished", where keyframes "jump into their new position"; Comeau, on `@starting-style` (as read Dec 2026): an early dismissal runs on "from that half-opaque starting point"; Apple HIG, Motion (9 Sep 2025): "Let people cancel motion"; strength: design-system guidance and practitioner writing
+- source: Freiberg, "Interaction Design" (Jul 2023), on interruptibility; Kowalski, "Building a toast component" (as read Dec 2026): transitions "can be interrupted and retargeted, even before the first transition has finished", where keyframes "jump into their new position"; Comeau, on `@starting-style` (as read Dec 2026): an early dismissal runs on "from that half-opaque starting point"; Apple HIG, Motion (9 Sep 2025): "Let people cancel motion"; strength: design-system guidance and practitioner writing
 - era: timeless
 - owner: vault
 - stage: function
@@ -422,7 +422,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: script
 - writes: contrast of rapid motion
 - yields-to: vault.flash-limit
-- source: WCAG 2.2, general flash and red flash thresholds (Understanding 2.3.1, updated 17 Sep 2025): "10% or more of the maximum relative luminance (1.0) where the relative luminance of the darker image is below 0.80", and any pair of opposing transitions "involving a saturated red"; MDN, "Web accessibility for seizures and physical reactions" (as read Dec 2026): "reducing contrast is actually a way to reduce the likelihood that the animated content will cause seizures"; holding a small flicker to the same swing is the house's choice, since WCAG passes one below its area; strength: platform documentation
+- source: WCAG 2.2, general flash and red flash thresholds (Understanding 2.3.1, updated 17 Sep 2025): "10% or more of the maximum relative luminance (1.0) where the relative luminance of the darker image is below 0.80", and any pair of opposing transitions "involving a saturated red"; MDN, "Web accessibility for seizures and physical reactions" (as read Dec 2026): "reducing contrast is actually a way to reduce the likelihood that the animated content will cause seizures"; holding a small flicker to the same swing is the house's choice; strength: platform documentation
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -484,7 +484,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - answered-by: script
 - writes: state before the entrance
 - yields-to: none
-- source: NN/g, "Scroll Fading 101" (8 Dec 2023): where content had not yet faded in, many participants "assumed there was nothing else to be found on the page"; GOV.UK Service Manual, "Building a robust frontend using progressive enhancement" (as read Dec 2026): "The JavaScript layer is not fault-tolerant"; web.dev, "Optimize Largest Contentful Paint" (as read Dec 2026): a main element "hidden until the JavaScript code finishes loading" shows late; impeccable 4.5.0 `animate`: "Keep content visible in the default state so failed scripts do not hide the page"; strength: domain evidence
+- source: NN/g, "Scroll Fading 101" (8 Dec 2023): where content had not yet faded in, many participants "assumed there was nothing else to be found on the page"; GOV.UK Service Manual, "Building a robust frontend using progressive enhancement" (as read Dec 2026): "The JavaScript layer is not fault-tolerant"; impeccable 4.5.0 `animate`: "Keep content visible in the default state so failed scripts do not hide the page"; strength: domain evidence
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
