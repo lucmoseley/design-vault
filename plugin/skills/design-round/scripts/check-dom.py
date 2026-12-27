@@ -98,24 +98,26 @@ are written onto it as attributes, for attr: lines to read:
   data-vault-headings    on the root: how many of those the page has
   data-vault-step-down   on a heading of the main content: its level less the
                          level of the heading before it, a page's h1 set above
-                         the main content counted as before its first
+                         the main content, and what follows it there, counted
+                         as before its first
   data-vault-heading-levels on the root: how many levels the main content's
                          headings use, that h1 counted. The main content is
-                         main, or with none the page outside its header, footer,
-                         nav and aside; a nav or dialog in it is left out
+                         main, or with none the page outside its header, footer
+                         and asides; a nav or dialog in it is left out
   data-vault-contents    on the root: 1 where one nav or list links to most of
                          the main content's sections, on the same page
   data-vault-heading-indents on a column with two or more heading levels: how
                          many different start edges its headings have, its
                          text's own edge and centred headings aside. A column
-                         ends at an element set beside another, centred in its
-                         parent, or drawn as a box of its own
+                         ends at an element set beside another, inset evenly
+                         from both sides, or drawn as a box of its own
   data-vault-marker-size on a list item with a bullet or number, drawn by its
                          ::marker or typed into its ::before, unless an icon or
                          a badge: the marker's font size over its text's
   data-vault-marker-colour on that item: text where the marker's colour is its
-                         item's or another of the page's plain text's, or a
-                         grey on a page with one text colour; link, status,
+                         item's text's or another grey of the page's plain
+                         text, or a grey on a page with one text colour, its
+                         quotes aside; link, status,
                          grey or accent by whose else it is; number-accent for
                          a number's accent
   data-vault-marker-place on an item with any marker: its list-style-position;
@@ -129,6 +131,8 @@ are written onto it as attributes, for attr: lines to read:
   data-vault-marker-room on a list with no indent, in place of
                          data-vault-indent: the space from its text to the
                          edge of the screen or of the box that holds it, in em
+  data-vault-marker-width  on that list: how wide vault.list-indent's lookup
+                         makes its widest marker, in em, or "letters"
   data-vault-item-gap-least, data-vault-item-gap-most  on a marked list in the
                          main content's running text, a list of links alone
                          aside: the narrowest and widest space between its
@@ -221,8 +225,18 @@ answers_file = siblings.load(HERE, "answers-file.py")
 
 TABLE = os.path.join(HERE, "check-dom.table")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
-EDGE = 1
-GREY_CHROMA = 0.05
+EDGE = 1  # guess, #949
+GREY_CHROMA = 0.05  # guess, #949
+SAME_ROW = 0.5  # guess, #949
+BULLET_EM = 0.63  # measured, #790
+LIST_INDENT = {
+    "bullet": BULLET_EM,
+    "least": 1,
+    "most": 2.5,
+    "digit": 0.55,
+    "point": 0.3,
+    "spare": 0.75,
+}
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 ORIENTED = "under orientation"
 ORIENTATIONS = dict(
@@ -720,10 +734,10 @@ MARKER_COLOURS_JS = (
 """
 )
 
-HEADINGS_AND_LISTS_JS = (
+PAGE_JS = (
     probe.flow.CLIP_JS
     + r"""
-({ greys, edge: EDGE, places }) => {
+const pageHelpers = ({ places }) => {
   const round = (x, to = places) => Math.round(x * 10 ** to) / 10 ** to;
   const EM_PLACES = 2;
   const root = document.documentElement;
@@ -758,35 +772,59 @@ HEADINGS_AND_LISTS_JS = (
 
   const NAV = 'nav, [role=navigation]';
   const DIALOG = 'dialog, [role=dialog], [role=alertdialog]';
-  const LANDMARK = `header, footer, aside, ${NAV}, [role=banner], [role=contentinfo], [role=complementary]`;
+  const ASIDE = 'aside, [role=complementary]';
+  const HEADER_OR_FOOTER = 'header, footer, [role=banner], [role=contentinfo]';
   const main = document.querySelector('main, [role=main]');
   const inMain = (el) => {
     if (el.closest(`${NAV}, ${DIALOG}`)) return false;
     if (main) return main.contains(el);
-    const mark = el.closest(LANDMARK);
+    if (el.closest(ASIDE)) return false;
+    const mark = el.closest(HEADER_OR_FOOTER);
     return !mark || !!mark.parentElement.closest('article, section');
   };
+  const transparent = (colour) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(colour) || colour === 'transparent';
+  const boxed = (el) => {
+    const cs = css(el);
+    return !transparent(cs.backgroundColor) || cs.boxShadow !== 'none' || ['Left', 'Right'].some((s) => px(cs[`border${s}Width`]) > 0 && !transparent(cs[`border${s}Color`]));
+  };
+  const contentEdges = (el) => {
+    const r = box(el), cs = css(el);
+    return { left: r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft), right: r.right - px(cs.borderRightWidth) - px(cs.paddingRight) };
+  };
+  return { round, EM_PLACES, root, css, box, px, set, drawn, isRtl, textNodes, rectsOf, lettersBy, most, NAV, DIALOG, ASIDE, main, inMain, transparent, boxed, contentEdges };
+};
+"""
+)
 
+HEADINGS_JS = (
+    PAGE_JS
+    + r"""
+(options) => {
+  const EDGE = options.edge;
+  const { root, css, box, px, set, drawn, isRtl, most, NAV, DIALOG, ASIDE, main, inMain, boxed, contentEdges } = pageHelpers(options);
   const levelOf = (el) => {
     const role = (el.getAttribute('role') || '').trim().toLowerCase();
     const own = /^H([1-6])$/.exec(el.tagName);
     if (role && role !== 'heading') return null;
     const given = parseInt(el.getAttribute('aria-level'), 10);
     if (given > 0) return given;
-    return own ? Number(own[1]) : 2; // https://www.w3.org/TR/wai-aria-1.2/#heading
+    // ARIA gives a heading with no aria-level level 2: https://www.w3.org/TR/wai-aria-1.2/#heading
+    return own ? Number(own[1]) : 2;
   };
-  const read = (el) => el.checkVisibility({ visibilityProperty: true }) && !el.closest('[aria-hidden=true], [inert]');
+  const announced = (el) => el.checkVisibility({ visibilityProperty: true }) && !el.closest('[aria-hidden=true], [inert]');
   const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role=heading]')]
-    .filter(read).map((el) => ({ el, level: levelOf(el) })).filter((h) => h.level !== null);
+    .filter(announced).map((el) => ({ el, level: levelOf(el) })).filter((h) => h.level !== null);
   for (const { el, level } of headings) set(el, 'heading', level);
   if (headings.length) set(root, 'headings', headings.length);
   const content = headings.filter((h) => inMain(h.el));
   const comesBefore = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-  const above = content.some((h) => h.level === 1) ? undefined
-    : headings.filter((h) => h.level === 1 && !h.el.closest(DIALOG) && content.length && comesBefore(h.el, content[0].el)).pop();
-  const outline = above ? [above, ...content] : content;
-  outline.forEach((h, i) => { if (i) set(h.el, 'step-down', h.level - outline[i - 1].level); });
-  if (outline.length) set(root, 'heading-levels', new Set(outline.map((h) => h.level)).size);
+  const ahead = content.some((h) => h.level === 1) || !content.length ? []
+    : headings.filter((h) => !h.el.closest(`${NAV}, ${DIALOG}, ${ASIDE}`) && comesBefore(h.el, content[0].el));
+  const h1At = ahead.findLastIndex((h) => h.level === 1);
+  const above = h1At < 0 ? [] : ahead.slice(h1At);
+  const outline = [...above, ...content];
+  for (let i = Math.max(above.length, 1); i < outline.length; i++) set(outline[i].el, 'step-down', outline[i].level - outline[i - 1].level);
+  if (content.length) set(root, 'heading-levels', new Set([...above.slice(0, 1), ...content].map((h) => h.level)).size);
 
   const under = content.filter((h) => h.level > 1);
   const top = Math.min(...under.map((h) => h.level));
@@ -811,18 +849,9 @@ HEADINGS_AND_LISTS_JS = (
       return Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > EDGE && (a.right <= b.left + EDGE || b.right <= a.left + EDGE);
     });
   };
-  const clear = (colour) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(colour) || colour === 'transparent';
-  const boxed = (el) => {
-    const cs = css(el);
-    return !clear(cs.backgroundColor) || cs.boxShadow !== 'none' || ['Left', 'Right'].some((s) => px(cs[`border${s}Width`]) > 0 && !clear(cs[`border${s}Color`]));
-  };
-  const contentEdges = (el) => {
-    const r = box(el), cs = css(el);
-    return { left: r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft), right: r.right - px(cs.borderRightWidth) - px(cs.paddingRight) };
-  };
-  const centredIn = (el) => {
-    const r = box(el), around = contentEdges(el.parentElement);
-    const before = r.left - around.left, after = around.right - r.right;
+  const evenlyInset = (inner, el) => {
+    const around = contentEdges(el.parentElement);
+    const before = inner.left - around.left, after = around.right - inner.right;
     return before > EDGE && Math.abs(before - after) <= EDGE;
   };
   const columnOf = (heading) => {
@@ -830,12 +859,12 @@ HEADINGS_AND_LISTS_JS = (
     while (at !== document.body && at !== main) {
       const cs = css(at);
       if (at.matches(HOLDER) || (cs.display !== 'contents'
-        && (boxed(at) || /absolute|fixed/.test(cs.position) || cs.float !== 'none' || centredIn(at) || beside(at)))) break;
+        && (boxed(at) || /absolute|fixed/.test(cs.position) || cs.float !== 'none' || evenlyInset(contentEdges(at), at) || beside(at)))) break;
       at = at.parentElement;
     }
     return at;
   };
-  const centred = (el) => /center/.test(css(el).textAlign) || centredIn(el);
+  const centred = (el) => /center/.test(css(el).textAlign) || evenlyInset(box(el), el);
   const startOf = (el) => {
     const { left, right } = contentEdges(beside(el) ? el.parentElement : el), indent = px(css(el).textIndent);
     return isRtl(el) ? -(right - indent) : left + indent;
@@ -864,10 +893,18 @@ HEADINGS_AND_LISTS_JS = (
     for (const at of starts) if (Math.abs(at - text) > EDGE && near(others, at) === undefined) others.push(at);
     set(column, 'heading-indents', others.length);
   }
+}
+"""
+)
 
+LISTS_JS = (
+    PAGE_JS
+    + r"""
+({ greys, sameRow, indents, ...options }) => {
+  const EDGE = options.edge;
+  const { round, EM_PLACES, root, css, box, px, set, drawn, isRtl, textNodes, rectsOf, lettersBy, most, inMain, transparent, boxed, contentEdges } = pageHelpers(options);
   const BULLET = /^[\s\u2022\u00b7\u25cf\u25e6\u25cb\u25aa\u25ab\u25a0\u25a1\u2023\u2043\u2013\u2014*-]+$/;
   const NAMED_BULLET = /^(disc|circle|square|disclosure-(open|closed))$/;
-  const DIGITS = /^(decimal|decimal-leading-zero)$/;
   const quoted = /"((?:[^"\\]|\\.)*)"/g;
   const stringOf = (content) => [...content.matchAll(quoted)].map((m) => m[1]).join('');
   const unspoken = (content) => content.replace(/\s\/\s*"(?:[^"\\]|\\.)*"\s*$/, '');
@@ -889,7 +926,7 @@ HEADINGS_AND_LISTS_JS = (
     return ordinals.get(list).get(li) ?? 1;
   };
   const numbered = (content, li) => {
-    if (/counters?\([^)]*,\s*(?!decimal)[a-z-]+\s*\)/.test(content)) return null;
+    if (/counters?\([^)]*,\s*(?!decimal\s*\))[a-z-]+\s*\)/.test(content)) return null;
     return content.replace(/counters\([\w-]+,\s*"([^"]*)"[^)]*\)|counter\([^)]*\)|"((?:[^"\\]|\\.)*)"/g, (whole, between, said) => {
       if (said !== undefined) return said;
       if (between === undefined) return String(ordinalOf(li));
@@ -902,7 +939,7 @@ HEADINGS_AND_LISTS_JS = (
     const shown = unspoken(content);
     if (/url\(|gradient\(|image-set\(/.test(shown)) return { kind: 'icon' };
     if (/counters?\(/.test(shown)) return { kind: 'number', text: numbered(shown, li) };
-    const said = stringOf(shown);
+    const said = stringOf(shown).replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
     if (!said.trim()) return null;
     if (/^\s*\d[\d.]*\)?\s*$/.test(said)) return { kind: 'number', text: said.trim() };
     if (/[\p{L}\p{N}]/u.test(said)) return null;
@@ -919,7 +956,8 @@ HEADINGS_AND_LISTS_JS = (
     if (NAMED_BULLET.test(type)) return drawnBy({ kind: 'bullet' });
     if (/^"/.test(type)) return drawnBy(markerIn(type, li));
     const n = String(ordinalOf(li));
-    if (DIGITS.test(type)) return drawnBy({ kind: 'number', text: `${n}.` });
+    if (type === 'decimal') return drawnBy({ kind: 'number', text: `${n}.` });
+    if (type === 'decimal-leading-zero') return drawnBy({ kind: 'number', text: `${n.padStart(2, '0')}.` });
     return drawnBy({ kind: 'number', text: null });
   };
   const typedMarker = (li) => {
@@ -927,7 +965,7 @@ HEADINGS_AND_LISTS_JS = (
     if (cs.content === 'none' || cs.content === 'normal' || cs.display === 'none') return null;
     const found = markerIn(cs.content, li);
     if (!found) return null;
-    const badge = !clear(cs.backgroundColor) || cs.backgroundImage !== 'none' || px(cs.borderTopWidth) > 0 || cs.maskImage !== 'none';
+    const badge = !transparent(cs.backgroundColor) || cs.backgroundImage !== 'none' || px(cs.borderTopWidth) > 0 || cs.maskImage !== 'none';
     const start = isRtl(li) ? 'Right' : 'Left';
     const hung = /absolute|fixed/.test(cs.position) || cs.float !== 'none' || px(cs[`margin${start}`]) < 0 || px(css(li).textIndent) < 0;
     const apart = /flex|grid/.test(css(li).display);
@@ -949,23 +987,21 @@ HEADINGS_AND_LISTS_JS = (
   };
   const colourOf = (t) => css(t.parentElement).color;
   const plainColours = new Set(plain.map(colourOf));
-  const mainColours = new Set(plain.filter((t) => inMain(t.parentElement)).map(colourOf));
+  const mainColours = new Set(plain.filter((t) => inMain(t.parentElement) && !t.parentElement.closest('blockquote')).map(colourOf));
   const colourKind = (marker, own) => {
-    const colour = marker.style.color;
-    if (own.has(colour) || plainColours.has(colour)) return 'text';
+    const colour = marker.style.color, grey = greys.includes(colour);
+    if (colour === own || (grey && plainColours.has(colour))) return 'text';
     if (linkColours.has(colour)) return 'link';
     if (statusColours.has(colour)) return 'status';
-    if (greys.includes(colour)) return mainColours.size > 1 ? 'grey' : 'text';
+    if (grey) return mainColours.size > 1 ? 'grey' : 'text';
     return marker.kind === 'number' ? 'number-accent' : 'accent';
   };
 
-  // vault.list-indent's lookup: change them together.
-  const DIGIT_EM = 0.55, POINT_EM = 0.3, LEAST_EM = 1, MOST_EM = 2.5, SPARE_EM = 0.75;
   const widthOf = (marker) => {
-    if (marker.kind === 'bullet') return 0;
+    if (marker.kind === 'bullet') return indents.bullet;
     if (marker.text === null || !/^[\d.):(-]+$/.test(marker.text)) return null;
     const digits = marker.text.replace(/\D/g, '').length;
-    return digits * DIGIT_EM + (marker.text.length - digits) * POINT_EM;
+    return digits * indents.digit + (marker.text.length - digits) * indents.point;
   };
   const roomBy = (list, start) => {
     const rtl = isRtl(list);
@@ -1005,7 +1041,7 @@ HEADINGS_AND_LISTS_JS = (
     const rows = [];
     for (const r of rectsOf(textNodes(el, 'ul, ol')).sort((x, y) => x.top - y.top)) {
       const last = rows[rows.length - 1];
-      if (last && r.top < last.bottom - Math.min(r.height, last.bottom - last.top) / 2) last.bottom = Math.max(last.bottom, r.bottom);
+      if (last && r.top < last.bottom - Math.min(r.height, last.bottom - last.top) * sameRow) last.bottom = Math.max(last.bottom, r.bottom);
       else rows.push({ top: r.top, bottom: r.bottom });
     }
     return rows.length;
@@ -1027,8 +1063,7 @@ HEADINGS_AND_LISTS_JS = (
       if (!marker) return null;
       const texts = textNodes(li, 'ul, ol, button, [role=button]');
       const size = texts.length ? most(lettersBy(texts, sizeOf)) : px(css(li).fontSize);
-      const own = new Set([css(li).color]);
-      if (texts.length) own.add(most(lettersBy(texts, colourOf)));
+      const own = most(lettersBy(texts.filter((t) => !t.parentElement.closest('a[href]')), colourOf)) ?? css(li).color;
       return { li, marker, size, own };
     }).filter(Boolean);
     if (!marked.length) continue;
@@ -1045,15 +1080,15 @@ HEADINGS_AND_LISTS_JS = (
     if (plainMarked.every((m) => m.marker.place === 'outside')) {
       const widths = plainMarked.map((m) => widthOf(m.marker));
       const known = !widths.includes(null), widest = known ? Math.max(...widths) : 0;
-      const least = known ? round(Math.max(LEAST_EM, widest), EM_PLACES) : 'letters';
       const indent = indentOf(list, li, marker);
-      set(list, 'indent-least', least);
       if (Math.abs(indent) <= EDGE) {
         const edges = contentEdges(li);
+        set(list, 'marker-width', known ? round(widest, EM_PLACES) : 'letters');
         set(list, 'marker-room', round(roomBy(list, isRtl(list) ? edges.right : edges.left) / size, EM_PLACES));
       } else {
         set(list, 'indent', round(indent / size, EM_PLACES));
-        set(list, 'indent-most', known ? round(Math.max(MOST_EM, widest + SPARE_EM), EM_PLACES) : 'letters');
+        set(list, 'indent-least', known ? round(Math.max(indents.least, widest), EM_PLACES) : 'letters');
+        set(list, 'indent-most', known ? round(Math.max(indents.most, widest + indents.spare), EM_PLACES) : 'letters');
       }
     }
 
@@ -1082,12 +1117,15 @@ def stamp(page, parts):
             "places": probe.PLACES,
         },
     )
+    measures = {"edge": EDGE, "places": probe.PLACES}
+    page.evaluate(HEADINGS_JS, measures)
     page.evaluate(
-        HEADINGS_AND_LISTS_JS,
+        LISTS_JS,
         {
+            **measures,
             "greys": greys(page.evaluate(MARKER_COLOURS_JS)),
-            "edge": EDGE,
-            "places": probe.PLACES,
+            "sameRow": SAME_ROW,
+            "indents": LIST_INDENT,
         },
     )
     page.evaluate(ICON_FILES_JS)

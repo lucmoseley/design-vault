@@ -21,8 +21,8 @@ define $columns = [^␤]*[^␠␉␤](?:␠{2,}|␉)[^␠␉␤][^␤]*␤[^␤]
 define $control-role = (?i)^(button|link|checkbox|radio|switch|textbox|searchbox|combobox|listbox|option|slider|spinbutton)$
 define $restated = css:button[role=button i], a[href][role=link i], input[type=checkbox i][role=checkbox i], input[type=radio i][role=radio i], select[role=combobox i], select[role=listbox i], textarea[role=textbox i], nav[role=navigation i], main[role=main i], li[role=listitem i], table[role=table i], h1[role=heading i], h2[role=heading i], h3[role=heading i], h4[role=heading i], h5[role=heading i], h6[role=heading i], progress[role=progressbar i], article[role=article i], aside[role=complementary i], dialog[role=dialog i]
 define $list-role = :is(ul, ol)[role=list i]
-# Safari drops an unmarked list's role outside a nav, so vault.unstyled-list-role has it restated.
-define $unmarked-list = :is(ul, ol):not(nav *, [role=navigation i] *, [role]:not([role=list i])) > li:first-child
+# Safari drops an unmarked list's role outside a nav: https://developer.mozilla.org/en-US/docs/Web/CSS/list-style
+define $unmarked-list = :is(ul, ol):not(nav *, [role=navigation i] *, [role]:not([role=list i])) > li:not(li ~ li)
 define $overridden = css:button[role]:not([role=button i]), a[href][role]:not([role=link i]), select[role]:not([role=combobox i], [role=listbox i]), textarea[role]:not([role=textbox i]), :is(h1, h2, h3, h4, h5, h6)[role]:not([role=heading i])
 define $in-dialog = dialog *, [role=dialog i] *, [role=alertdialog i] *
 define $in-region = main *, [role=main i] *, article *, section *, aside *, form *, $in-dialog
@@ -79,8 +79,8 @@ vault.paste-allowed | $sign-in-field | attr:data-vault-paste | absent
 # Markup: native elements, landmarks, names, tables
 vault.native-html | css::is(div, span)[role] | attr:role | not matches $control-role
 vault.native-html | $restated | count | = 0
-vault.native-html | css:$list-role > li:first-child where style:list-style-type != none | count | = 0
-vault.native-html | css:nav $list-role | count | = 0
+vault.native-html | css:$list-role > li:not(li ~ li) where style:list-style-type != none | count | = 0
+vault.native-html | css::is(nav, [role=navigation i]) $list-role | count | = 0
 vault.native-html | $overridden | count | = 0
 vault.landmark-elements | css:[role=banner i], [role=navigation i], [role=contentinfo i] | count | = 0
 vault.landmark-elements | css::is(div, section):is($footer-name, $footer-name-outer):not(footer *, :has(footer)) | tag | = footer
@@ -123,7 +123,7 @@ vault.unstyled-list-role | css:$unmarked-list where style:list-style-type = none
 vault.marker-outside | css:[data-vault-marker-place] | attr:data-vault-marker-place | = outside
 vault.list-indent | css:[data-vault-indent] | attr:data-vault-indent | >= self attr:data-vault-indent-least
 vault.list-indent | css:[data-vault-indent] | attr:data-vault-indent | <= self attr:data-vault-indent-most
-vault.list-indent | css:[data-vault-marker-room] | attr:data-vault-marker-room | >= self attr:data-vault-indent-least
+vault.list-indent | css:[data-vault-marker-room] | attr:data-vault-marker-room | >= self attr:data-vault-marker-width
 vault.list-item-space | css:[data-vault-items-wrap="0"] | attr:data-vault-item-gap-least | >= 0.25
 vault.list-item-space | css:[data-vault-items-wrap="0"] | attr:data-vault-item-gap-most | <= 0.5
 vault.list-item-space | css:[data-vault-items-wrap="1"] | attr:data-vault-item-gap-least | >= 0.5

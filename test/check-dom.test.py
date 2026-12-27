@@ -729,6 +729,27 @@ class TheHeadings(unittest.TestCase):
         )
         self.assertEqual(got["root"]["heading-levels"], "2")
 
+    def test_the_first_main_heading_follows_what_the_header_put_after_the_h1(self):
+        got = stamped(
+            '<header><h1>Rooms</h1><h2 id="a">A</h2><aside><h5>X</h5></aside></header><main><h3 id="b">B</h3></main>'
+        )
+        self.assertEqual(
+            (got["a"].get("step-down"), got["b"]["step-down"]), (None, "1")
+        )
+        self.assertEqual(got["root"]["heading-levels"], "2")
+
+    def test_with_no_main_an_aside_in_an_article_is_left_out(self):
+        got = stamped(
+            '<article><h1>T</h1><h2>A</h2><aside><h4 id="x">X</h4></aside></article>'
+        )
+        self.assertIsNone(got["x"].get("step-down"))
+
+    def test_a_contents_list_hidden_at_this_width_still_counts(self):
+        got = main_of(
+            '<ul style="display: none"><li><a href="#a">A</a></li><li><a href="#b">B</a></li></ul><h1>T</h1><h2 id="a">A</h2><h2 id="b">B</h2>'
+        )
+        self.assertEqual(got["root"].get("contents"), "1")
+
     def test_a_contents_list_links_to_most_sections_of_the_same_page(self):
         body = '<ul>{}</ul><h1>T</h1><h2 id="a">A</h2><section id="b"><h2>B</h2></section><h2 id="c">C</h2>'
         for links, held in (
@@ -751,6 +772,7 @@ class TheHeadings(unittest.TestCase):
             '<div id="flat" style="background: #eee"><h2 class="c">A</h2><h2>A</h2><p>a</p><h3>B</h3><div style="width: 50%; margin: 0 auto"><h4>C</h4></div></div>'
             '<div id="grid" style="background: #eee"><h2>A</h2><div class="g"><div><h3>B</h3></div><div><h3>C</h3></div><div><h3>D</h3></div></div></div>'
             '<div id="icon" style="background: #eee"><h2>A</h2><p>a</p><div style="display: flex"><i style="width: 24px">x</i><h3>B</h3></div></div>'
+            '<div id="bands" style="background: #eee"><section style="padding: 0 24px"><h2>A</h2><p>a</p></section><section style="padding: 0 16px"><h3>B</h3><p>b</p></section><section style="padding: 0 32px"><h4>C</h4><p>c</p></section></div>'
             '<div id="same" style="background: #eee"><h2>A</h2><h2 class="i">B</h2><h2 class="j">C</h2></div>'
             '<div id="rtl" dir="rtl" style="background: #eee"><h2>A</h2><p>a</p><h3 style="margin-right: 24px">B</h3><h4 style="margin-right: 48px">C</h4></div>',
             head,
@@ -758,7 +780,7 @@ class TheHeadings(unittest.TestCase):
         self.assertEqual(
             {
                 k: got[k].get("heading-indents")
-                for k in ("step", "one", "flat", "grid", "icon", "same", "rtl")
+                for k in ("step", "one", "flat", "grid", "icon", "bands", "same", "rtl")
             },
             {
                 "step": "2",
@@ -766,6 +788,7 @@ class TheHeadings(unittest.TestCase):
                 "flat": "0",
                 "grid": None,
                 "icon": "0",
+                "bands": None,
                 "same": None,
                 "rtl": "2",
             },
@@ -778,6 +801,7 @@ class TheLists(unittest.TestCase):
             '<ul class="t"><li id="typed">A</li></ul><ul class="t w"><li id="under">{0}</li></ul>'
             '<ul class="t w h"><li id="hung">{0}</li></ul><ul class="t b"><li id="badge">A</li></ul>'
             '<ul class="t k"><li id="tick">A</li></ul><ul class="t n"><li id="none">A</li></ul>'
+            '<ul class="t w z"><li id="zero-width">{0}</li></ul>'
             '<ul style="list-style-image: url(x.png)"><li id="image">A</li></ul>'
             '<ul style="list-style-type: \'– \'"><li id="dash">A</li></ul>'
             '<ul style="display: flex; gap: 9px"  class="t"><li id="across">A</li><li>B</li></ul>'
@@ -786,7 +810,7 @@ class TheLists(unittest.TestCase):
                 WRAPS
             ),
             "<style>.t { list-style: none; padding: 0 } .t li::before { content: '• '; font-size: 8px } .h li { padding-left: 1em; text-indent: -1em }"
-            ".b li::before { background: #ddd } .k li::before { content: '✓' } .n li::before { content: 'New' }</style>",
+            ".b li::before { background: #ddd } .k li::before { content: '✓' } .n li::before { content: 'New' } .z li::before { content: '\\200B' }</style>",
         )
         self.assertEqual(
             {
@@ -801,6 +825,7 @@ class TheLists(unittest.TestCase):
                 "badge": (None, "outside"),
                 "tick": (None, "outside"),
                 "none": (None, None),
+                "zero-width": (None, None),
                 "image": (None, "outside"),
                 "dash": ("1", "outside"),
                 "across": (None, None),
@@ -844,12 +869,32 @@ class TheLists(unittest.TestCase):
         )
         alone = main_of(lists + extra, head)
         self.assertEqual(alone["n-third"]["marker-colour"], "text")
+        quoted = main_of(
+            f'{lists}<blockquote style="color: #000000">Kind</blockquote>', head
+        )
+        self.assertEqual(quoted["n-third"]["marker-colour"], "text")
+
+    def test_an_accent_or_link_colour_on_some_text_does_not_make_it_a_text_colour(self):
+        head = "<style>li::marker, .red { color: #c0392b } .item { color: #c0392b } .item span { color: #222222 }</style>"
+        lists = '<ul><li id="b">A</li></ul><ol><li id="n">A</li></ol><ol><li id="s" class="item"><span>A</span></li></ol>'
+        lists += '<ol><li id="links" class="item"><a href="/x" style="color: #0044cc">A</a></li></ol>'
+        for extra, kinds in (
+            ("", ("accent", "number-accent", "number-accent", "text")),
+            ('<a class="red" href="/x">l</a>', ("link", "link", "link", "text")),
+        ):
+            with self.subTest(extra=extra):
+                got = main_of(f'<p class="red">Eyebrow</p>{lists}{extra}', head)
+                self.assertEqual(
+                    tuple(got[k]["marker-colour"] for k in ("b", "n", "s", "links")),
+                    kinds,
+                )
 
     def test_an_indent_is_set_against_its_widest_marker(self):
         got = main_of(
             '<ul id="disc"><li>A</li></ul><ol id="ten" start="9"><li>A</li><li>B</li></ol>'
             '<ol id="back" reversed start="9"><li>A</li><li>B</li></ol>'
             '<ol id="value"><li value="1000">A</li></ol><ol id="roman" type="i"><li>A</li></ol>'
+            '<ol id="zero" style="list-style-type: decimal-leading-zero"><li>A</li></ol>'
             '<ol id="tiers" class="c"><li>A<ol><li>B<ol id="deep"><li>C</li></ol></li></ol></li></ol>'
             '<ul id="hung" style="padding: 0"><li>A</li></ul>'
             '<div style="background: #eee; padding: 0 8px"><ul id="card" style="padding: 0"><li>A</li></ul></div>'
@@ -875,16 +920,42 @@ class TheLists(unittest.TestCase):
                 "back": ("2.5", "1", "2.5", None),
                 "value": ("2.5", "2.5", "3.25", None),
                 "roman": ("2.5", "letters", "letters", None),
+                "zero": ("2.5", "1.4", "2.5", None),
                 "tiers": ("2.5", "1", "2.5", None),
                 "deep": ("2.5", "2.25", "3", None),
-                "hung": (None, "1", None, "1"),
-                "card": (None, "1", None, "0.5"),
+                "hung": (None, None, None, "1"),
+                "card": (None, None, None, "0.5"),
                 "margin": ("2", "1", "2.5", None),
                 "narrow": ("2.5", "1", "2.5", None),
                 "rtl": ("1.5", "1", "2.5", None),
                 "inside": (None, None, None, None),
             },
         )
+        self.assertEqual(got["hung"]["marker-width"], "0.63")
+
+    def test_the_lookups_figures_are_the_records(self):
+        text = pathlib.Path(RULES, "text.md").read_text(encoding="utf8")
+        record = text.split("### vault.list-indent\n")[1].split("\n### ")[0]
+        lookup = re.search(
+            r"for a bullet ([\d.]+) to ([\d.]+) em, .*? least ([\d.]+) em a digit plus ([\d.]+) em a point .*? never under ([\d.]+) em, at most ([\d.]+) em or that figure plus ([\d.]+) em",
+            record,
+        )
+        held = dom.LIST_INDENT
+        self.assertEqual(
+            [float(n) for n in lookup.groups()],
+            [
+                held[k]
+                for k in ("least", "most", "digit", "point", "least", "most", "spare")
+            ],
+        )
+
+    def test_a_bullet_needs_only_its_own_width_in_the_margin_it_hangs_in(self):
+        for margin, answer in ((12, "pass"), (8, "fail")):
+            with self.subTest(margin=margin), tempfile.TemporaryDirectory() as d:
+                body = f'<main style="margin: 0 {margin - 8}px; font-size: 16px"><ul style="padding: 0"><li>A</li></ul></main>'
+                self.assertEqual(
+                    found(local(d, body))["vault.list-indent"]["answer"], answer
+                )
 
     def test_a_typed_marker_set_beside_its_text_counts_its_width_and_gap_as_indent(
         self,
@@ -908,8 +979,10 @@ class TheLists(unittest.TestCase):
             '<p>One.</p><p>Two.</p><ul id="margin"><li>A</li><li style="margin-top: 8px">B</li><li style="margin-top: 4px">C</li></ul>'
             '<ul id="padding"><li style="padding: 2px 0">A</li><li style="padding: 2px 0">B</li></ul>'
             '<ul id="paras"><li><p style="padding: 4px 0">A</p></li><li><p style="padding: 4px 0">B</p></li></ul>'
+            '<ul id="flex"><li style="display: flex"><p style="height: 32px">A</p><p style="align-self: flex-start">a</p></li><li>B</li></ul>'
             '<ul id="nested"><li>A<ul><li>a</li></ul></li><li style="margin-top: 8px">B</li></ul>'
             f'<ul id="wraps"><li>{WRAPS}</li><li>B</li></ul>'
+            f'<ul id="tight" style="line-height: 0.9"><li>{WRAPS}</li><li>B</li></ul>'
             '<ul id="links"><li><a href="/a">A</a></li><li><a href="/b">B</a></li></ul>'
             '<ul id="cards"><li><h3>A</h3></li><li><h3>B</h3></li></ul>'
             '<ul id="row" style="display: flex; gap: 40px"><li>A</li><li>B</li></ul>'
@@ -930,8 +1003,10 @@ class TheLists(unittest.TestCase):
                 "margin": ("0.25", "0.5", "0"),
                 "padding": ("0.25", "0.25", "0"),
                 "paras": ("1.5", "1.5", "0"),
+                "flex": ("0", "0", "0"),
                 "nested": ("0.5", "0.5", "0"),
                 "wraps": ("0", "0", "1"),
+                "tight": ("0", "0", "1"),
                 "links": none,
                 "cards": none,
                 "row": none,
@@ -969,6 +1044,14 @@ class TheLists(unittest.TestCase):
             '<nav><ul style="list-style: none" role="list"><li>A</li></ul></nav>': (
                 "no match",
                 "fail",
+            ),
+            '<div role="navigation"><ul style="list-style: none" role="list"><li>A</li></ul></div>': (
+                "no match",
+                "fail",
+            ),
+            '<ul style="list-style: none"><template></template><li>A</li></ul>': (
+                "fail",
+                "pass",
             ),
             '<ul role="list"><li>A</li></ul>': ("no match", "fail"),
         }
