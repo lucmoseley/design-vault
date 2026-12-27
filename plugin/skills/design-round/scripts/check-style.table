@@ -112,7 +112,14 @@ vault.emphasis-cue | css:strong, b, em, i, mark | style:font-size | = parent sty
 vault.emphasis-cue | css:strong, b, em, i | style:color | = parent style:color
 vault.emphasis-cue | $copy | distinct contrast within ground | <= 3
 
+# Breakpoints and full-height sections
+vault.breakpoint-unit | sheet where media matches (?i)\b(width|height|inline-size|block-size)\b where image-only = 0 | media | not matches (?i)\dpx
+vault.full-height | css:body, body * where resolved:height matches (?i)\b100[sdl]?v[hb]\b | resolved:height | not matches (?i)\b100l?v[hb]\b
+vault.full-height | css:body, body * where resolved:min-height matches (?i)\b100[sdl]?v[hb]\b | resolved:min-height | not matches (?i)\b100l?v[hb]\b
+
 # Typography: size and leading
+vault.font-unit | css:body, body *:not(svg, svg *) where letters > 0 where resolved:font-size matches \d where resolved:font-size not matches (?i)\d([sdl]?v(w|h|i|b|min|max)|cq(w|h|i|b|min|max))\b | resolved:font-size | not matches (?i)^(?!0+(\.0*)?[a-z])[\d.]+(px|pt|pc|in|cm|mm|q)$
+vault.root-size | all css:html | resolved:font-size | matches (?i)^(|medium|initial|inherit|unset|revert)$|^([1-9]\d{2,}(\.\d+)?%|[1-9]\d*(\.\d+)?r?em)$|^clamp\(\s*[1-9]\d*(\.\d+)?rem\s*,.*vw\b.*,\s*[\d.]+rem\s*\)$
 vault.type-size | $prose | style:font-size | >= 16px
 vault.type-size | $prose | style:font-size times xheight | >= 8.32px
 vault.type-size | $prose where webfont = 1 | style:font-size-adjust | != none
@@ -273,3 +280,12 @@ vault.face-count | $text where style:font-family not matches (?i)mono | distinct
 
 when energy=calm
 vault.calm-colour-share | css:body | pixels:chroma-share 0.05 | <= 0.1
+
+type sizes
+vault.size-count | site-sizes | <= 9
+vault.size-count | screen-sizes | <= 5
+vault.heading-sizes | heading-order
+vault.size-ceiling | largest | <= 96px
+vault.size-span | span | <= 10
+vault.body-width-size | body-growth | between 1 and 1.25
+vault.heading-narrow | heading-shrink | > 1.25 x body

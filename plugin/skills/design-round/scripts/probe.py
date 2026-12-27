@@ -22,7 +22,8 @@ parked skip link is:
                    null is one the page has none of: it selects nothing
   fonts            the page's font faces, document.fonts
   sheet            the page's own style rules and @font-face rules, each
-                   with the @media and @supports conditions it sits in
+                   with the @media, @container and @supports conditions it
+                   sits in, its style sheet's own media attribute the first
 Any of them may end in filters, `where <read> <must>` each, which keep the
 elements whose value meets it: css:p where lines >= 3.
 
@@ -46,6 +47,9 @@ READS, one value per element:
                        display, size-adjust, ascent-override and the rest
   decl:<property>, media, selector  with sheet: a rule's declaration, its
                        conditions, and its selector
+  image-only           with sheet: 1 where every element the rule's selector
+                       finds holds an image and no letter, else 0, and 0
+                       where it finds none
   text, tag, lang      the element's text, its tag name, the nearest lang
   letters              how many letters its text holds, in any script
   lines, hyphen-run    the line boxes of all the text under it: how many, and
@@ -214,6 +218,7 @@ KEYWORD_READS = (
     "synthesised",
     "media",
     "selector",
+    "image-only",
 )
 READ_FORMS = (
     ", ".join(f"{kind}:" for kind in NAMED_READS)
@@ -231,7 +236,7 @@ TEXT_READS = (
     "selector",
     "decl",
 )
-SHEET_READS = {"decl", "media", "selector"}
+SHEET_READS = {"decl", "media", "selector", "image-only"}
 SCOPES = ("self", "parent", "prev", "next", "body", "root")
 COMBINE = ("per", "minus", "times", "on")
 WITHIN = ("parent", "column", "ground")
@@ -945,6 +950,12 @@ SHEET_JS = (
     + r"""
   const out = [];
   const unread = [];
+  const imageOnly = (selector) => {
+    let found;
+    try { found = [...document.querySelectorAll(selector)]; } catch { return 0; }
+    const IMAGE = 'img, picture, video, canvas, svg';
+    return found.length && found.every((el) => (el.matches(IMAGE) || el.querySelector(IMAGE)) && !/\p{L}/u.test(el.textContent)) ? 1 : 0;
+  };
   const walk = (rules, conditions) => {
     for (const rule of rules) {
       const here = rule.conditionText ? [...conditions, rule.conditionText] : conditions;
@@ -955,6 +966,7 @@ SHEET_JS = (
           values: reads.map((r) => {
             if (r.kind === 'media') return { value: here.join(' and ') || null };
             if (r.kind === 'selector') return { value: rule.selectorText ?? null };
+            if (r.kind === 'image-only') return { value: rule.selectorText ? imageOnly(rule.selectorText) : 0 };
             const value = rule.style.getPropertyValue(r.name).trim() || null;
             return { value, rgba: rgba(value) };
           }),
@@ -966,7 +978,7 @@ SHEET_JS = (
   };
   for (const sheet of document.styleSheets) {
     const got = rulesOf(sheet);
-    if (got) walk(got.rules, []);
+    if (got) walk(got.rules, sheet.media.mediaText ? [sheet.media.mediaText] : []);
     else unread.push(sheet.href);
   }
   if (wanted.length) return { wanted };

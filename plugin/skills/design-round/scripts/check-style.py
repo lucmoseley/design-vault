@@ -29,6 +29,36 @@ page as it loads:
   compare A B        each line's MUST is `same`: every element's value
                      under condition A equals its value under B, at each
                      width
+  type sizes         lines of record id | check | value, read off the text
+                     the page draws at PHONE_WIDTH and DESKTOP_WIDTH, or the
+                     nearest --devices holds, logos and text inside images
+                     aside:
+                       site-sizes <= N       distinct text sizes at one width
+                                             on every page the links reach,
+                                             or on the page with --one-page
+                       screen-sizes <= N     distinct text sizes in any one
+                                             screen of the page
+                       heading-order         each heading is larger than the
+                                             ones under it, or as large and
+                                             heavier, and no smaller than the
+                                             text it heads; a hero's or
+                                             banner's largest heading aside
+                       largest <= Npx        no text of more than one word is
+                                             over N px
+                       span <= N             the largest size is N times the
+                                             smallest at most, single words
+                                             and numerals aside
+                       body-growth between A and B
+                                             desktop body size over phone's
+                       heading-shrink > N x body
+                                             each heading over N times the
+                                             body at desktop width is smaller
+                                             on a phone, the largest reduced
+                                             most and none passing a larger
+                                             one. Where every such heading
+                                             keeps one size, --brief kind=app
+                                             leaves the record out, and with
+                                             no kind= it is not judged
   when KEY=VALUE     only where --brief gives KEY that value; where --brief
                      gives KEY none, the block's records are not judged
 
@@ -68,6 +98,7 @@ import siblings  # noqa: E402
 
 probe = siblings.load(HERE, "probe.py")
 cross = siblings.load(HERE, "check-cross.py")
+type_sizes = siblings.load(HERE, "type-sizes.py")
 conditions = siblings.load(HERE, "conditions.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 layout = probe.layout
@@ -78,6 +109,7 @@ progress = siblings.load(HERE, "progress.py")
 TABLE = os.path.join(HERE, "check-style.table")
 ACROSS_WIDTH = conditions.DESKTOP_WIDTH
 SAME = "same"
+TYPE_SIZES = "type sizes"
 DEFAULT = "page as it loads"
 
 Block = collections.namedtuple("Block", "kind header given span brief compare rules")
@@ -127,6 +159,8 @@ def _header(line):
         return _block("plain", DEFAULT)
     if line == "across pages":
         return _block("across", line)
+    if line == TYPE_SIZES:
+        return _block("sizes", line)
     word, _, rest = line.partition(" ")
     if word == "under" and rest:
         return _block("plain", line, given=_conditions(rest))
@@ -181,6 +215,8 @@ def _expand(line, names):
 
 
 def _rules(pending, block):
+    if block.kind == "sizes":
+        return [_size_line(n, line) for n, line in pending]
     out = []
     for n, line in pending:
         if block.kind == "compare":
@@ -204,6 +240,13 @@ def _rules(pending, block):
     return out
 
 
+def _size_line(n, line):
+    try:
+        return rule_table.parse(line, type_sizes.CHECKS, type_sizes.value_of)[0]
+    except TableError as exc:
+        raise TableError(f"line {n}: {str(exc).removeprefix('line 1: ')}") from None
+
+
 def plan(blocks, *, widths, brief):
     out, groups, across = {}, {}, []
     for block in blocks:
@@ -214,7 +257,7 @@ def plan(blocks, *, widths, brief):
                 continue
             if brief[key] != value:
                 continue
-        if block.kind == "across":
+        if block.kind in ("across", "sizes"):
             across.append(block)
             continue
         span = [w for w in widths if _within(block, w)]
@@ -238,6 +281,7 @@ def run(
     timeout,
     jobs=1,
     one_page=False,
+    devices=(conditions.LOW, conditions.HIGH),
 ):
     out, groups, across = plan(blocks, widths=widths, brief=brief)
     tick = progress.Progress("style").tick
@@ -266,9 +310,21 @@ def run(
                 (width, got[n]) for width, got in swept if n in got
             ]
     for done, block in enumerate(across, len(groups) + 1):
-        out[id(block)] = _across(
-            browser, url, block, parts=parts, timeout=timeout, one_page=one_page
-        )
+        if block.kind == "sizes":
+            out[id(block)] = _sizes(
+                browser,
+                url,
+                block,
+                parts=parts,
+                brief=brief,
+                timeout=timeout,
+                one_page=one_page,
+                devices=devices,
+            )
+        else:
+            out[id(block)] = _across(
+                browser, url, block, parts=parts, timeout=timeout, one_page=one_page
+            )
         tick(block=(done, total))
     for block in blocks:
         if id(block) in sides:
@@ -374,6 +430,49 @@ def _across(browser, url, block, *, parts, timeout, one_page):
                 )
         if judged:
             f["_judged"] = True
+    return _answered(out)
+
+
+def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
+    low, high = devices
+    reads, homes = {}, {}
+    for want in (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH):
+        width = min(max(want, low), high)
+        if width in reads:
+            continue
+        pages, _ = cross.crawl(
+            browser,
+            url,
+            read=functools.partial(
+                type_sizes.read, hero=parts.get("hero"), logo=parts.get("logo")
+            ),
+            timeout=timeout,
+            follow=not one_page,
+            viewport={
+                "width": width,
+                "height": conditions.height_at(width, conditions.HEIGHTS),
+            },
+            **conditions.device(width),
+        )
+        homes[width] = next(iter(pages))
+        reads[width] = {page: got["read"] for page, got in pages.items()}
+    out = {line.id: _finding(line.id) for line in block.rules}
+    for got in type_sizes.judge(block.rules, reads, homes=homes, brief=brief):
+        f = out[got.line.id]
+        if got.verdict != "unjudged":
+            f["_judged"] = True
+        if got.verdict != "pass":
+            f["misses" if got.verdict == "miss" else "unjudged"].append(
+                {
+                    "line": got.line.text,
+                    "read": got.line.check,
+                    "subject": got.subject,
+                    "value": got.value,
+                    "why": got.why,
+                    "from": got.width,
+                    "to": got.width,
+                }
+            )
     return _answered(out)
 
 
@@ -524,6 +623,7 @@ def main(argv):
                 timeout=at.timeout,
                 jobs=at.jobs,
                 one_page=at.one_page,
+                devices=at.devices,
             )
 
     try:
@@ -557,6 +657,8 @@ def main(argv):
 
 # #274
 def without(block, parts):
+    if block.kind == "sizes":
+        return block
 
     def reads(rule):
         named = {rule.select.value} if rule.select.source == "part" else set()

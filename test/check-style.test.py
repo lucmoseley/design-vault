@@ -111,10 +111,14 @@ def read_records():
     return records
 
 
-def table_ids():
+def table_ids(*, sized=True):
     with open(TABLE, encoding="utf8") as fh:
         blocks = style.parse(fh.read())
-    return list(dict.fromkeys(r.id for b in blocks for r in b.rules))
+    return list(
+        dict.fromkeys(
+            r.id for b in blocks if sized or b.kind != "sizes" for r in b.rules
+        )
+    )
 
 
 class Pages(unittest.TestCase):
@@ -142,7 +146,9 @@ class Pages(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, proc.stderr)
         by_id = {f["id"]: f for f in found}
         self.assertEqual(sorted(by_id), sorted(table_ids()))
-        for rid, f in by_id.items():
+        # test/type-sizes.test.py plants the type sizes records' own faults
+        for rid in table_ids(sized=False):
+            f = by_id[rid]
             with self.subTest(rid):
                 self.assertEqual(f["answer"], "fail")
                 subjects = [m["subject"] for m in f["misses"]]
@@ -302,6 +308,94 @@ class RecordsOnAPage(unittest.TestCase):
         )
         (found,) = style.for_every([rid], style.merged(ran))
         return found
+
+    def answers(self, rid, cases):
+        for (css, body), answer in cases.items():
+            with self.subTest(css=css, body=body):
+                got = self.finding(rid, body, css=css, widths=(320, 1024))
+                self.assertEqual(got["answer"], answer, got)
+
+    def test_a_breakpoint_is_in_em_or_rem_unless_its_layout_is_of_images_795(self):
+        text = '<div class="a">Quiet rooms</div>'
+        image = '<div class="a"><img alt="" width="9" height="9"></div>'
+        rule = "{ .a { margin: 0 } }"
+        self.answers(
+            "vault.breakpoint-unit",
+            {
+                (f"@media (min-width: 40em) {rule}", text): "pass",
+                (f"@media (width >= 40rem) {rule}", text): "pass",
+                (f"@media (min-width: 640px) {rule}", text): "fail",
+                (f"@media (width >= 640px) {rule}", text): "fail",
+                (f"@media (max-height: 480px) {rule}", text): "fail",
+                (f"@container (min-width: 640px) {rule}", text): "fail",
+                (f"@media (min-width: 640px) {rule}", image): "no match",
+                (f"@media (min-width: 640px) {rule}", "<p>Prose</p>"): "fail",
+                (f"@media (min-resolution: 2dppx) {rule}", text): "no match",
+            },
+        )
+
+    def test_a_sheets_own_media_attribute_is_a_breakpoint_795(self):
+        sheet = '<style media="(min-width: {})">p {{ margin: 0 }}</style><p>Prose</p>'
+        self.answers(
+            "vault.breakpoint-unit",
+            {("", sheet.format("640px")): "fail", ("", sheet.format("40em")): "pass"},
+        )
+
+    def test_a_full_height_section_is_in_svh_or_dvh_795(self):
+        box = '<section class="a">Rooms</section>'
+        self.answers(
+            "vault.full-height",
+            {
+                (".a { min-height: 100svh }", box): "pass",
+                (".a { height: 100dvh }", box): "pass",
+                (".a { min-height: 100vh }", box): "fail",
+                (".a { height: 100lvh }", box): "fail",
+                (".a { height: calc(100vh - 4rem) }", box): "fail",
+                (":root { --full: 100vh } .a { min-height: var(--full) }", box): "fail",
+                (".a { min-height: 100vh; min-height: 100svh }", box): "pass",
+                (".a { min-height: 50vh }", box): "no match",
+            },
+        )
+
+    def test_a_fixed_font_size_is_in_rem_em_or_percent_795(self):
+        text = '<p class="a">Prose</p>'
+        self.answers(
+            "vault.font-unit",
+            {
+                (".a { font-size: 1.125rem }", text): "pass",
+                (".a { font-size: 110% }", text): "pass",
+                (".a { font-size: 18px }", text): "fail",
+                (".a { font-size: 13.5pt }", text): "fail",
+                (".a { font: 18px/1.5 serif }", text): "fail",
+                (":root { --body: 18px } .a { font-size: var(--body) }", text): "fail",
+                (":root { --body: 1rem } .a { font-size: var(--body) }", text): "pass",
+                ("@media print { .a { font-size: 12pt } }", text): "no match",
+                (".a { font-size: clamp(16px, 4vw, 20px) }", text): "no match",
+                (".a { font-size: 18px }", '<p class="a"></p>'): "no match",
+            },
+        )
+
+    def test_the_root_size_is_left_alone_or_no_smaller_795(self):
+        sizes = {
+            "": "pass",
+            "100%": "pass",
+            "112.5%": "pass",
+            "1.125em": "pass",
+            "clamp(1rem, 0.9rem + 0.5vw, 1.25rem)": "pass",
+            "62.5%": "fail",
+            "99%": "fail",
+            "0.9em": "fail",
+            "16px": "fail",
+            "1.2vw": "fail",
+            "clamp(0.8rem, 0.5rem + 1vw, 1.25rem)": "fail",
+        }
+        self.answers(
+            "vault.root-size",
+            {
+                (size and f"html {{ font-size: {size} }}", "<p>Prose</p>"): answer
+                for size, answer in sizes.items()
+            },
+        )
 
     def missed(self, rid, body, **given):
         found = self.finding(rid, body, **given)
