@@ -177,7 +177,8 @@ def sign_flip(differences):
     return sum(n for total, n in sums.items() if abs(total) >= seen) / sums.total()
 
 
-def page_test(items, side, rival, runs, level=0):
+def page_test(items, pair, runs, level=0):
+    side, rival = pair
     by_page = collections.defaultdict(Fraction)
     for page, sources in items:
         by_page[page] += rate(side, sources, runs, level) - rate(
@@ -186,7 +187,8 @@ def page_test(items, side, rival, runs, level=0):
     return round(sign_flip(list(by_page.values())), 3)
 
 
-def versus(items, side, rival, runs, level=0):
+def versus(items, pair, runs, level=0):
+    side, rival = pair
     out = collections.Counter()
     for _, sources in items:
         a = rate(side, sources, runs, level)
@@ -196,7 +198,7 @@ def versus(items, side, rival, runs, level=0):
         out[f"{rival} only"] += b * (1 - a)
         out["neither"] += (1 - a) * (1 - b)
     return {k: round(float(n), 1) for k, n in out.items()} | {
-        "sign-flip p over pages": page_test(items, side, rival, runs, level)
+        "sign-flip p over pages": page_test(items, pair, runs, level)
     }
 
 

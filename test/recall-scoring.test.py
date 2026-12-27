@@ -132,7 +132,7 @@ class Rates(unittest.TestCase):
 class Comparisons(unittest.TestCase):
     def test_versus_splits_each_item_between_the_sides(self):
         items = [("p01", ["r1:W:0", "r1:P:0"]), ("p01", ["r2:P:0"]), ("p02", [])]
-        got = scoring.versus(items, "vault", "P", RUNS)
+        got = scoring.versus(items, ("vault", "P"), RUNS)
         self.assertEqual(got.pop("sign-flip p over pages"), 1)
         want = {"both": 0.2, "vault only": 0.8, "P only": 0.2, "neither": 1.8}
         self.assertEqual(got, want)
@@ -144,7 +144,7 @@ class Comparisons(unittest.TestCase):
 
     def test_the_page_test_takes_each_page_as_one_cluster(self):
         items = [(f"p{i // 5}", ["r1:W:0"]) for i in range(15)]
-        self.assertEqual(scoring.page_test(items, "vault", "P", RUNS), 0.25)
+        self.assertEqual(scoring.page_test(items, ("vault", "P"), RUNS), 0.25)
 
     def test_the_versions_of_one_page_share_its_path(self):
         pages = [{"id": "h01", "path": "a"}, {"id": "h02", "path": "a"}, {"id": "p01"}]

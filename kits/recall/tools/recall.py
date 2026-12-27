@@ -683,7 +683,7 @@ def recall_table(rows, levels, runs, subject):
         **{s: scoring.both_levels(named, s, runs) for s in scoring.sides(runs)},
         **{
             f"{side} against {rival}": {
-                name: scoring.versus(items, side, rival, runs, n)
+                name: scoring.versus(items, (side, rival), runs, n)
                 for name, n in scoring.MATCHED
             }
             for side, rival in scoring.rivals(runs)
@@ -754,7 +754,7 @@ def tally(chosen, runs):
         for name, kept in (("fix or minor", scoring.REAL), ("fix", ("fix",))):
             items = [(page, by) for page, by, verdict in judged if verdict in kept]
             out["found"][f"{side} against {rival}, {name}"] = scoring.versus(
-                items, side, rival, runs
+                items, (side, rival), runs
             )
     return out
 
