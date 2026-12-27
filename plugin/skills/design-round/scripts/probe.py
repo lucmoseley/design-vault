@@ -58,16 +58,12 @@ READS, one value per element:
   page-contrast, fill-contrast, fill-distance  its ground against the
                        body's in WCAG contrast, against its parent's in WCAG
                        contrast, and against its parent's in CIEDE2000
-  row-distance         its ground against that of its rows, in CIEDE2000, the
-                       commonest where theirs differ. Its rows start at the
-                       first list item, table row, ARIA row or option, or block
-                       with one like it beside it, below the element, in its
-                       section, article or details, and before the next the
-                       line selects; else the first block with text; else a row
-                       not drawn; else those further on. A p, buttons or links
-                       in a line, and a footer, nav or aside hold no row. Each
-                       is read on its first data cell or the child that covers
-                       it; not judged where no row follows
+  row-distance         its ground against the commonest ground of its rows, in
+                       CIEDE2000. Its rows are the list items, table or ARIA
+                       rows, or like blocks below it in its section, before the
+                       next element the line selects. A p, buttons or links in
+                       a line, and a footer, nav or aside hold none; not judged
+                       where no row follows
   edge-contrast        the higher contrast of its fill or its top border
                        against its backdrop
   webfont, synthesised 1 where its first family is a loaded web face, and

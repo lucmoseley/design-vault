@@ -44,6 +44,7 @@
         slow: () => setTimeout(() => (location.href = "/slow"), HALF_HOUR),
         landing: () => location.replace("?redirect"),
         onload: () => addEventListener("load", () => location.replace("?heavy&redirect")),
+        soon: () => setTimeout(() => location.replace("?redirect"), 75),
         again: () => setTimeout(() => (location.href = "/again"), 2 * HALF_HOUR),
         saved() {
           addEventListener("beforeunload", () => history.replaceState({ scrolled: 0 }, ""));
