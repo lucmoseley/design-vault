@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><style>
+  @font-face { font-family: Gone; src: url("no-such-face.woff2"); }
+  body { margin: 0; height: 2400px; background: #fff; }
+  button, a, div { position: absolute; left: 0; width: 100px; height: 50px; margin: 0; padding: 0; border: 0; outline: 0;
+    background: rgb(200, 200, 200); font: 16px/20px monospace; }
+  #skip { top: -100px; }
+  #skip:focus { top: 0; background: rgb(0, 0, 255); }
+  #card { top: 100px; }
+  #card:hover, body:has(#card:hover) #far { background: rgb(255, 0, 0); }
+  #open { top: 200px; }
+  #next { top: 200px; left: 200px; }
+  #open:focus, #next:focus { background: rgb(0, 0, 255); }
+  #panel, #late { top: 300px; display: none; }
+  #late { left: 200px; }
+  .filled, #late.filled, #slow.filled, body:has(#panel.filled) #far { background: rgb(0, 128, 0); }
+  #under, #over { top: 400px; }
+  #face { top: 500px; }
+  #worded { top: 600px; display: none; font-family: Gone, monospace; }
+  #far { top: 2000px; }
+  body:has(#skip:focus) #far { background: rgb(0, 0, 255); }
+</style></head><body>
+<a id="skip" href="#far">Skip</a>
+<button id="card">Card</button>
+<button id="open">Open</button>
+<button id="next">Next</button>
+<div id="panel"></div>
+<button id="late">Late</button>
+<button id="under">Under</button><div id="over"></div>
+<button id="face">Face</button><div id="worded">Words</div>
+<button id="slow" style="top: 700px">Slow</button>
+<div id="far">Far</div>
+<script>
+  const show = (id) => { document.getElementById(id).style.display = "block"; };
+  const FILL_MS = 400; // guess, inside drive-pointer.py's QUIET_MS, #873
+  document.getElementById("open").addEventListener("click", () => {
+    show("panel");
+    setTimeout(() => { document.getElementById("panel").className = "filled"; show("late"); }, FILL_MS);
+  });
+  const SLOW_MS = 1200; // guess, past drive-pointer.py's QUIET_MS, #873
+  document.getElementById("slow").addEventListener("click", (e) => {
+    setTimeout(() => { e.target.className = "filled"; }, SLOW_MS);
+  });
+  document.getElementById("late").addEventListener("click", (e) => { e.target.className = "filled"; });
+  document.getElementById("face").addEventListener("click", () => show("worded"));
+</script></body></html>

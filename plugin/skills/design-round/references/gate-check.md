@@ -1,6 +1,6 @@
 # The three-critic gate check
 
-design-round §4 answers every gate question this way (design-vault#170). `gate.js` is `${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/gate.js`; §7 gives the answers files' form. `look.py`, beside it, is the settle critic's view tool (§4): `zoom`, `scrub`, `measure` and `pixels`. Everything this check writes goes in the round folder's `gate/`.
+design-round §4 answers every gate question this way (design-vault#170). `gate.js` is `${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/gate.js`; §7 gives the answers files' form. `look.py`, beside it, is the settle critic's view tool (§4): `zoom`, `scrub`, `measure` and `pixels`, with `--hover`, `--click` and `--key` on `zoom` and `measure` for a state the page shows only once driven. Everything this check writes goes in the round folder's `gate/`.
 
 ## 1. The list
 
@@ -52,7 +52,7 @@ Exit 1 means an answers file breaks the form, each fault printed. Fix your own. 
 
 **The settle step** (design-vault#169 Q1 (A)). For each split, dispatch one fresh critic, all at once, given only that question's wording, the candidate, all three critics' answers and evidence from `gate/tally.txt`, and `look.py`. Where the whole-page critic's function walk finds a P0 under a function question the tally passes, that question gets a settle critic too, with the walk's row beside the three answers. The prompt:
 
-> Settle this one question for this candidate by looking closer: zoom, scrub or measure with look.py, never by weighing the three answers. Answer Yes, No or Unsure with one line of evidence naming what you zoomed, scrubbed or measured, and where. Answer Unsure only where looking closer still cannot settle it. Write `{ "answers": { <candidate>: { <question id>: { "answer", "evidence" } } } }` to `<path>`.
+> Settle this one question for this candidate by looking closer: zoom, scrub or measure with look.py, never by weighing the three answers. Reach a hovered, opened or focused state with `--hover <selector>`, `--click <selector>` and `--key <key>` on its zoom and measure, run in the order given. Answer Yes, No or Unsure with one line of evidence naming what you zoomed, scrubbed or measured, and where. Answer Unsure only where looking closer still cannot settle it. Write `{ "answers": { <candidate>: { <question id>: { "answer", "evidence" } } } }` to `<path>`.
 
 Where the question judges motion, the prompt ends `Pass --width <W> --height <H> to every look.py call.`, naming the motion window design-round §4 gives (1920x945 unless the project records its own).
 

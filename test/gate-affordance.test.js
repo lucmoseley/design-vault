@@ -164,3 +164,27 @@ test("a parts map is owed for each candidate where vault.affordance is on the li
   const twice = buildBrokenCopy(PARTS.pill, (d) => (d.parts[1].id = "p1"));
   refused(tally({ parts: { ...PARTS, pill: twice } }), /parts-pill\.json: part 2 has the id p1 again/);
 });
+
+test("the summary counts the parts still split or for the founder inside a failed question, and says nothing where there are none (#873)", () => {
+  const buildUnsureCritics = (offKey = []) => CRITICS.map((c) => buildBrokenCopy(c, (d) => {
+    const answer = d.answers.hidden["vault.affordance"];
+    answer.parts.p1.answer = "Unsure";
+    answer.unlisted = offKey;
+  }));
+  const summary = (given, candidate = "hidden") => {
+    const r = tally(given);
+    assert.equal(r.status, 0, r.out + r.err);
+    return block(r.out, candidate).split("\n")[0];
+  };
+  const settle = (given) => writeSettle({ hidden: { "vault.affordance": given } });
+  const p1 = { parts: { p1: { answer: "Unsure", evidence: "still unsure" } } };
+  const counts = "hidden: 1 fault(s), 0 split, 0 for the founder, 2 pass.";
+  assert.equal(summary(), counts);
+  assert.equal(summary({}, "split"), "split: 0 fault(s), 1 split, 0 for the founder, 2 pass.");
+  assert.equal(summary({ critics: buildUnsureCritics() }), `${counts} Inside the faults: 1 part(s) split.`);
+  assert.equal(summary({ critics: buildUnsureCritics(), settles: [settleBoth(), settle(p1)] }), `${counts} Inside the faults: 1 part(s) for the founder.`);
+  const critics = buildUnsureCritics(["a card", "a tag"]);
+  assert.equal(summary({ critics }), `${counts} Inside the faults: 2 part(s) split.`, "parts named off the key count as one");
+  const both = settle({ ...p1, unlisted: { answer: "Unsure", evidence: "unsure off the key" } });
+  assert.equal(summary({ critics, settles: [settleBoth(), both] }), `${counts} Inside the faults: 2 part(s) for the founder.`);
+});
