@@ -9,13 +9,18 @@
   section { padding: 16px 32px; }
   section > div { padding: 32px; }
   #f-card-off > div { margin-left: 32px; background: #eee; }
-  #f-card-hung { padding: 16px 0; }
-  #f-card-hung > div { width: 50%; box-sizing: border-box; background: #eee; }
+  #f-card-hung { padding: 16px; }
+  #f-card-hung > div { width: 50%; padding: 16px; box-sizing: border-box; background: #eee; }
   #f-band { padding-left: 64px; background: #eef; }
   #f-same-fill > div { background: #fff; }
   #f-rule-above > div { border-top: 1px solid #888; }
   #f-clear-border > div { border: 1px solid transparent; }
-  #f-clear-shadow > div { box-shadow: 0 0 0 4px transparent; }
+  #f-clear-oklch > div { border: 1px solid oklch(0.5 0 0 / 0); }
+  #f-clear-shadow > div { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0); }
+  #f-same-shadow > div { box-shadow: 0 0 0 4px #fff; }
+  #f-shadow-above > div { box-shadow: 0 -1px 0 #888, inset 0 1px 0 #888; }
+  #f-shadow-none > div { box-shadow: 0 0 0 0 rgba(0, 0, 0, .4); }
+  #f-shadow-right > div { box-shadow: 4px 0 0 #888, inset -4px 0 0 #888; }
 </style>
 </head>
 <body>
@@ -28,12 +33,22 @@
   <section><h2>Late arrival</h2><p>Ring the bell.</p></section>
   <section><h2>Early arrival</h2><p>Wait in the garden.</p></section>
   <section><h2>Leaving</h2><p>By eleven.</p></section>
+  <section><h2>Breakfast</h2><p>From seven.</p></section>
+  <section><h2>Towels</h2><p>On the bed.</p></section>
+  <section><h2>Laundry</h2><p>In the cellar.</p></section>
+  <section><h2>Bikes</h2><p>In the shed.</p></section>
+  <section><h2>Pets</h2><p>By request.</p></section>
   <section id="f-card-off"><div><h2>By bus</h2></div></section>
   <section id="f-card-hung"><div><h2>By taxi</h2></div></section>
   <section id="f-band"><h2>By ferry</h2></section>
   <section id="f-same-fill"><div><h2>On foot</h2></div></section>
   <section id="f-rule-above"><div><h2>By bike</h2></div></section>
   <section id="f-clear-border"><div><h2>By car</h2></div></section>
+  <section id="f-clear-oklch"><div><h2>By tram</h2></div></section>
+  <section id="f-same-shadow"><div><h2>By boat</h2></div></section>
+  <section id="f-shadow-above"><div><h2>By lift</h2></div></section>
+  <section id="f-shadow-none"><div><h2>By plane</h2></div></section>
+  <section id="f-shadow-right"><div><h2>By horse</h2></div></section>
   <section id="f-clear-shadow"><div><h2>By coach</h2></div></section>
 </main>
 </body>

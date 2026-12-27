@@ -185,13 +185,24 @@ READ_JS = (
   probe.style.cssText = 'background-color: Canvas; position: absolute';
   const canvas = css(probe).backgroundColor;
   probe.remove();
-  const under = (el) => { for (let e = el; e; e = e.parentElement) { const c = css(e).backgroundColor; if (opaque(c)) return c; } return canvas; };
   const clear = (c) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(c);
-  const boxed = (el) => {
-    const s = css(el), ground = under(el.parentElement);
-    const shows = (c) => !clear(c) && c !== ground;
+  const groundOf = (el) => {
+    for (let e = el.parentElement; e; e = e.parentElement) {
+      const s = css(e);
+      if (s.backgroundImage !== 'none') return null;
+      if (!clear(s.backgroundColor)) return s.backgroundColor;
+    }
+    return canvas;
+  };
+  const showsLeftEdge = (el) => {
+    const s = css(el), ground = groundOf(el);
+    const shows = (c) => !clear(c) && !(opaque(c) && c === ground);
+    const shadows = s.boxShadow === 'none' ? [] : s.boxShadow.split(/,\s*(?![^(]*\))/);
     return shows(s.backgroundColor) || s.backgroundImage !== 'none' || (parseFloat(s.borderLeftWidth) > 0 && shows(s.borderLeftColor)) ||
-      /px/.test(s.boxShadow.replace(/rgba\(0, 0, 0, 0\)[^,]*/g, ''));
+      shadows.some((layer) => {
+        const [x, , blur, spread] = [...layer.matchAll(/(-?[\d.]+)px/g)].map((m) => parseFloat(m[1]));
+        return blur + spread + (/inset$/.test(layer) ? x : -x) > 0 && shows(layer.slice(0, layer.search(/ -?[\d.]+px/)));
+      });
   };
   const vOverlap = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > EDGE;
   const beside = (a, b) => vOverlap(a, b) && (a.right <= b.left + EDGE || b.right <= a.left + EDGE);
@@ -348,6 +359,7 @@ READ_JS = (
   }
 
   if (on('seams')) {
+    const under = (el) => { for (let e = el; e; e = e.parentElement) { const c = css(e).backgroundColor; if (opaque(c)) return c; } return canvas; };
     for (const p of all) {
       const kids = [...p.children].filter(drawn);
       for (let i = 0; i + 1 < kids.length; i++) {
@@ -440,13 +452,15 @@ READ_JS = (
 
   if (on('text-edge')) {
     const startsOf = (s, t, text) => {
-      const sr = box(s), starts = [], up = [];
-      for (let e = t; e !== s; e = e.parentElement) up.unshift(e);
-      for (const e of [s, ...up]) {
-        if (!boxed(e)) continue;
-        const r = box(e), at = Math.round(r.left);
-        if (r.left > sr.left + EDGE || r.right < sr.right - EDGE) return [{ what: 'box', at }, ...starts]; // ruling:R905-1
-        if (r.left > EDGE) starts.push({ what: 'box', at }); // ruling:R905-1
+      const left = box(s).left + s.clientLeft + parseFloat(css(s).paddingLeft), right = left + contentWidth(s);
+      const starts = [], between = [];
+      for (let e = t; e !== s; e = e.parentElement) between.unshift(e);
+      for (const e of [s, ...between]) {
+        const r = box(e);
+        if (r.left <= EDGE || !showsLeftEdge(e)) continue; // ruling:R905-1
+        const start = { what: 'box', at: Math.round(r.left) };
+        if (r.left > left + EDGE || r.right < right - EDGE) return [start, ...starts]; // ruling:R905-1
+        starts.push(start);
       }
       return [{ what: 'text', at: Math.round(text) }, ...starts];
     };
