@@ -770,6 +770,33 @@ class Labelled(unittest.TestCase):  # #906
         )
 
 
+class Scheme(unittest.TestCase):  # #678
+    def test_a_logotype_exempt_only_in_another_scheme_is_listed_and_one_in_both_is_not(
+        self,
+    ):
+        qids = ("vault.contrast", "vault.control-edges", *contrasts.QUESTIONS)
+        light, dark = (
+            {qid: contrasts.answering.unjudged() for qid in qids} for _ in range(2)
+        )
+        logo, both = (
+            {"subject": subject, "detail": "is exempt as a logotype"}
+            for subject in ("p#logo", "p#logo-both")
+        )
+        light["vault.contrast"].exempt.append(both)
+        dark["vault.contrast"].exempt.extend((logo, both))
+        found = contrasts.scheme("dark", dark, dark, light)
+        self.assertEqual(
+            found.exempt,
+            [
+                {
+                    "subject": "p#logo",
+                    "detail": "in the dark scheme, is exempt as a logotype (vault.contrast)",
+                }
+            ],
+        )
+        self.assertEqual((found.faults, found.unmeasured), ([], []))
+
+
 class Unneeded(unittest.TestCase):  # #507
     def chart(self, key):
         code, out, err, found = DONE[key]
@@ -798,7 +825,9 @@ class Unneeded(unittest.TestCase):  # #507
     ):  # #678
         code, said, _, _ = self.chart("unneeded-schemes")
         theme = DONE["unneeded-schemes"][3]["answers"]["vault.theme-contrast"]
-        self.assertEqual((code, theme["answer"], theme["faults"]), (0, "pass", []), said)
+        self.assertEqual(
+            (code, theme["answer"], theme["faults"]), (0, "pass", []), said
+        )
         exempt = {f["subject"]: f["detail"] for f in theme["exempt"]}
         mark = "is exempt as an unneeded mark by --parts unneeded-mark '.grid', and is"
         self.assertEqual(

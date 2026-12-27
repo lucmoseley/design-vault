@@ -1181,11 +1181,11 @@ def scheme(name, judged, measured, light):
     out = answering.unjudged()
     for qid in ("vault.contrast", "vault.control-edges", *QUESTIONS):
         found = measured[qid] if qid in QUESTIONS else judged[qid]
-        for kept, theirs, lit in (
+        for kept, theirs, on_light in (
             (out.faults, found.faults, light[qid].faults),
             (out.exempt, found.exempt, light[qid].exempt),
         ):
-            known = {f["subject"] for f in lit}
+            known = {f["subject"] for f in on_light}
             kept.extend(
                 {
                     "subject": f["subject"],
