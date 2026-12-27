@@ -156,7 +156,7 @@ SVG_ROOT_JS = r"""
 }
 """
 
-# The full-page picture's size, as Playwright measures it: a clip wholly outside it is refused.
+# #903
 PICTURE_JS = r"""
 () => {
   const both = [document.body, document.documentElement].filter(Boolean);
@@ -492,7 +492,10 @@ def report_bends(args, result):
         lines.append(
             f"  {len(outside)} bend(s) lie outside the page's picture, so they are not shot: "
             + flow.listed(
-                [f"{b['shape']} at ({b['at'][0]:g}, {b['at'][1]:g}) px" for b in outside]
+                [
+                    f"{b['shape']} at ({b['at'][0]:g}, {b['at'][1]:g}) px"
+                    for b in outside
+                ]
             )
         )
     for u in unread:

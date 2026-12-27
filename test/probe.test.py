@@ -1208,7 +1208,9 @@ class Sweep(unittest.TestCase):
         self.assertEqual([s.value for s in first.subjects], ["300px"])
         self.assertEqual(scrolled, [0, 0, 0])
 
-    PHOTO = "background-image: url(data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=)"
+    PHOTO = (
+        "background-image: url(data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=)"
+    )
 
     def over_image(self, body):
         with tempfile.TemporaryDirectory() as folder:
