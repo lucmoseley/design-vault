@@ -361,6 +361,43 @@ class Edges(unittest.TestCase):
         self.assertIn("Node is not on PATH", proc.stderr)
         self.assertIn("Install Node.", proc.stderr)
 
+    def with_node(self, body):
+        with tempfile.TemporaryDirectory(dir=self.tmp.name) as bin_dir:
+            node = os.path.join(bin_dir, "node")
+            with open(node, "w") as fh:
+                fh.write(f"#!/bin/sh\n{body}\n")
+            os.chmod(node, 0o755)
+            return blocked(
+                [SCRIPT, fixture("closed"), "--out", self.tmp.name],
+                {**os.environ, "PATH": bin_dir + os.pathsep + os.environ["PATH"]},
+            )
+
+    def test_872_a_contacts_run_a_signal_kills_exits_2_naming_it_and_memory_for_sigkill(
+        self,
+    ):
+        proc = self.with_node("kill -KILL $$")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertRegex(proc.stderr, r"killed by SIGKILL, .*out of memory\n$")
+        proc = self.with_node("echo 'half a reason' >&2; kill -TERM $$")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertIn("killed by SIGTERM: half a reason\n", proc.stderr)
+        self.assertNotIn("memory", proc.stderr)
+
+    def test_872_a_contacts_run_that_prints_no_list_exits_2_naming_its_exit_and_stderr(
+        self,
+    ):
+        for body, cause in (
+            ("echo 'the reason' >&2; exit 1", "exited 1: the reason\n"),
+            ("echo 'the reason' >&2; exit 7", "exited 7: the reason\n"),
+            ("exit 7", "exited 7 and gave no reason\n"),
+            ("echo '{'; exit 0", "exited 0 and gave no reason\n"),
+        ):
+            with self.subTest(body):
+                proc = self.with_node(body)
+                self.assertEqual(proc.returncode, 2, proc.stderr)
+                self.assertTrue(proc.stderr.endswith(cause), proc.stderr)
+                self.assertIn(fixture("closed"), proc.stderr)
+
     def test_a_missing_package_exits_3_naming_the_pinned_requirements_256_paired_with_a_closed_contact_passes_at_every_scale(
         self,
     ):

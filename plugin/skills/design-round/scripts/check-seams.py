@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Measures the ground showing along every contact check-curves.js --contacts
-lists, on look-renders.py contacts' crops at each of its SCALES.
+"""Measures the ground showing along every contact between two filled shapes
+that check-curves.js --contacts lists, on look-renders.py contacts' crops at
+each of its SCALES.
 
 USAGE
   python3 check-seams.py <svg file or saved page> --out DIR [--times MS,MS,…]
@@ -26,12 +27,13 @@ It writes look-renders.py's crops into DIR, and beside each the two mattes,
 <name>-<ms>ms-<n>x-black.png and -white.png, at device size.
 
 EXITS 0 no seam reaches the threshold / 1 one or more does (each printed) / 2
-the arguments are wrong, or check-curves.js cannot read the file / 3 Node,
-Playwright, its browser, numpy or Pillow is missing / 4 the page did not render
-in time / 5 the browser refused the page / 6 none fails, but a contact cannot be
-measured: a fill that lets the ground through, a contact off its crop, a shape
-check-curves.js cannot read, a cover whose selector names no element in the
-page, or a page that cannot be rendered frame by frame.
+the arguments are wrong, or check-curves.js printed no list, the message naming
+its signal or exit code and its stderr / 3 Node, Playwright, its browser, numpy
+or Pillow is missing / 4 the page did not render in time / 5 the browser refused
+the page / 6 none fails, but a contact cannot be measured: a fill that lets the
+ground through, a contact off its crop, a shape check-curves.js cannot read, a
+cover whose selector names no element in the page, or a page that cannot be
+rendered frame by frame.
 Exits 0, 1 and 6 print on stdout; the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
@@ -51,6 +53,7 @@ import io  # noqa: E402
 import json  # noqa: E402
 import math  # noqa: E402
 import shlex  # noqa: E402
+import signal  # noqa: E402
 import subprocess  # noqa: E402
 
 import browser_room  # noqa: E402
@@ -139,6 +142,19 @@ class UnlistedError(Exception):
         self.code = code
 
 
+def why_unlisted(proc):
+    said = proc.stderr.strip()
+    if proc.returncode >= 0:
+        cause = f"exited {proc.returncode}"
+        return f"{cause}: {said}" if said else f"{cause} and gave no reason"
+    number = -proc.returncode
+    name = next((s.name for s in signal.Signals if s == number), f"signal {number}")
+    cause = f"was killed by {name}"
+    if number == signal.SIGKILL:
+        cause += ", most likely for running out of memory"
+    return f"{cause}: {said}" if said else cause
+
+
 def list_contacts(file):
     try:
         proc = subprocess.run(
@@ -152,17 +168,15 @@ def list_contacts(file):
             3,
             "Node is not on PATH; check-seams.py lists contacts with check-curves.js. Install Node.",
         ) from None
-    if proc.returncode not in (0, 1, 6):
-        raise UnlistedError(
-            2, f"check-curves.js --contacts cannot read {file}: {proc.stderr.strip()}"
-        )
-    try:
-        return json.loads(proc.stdout)
-    except ValueError:
-        raise UnlistedError(
-            2,
-            f"check-curves.js --contacts --json failed on {file} (exit {proc.returncode}): {proc.stderr.strip()}",
-        ) from None
+    if proc.returncode in (0, 1, 6):
+        try:
+            return json.loads(proc.stdout)
+        except ValueError:
+            pass
+    raise UnlistedError(
+        2,
+        f"check-curves.js --contacts listed no contacts for {file}: it {why_unlisted(proc)}",
+    )
 
 
 def look_args(args, measured):
