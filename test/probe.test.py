@@ -309,6 +309,16 @@ class Reads(unittest.TestCase):
             ],
         )
 
+    def test_only_an_open_details_counts_the_lines_under_its_summary_874(self):
+        for state, want in (("", 2), (" open", 4)):
+            with self.subTest(state):
+                (got,) = values(
+                    f"data:text/html,<div id=w>one<details{state}><summary>two</summary>"
+                    "<div><h3>three</h3>four</div></details></div>",
+                    "A | css:#w | lines | >= 1",
+                )
+                self.assertEqual(got, {"div#w": (want, "pass")})
+
     def test_a_measure_counts_only_lines_whose_text_runs_on_874(self):
         wraps = "aaaa bbbb cccc dddd"
         style = "div,p{width:10ch;margin:0;font:16px monospace}"
@@ -332,6 +342,33 @@ class Reads(unittest.TestCase):
                     ("an absolute child", "position:absolute"),
                     ("a fixed child", "position:fixed"),
                 )
+            ),
+            *(
+                (name, f"aaaa bbbb<{tag} style='{css}'>x</{tag}> cccc dddd", 9)
+                for name, tag, css in (
+                    ("a hidden paragraph", "p", "display:none"),
+                    ("a floated paragraph", "p", "float:right;width:0"),
+                    ("an absolute quotation", "blockquote", "position:absolute"),
+                )
+            ),
+            ("lines ended by br", "aa<br>bb<br>cc", None),
+            ("a br that is not drawn", "aaaa bbbb<br style='display:none'> cccc", 9),
+            (
+                "a badge after a word",
+                "aa<i style='position:absolute;top:99px'>bb</i>",
+                None,
+            ),
+            ("a floated word", "aa<i style='float:left;margin-top:40px'>bb</i>", None),
+            ("ruby text", "aaaa <ruby>bbbb</ruby> cccc dddd", 9),
+            ("a word above a block", "aa<div>bb</div>", None),
+            ("a br in an inline child", "aaaa <b>bb<br>cc</b> dddd", None),
+            *(
+                (
+                    f"words clipped by {clip}",
+                    f"aa<i style='position:absolute;width:10ch;{clip}'>{wraps}</i>",
+                    None,
+                )
+                for clip in ("clip:rect(0,0,0,0)", "clip-path:inset(50%25)")
             ),
             ("a raised last word", "aaaa bbbb cccc <sup>dd</sup>", 10),
         ):
