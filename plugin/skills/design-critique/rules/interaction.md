@@ -698,3 +698,19 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - reasons: design-critique/references/edges-and-contrast.md#one-focus-colour
 - ledger: STA-7
 - status: live
+
+### vault.link-press
+- applies-when: web-surface; every text link
+- question: While a text link is held down, does its text or underline change to a colour unlike both its resting and its hover colour, with no word moving or changing size?
+- answered-by: builder
+- writes: text link press colour
+- yields-to: vault.press-state, level 2
+- source: MDN, "Styling links" (as read Dec 2026): make links react "in some way when hovered/focused, and in a slightly different way when activated", with `:active` written after `:hover` or it is overridden; GOV.UK Frontend, functional colours (as read Dec 2026): link blue, a darker blue on hover, black when active; strength: platform documentation
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Step the colour once for hover and once more for `:active`, darker on a light ground and lighter on a dark one, and write the `:active` rule last.
+- parts: link
+- reasons: design-critique/references/links.md#a-pressed-link
+- ledger: TXL-6
+- status: staged
