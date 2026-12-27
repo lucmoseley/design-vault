@@ -623,11 +623,28 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: look
 - writes: link hue
 - yields-to: vault.logo-anchors, level 2
-- source: NN/g, "Beyond Blue Links" (2015): "While blue is still the safest link color, other colors work just as well as long as the links stand out clearly from the body text"; NN/g, Nielsen, "Guidelines for Visualizing Links" (2004, editor's note 2026): underlining is "essential if you use link colors such as reds or greens"; GOV.UK Design System, Links (as read Dec 2026): blue, and white on dark grounds; strength: design-system guidance
+- source: NN/g, "Beyond Blue Links" (2015): "While blue is still the safest link color, other colors work just as well as long as the links stand out clearly from the body text"; GOV.UK Design System, Links (as read Dec 2026): blue, and white on dark grounds; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Colour text links in the project's action colour, or blue where it has none, with one lighter step for dark grounds; where it is a red or a green, keep the underline `vault.link-style` lets other colours drop.
+- target: Colour text links in the project's action colour, or blue where it has none, with one lighter step for dark grounds.
+- parts: link
+- reasons: design-critique/references/links.md#the-hue-of-a-link
+- ledger: TXL-3
+- status: staged
+
+### vault.link-red-green
+- applies-when: web-surface; every link in running text whose colour is a red or a green
+- question: Is every red or green link in running text underlined at rest, even where its colour stands 3:1 clear of the words around it?
+- answered-by: script
+- writes: underline on red and green links
+- yields-to: none
+- source: NN/g, Nielsen, "Guidelines for Visualizing Links" (2004, editor's note 2026): "underlining is essential if you use link colors such as reds or greens, which cause problems for users with common forms of color-blindness"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Underline red and green links in text at rest, whatever their contrast.
+- script: owed
 - parts: link
 - reasons: design-critique/references/links.md#the-hue-of-a-link
 - ledger: TXL-3
@@ -689,7 +706,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - question: Does each link inside a sentence cover only the words that name where it goes, never the whole of a longer sentence and never the full stop or comma after it?
 - answered-by: look
 - writes: linked words
-- yields-to: vault.link-text, vault.new-tab-mark, vault.file-link
+- yields-to: vault.link-text, vault.new-tab-mark, vault.file-link, vault.login-link
 - source: Atlassian, Link usage (as read Dec 2026): "Only link the words that are necessary to clarify where the link goes. Don't link the entire sentence", a verb included only where it tells links apart; GOV.UK Design System, Links (as read Dec 2026): "make sure that the linked text does not include the full stop"; USWDS, Link, research findings (2021): "Long link text can be hard to read or understand"; strength: design-system guidance
 - era: timeless
 - owner: vault
@@ -733,23 +750,23 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.page-links
-- applies-when: web-surface; every link in a page's main content
+- applies-when: web-surface; every link in a page's main content, but not a citation or an entry in a closing block of further reading
 - question: Does every link in the main content serve what the page is for, with none that only leads the visitor off it?
 - answered-by: whole-page
 - writes: which links a page carries
 - yields-to: level 2
-- source: Atlassian, Link usage (as read Dec 2026): "Using too many links can overwhelm other, more important information on a page", so ask "whether or not the linked resource is helpful or distracting to the current task"; USWDS, Link (as read Dec 2026): "Be judicious with links to better identify necessary calls to action"; GOV.UK, "Write effective links" (as read Dec 2026): do not "link to the same place constantly throughout your page"; strength: design-system guidance
+- source: Atlassian, Link usage (as read Dec 2026): "Using too many links can overwhelm other, more important information on a page", so ask "whether or not the linked resource is helpful or distracting to the current task"; USWDS, Link (as read Dec 2026): "Be judicious with links to better identify necessary calls to action"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
-- target: Keep a link only where the visitor may need it to do what they came for, and link one place once or twice, not at every mention.
+- target: Keep a link only where the visitor may need it to do what they came for.
 - reasons: design-critique/references/links.md#how-many-links
 - ledger: TXL-13
 - status: staged
 
 ### vault.new-tab
 - applies-when: web-surface; every link and every button that opens a page
-- question: Does each open in the same tab, save where leaving would lose what the visitor has entered or is playing, or, on a computer, where they need the two side by side, as with a PDF?
+- question: Does each open in the same tab, save where leaving would lose what the visitor has entered or is playing, or where they need the two side by side, as with a PDF?
 - answered-by: code
 - writes: where a link opens
 - yields-to: none
@@ -778,10 +795,10 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - ledger: TXL-14
 - status: staged
 
-### vault.new-tab-mark-look
+### vault.new-tab-visible
 - applies-when: web-surface; every link that opens a new tab or window
 - question: Can a sighted visitor tell before following it that such a link opens a new tab, from words in it, an icon beside it, or one line above a run of such links?
-- answered-by: look
+- answered-by: code
 - writes: new-tab warning in sight
 - yields-to: vault.new-tab-mark
 - source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a warning spoken in assistive technology" and "a visual warning/indication"; strength: design-system guidance
@@ -829,7 +846,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.login-link
 - applies-when: web-surface; every link shown to signed-out visitors whose page needs a sign-in, a membership or payment to read, but not a link whose words already say so ("Sign in", "Your account")
 - question: Does each link to a page behind a sign-in or a paywall say so before it is followed, in words or by a lock icon that has a text name?
-- answered-by: builder
+- answered-by: code
 - writes: access marker
 - yields-to: level 2
 - source: USWDS, Link (as read Dec 2026): "Use text or an indicator like a lock icon to signal any link that is not available publicly. This includes links behind a login or other authentication like a paywall"; GOV.UK, "Write effective links" (as read Dec 2026), which bars such external links altogether: users must reach content "without having to pay or register to see it"; strength: design-system guidance
@@ -875,7 +892,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.task-cost
 - applies-when: web-surface; every list of links to tasks or services where at least one has a fee
 - question: Does each task that costs money show its amount straight after the link's words, on the same item, before the visitor follows it?
-- answered-by: builder
+- answered-by: code
 - writes: task cost placement
 - yields-to: level 2
 - source: GOV.UK Design System, Step by step navigation, "Costs" (as read Dec 2026): "If there is a cost for completing a task, show it after the link text"; strength: design-system guidance

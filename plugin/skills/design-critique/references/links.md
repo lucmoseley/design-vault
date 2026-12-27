@@ -16,11 +16,11 @@ Records: `vault.link-text`, `vault.link-text-unique`.
 
 ### The hue of a link
 
-Record: `vault.link-hue`.
+Records: `vault.link-hue`, `vault.link-red-green`.
 
 - **Why.** Blue is the colour people most expect of a link, and any other works nearly as well once it stands clear of the text and means only one thing.
 - **Trade-off.** Reds and greens are the hues colour-blind readers lose, so there the underline stays. An editorial page may leave links in the text colour and rely on the underline. The record then has nothing to judge.
-- **Clash.** `vault.status-hue` gives blue to information and red to errors. A brand whose action colour is red keeps it for links, underlined.
+- **Clash.** `vault.status-hue` gives blue to information and red to errors. A brand whose action colour is red keeps it for links, underlined. `vault.link-style` lets a colour at 3:1 replace the underline; for a red or a green, `vault.link-red-green` does not.
 
 ### The underline
 
@@ -52,14 +52,14 @@ Records: `vault.link-count`, `vault.page-links`.
 
 - **Why.** Each link is a small decision that breaks the reading.
 - **Trade-off.** No source gives a number, for a passage or a page. Two a sentence leaves room for a pair ("terms and privacy policy"), and reference text that links its terms is left out.
-- **Clash.** None known.
+- **Clash.** `vault.related-links` gathers optional reading at the end, which `vault.page-links` leaves alone.
 
 ### New tabs
 
-Records: `vault.new-tab`, `vault.new-tab-mark`, `vault.new-tab-mark-look`.
+Records: `vault.new-tab`, `vault.new-tab-mark`, `vault.new-tab-visible`.
 
 - **Why.** A new tab breaks the Back button and can go unnoticed by someone who cannot see it open. Anyone who wants one can open it themselves.
-- **Trade-off.** Losing a part-filled form is worse than an extra tab. NN/g also saw new tabs welcomed on a computer when people compared pages or read a PDF beside one.
+- **Trade-off.** Losing a part-filled form is worse than an extra tab. NN/g also saw new tabs welcomed when people compared pages or read a PDF beside one.
 - **Clash.** Atlassian opens external sites in a new tab. The record follows GOV.UK and NN/g, for whom leaving the site is not a reason.
 
 ### Links to other sites

@@ -701,7 +701,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 
 ### vault.link-press
 - applies-when: web-surface; every text link
-- question: While a text link is held down, is the press shown by a change of text or underline colour alone, with no word moving or changing size?
+- question: While a text link is held down, does its text, its underline or its ground change colour, with no word moving or changing size?
 - answered-by: builder
 - writes: text link press colour
 - yields-to: level 2
