@@ -29,6 +29,7 @@
     <line id="line-faint" x1="0" y1="20" x2="300" y2="20" stroke="#ddd" stroke-width="2"/>
     <path id="path-faint" d="M0 40H300" stroke="#ddd" stroke-width="2"/>
     <polyline id="slope-faint" points="10,100 90,70" stroke="#ddd" stroke-width="2"/>
+    <polyline id="flat-faint" points="150,20 180,20.2 210,20" stroke="#ddd" stroke-width="2" transform="translate(0 85)"/>
     <line id="line-target" x1="0" y1="59" x2="300" y2="59" stroke="#555" stroke-width="2"/>
     <rect id="bar" x="100" y="60" width="40" height="50" fill="#767676"/>
   </svg>
@@ -47,6 +48,10 @@
     <rect width="300" height="120" fill="#fff"/>
     <polyline id="line-clear" points="10,20 100,60 190,20" fill="transparent" stroke="#333" stroke-width="2"/>
     <polyline id="line-zero" points="10,60 100,100 190,60" fill-opacity="0" stroke="#333" stroke-width="2"/>
+    <rect id="track-clear" x="20" y="80" width="80" height="20" fill="transparent" stroke="#767676" stroke-width="2"/>
+    <rect id="bar-clear" x="21" y="81" width="78" height="18" fill="#999"/>
+    <rect id="edged" x="120" y="80" width="40" height="30" fill="#444" stroke="#000" stroke-width="2"/>
+    <rect id="hairline" x="180" y="80" width="1" height="30" fill="#ddd" stroke="#ddd"/>
     <rect id="pale" x="220" y="20" width="20" height="60" fill="#ddd"/>
     <rect id="dark" x="260" y="20" width="20" height="60" fill="#333"/>
   </svg>
@@ -54,4 +59,19 @@
 <figure id="chart-blend" style="position: relative; height: 80px">
   <div id="left" style="position: absolute; left: 20px; top: 20px; width: 60px; height: 40px; background: #333"></div>
   <div id="right" style="position: absolute; left: 70px; top: 20px; width: 60px; height: 40px; background: #444; transform: rotate(3deg)"></div>
+</figure>
+<figure id="chart-dots">
+  <svg width="1100" height="480" viewBox="0 0 1100 480">
+    <rect width="1100" height="480" fill="#fff"/>
+    <path id="dots" d="M10 10a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M500 200a1 1 0 1 0 2 0a1 1 0 1 0 -2 0M1080 460a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" fill="#333"/>
+    <path id="styled" style="d: path('M100 100H200V200H100Z')" fill="#333"/>
+  </svg>
+</figure>
+<figure id="chart-gradient">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <defs><linearGradient id="fade"><stop offset="0" stop-color="#1a5fb4"/><stop offset="1" stop-color="#fff"/></linearGradient></defs>
+    <rect id="plot" width="300" height="120" fill="#f4f4f4"/>
+    <path id="area" d="M0 100L100 40L300 80V120H0Z" fill="url(#fade)"/>
+    <rect id="hover" width="300" height="120" fill="transparent"/>
+  </svg>
 </figure>

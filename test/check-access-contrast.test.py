@@ -834,14 +834,35 @@ class ChartMarks(unittest.TestCase):  # #505
         self.assertIn("against rect#part-a", self.faults["rect#part-b"])
 
     def test_a_shape_whose_fill_encloses_nothing_is_read_by_its_stroke(self):
-        for subject in ("line#line-faint", "path#path-faint", "polyline#slope-faint"):
+        for subject in (
+            "line#line-faint",
+            "path#path-faint",
+            "polyline#slope-faint",
+            "polyline#flat-faint",
+        ):
             self.assertIn("1.36:1 (#dddddd)", self.faults[subject])
 
     def test_a_bar_is_not_read_against_a_line_it_touches(self):
         self.assertIn("rect#bar", self.ratios)
 
+    def test_a_small_or_styled_shape_with_a_fill_is_read_by_it(self):
+        for subject in ("path#dots", "path#styled"):
+            self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
+
     def test_a_bar_over_all_of_a_tracks_fill_is_read_against_its_border(self):
-        self.assertIn("against the border of rect#track", self.faults["rect#bar-full"])
+        for bar, track in (("bar-full", "track"), ("bar-clear", "track-clear")):
+            self.assertIn(
+                f"against the border of rect#{track} ", self.faults[f"rect#{bar}"]
+            )
+
+    def test_a_filled_mark_is_read_against_its_own_border(self):
+        self.assertIn("against its own border (#000000)", self.faults["rect#edged"])
+
+    def test_a_mark_with_a_border_of_its_own_colour_is_read_as_one(self):
+        self.assertIn("against the chart's ground", self.faults["rect#hairline"])
+
+    def test_a_plot_under_gradient_marks_alone_is_ground(self):
+        self.assertNotIn("rect#plot", self.faults)
 
     def test_a_bordered_mark_whose_fill_is_covered_is_not_read_by_its_border(self):
         self.assertIn("circle#dot-over", self.ratios)

@@ -63,6 +63,8 @@ ADJ_PX = 2  # guess, #501
 RING_REACH = maths.BLEND_PX + RING_PX
 CHART_EDGE = 1
 ID_BLUE = 167  # guess, #501
+FILL_SIDE = 2048  # guess, #505
+FILL_ALPHA = 127  # guess, #505
 
 
 TableError = rule_table.TableError
@@ -334,16 +336,18 @@ MARK_JS = (
   window.__contrastMarks = [];
   const withAlpha = (c, a) => [...c.slice(0, 3), c[3] * a];
   const seen = (paint) => (paint && paint[3] === 0 ? null : paint);
-  const enclosesArea = (m, rule) => {
+  const enclosesArea = (m, cs) => {
     if (m.localName === 'line') return false;
     if (!m.matches('path, polyline, polygon')) return true;
-    const b = m.getBBox();
-    if (!b.width || !b.height) return false;
-    const side = 64;
-    const pen = new OffscreenCanvas(side, side).getContext('2d');
-    pen.setTransform(side / b.width, 0, 0, side / b.height, -b.x * side / b.width, -b.y * side / b.height);
-    pen.fill(new Path2D(m.localName === 'path' ? m.getAttribute('d') : `M${m.getAttribute('points')}`), rule);
-    return pen.getImageData(0, 0, side, side).data.some((v) => v > 0);
+    const b = m.getBBox(), t = m.getScreenCTM();
+    if (!t || !b.width || !b.height) return false;
+    const sx = Math.min(Math.hypot(t.a, t.b), FILL_SIDE / b.width), sy = Math.min(Math.hypot(t.c, t.d), FILL_SIDE / b.height);
+    const w = Math.ceil(b.width * sx), h = Math.ceil(b.height * sy);
+    if (!w || !h) return false;
+    const pen = new OffscreenCanvas(w, h).getContext('2d');
+    pen.setTransform(sx, 0, 0, sy, -b.x * sx, -b.y * sy);
+    pen.fill(new Path2D(m.localName === 'path' ? cs.d.slice(6, -2) : `M${m.getAttribute('points')}`), cs.fillRule);
+    return pen.getImageData(0, 0, w, h).data.some((v, i) => i % 4 === 3 && v > FILL_ALPHA);
   };
   for (const sel of charts) for (const c of document.querySelectorAll(sel)) {
     if (!shown(c)) continue;
@@ -360,7 +364,7 @@ MARK_JS = (
       let fill = null, stroke = null;
       if (m.closest('svg')) {
         if (!m.matches(SHAPES) || m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
-        if (cs.fill !== 'none' && enclosesArea(m, cs.fillRule)) fill = solid(cs.fill) ? withAlpha(rgba(cs.fill), parseFloat(cs.fillOpacity) * o) : 'pattern';
+        if (cs.fill !== 'none' && enclosesArea(m, cs)) fill = solid(cs.fill) ? withAlpha(rgba(cs.fill), parseFloat(cs.fillOpacity) * o) : 'pattern';
         if (cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0) stroke = solid(cs.stroke) ? withAlpha(rgba(cs.stroke), parseFloat(cs.strokeOpacity) * o) : 'pattern';
       } else {
         if (m.children.length || /\S/.test(m.textContent)) continue;
@@ -369,22 +373,24 @@ MARK_JS = (
         const side = SIDES.find((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`]));
         if (side) stroke = withAlpha(rgba(cs[`border${side}Color`]), o);
       }
+      const bounded = !!fill;
       fill = seen(fill);
       stroke = seen(stroke);
       if (!fill && !stroke) continue;
       const off = isUnneeded(m);
       unneededFound ||= off;
-      if (fill === 'pattern' || stroke === 'pattern') { patterned.push(label(m)); continue; }
-      marks.push({ el: m, subject: label(m), fill, stroke, unneeded: off, rect: box(m.getBoundingClientRect()) });
+      if (fill === 'pattern' || stroke === 'pattern') { patterned.push({ subject: label(m), rect: box(m.getBoundingClientRect()) }); continue; }
+      marks.push({ el: m, subject: label(m), fill, stroke, bounded, unneeded: off, rect: box(m.getBoundingClientRect()) });
     }
-    const holdsAll = (k) => marks.length > 1 && marks.every((o, j) => j === k ||
+    const held = marks.length > 1 ? marks : patterned;
+    const holdsAll = (k) => held.length > 0 && held.every((o) => o === marks[k] ||
       (marks[k].rect[0] <= o.rect[0] && marks[k].rect[1] <= o.rect[1] && marks[k].rect[2] >= o.rect[2] && marks[k].rect[3] >= o.rect[3]));
     const kept = marks.filter((_, k) => !holdsAll(k));
     c.setAttribute('data-contrast-chart', '');
     const first = window.__contrastMarks.length;
     window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke, unneeded: m.unneeded })));
-    chartsOut.push({ subject: label(c), why: null, rect: box(c.getBoundingClientRect()), patterned, unneededFound,
-      marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke, unneeded: m.unneeded })) });
+    chartsOut.push({ subject: label(c), why: null, rect: box(c.getBoundingClientRect()), patterned: patterned.map((m) => m.subject), unneededFound,
+      marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke, bounded: m.bounded, unneeded: m.unneeded })) });
   }
   const strayCharts = [];
   if (undeclared.chart) for (const el of document.querySelectorAll('canvas, svg')) {
@@ -411,7 +417,7 @@ MARK_JS = (
   }
   return { photo, iconOnly, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced };
 }
-"""
+""".replace("FILL_SIDE", str(FILL_SIDE)).replace("FILL_ALPHA", str(FILL_ALPHA))
 )
 
 FILLS_JS = (
@@ -705,7 +711,9 @@ def _chart_faults(chart, shots, table):
     for k, mark in marks.items():
         owner, part = every if mark.get("unneeded") else needed
         filled = mark["fill"] is not None
-        region = (owner == k) & (part == (0 if filled else 1))
+        region = owner == k
+        if mark["fill"] != mark["stroke"]:
+            region &= part == (0 if filled else 1)
         if not region.any():
             continue
         paint = np.array(mark["fill"] if filled else mark["stroke"], dtype=float)
@@ -727,7 +735,7 @@ def _chart_faults(chart, shots, table):
                         continue
                     if p == 0 and j != k:
                         paint_j, what = other["fill"], other["subject"]
-                    elif p == 1 and (j == k or other["fill"] is not None):
+                    elif p == 1 and (j == k or other["bounded"]):
                         paint_j = other["stroke"]
                         what = (
                             "its own border"
