@@ -1,6 +1,6 @@
 # Lists and headings
 
-What a heading says, how many heading levels a page uses and how they are numbered, how lists are marked, indented and spaced, and what order options come in. The source checks behind the records are on design-vault#790: https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129418427
+The source checks behind the records are on design-vault#790: https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129418427
 
 Where a project's rules file and a record here disagree, [source precedence](house-principles.md#source-precedence) decides. How large each heading is belongs to [type-scale.md](type-scale.md#each-heading-levels-size), the space above one to [text-presentation.md](text-presentation.md#space-above-a-heading), and a bullet's shape to [text-presentation.md](text-presentation.md#list-markers).
 
@@ -21,7 +21,7 @@ Records: `vault.one-h1`, `vault.heading-outline`.
 
 - **Why.** Screen reader users jump from heading to heading, and a missing level leaves them wondering what they passed.
 - **Trade-off.** The levels a design wants by size may not be the ones the outline needs, so size is set by style and not by level.
-- **Clash.** `vault.heading-role-size` asks that no level is picked for its size. These records check the count and order that result.
+- **Clash.** `vault.heading-role-size` asks that no level is picked for its size.
 
 ### How many heading levels
 
@@ -36,7 +36,7 @@ Record: `vault.heading-levels`.
 Record: `vault.heading-length`.
 
 - **Why.** People scan headings and read the first words. A long one wraps to four or five lines on a phone, and search results cut a title near 65 characters.
-- **Trade-off.** A heading that states a finding needs more words than a label does. The limit leaves room for a short sentence, and gives way where cutting would lose the meaning.
+- **Trade-off.** A heading that states a finding needs more words than a label does. The limit leaves room for a short sentence.
 - **Clash.** `vault.trust-plain-words` caps the sentences of task text at 25 words. This record is the tighter of the two for a heading.
 
 ### The h1 and the page title
@@ -68,7 +68,7 @@ Records: `vault.auto-numbering`, `vault.number-in-html`.
 Record: `vault.heading-indent`.
 
 - **Why.** Headings on one edge can be scanned in a straight line down the page. Stepped ones look scattered.
-- **Trade-off.** Indents do show level at a glance in a tree or a contents list, which this record leaves alone, as it does a centred heading.
+- **Trade-off.** Indents do show level at a glance in a tree or a contents list.
 - **Clash.** `vault.alignment-lines` sets where the shared edge falls.
 
 ### Bullets or numbers
@@ -84,8 +84,8 @@ Record: `vault.list-type`.
 Records: `vault.marker-size`, `vault.marker-colour`.
 
 - **Why.** The marker shows where an item starts, and the item is what the reader came for. A number says something too, so it stays readable.
-- **Trade-off.** A step number drawn as a large badge is a feature of its own, which these records leave alone. An accent on bullets adds a little brand to a plain list, and costs some of the accent's force elsewhere.
-- **Clash.** `vault.list-marker` sets the marker's shape. `vault.text-accent` limits accent colour in the words themselves.
+- **Trade-off.** A step number drawn as a large badge is a feature of its own. An accent on bullets adds a little brand to a plain list, and costs some of the accent's force elsewhere.
+- **Clash.** `vault.text-accent` limits accent colour in the words themselves.
 
 ### Which numbers a list uses
 
@@ -140,7 +140,7 @@ Record: `vault.entry-gap`.
 Record: `vault.option-order`.
 
 - **Why.** Sizes in A to Z order are out of sequence, and few visitors know what a designer called a thing. Where they do know the name, as with countries, the alphabet is quickest.
-- **Trade-off.** GOV.UK starts from the alphabet because most-picked-first can favour one group of people over another. Atlassian avoids it because the order changes with the language. The record takes GOV.UK's order for names and for groups of people, sorted afresh in each language, and use or logic for the rest.
+- **Trade-off.** GOV.UK starts from the alphabet because most-picked-first can favour one group of people over another. Atlassian avoids it because the order changes with the language.
 - **Clash.** `vault.option-sets` groups a long set and promotes the filters that matter. This record orders the options within each group.
 
 ### Items under a parent
