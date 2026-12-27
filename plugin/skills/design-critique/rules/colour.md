@@ -428,7 +428,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.calm-colour-share
 - applies-when: any; the whole asset, every view, against the tone the brief or direction card states in its tone line
-- question: Where the brief's energy is calm, is a tenth of the page or less in colour (OKLCH chroma 0.05 or more)?
+- question: Where the brief's energy is calm, is a tenth of the page or less in colour (OKLCH chroma 0.05 or more), a page framed in it counted as area and not as colour?
 - answered-by: script
 - writes: share of surface in colour
 - yields-to: none

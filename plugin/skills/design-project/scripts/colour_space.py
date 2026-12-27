@@ -113,6 +113,12 @@ def oklch(c):
     )
 
 
+def tint(c, page):
+    _, *own = oklab(c)
+    _, *under = oklab(page)
+    return min(math.hypot(*own), math.dist(own, under))
+
+
 # The CIEDE2000 difference, as Sharma, Wu and Dalal give it: https://hajim.rochester.edu/ece/sites/gsharma/ciede2000/
 def de2000(lab1, lab2):
     l1, a1, b1 = lab1

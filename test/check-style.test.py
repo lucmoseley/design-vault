@@ -268,7 +268,17 @@ class RecordsOnAPage(unittest.TestCase):
         cls.browser = stack.enter_context(style.runner.chromium())
         cls.folder = pathlib.Path(stack.enter_context(tempfile.TemporaryDirectory()))
 
-    def finding(self, rid, body, *, css="", parts=None, headers=None, widths=(320,)):
+    def finding(
+        self,
+        rid,
+        body,
+        *,
+        css="",
+        parts=None,
+        headers=None,
+        widths=(320,),
+        brief=None,
+    ):
         page = self.folder / "page.html"
         page.write_text(paged(body, css), encoding="utf8")
         with open(TABLE, encoding="utf8") as fh:
@@ -287,7 +297,7 @@ class RecordsOnAPage(unittest.TestCase):
             widths=list(widths),
             heights=style.conditions.HEIGHTS,
             parts=parts,
-            brief={},
+            brief=brief or {},
             timeout=style.runner.LOAD_TIMEOUT_MS,
         )
         (found,) = style.for_every([rid], style.merged(ran))
@@ -630,6 +640,7 @@ class RecordsOnAPage(unittest.TestCase):
                 "oklch(32% 0 0)",
                 "fail",
             ),
+            ("a pale cream panel on navy", navy, "#f5ecd7", "fail"),
             ("a tinted ground on white", "#fff", "oklch(85% 0.04 80)", "fail"),
         ):
             with self.subTest(name):
@@ -640,6 +651,133 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(
                     (answer, len(missed)), (want, 1 if want == "fail" else 0), missed
+                )
+
+    def test_a_side_border_of_1px_is_a_divider_and_a_wider_one_an_accent_895(self):
+        body, accents = "", set()
+        for side in ("left", "right"):
+            thin = f"border-{side}: 1px solid #d4d4d4"
+            body += f"""
+                <div style="display: flex; height: 300px">
+                <nav id="rail-{side}" style="{thin}">Guides</nav>
+                <nav id="short-rail-{side}" style="height: 90px; {thin}">Guides</nav>
+                </div>
+                <table><tr><td id="cell-{side}" style="{thin}">£24</td></tr></table>
+                <div id="coloured-{side}" style="border-{side}: 4px solid #1d4ed8">A</div>
+                <div id="neutral-{side}" style="border-{side}: 2px solid #d4d4d4">A</div>
+                <div id="bordered-card-{side}" style="border: 1px solid #d4d4d4;
+                border-{side}: 2px solid #1d4ed8">A</div>"""
+            accents |= {
+                f"div#{name}-{side}"
+                for name in ("coloured", "neutral", "bordered-card")
+            }
+        self.assertEqual(set(self.missed("vault.side-accent", body)[1]), accents)
+
+    def test_a_framed_page_is_area_and_not_colour_in_the_calm_share_894(self):
+        routine = "<body style='background: #fde68a'>Routine"
+
+        def framed(css, attrs="", page=routine):
+            return (
+                f'<iframe srcdoc="{page}" {attrs}'
+                f' style="display: block; border: 0; width: 100%; {css}"></iframe>'
+            )
+
+        def nav(height, colour, css=""):
+            return (
+                f'<nav style="height: {height}px; background: {colour}; {css}"></nav>'
+            )
+
+        frame, screen = framed("height: 600px"), framed("height: 100vh")
+        fixed = "position: fixed; inset: 0 0 auto"
+        hidden = framed("height: 600px; visibility: hidden")
+        policy = (
+            "<meta http-equiv='Content-Security-Policy'"
+            " content=&quot;style-src 'none'&quot;><body bgcolor='#fde68a'>Routine"
+        )
+        dialog = (
+            "<dialog style='background: #2563eb; width: 100%; height: 100%'>Plan"
+            "</dialog><script>document.querySelector('dialog').showModal()</script>"
+        )
+        drawing = (
+            "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'>"
+            "<rect width='100%25' height='100%25' fill='%232563eb'/></svg>"
+        )
+        for name, body, want in (
+            ("a neutral nav over the frame", nav(48, "#f5f5f5") + frame, None),
+            ("a coloured nav over the frame", nav(200, "#fde68a") + frame, 0.25),
+            (
+                "a coloured nav fixed over a frame before it",
+                framed("height: 800px") + nav(200, "#2563eb", fixed),
+                0.25,
+            ),
+            (
+                "a coloured nav fixed over a frame after it",
+                nav(200, "#2563eb", fixed) + framed("height: 800px"),
+                0.25,
+            ),
+            (
+                "a neutral nav fixed over a full-screen frame",
+                screen + nav(48, "#f5f5f5", fixed),
+                None,
+            ),
+            ("a page that is all frame", screen, None),
+            ("a hidden frame on white", f"<div>{hidden}</div>", None),
+            (
+                "a hidden frame on a colour",
+                f'<div style="background: #2563eb">{hidden}</div>'
+                '<div style="height: 200px"></div>',
+                0.75,
+            ),
+            (
+                "a frame in a shadow root",
+                '<div><template shadowrootmode="closed">'
+                + framed("height: 600px; transition: filter 5s")
+                + "</template></div>",
+                None,
+            ),
+            (
+                "a framed page with transitions of its own",
+                framed(
+                    "height: 600px",
+                    page=f"<style>:root {{ transition: all 5s }}</style>{routine}",
+                ),
+                None,
+            ),
+            (
+                "a framed page whose policy bars injected styles",
+                framed("height: 600px", page=policy),
+                None,
+            ),
+            (
+                "a framed page with a dialog open",
+                framed("height: 600px", page=dialog),
+                None,
+            ),
+            ("a sandboxed frame", framed("height: 600px", "sandbox"), None),
+            (
+                "a lazy frame that never loaded",
+                '<div style="height: 20000px"></div>'
+                + framed("height: 600px", 'loading="lazy"'),
+                None,
+            ),
+            (
+                "the page's own drawing in an object",
+                f'<object data="{drawing}" style="display: block; width: 100%;'
+                ' height: 200px"></object><div style="height: 600px"></div>',
+                0.25,
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding(
+                    "vault.calm-colour-share",
+                    body,
+                    css="body { margin: 0 }",
+                    brief={"energy": "calm"},
+                )
+                self.assertEqual(got["unjudged"], [])
+                self.assertEqual(got["answer"], "fail" if want else "pass", got)
+                self.assertEqual(
+                    [m["value"] for m in got["misses"]], [want] if want else []
                 )
 
     def test_a_footer_with_no_owner_block_declared_is_no_match_892(self):

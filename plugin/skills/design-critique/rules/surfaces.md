@@ -592,12 +592,12 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.side-accent
-- applies-when: web-surface; every block marked by a border on one side
+- applies-when: web-surface; every block whose left or right border is wider than 1 px and wider than its top one; a side border of 1 px or less is a divider
 - question: Is a side border kept to a block that is a distinct kind of content (a quote, an example, an aside, an alert) or to the active item of a navigation list, used sparingly, and never the only cue for information a visitor must not miss?
 - answered-by: script
 - writes: side border
 - yields-to: level 2
-- source: GOV.UK Design System, Inset text: a 10px left border for "quotes, examples, additional information", "Use inset text very sparingly", and not for "very important information" (govuk-frontend v6.6.0, as read Oct 2026); Refactoring UI, "Use accent borders to add color to a bland design", alerts and active navigation (Wathan and Schoger, 2018); strength: design-system guidance
+- source: GOV.UK Design System, Inset text: a 10px left border for "quotes, examples, additional information", "Use inset text very sparingly", and not for "very important information" (govuk-frontend v6.6.0, as read Oct 2026); Refactoring UI, "Use accent borders to add color to a bland design", alerts and active navigation (Wathan and Schoger, 2018); the 1 px cut: impeccable 4.5.0, craft-floor.md:35, a coloured side border "above 1px"; strength: design-system guidance
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
@@ -617,7 +617,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: value
-- inputs: the contrast ratio of each neutral level against the page ground; the gap between neighbouring levels. On a dark page a tinted ground, such as a status wash, is no neutral level: one whose OKLCH chroma and whose distance from the page ground in OKLab a and b are both 0.025 or more, a cut measured on two published dark palettes (R893-1)
+- inputs: the contrast ratio of each neutral level against the page ground; the gap between neighbouring levels. On a page whose ground's luminance is under 0.179, a dark tinted ground, such as a status wash, is no neutral level. It is tinted where its own luminance is under 0.179 too, and its OKLCH chroma and its distance from the page ground in OKLab a and b are each 0.025 or more (R893-2)
 - output: each neighbouring gap at vault.colour-distance's floor for large greys (near white, about 1.14:1); the set within about 1.3:1 of the page ground, so near white two steps reach the span and a third level alternates back toward the ground
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#the-step-between-neighbouring-grounds
