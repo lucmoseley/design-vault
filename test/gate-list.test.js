@@ -1,10 +1,9 @@
 "use strict";
 const assert = require("node:assert/strict");
 const { runInProcess } = require("./core-run-in-process.js");
-const fs = require("node:fs");
-const os = require("node:os");
 const path = require("node:path");
-const { after, test } = require("node:test");
+const { test } = require("node:test");
+const { gateScratch } = require("./gate-files.js");
 
 const ROOT = path.join(__dirname, "..");
 const SCRIPT = path.join(ROOT, "plugin", "skills", "design-round", "scripts", "gate.js");
@@ -195,11 +194,9 @@ test("list leaves out a staged record and every record the whole-page critic, th
 });
 
 test("the build stage gives the footer-ground record only for a candidate that declares an owner block (#892)", () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "gate-list-"));
-  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const { writeText } = gateScratch("gate-list-");
   const given = (selector) => {
-    const file = path.join(dir, "declared.json");
-    fs.writeFileSync(file, JSON.stringify({ declared: { "owner-block": selector } }));
+    const file = writeText("declared.json", JSON.stringify({ declared: { "owner-block": selector } }));
     const { status, out, err } = list(["--asset", "web-surface", "--reader", "builder", "--stage", "build", "--parts", file]);
     assert.equal(status, 0, out + err);
     return ids(out).includes("vault.footer-ground");

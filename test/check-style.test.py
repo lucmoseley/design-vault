@@ -266,6 +266,7 @@ class RecordsOnAPage(unittest.TestCase):
         page.write_text(paged(body, css), encoding="utf8")
         with open(TABLE, encoding="utf8") as fh:
             blocks = style.parse(fh.read())
+        self.assertIn(rid, [r.id for b in blocks for r in b.rules])
         parts = parts or {}
         blocks = [
             style.without(b._replace(rules=[r for r in b.rules if r.id == rid]), parts)
@@ -282,7 +283,7 @@ class RecordsOnAPage(unittest.TestCase):
             brief={},
             timeout=style.runner.LOAD_TIMEOUT_MS,
         )
-        (found,) = style.merged(ran) or [style._finding(rid)]
+        (found,) = style.for_every([rid], style.merged(ran))
         return found
 
     def missed(self, rid, body, **given):
@@ -575,10 +576,27 @@ class RecordsOnAPage(unittest.TestCase):
             ),
             ("after the footer, darker", f"<footer>{links}</footer>{dark}", "pass"),
             (
-                "an article's footer darker still",
-                '<article><footer class="darker">By Ann</footer></article>'
-                f"<footer>{links}{dark}</footer>",
-                "pass",
+                "a contentinfo that is no footer element, on its ground",
+                f'<div role="contentinfo" style="background: #ddd">{links}{plain}</div>',
+                "fail",
+            ),
+            *(
+                (
+                    f"a footer in {tag}, darker still",
+                    f'<{tag} open><footer class="darker">By Ann</footer></{tag}>'
+                    f"<footer>{links}{dark}</footer>",
+                    "pass",
+                )
+                for tag in (
+                    "article",
+                    "aside",
+                    "section",
+                    "nav",
+                    "blockquote",
+                    "figure",
+                    "li",
+                    "dialog",
+                )
             ),
         ):
             with self.subTest(name):

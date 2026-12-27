@@ -427,6 +427,11 @@ def merged(ran):
     return list(out.values())
 
 
+def for_every(ids, found):
+    by_id = {f["id"]: f for f in found}
+    return [by_id.get(i) or _finding(i) for i in ids]
+
+
 def report(at, widths, found, *, looping, json_path):
     lines = [
         f"check-style: {at.url}",
@@ -530,12 +535,7 @@ def main(argv):
     if code:
         return code
     ran, looping = got
-    found = merged(ran)
-    ids = list(dict.fromkeys(r.id for r in at.rules))
-    found = sorted(
-        found + [_finding(i) for i in ids if i not in {f["id"] for f in found}],
-        key=lambda f: ids.index(f["id"]),
-    )
+    found = for_every(list(dict.fromkeys(r.id for r in at.rules)), merged(ran))
     answers_file.write(
         json_path,
         at.url,
