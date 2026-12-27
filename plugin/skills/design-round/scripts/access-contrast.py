@@ -333,6 +333,18 @@ MARK_JS = (
   const chartsOut = [];
   window.__contrastMarks = [];
   const withAlpha = (c, a) => [...c.slice(0, 3), c[3] * a];
+  const seen = (paint) => (paint && paint[3] === 0 ? null : paint);
+  const enclosesArea = (m, rule) => {
+    if (m.localName === 'line') return false;
+    if (!m.matches('path, polyline, polygon')) return true;
+    const b = m.getBBox();
+    if (!b.width || !b.height) return false;
+    const side = 64;
+    const pen = new OffscreenCanvas(side, side).getContext('2d');
+    pen.setTransform(side / b.width, 0, 0, side / b.height, -b.x * side / b.width, -b.y * side / b.height);
+    pen.fill(new Path2D(m.localName === 'path' ? m.getAttribute('d') : `M${m.getAttribute('points')}`), rule);
+    return pen.getImageData(0, 0, side, side).data.some((v) => v > 0);
+  };
   for (const sel of charts) for (const c of document.querySelectorAll(sel)) {
     if (!shown(c)) continue;
     if (c.matches('canvas, img') || c.querySelector('canvas, img')) {
@@ -348,7 +360,7 @@ MARK_JS = (
       let fill = null, stroke = null;
       if (m.closest('svg')) {
         if (!m.matches(SHAPES) || m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
-        if (cs.fill !== 'none') fill = solid(cs.fill) ? withAlpha(rgba(cs.fill), parseFloat(cs.fillOpacity) * o) : 'pattern';
+        if (cs.fill !== 'none' && enclosesArea(m, cs.fillRule)) fill = solid(cs.fill) ? withAlpha(rgba(cs.fill), parseFloat(cs.fillOpacity) * o) : 'pattern';
         if (cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0) stroke = solid(cs.stroke) ? withAlpha(rgba(cs.stroke), parseFloat(cs.strokeOpacity) * o) : 'pattern';
       } else {
         if (m.children.length || /\S/.test(m.textContent)) continue;
@@ -357,6 +369,8 @@ MARK_JS = (
         const side = SIDES.find((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`]));
         if (side) stroke = withAlpha(rgba(cs[`border${side}Color`]), o);
       }
+      fill = seen(fill);
+      stroke = seen(stroke);
       if (!fill && !stroke) continue;
       const off = isUnneeded(m);
       unneededFound ||= off;
@@ -660,8 +674,7 @@ def _ids(shot):
     return np.where((s[..., 2] == ID_BLUE) & (n >= 0), n, -1)
 
 
-ChartShots = collections.namedtuple("ChartShots", "every needed ground")
-MarkPixels = collections.namedtuple("MarkPixels", "owner part filled")
+_ChartShots = collections.namedtuple("_ChartShots", "every needed ground")
 
 
 def _mark_pixels(ids_px, ground_px, marks):
@@ -676,10 +689,10 @@ def _mark_pixels(ids_px, ground_px, marks):
     ids[np.isin(ids, unpainted)] = -1  # #906
     owner, part = ids // 2, ids % 2
     owner[ids < 0] = -1
-    return MarkPixels(owner, part, set(np.unique(owner[(owner >= 0) & (part == 0)])))
+    return owner, part
 
 
-def chart_faults(chart, shots, table):
+def _chart_faults(chart, shots, table):
     box = _clip(shots.ground.shape, chart["rect"], CHART_EDGE)
     ground_px = maths.window(shots.ground, box)
     marks = {m["index"]: m for m in chart["marks"]}
@@ -690,8 +703,8 @@ def chart_faults(chart, shots, table):
     ground_px = ground_px.astype(float)
     out, exempt, readings = [], [], []
     for k, mark in marks.items():
-        owner, part, fills = every if mark.get("unneeded") else needed
-        filled = k in fills
+        owner, part = every if mark.get("unneeded") else needed
+        filled = mark["fill"] is not None
         region = (owner == k) & (part == (0 if filled else 1))
         if not region.any():
             continue
@@ -714,7 +727,7 @@ def chart_faults(chart, shots, table):
                         continue
                     if p == 0 and j != k:
                         paint_j, what = other["fill"], other["subject"]
-                    elif p == 1 and (j == k or j in fills):
+                    elif p == 1 and (j == k or other["fill"] is not None):
                         paint_j = other["stroke"]
                         what = (
                             "its own border"
@@ -1133,26 +1146,27 @@ def measure(page, table, *, parts, absent, texts, fresh):
             )
     if any(c["marks"] for c in measured_charts):
         areas = [c["rect"] for c in measured_charts]
+
+        def shot(mode):
+            page.evaluate(prelude.labelled_js(MARKS_JS), mode)
+            taken = _shoot(page, areas, CHART_EDGE)
+            page.evaluate(prelude.labelled_js(MARKS_JS), None)
+            return taken
+
         with sheets.held_css(page, LABEL_CSS):
             with sheets.held_css(page, CHART_CSS):
-                page.evaluate(prelude.labelled_js(MARKS_JS), "id")
-                every = _shoot(page, areas, CHART_EDGE)
-                page.evaluate(prelude.labelled_js(MARKS_JS), None)
+                every = shot("id")
                 needed = every
                 if any(m["unneeded"] for c in measured_charts for m in c["marks"]):
-                    page.evaluate(prelude.labelled_js(MARKS_JS), "needed")
-                    needed = _shoot(page, areas, CHART_EDGE)
-                    page.evaluate(prelude.labelled_js(MARKS_JS), None)
-            page.evaluate(prelude.labelled_js(MARKS_JS), "hide")
-            shots = ChartShots(every, needed, _shoot(page, areas, CHART_EDGE))
-            page.evaluate(prelude.labelled_js(MARKS_JS), None)
+                    needed = shot("needed")
+            shots = _ChartShots(every, needed, shot("hide"))
         for c in measured_charts:
             if len({shot.shape for shot in shots}) > 1:
                 chart_q.unmeasured.append(
                     f"{c['subject']} changed size between its shots"
                 )
                 continue
-            faults, exempt, read = chart_faults(c, shots, table)
+            faults, exempt, read = _chart_faults(c, shots, table)
             chart_q.faults.extend(faults)
             chart_q.exempt.extend(
                 {
