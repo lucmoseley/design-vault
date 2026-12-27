@@ -7,7 +7,6 @@ import os
 import subprocess
 import sys
 import tempfile
-import types
 import unittest
 import unittest.mock
 
@@ -516,15 +515,21 @@ class Flash(unittest.TestCase):
                 self.assertEqual(bool(flash_faults(rgb, t, px, self.v)), fails)
 
 
-def sliding_text(fps, speed=400, px=4):
+# measured, #955: at 26 fps, the speed that catches a judge with no averaging
+TEXT_PX_S = 400
+
+
+def sliding_text(fps):
     line = Image.new("L", (3000, 140), 255)
     ImageDraw.Draw(line).text(
         (0, 0), "Millimi" * 6, font=ImageFont.load_default(120), fill=0, stroke_width=3
     )
     t = np.arange(0, 2, 1 / fps)
     rgb = [
-        line.crop((x, 0, x + 600, 140)).resize((600 // px, 140 // px), Image.BOX)
-        for x in (int(speed * at) for at in t)
+        line.crop((x, 0, x + 600, 140)).resize(
+            (600 // flow.CELL_PX, 140 // flow.CELL_PX), Image.BOX
+        )
+        for x in (int(TEXT_PX_S * at) for at in t)
     ]
     return np.repeat(np.stack(rgb)[..., None] / 255, 3, -1), t
 
@@ -533,31 +538,46 @@ class Flicker(unittest.TestCase):
     v = V["flash"]
 
     def steady(self, rgb, times):
-        found, _ = records.flickers(records.transitions(rgb, self.v), times, 4, self.v)
+        found, _ = records.flickers(
+            records.transitions(rgb, self.v), times, flow.CELL_PX, self.v
+        )
         return {(x, y) for f in found for x, y in f["points"]}
 
     def test_text_sliding_past_is_no_flicker_at_any_film_rate_955(self):
-        for fps in (60, 30, 26, 20):
+        for fps in (60, 30, 26, 15):
             with self.subTest(fps=fps):
                 self.assertEqual(len(self.steady(*sliding_text(fps))), 0)
 
-    def test_two_dots_blinking_in_turn_are_flickers_at_any_film_rate_955(self):
-        for fps in (60, 40, 30, 24):
-            t = np.arange(0, 2, 1 / fps)
-            on = (t * 20 % 2 >= 1).astype(float)[:, None, None, None]
-            rgb = np.ones((len(t), 30, 64, 3))
-            rgb[:, 10:14, 10:14], rgb[:, 10:14, 15:19] = on, 1 - on
-            with self.subTest(fps=fps):
-                self.assertEqual({x // 20 for x, _ in self.steady(rgb, t)}, {2, 3})
+    def test_dots_blinking_near_each_other_are_each_a_flicker_955(self):
+        for name, dots in {
+            "in turn": ((10, 0), (10, 0.5)),
+            "at two rates": ((4, 0), (8, 0)),
+            "staggered": ((5, 0), (5, 1 / 3), (5, 2 / 3)),
+        }.items():
+            for fps in (60, 30):
+                t = np.arange(0, 2, 1 / fps)
+                rgb = np.ones((len(t), 30, 64, 3))
+                for i, (hz, lag) in enumerate(dots):
+                    on = (t * hz + lag) % 1 >= 0.5
+                    rgb[:, 10:14, 10 + 5 * i : 14 + 5 * i] = on[:, None, None, None]
+                with self.subTest(name=name, fps=fps):
+                    self.assertEqual(
+                        {
+                            int(x / flow.CELL_PX - 10) // 5
+                            for x, _ in self.steady(rgb, t)
+                        },
+                        set(range(len(dots))),
+                    )
 
     def test_a_film_whose_frames_arrive_out_of_order_is_read_in_time_order_955(self):
-        film = flow._Film.__new__(flow._Film)
-        film.page = types.SimpleNamespace(viewport_size={"width": 8, "height": 8})
-        film.frames = []
+        page = unittest.mock.Mock(viewport_size={"width": 8, "height": 8})
+        film = flow._Film(page)
+        _, got = page.context.new_cdp_session.return_value.on.call_args.args
         for at, grey in ((10.02, 60), (10.0, 0), (10.06, 180), (10.04, 120)):
             png = io.BytesIO()
             Image.new("RGB", (8, 8), (grey,) * 3).save(png, "PNG")
-            film.frames.append((at, base64.b64encode(png.getvalue())))
+            data = base64.b64encode(png.getvalue()).decode()
+            got({"metadata": {"timestamp": at}, "data": data, "sessionId": 1})
         rgb, times = film.read(2)
         self.assertEqual([round(t, 2) for t in times], [0, 0.02, 0.04, 0.06])
         self.assertEqual([round(g * 255) for g in rgb[:, 0, 0, 0]], [0, 60, 120, 180])
