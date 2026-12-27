@@ -124,7 +124,8 @@ starting with # are skipped.
                   shut and true open, a menu trigger aria-haspopup, and no
                   other button shows and hides a panel; one whose second click
                   puts different text where the first drew some is put to
-                  review, and one that draws the same text again passes
+                  review, and one that only redraws text already there
+                  passes
   live-region     after each button and each failed submit, no live region
                   shows a message it held hidden at load, and none but
                   role=alert arrives with its message
@@ -341,7 +342,7 @@ TAP_JS = r"""
   const all = () => [...document.querySelectorAll("body *")];
   const LIVE = '[role="alert"], [role="status"], [role="log"], [aria-live]:not([aria-live="off"])';
   const DIALOGS = 'dialog[open], [role="dialog"], [role="alertdialog"]';
-  let log = null, skip = null, observer = null, marked = null, live0 = null, overs = null;
+  let log = null, skip = null, observer = null, marked = null, live0 = null, texts0 = null, overs = null;
   const note = (kind, what) => { if (log) log.push({ kind, what }); };
   const take = (records) => {
     for (const r of records) {
@@ -437,6 +438,16 @@ TAP_JS = r"""
       const fresh = new Set(all().filter((el) => drawn(el) && !marked.has(el)));
       return [...fresh].filter((el) => !fresh.has(el.parentElement));
     },
+    textsByParent() {
+      const texts = new Map();
+      for (const el of all().filter(drawn)) {
+        if (!texts.has(el.parentElement)) texts.set(el.parentElement, new Set());
+        texts.get(el.parentElement).add(text(el));
+      }
+      return texts;
+    },
+    snapTexts() { texts0 = this.textsByParent(); },
+    stoodAtSnap: (el) => !!texts0.get(el.parentElement)?.has(text(el)),
     hoverTargets() {
       const found = new Set();
       for (const s of hoverSelectors()) {
@@ -2695,26 +2706,27 @@ PLAIN_BUTTON = (
 
 PANELS_JS = """(els) => els.filter((e) => __st.text(e) && !e.closest(__st.DIALOGS)
   && !__st.liveOf(e) && !e.closest('[role=tooltip]'))"""
-LOST_JS = """([panels, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text }) => {
+LOST_JS = """([panels, beside, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text }) => {
   const there = fresh.filter((e) => e.parentElement === parent);
   if (there.some((e) => __st.text(e) === text)) return [];
-  const beside = new Set(panels.filter((p) => p.parent === parent).map((p) => p.text));
-  return [[__st.describe(el), __st.describe(there.find((e) => !beside.has(__st.text(e))))]];
+  return [[__st.describe(el), __st.describe(there.find((e) => !beside.get(parent)?.has(__st.text(e))))]];
 })"""
 
 
 def _lost_panels(page, button, shown):
-    panels = elements(page, PANELS_JS, shown)
+    drawn = elements(page, PANELS_JS, shown)
+    panels = elements(page, "(els) => els.filter((e) => !__st.stoodAtSnap(e))", drawn)
     if not panels:
         return []
     before = page.evaluate_handle(
         "(els) => els.map((el) => ({ el, parent: el.parentElement, text: __st.text(el) }))",
         panels,
     )
+    beside = page.evaluate_handle("() => __st.textsByParent()")
     page.evaluate("() => __st.mark()")
     pointer.click(page, button)
     fresh = elements(page, PANELS_JS, elements(page, "() => __st.revealed()"))
-    return page.evaluate(LOST_JS, [before, fresh])
+    return page.evaluate(LOST_JS, [before, beside, fresh])
 
 
 def check_expanded(run, line, ans):
@@ -2760,7 +2772,13 @@ def check_expanded(run, line, ans):
                 ans.miss(line, at, wrong)
             _shut(page, ov)
             ans.met(line)
-        for _, at, lost in trial(run, page, keep=PLAIN_BUTTON, after=_lost_panels):
+
+        def snap(p):
+            return p.evaluate("() => __st.snapTexts()")
+
+        for _, at, lost in trial(
+            run, page, keep=PLAIN_BUTTON, before=snap, after=_lost_panels
+        ):
             hidden = [was for was, now in lost if now is None]
             if hidden:
                 ans.miss(line, at, f"shows and hides {hidden[0]} with no aria-expanded")

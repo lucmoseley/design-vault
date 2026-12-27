@@ -13,6 +13,8 @@
 <section id="current"></section>
 <button type="button" id="next">Next tip</button>
 <section id="tip"></section>
+<button type="button" id="undo">Remove last set</button>
+<ol id="sets"></ol>
 <script>
   const byId = (id) => document.getElementById(id);
   const drawn = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
@@ -42,5 +44,12 @@
     tell();
   };
   tell();
+  const sets = ["Eight reps", "Seven reps", "Six reps"];
+  const list = () => byId("sets").replaceChildren(...sets.map((set) => drawn("li", set)));
+  byId("undo").onclick = () => {
+    sets.pop();
+    list();
+  };
+  list();
 </script>
 </html>

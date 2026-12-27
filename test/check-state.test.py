@@ -692,6 +692,7 @@ class ASecondClickThatEmpties(PageRun, unittest.TestCase):  # #889
                     ("", "Opening hours", 'div#announced "Nine to five"'),
                     ("#make", "Contact", 'div "Write to us"'),
                     ("#all", "Show all moves", 'li "Row"'),
+                    ("#more", "Show more stretches", 'li "Chin tuck"'),
                 )
             ],
         )
