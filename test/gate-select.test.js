@@ -121,6 +121,17 @@ test("the builder's direction stage gives the targets of the function and role r
   assert.ok(ids(ok(list(["--asset", "print", "--reader", "builder", "--stage", "direction"]))).includes("vault.print-build"));
 });
 
+test("a question or target that names `output` is printed with its lookup, whichever reader takes it, and one that does not is printed without (#779)", () => {
+  const buildLookupRecord = (id, by, words) => record(id, { by, stage: "role" })
+    .replace(`Does ${id} hold?`, `Does ${id} hold by ${words}?`).replace(`Build to ${id}.`, `Build to ${id} by ${words}.`)
+    .replace("- reasons:", "- inputs: the energy\n- output: calm: a tenth\n- reasons:");
+  const gate = writeText("lookup.md", `# lookup.md\n\n${buildLookupRecord("vault.share-whole", "whole-page", "`output`")}\n\n${buildLookupRecord("vault.share-look", "look", "`output`")}\n\n${buildLookupRecord("vault.plain-whole", "whole-page", "eye")}\n`);
+  const lookups = (...args) => [...ok(run("list", "--asset", "web-surface", ...args, gate)).matchAll(/^\d+\. (\S+) [^\n]*\n {3}Applies to: [^\n]*\n {3}`output`: calm: a tenth$/gm)].map((m) => m[1].replace(/:$/, ""));
+  assert.deepEqual(lookups("--reader", "whole-page"), ["vault.share-whole"]);
+  assert.deepEqual(lookups("--reader", "builder", "--stage", "direction").sort(), ["vault.share-look", "vault.share-whole"]);
+  assert.deepEqual(lookups("--look"), ["vault.share-look"]);
+});
+
 test("the build stage adds the treatment records for the parts the candidate declares, every treatment record naming no part, and the builder's own value records", () => {
   const out = ok(list(builder("build", "--parts", DECLARED({ card: ".card" }))));
   assert.deepEqual(ids(out), [

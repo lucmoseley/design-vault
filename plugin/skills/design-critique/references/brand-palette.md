@@ -24,6 +24,15 @@ Record: `vault.colour-look`.
 - **Trade-off.** The second cue costs room and ink: a dense chart grows direct labels, markers or dash patterns, a dense table an icon per state. A `monochrome` style sheet is no substitute: it does not reach a colour phone set to greyscale.
 - **Clash.** SC 1.4.1 beats any brand or density preference. A hover tint or a press's darker fill is feedback on the visitor's own pointer, not a meaning to read, so neither needs a second cue; a selected tint does.
 
+### The reader's marks stand out
+
+Record: `vault.marks-stand-out`.
+
+- **Why.** A page reads dull when everything on it has the same weight, not when it has few colours. What makes one thing stand out is its contrast with what surrounds it, in value, saturation, scale or grouping (NN/g, 2021), so a warning set like the line above it is missed however colourful the page is.
+- **Trade-off.** Each mark made stronger weakens the rest, so what needs nothing from the reader stays plain, as GOV.UK leaves "Completed". Colour spent on decoration leaves less to signal with.
+- **Judging it.** Start from the reader's task, not from what already stands out, or the marks that are missing go unnamed. Say for each what sets it apart, or that nothing does. Squint to tell, which blurs the words and leaves the weights: an item due today and one due next week that differ only in what their tags say look the same. The fault is a named mark that looks like its neighbours; "dull" alone is no finding, and more colour is never the fix by itself.
+- **Clash.** `vault.weight-order` asks whether the parts rank in the right order; this record asks whether a mark shows at all. `vault.carry-status` decides a status's colour, and `vault.sibling-emphasis` the step that sets one item apart from its equals.
+
 ### The same colour or clearly different
 
 Record: `vault.colour-distance`.
