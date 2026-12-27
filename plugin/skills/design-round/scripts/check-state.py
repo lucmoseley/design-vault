@@ -83,9 +83,11 @@ starting with # are skipped.
                   times is not judged
   target          fill contrast <= N: a fragment link's target takes a side
                   mark, or a fill other than its ground at N:1 or less
-  visited         contrast >= N: a link in a list in main, once visited,
-                  draws less saturated and at N:1 on its ground; a navigation
-                  link draws the same (Playwright's full Chromium)
+  visited         contrast >= N: a link in a list in main draws less saturated
+                  once visited and at N:1 on its ground, where no words come
+                  before it on its line or it holds at least half the line's
+                  letters, words in an element beside it not counted; a
+                  navigation link draws the same (Playwright's full Chromium)
   timing          a checked field shows no error while a first entry is typed,
                   one on leaving it in a form of several fields and none till
                   submit on a one-question page, and clears on the fixing key
@@ -344,7 +346,11 @@ TAP_JS = r"""
   const all = () => [...document.querySelectorAll("body *")];
   const LIVE = '[role="alert"], [role="status"], [role="log"], [aria-live]:not([aria-live="off"])';
   const DIALOGS = 'dialog[open], [role="dialog"], [role="alertdialog"]';
-  let log = null, skip = null, observer = null, marked = null, live0 = null, texts0 = null, overs = null;
+  let log = null, skip = null, observer = null, marked = null, live0 = null, texts0 = null, dialogs0 = null, overs = null;
+  const dialogsInView = () => [...document.querySelectorAll(DIALOGS)].filter((el) => {
+    const r = el.getBoundingClientRect();
+    return drawn(el) && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
+  });
   const note = (kind, what) => { if (log) log.push({ kind, what }); };
   const take = (records) => {
     for (const r of records) {
@@ -435,7 +441,11 @@ TAP_JS = r"""
       return [...new Set((log || []).filter((e) => !kinds || kinds.includes(e.kind)).map((e) => e.what))];
     },
     dialogs: () => [...document.querySelectorAll(DIALOGS)].filter(drawn).length,
-    mark() { marked = new WeakSet(all().filter(drawn)); },
+    dialogOpened: () => dialogsInView().some((el) => !dialogs0?.has(el)),
+    mark() {
+      marked = new WeakSet(all().filter(drawn));
+      dialogs0 = new WeakSet(dialogsInView());
+    },
     revealed() {
       const fresh = new Set(all().filter((el) => drawn(el) && !marked.has(el)));
       return [...fresh].filter((el) => !fresh.has(el.parentElement));
@@ -566,7 +576,16 @@ class Run:
         self.absent = absent
         self.handover = handover
         self.timeout = timeout
-        self.popups = []
+        self.devtools = browser.new_browser_cdp_session()
+
+    def tabs(self):
+        # Playwright reports a tab once its first response loads, Chromium as it opens:
+        # https://playwright.dev/python/docs/api/class-browsercontext#browser-context-event-page
+        targets = self.devtools.send("Target.getTargets")["targetInfos"]
+        return {t["targetId"] for t in targets if t["type"] == "page"}
+
+    def opened_since(self, tabs):
+        return self.tabs() - tabs
 
     @contextlib.contextmanager
     def page(self, url=None, *, hover_sheets=False, **cond):
@@ -580,7 +599,6 @@ class Run:
         ) as page:
             page.set_default_timeout(overlay.ACTION_TIMEOUT_MS)
             page.set_default_navigation_timeout(self.timeout)
-            page.context.on("page", lambda p: self.popups.append(p))
             guard(page.context, self.url)
             pointer.settle(page)
             if hover_sheets:
@@ -1177,7 +1195,6 @@ def check_release(run, line, ans):
             if el is None:
                 break
             at = info(page, el)
-            run.popups.clear()
             acted = []
             try:
                 pointer.hover(page, el)
@@ -1185,13 +1202,14 @@ def check_release(run, line, ans):
                 quick(page)
                 was, undo0 = page.evaluate(SEEN_JS), _named(page, words)
                 page.evaluate("(el) => __st.watch(el)", el)
+                tabs = run.tabs()
                 pointer.press(page, el)
                 acted = (
                     ["loaded another page"]
                     if gone(page, url0)
                     else page.evaluate("() => __st.acts()")
                 )
-                acted += ["opened a window"] * bool(run.popups)
+                acted += ["opened a window"] * bool(run.opened_since(tabs))
                 undo = (
                     _control(page, words)
                     if acted and not gone(page, url0) and not undo0
@@ -1201,7 +1219,11 @@ def check_release(run, line, ans):
                     pointer.leave(page, el)
                 pointer.release(page)
                 quick(page)
-                if acted and (gone(page, url0) or page.evaluate(SEEN_JS) != was):
+                if acted and (
+                    gone(page, url0)
+                    or run.opened_since(tabs)
+                    or page.evaluate(SEEN_JS) != was
+                ):
                     said = f"acts on the press, before release: {'; '.join(acted[:3])}"
                     if undo is None:
                         ans.miss(line, at, said)
@@ -1255,7 +1277,7 @@ def check_single_key(run, line, ans):
         for key in KEYS:
             pointer.blur(page)
             page.evaluate("() => __st.watch()")
-            run.popups.clear()
+            tabs = run.tabs()
             page.keyboard.press(key)
             quick(page)
             if gone(page, url0):
@@ -1267,7 +1289,7 @@ def check_single_key(run, line, ans):
             moved = page.evaluate(
                 "() => document.activeElement !== document.body && __st.info(document.activeElement)"
             )
-            if run.popups:
+            if run.opened_since(tabs):
                 acted.append("opened a window")
             if moved:
                 acted.append(f"moved focus to {moved['where']}")
@@ -1294,7 +1316,7 @@ def check_on_focus(run, line, ans):
             at = info(page, el)
             dialogs = page.evaluate("() => __st.dialogs()")
             page.evaluate("(el) => __st.watch(el)", el)
-            run.popups.clear()
+            tabs = run.tabs()
             el.focus()
             quick(page)
             if gone(page, url0):
@@ -1303,7 +1325,7 @@ def check_on_focus(run, line, ans):
                 pointer.settle(page)
                 continue
             changed = page.evaluate("() => __st.acts(['submit', 'window'])")
-            if run.popups and not changed:
+            if run.opened_since(tabs) and not changed:
                 changed.append("opened a window")
             if page.evaluate("() => __st.dialogs()") > dialogs:
                 changed.append("opened a dialog")
@@ -1660,44 +1682,61 @@ def check_wheel(run, line, ans):
             ans.met(line)
 
 
+LINES_JS = (
+    probe.FLOW_OF_JS
+    + r"""
+const linkLines = (link, item) => {
+  const inline = (el) => flowOf(el, getComputedStyle(el)) === "inline";
+  let block = link.parentElement;
+  while (block !== item && inline(block)) block = block.parentElement;
+  const lines = [];
+  let line;
+  const offLine = (el, cs) => cs.display === "none" || flowOf(el, cs) === "apart";
+  const shownWords = (n) => {
+    if (n.nodeType === 3) return n.data;
+    if (n.nodeType !== 1 || n.localName === "svg" || offLine(n, getComputedStyle(n))) return "";
+    return [...n.childNodes].map(shownWords).join("");
+  };
+  const newLine = () => lines.push((line = { holdsLink: false, linked: "", before: "", after: "" }));
+  const read = (n) => {
+    if (n.nodeType === 3) {
+      const keepsBreaks = /pre|break-spaces/.test(getComputedStyle(n.parentElement).whiteSpace);
+      for (const [i, words] of (keepsBreaks ? n.data.split("\n") : [n.data]).entries()) {
+        if (i) newLine();
+        if (link.contains(n)) {
+          line.holdsLink ||= /\S/.test(words);
+          line.linked += words;
+        } else if (n.parentElement.contains(link)) line[line.holdsLink ? "after" : "before"] += words;
+      }
+    }
+    if (n.nodeType !== 1) return;
+    const cs = getComputedStyle(n);
+    if (offLine(n, cs)) return;
+    const endsLines = flowOf(n, cs) === "block";
+    if (endsLines) newLine();
+    const aroundLink = n !== link && n.contains(link);
+    const readsAsOne = n.localName === "svg" || (cs.display.startsWith("inline-") && !aroundLink);
+    if (n.firstChild && !readsAsOne) n.childNodes.forEach(read);
+    else if (link.contains(n)) {
+      line.holdsLink = true;
+      line.linked += shownWords(n);
+    }
+    if (endsLines) newLine();
+  };
+  newLine();
+  block.childNodes.forEach(read);
+  return lines.filter((l) => l.holdsLink);
+};
+"""
+)
+
 WHOLE_JS = (
     r"""(inset) => {"""
-    + probe.FLOW_OF_JS
+    + LINES_JS
     + r"""
   const ACT = 'a[href], button, [role=button], [role=link], summary, input, select, textarea';
   const ROWS = 'li, tr, [role=row], [role=listitem], [role=option], article';
-  const inline = (el) => flowOf(el, getComputedStyle(el)) === "inline";
-  const inSentence = (link, row) => {
-    let block = link.parentElement;
-    while (block !== row && inline(block)) block = block.parentElement;
-    let holdsLink = false, holdsWords = false, found = false;
-    const endLine = () => {
-      found ||= holdsLink && holdsWords;
-      holdsLink = holdsWords = false;
-    };
-    const read = (n) => {
-      if (n.nodeType === 3) {
-        const keepsBreaks = /pre|break-spaces/.test(getComputedStyle(n.parentElement).whiteSpace);
-        for (const [i, words] of (keepsBreaks ? n.data.split("\n") : [n.data]).entries()) {
-          if (i) endLine();
-          if (link.contains(n)) holdsLink ||= /\S/.test(words);
-          else holdsWords ||= n.parentElement.contains(link) && /\p{L}/u.test(words);
-        }
-      }
-      if (n.nodeType !== 1) return;
-      const cs = getComputedStyle(n);
-      const flow = flowOf(n, cs);
-      if (cs.display === "none" || flow === "apart") return;
-      if (flow === "block") endLine();
-      const aroundLink = n !== link && n.contains(link);
-      if (!n.firstChild || (cs.display.startsWith("inline-") && !aroundLink)) holdsLink ||= link.contains(n);
-      else n.childNodes.forEach(read);
-      if (flow === "block") endLine();
-    };
-    block.childNodes.forEach(read);
-    endLine();
-    return found;
-  };
+  const inSentence = (link, row) => linkLines(link, row).some((l) => /\p{L}/u.test(l.before + l.after));
   const inInnerList = (link, row) => {
     for (let item = link.closest(ROWS); item !== row; item = item.parentElement.closest(ROWS)) {
       if ([...item.parentElement.children].some((o) => o !== item && o.matches(ROWS) && __st.drawn(o))) return true;
@@ -1858,16 +1897,28 @@ def check_target(run, line, ans):
             ans.met(line)
 
 
-VISITED_JS = r"""() => {
+VISITED_JS = (
+    r"""() => {"""
+    + LINES_JS
+    + r"""
   const page = location.href.split("#")[0];
   const visits = (a) => ["http:", "https:", "file:"].includes(a.protocol) && ["", "_self"].includes(a.target) && !a.hasAttribute("download");
   const ok = (a) => __st.drawn(a) && visits(a) && !a.getAttribute("href").startsWith("#") && a.href.split("#")[0] !== page;
   const chrome = 'nav, [role=navigation], header, footer';
+  const letters = (text) => (text.match(/\p{L}/gu) ?? []).length;
+  const isItsItemsPoint = (a) => {
+    const [line] = linkLines(a, a.closest("li"));
+    if (!line || !/[\p{L}\p{N}]/u.test(line.before)) return true;
+    const linkedCount = letters(line.linked);
+    // guess, #918
+    return linkedCount > 0 && linkedCount >= letters(line.before + line.after);
+  };
   const content = [...document.querySelectorAll("main li a[href]")]
-    .filter((a) => ok(a) && !a.closest(chrome) && !a.querySelector("h1, h2, h3, h4, h5, h6, img, p") && !__st.edged(a.closest("li")));
+    .filter((a) => ok(a) && !a.closest(chrome) && !a.querySelector("h1, h2, h3, h4, h5, h6, img, p") && !__st.edged(a.closest("li")) && isItsItemsPoint(a));
   const nav = [...document.querySelectorAll(`:is(${chrome}) a[href]`)].filter(ok);
   return [...content.map((a) => ["content", __st.pathOf(a), a.href]), ...nav.map((a) => ["nav", __st.pathOf(a), a.href])];
 }"""
+)
 
 
 def _ink(png):
@@ -2163,7 +2214,7 @@ def check_on_input(run, line, ans):
             text = kind not in ("select", "radio", "checkbox", "range")
             el.focus()
             page.evaluate("(el) => __st.watch(el)", el)
-            run.popups.clear()
+            tabs = run.tabs()
             if kind == "select":
                 options = page.evaluate(
                     "(el) => [...el.options].map((o) => o.value)", el
@@ -2189,7 +2240,7 @@ def check_on_input(run, line, ans):
                 changed.append("loads another page")
             else:
                 changed += page.evaluate("() => __st.acts(['submit', 'window'])")
-                if run.popups and "opened a window" not in changed:
+                if run.opened_since(tabs) and "opened a window" not in changed:
                     changed.append("opened a window")
                 if not drawn(page, el):
                     changed.append("moves on: the control is gone")
@@ -2918,6 +2969,59 @@ def check_toast(run, line, ans):
                 ans.met(line)
 
 
+def _dialog_opened(page):
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        return page.evaluate("() => __st.dialogOpened()")
+    except PlaywrightError as exc:
+        if "context was destroyed" not in str(exc):
+            raise
+        expected(exc, "the page is leaving")
+        return False
+
+
+def _kept_from_its_site(run, page, href, *, asked, tabs, url0):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+    def elsewhere(p):
+        return (
+            urllib.parse.urlsplit(p.url).scheme in ("http", "https", "file")
+            and p.url.split("#")[0] != url0.split("#")[0]
+        )
+
+    def arrived():
+        host = urllib.parse.urlsplit(href).netloc
+        return any(
+            urllib.parse.urlsplit(p.url).netloc == host for p in page.context.pages
+        )
+
+    end = time.monotonic() + run.timeout / 1000
+    while True:
+        if asked:
+            return f"leaving the site asks first: a {asked[0]} dialog"
+        if arrived():
+            return None
+        pages = page.context.pages
+        if len(pages) > len(run.opened_since(tabs)):
+            other = next(filter(elsewhere, pages), None)
+            if other:
+                first = other.url
+                try:
+                    if other is page:
+                        pointer.settle(page)
+                    else:
+                        other.wait_for_load_state(timeout=run.timeout)
+                except PlaywrightTimeoutError as exc:
+                    expected(exc, "the page reached is read")
+                return None if arrived() else f"it goes to {first} first, not to {href}"
+            if _dialog_opened(page):
+                return "leaving the site opens a warning dialog"
+        if time.monotonic() >= end:
+            return f"it goes to {page.url} first, not to {href}"
+        page.wait_for_timeout(LEAVE_POLL_MS)
+
+
 def check_exit(run, line, ans):
     from playwright.sync_api import Error as PlaywrightError
 
@@ -2943,9 +3047,10 @@ def check_exit(run, line, ans):
                 ].index(href)
             ]
             at = info(page, link)
-            run.popups.clear()
-            page.evaluate("() => __st.mark()")
+            tabs, url0 = run.tabs(), page.url
             try:
+                pointer.hover(page, link)
+                page.evaluate("() => __st.mark()")
                 pointer.click(page, link)
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
@@ -2955,25 +3060,11 @@ def check_exit(run, line, ans):
                 page.wait_for_load_state()
             except PlaywrightError as exc:
                 expected(exc, "the page reached is read")
-            pages = [page, *run.popups]
-            arrived = any(
-                urllib.parse.urlsplit(p.url).netloc
-                == urllib.parse.urlsplit(href).netloc
-                for p in pages
+            kept = _kept_from_its_site(
+                run, page, href, asked=asked, tabs=tabs, url0=url0
             )
-            if asked:
-                ans.miss(line, at, f"leaving the site asks first: a {asked[0]} dialog")
-            elif not arrived:
-                warned = page.url.split("#")[0] == run.url.split("#")[
-                    0
-                ] and page.evaluate("() => __st.dialogs()")
-                ans.miss(
-                    line,
-                    at,
-                    "leaving the site opens a warning dialog"
-                    if warned
-                    else f"it goes to {page.url} first, not to {href}",
-                )
+            if kept:
+                ans.miss(line, at, kept)
             ans.met(line)
 
 
@@ -3198,7 +3289,6 @@ def findings(run, table):
 
     ans = rule_table.Answers(table, "where", "fault", review=True)
     for line in table:
-        run.popups.clear()
         try:
             RUNS[line.check](run, line, ans)
         except (PlaywrightError, form.FormError, overlay.OverlayError) as exc:
@@ -3252,7 +3342,7 @@ def parse_args(argv):
         type=int,
         default=runner.LOAD_TIMEOUT_MS,
         metavar="MS",
-        help="for each load",
+        help="for each load, and for a link to reach the site it leaves for",
     )
     at = p.parse_args(argv)
     at.parts, at.absent = {}, set()

@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="en">
+  <title>You are leaving this site</title>
+  <p>Taking you there in two seconds.</p>
+  <script>
+    const AFTER_MS = 2000; // guess, #913
+    if (location.search === "?bar") document.querySelector("p").animate([{ opacity: 0.5 }, { opacity: 1 }], AFTER_MS * 4);
+    setTimeout(() => (location.href = "http://example.org/notice"), AFTER_MS);
+  </script>
+</html>

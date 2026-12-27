@@ -2579,6 +2579,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/state/exit.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/leaving.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/state/pages/a.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2603,6 +2611,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/state/tabs.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/state/tier01-clean.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2616,6 +2628,14 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/state/tone.wav": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/visited-article-links.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/visited-in-sentences.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
