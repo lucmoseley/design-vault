@@ -719,6 +719,54 @@ class ASecondClickThatRefills(PageRun, unittest.TestCase):  # #889
         )
 
 
+class ARowWhoseLinkIsNotItsAction(PageRun, unittest.TestCase):  # #899
+    page = FIXTURES / "whole-other-rows.html"
+    records = ("vault.whole-target",)
+
+    def test_no_row_is_judged_and_the_page_is_no_match(self):
+        f = self.found["vault.whole-target"]
+        self.assertEqual((f["answer"], f["misses"]), ("no match", []))
+        self.assertEqual(self.code, 0, self.printed)
+
+
+class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
+    page = FIXTURES / "whole-action-rows.html"
+    records = ("vault.whole-target",)
+
+    def test_each_row_whose_control_is_only_part_of_it_fails(self):
+        f = self.found["vault.whole-target"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual(
+            [
+                (m["where"].split()[0], m["what"].split(": not at ")[0])
+                for m in f["misses"]
+            ],
+            [
+                (f"li#{row}", f"only part of it reaches {control}")
+                for row, control in (
+                    ("label", 'a "Pay rent"'),
+                    ("paragraph", 'a "Lisbon"'),
+                    ("collection", 'a "Lisbon"'),
+                    ("status-after", 'a "Pay rent"'),
+                    ("tag-before", 'a "Pay rent"'),
+                    ("flex", 'a "Pay"'),
+                    ("floated-link", 'a "Pay"'),
+                    ("checkbox", 'input "Pay rent"'),
+                    ("button", 'button "Pay"'),
+                    ("line-break", 'a "Pay rent"'),
+                    ("block-between", 'a "Book"'),
+                    ("heading-in-link", 'a "Lisbon"'),
+                    ("line-break-in-link", 'a "Pay rent"'),
+                    ("line-break-in-tag", 'a "Pay rent"'),
+                    ("inner-button", 'button "Pay"'),
+                    ("other-item-hidden", 'a "Porto"'),
+                    ("only-item", 'a "Porto"'),
+                    ("number", 'a "Lisbon"'),
+                )
+            ],
+        )
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError

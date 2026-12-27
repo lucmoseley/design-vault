@@ -89,7 +89,10 @@ READS, one value per element:
                        selection, exactly, or in each group `within` names:
                        grouping near values, as designlang buckets shadows,
                        is the calling rule's. A miss lists the values, and
-                       the width each later one first shows at
+                       the width each later one first shows at. A column is
+                       the table's grid column, colspan and rowspan counted; a
+                       cell across several is in the first of them whose
+                       one-column cells give its value, else the first
 A read may start parent, prev, next, body or root to read that element
 instead, prev and next the element siblings either side, and two
 reads may be joined by per, minus or times: style:line-height per
@@ -559,10 +562,19 @@ const rgba = (() => {
 })();
 """
 
+FLOW_OF_JS = r"""
+const flowOf = (el, cs) => {
+  if (cs.display === 'none' || cs.display === 'contents') return 'inline';
+  if (cs.float !== 'none' || cs.position === 'absolute' || cs.position === 'fixed') return 'apart';
+  return el.localName === 'br' || !/^(inline|ruby)/.test(cs.display) ? 'block' : 'inline';
+};
+"""
+
 ROWS_JS = (
     flow.LABEL_JS
     + flow.CLIP_JS
     + RGBA_JS
+    + FLOW_OF_JS
     + r"""
 const drawnTest = () => {
   const { clippedAway } = clipTests({ flatHides: true });
@@ -688,11 +700,6 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
       || (u !== el && u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))) ? 1 : 0;
   };
   const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
-  const flowOf = (el, cs) => {
-    if (cs.display === 'none' || cs.display === 'contents') return 'inline';
-    if (cs.float !== 'none' || cs.position === 'absolute' || cs.position === 'fixed') return 'apart';
-    return el.localName === 'br' || !/^(inline|ruby)/.test(cs.display) ? 'block' : 'inline';
-  };
   const textRuns = (el, own) => {
     const runs = [];
     const open = () => runs[runs.push([]) - 1];
@@ -821,13 +828,40 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
     }
     return { value: null };
   };
+  const grids = new Map();
+  // The HTML table model forms slots so:
+  // https://html.spec.whatwg.org/multipage/tables.html#forming-a-table
+  const gridOf = (table) => {
+    const laidOut = (part) => getComputedStyle(part).display !== 'none';
+    const columns = new Map();
+    let section = null, rowsLeft = [];
+    for (const row of [...table.rows].filter(laidOut)) {
+      if (row.parentElement !== section) { section = row.parentElement; rowsLeft = []; }
+      let at = 0;
+      for (const cell of [...row.cells].filter(laidOut)) {
+        while (rowsLeft[at] > 0) at++;
+        const first = at;
+        for (; at < first + cell.colSpan; at++) rowsLeft[at] = Math.max(rowsLeft[at] ?? 0, cell.rowSpan || Infinity);
+        columns.set(cell, [first, at]);
+      }
+      rowsLeft = rowsLeft.map((n) => n - 1);
+    }
+    return columns;
+  };
+  const columnsOf = (cell) => {
+    const table = cell?.closest('table');
+    if (!table) return [];
+    if (!grids.has(table)) grids.set(table, gridOf(table));
+    const [first, end] = grids.get(table).get(cell) ?? [0, 0];
+    return Array.from({ length: end - first }, (_, n) => [`${uid(table)}:${first + n}`, `${label(table)} column ${first + n + 1}`]);
+  };
+  const groupsOf = (el, within) => {
+    if (within !== 'column') return [groupOf(el, within)];
+    const columns = columnsOf(el.closest('td, th'));
+    return columns.length ? columns : [[null, '(none)']];
+  };
   const groupOf = (el, within) => {
     if (within === 'parent') return el.parentElement ? [uid(el.parentElement), label(el.parentElement)] : [null, '(none)'];
-    if (within === 'column') {
-      const cell = el.closest('td, th');
-      const table = el.closest('table');
-      return cell && table ? [`${uid(table)}:${cell.cellIndex}`, `${label(table)} column ${cell.cellIndex + 1}`] : [null, '(none)'];
-    }
     if (within === 'ground') { const c = ground(el); return [shown(c), `ground ${shown(c)}`]; }
     const at = el.closest(within.slice(4));
     return at ? [uid(at), label(at)] : [null, '(none)'];
@@ -838,7 +872,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
     return {
       subject: label(el), uid: uid(el),
       values: reads.map((read) => one(el, read, cs, info)),
-      groups: groups.map((g) => groupOf(el, g)),
+      groups: groups.map((g) => groupsOf(el, g)),
       fontSize: parseFloat(cs.fontSize), rootSize,
     };
   });
@@ -1178,13 +1212,8 @@ class Rows:
         out = []
         for rule in rules:
             got = []
-            for row in self.kept(rule.select):
+            for row, (_, group) in _grouped(rule, self.kept(rule.select)):
                 value, why = _value(rule.read, row)
-                group = (
-                    row["groups"][rule.read.within][1]
-                    if rule.read.within
-                    else rule.select.text
-                )
                 got.append((row["subject"], group, value, why))
             out.append(got)
         return out
@@ -1507,13 +1536,8 @@ def judged(rule, rows, refs, memo):
         return [_meet(rule.must, rule.select.text, len(rows), {})]
     if rule.read.distinct:
         groups = collections.defaultdict(list)
-        for row in rows:
-            key, label = (
-                row["groups"][rule.read.within]
-                if rule.read.within
-                else (None, rule.select.text)
-            )
-            groups[(key, label)].append(row)
+        for row, group in _grouped(rule, rows):
+            groups[group].append(row)
         out = []
         for (_, label), members in groups.items():
             values = {_value(rule.read, row)[0] for row in members}
@@ -1530,6 +1554,22 @@ def judged(rule, rows, refs, memo):
                 _meet(rule.must, row["subject"], value, row, refs=refs, read=rule.read)
             )
     return out
+
+
+def _grouped(rule, rows):
+    if not rule.read.within:
+        return [(row, (None, rule.select.text)) for row in rows]
+    covered = [[tuple(g) for g in row["groups"][rule.read.within]] for row in rows]
+    values = [_value(rule.read, row)[0] for row in rows]
+    settled = {
+        (groups[0], value)
+        for groups, value in zip(covered, values, strict=True)
+        if len(groups) == 1
+    }
+    return [
+        (row, next((g for g in groups if (g, value) in settled), groups[0]))
+        for row, groups, value in zip(rows, covered, values, strict=True)
+    ]
 
 
 def _value(read, row):
