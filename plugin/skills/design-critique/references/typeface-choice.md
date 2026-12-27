@@ -1,6 +1,6 @@
 # Choosing typefaces
 
-How the body face and a second face are chosen, when a web font is worth its cost, and how it loads (#785). The source checks behind the records are on design-vault#785: https://github.com/lucmoseley/design-vault-tracker/issues/785#issuecomment-8124001360.
+The source checks behind the records are on design-vault#785: https://github.com/lucmoseley/design-vault-tracker/issues/785#issuecomment-8124001360.
 
 Where a project's rules file and a record here disagree, [source precedence](house-principles.md#source-precedence) decides: a face the project has named stands. How many faces and which job each holds is [typeface-traits.md](typeface-traits.md#one-job-per-face)'s; the feel a face gives is [tone.md](tone.md#typeface-by-tone)'s.
 
@@ -11,8 +11,8 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 Record: `vault.body-face`.
 
 - **Why.** Serif or sans hardly changes reading speed (Nielsen), and both look equally good on today's screens (Butterick), so tone and use may decide between them. What does hurt is a face drawn for another job: monospace is wide and harder to read, Bodoni is "annoying to read after three words" (Butterick), and most slabs were drawn for headlines.
-- **Trade-off.** No face suits everyone: readers were 35% faster in their best font than in their worst, and the best differed from person to person (Wallace 2022). A sans is the safe choice for an interface; a serif gives long reading a bookish voice.
-- **Clash.** `vault.tone-face` picks among the faces this record leaves. Latin notes that faces of Bodoni's kind were made for long texts in books; the record follows Butterick.
+- **Trade-off.** No face suits everyone: readers were 35% faster in their best font than in their worst, and the best differed from person to person (Wallace 2022).
+- **Clash.** `vault.tone-face` picks among the faces this record leaves.
 
 ### Odd letters and even ones
 
@@ -27,7 +27,7 @@ Record: `vault.letter-variation`.
 Record: `vault.face-order`.
 
 - **Why.** The first face limits the second, so the one with the harder job goes first. That is usually body text, which fills most of the page (Butterick, Typography Handbook).
-- **Trade-off.** On a short page built round a headline, starting from the body face leads to a safe headline. Latin chose the heading face first there.
+- **Trade-off.** On a short page built round a headline, starting from the body face leads to a safe headline.
 - **Clash.** None.
 
 ### Pairing a second face
@@ -58,7 +58,7 @@ Record: `vault.font-kerning`.
 
 Record: `vault.face-distinct`.
 
-- **Why.** A face people meet everywhere cannot set one brand apart (Butterick, Latin). Code generators also fall back on a few faces, Inter above all (Anthropic 2025).
+- **Why.** A face people meet everywhere cannot set one brand apart (Butterick, Latin).
 - **Trade-off.** Common faces are common partly because they work, and some disabled readers do better with familiar ones (web.dev). So the rule binds only the display face of a page meant to be remembered.
 - **Clash.** `vault.ai-look` bans overused faces on every page until its review date, and wins; this record asks more of a brand page.
 
@@ -74,8 +74,8 @@ Record: `vault.font-source`.
 
 Record: `vault.rounded-face`.
 
-- **Why.** Letters sit beside corners, so a soft face next to square boxes looks like two designs. Apple draws rounded variants for this match.
-- **Trade-off.** Apple also offers them as "an alternative typographic voice", so a tone that asks for softness is reason enough.
+- **Why.** Letters sit beside corners, so a soft face next to square boxes looks like two designs.
+- **Trade-off.** Apple offers rounded variants as "an alternative typographic voice", so a tone that asks for softness is reason enough.
 - **Clash.** `vault.shape-family` picks the shapes; the face follows them.
 
 ### Where decorative faces go
@@ -83,7 +83,7 @@ Record: `vault.rounded-face`.
 Record: `vault.decorative-face`.
 
 - **Why.** Scripts and display faces carry detail that closes up at small sizes, and unfamiliar letters slow a reader (Dannaway, web.dev). A few large words can afford it.
-- **Trade-off.** They give more character than any text face. No source gives a smallest size, so the record goes by the text's role.
+- **Trade-off.** They give more character than any text face.
 - **Clash.** `vault.high-stakes` keeps them away from a price, a payment or an error.
 
 ### Monospace outside code
@@ -99,7 +99,7 @@ Record: `vault.mono-scope`.
 Record: `vault.wordmark-legible`.
 
 - **Why.** A name nobody can read is a name nobody remembers: NN/g saw hotel names in hard scripts forgotten wherever they stood on the page.
-- **Trade-off.** The evidence is one observation without figures, and a script can suit a logo (Google Fonts Knowledge). The test is whether a stranger can read it, not the style.
+- **Trade-off.** A script can suit a logo (Google Fonts Knowledge).
 - **Clash.** `vault.logo-unchanged` protects a logo the client already has.
 
 ### While a web font loads
