@@ -2579,6 +2579,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/state/exit.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/leaving.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/state/pages/a.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2600,6 +2608,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/state/state.js": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/tabs.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
