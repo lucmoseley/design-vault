@@ -22,15 +22,17 @@ each a labelled run of its 1x, 2x and 3x crops. A contact whose crops are the
 same as on the last sheet it is on is left off a later frame's sheet.
 
 `bends`: at the end frame, it reads every path, polygon, polyline, circle,
-ellipse and rounded rect from the DOM, a shape a script draws among them, with
-the transform each is drawn through. check-curves.js --bends finds each
+ellipse and rounded rect the page draws from the DOM, a shape a script draws
+among them, with the transform each is drawn through; one hidden or in a shut
+<details> is not drawn. check-curves.js --bends finds each
 subpath's tightest bend on the page as drawn, exact under any stretch or skew,
 and each run of straight segments that stands in for a curve, at its sharpest
 vertex in the shape's own units. A BEND_SIZE CSS px square around each is shot
 at device scale 8. It writes DIR/bend-<k>.png and sheets DIR/sheet-<k>.png of
 at most BEND_COLUMNS x BEND_ROWS bends. A bend whose square lies wholly outside
 the page's full-page picture, such as one on a clipped drawing wider than the
-page, is not shot; the report names it. A curve an <img> draws is not in the
+page, is not shot: the report counts it, and renders.json lists it under
+`outside`. A curve an <img> draws is not in the
 DOM: run bends on its SVG file too. One CSS or a canvas draws has no path data:
 shoot its tightest bend by eye with look.py zoom --scale 8, at the --width and
 --height bends ran at, which its report prints.
@@ -72,6 +74,7 @@ look = siblings.load(HERE, "look.py")
 flow = frames.flow
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 try:
     from PIL import Image, ImageDraw
 except ImportError as err:
@@ -113,6 +116,7 @@ SHAPES_JS = r"""
     `M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`;
   const corner = (rx, ry, x, y) => `A${rx} ${ry} 0 0 1 ${x} ${y}`;
   for (const el of document.querySelectorAll('path, polygon, polyline, circle, ellipse, rect')) {
+    if (!el.checkVisibility({ visibilityProperty: true })) continue;
     const m = el.getScreenCTM();
     const box = el.getBoundingClientRect();
     if (!m || (box.width === 0 && box.height === 0)) continue;
@@ -153,15 +157,6 @@ SVG_ROOT_JS = r"""
   if (!(root instanceof SVGSVGElement)) return null;
   const r = root.getBoundingClientRect();
   return [Math.ceil(r.right), Math.ceil(r.bottom)];
-}
-"""
-
-# #903
-PICTURE_JS = r"""
-() => {
-  const both = [document.body, document.documentElement].filter(Boolean);
-  const most = (side) => Math.max(...both.flatMap((el) => [el[`scroll${side}`], el[`offset${side}`], el[`client${side}`]]));
-  return { width: most('Width'), height: most('Height') };
 }
 """
 
@@ -348,7 +343,7 @@ def render_bends(browser, args):
     try:
         frames.seek(page, prep["end"])
         found, unread = find_bends(page.evaluate(SHAPES_JS))
-        picture = page.evaluate(PICTURE_JS) if full_page else load.viewport
+        picture = page.evaluate(page_shot.SIZE_JS) if full_page else load.viewport
         bends, outside = [], []
         for b in found:
             seen = in_picture(square(b["at"], BEND_SIZE), picture)
@@ -462,6 +457,11 @@ def zoom_flags(size):
     return f"--width {size['width']} --height {size['height']}"
 
 
+def place(bend):
+    x, y = bend["at"]
+    return f"{bend['shape']} at ({x:g}, {y:g}) px"
+
+
 def report_bends(args, result):
     size = result["viewport"]
     bends, outside, unread = result["bends"], result["outside"], result["unread"]
@@ -473,9 +473,9 @@ def report_bends(args, result):
         lines.append(
             f"{len(bends)} bend(s) shot at {ZOOM}x, {BEND_SIZE} CSS px each, on {len(result['sheets'])} sheet(s) in {args.out}"
         )
-    elif not outside and not unread:
+    elif not unread:
         lines.append(
-            "no SVG shape on the page draws a curve: vault.curves-look does not apply, "
+            "no SVG shape draws a curve in the page's picture: vault.curves-look does not apply, "
             "unless CSS or a canvas draws one (shoot that by eye with look.py zoom --scale 8 "
             f"{zoom_flags(size)})"
         )
@@ -485,18 +485,11 @@ def report_bends(args, result):
             if "segments" in b
             else f"radius {b['radius']:g} px"
         )
-        lines.append(
-            f"  {b['file']}: {b['shape']} at ({b['at'][0]:g}, {b['at'][1]:g}) px, {what}"
-        )
+        lines.append(f"  {b['file']}: {place(b)}, {what}")
     if outside:
         lines.append(
             f"  {len(outside)} bend(s) lie outside the page's picture, so they are not shot: "
-            + flow.listed(
-                [
-                    f"{b['shape']} at ({b['at'][0]:g}, {b['at'][1]:g}) px"
-                    for b in outside
-                ]
-            )
+            + flow.listed([place(b) for b in outside])
         )
     for u in unread:
         lines.append(

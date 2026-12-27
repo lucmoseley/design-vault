@@ -179,6 +179,18 @@ class Page(unittest.TestCase):
         self.assertIn('"font": "32px 700 monospace"', proc.stdout)
         self.assertIn('"colour": "rgb(0, 0, 0)"', proc.stdout)
 
+    def test_measure_reaches_a_part_down_a_smooth_scrolling_page_903(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = os.path.join(folder, "p.html")
+            with open(page, "w", encoding="utf8") as fh:
+                fh.write(
+                    "<!doctype html><style>html { scroll-behavior: smooth } body { margin: 0 }"
+                    " p { margin: 3000px 0; height: 100px }</style><p id=low>Low</p>"
+                )
+            proc = run("measure", page, "--at", "50,3030")
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertIn('"element": "p#low"', proc.stdout)
+
     def test_a_phone_width_has_a_touch_screen_as_the_packets_phone_shots_do(self):
         proc = run("measure", PAGE, "--at", "50,50", "--width", "390")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
