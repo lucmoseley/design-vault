@@ -21,7 +21,7 @@ One more source, VG (Vercel Web Interface Guidelines), is held out: it is coded 
 
 One coder per source. The coder reads no repository file, issue, `docs/research/` or `plugin/` file, so the house's view cannot steer what is found. Read every in-scope page as raw text (`curl -sL`, then strip the HTML), never through a summarising fetch tool.
 
-**Scope:** everything a builder decides that shows on a web page, conversion and trust included. Out: copy wording, technical SEO, page-speed engineering, back-end, native-only matters with no web equal, developer API use that changes nothing shown.
+**Scope:** everything a builder decides that shows on a web page, conversion and trust included. Out: copy wording save what a heading says, technical SEO, page-speed engineering, back-end, native-only matters with no web equal, developer API use that changes nothing shown.
 
 **One row = one decision:** one property of one element in one context, written as the builder's question ("How much letter-spacing on large headings?"). Split a row where the source answers differently by context; never split by value (16 px vs 18 px is one decision). A hard limit is a row (the decision it limits). A CSS feature is a row as the choice it opens. Code what the source names as a choice or rule, even with no answer.
 

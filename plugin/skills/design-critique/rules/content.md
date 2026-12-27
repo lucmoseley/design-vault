@@ -303,3 +303,18 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - reasons: design-critique/references/house-principles.md#every-element-earns-its-place
 - ledger: PAG-67
 - status: live
+
+### vault.heading-describes
+- applies-when: web-surface; every heading, and each jump link or tab that names the same section
+- question: Reading the headings alone, can a visitor predict what each section holds, with none implying a condition, audience or scope its section does not have, and each using the project glossary's term where the page's readers use or are taught it, or those readers' own plain word where they do not, and never a word the glossary lists to avoid for that thing unless it is the outside reader's own, a short heading passing where it is clear in its place, and a page with no headings or a project with no glossary passing on that point?
+- answered-by: whole-page
+- writes: heading wording
+- yields-to: none
+- source: WCAG 2.2 SC 2.4.6, Headings and Labels, and its Understanding page (as read Dec 2026): headings are descriptive where provided, so that people can "predict what each section contains", and an inaccurate or unclear one fails; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): specific, in the user's language, and making sense out of context; the implied condition, audience or scope is the house's inference from "inaccurate" and the founder's words on health-and-fitness#380, and no source states it; strength: WCAG 2.2 AA for saying what the section holds, published guidance for the reader's words, a house inference for the implied scope
+- era: timeless
+- owner: vault
+- stage: function
+- target: Name each section by what is in it, so the headings alone tell a visitor where to go. A section everyone needs never sounds meant for some days or some people. Take the term from the project's glossary where this page's readers know it or are being taught it, and the plain word they would say themselves where they are outsiders; keep off the words the glossary avoids. Give a jump link or tab the same name as its section, and reword an inherited heading that fails this.
+- reasons: design-critique/references/lists-and-headings.md#what-a-heading-says
+- ledger: OTH-50
+- status: live
