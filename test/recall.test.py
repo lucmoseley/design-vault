@@ -9,7 +9,7 @@ from unittest import mock
 
 VAULT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(VAULT / "plugin/skills/design-round/scripts"))
-import siblings
+import siblings  # noqa: E402
 
 HERE = tempfile.mkdtemp()
 with mock.patch.dict(os.environ, {"RECALL_WORK": HERE}):
@@ -63,14 +63,14 @@ class Blindness(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             folder = pathlib.Path(d) / "match/p01-1"
             rows = [{"src": f"r1:W:{i}", "fault": str(i)} for i in range(9)]
-            ids = recall.blind(folder, "findings", rows, "src", "s")
+            ids = recall.blind(folder, "findings", rows, seed="s")
             shown = (folder / "findings.json").read_text()
             self.assertNotIn("r1:W", shown)
             self.assertEqual([f.name for f in folder.iterdir()], ["findings.json"])
             for r in json.loads(shown):
                 self.assertEqual(ids[r["id"]], f"r1:W:{r['fault']}")
             with self.assertRaises(SystemExit):
-                recall.blind(folder, "findings", rows[:3], "src", "s")
+                recall.blind(folder, "findings", rows[:3], seed="s")
 
     def test_the_vault_critics_are_told_of_the_shots_they_get(self):
         for critic in ("W", "T"):

@@ -30,7 +30,7 @@ python3 kits/recall/tools/recall.py confirm
 python3 kits/recall/tools/recall.py critics --critics P=4,W,T,G --jobs 5
 ```
 
-then `match`, `group`, `real` and `tally` with the same `--critics`. The work folder is swept 24 hours after its last write, so tally before then. Each test of a changed vault takes its own `RECALL_WORK`: the vault's rules are cut from this checkout on the first run and kept there. `CRITIC_MODEL` and `JUDGE_MODEL` set the models.
+then `match`, `group`, `real` and `tally` with the same `--critics`. The work folder is swept 24 hours after its last write, so tally before then. Each test of a changed vault takes its own `RECALL_WORK`: the vault's rules are cut from this checkout on the first run and kept there. `CRITIC_MODEL` and `JUDGE_MODEL` set the models; keep the judge another version than the critics, since a judge favours its own output (`docs/practice/llm-evaluation.md`).
 
 ## The critics
 
@@ -40,7 +40,7 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 - `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map.
 - `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
 
-A round also gives its critics the project's rules, the direction and the answers of the check scripts, and `vault.affordance` its own key. This kit tests none of those.
+A round also gives its critics the project's rules, the direction, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
 
 ## Reading the score
 

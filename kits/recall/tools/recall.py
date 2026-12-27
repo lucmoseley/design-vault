@@ -42,11 +42,10 @@ WORK = pathlib.Path(
 os.environ["KIT_WORK"] = str(WORK)
 os.environ.setdefault("CRITIC_MODEL", "claude-opus-5-6")
 sys.path[:0] = [str(KIT / "tools"), str(SCRIPTS)]
-import runner
-import siblings
+import runner  # noqa: E402
+import siblings  # noqa: E402
 
 CRITIC_MODEL = runner.MODEL
-# another Claude version than the critics', since a judge favours its own output (docs/practice/llm-evaluation.md)
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-sonnet-5-6")
 PLAIN, VAULT_ARM = "plain", "vault"
 ARM = {"P": PLAIN, "W": VAULT_ARM, "T": VAULT_ARM, "G": VAULT_ARM}
@@ -129,7 +128,6 @@ def all_known():
 
 
 def key():
-    """The known faults to score against: a pooled one only where the second reader agrees the page has it."""
     said = confirm_verdicts()
     return [r for r in all_known() if r["source"] != "plain13" or said[r["id"]] in REAL]
 
@@ -311,7 +309,6 @@ def look_lists():
 
 
 def questions(look):
-    # vault.affordance is answered against the parts key, part by part, which a one-page shot cannot carry
     return {
         q: words
         for q, words in runner.QUESTION.findall(look.read_text())
@@ -394,7 +391,6 @@ def run_critic(job):
 
 
 def plain_words(text):
-    """The finding without what names its critic: a rule id, or a rules file."""
     text = re.sub(
         r"\s*[(\[]?`?\bvault\.[\w-]+`?(?:\s*,\s*`?vault\.[\w-]+`?)*[)\]]?",
         "",
@@ -449,12 +445,11 @@ def score_folder(kind, page, reader=1):
     return WORK / f"runs/score/{kind}/{page}-{reader}"
 
 
-def blind(folder, name, rows, src, seed):
-    """Write rows under shuffled ids, and the id map beside the folder, where no scorer can read it."""
+def blind(folder, name, rows, *, seed):
     ids = folder.parent / f"{folder.name}.ids.json"
     order = list(rows)
     random.Random(seed).shuffle(order)
-    mapping = {f"{name[0]}{i}": r[src] for i, r in enumerate(order, 1)}
+    mapping = {f"{name[0]}{i}": r["src"] for i, r in enumerate(order, 1)}
     if ids.exists():
         if set(load_json(ids).values()) != set(mapping.values()):
             raise SystemExit(
@@ -464,7 +459,7 @@ def blind(folder, name, rows, src, seed):
     folder.mkdir(parents=True, exist_ok=True)
     dump(ids, mapping)
     shown = [
-        {"id": f"{name[0]}{i}", **{k: v for k, v in r.items() if k != src}}
+        {"id": f"{name[0]}{i}", **{k: v for k, v in r.items() if k != "src"}}
         for i, r in enumerate(order, 1)
     ]
     dump(folder / f"{name}.json", shown)
@@ -483,9 +478,9 @@ def run_match(job):
     page, reader, runs = job
     folder = score_folder("match", page, reader)
     known = fault_rows(page, key())
-    fids = blind(folder, "findings", pooled(page, runs), "src", f"m{page}{reader}")
+    fids = blind(folder, "findings", pooled(page, runs), seed=f"m{page}{reader}")
     kfolder = folder.parent / f"{folder.name}-known"
-    kids = blind(kfolder, "known", known, "src", f"k{page}{reader}")
+    kids = blind(kfolder, "known", known, seed=f"k{page}{reader}")
     shown = load_json(kfolder / "known.json")
     dump(folder / "faults.json", shown)
     return child(
@@ -512,7 +507,7 @@ def ungrouped(parsed, ids):
 def run_group(job):
     page, runs = job
     folder = score_folder("group", page)
-    ids = blind(folder, "findings", pooled(page, runs), "src", f"g{page}")
+    ids = blind(folder, "findings", pooled(page, runs), seed=f"g{page}")
     return child(
         folder,
         GROUP_PROMPT,
@@ -549,7 +544,7 @@ def verdicts(folder):
 def run_reader(folder, page, rows, seed):
     if not rows:
         return True
-    ids = blind(folder, "faults", rows, "src", seed)
+    ids = blind(folder, "faults", rows, seed=seed)
     fill(folder, page)
     return child(
         folder,
@@ -569,7 +564,6 @@ def group_rows(page, only=None):
 
 
 def split_of(page):
-    """The grouped faults where the first two readers disagree on whether the page has them."""
     a, b = (verdicts(score_folder("real", page, r)) for r in (1, 2))
     return {g for g in a if (a[g] in REAL) != (b.get(g) in REAL)}
 
@@ -586,7 +580,6 @@ def run_real(job):
 
 
 def settled(said):
-    """One verdict from two or three readers: fix or absent where two gave it, minor where two found it at all."""
     if said.count("fix") >= 2:
         return "fix"
     if sum(v in REAL for v in said) >= 2:
@@ -619,7 +612,6 @@ def confirm_verdicts():
 
 
 def fault_levels(page):
-    """{fault id: {finding src: level}}, a level where at least two of the three matchers gave it or a higher one."""
     votes = collections.defaultdict(list)
     for reader in MATCHERS:
         folder = score_folder("match", page, reader)
@@ -642,8 +634,7 @@ def critic_of(src):
     return src.split(":")[1]
 
 
-def reach(sources, critic, level=0):
-    """The runs of one critic that named the item, from {src: level} or a list of srcs."""
+def runs_naming(sources, critic, level=0):
     levels = sources if isinstance(sources, dict) else dict.fromkeys(sources, 0)
     return {
         int(src.split(":")[0][1:])
@@ -653,17 +644,13 @@ def reach(sources, critic, level=0):
 
 
 def rate(side, sources, runs, level=0):
-    """How often this side names the item: a critic, the vault's critics together, or the plain critic run k times.
-
-    The plain critic k times is the any-of-k estimate over its n runs, 1 - C(n-c, k)/C(n, k).
-    """
     if side == VAULT_ARM:
         critics = [c for c in runs if ARM[c] == VAULT_ARM]
         whole = range(1, min(runs[c] for c in critics) + 1)
-        named = set().union(*(reach(sources, c, level) for c in critics))
+        named = set().union(*(runs_naming(sources, c, level) for c in critics))
         return sum(run in named for run in whole) / len(whole)
     critic, _, k = side.partition(" x")
-    n, c, k = runs[critic], len(reach(sources, critic, level)), int(k or 1)
+    n, c, k = runs[critic], len(runs_naming(sources, critic, level)), int(k or 1)
     return 1 - math.comb(n - c, k) / math.comb(n, k)
 
 
@@ -676,7 +663,6 @@ def sides(runs):
 
 
 def sign_flip(differences):
-    """Exact two-sided sign-flip test over pages, each page one cluster."""
     sums = collections.Counter({0: 1})
     for d in differences:
         flipped = collections.Counter()
@@ -707,7 +693,6 @@ def cost_of(run, critic, page):
 
 
 def judge_agreement(rows, levels, runs):
-    """HCB only: how often a side names what one judge named, beside how often one other judge of that page did."""
     panel = load_json(ROOT / "pages.json")["judges"]
     pairs = [r for r in rows for _ in r["judges"]]
     other = [(len(r["judges"]) - 1) / (panel[r["page"]] - 1) for r in pairs]
@@ -731,7 +716,6 @@ def both_levels(rows, levels, side, runs):
 
 
 def versus(items, plain, runs, level=0):
-    """The vault's critics once against the plain critic, item by item, as expected counts."""
     out = collections.Counter()
     for _, sources in items:
         v = rate(VAULT_ARM, sources, runs, level)
@@ -746,7 +730,6 @@ def versus(items, plain, runs, level=0):
 
 
 def page_test(items, plain, runs, level=0):
-    """The sign-flip p of the vault's lead over the plain critic, from (page, sources) items."""
     by_page = collections.defaultdict(float)
     for page, sources in items:
         by_page[page] += rate(VAULT_ARM, sources, runs, level) - rate(
@@ -826,7 +809,6 @@ def tally(chosen, runs):
 
 
 def side_cost(side, chosen, runs):
-    """Tokens and list price a page for one pass of this side."""
     critic, _, k = side.partition(" x")
     critics = (
         [c for c in runs if ARM[c] == VAULT_ARM] if side == VAULT_ARM else [critic]
