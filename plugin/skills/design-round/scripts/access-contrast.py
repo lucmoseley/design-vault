@@ -368,7 +368,7 @@ MARK_JS = (
     const kept = marks.filter((_, k) => !holdsAll(k));
     c.setAttribute('data-contrast-chart', '');
     const first = window.__contrastMarks.length;
-    window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke })));
+    window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke, unneeded: m.unneeded })));
     chartsOut.push({ subject: label(c), why: null, rect: box(c.getBoundingClientRect()), patterned, unneededFound,
       marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke, unneeded: m.unneeded })) });
   }
@@ -474,7 +474,7 @@ MARKS_JS = r"""
     m.style = m.el.getAttribute('style');
     m.declared = m.el.style.cssText;
     const s = m.el.style, set = (p, v) => s.setProperty(p, v, 'important');
-    if (mode === 'hide') return set('visibility', 'hidden');
+    if (mode === 'hide' || (mode === 'needed' && m.unneeded)) return set('visibility', 'hidden');
     const svg = !!m.el.closest('svg');
     if (m.fill) set(svg ? 'fill' : 'background-color', id(2 * k));
     if (m.stroke) set(svg ? 'stroke' : 'border-color', id(2 * k + 1));
@@ -660,13 +660,13 @@ def _ids(shot):
     return np.where((s[..., 2] == ID_BLUE) & (n >= 0), n, -1)
 
 
-def chart_faults(chart, ids_shot, ground, table):
-    box = _clip(ids_shot.shape, chart["rect"], CHART_EDGE)
-    ids_px, ground_px = maths.window(ids_shot, box), maths.window(ground, box)
+ChartShots = collections.namedtuple("ChartShots", "every needed ground")
+MarkPixels = collections.namedtuple("MarkPixels", "owner part filled")
+
+
+def _mark_pixels(ids_px, ground_px, marks):
     ids = _ids(ids_px)
     ids[(ids_px == ground_px).all(axis=-1)] = -1
-    ground_px = ground_px.astype(float)
-    marks = {m["index"]: m for m in chart["marks"]}
     unpainted = [
         2 * k + p
         for k, m in marks.items()
@@ -676,36 +676,45 @@ def chart_faults(chart, ids_shot, ground, table):
     ids[np.isin(ids, unpainted)] = -1  # #906
     owner, part = ids // 2, ids % 2
     owner[ids < 0] = -1
-    owner_needed = np.where(
-        np.isin(owner, [k for k, m in marks.items() if m.get("unneeded")]), -1, owner
+    return MarkPixels(owner, part, set(np.unique(owner[(owner >= 0) & (part == 0)])))
+
+
+def chart_faults(chart, shots, table):
+    box = _clip(shots.ground.shape, chart["rect"], CHART_EDGE)
+    ground_px = maths.window(shots.ground, box)
+    marks = {m["index"]: m for m in chart["marks"]}
+    every, needed = (
+        _mark_pixels(maths.window(shot, box), ground_px, marks)
+        for shot in (shots.every, shots.needed)
     )
+    ground_px = ground_px.astype(float)
     out, exempt, readings = [], [], []
     for k, mark in marks.items():
-        filled = mark["fill"] is not None
+        owner, part, fills = every if mark.get("unneeded") else needed
+        filled = k in fills
         region = (owner == k) & (part == (0 if filled else 1))
         if not region.any():
             continue
-        neighbours = owner if mark.get("unneeded") else owner_needed
         paint = np.array(mark["fill"] if filled else mark["stroke"], dtype=float)
         behind = np.median(ground_px[region], axis=0)
         colour = paint[3] * paint[:3] + (1 - paint[3]) * behind
         edge = _dilate(region, CHART_EDGE) & ~region
         nexts = []
-        bare = edge & (neighbours < 0)
+        bare = edge & (owner < 0)
         if bare.sum() >= ADJ_PX:
             ratios = colour_space.contrast(colour, ground_px[bare])
             i = int(np.argmin(ratios))
             nexts.append((float(ratios[i]), "the chart's ground", ground_px[bare][i]))
         if filled:
-            for j in np.unique(neighbours[edge & (neighbours >= 0)]):
+            for j in np.unique(owner[edge & (owner >= 0)]):
                 other = marks.get(int(j))
                 for p in (0, 1):
-                    touch = edge & (neighbours == j) & (part == p)
+                    touch = edge & (owner == j) & (part == p)
                     if touch.sum() < ADJ_PX or other is None:
                         continue
                     if p == 0 and j != k:
                         paint_j, what = other["fill"], other["subject"]
-                    elif p == 1 and (j == k or other["fill"] is not None):
+                    elif p == 1 and (j == k or j in fills):
                         paint_j = other["stroke"]
                         what = (
                             "its own border"
@@ -1127,18 +1136,23 @@ def measure(page, table, *, parts, absent, texts, fresh):
         with sheets.held_css(page, LABEL_CSS):
             with sheets.held_css(page, CHART_CSS):
                 page.evaluate(prelude.labelled_js(MARKS_JS), "id")
-                ids_shot = _shoot(page, areas, CHART_EDGE)
+                every = _shoot(page, areas, CHART_EDGE)
                 page.evaluate(prelude.labelled_js(MARKS_JS), None)
+                needed = every
+                if any(m["unneeded"] for c in measured_charts for m in c["marks"]):
+                    page.evaluate(prelude.labelled_js(MARKS_JS), "needed")
+                    needed = _shoot(page, areas, CHART_EDGE)
+                    page.evaluate(prelude.labelled_js(MARKS_JS), None)
             page.evaluate(prelude.labelled_js(MARKS_JS), "hide")
-            ground = _shoot(page, areas, CHART_EDGE)
+            shots = ChartShots(every, needed, _shoot(page, areas, CHART_EDGE))
             page.evaluate(prelude.labelled_js(MARKS_JS), None)
         for c in measured_charts:
-            if ids_shot.shape != ground.shape:
+            if len({shot.shape for shot in shots}) > 1:
                 chart_q.unmeasured.append(
                     f"{c['subject']} changed size between its shots"
                 )
                 continue
-            faults, exempt, read = chart_faults(c, ids_shot, ground, table)
+            faults, exempt, read = chart_faults(c, shots, table)
             chart_q.faults.extend(faults)
             chart_q.exempt.extend(
                 {
