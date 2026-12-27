@@ -64,3 +64,5 @@
 {"id":"R786-2","issue":786,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/786#issuecomment-8125143008","governs":["plugin/skills/design-critique/rules/motion.md"]}
 {"id":"R787-1","issue":787,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/787#issuecomment-8126068174","governs":["plugin/skills/design-critique/rules/colour.md#vault.generated-scheme"]}
 {"id":"R787-2","issue":787,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/787#issuecomment-8126068930","governs":["plugin/skills/design-critique/rules/colour.md#vault.ramp-steps"]}
+{"id":"R788-1","issue":788,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/788#issuecomment-8127580978","governs":["plugin/skills/design-critique/rules/imagery.md#vault.icon-stroke"]}
+{"id":"R788-2","issue":788,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/788#issuecomment-8127581659","governs":["plugin/skills/design-critique/rules/imagery.md#vault.icon-label-size"]}
