@@ -729,6 +729,16 @@ class ARowWhoseLinkIsNotItsAction(PageRun, unittest.TestCase):  # #899
         self.assertEqual(self.code, 0, self.printed)
 
 
+class ARowASmoothScrollingPageHoldsBelowTheFold(PageRun, unittest.TestCase):  # #903
+    page = FIXTURES / "whole-smooth-scroll.html"
+    records = ("vault.whole-target",)
+
+    def test_a_link_that_fills_its_row_passes(self):
+        f = self.found["vault.whole-target"]
+        self.assertEqual((f["answer"], f["misses"]), ("pass", []))
+        self.assertEqual(self.code, 0, self.printed)
+
+
 class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
     page = FIXTURES / "whole-action-rows.html"
     records = ("vault.whole-target",)
