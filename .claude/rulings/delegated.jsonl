@@ -73,5 +73,7 @@
 {"id":"R879-1","issue":879,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/879#issuecomment-8108699336","governs":["plugin/skills/design-round/scripts/check-cross.py"]}
 {"id":"R777-1","issue":777,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/777#issuecomment-8129095431","governs":["plugin/skills/design-round/references/one-candidate.md#the-look-request"]}
 {"id":"R778-1","issue":778,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/778#issuecomment-8129328072","governs":["plugin/skills/design-round/SKILL.md","plugin/skills/design-round/references/gate-check.md"]}
+{"id":"R780-1","issue":780,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/780#issuecomment-8129520091","governs":[]}
+{"id":"R780-2","issue":780,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/780#issuecomment-8129520708","governs":[]}
 {"id":"R790-1","issue":790,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129419281","governs":["plugin/skills/design-critique/rules/text.md#vault.option-order"]}
 {"id":"R790-2","issue":790,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129420019","governs":["plugin/skills/design-critique/rules/text.md#vault.heading-levels"]}
