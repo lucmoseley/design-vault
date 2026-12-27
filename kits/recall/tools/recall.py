@@ -61,7 +61,7 @@ class Variant(NamedTuple):
     task: str | None = None
 
 
-# W with parts of its prompt and rules taken out, #829
+# #829
 VARIANTS = {
     "A": Variant(("records",), (*WHOLE_FILES, LENSES)),
     "B": Variant(("records", "scripts"), (*WHOLE_FILES, LENSES)),
