@@ -103,13 +103,15 @@ const place = (el) => {
   return parts.join(' > ');
 };
 const langOf = (el) => (el.closest('[lang]') || {}).lang || '';
+const letterRects = (n) => {
+  const range = document.createRange();
+  range.setStart(n, n.data.search(/\p{L}/u));
+  range.setEnd(n, n.data.search(/\P{L}*$/u));
+  return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+};
 const lines = (nodes) => {
   const rows = [];
-  const rects = nodes.flatMap((n) => {
-    const range = document.createRange();
-    range.selectNodeContents(n);
-    return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
-  });
+  const rects = nodes.flatMap(letterRects);
   for (const r of rects.sort((a, b) => a.top - b.top)) {
     const mid = (r.top + r.bottom) / 2;
     if (!rows.some((row) => mid >= row.top && mid <= row.bottom)) rows.push({ top: r.top, bottom: r.bottom });
@@ -131,6 +133,7 @@ READ_JS = (
     + r"""
   const isCaps = (cs) => cs.textTransform === 'uppercase'
     || ['small-caps', 'all-small-caps', 'petite-caps', 'all-petite-caps', 'unicase'].includes(cs.fontVariantCaps);
+  const typedCaps = (text, cs) => cs.textTransform !== 'lowercase' && /\p{Lu}/u.test(text) && !/\p{Ll}/u.test(text);
   const collapseOf = (cs) => cs.whiteSpaceCollapse
     || ({ pre: 'preserve', 'pre-wrap': 'preserve', 'break-spaces': 'break-spaces' }[cs.whiteSpace] ?? 'collapse');
   const blockOf = (el) => {
@@ -168,7 +171,7 @@ READ_JS = (
     const cs = getComputedStyle(p);
     byBlock.get(block).push(run(n.data, p, cs));
     if (!n.data.trim() || p.closest(CODE)) continue;
-    if (isCaps(cs) || (/\p{Lu}.*\p{Lu}/u.test(n.data) && !/\p{Ll}/u.test(n.data))) capsUnits.add(p);
+    if (/\p{L}/u.test(n.data) && (isCaps(cs) || (typedCaps(n.data, cs) && /\p{Lu}.*\p{Lu}/u.test(n.data)))) capsUnits.add(p);
     for (const m of fractionRe ? n.data.matchAll(fractionRe) : []) {
       const ruler = document.createElement('span');
       ruler.textContent = m[0];
@@ -243,20 +246,22 @@ READ_JS = (
       if (text && text.trim()) labels.push({ text, transform: drawnAs, place: place(blockOf(el)) });
     }
   }
-  const capsRuns = (unit) => {
-    const runs = [];
+  const languageOf = (el) => (langOf(el).match(/^[a-z]{2,3}(?=-|$)/i) || ['en'])[0];
+  const capsStretches = (unit) => {
+    const stretches = [];
     let open = null, between = '';
     const end = () => { open = null; };
     const read = (n, cs) => {
       if (!/\p{L}/u.test(n.data)) { between += n.data; return; }
+      if (n.parentElement.matches('details:not([open])') || !letterRects(n).length) return;
       const styled = isCaps(cs);
-      if (!styled && (/\p{Ll}/u.test(n.data) || !/\p{Lu}/u.test(n.data))) { end(); return; }
+      if (!styled && !typedCaps(n.data, cs)) { end(); return; }
       if (!open) {
         open = { text: '', styled: false, nodes: [] };
         between = '';
-        runs.push(open);
+        stretches.push(open);
       }
-      open.text += between + (cs.textTransform === 'uppercase' ? n.data.toUpperCase() : n.data);
+      open.text += between + (cs.textTransform === 'uppercase' ? n.data.toLocaleUpperCase(languageOf(n.parentElement)) : n.data);
       open.styled ||= styled;
       open.nodes.push(n);
       between = '';
@@ -274,11 +279,11 @@ READ_JS = (
       if (block) end();
     };
     visit(unit);
-    return runs;
+    return stretches;
   };
   const caps = [...capsUnits]
     .filter((el) => { for (let e = el.parentElement; e; e = e.parentElement) if (capsUnits.has(e)) return false; return true; })
-    .flatMap((el) => capsRuns(el).map(({ text, styled, nodes }) => ({ place: place(el), text, styled, lines: lines(nodes) })));
+    .flatMap((el) => capsStretches(el).map(({ text, styled, nodes }) => ({ place: place(el), text, styled, lines: lines(nodes) })));
   const calendars = [];
   const weekdays = new Map();
   const daysOf = (lang) => {
@@ -370,7 +375,7 @@ def sweep(browser, url, *, values, words, parts, nulls, timeout):
                     {
                         (loc["tag"], "".join(shape[0]))
                         for _, _, _, shape, loc in checks.number_tokens(
-                            Load(condition, width, data), words
+                            Load(condition, width, data)
                         )
                     }
                 )

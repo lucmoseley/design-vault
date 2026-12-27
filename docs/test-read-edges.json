@@ -2607,6 +2607,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/text/lang-tag.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/text/quicksand.ttf": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
