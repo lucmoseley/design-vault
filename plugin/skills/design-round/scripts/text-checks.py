@@ -503,6 +503,43 @@ def caps_extent(load, v, words):
 
 ADDRESS = re.compile(r"@|://|^www\.", re.IGNORECASE)
 INNER_CAPITAL = re.compile(r"^\w*[a-z]\w*[A-Z]")
+LABEL_WORD = re.compile(r"\w+(?:['’]\w+)*")
+
+
+def label_words(text):
+    return [w[0].replace("’", "'") for w in LABEL_WORD.finditer(text)]
+
+
+def words_naming(said, label, nouns):
+    if said[: len(label)] == label:
+        return len(label)
+    size = 0
+    for n, (one, other) in enumerate(zip(said, label), 1):
+        if one != other:
+            break
+        if said[n : n + 1] and said[n] in nouns:
+            size = n
+    return size
+
+
+def named_spans(text, place, labels_by_first, words):
+    verbs, nouns = set(words["instruction-verbs"]), set(words["element-nouns"])
+    found, said = list(LABEL_WORD.finditer(text)), label_words(text)
+    spans = []
+    for i, before in enumerate(said[:-1], 1):
+        if not (before.islower() or (i == 1 and before.lower() in verbs)):
+            continue
+        size = max(
+            (
+                words_naming(said[i:], label, nouns)
+                for home, label in labels_by_first.get(said[i], ())
+                if home != place
+            ),
+            default=0,
+        )
+        if size:
+            spans.append((found[i].start(), found[i + size - 1].end()))
+    return spans
 
 
 def label_case(load, v, words):
@@ -512,6 +549,11 @@ def label_case(load, v, words):
     common = set(words["common-words"])
     for b in load.data["blocks"]:
         common |= {w for w in WORD.findall(prose(b)) if w.islower()}
+    labels = collections.defaultdict(list)
+    for la in load.data["labels"]:
+        said = label_words(la["text"])
+        if said:
+            labels[said[0]].append((la["place"], said))
     for b in load.data["blocks"]:
         if not set(b["kinds"]) & set(CASE_KINDS):
             continue
@@ -539,9 +581,12 @@ def label_case(load, v, words):
                 )
             )
             continue
+        named = named_spans(text, b["place"], labels, words)
         capital, title = [], []
         for i, w in enumerate(found[1:], 1):
             word = w[0]
+            if any(start <= w.start() < end for start, end in named):
+                continue
             starts = re.search(r"[.!?:]\s*$", text[found[i - 1].end() : w.start()])
             if starts or word.isupper() or word in names or not word[0].isupper():
                 continue
@@ -875,6 +920,8 @@ LISTS = (
     "currencies",
     "proper-nouns",
     "common-words",
+    "instruction-verbs",
+    "element-nouns",
     "elisions",
     "units",
     "reference-labels",

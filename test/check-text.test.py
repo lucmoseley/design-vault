@@ -29,6 +29,7 @@ FAULT = FIXTURES / "tier01-fault.html"
 CLEAN = FIXTURES / "tier01-clean.html"
 COUNTDOWN = FIXTURES / "countdown.html"
 TOUCH = FIXTURES / "touch.html"
+LABEL_NAMES = FIXTURES / "label-names.html"
 OFFER = ("--part", "offer-deadline=.offer")
 TABLE = checks.parse_table(pathlib.Path(TABLE_FILE).read_text())
 RECORDS = list(TABLE)
@@ -111,6 +112,7 @@ LOCALES["x-bad"] = None
 def load(*blocks, **data):
     base = {
         "blocks": list(blocks),
+        "labels": [],
         "caps": [],
         "fractions": [],
         "rtl": [],
@@ -179,6 +181,29 @@ class CleanPage(unittest.TestCase):
             [line.removeprefix("text: load ") for line in lines], counted(len(lines))
         )
         self.assertEqual(ticks(out, "text"), [])
+
+
+class LabelNamesPage(unittest.TestCase):
+    def test_fails_title_case_and_passes_each_control_or_heading_named_880(self):
+        _, out, _, data = run(LABEL_NAMES)
+        got = by_id(data)["vault.label-case"]["misses"]
+        self.assertEqual(
+            [(m["place"], m["what"].partition("(")[2].partition(")")[0]) for m in got],
+            [
+                (f"#title-case > li:nth-of-type({n})", named)
+                for n, named in enumerate(
+                    (
+                        "It, With, The, Button",
+                        "Our, Rooms",
+                        "Print",
+                        "Disk",
+                        "Breakfast",
+                    ),
+                    1,
+                )
+            ],
+            out,
+        )
 
 
 class Arguments(unittest.TestCase):
@@ -464,6 +489,64 @@ class Checks(unittest.TestCase):
         self.assertEqual(misses(checks.label_case, heading), [])
         prose_ = block("our rooms are shared")
         self.assertEqual(len(misses(checks.label_case, heading, prose_)), 1)
+
+    def label_case_of(self, body, *labels, kind="list-item", own=()):
+        lower = block(body.lower())
+        judged = {**block(body, kinds=[kind]), "place": "#judged"}
+        return misses(
+            checks.label_case,
+            lower,
+            judged,
+            labels=[{"text": t, "place": "#other"} for t in labels]
+            + [{"text": t, "place": "#judged"} for t in own],
+        )
+
+    def test_label_case_passes_a_label_of_the_page_named_in_an_item_880(self):
+        for body, label in (
+            ("Stop, and log it with the Tingle button", "Tingle"),
+            ("Stop, and log it with the Tingle button", "Tingle in WhatsApp"),
+            ("Use the Log tingle button", "Log tingle in WhatsApp"),
+            ("None of the signs under Now", "Now"),
+            ("Press Save", "Save"),
+            ("Press ‘Save’ to finish", "Save"),
+            ("Look under What’s on Now", "What's on Now"),
+            ("See the Step 2 list", "Step 2"),
+        ):
+            with self.subTest(body, label=label):
+                self.assertEqual(len(self.label_case_of(body)), 1)
+                self.assertEqual(self.label_case_of(body, label), [])
+
+    def test_label_case_fails_title_case_beside_the_labels_of_the_page_880(self):
+        for body, *labels in (
+            ("Log It With The Button", "Tingle"),
+            ("Log It With The Button", "Button", "Log"),
+            ("Log it with the Tingle button", "Start"),
+            ("Log it with the Tingle button", "tingle"),
+            ("Free Breakfast", "Breakfast"),
+            ("See the Rooms", "Rooms in May"),
+            ("See the Step 2 list", "Step 1"),
+        ):
+            with self.subTest(body, labels=labels):
+                self.assertEqual(len(self.label_case_of(body, *labels)), 1)
+        self.assertEqual(
+            self.label_case_of("Log it in the Rooms Now", "Rooms"),
+            ["title case (Now), where sentence case belongs"],
+        )
+
+    def test_label_case_takes_no_label_inside_the_text_it_judges_880(self):
+        for body, kind, own, *others in (
+            ("Our Rooms", "heading", "Our Rooms", "Rooms"),
+            ("Book Now", "link", "Book Now", "Now"),
+            ("Read about Our Rooms", "list-item", "Our Rooms"),
+        ):
+            with self.subTest(body):
+                self.assertEqual(
+                    len(self.label_case_of(body, *others, kind=kind, own=[own])), 1
+                )
+        self.assertEqual(
+            self.label_case_of("Read about Our Rooms", "Our Rooms", own=["Our Rooms"]),
+            [],
+        )
 
     def test_nonbreaking_fails_a_broken_group_and_passes_a_trailing_mark(self):
         for body in ("see Fig. 2", "ask Ms. Marvel", "© 2026 the hostel"):
