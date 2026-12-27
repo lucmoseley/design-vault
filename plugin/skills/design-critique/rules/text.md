@@ -618,8 +618,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.link-hue
-- applies-when: web-surface; every text link that takes a colour of its own, but not a link inside an error or status message
-- question: Do the page's text links share one hue, the project's action colour or else blue, lighter or white on a dark ground, with a red or green link always underlined?
+- applies-when: web-surface; every text link that takes a colour of its own, but not a visited link or a link inside an error or status message
+- question: Do the page's unvisited text links share one hue, the project's action colour or else blue, in a lighter step or white on a dark ground?
 - answered-by: look
 - writes: link hue
 - yields-to: vault.logo-anchors, level 2
@@ -627,7 +627,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Colour text links in the project's action colour, or blue where it has none, with one lighter step for dark grounds; underline them wherever that colour is a red or a green.
+- target: Colour text links in the project's action colour, or blue where it has none, with one lighter step for dark grounds; where it is a red or a green, keep the underline `vault.link-style` lets other colours drop.
 - parts: link
 - reasons: design-critique/references/links.md#the-hue-of-a-link
 - ledger: TXL-3
@@ -635,15 +635,15 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.link-underline-weight
 - applies-when: web-surface; every underlined text link, at rest
-- question: Is each link's underline, while nothing points at it, one solid line between 0.05 and 0.1 em thick and never under 1 px, or set to the font's own thickness with `from-font`?
+- question: Is each link's underline, while nothing points at it, one solid line at least 1 px and at most 0.1 em thick, or set to the font's own thickness with `from-font`?
 - answered-by: script
 - writes: link underline thickness and style
-- yields-to: level 2
-- source: Typography Handbook, "Underlining" (as read Dec 2026): `0.08em`, which "scales proportionally with the font size"; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `max(1px, .0625rem)`, 0.053 em on its 19 px text; MDN, `text-decoration-thickness` (as read Dec 2026), `from-font`; web-features, the property Baseline since Mar 2021; the range drawn round those two and the solid line are the house's; strength: design-system guidance
+- yields-to: vault.link-style, level 2
+- source: Typography Handbook, "Underlining" (as read Dec 2026): `0.08em`, which "scales proportionally with the font size"; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `max(1px, .0625rem)`, 0.053 em on its 19 px text; MDN, `text-decoration-thickness` (as read Dec 2026), `from-font`; web-features, the property Baseline since Mar 2021; the 0.1 em ceiling and the solid line are the house's; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Set `text-decoration-thickness` in em, about 0.07, so the line grows with the text; thicken it on hover if you like, up to about 0.2 em.
+- target: Set `text-decoration-thickness: max(1px, 0.07em)`, so the line grows with the text and never fades out in small print; thicken it on hover if you like, up to about 0.2 em.
 - script: owed
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
@@ -655,7 +655,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - question: Does each link's underline sit between 0.1 and 0.25 em below the baseline, or where the font itself puts it with `text-underline-position: from-font`?
 - answered-by: script
 - writes: link underline offset
-- yields-to: level 2
+- yields-to: vault.link-style, level 2
 - source: Typography Handbook, "Underline offset" (as read Dec 2026): `0.12em` is "enough separation to be legible, close enough to remain clearly associated with the text", its own links at 0.16 em; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `0.1578em`; web-features, `text-underline-offset` Baseline since Nov 2020; the 0.25 em ceiling is the house's; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
@@ -669,7 +669,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.link-underline-colour
 - applies-when: web-surface; every underlined text link, at rest and on hover
-- question: Is each link's underline in the link's own colour or a softer tint of it, at 3:1 or more against its ground wherever the underline alone marks the link, and at least as strong on hover as at rest?
+- question: Is each link's underline 3:1 or more against its ground wherever the underline alone marks the link, and at least as strong on hover as at rest, whatever its colour?
 - answered-by: script
 - writes: link underline colour
 - yields-to: level 2
@@ -677,7 +677,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Leave the underline in the link's colour, or soften it to no less than 3:1 and bring it to full strength on hover and focus.
+- target: Leave the underline in the link's colour, or give it a softer tint or an accent of no less than 3:1 and bring it to full strength on hover and focus.
 - script: owed
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
@@ -689,7 +689,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - question: Does each link inside a sentence cover only the words that name where it goes, never the whole of a longer sentence and never the full stop or comma after it?
 - answered-by: look
 - writes: linked words
-- yields-to: vault.link-text
+- yields-to: vault.link-text, vault.new-tab-mark, vault.file-link
 - source: Atlassian, Link usage (as read Dec 2026): "Only link the words that are necessary to clarify where the link goes. Don't link the entire sentence", a verb included only where it tells links apart; GOV.UK Design System, Links (as read Dec 2026): "make sure that the linked text does not include the full stop"; USWDS, Link, research findings (2021): "Long link text can be hard to read or understand"; strength: design-system guidance
 - era: timeless
 - owner: vault
@@ -732,13 +732,28 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - ledger: TXL-13
 - status: staged
 
+### vault.page-links
+- applies-when: web-surface; every link in a page's main content
+- question: Does every link in the main content serve what the page is for, with none that only leads the visitor off it?
+- answered-by: whole-page
+- writes: which links a page carries
+- yields-to: level 2
+- source: Atlassian, Link usage (as read Dec 2026): "Using too many links can overwhelm other, more important information on a page", so ask "whether or not the linked resource is helpful or distracting to the current task"; USWDS, Link (as read Dec 2026): "Be judicious with links to better identify necessary calls to action"; GOV.UK, "Write effective links" (as read Dec 2026): do not "link to the same place constantly throughout your page"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Keep a link only where the visitor may need it to do what they came for, and link one place once or twice, not at every mention.
+- reasons: design-critique/references/links.md#how-many-links
+- ledger: TXL-13
+- status: staged
+
 ### vault.new-tab
 - applies-when: web-surface; every link and every button that opens a page
-- question: Does each open in the same tab, save where leaving would lose what the visitor has entered or is playing, or where they need both pages side by side?
+- question: Does each open in the same tab, save where leaving would lose what the visitor has entered or is playing, or, on a computer, where they need the two side by side, as with a PDF?
 - answered-by: code
 - writes: where a link opens
-- yields-to: level 2
-- source: GOV.UK Design System, Links (as read Dec 2026): "Avoid opening links in a new tab or window. It can be disorienting", its one case being "to stop the user losing information they've entered into a form"; NN/g, "Opening Links in New Browser Windows and Tabs" (2020): "For the most part, always open links in the same browser tab or window", new tabs welcomed for comparing and disliked most on phones, where Back stops working; Atlassian, Link usage (as read Dec 2026), only "when necessary", though it counts any external site as a case; strength: domain evidence
+- yields-to: none
+- source: GOV.UK Design System, Links (as read Dec 2026): "Avoid opening links in a new tab or window. It can be disorienting", its one case being "to stop the user losing information they've entered into a form"; NN/g, "Opening Links in New Browser Windows and Tabs" (2020): "For the most part, always open links in the same browser tab or window", new tabs welcomed for comparing, "Open links to PDF documents in new tabs on desktop", and disliked most on phones, where Back stops working; Atlassian, Link usage (as read Dec 2026), only "when necessary", though it counts any external site as a case; strength: domain evidence
 - era: timeless
 - owner: vault
 - stage: function
@@ -749,9 +764,9 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.new-tab-mark
 - applies-when: web-surface; every link that opens a new tab or window
-- question: Does each link that opens a new tab warn of it before it is followed, in its own name ("opens in new tab") and in sight, by those words, by an icon, or by one line above a run of such links?
+- question: Does each link that opens a new tab say so in its own name, any words hidden for screen readers included ("opens in new tab")?
 - answered-by: script
-- writes: new-tab warning
+- writes: new-tab warning in the name
 - yields-to: none
 - source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a warning spoken in assistive technology" and "a visual warning/indication"; strength: design-system guidance
 - era: timeless
@@ -763,12 +778,27 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - ledger: TXL-14
 - status: staged
 
+### vault.new-tab-mark-look
+- applies-when: web-surface; every link that opens a new tab or window
+- question: Can a sighted visitor tell before following it that such a link opens a new tab, from words in it, an icon beside it, or one line above a run of such links?
+- answered-by: look
+- writes: new-tab warning in sight
+- yields-to: vault.new-tab-mark
+- source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a warning spoken in assistive technology" and "a visual warning/indication"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Show "(opens in new tab)" at the end of the link, or once above a run of them.
+- reasons: design-critique/references/links.md#new-tabs
+- ledger: TXL-14
+- status: staged
+
 ### vault.external-mark
-- applies-when: web-surface; every text link to another site, but not a logo or an icon-only link
-- question: Are the site's text links to other sites all marked the same way, every one with the same external-link icon or every one without?
+- applies-when: web-surface; every text link to another site, where the site puts an external-link icon on any of them, but not a logo or an icon-only link
+- question: Does every one of the site's text links to other sites carry that icon, the same drawing each time?
 - answered-by: script
 - writes: external-link icon
-- yields-to: vault.exit-warning-look, level 2
+- yields-to: level 2
 - source: USWDS, Link (as read Dec 2026): "If you use an external link indicator, use it consistently for all external text links", and its 2021 test: people "understand a link's destination when that destination is included in the link text", "are more likely to ignore link icons and badges than think about their meaning" and "didn't consistently understand" the icon; GOV.UK Design System, Links (as read Dec 2026): "Do not use an external link icon"; strength: design-system guidance
 - era: timeless
 - owner: vault
@@ -799,7 +829,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.login-link
 - applies-when: web-surface; every link shown to signed-out visitors whose page needs a sign-in, a membership or payment to read, but not a link whose words already say so ("Sign in", "Your account")
 - question: Does each link to a page behind a sign-in or a paywall say so before it is followed, in words or by a lock icon that has a text name?
-- answered-by: look
+- answered-by: builder
 - writes: access marker
 - yields-to: level 2
 - source: USWDS, Link (as read Dec 2026): "Use text or an indicator like a lock icon to signal any link that is not available publicly. This includes links behind a login or other authentication like a paywall"; GOV.UK, "Write effective links" (as read Dec 2026), which bars such external links altogether: users must reach content "without having to pay or register to see it"; strength: design-system guidance
@@ -813,7 +843,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.related-links
 - applies-when: web-surface; every long article, guide or reference page with links to further or related reading
-- question: Is optional further reading gathered in one block at the end of the article, each entry named by its page's own title or subject, with links inside the text kept to what the reader needs at that point?
+- question: Does optional further reading sit in one block at the end of the article, never in boxes or asides between its paragraphs?
 - answered-by: look
 - writes: related link placement
 - yields-to: level 2
@@ -827,7 +857,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.phone-link
-- applies-when: web-surface; every phone number the page shows for visitors to call, but not an example or a fax number
+- applies-when: web-surface; every phone number the page shows for visitors to call, but not an example, a fax number or a short code (999, 111)
 - question: Is each phone number a `tel:` link whose address carries the full international number, plus sign and country code, with the number itself as the words shown?
 - answered-by: script
 - writes: phone number link
@@ -845,7 +875,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.task-cost
 - applies-when: web-surface; every list of links to tasks or services where at least one has a fee
 - question: Does each task that costs money show its amount straight after the link's words, on the same item, before the visitor follows it?
-- answered-by: look
+- answered-by: builder
 - writes: task cost placement
 - yields-to: level 2
 - source: GOV.UK Design System, Step by step navigation, "Costs" (as read Dec 2026): "If there is a cost for completing a task, show it after the link text"; strength: design-system guidance

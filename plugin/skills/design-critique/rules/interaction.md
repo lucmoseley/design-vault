@@ -153,7 +153,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - target: Give every control distinct rest, hover, focus and press states, and a disabled look apart from its live one.
 - script: check-state.py, its states line
 - reasons: design-critique/references/surface-styling.md#hover-signals
-- ledger: BTN-70, OTH-20
+- ledger: BTN-70, OTH-20, TXL-6
 - status: live
 
 ### vault.toggle-state
@@ -701,10 +701,10 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 
 ### vault.link-press
 - applies-when: web-surface; every text link
-- question: While a text link is held down, does its text or underline change to a colour unlike both its resting and its hover colour, with no word moving or changing size?
+- question: While a text link is held down, is the press shown by a change of text or underline colour alone, with no word moving or changing size?
 - answered-by: builder
 - writes: text link press colour
-- yields-to: vault.press-state, level 2
+- yields-to: level 2
 - source: MDN, "Styling links" (as read Dec 2026): make links react "in some way when hovered/focused, and in a slightly different way when activated", with `:active` written after `:hover` or it is overridden; GOV.UK Frontend, functional colours (as read Dec 2026): link blue, a darker blue on hover, black when active; strength: platform documentation
 - era: timeless
 - owner: vault

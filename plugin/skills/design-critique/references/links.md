@@ -19,7 +19,7 @@ Records: `vault.link-text`, `vault.link-text-unique`.
 Record: `vault.link-hue`.
 
 - **Why.** Blue is the colour people most expect of a link, and any other works nearly as well once it stands clear of the text and means only one thing.
-- **Trade-off.** An editorial page may leave links in the text colour and rely on the underline. The record then has nothing to judge.
+- **Trade-off.** Reds and greens are the hues colour-blind readers lose, so there the underline stays. An editorial page may leave links in the text colour and rely on the underline. The record then has nothing to judge.
 - **Clash.** `vault.status-hue` gives blue to information and red to errors. A brand whose action colour is red keeps it for links, underlined.
 
 ### The underline
@@ -27,8 +27,8 @@ Record: `vault.link-hue`.
 Records: `vault.link-underline-weight`, `vault.link-underline-offset`, `vault.link-underline-colour`.
 
 - **Why.** The browser's own line sits tight under the letters. Sizes in em keep the same look in a caption and in a headline. Solid is the form a reader knows: browsers draw dots under an abbreviation and waves under a misspelling.
-- **Trade-off.** A thick, coloured line half behind the words is a known way to give a link character (Refactoring UI). The rules file or direction card can choose it. A softened line is quieter in long text, but one that is the only cue has to be seen.
-- **Clash.** `vault.link-style` asks for an offset clear of descenders. A "g" hangs about 0.21 em, so within this range the gap `vault.skip-ink` leaves round each descender does most of that.
+- **Trade-off.** A thick, coloured line half behind the words is a known way to give a link character (Refactoring UI). The rules file or direction card can choose it. A softened or accent-coloured line is quieter in long text, but one that is the only cue has to be seen.
+- **Clash.** `vault.link-style` asks for an offset clear of descenders. A "g" hangs about 0.21 em, so near the top of the range the line clears it, and below that the gap `vault.skip-ink` leaves does the work.
 
 ### A pressed link
 
@@ -48,18 +48,18 @@ Records: `vault.link-span`, `vault.link-place`.
 
 ### How many links
 
-Record: `vault.link-count`.
+Records: `vault.link-count`, `vault.page-links`.
 
 - **Why.** Each link is a small decision that breaks the reading.
-- **Trade-off.** No source gives a number. Two a sentence leaves room for a pair ("terms and privacy policy"), and reference text that links its terms is left out.
+- **Trade-off.** No source gives a number, for a passage or a page. Two a sentence leaves room for a pair ("terms and privacy policy"), and reference text that links its terms is left out.
 - **Clash.** None known.
 
 ### New tabs
 
-Records: `vault.new-tab`, `vault.new-tab-mark`.
+Records: `vault.new-tab`, `vault.new-tab-mark`, `vault.new-tab-mark-look`.
 
 - **Why.** A new tab breaks the Back button and can go unnoticed by someone who cannot see it open. Anyone who wants one can open it themselves.
-- **Trade-off.** Losing a part-filled form is worse than an extra tab. NN/g also saw new tabs welcomed when people compared pages.
+- **Trade-off.** Losing a part-filled form is worse than an extra tab. NN/g also saw new tabs welcomed on a computer when people compared pages or read a PDF beside one.
 - **Clash.** Atlassian opens external sites in a new tab. The record follows GOV.UK and NN/g, for whom leaving the site is not a reason.
 
 ### Links to other sites
@@ -67,8 +67,8 @@ Records: `vault.new-tab`, `vault.new-tab-mark`.
 Record: `vault.external-mark`.
 
 - **Why.** In USWDS's test people understood the site's name in the link and mostly ignored the icon. An icon on some links tells the reader that the bare ones stay on the site.
-- **Trade-off.** An icon costs little where a site already uses it.
-- **Clash.** `vault.exit-warning-look` asks for an indicator on each outbound link, and wins: under it, every link has the icon.
+- **Trade-off.** GOV.UK uses no icon at all and relies on the words.
+- **Clash.** `vault.exit-warning-look` decides whether outbound links carry an indicator. This record keeps it the same on all of them.
 
 ### Links to files
 
@@ -98,7 +98,7 @@ Record: `vault.related-links`.
 
 Record: `vault.phone-link`.
 
-- **Why.** On a phone one tap places the call, and the country code makes it work from abroad. The number stays readable for anyone dialling by hand.
+- **Why.** On a phone one tap places the call, and the country code makes it work from abroad. Short codes such as 999 have none. The number stays readable for anyone dialling by hand.
 - **Trade-off.** GOV.UK would hide the link on devices that cannot call, where it opens a setup screen. No page can tell which devices those are, and many computers now place calls.
 - **Clash.** `vault.trust-contact` decides whether a number is shown at all.
 
