@@ -321,7 +321,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - owner: vault
 - stage: treatment
 - target: Style the page still first, then add each non-essential move inside `@media (prefers-reduced-motion: no-preference)`, or behind the same check in script; let the page's own switch, where it has one, overrule that check either way.
-- script: owed
+- script: check-flow.py <page> --out <dir> --records
 - reasons: design-critique/references/motion-access.md#motion-is-added-to-a-still-page
 - ledger: MOT-3
 - status: staged
@@ -427,7 +427,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - owner: vault
 - stage: treatment
 - target: Slow a flicker to `vault.flash-limit`'s rate; where it must run faster, keep its light and dark within 10% luminance of each other, unless both are 0.80 or lighter, and use no saturated red.
-- script: owed
+- script: check-flow.py <page> --out <dir> --records
 - reasons: design-critique/references/motion-access.md#rapid-motion-runs-at-low-contrast
 - ledger: MOT-96
 - status: staged
@@ -443,7 +443,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - owner: vault
 - stage: treatment
 - target: Give a repeating animation a count that ends within 5 s on a complete frame; run an endless loop only where the brief names it, and stop it off screen and in a hidden tab.
-- script: owed
+- script: check-flow.py <page> --out <dir> --records [--brief loop=<selector>]
 - reasons: design-critique/references/motion-access.md#loops-end
 - ledger: MOT-99
 - status: staged
@@ -489,7 +489,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - owner: vault
 - stage: function
 - target: Leave every part visible in the base styles, and let only the code that plays an entrance set its hidden start.
-- script: owed
+- script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/motion-access.md#content-shows-without-its-entrance
 - ledger: NEW2-59
 - status: staged

@@ -1,0 +1,453 @@
+import os
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+if HERE not in sys.path:
+    sys.path.insert(0, HERE)
+import siblings  # noqa: E402
+
+records = siblings.load(HERE, "motion-records.py")
+sheets = siblings.load(HERE, "sheets.py")
+
+STOP_SHARE = 0.8  # guess, #945
+STOPS_CAP = 20  # guess, #945
+POLL_MS = 100  # guess, #945
+DWELL_MS = 1000  # guess, #945
+STOPPED_MS = (
+    1000  # guess, #945: how long a loop may take to stop once off screen or hidden
+)
+LOOPS_CAP = 10  # guess, #945
+FULL_SLACK = 0.02  # guess, #945
+
+PROGRESS_JS = "const isProgress = (el) => !!el.closest('progress, [role=progressbar], [role=meter]');"
+
+LOG_INIT = r"""
+(() => {
+  const REWRITTEN = ['transform', 'translate', 'scale', 'rotate', 'opacity', 'filter', 'clip-path',
+    'left', 'top', 'right', 'bottom', 'width', 'height', 'margin-left', 'margin-top'];
+  const log = window.__motionLog = { ran: new Map(), rewritten: new Map(), scripted: [], rewroteAt: -Infinity };
+  const count = (into, el, prop) => {
+    if (!into.has(el)) into.set(el, new Map());
+    into.get(el).set(prop, (into.get(el).get(prop) || 0) + 1);
+  };
+  const propsOf = (a) => [...new Set(a.effect.getKeyframes().flatMap((f) => Object.keys(f)))]
+    .filter((k) => !/^(offset|easing|composite|computedOffset)$/.test(k))
+    .map((k) => k.replace(/[A-Z]/g, (c) => '-' + c.toLowerCase()));
+  const repeats = (a) => a.effect.getComputedTiming().iterations > 1;
+
+  addEventListener('transitionrun', (e) => { if (!e.pseudoElement) count(log.ran, e.target, e.propertyName); }, true);
+  addEventListener('animationstart', (e) => {
+    if (e.pseudoElement) return;
+    const a = e.target.getAnimations().find((b) => b.animationName === e.animationName);
+    if (a && !repeats(a)) propsOf(a).forEach((p) => count(log.ran, e.target, p));
+  }, true);
+
+  const known = new WeakSet();
+  const started = (a) => {
+    const el = a.effect && a.effect.target;
+    if (!el || known.has(a) || a instanceof CSSAnimation || a instanceof CSSTransition) return;
+    known.add(a);
+    const props = propsOf(a);
+    if (a.effect.getComputedTiming().activeDuration > 0) log.scripted.push({ el, props });
+    if (!repeats(a)) props.forEach((p) => count(log.ran, el, p));
+  };
+  const { animate } = Element.prototype, { play } = Animation.prototype;
+  Element.prototype.animate = function (...args) {
+    const a = animate.apply(this, args);
+    started(a);
+    if (window.__noMotion) a.cancel();
+    return a;
+  };
+  Animation.prototype.play = function () {
+    started(this);
+    if (!window.__noMotion) play.call(this);
+  };
+
+  const values = new WeakMap();
+  new MutationObserver((changes) => {
+    for (const el of new Set(changes.map((c) => c.target))) {
+      if (!el.style) continue;
+      const before = values.get(el) || {}, now = {};
+      for (const p of REWRITTEN) {
+        now[p] = el.style.getPropertyValue(p) + (p === 'transform' ? el.getAttribute('transform') || '' : '');
+        if (now[p] === (before[p] || '')) continue;
+        count(log.rewritten, el, p);
+        log.rewroteAt = performance.now();
+      }
+      values.set(el, now);
+    }
+  }).observe(document, { subtree: true, attributes: true, attributeFilter: ['style', 'transform'] });
+})();
+"""
+
+NO_MOTION_INIT = (
+    "window.__noMotion = true; (() => {"
+    + sheets.HOLD_CSS_JS
+    + " holdCss('*, ::before, ::after, ::backdrop { animation: none !important; transition: none !important; }'); })();"
+)
+
+BUSY_JS = r"""
+([quiet, rewrites]) => document.getAnimations().some((a) => a.playState === 'running' && a.timeline === document.timeline
+    && a.effect && a.effect.getComputedTiming().iterations <= 1)
+  || (rewrites && !!window.__motionLog && performance.now() - window.__motionLog.rewroteAt < quiet)
+"""
+
+
+def sweep(page, cap_ms, read):
+    rewrites = True
+
+    def settle():
+        nonlocal rewrites
+        page.wait_for_timeout(POLL_MS)
+        waited = 0
+        while page.evaluate(BUSY_JS, [POLL_MS, rewrites]):
+            if waited >= cap_ms:
+                rewrites = False
+                break
+            page.wait_for_timeout(POLL_MS)
+            waited += POLL_MS
+
+    y = 0
+    for n in range(STOPS_CAP + 1):
+        page.evaluate("(y) => scrollTo({ top: y, behavior: 'instant' })", y)
+        settle()
+        read(page)
+        end, tall = page.evaluate(
+            "() => [document.scrollingElement.scrollHeight - innerHeight, innerHeight]"
+        )
+        if y >= end:
+            break
+        y = end if n + 1 >= STOPS_CAP else min(end, y + tall * STOP_SHARE)
+    page.wait_for_timeout(DWELL_MS)
+    settle()
+    read(page)
+
+
+MOVES_JS = r"""
+const MOVES = /^(transform|translate|scale|rotate|offset(-.*)?|perspective(-origin)?|clip-path|inset(-.*)?|left|right|top|bottom|margin(-.*)?|padding(-.*)?|(min-|max-)?(width|height|inline-size|block-size)|grid-template(-.*)?|(row-|column-)?gap|flex(-.*)?|background-position(-.)?|object-position|letter-spacing|word-spacing|font-size|line-height|stroke-dashoffset|d|x|y|cx|cy|r|rx|ry)$/;
+"""
+
+BASE_RULES_JS = (
+    "() => {"
+    + "LABEL"
+    + records.RULES_JS
+    + MOVES_JS
+    + PROGRESS_JS
+    + r"""
+  const NEVER = '(max-width: 0px)', ALWAYS = '(min-width: 0px)';
+  const onlyWithMotion = (media) => ![ALWAYS, NEVER].some((other) => matchMedia(
+    media.replace(/(?<![\w-])\([^()]*\)/g, (f) => (/prefers-reduced-motion/.test(f) ? NEVER : other))).matches);
+  const { rules, keyframes, unread } = readRules(onlyWithMotion);
+
+  const moving = new Set(keyframes
+    .filter((k) => [...k.cssRules].some((f) => [...f.style].some((p) => (MOVES.test(p) && f.style.getPropertyValue(p) !== 'initial') || (/filter$/.test(p) && /blur\(/.test(f.style.getPropertyValue(p))))))
+    .map((k) => k.name));
+
+  const elementsOf = (selector) => {
+    const bare = selector.replace(/::[\w-]+(\([^()]*\))?|:(hover|active|focus-visible|focus-within|focus|checked|target|open)(?![\w-])/g, '');
+    try { return [...document.querySelectorAll(bare.trim() || '*')]; } catch (e) { return []; }
+  };
+  const shifted = rules.filter((r) => ['transform', 'translate', 'scale', 'rotate'].some((p) => ![ '', 'none' ].includes(r.style.getPropertyValue(p))));
+  const allMoves = (selector) => {
+    const els = new Set(elementsOf(selector));
+    return shifted.some((r) => elementsOf(r.selector).some((el) => els.has(el)));
+  };
+
+  const movesOf = (style, selector, el) => {
+    const sets = [];
+    const names = valueOf(style, 'animation-name').split(',').map((n) => n.trim()).filter((n) => moving.has(n));
+    if (names.length) sets.push('animation ' + names.join(', '));
+    const lasts = valueOf(style, 'transition-duration').split(',').map(parseFloat);
+    if (lasts.some((d) => d > 0)) {
+      const props = (valueOf(style, 'transition-property') || 'all').split(',').map((p) => p.trim())
+        .filter((p, i) => lasts[i % lasts.length] > 0 && (p === 'all' ? (el ? el.style.transform !== '' : allMoves(selector)) : MOVES.test(p)));
+      if (props.length) sets.push('transition ' + props.join(', '));
+    }
+    if (style.getPropertyValue('scroll-behavior') === 'smooth') sets.push('scroll-behavior smooth');
+    return sets.join('; ');
+  };
+
+  const out = [];
+  let any = false;
+  for (const r of rules) {
+    const sets = movesOf(r.style, r.selector);
+    if (!sets) continue;
+    any = true;
+    if (!r.held) out.push({ where: `${r.where}: ${r.selector}`, sets });
+  }
+  for (const el of document.querySelectorAll('[style]')) {
+    const sets = isProgress(el) ? '' : movesOf(el.style, null, el);
+    if (sets) { any = true; out.push({ where: `${label(el)}'s style attribute`, sets }); }
+  }
+  return { rules: out, unread, any };
+}
+"""
+)
+
+BASE_SCRIPT_JS = (
+    "(frames) => {"
+    + "LABEL"
+    + MOVES_JS
+    + PROGRESS_JS
+    + r"""
+  const { scripted, rewritten } = window.__motionLog;
+  const moved = scripted.filter((s) => s.props.some((p) => MOVES.test(p))).map((s) => s.el);
+  for (const [el, props] of rewritten) if ([...props].some(([p, n]) => MOVES.test(p) && n >= frames)) moved.push(el);
+  return [...new Set(moved)].filter((el) => !isProgress(el)).map((el) => label(el));
+}
+"""
+)
+
+
+def base_faults(got, scripted):
+    out = [
+        records.fault(
+            "motion-base",
+            r["where"],
+            f"{r['sets']} moves where no prefers-reduced-motion value matches",
+            "move it inside @media (prefers-reduced-motion: no-preference)",
+        )
+        for r in got["rules"]
+    ]
+    out += [
+        records.fault(
+            "motion-base",
+            name,
+            "a script moves it under prefers-reduced-motion: reduce",
+            "start it only where matchMedia('(prefers-reduced-motion: no-preference)') matches",
+        )
+        for name in scripted
+    ]
+    return out
+
+
+LOOPS_JS = (
+    "() => {"
+    + PROGRESS_JS
+    + r"""
+  const loops = window.__loops = window.__loops || [];
+  for (const a of document.getAnimations()) {
+    if (!['running', 'finished'].includes(a.playState) || a.timeline !== document.timeline || !a.effect || !a.effect.target) continue;
+    const el = a.effect.target, pseudo = a.effect.pseudoElement, t = a.effect.getComputedTiming();
+    if (!(t.iterations > 1 && t.activeDuration > 0) || isProgress(el)) continue;
+    if (loops.some((l) => l.el === el && l.pseudo === pseudo && l.name === a.animationName)) continue;
+    loops.push({ a, el, pseudo, name: a.animationName, ms: (t.activeDuration + Math.min(0, t.delay)) / Math.abs(a.playbackRate || 1) });
+  }
+}
+"""
+)
+
+LOOPS_END_JS = (
+    "async ([limit, cap, wait, named]) => {"
+    + "LABEL"
+    + r"""
+  const running = ({ el, pseudo, name }) => document.getAnimations().some((b) => b.playState === 'running' && b.effect
+    && b.effect.target === el && b.effect.pseudoElement === pseudo && b.animationName === name
+    && b.effect.getComputedTiming().iterations > 1);
+  const frame = () => new Promise((r) => requestAnimationFrame(r));
+  const until = async (done) => {
+    const end = performance.now() + wait;
+    while (!done() && performance.now() < end) await frame();
+    return done();
+  };
+  const inView = (el) => {
+    const r = el.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+  };
+  const go = (top) => scrollTo({ top, behavior: 'instant' });
+  const show = async (loop) => {
+    loop.el.scrollIntoView({ block: 'center', behavior: 'instant' });
+    return until(() => running(loop));
+  };
+  const setHidden = (hidden) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+    document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
+  };
+
+  const loops = window.__loops || [], out = [];
+  for (const loop of loops) {
+    const got = { label: label(loop.el, loop.pseudo), endless: !Number.isFinite(loop.ms), ms: Number.isFinite(loop.ms) ? loop.ms : null,
+      named: !!named && !!loop.el.closest(named), offScreen: false, hidden: false, endsHidden: false };
+    out.push(got);
+    if (!got.endless && got.ms <= limit) {
+      if (loop.a.playState === 'running') loop.a.finish();
+      const shows = loop.el.checkVisibility({ visibilityProperty: true }) && +getComputedStyle(loop.el).opacity > 0;
+      got.endsHidden = !loop.pseudo && loop.el.isConnected && !shows && (loop.el.matches('img') || !!loop.el.textContent.trim());
+      continue;
+    }
+    if (out.length > cap || !(await show(loop))) continue;
+    const end = document.scrollingElement.scrollHeight;
+    for (const top of [end, 0]) {
+      go(top);
+      if (inView(loop.el)) continue;
+      got.offScreen = !(await until(() => !running(loop)));
+      break;
+    }
+    if (!(await show(loop))) continue;
+    setHidden(true);
+    got.hidden = !(await until(() => !running(loop)));
+    setHidden(false);
+  }
+  return out;
+}
+"""
+)
+
+
+def loop_faults(loops, v):
+    out = []
+    for loop in loops:
+        away = " and ".join(
+            words
+            for key, words in (
+                ("offScreen", "off screen"),
+                ("hidden", "in a hidden tab"),
+            )
+            if loop[key]
+        )
+        long = loop["endless"] or loop["ms"] > v["most"] * 1000
+        if loop["named"] and long:
+            if away:
+                out.append(
+                    records.fault(
+                        "loop-end",
+                        loop["label"],
+                        f"goes on {away}",
+                        "pause it while it is off screen and while document.hidden is true",
+                    )
+                )
+        elif long:
+            lasts = (
+                "without end" if loop["endless"] else f"for {loop['ms'] / 1000:.1f} s"
+            )
+            out.append(
+                records.fault(
+                    "loop-end",
+                    loop["label"],
+                    f"repeats {lasts}" + (f", and goes on {away}" if away else ""),
+                    f"end it within {v['most']:.0f} s on a complete frame, or, where the brief names it, "
+                    "stop it off screen and in a hidden tab",
+                )
+            )
+        elif loop["endsHidden"]:
+            out.append(
+                records.fault(
+                    "loop-end",
+                    loop["label"],
+                    "comes to rest hidden",
+                    "end it on a frame that shows everything",
+                )
+            )
+    return out
+
+
+SHOWN_JS = r"""
+const PLACED = {
+  transform: (v) => v === 'none' || [...new DOMMatrix(v).toFloat64Array()].every((n, i) => Math.abs(n - (i % 5 ? 0 : 1)) < 0.01),
+  translate: (v) => /^(none|0(px|%)?( 0(px|%)?)*)$/.test(v),
+  scale: (v) => /^(none|1( 1)*)$/.test(v),
+  rotate: (v) => /^(none|0deg)$/.test(v),
+  'clip-path': (v) => /^(none|inset\(0(px|%)?( 0(px|%)?)*( round .*)?\))$/.test(v),
+  filter: (v) => !/blur\((?!0px)/.test(v),
+};
+const note = (states, el) => {
+  const st = getComputedStyle(el), s = states.get(el) || { opacity: 0, placed: [] };
+  const opacity = el.checkVisibility({ visibilityProperty: true }) ? +st.opacity : 0;
+  s.opacity = Math.max(s.opacity, opacity);
+  s.placed = Object.keys(PLACED).filter((p) => s.placed.includes(p) || PLACED[p](st.getPropertyValue(p)));
+  states.set(el, s);
+};
+const chainOf = (el) => { const up = []; for (let e = el; e && e !== document.body && e !== document.documentElement; e = e.parentElement) up.push(e); return up; };
+"""
+
+ENTRANCE_RUNS = 2  # guess, #945
+ENTRANCES_JS = (
+    "([frames, runs, skip]) => {"
+    + SHOWN_JS
+    + r"""
+  const REVEALS = /^(opacity|visibility|transform|translate|scale|rotate|clip-path|filter)$/;
+  const SKIP = 'dialog, [popover], [role=dialog], [role=alertdialog], [role=status], [role=alert], [aria-roledescription=carousel]' + (skip ? `, ${skip}` : '');
+  const { ran, rewritten } = window.__motionLog;
+  const entered = new Set();
+  for (const [el, props] of ran) if ([...props].some(([p, n]) => REVEALS.test(p) && n <= runs)) entered.add(el);
+  for (const [el, props] of rewritten) if ([...props].some(([p, n]) => REVEALS.test(p) && n >= frames)) entered.add(el);
+  window.__entered = [...entered].filter((el) => el.isConnected && document.body.contains(el) && el !== document.body && !el.closest(SKIP));
+  window.__states = window.__states || new Map();
+  for (const el of new Set(window.__entered.flatMap(chainOf))) note(window.__states, el);
+}
+"""
+)
+
+ENTERED_JS = (
+    "() => {"
+    + "LABEL"
+    + SHOWN_JS
+    + r"""
+  const step = (e) => [e.localName, [...e.parentElement.children].filter((c) => c.localName === e.localName).indexOf(e)];
+  return window.__entered.map((el) => ({ label: label(el), chain: chainOf(el).map((e) => ({
+    path: chainOf(e).map(step).reverse(), id: e.id, classes: [...e.classList], text: e.textContent.trim(), state: window.__states.get(e) })) }));
+}
+"""
+)
+
+MATCHED_JS = (
+    "(entered) => {"
+    + SHOWN_JS
+    + r"""
+  const find = ({ path, id, classes, text }) => {
+    let at = document.body;
+    for (const [name, n] of path) {
+      at = [...at.children].filter((c) => c.localName === name)[n];
+      if (!at) return null;
+    }
+    const same = id ? at.id === id : at.textContent.trim() === text || classes.some((c) => at.classList.contains(c));
+    return same ? at : null;
+  };
+  window.__matches = window.__matches || new Map();
+  window.__states = window.__states || new Map();
+  return entered.map(({ chain }, i) => {
+    let got = window.__matches.get(i);
+    if (!got || !got.el.isConnected) {
+      got = null;
+      for (let at = 0; at < chain.length && !got; at++) { const el = find(chain[at]); if (el) got = { el, at }; }
+      if (!got) return null;
+      window.__matches.set(i, got);
+    }
+    note(window.__states, got.el);
+    return { at: got.at, ...window.__states.get(got.el) };
+  });
+}
+"""
+)
+
+
+def shortfall(final, got):
+    if final["opacity"] - got["opacity"] > FULL_SLACK:
+        return (
+            "is hidden"
+            if got["opacity"] <= FULL_SLACK
+            else f"is at opacity {got['opacity']:.2g}"
+        )
+    off = [p for p in final["placed"] if p not in got["placed"]]
+    return f"is off its final place ({', '.join(off)})" if off else None
+
+
+def entrance_faults(entered, got, when):
+    out, absent, told = [], [], set()
+    for part, seen in zip(entered, got, strict=True):
+        if seen is None:
+            absent.append(part["label"])
+            continue
+        short = shortfall(part["chain"][seen["at"]]["state"], seen)
+        if short and part["label"] not in told:
+            told.add(part["label"])
+            out.append(
+                records.fault(
+                    "entrance",
+                    part["label"],
+                    f"{short} {when}",
+                    "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start",
+                )
+            )
+    return out, absent

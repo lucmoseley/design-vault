@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion and access records, each met</title>
+<script>document.documentElement.classList.add('js');</script>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+  section { padding: 40px; }
+  .spacer { height: 1400px; }
+  .box { width: 40px; height: 40px; background: #1d4ed8; }
+  /* vault.motion-base: colour and opacity move nothing, and a rule under reduce holds only where it matches. */
+  .tinted { transition: all 200ms; }
+  .tinted:hover { color: #1d4ed8; }
+  .fades { transition: opacity 200ms; }
+  @media (prefers-reduced-motion: reduce) { .reduced { transition: transform 1ms; } }
+  @media (update: fast) and (prefers-reduced-motion: no-preference) { .joined { transition: transform 200ms; } }
+  .bar { width: 200px; height: 8px; background: #ddd; }
+  .bar div { height: 8px; width: 40px; background: #1d4ed8; }
+  /* vault.loop-end: three seconds of repeats, and a loop the brief names. */
+  .three { animation: dim 1s 3; }
+  .brand { animation: dim 2s infinite; }
+  .brand.away { animation-play-state: paused; }
+  .busy { animation: dim 1s infinite; }
+  @keyframes dim { 50% { opacity: 0.6; } }
+  /* vault.entrance-visible: script alone sets the hidden start. */
+  .js .rises { opacity: 0; transform: translateY(20px); transition: opacity 300ms; }
+  .js .rises.in { opacity: 1; transform: none; }
+  .blinks { transition: opacity 100ms; }
+  .blinks.off { opacity: 0.2; }
+  .slides { position: relative; height: 40px; }
+  .slides p { position: absolute; margin: 0; opacity: 0; transition: opacity 200ms; }
+  .slides .on { opacity: 1; }
+</style>
+<style media="(prefers-reduced-motion: no-preference)">
+  html { scroll-behavior: smooth; }
+  .js .rises { transition: opacity 300ms, transform 300ms; }
+</style>
+</head>
+<body>
+<section>
+  <h1>Motion and access</h1>
+  <p class="tinted">Tinted</p>
+  <p class="fades">Fades</p>
+  <p class="reduced">Reduced</p>
+  <p class="joined">Joined</p>
+  <div class="bar busy" role="progressbar" aria-label="Loading" aria-valuenow="20"><div class="fill"></div></div>
+  <div class="box three"></div>
+  <div class="box brand"></div>
+  <div class="box nudged"></div>
+  <p class="blinks">Blinks</p>
+  <div class="slides" aria-roledescription="carousel"><p class="on">One</p><p>Two</p></div>
+</section>
+<div class="spacer"></div>
+<section><p class="rises">Rises</p></section>
+<script>
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
+    document.querySelector('.nudged').animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400);
+  }
+  let n = 0;
+  const fill = document.querySelector('.fill');
+  const step = () => { fill.style.width = `${40 + n++}px`; if (n < 30) requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+
+  const brand = document.querySelector('.brand');
+  let shown = true;
+  const hold = () => brand.classList.toggle('away', !shown || document.hidden);
+  new IntersectionObserver(([e]) => { shown = e.isIntersecting; hold(); }).observe(brand);
+  document.addEventListener('visibilitychange', hold);
+
+  const rises = document.querySelector('.rises');
+  new IntersectionObserver(([e]) => { if (e.isIntersecting) rises.classList.add('in'); }).observe(rises.parentElement);
+  const blinks = document.querySelector('.blinks');
+  setInterval(() => blinks.classList.toggle('off'), 300);
+  const slides = [...document.querySelectorAll('.slides p')];
+  setTimeout(() => slides.forEach((s) => s.classList.toggle('on')), 500);
+</script>
+</body>
+</html>
