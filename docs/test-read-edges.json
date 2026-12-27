@@ -2535,6 +2535,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/state/second-click-empties.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/second-click-refills.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/state/state.css": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2909,6 +2917,7 @@
 		],
 		"test/gate-files.js": [
 			"test/gate-affordance.test.js",
+			"test/gate-list.test.js",
 			"test/gate-recheck.test.js",
 			"test/gate-select.test.js",
 			"test/gate-tally.test.js",

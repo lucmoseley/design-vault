@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const { runInProcess } = require("./core-run-in-process.js");
 const path = require("node:path");
 const { test } = require("node:test");
+const { gateScratch } = require("./gate-files.js");
 
 const ROOT = path.join(__dirname, "..");
 const SCRIPT = path.join(ROOT, "plugin", "skills", "design-round", "scripts", "gate.js");
@@ -190,6 +191,18 @@ test("the vault's own gate holds no clash for any asset", () => {
 test("list leaves out a staged record and every record the whole-page critic, the type critic or the builder answers", () => {
   const { out } = list(["--asset", "web-surface"], [path.join(FIXTURES, "record-clean.md")]);
   assert.deepEqual(ids(out), ["vault.edge-look", "vault.edge-script"]);
+});
+
+test("the build stage gives the footer-ground record only for a candidate that declares an owner block (#892)", () => {
+  const { writeText } = gateScratch("gate-list-");
+  const given = (selector) => {
+    const file = writeText("declared.json", JSON.stringify({ declared: { "owner-block": selector } }));
+    const { status, out, err } = list(["--asset", "web-surface", "--reader", "builder", "--stage", "build", "--parts", file]);
+    assert.equal(status, 0, out + err);
+    return ids(out).includes("vault.footer-ground");
+  };
+  assert.equal(given(".legal"), true);
+  assert.equal(given(null), false);
 });
 
 test("list refuses a malformed gate file with check's faults and exit 1", () => {
