@@ -149,7 +149,7 @@ READ_JS = (
   const drawn = (el) => {
     if (!el || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = box(el);
-    return r.width > 0 && r.height > 0;
+    return r.width > 0 && r.height > 0 && !clippedAwayTest({ collapsed: false })(el); // ruling:R896-1
   };
   const inView = (el) => { const r = box(el); return drawn(el) && r.right > EDGE && r.left < vw - EDGE; };
   const all = [...document.body.querySelectorAll('*')];

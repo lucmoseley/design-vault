@@ -519,6 +519,48 @@ const insetGone = (el, cs) => {
   const s = insetSides(el, cs);
   return !!s && (s.top + s.bottom >= s.h || s.left + s.right >= s.w);
 };
+const clippedAwayTest = ({ collapsed }) => {
+  const TOP_LAYER = ':modal, :popover-open';
+  // https://www.w3.org/TR/css-overflow-3/#overflow-control
+  const NO_OVERFLOW = /^(contents|inline|table-row|table-(row|header|footer)-group)$/;
+  const REPLACED = 'img, video, canvas, iframe, embed, object, svg, svg *';
+  // https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Containing_block
+  const holdsFixed = (cs) => ['transform', 'translate', 'scale', 'rotate', 'perspective', 'filter', 'backdropFilter'].some((p) => cs[p] !== 'none')
+    || cs.transformStyle === 'preserve-3d' || /\b(paint|layout|strict|content)\b/.test(cs.contain) || cs.contentVisibility !== 'visible'
+    || /\b(transform|translate|scale|rotate|perspective|filter|contain)\b/.test(cs.willChange);
+  const boxes = new Map();
+  const boxOf = (el) => {
+    if (!boxes.has(el)) {
+      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
+      const boxed = cs.display !== 'contents';
+      boxes.set(el, {
+        outOfFlow: boxed && (cs.position === 'absolute' || cs.position === 'fixed') ? cs.position : null,
+        holds: (position) => boxed && ((position === 'absolute' && cs.position !== 'static') || holdsFixed(cs)),
+        clip: boxed && (clipRectGone(cs, r) || insetGone(el, cs)),
+        overflow: (el.matches(REPLACED) || !NO_OVERFLOW.test(cs.display)) && el !== document.body && el !== document.documentElement
+          && ((r.width <= 1 && r.height <= 1 && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible'))
+            || (collapsed && ((r.width === 0 && cs.overflowX !== 'visible') || (r.height === 0 && cs.overflowY !== 'visible')))),
+        inTopLayer: el.matches(TOP_LAYER),
+      });
+    }
+    return boxes.get(el);
+  };
+  const above = (el) => el.assignedSlot ?? el.parentElement ?? el.getRootNode().host ?? null;
+  const cutOff = (el) => {
+    let { outOfFlow, inTopLayer } = boxOf(el);
+    for (let up = above(el); up && !inTopLayer; up = above(up)) {
+      const box = boxOf(up);
+      if (box.clip) return true;
+      if (!outOfFlow || box.holds(outOfFlow)) {
+        if (box.overflow) return true;
+        outOfFlow = box.outOfFlow;
+      }
+      inTopLayer = box.inTopLayer;
+    }
+    return false;
+  };
+  return (el) => boxOf(el).clip || boxOf(el).overflow || cutOff(el);
+};
 const askew = (el) => {
   for (let p = el; p; p = p.parentElement) {
     const cs = getComputedStyle(p);

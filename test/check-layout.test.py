@@ -49,6 +49,10 @@ RECORD_FACTS = [
     "--brief",
     "kind=site",
 ]
+LABEL_RECORDS = {
+    "vault.label-value-stack": "label-value",
+    "vault.row-wrap": "row-wrap",
+}
 FOCAL_BOX = "1100,350,200,200"
 RUNS = {
     "overflow": ("overflow.html", ["--widths", "320-620"]),
@@ -156,6 +160,8 @@ RUNS = {
         "tier01-gaps.html",
         [*RECORDS, "--parts", os.path.join(FIXTURES, "tier01-gaps-parts.json")],
     ),
+    "hidden-labels": ("hidden-labels.html", PHONE),
+    "cut-labels": ("cut-labels.html", PHONE),
     "main-grid": ("tier01-main-grid.html", ["--widths", "700-700", "--records"]),
     "reading-column": (
         "tier01-reading-column.html",
@@ -1472,6 +1478,21 @@ class Records(unittest.TestCase):
                 if r["kind"] == "empty-width"
             ],
         )
+
+    def test_a_label_hidden_for_a_screen_reader_is_in_no_pair_or_row_896(self):
+        got = DONE["hidden-labels"][3]["records"]
+        for record, kind in LABEL_RECORDS.items():
+            self.assertEqual([r for r in got["ranges"] if r["kind"] == kind], [])
+            self.assertEqual(got["answers"][record], "no match", record)
+
+    def test_a_label_a_reader_sees_cut_off_fails_out_of_a_hidden_box_too_896(self):
+        got = DONE["cut-labels"][3]["records"]
+        for record, kind in LABEL_RECORDS.items():
+            subjects = [r["subject"] for r in got["ranges"] if r["kind"] == kind]
+            self.assertEqual(len(subjects), 4, subjects)
+            for row in ("visible", "squeezed", "fixed", "absolute"):
+                self.assertTrue(any(f"#{row}" in s for s in subjects), (row, subjects))
+            self.assertEqual(got["answers"][record], "fail", record)
 
     def test_a_main_element_laid_as_the_grid_has_its_children_held_to_its_lines(self):
         got = self.assert_each_plant_fails("main-grid", plants("tier01-main-grid.html"))

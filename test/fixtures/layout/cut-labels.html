@@ -1,0 +1,22 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>cut labels</title>
+<!-- Four faults a reader sees, each a flex row of a label and its value: a label its own box cuts off, a value squeezed
+     under 1 px wide at full line height, and a cut-off pair drawn outside the 1x1 px box that holds it, one fixed and one
+     absolute (#896). -->
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif }
+  .row { display: flex; width: 300px }
+  span { white-space: nowrap }
+  .cut { flex: none; width: 40px; overflow: hidden }
+  .thin { flex: none; width: 0.5px; overflow: hidden }
+  .tiny { width: 1px; height: 1px; overflow: hidden }
+  .held { position: relative }
+  #fixed { position: fixed; top: 200px; left: 0 }
+  #absolute { position: absolute; top: 300px; left: 0 }
+</style>
+<div class="row" id="visible"><span class="cut">Opening hours</span><span>Six until ten</span></div>
+<div class="row" id="squeezed"><span>Opening hours</span><span class="thin">Six until ten</span></div>
+<div class="tiny held"><div class="row" id="fixed"><span class="cut">Opening hours</span><span>Six until ten</span></div></div>
+<div class="tiny"><div class="row" id="absolute"><span class="cut">Opening hours</span><span>Six until ten</span></div></div>
