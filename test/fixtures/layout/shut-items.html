@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>shut items</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif }
+  header, nav { padding: 0 16px }
+  nav, ol { display: flex; gap: 12px; list-style: none; margin: 0 }
+  ol { padding: 0 }
+  .shut { display: none; overflow: hidden }
+</style>
+<header>
+  <nav aria-label="Main" id="menu" data-record="vault.nav-wide vault.visible-nav"><a class="shut" href="/a">Home</a><a class="shut" href="/b">Work</a><a href="/c">About</a></nav>
+</header>
+<nav aria-label="Breadcrumb" id="trail" data-record="vault.breadcrumb-narrow"><ol><li class="shut"><a href="/">Home</a></li><li><a href="/x">Shop</a></li><li>Shoes</li></ol></nav>
+<main id="main"><h1>Shoes</h1><p>Trail and road.</p></main>
+<aside class="shut" id="pane" data-record="vault.side-pane" aria-label="News">No news</aside>
