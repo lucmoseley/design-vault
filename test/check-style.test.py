@@ -642,6 +642,48 @@ class RecordsOnAPage(unittest.TestCase):
                     (answer, len(missed)), (want, 1 if want == "fail" else 0), missed
                 )
 
+    def test_a_side_border_of_1px_is_a_divider_and_a_wider_one_an_accent_895(self):
+        tall = "display: flex; height: 300px"
+        for side in ("left", "right"):
+            thin = f"border-{side}: 1px solid #d4d4d4"
+            for name, body, want in (
+                (
+                    "a full-height rail",
+                    f'<div style="{tall}"><nav id="b" style="{thin}">Guides</nav></div>',
+                    [],
+                ),
+                (
+                    "a rail shorter than its container",
+                    f'<div style="{tall}"><nav id="b" style="height: 90px; {thin}">'
+                    "Guides</nav></div>",
+                    [],
+                ),
+                (
+                    "a table cell",
+                    f'<table><tr><td id="b" style="{thin}">£24</td></tr></table>',
+                    [],
+                ),
+                (
+                    "a 4 px coloured accent",
+                    f'<div id="b" style="border-{side}: 4px solid #1d4ed8">Card</div>',
+                    ["div#b"],
+                ),
+                (
+                    "a 2 px coloured accent on a card with a 1 px border",
+                    '<div id="b" style="border: 1px solid #d4d4d4;'
+                    f' border-{side}: 2px solid #1d4ed8">Card</div>',
+                    ["div#b"],
+                ),
+                (
+                    "a 2 px neutral accent",
+                    f'<div id="b" style="border-{side}: 2px solid #d4d4d4">Card</div>',
+                    ["div#b"],
+                ),
+            ):
+                with self.subTest(name, side=side):
+                    _, missed = self.missed("vault.side-accent", body)
+                    self.assertEqual(missed, want)
+
     def test_a_footer_with_no_owner_block_declared_is_no_match_892(self):
         links = '<ul><li><a href="/a">Rooms</a></li></ul>'
         for name, body in (
