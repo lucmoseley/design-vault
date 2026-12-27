@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sections whose cards, or whose text in no visible box, start off the page's shared edge</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
+  section { padding: 16px 32px; }
+  section > div { padding: 32px; }
+  #f-card-off > div { margin-left: 32px; background: #eee; }
+  #f-card-hung { padding: 16px 0; }
+  #f-card-hung > div { width: 50%; box-sizing: border-box; background: #eee; }
+  #f-band { padding-left: 64px; background: #eef; }
+  #f-same-fill > div { background: #fff; }
+  #f-rule-above > div { border-top: 1px solid #888; }
+  #f-clear-border > div { border: 1px solid transparent; }
+  #f-clear-shadow > div { box-shadow: 0 0 0 4px transparent; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Getting here</h2><p>Two ways in from the airport.</p></section>
+  <section><h2>By train</h2><p>From the main station.</p></section>
+  <section><h2>Parking</h2><p>Behind the house.</p></section>
+  <section><h2>Luggage</h2><p>Left in the hall.</p></section>
+  <section><h2>Keys</h2><p>From the desk.</p></section>
+  <section><h2>Late arrival</h2><p>Ring the bell.</p></section>
+  <section><h2>Early arrival</h2><p>Wait in the garden.</p></section>
+  <section><h2>Leaving</h2><p>By eleven.</p></section>
+  <section id="f-card-off"><div><h2>By bus</h2></div></section>
+  <section id="f-card-hung"><div><h2>By taxi</h2></div></section>
+  <section id="f-band"><h2>By ferry</h2></section>
+  <section id="f-same-fill"><div><h2>On foot</h2></div></section>
+  <section id="f-rule-above"><div><h2>By bike</h2></div></section>
+  <section id="f-clear-border"><div><h2>By car</h2></div></section>
+  <section id="f-clear-shadow"><div><h2>By coach</h2></div></section>
+</main>
+</body>
+</html>

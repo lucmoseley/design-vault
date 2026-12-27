@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sections of padded cards that start on the page's shared edge</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
+  section { padding: 16px 32px; }
+  .cards { display: grid; gap: 16px; }
+  .cards > div { padding: 32px; }
+  .filled > div { background: #eee; }
+  .bordered > div { border: 1px solid #888; }
+  .raised > div { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+  .band { background: #eef; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Getting here</h2><p>Two ways in from the airport.</p></section>
+  <section class="cards filled"><div><h2>By train</h2></div><div><h2>By bus</h2></div></section>
+  <section class="cards bordered"><div><h2>By taxi</h2></div><div><h2>By ferry</h2></div></section>
+  <section class="cards raised"><div><h2>On foot</h2></div><div><h2>By bike</h2></div></section>
+  <section class="cards filled band"><div><h2>By car</h2></div><div><h2>By coach</h2></div></section>
+  <section class="band"><h2>Parking</h2><p>Behind the house.</p></section>
+</main>
+</body>
+</html>

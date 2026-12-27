@@ -180,6 +180,19 @@ READ_JS = (
   const textLeft = (el) => { const b = textBoxes(el); return b.length ? Math.min(...b.map((r) => r.left)) : null; };
   const union = (rects) => rects.length ? { left: Math.min(...rects.map((r) => r.left)), right: Math.max(...rects.map((r) => r.right)),
     top: Math.min(...rects.map((r) => r.top)), bottom: Math.max(...rects.map((r) => r.bottom)) } : null;
+  const opaque = (c) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return c !== 'transparent' && (!m || parseFloat(m[1]) === 1); };
+  const probe = document.documentElement.appendChild(document.createElement('div'));
+  probe.style.cssText = 'background-color: Canvas; position: absolute';
+  const canvas = css(probe).backgroundColor;
+  probe.remove();
+  const under = (el) => { for (let e = el; e; e = e.parentElement) { const c = css(e).backgroundColor; if (opaque(c)) return c; } return canvas; };
+  const clear = (c) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(c);
+  const boxed = (el) => {
+    const s = css(el), ground = under(el.parentElement);
+    const shows = (c) => !clear(c) && c !== ground;
+    return shows(s.backgroundColor) || s.backgroundImage !== 'none' || (parseFloat(s.borderLeftWidth) > 0 && shows(s.borderLeftColor)) ||
+      /px/.test(s.boxShadow.replace(/rgba\(0, 0, 0, 0\)[^,]*/g, ''));
+  };
   const vOverlap = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > EDGE;
   const beside = (a, b) => vOverlap(a, b) && (a.right <= b.left + EDGE || b.right <= a.left + EDGE);
   const rowsOf = (els) => {
@@ -335,12 +348,6 @@ READ_JS = (
   }
 
   if (on('seams')) {
-    const opaque = (c) => { const m = /rgba\([^)]*,\s*([\d.]+)\)/.exec(c); return c !== 'transparent' && (!m || parseFloat(m[1]) === 1); };
-    const probe = document.documentElement.appendChild(document.createElement('div'));
-    probe.style.cssText = 'background-color: Canvas; position: absolute';
-    const canvas = css(probe).backgroundColor;
-    probe.remove();
-    const under = (el) => { for (let e = el; e; e = e.parentElement) { const c = css(e).backgroundColor; if (opaque(c)) return c; } return canvas; };
     for (const p of all) {
       const kids = [...p.children].filter(drawn);
       for (let i = 0; i + 1 < kids.length; i++) {
@@ -432,6 +439,17 @@ READ_JS = (
   }
 
   if (on('text-edge')) {
+    const startsOf = (s, t, text) => {
+      const sr = box(s), starts = [], up = [];
+      for (let e = t; e !== s; e = e.parentElement) up.unshift(e);
+      for (const e of [s, ...up]) {
+        if (!boxed(e)) continue;
+        const r = box(e), at = Math.round(r.left);
+        if (r.left > sr.left + EDGE || r.right < sr.right - EDGE) return [{ what: 'box', at }, ...starts]; // ruling:R905-1
+        if (r.left > EDGE) starts.push({ what: 'box', at }); // ruling:R905-1
+      }
+      return [{ what: 'text', at: Math.round(text) }, ...starts];
+    };
     const edges = [];
     for (const s of main.children) {
       if (!drawn(s) || s.matches('header, footer, nav, aside, [role="banner"], [role="contentinfo"]') || (parts.hero && s.matches(parts.hero))) continue;
@@ -441,7 +459,7 @@ READ_JS = (
       if (tl === null) continue;
       const sr = box(s), tr = box(t);
       if (Math.abs((tr.left - sr.left) - (sr.right - tr.right)) <= EDGE && tr.width < sr.width - EDGE && css(t).textAlign !== 'start' && css(t).textAlign !== 'left') continue;
-      edges.push([s, Math.round(tl)]);
+      edges.push([s, startsOf(s, t, tl)]);
     }
     const kids = [...main.children].filter(drawn);
     const boxes = new Map(kids.map((k) => [k, box(k)]));
@@ -461,11 +479,12 @@ READ_JS = (
     for (const [key, column] of columns) {
       if (column.length < 2) continue;
       seen.add('text-edge');
-      const count = new Map();
-      for (const [, e] of column) count.set(e, (count.get(e) || 0) + 1);
-      const common = [...count].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0][0];
+      const sharing = (at) => column.filter(([, starts]) => starts.some((e) => e.at === at));
+      const sole = (at) => sharing(at).filter(([, starts]) => starts.length === 1).length;
+      const common = [...new Set(column.flatMap(([, starts]) => starts.map((e) => e.at)))]
+        .sort((a, b) => sharing(b).length - sharing(a).length || sole(b) - sole(a) || a - b)[0];
       const whose = key === PAGE ? "the page's other sections" : 'the other sections in its column';
-      for (const [s, e] of column) if (Math.abs(e - common) > EDGE) fault('text-edge', label(s), `starts its text at ${px(e)}, off the ${px(common)} edge ${whose} share`);
+      for (const [s, starts] of column) if (starts.every((e) => Math.abs(e.at - common) > EDGE)) fault('text-edge', label(s), `starts its ${starts[0].what} at ${px(starts[0].at)}, off the ${px(common)} edge ${whose} share`);
     }
   }
 

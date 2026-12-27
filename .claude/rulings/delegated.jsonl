@@ -39,3 +39,4 @@
 {"id":"R899-1","issue":899,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/899#issuecomment-8113500570","governs":[]}
 {"id":"R899-2","issue":899,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/899#issuecomment-8113674675","governs":[]}
 {"id":"R897-2","issue":897,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/897#issuecomment-8113704553","governs":["plugin/skills/design-round/scripts/check-style.table"],"supersedes":["R897-1"]}
+{"id":"R905-1","issue":905,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/905#issuecomment-8114464703","governs":["plugin/skills/design-round/scripts/layout-records.py","plugin/skills/design-critique/rules/layout.md"]}
