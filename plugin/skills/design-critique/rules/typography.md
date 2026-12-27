@@ -1083,7 +1083,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: type
 - writes: display face distinctness
 - yields-to: vault.ai-look, vault.tone-face, vault.font-source, level 2
-- source: Butterick, Practical Typography (as read Dec 2026), "System fonts", "Not every typography project demands novelty. But if yours does, look elsewhere", and "Minion alternatives", a bundled default "is the absence of a font choice"; Latin, "A Guide to Recognising Font Styles" (14 Jul 2019), Helvetica, Gotham and Futura used until "you can literally see them everywhere"; HTTP Archive Web Almanac 2025, Fonts, Roboto declared on about 10% of pages, Poppins 6%, Open Sans 5%; Anthropic, "Improving frontend design through Skills" (12 Nov 2025), an unguided model "will almost always conform to Inter fonts"; strength: expert guidance and a crawl measurement, none finds a common face reads worse
+- source: Butterick, Practical Typography (as read Dec 2026), "System fonts", "Not every typography project demands novelty. But if yours does, look elsewhere", and "Minion alternatives", a bundled default "is the absence of a font choice"; Latin, "A Guide to Recognising Font Styles" (14 Jul 2019), Helvetica, Gotham and Futura used until "you can literally see them everywhere"; HTTP Archive Web Almanac 2025, Fonts; Anthropic, "Improving frontend design through Skills" (12 Nov 2025), an unguided model "will almost always conform to Inter fonts"; strength: expert guidance and a crawl measurement, none finds a common face reads worse
 - era: dated 2027-12-27
 - owner: vault
 - stage: role
@@ -1098,7 +1098,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: builder
 - writes: font source
 - yields-to: vault.ai-look, vault.glyph-coverage, vault.glyph-distinct, level 2
-- source: web.dev, "Best practices for fonts" (4 Oct 2022), "The fastest font to deliver is a font that isn't requested in the first place", and system fonts "can work particularly well for body text"; Typography Handbook (2026), system fonts "an excellent choice for interfaces, dashboards, and utility-focused sites", a custom font for "editorial or brand-heavy work"; HTTP Archive Web Almanac 2025, Fonts, a median file of 35 to 36 KB and a 90th percentile of about 115 KB; Latin, "How to choose a font for a project" (20 Oct 2019), a brand heading face over the system face for body; Butterick, "System fonts" (as read Dec 2026), against: "All system fonts are overexposed"; USWDS, Font (as read Dec 2026), a public design system that loads its own faces; strength: platform and expert guidance
+- source: web.dev, "Best practices for fonts" (4 Oct 2022), "The fastest font to deliver is a font that isn't requested in the first place", and system fonts "can work particularly well for body text"; Typography Handbook (2026), system fonts "an excellent choice for interfaces, dashboards, and utility-focused sites", a custom font for "editorial or brand-heavy work"; HTTP Archive Web Almanac 2025, Fonts; Latin, "How to choose a font for a project" (20 Oct 2019), a brand heading face over the system face for body; Butterick, "System fonts" (as read Dec 2026), against: "All system fonts are overexposed"; USWDS, Font (as read Dec 2026), a public design system that loads its own faces; strength: platform and expert guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: role
@@ -1130,7 +1130,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: type
 - writes: decorative face scope
 - yields-to: vault.brand-layer, vault.high-stakes, level 2
-- source: Dannaway, "Best free typefaces for UI design in 2026" (1 Jan 2026), scripts and display faces unsuited to small sizes; web.dev, Learn Accessibility, Typography (as read Dec 2026), "avoid ornate or handwritten typefaces", stricter than this record; Typography Handbook (2026), "Use fonts in their intended roles"; Butterick, Practical Typography, "Goofy fonts" (as read Dec 2026), of use where "the goal is to attract attention using limited space", and "System fonts", whose F list, "Fatal to your credibility", names the four stock faces; impeccable `operate`, no "Display fonts in UI labels, buttons, data"; heading size as the floor is the house's, since none gives a size; strength: expert and platform guidance
+- source: Dannaway, "Best free typefaces for UI design in 2026" (1 Jan 2026), scripts and display faces unsuited to small sizes; web.dev, Learn Accessibility, Typography (as read Dec 2026), "avoid ornate or handwritten typefaces", stricter than this record; Typography Handbook (2026), "Use fonts in their intended roles"; Butterick, Practical Typography, "Goofy fonts" (as read Dec 2026), of use where "the goal is to attract attention using limited space", and "System fonts", whose F list, "Fatal to your credibility", names the four stock faces; impeccable `operate`, no "Display fonts in UI labels, buttons, data"; heading size as the floor is the house's; strength: expert and platform guidance
 - era: timeless
 - owner: vault
 - stage: role
@@ -1175,7 +1175,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: builder
 - writes: font-display value
 - yields-to: vault.font-display, vault.font-preload, vault.load, level 2
-- source: web.dev, "Best practices for fonts" (4 Oct 2022), the choice turns on "how important the web font is to the page and brand, and how jarring a late-arriving font can be", `swap` for branding and `optional` for body text; Typography Handbook (2026), `swap` "the recommended default for most body text", `optional` "best for non-critical decorative fonts", and preload with `optional` "for a near-zero layout shift experience"; Latin, "Preloading fonts" (2 Nov 2019), preload prominent headings, `swap` for body; HTTP Archive Web Almanac 2025, Fonts, `swap` on about half of pages and `optional` on about 0.5%; settling the two sides by the font's job is the house's; strength: platform and expert guidance, which disagree on body text
+- source: web.dev, "Best practices for fonts" (4 Oct 2022), the choice turns on "how important the web font is to the page and brand, and how jarring a late-arriving font can be", `swap` for branding and `optional` for body text; Typography Handbook (2026), `swap` "the recommended default for most body text", `optional` "best for non-critical decorative fonts", and preload with `optional` "for a near-zero layout shift experience"; Latin, "Preloading fonts" (2 Nov 2019), preload prominent headings, `swap` for body; HTTP Archive Web Almanac 2025, Fonts; settling the two sides by the font's job is the house's; strength: platform and expert guidance, which disagree on body text
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
