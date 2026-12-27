@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+  <title>Links that leave</title>
+  <div role="dialog" aria-label="Cookies">We use cookies.</div>
+  <ul>
+    <li><a id="tab" href="http://example.org/tab" target="_blank" rel="noopener">New tab</a></li>
+    <li><a id="other-tab" href="http://example.net/tab" target="_blank" rel="noopener">Another new tab</a></li>
+    <li><a id="here" href="http://example.org/here">Same tab</a></li>
+    <li><a id="thanks" href="http://example.org/thanks" target="_blank">New tab, and a dialog here</a></li>
+    <li><a id="modal" href="http://example.org/modal">Drawn dialog</a></li>
+    <li><a id="confirm" href="http://example.org/confirm">Browser dialog</a></li>
+    <li><a id="first" href="http://example.org/first">Same site first</a></li>
+    <li><a id="first-tab" href="http://example.org/first-tab">Same site first, in a new tab</a></li>
+    <li><a id="notice" href="http://example.org/notice">A notice that moves on</a></li>
+    <li><a id="notice-tab" href="http://example.org/notice-tab">A notice that moves on, in a new tab</a></li>
+    <li><a id="sheet" href="http://example.org/sheet">Dialog that slides in</a></li>
+    <li><a id="dead" href="http://example.org/dead">Goes nowhere</a></li>
+  </ul>
+  <div id="slide" role="dialog" aria-label="Leaving" style="position: fixed; top: 0; right: 0; transform: translateX(100%)">Leaving.</div>
+  <dialog>You are leaving this site.</dialog>
+  <script>
+    history.replaceState(null, "", "?tidied");
+    const on = (id, act) => document.getElementById(id).addEventListener("click", act);
+    const instead = (act) => (e) => (e.preventDefault(), act());
+    const dialog = document.querySelector("dialog");
+    on("thanks", () => dialog.show());
+    on("modal", instead(() => dialog.showModal()));
+    on("confirm", (e) => confirm("You are leaving this site.") || e.preventDefault());
+    on("first", instead(() => (location.href = "pages/a.html")));
+    on("first-tab", instead(() => open("pages/a.html")));
+    on("notice", instead(() => (location.href = "leaving.html")));
+    on("notice-tab", instead(() => open("leaving.html?bar")));
+    on("sheet", instead(() => (document.getElementById("slide").style.transform = "none")));
+    on("dead", instead(() => {}));
+  </script>
+</html>

@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <title>Tabs that open themselves</title>
+  <button id="press">Press</button>
+  <label>Focus <input id="focus"></label>
+  <label>Choose <select id="choose"><option>One<option>Two</select></label>
+  <script>
+    const tab = () => Object.assign(document.createElement("a"), { href: "http://example.org/", target: "_blank" }).click();
+    document.getElementById("press").addEventListener("pointerdown", tab);
+    document.getElementById("focus").addEventListener("focus", tab);
+    document.getElementById("choose").addEventListener("change", tab);
+    addEventListener("keydown", (e) => e.key === "s" && tab());
+  </script>
+</html>

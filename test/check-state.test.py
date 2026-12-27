@@ -10,6 +10,7 @@ import time
 import types
 import typing
 import unittest
+import urllib.parse
 from unittest import mock
 
 HERE = os.path.dirname(__file__)
@@ -824,7 +825,7 @@ class OneCheckStopping(unittest.TestCase):
         from playwright.sync_api import Error as PlaywrightError
 
         table = state.parse("vault.a | reveal\n")
-        run = types.SimpleNamespace(popups=[])
+        run = types.SimpleNamespace()
         gone = state.overlay.OverlayError(
             types.SimpleNamespace(name="Target"), "closed"
         )
@@ -856,6 +857,140 @@ def served_late(late_s, ending=".html"):
             super().do_GET()
 
     return localhost.served(Late, FIXTURES)
+
+
+# guess, #913
+REPORTED_LATE_S = 1.5
+EXIT_LINE = table_for({"vault.exit-warning"}).strip()
+
+
+def late_guard(context, start):
+    late = urllib.parse.urljoin(start, "/pages/b.html")
+    context.route(
+        lambda url: state._off_site(start, url), lambda route: route.continue_(url=late)
+    )
+
+
+class ATabReportedLate(unittest.TestCase):  # #913
+    @classmethod
+    def setUpClass(cls):
+        cls.site = cls.enterClassContext(served_late(REPORTED_LATE_S, "/pages/b.html"))
+        cls.enterClassContext(mock.patch.object(state, "guard", late_guard))
+        cls.browser = cls.enterClassContext(state.runner.chromium())
+
+    def misses(self, page, line):
+        run = state.Run(
+            self.browser,
+            f"{self.site}/{page}",
+            parts={},
+            absent=set(),
+            handover=[],
+            timeout=LEAVE_TIMEOUT_MS,
+        )
+        (found,) = state.findings(run, state.parse(line + "\n"))
+        self.assertEqual(found["unjudged"], [])
+        return [(m["where"], m["what"]) for m in found["misses"]]
+
+    def test_only_a_link_that_asks_or_goes_elsewhere_first_fails_the_exit_line(self):
+        self.assertEqual(
+            self.misses("exit.html", EXIT_LINE),
+            [
+                (
+                    'a#modal "Drawn dialog"',
+                    "leaving the site opens a warning dialog",
+                ),
+                (
+                    'a#confirm "Browser dialog"',
+                    "leaving the site asks first: a confirm dialog",
+                ),
+                (
+                    'a#first "Same site first"',
+                    f"it goes to {self.site}/pages/a.html first, not to http://example.org/first",
+                ),
+                (
+                    'a#first-tab "Same site first, in a new tab"',
+                    f"it goes to {self.site}/pages/a.html first, not to http://example.org/first-tab",
+                ),
+                (
+                    'a#notice "A notice that moves on"',
+                    f"it goes to {self.site}/leaving.html first, not to http://example.org/notice",
+                ),
+                (
+                    'a#notice-tab "A notice that moves on, in a new tab"',
+                    f"it goes to {self.site}/leaving.html?bar first, not to http://example.org/notice-tab",
+                ),
+                (
+                    'a#sheet "Dialog that slides in"',
+                    "leaving the site opens a warning dialog",
+                ),
+                (
+                    'a#dead "Goes nowhere"',
+                    f"it goes to {self.site}/exit.html?tidied first, not to http://example.org/dead",
+                ),
+            ],
+        )
+
+    def test_a_tab_opened_by_a_press_a_key_focus_or_a_choice_is_seen(self):
+        for line, where, what in (
+            (
+                "vault.act-on-release | release | undone by undo",
+                'button#press "Press"',
+                "acts on the press, before release: opened a window",
+            ),
+            (
+                "vault.key-shortcuts | single-key | turned off by shortcut",
+                None,
+                "the key 's', pressed with focus on the page, opened a window",
+            ),
+            (
+                table_for({"vault.on-focus"}).strip(),
+                'input#focus "Focus"',
+                "taking focus opened a window",
+            ),
+            (
+                table_for({"vault.on-input"}).strip(),
+                'select#choose "Choose One Two"',
+                "choosing a value opened a window",
+            ),
+        ):
+            with self.subTest(line):
+                self.assertEqual(self.misses("tabs.html", line), [(where, what)])
+
+
+class APageThatDoesNotAnswer(unittest.TestCase):  # #913
+    def test_only_a_page_that_is_leaving_is_read_as_opening_no_dialog(self):
+        from playwright.sync_api import Error as PlaywrightError
+
+        def page(said):
+            return types.SimpleNamespace(
+                evaluate=mock.Mock(side_effect=PlaywrightError(said))
+            )
+
+        self.assertFalse(state._dialog_opened(page("Execution context was destroyed")))
+        with self.assertRaisesRegex(PlaywrightError, "Target crashed"):
+            state._dialog_opened(page("Target crashed"))
+
+    def test_a_same_site_tab_whose_load_never_ends_is_still_named(self):
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+        page = types.SimpleNamespace(url="http://a.test/")
+        tab = types.SimpleNamespace(
+            url="http://a.test/leaving",
+            wait_for_load_state=mock.Mock(side_effect=PlaywrightTimeoutError("late")),
+        )
+        page.context = types.SimpleNamespace(pages=[page, tab])
+        run = types.SimpleNamespace(timeout=1, opened_since=lambda _: {"tab"})
+        self.assertEqual(
+            state._kept_from_its_site(
+                run,
+                page,
+                "http://b.test/",
+                asked=[],
+                tabs=set(),
+                url0="http://a.test/",
+            ),
+            "it goes to http://a.test/leaving first, not to http://b.test/",
+        )
 
 
 VISITED_LINE = "vault.visited-links | visited | contrast >= 4.5\n"
