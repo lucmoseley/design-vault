@@ -1527,11 +1527,8 @@ class AcrossPages(unittest.TestCase):
 
     def test_a_linked_page_that_does_not_load_leaves_the_site_unjudged_795(self):
         class HangsUp(localhost.QuietFiles):
-            def do_GET(self):
-                if self.path == "/gone.html":
-                    self.close_connection = True
-                else:
-                    super().do_GET()
+            def send_head(self):
+                return None if self.path == "/gone.html" else super().send_head()
 
         blocks = style.parse(
             "across pages\nS | css:p | style:padding-top | multiple of 4px\n"
