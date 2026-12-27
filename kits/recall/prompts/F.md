@@ -2,7 +2,7 @@ You are a fresh design critic, judging one web page. You see it for the first ti
 
 Your working folder holds:
 - `brief.md`: what the page is, who uses it and on what screen.
-{SHOTS}
+- `shots/`: the page rendered after its scripts ran, as `shot-NN` slices from top to bottom (`shot-01` is the first screen), each one screen of the size `brief.md` gives.
 - `parts.txt`: the parts map a script read from the page's DOM: whether a part can be acted on, and where a link goes.
 - `rules/`: the house rules.
 

@@ -51,37 +51,16 @@ CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-sonnet-5-6")
 STORE = {"W": "whole-page", "T": "type"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
-RECORD_FILES = ("records.md", "sections.md")
 LENSES = "lenses.md"
-
-
-class Variant(NamedTuple):
-    cuts: tuple[str, ...] = ()
-    rules: tuple[str, ...] = (*RECORD_FILES, *WHOLE_FILES, LENSES)
-    task: str | None = None
-
-
+ALL_BUT_RECORDS = (*WHOLE_FILES, LENSES)
 # #829
-VARIANTS = {
-    "A": Variant(("records",), (*WHOLE_FILES, LENSES)),
-    "B": Variant(("records", "scripts"), (*WHOLE_FILES, LENSES)),
-    "C": Variant(("scripts",), (LENSES,), "lenses-task.md"),
-    "D": Variant(("restraint",)),
-    "E": Variant(("scripts", "restraint"), (LENSES,), "lenses-task.md"),
-}
-LOOK_FIRST = "F"
-CUTS = {
-    "records": (
-        r" `rules/records\.md` lists the house records.*?answers the type records apart\.",
-        r" The (?:`\w+`(?: and )?)+ records\.",
-    ),
-    "scripts": (
-        r"- `parts\.txt`: [^\n]*\n",
-        r", `parts\.txt`(?= and every file)",
-        r", with `parts\.txt` for what acts",
-        r"Out of scope: [^\n]*\n\n",
-    ),
-    "restraint": (r"\*\*No change for the sake of change\.\*\* [^\n]*\n\n",),
+VARIANT_RULES = {
+    "A": ALL_BUT_RECORDS,
+    "B": ALL_BUT_RECORDS,
+    "C": (LENSES,),
+    "D": None,
+    "E": (LENSES,),
+    "F": None,
 }
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
 MATCHERS = (1, 2, 3)  # guess, #828
@@ -302,7 +281,7 @@ def rules_folder(critic):
                 shutil.copy(
                     VAULT / "plugin/skills/design-critique/references" / f, out / f
                 )
-            shutil.copy(KIT / "prompts/refs/lenses.md", out / "lenses.md")
+            shutil.copy(KIT / "prompts/refs/lenses.md", out / LENSES)
     return out
 
 
@@ -356,21 +335,6 @@ def vault_prompt(critic):
         raise ValueError("common-head.md names shots/ on no one line")
     task = (KIT / "prompts" / {"W": "WM.md", "T": "TT1.md"}[critic]).read_text()
     return head + task
-
-
-def variant_prompt(critic):
-    if critic == LOOK_FIRST:
-        return (HERE.parent / "prompts/look-first.md").read_text()
-    variant = VARIANTS[critic]
-    text = vault_prompt("W")
-    for pattern in (p for name in variant.cuts for p in CUTS[name]):
-        text, n = re.subn(pattern, "", text, flags=re.DOTALL)
-        if not n:
-            raise ValueError(f"the whole-page prompt no longer holds {pattern}")
-    if variant.task:
-        head = text[: text.index("\n**Your task:")]
-        text = head + (HERE.parent / "prompts" / variant.task).read_text()
-    return text
 
 
 class Job(NamedTuple):
@@ -432,8 +396,8 @@ def run_critic(job):
     if critic in STORE:
         prompt, rules = vault_prompt(critic), None
     else:
-        prompt = variant_prompt(critic).replace("{SHOTS}", SHOTS)
-        rules = VARIANTS.get(critic, Variant()).rules
+        prompt = (HERE.parent / f"prompts/{critic}.md").read_text()
+        rules = VARIANT_RULES[critic]
     fill(folder, page, *(["parts.txt"] if "parts.txt" in prompt else []))
     source = rules_folder(critic if critic in STORE else "W")
     (folder / "rules").mkdir(exist_ok=True)
@@ -659,8 +623,8 @@ def cost_of(run, critic, page):
 
 
 def side_cost(side, chosen, runs):
-    critic, k = scoring.times(side)
-    critics = scoring.members(critic, runs)
+    k = scoring.times(side)[1]
+    critics = scoring.members(side, runs)
     tokens = dollars = 0
     for run, c in asked_runs(runs, critics):
         for page in chosen:

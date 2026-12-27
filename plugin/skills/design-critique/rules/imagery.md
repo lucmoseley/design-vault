@@ -562,7 +562,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Keep every flash to three a second or fewer, or small enough to fall below WCAG's flash area; edit media that strobes.
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#flashing-stays-below-three-a-second
-- ledger: IMG-157
+- ledger: IMG-157, MOT-95
 - status: live
 
 ### vault.space-plays
@@ -625,7 +625,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Draw illustrations with the fewest elements that carry the message, flat palette fills, no decorative shadow or gradient, and one set of line widths and radii.
 - reasons: design-critique/references/interaction-and-forms.md#illustrations-stay-simple
-- ledger: IMG-80
+- ledger: COL-35, IMG-80
 - status: live
 
 ### vault.photo-text-fix
