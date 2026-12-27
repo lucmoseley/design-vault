@@ -40,8 +40,8 @@ the page may not read is parsed for its @font-face rules from the body the
 page loaded, or fetched from its address where it holds none; one it cannot
 fetch either is named, and a text whose family no read rule names is not
 judged. An optional or fallback face is drawn however late it loads. A web face
-that fails to load is named, and no check of that face is judged on a text it
-should draw.
+whose file fails to load is named, and no check of that face is judged on a
+text it should draw.
 --parts is the building session's parts declaration: it names the
 cookie-banner, without which vault.cookie-banner is not judged, and any icon
 parts beyond those found by size.
@@ -333,6 +333,18 @@ NUMERIC = {
 }
 FEATURE_PROPERTY = re.compile(r"font-feature-settings|font-variant(-[a-z-]+)?")
 PAIRS = (("I", "l"), ("I", "1"), ("l", "1"))
+# The width each keyword stands for: https://www.w3.org/TR/css-fonts-4/#font-width-prop
+WIDTHS = {
+    50: "ultra-condensed",
+    62.5: "extra-condensed",
+    75: "condensed",
+    87.5: "semi-condensed",
+    100: "normal",
+    112.5: "semi-expanded",
+    125: "expanded",
+    150: "extra-expanded",
+    200: "ultra-expanded",
+}
 SMALL_CAPS = {"small-caps": ("smcp",), "all-small-caps": ("smcp", "c2sc")}
 # Image file signatures: https://mimesniff.spec.whatwg.org/#matching-an-image-type-pattern
 RASTER = (
@@ -486,23 +498,37 @@ async () => {
 }
 """
 
-FAILED_FOR_JS = r"""
-async ({ families, weight, style, text }) => {
+LOADS_JS = r"""
+async (font, text) => {
+  try { await document.fonts.load(font, text); return true; }
+  catch (e) { if ([...document.fonts].some((f) => f.status === "error")) return false; throw e; }
+}
+"""
+
+FAILED_FOR_JS = (
+    r"""
+async ({ families, weight, style, stretch, text }) => {
+  const loads = """
+    + LOADS_JS
+    + r""";
   const failed = [];
   for (const family of families) {
-    try { await document.fonts.load(`${style} ${weight} 16px ${family}`, text); }
-    catch (e) { if (e.name !== "NetworkError") throw e; failed.push(family); }
+    if (!await loads(`${style} ${weight} ${stretch} 16px ${family}`, text)) failed.push(family);
   }
   return failed;
 }
 """
+)
 
-DISTINCT_JS = r"""
-async ({ family, weight, style }) => {
+DISTINCT_JS = (
+    r"""
+async ({ family, weight, style, stretch = "normal" }) => {
+  const loads = """
+    + LOADS_JS
+    + r""";
   const S = 200, N = 64;
-  const font = `${style} ${weight} ${S}px ${family}`;
-  try { await document.fonts.load(font, "Il1"); }
-  catch (e) { if (e.name !== "NetworkError") throw e; return null; }
+  const font = `${style} ${weight} ${stretch} ${S}px ${family}`;
+  if (!await loads(font, "Il1")) return null;
   const ink = (ch) => {
     const c = document.createElement("canvas"); c.width = S * 2; c.height = S * 2;
     const x = c.getContext("2d"); x.font = font; x.fillText(ch, S / 2, S * 1.5);
@@ -528,6 +554,7 @@ async ({ family, weight, style }) => {
   return Object.fromEntries([["I", "l"], ["I", "1"], ["l", "1"]].map(([a, b]) => [a + b, apart(glyphs[a], glyphs[b])]));
 }
 """
+)
 
 UNBROTLI_JS = r"""
 async (url) => {
@@ -587,7 +614,7 @@ def read_files(browser, url, *, declared, timeout):
         page.on("response", lambda r: responses.append(r))
         page.on("request", lambda r: requested.append(r.url))
         page.goto(url, wait_until="load")
-        failed = conditions.failed_families(page)
+        failed = conditions.family_by_failed_face(page)
         read = page.evaluate(
             READ_JS,
             {"icon": declared.get("icon"), "banner": declared.get("cookie-banner")},
@@ -604,7 +631,7 @@ def read_files(browser, url, *, declared, timeout):
             text["fonts"] = cdp.send("CSS.getPlatformFontsForNode", {"nodeId": node})[
                 "fonts"
             ]
-            text["failed"] = _failed_for(page, text, set(failed.values()))
+            text["failed_families"] = _failed_for(page, text, failed.values())
         from playwright.sync_api import Error as PlaywrightError
 
         bodies, unread = {}, []
@@ -644,7 +671,7 @@ def read_files(browser, url, *, declared, timeout):
                     fonts[src] = str(exc)
         faces = sorted(
             {
-                (_stack(t["family"])[0], t["weight"], t["style"])
+                (_stack(t["family"])[0], t["weight"], t["style"], _width(t))
                 for t in read["texts"]
                 if _stack(t["family"])
             }
@@ -654,14 +681,20 @@ def read_files(browser, url, *, declared, timeout):
                 family,
                 weight,
                 style,
+                width,
                 page.evaluate(
                     DISTINCT_JS,
-                    {"family": _css_family(family), "weight": weight, "style": style},
+                    {
+                        "family": _css_family(family),
+                        "weight": weight,
+                        "style": style,
+                        "stretch": width,
+                    },
                 ),
             ]
-            for family, weight, style in faces
+            for family, weight, style, width in faces
         ]
-        read["failed"] = list(failed)
+        read["failed_faces"] = list(failed)
         read["cookies"] = context.cookies()
         read["stores"] = page.evaluate(STORES_JS)
         read["requested"] = requested
@@ -674,8 +707,14 @@ def read_files(browser, url, *, declared, timeout):
         context.close()
 
 
+def _width(text):
+    percent = float(text["stretch"].rstrip("%"))
+    return WIDTHS[min(WIDTHS, key=lambda w: abs(w - percent))]
+
+
 def _failed_for(page, text, failed):
-    asked = {_css_family(f): f for f in _stack(text["family"]) if f in failed}
+    names = {f.lower() for f in failed}
+    asked = {_css_family(f): f for f in _stack(text["family"]) if f.lower() in names}
     if not asked:
         return []
     got = page.evaluate(
@@ -684,6 +723,7 @@ def _failed_for(page, text, failed):
             "families": list(asked),
             "weight": text["weight"],
             "style": text["style"],
+            "stretch": _width(text),
             "text": text["text"],
         },
     )
@@ -742,27 +782,33 @@ class _Faces:
             return any(family in self.families[src] for src, _ in files)
         return used["familyName"].lower() == family
 
+    def drawn(self, fonts, family):
+        if family.lower() in GENERIC:
+            return sorted(fonts, key=lambda f: -f["glyphCount"])[:1]
+        return [f for f in fonts if self.is_family(f, family)]
+
     def first(self, text):
         stack = _stack(text["family"])
-        if not stack:
-            return []
-        if stack[0].lower() in GENERIC:
-            return sorted(text["fonts"], key=lambda f: -f["glyphCount"])[:1]
-        return [f for f in text["fonts"] if self.is_family(f, stack[0])]
+        return self.drawn(text["fonts"], stack[0]) if stack else []
 
     def lost(self, text):
         left = text["fonts"]
         for family in _stack(text["family"]):
-            if family in text["failed"]:
+            if family in text["failed_families"]:
                 return family
-            left = [f for f in left if not self.is_family(f, family)]
+            drawn = self.drawn(left, family)
+            left = [f for f in left if f not in drawn]
             if not left:
                 break
         return None
 
 
-def _never_loaded(family):
-    return f"the web face {family} never loaded"
+def _left_unjudged(answers, line, text, faces):
+    lost = faces.lost(text)
+    if lost is None:
+        return False
+    answers.unjudged(line, text["where"], conditions.never_loaded(lost))
+    return True
 
 
 def findings(table, read, *, declared, undeclared):
@@ -794,8 +840,7 @@ def _coverage(answers, line, read, faces):
         if not stack or not t["fonts"]:
             continue
         answers.met(line)
-        if lost := faces.lost(t):
-            answers.unjudged(line, t["where"], _never_loaded(lost))
+        if _left_unjudged(answers, line, t, faces):
             continue
         first = faces.first(t)
         if read["faces_unread"] and stack[0].lower() not in faces.web:
@@ -842,9 +887,9 @@ def _on_purpose(used, later, faces):
 
 
 def _distinct(answers, line, read, faces):
-    for family, weight, style, apart in read["distinct"]:
+    for family, weight, style, width, apart in read["distinct"]:
         if apart is None:
-            answers.unjudged(line, family, _never_loaded(family))
+            answers.unjudged(line, family, conditions.never_loaded(family))
             continue
         for a, b in PAIRS:
             got = apart.get(a + b)
@@ -855,7 +900,7 @@ def _distinct(answers, line, read, faces):
             if got < line.value:
                 answers.miss(
                     line,
-                    f"{family} {weight} {style}",
+                    f"{family} {weight} {style}{'' if width == 'normal' else f' {width}'}",
                     f"{a} and {b} differ by {got:.3f} of their ink, under {line.value}",
                 )
 
@@ -865,8 +910,7 @@ def _small_caps(answers, line, read, faces):
         wanted = SMALL_CAPS.get(t["caps"])
         if not wanted:
             continue
-        if lost := faces.lost(t):
-            answers.unjudged(line, t["where"], _never_loaded(lost))
+        if _left_unjudged(answers, line, t, faces):
             continue
         files = [pair for used in faces.first(t) for pair in faces.files(used)]
         if not files:
@@ -915,7 +959,6 @@ def _features(answers, line, read, faces):
         ]
         if not on and not numeric:
             continue
-        lost = faces.lost(t)
         files = [pair for used in faces.first(t) for pair in faces.files(used)]
         held = set().union(*(f.features for _, f in files)) if files else None
         answers.met(line)
@@ -926,10 +969,11 @@ def _features(answers, line, read, faces):
                     t["where"],
                     f'font-feature-settings switches on "{tag}", which {EQUIVALENT[tag]} sets',
                 )
-        for tag in [tag for tag in on if tag not in EQUIVALENT] + numeric:
-            if lost:
-                answers.unjudged(line, t["where"], f'"{tag}": {_never_loaded(lost)}')
-            elif held is None:
+        needed = [tag for tag in on if tag not in EQUIVALENT] + numeric
+        if needed and _left_unjudged(answers, line, t, faces):
+            continue
+        for tag in needed:
+            if held is None:
                 answers.unjudged(
                     line,
                     t["where"],
@@ -979,8 +1023,7 @@ def _tabular(answers, line, read, faces):
     for t in read["texts"]:
         if not t["numbers"]:
             continue
-        if lost := faces.lost(t):
-            answers.unjudged(line, t["where"], _never_loaded(lost))
+        if _left_unjudged(answers, line, t, faces):
             continue
         answers.met(line)
         widths = sorted(set(t.get("advances", [])))
@@ -1002,14 +1045,13 @@ def _drawn_by(read, faces):
     return [(src, read["fonts"][src], texts) for src, texts in out.items()]
 
 
-def _unread_axes(answers, line, read, faces):
+def _leave_lost_unjudged(answers, line, read, faces):
     for t in read["texts"]:
-        if lost := faces.lost(t):
-            answers.unjudged(line, t["where"], _never_loaded(lost))
+        _left_unjudged(answers, line, t, faces)
 
 
 def _variable(answers, line, read, faces):
-    _unread_axes(answers, line, read, faces)
+    _leave_lost_unjudged(answers, line, read, faces)
     for src, font, texts in _drawn_by(read, faces):
         answers.met(line)
         weights = {float(t["weight"]) for t in texts}
@@ -1026,7 +1068,7 @@ def _variable(answers, line, read, faces):
 
 
 def _opsz(answers, line, read, faces):
-    _unread_axes(answers, line, read, faces)
+    _leave_lost_unjudged(answers, line, read, faces)
     for src, font, texts in _drawn_by(read, faces):
         if "opsz" not in font.axes:
             continue
@@ -1187,7 +1229,7 @@ def files_report(url, found, read):
     lines = [f"check-load --files: {url}"]
     for src, kind, why in read["unread"]:
         lines.append(f"  {kind} not read: {_short(src)}: {why}")
-    lines += [f"  {conditions.never_loaded(name)}" for name in read["failed"]]
+    lines += [f"  {conditions.drawn_in_fallback(f)}" for f in read["failed_faces"]]
     for src in read["faces_unread"]:
         lines.append(
             f"  stylesheet not read: {_short(src)}: its @font-face rules are unknown"

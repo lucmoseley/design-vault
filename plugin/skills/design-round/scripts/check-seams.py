@@ -27,13 +27,12 @@ It writes look-renders.py's crops into DIR, and beside each the two mattes,
 <name>-<ms>ms-<n>x-black.png and -white.png, at device size.
 
 EXITS 0 no seam reaches the threshold / 1 one or more does (each printed) / 2
-the arguments are wrong, or check-curves.js printed no list, the message naming
-its signal or exit code and its stderr / 3 Node, Playwright, its browser, numpy
-or Pillow is missing / 4 the page did not render in time / 5 the browser refused
-the page / 6 none fails, but a contact cannot be measured: a fill that lets the
-ground through, a contact off its crop, a shape check-curves.js cannot read, a
-cover whose selector names no element in the page, or a page that cannot be
-rendered frame by frame.
+the arguments are wrong, or check-curves.js printed no list / 3 Node,
+Playwright, its browser, numpy or Pillow is missing / 4 the page did not render
+in time / 5 the browser refused the page / 6 none fails, but a contact cannot be
+measured: a fill that lets the ground through, a contact off its crop, a shape
+check-curves.js cannot read, a cover whose selector names no element in the
+page, or a page that cannot be rendered frame by frame.
 Exits 0, 1 and 6 print on stdout; the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
