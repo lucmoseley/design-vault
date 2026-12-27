@@ -1,0 +1,17 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>hidden headings</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif }
+  main, .wrap { max-width: 1200px; margin: 0 auto }
+  footer ul { display: flex; gap: 16px; list-style: none; margin: 0; padding: 0 }
+  .row { display: flex; padding: 0 40px }
+  .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+</style>
+<main><h1>Shoes</h1><p>Trail and road.</p></main>
+<footer>
+  <div><div class="wrap"><p>Acme Ltd</p><p>Open every day</p></div></div>
+  <div><h2 class="vh">Legal</h2><div class="wrap"><p>Privacy</p><p>Terms</p></div></div>
+  <div class="row"><h2 class="vh">Follow us</h2><ul><li><a href="/i">Instagram</a></li><li><a href="/y">YouTube</a></li></ul></div>
+</footer>

@@ -1,0 +1,16 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>shut by clip</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif }
+  header { position: relative; padding: 16px }
+  nav { position: absolute; top: 100%; left: 0; right: 0; display: grid; padding: 0 16px; clip-path: inset(0 0 100% 0) }
+  aside { position: fixed; top: 0; right: 0; bottom: 0; width: 280px; clip-path: inset(0 0 0 100%) }
+</style>
+<header>
+  <button aria-expanded="false" aria-controls="menu">Menu</button>
+  <nav aria-label="Main" id="menu" data-record="vault.visible-nav"><a href="/a">Home</a><a href="/b">Work</a><a href="/c">About</a></nav>
+</header>
+<main><h1>Shoes</h1><p>Trail and road.</p></main>
+<aside id="pane" data-record="vault.side-pane" aria-label="Filters">Size</aside>
