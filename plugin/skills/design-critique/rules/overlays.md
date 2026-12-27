@@ -173,7 +173,7 @@ Layers that open over the page: menus, dialogs, sheets and popovers, and the scr
 
 ### vault.cookie-banner
 - applies-when: web-surface; the whole site: every cookie, local storage entry and other store it sets on a visitor's device, analytics and advertising storage counted as needing consent, as it does for EU visitors
-- question: Does the site show a cookie banner only where it sets storage that needs consent, leaving it out where it sets only strictly necessary storage, and does a footer link reach a cookies page?
+- question: Does the site show a cookie banner only where it sets storage that needs consent, leaving it out where it sets only strictly necessary storage, and, where it stores anything, does a footer link reach a cookies page?
 - answered-by: script
 - writes: cookie banner presence
 - yields-to: none
@@ -181,7 +181,7 @@ Layers that open over the page: menus, dialogs, sheets and popovers, and the scr
 - era: dated 2027-10-19
 - owner: vault
 - stage: function
-- target: Show a cookie banner only if the site sets storage needing consent, analytics included; with strictly necessary storage alone, leave the banner out; always link a cookies page from the footer.
+- target: Show a cookie banner only if the site sets storage needing consent, analytics included; with strictly necessary storage alone, leave the banner out; where the site stores anything, link a cookies page from the footer.
 - script: check-load.py <page> --files --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/controls-and-feedback.md#a-cookie-banner-only-for-consent
 - ledger: NAV-144
