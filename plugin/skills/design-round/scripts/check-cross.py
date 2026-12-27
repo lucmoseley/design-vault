@@ -44,11 +44,13 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       on more than half of the other pages, or is on a
                       site with no third page to compare, and every
                       breadcrumb trail there, known by its label or
-                      BreadcrumbList data. A nav or a list is a block of its
-                      own. A block is on another page where one there shares
-                      more than half of their combined targets with it, as
-                      they stand or with each page's own address added to its
-                      block, and is no closer to another block beside it
+                      BreadcrumbList data, a JSON-LD list naming each of its
+                      links but the home page. A nav or a list is a block of
+                      its own. A block is on another page where it pairs with
+                      one there: the two share more than half of their
+                      combined targets, as they stand or with each page's own
+                      address added to its block, and each block pairs once,
+                      the two sharing most first
   home-hub pages <= N on a site of N pages or fewer whose home page links
                       every other page, a page that links back to the home
                       page passes the ways line on the home-hub line's own
@@ -196,17 +198,12 @@ PAGE_JS = r"""
       return Object.values(data).flatMap(trailPaths);
     return [data.itemListElement ?? []].flat()
       .map((i) => i?.item?.["@id"] ?? i?.item?.url ?? i?.item)
-      .filter((href) => typeof href === "string").map(path);
+      .filter((href) => typeof href === "string").map(path).filter(Boolean);
   };
   const parsed = (script) => { try { return JSON.parse(script.textContent); } catch { return null; } };
-  const listed = [...document.querySelectorAll('script[type="application/ld+json"]')]
-    .map((script) => new Set(trailPaths(parsed(script))));
-  const isTrail = (block) => {
-    const paths = anchors.filter((a) => holding.get(a) === block).map((a) => path(a.href));
-    return !!nearest(block, marksTrail) || listed.some((trail) =>
-      paths.some((p) => trail.has(p)) && paths.slice(1).every((p) => trail.has(p)));
-  };
-  const trails = blocks.flatMap((block, at) => isTrail(block) ? [at] : []);
+  const crumbs = [...document.querySelectorAll('script[type="application/ld+json"]')]
+    .map((script) => trailPaths(parsed(script))).filter((paths) => paths.length);
+  const trails = blocks.flatMap((block, at) => nearest(block, marksTrail) ? [at] : []);
   const navs = [...document.querySelectorAll(NAV)]
     .filter((n) => drawn(n) && !n.parentElement?.closest(NAV))
     .map((n) => [...n.querySelectorAll("a[href]")].filter(drawn)
@@ -215,7 +212,7 @@ PAGE_JS = r"""
     '[role="search"], search, input[type="search"]');
   const mobile = [...document.querySelectorAll('link[rel~="alternate"][media][href]')]
     .map((l) => bare(l.href));
-  return { url: bare(location.href), links, trails, navs, search, mobile };
+  return { url: bare(location.href), links, trails, crumbs, navs, search, mobile };
 }
 """
 
@@ -495,12 +492,13 @@ def _navigation(pages, home):
         others = [blocks[u] for u in pages if u not in (url, home)]
         repeats = collections.Counter(n for o in others for n in _repeated(own, o))
         at_home = _repeated(own, blocks.get(home, {}))
-        out[url] = set(pages[url]["trails"]) | {
+        out[url] = {
             n
             for n in own
             if n in at_home
             or not others
             or repeats[n] * 2 > len(others)  # ruling:R879-1
+            or _is_trail(n, pages[url], home)
         }
     return out
 
@@ -510,17 +508,39 @@ def _blocks(url, read):
     for link in read["links"]:
         if link["block"] is not None:
             targets[link["block"]].add(link["href"])
-    return {n: Block(t, t | {url}) for n, t in targets.items()}
+    return {n: Block(frozenset(t), frozenset(t | {url})) for n, t in targets.items()}
+
+
+def _is_trail(n, read, home):
+    if n in read["trails"]:
+        return True
+    first, *rest = (a["href"] for a in read["links"] if a["block"] == n)
+    paths = [
+        urllib.parse.urlsplit(href).path
+        for href in (rest if first == home else [first, *rest])
+    ]
+    return any(all(_is_listed(p, listed) for p in paths) for listed in read["crumbs"])
+
+
+def _is_listed(path, listed):
+    return any(path == p or (p != "/" and path.endswith(p)) for p in listed)
 
 
 def _repeated(own, other):
-    out = set()
-    for theirs in other.values():
-        shares = {n: _share(block, theirs) for n, block in own.items()}
-        closest = max(shares.values(), default=0)
-        if closest > SAME_BLOCK_OVER:
-            out |= {n for n, share in shares.items() if share == closest}
-    return out
+    pairs = [
+        (shared, share, n, m)
+        for n, mine in own.items()
+        for m, theirs in other.items()
+        if (shared := len(mine.with_own_page & theirs.with_own_page))
+        and (share := _share(mine, theirs)) > SAME_BLOCK_OVER
+    ]
+    paired, taken = set(), set()
+    for _, _, n, m in sorted(pairs, key=lambda p: p[:2], reverse=True):
+        if n not in paired and m not in taken:
+            paired.add(n)
+            taken.add(m)
+    found = {own[n] for n in paired}
+    return {n for n, block in own.items() if block in found}
 
 
 def _share(a, b):
