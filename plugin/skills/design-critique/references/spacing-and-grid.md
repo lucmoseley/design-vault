@@ -12,7 +12,7 @@ Records: `vault.spacing-step`, `vault.spacing-scale`.
 
 - **Why.** A short set of steps makes spaces that mean the same thing the same size, and turns each choice into picking a step. The large design systems share an 8 px base with a 4 px step. Steps grow further apart as they grow, because 4 px shows between 4 and 8 and is lost between 60 and 64.
 - **Trade-off.** Inside a badge or beside a small icon 4 px is too coarse, so 2 and 6 px serve there. GOV.UK steps by 5 px: the step is a convention, and a project with its own scale keeps it.
-- **Leaving the scale.** The eye judges weight, not boxes, so a measured space can look uneven; a small correction is right where the unevenness can be seen.
+- **Leaving the scale.** The eye judges weight, not boxes, so a measured space can look uneven. Move the part with `transform` or `position` where that shows, and the space stays on the scale.
 - **Clash.** `vault.optical-alignment` and `vault.optical-icon` say when a correction is owed.
 
 ### Spacing by screen width
@@ -52,7 +52,7 @@ Record: `vault.space-rhythm`.
 Records: `vault.vertical-rhythm`, `vault.baseline-grid`.
 
 - **Why.** Text fills most reading pages, so one line of it is a natural unit for the spaces between blocks. Forcing every baseline onto fixed lines costs more than it returns: images, browser text sizes and mixed type sizes all break it, and in one column there is no neighbouring line to compare.
-- **Trade-off.** Rounding to the scale puts later lines slightly off the beat. The house takes the scale, as sources call the rhythm a guideline.
+- **Trade-off.** Keeping to the scale puts later lines slightly off the beat. The house takes the scale, as sources call the rhythm a guideline.
 - **Clash.** `vault.heading-space` and `vault.list-item-space` own their own spaces.
 
 ### Lines level across columns
@@ -69,7 +69,7 @@ Record: `vault.margin-direction`.
 
 - **Why.** A space belongs to the pair of blocks, not to either one. Margins on both sides collapse or add up depending on the layout, and a last margin doubles the container's padding.
 - **Trade-off.** One `gap` cannot vary, so a heading that needs more space above takes its own margin on the side in use.
-- **Clash.** None known.
+- **Clash.** `vault.heading-space` wants more space above a heading than below it, and wins.
 
 ### Gaps between like items
 
@@ -92,7 +92,7 @@ Record: `vault.control-padding`.
 Record: `vault.box-padding`.
 
 - **Why.** Text close to an edge reads as touching it, and the box stops looking like a container.
-- **Trade-off.** Dense tools need the room, so 8 px stands there. The space is measured from the text, since a box can centre its text with no padding set.
+- **Trade-off.** Dense working views need the room, so 8 px stands there. The space is measured from the text, since a box can centre its text with no padding set.
 - **Clash.** `vault.radius-nesting` reads this padding to set the inner corner.
 
 ### Breaking out of the padding
@@ -117,7 +117,7 @@ Record: `vault.gutter-width`.
 
 - **Why.** A gutter must part two columns and still leave them one grid. Pictures show their own edges and need little; text beside an image needs more.
 - **Trade-off.** No source holds an ideal width, so the record checks a range and that one grid keeps one gutter.
-- **Clash.** None known.
+- **Clash.** `vault.grouping`: where the gap must show which columns belong together, it sets the gap.
 
 ### Side margins
 
@@ -173,7 +173,7 @@ Record: `vault.grid-scope`.
 
 - **Why.** Navigation keeps its width as the window grows and may be closed, so columns that ran under it would shift the content's lines each time.
 - **Trade-off.** The main area can be narrow at a wide viewport, so its components key to their container (`vault.breakpoints`).
-- **Clash.** None known.
+- **Clash.** `vault.panes-by-width` and `vault.pane-split` say whether the panes show and how wide they are.
 
 ### Column units
 
@@ -181,7 +181,7 @@ Record: `vault.column-unit`.
 
 - **Why.** A percentage is a share of the whole width, gaps included, so columns that add up to 100% overflow by the gaps. `fr` shares what the gaps leave.
 - **Trade-off.** `1fr` will not go narrower than its content; `minmax(0, 1fr)` will.
-- **Clash.** None known.
+- **Clash.** `vault.content-columns` lays grids of like items by the item's minimum width.
 
 ### Columns in translation
 
@@ -189,12 +189,12 @@ Record: `vault.translated-column`.
 
 - **Why.** German and Finnish join words that English keeps apart, and a short English label can grow to three times its length.
 - **Trade-off.** Sources name no width, so the words themselves set it.
-- **Clash.** `vault.content-columns` gives a card's usual minimum; the longest word wins where it is wider.
+- **Clash.** `vault.content-columns` gives a card's usual minimum; the longest word wins where it is wider. `vault.heading-hyphens` and `vault.hyphens-body` decide where hyphens are on; where they are off, drop a column.
 
 ### Units for padding and borders
 
 Record: `vault.padding-unit`.
 
 - **Why.** A reader who enlarges text needs room for it, and side padding that grows as well takes that room away.
-- **Trade-off.** Some systems ship every space in `rem`, and Material keeps all spacing fixed as text grows. The house splits them: the space between paragraphs follows the text it parts, and padding holds.
+- **Trade-off.** Some systems ship every space in `rem`, and Material keeps all spacing fixed as text grows. The house holds side padding, because it is what narrows the column, and grows the parts sized to text, such as an icon beside its label. <!-- ruling:R791-2 -->
 - **Clash.** `vault.fluid-sizing` sets clamps in `rem`; side padding takes the same clamp with `px` bounds.

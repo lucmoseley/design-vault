@@ -272,12 +272,14 @@ vault.type-weight | $text where style:font-size < 24px | style:font-weight | sam
 
 across pages
 vault.radius-scale | css:body * where style:border-top-left-radius > 0px $not-pill | distinct style:border-top-left-radius | <= 5
+# 2 px steps up to 8 px: https://atlassian.design/foundations/spacing ruling:R791-1
 vault.spacing-step | css:body * where authored:padding-top matches . where style:padding-top > 8px | style:padding-top | multiple of 4px
 vault.spacing-step | css:body * where authored:padding-top matches . where style:padding-top <= 8px | style:padding-top | multiple of 2px
 vault.spacing-step | css:body * where authored:padding-left matches . where style:padding-left > 8px | style:padding-left | multiple of 4px
 vault.spacing-step | css:body * where authored:padding-left matches . where style:padding-left <= 8px | style:padding-left | multiple of 2px
 vault.spacing-step | css:body * where authored:margin-top matches . where style:margin-top > 8px | style:margin-top | multiple of 4px
-vault.spacing-step | css:body * where authored:margin-top matches . where style:margin-top <= 8px | style:margin-top | multiple of 2px
+vault.spacing-step | css:body * where authored:margin-top matches . where style:margin-top >= -8px where style:margin-top <= 8px | style:margin-top | multiple of 2px
+vault.spacing-step | css:body * where authored:margin-top matches . where style:margin-top < -8px | style:margin-top | multiple of 4px
 vault.spacing-step | css:body * where authored:row-gap matches . where style:row-gap > 8px | style:row-gap | multiple of 4px
 vault.spacing-step | css:body * where authored:row-gap matches . where style:row-gap <= 8px | style:row-gap | multiple of 2px
 vault.spacing-step | css:body * where authored:column-gap matches . where style:column-gap > 8px | style:column-gap | multiple of 4px
