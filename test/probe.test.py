@@ -309,6 +309,16 @@ class Reads(unittest.TestCase):
             ],
         )
 
+    def test_a_letters_read_counts_letters_of_any_script_and_no_digit_or_sign_891(self):
+        (got,) = values(
+            "data:text/html;charset=utf-8,<p id=area>85 m² <b>net</b>, 7½ + Ⅳ</p>"
+            "<p id=meal>朝食は7時</p><p id=none>£12.50</p>",
+            "A | css:p | letters | >= 1\n",
+        )
+        self.assertEqual(
+            got, {"p#area": (4, "pass"), "p#meal": (4, "pass"), "p#none": (0, "miss")}
+        )
+
     def test_only_an_open_details_counts_the_lines_under_its_summary_874(self):
         for state, want in (("", 2), (" open", 4)):
             with self.subTest(state):

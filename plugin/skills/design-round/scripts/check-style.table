@@ -15,9 +15,9 @@ define $on-light = where ground as luminance >= 0.179
 define $over-dark = where backdrop as luminance < 0.179
 define $over-light = where backdrop as luminance >= 0.179
 define $per-em = style:line-height per style:font-size
-# ruling:R891-1: 12 letters or fewer; check-load.py's isValue draws the same line
-define $value = where text matches ^[\W\d_]*([^\W\d_][\W\d_]*){0,12}$
-define $running-text = where text not matches ^[\W\d_]*([^\W\d_][\W\d_]*){0,12}$
+# measured: 12 letters or fewer in 2,913 of 3,095 table cells holding a digit, #891 ruling:R891-1
+define $value = where letters <= 12
+define $running-text = where letters > 12
 
 # Buttons
 vault.action-on-dark | role:button $over-dark | edge-contrast | >= 3
