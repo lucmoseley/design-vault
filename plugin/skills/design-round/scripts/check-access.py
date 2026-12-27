@@ -1170,8 +1170,7 @@ def tab_walk(page, carousels):
     page.add_style_tag(content="*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
-    drive_pointer.blur(page)
-    page.evaluate("() => scrollTo(0, 0)")
+    page.evaluate(TOP_JS)
     faults, notes, cut, entered, readings, unseen = {}, [], [], {}, [], set()
     for key in ("Tab", "Shift+Tab"):
         n = 0
