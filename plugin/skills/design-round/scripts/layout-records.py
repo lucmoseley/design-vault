@@ -142,7 +142,7 @@ READ_JS = (
     + "  const label = "
     + "%LABEL%"
     + r""";
-  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE } = args;
+  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE, phoneBars } = args;
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
@@ -202,22 +202,27 @@ READ_JS = (
   const crumbs = (el) => /breadcrumb/i.test(`${el.getAttribute('aria-label') || ''} ${el.className || ''}`);
   const ownLabel = (el) => {
     const by = (el.getAttribute('aria-labelledby') || '').split(/\s+/).map((id) => id && document.getElementById(id)).filter(Boolean);
-    const read = (t) => (t || '').trim().replace(/\s+/g, ' ');
-    return read(by.map((e) => e.getAttribute('aria-label') || e.textContent).join(' ')) || read(el.getAttribute('aria-label'));
+    return by.map(named).join(' ').trim() || (el.getAttribute('aria-label') || '').trim();
   };
-  const namesMain = (name) => /^(main|primary|site)$|\b(main|primary|site)[\s-]+(navigation|nav|menu)\b/i.test(name);
+  const namesMain = (name) => /^(main|primary|site)$|\b(main|primary|site)[\s-]+(navigation|nav|menu)\b/i.test(name); // ruling:R890-1
   const inFooterOrMain = (el) => {
     const near = el.parentElement.closest('header, footer, main, [role="banner"], [role="contentinfo"], [role="main"]');
-    return !!near && near.matches('footer, main, [role="contentinfo"], [role="main"]');
+    return !!near && near.matches('footer, main, [role="contentinfo"], [role="main"]'); // ruling:R890-1
   };
-  const secondaryNav = (el) => {
+  const mainScrollsApartFrom = (el) => {
+    for (let e = mainEl; e && !e.contains(el); e = e.parentElement) if (/auto|scroll/.test(css(e).overflowY)) return true;
+    return false;
+  };
+  const navs = [...document.querySelectorAll('nav, [role="navigation"]')];
+  const isBottomBar = (el) => (pinned(el) || mainScrollsApartFrom(el)) && (isBar(box(el)) || heldInBar(el));
+  const isFooterOrContentsList = (el) => {
     const name = ownLabel(el);
-    return !!name && !namesMain(name) && inFooterOrMain(el) && !(pinned(el) && (isBar(box(el)) || heldInBar(el)));
+    return !!name && !namesMain(name) && inFooterOrMain(el) && !isBottomBar(el) && !phoneBars.includes(navs.indexOf(el)); // ruling:R890-1
   };
   const mainNav = () => {
     if (parts.nav) return document.querySelector(parts.nav);
-    const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n) && !secondaryNav(n)); // ruling:R890-1
-    return navs.find((n) => banner && banner.contains(n)) || navs[0] || null;
+    const able = navs.filter((n) => !crumbs(n) && !isFooterOrContentsList(n)); // ruling:R890-1
+    return able.find((n) => banner && banner.contains(n)) || able[0] || null;
   };
   const topLinks = (nav) => {
     const list = nav.querySelector('ul, ol');
@@ -813,7 +818,7 @@ READ_JS = (
       if (r) notes.logo = { variant: `${images.map((e) => `${place.get(e)} ${e.currentSrc || e.getAttribute('href') || ''}`).join(', ')}${text.length ? ' + text' : ''}`, label: label(logo), aspect: (r.right - r.left) / (r.bottom - r.top) };
     }
   }
-  return { faults, seen: [...seen], notes, unread: [...unread] };
+  return { faults, seen: [...seen], notes, unread: [...unread], bars: navs.flatMap((n, i) => isBottomBar(n) ? [i] : []) };
 }
 """
 )
