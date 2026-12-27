@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Rows whose one link is not the row's action</title>
+<style>
+  .rows > li { border: 1px solid #555; margin: 8px 0; padding: 12px; }
+  .note { position: absolute; }
+  .pill { display: inline-block; padding: 2px 6px; }
+</style>
+<ul class="rows">
+  <li id="inner-sentence">
+    <h2>Within days</h2>
+    <ul><li>London: a doctor near home</li><li>Bali: a clinic: <a href="#tel">0361</a></li></ul>
+    <ul><li>New numbness in a hand</li><li>A tingle in an arm</li></ul>
+  </li>
+  <li id="text-before">Then <a href="#log">log the session</a>.</li>
+  <li id="text-after"><a href="#log">Log the session</a>, then rest.</li>
+  <li id="in-strong"><p>Then <strong><a href="#log">log the session</a></strong>.</p></li>
+  <li id="inline-block">Then <a class="pill" href="#log">log the session</a> and rest.</li>
+  <li id="note-between">Then <span class="note">New</span> <a href="#log">log the session</a>.</li>
+  <li id="inner-item">
+    <h2>Guides</h2>
+    <ul><li><a href="#porto">Porto</a></li><li>Lisbon, soon</li></ul>
+  </li>
+</ul>
+</html>
