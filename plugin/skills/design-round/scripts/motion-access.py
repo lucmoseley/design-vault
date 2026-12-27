@@ -445,11 +445,15 @@ MATCHED_JS = (
     + SHOWN_JS
     + r"""
   const find = ({ path, id, classes, text }) => {
-    let at = document.body;
+    let at = document.body, kin = [];
     for (const [name, n] of path) {
-      at = [...at.children].filter((c) => c.localName === name)[n];
+      kin = [...at.children].filter((c) => c.localName === name);
+      at = kin[n];
       if (!at) return null;
     }
+    const carriesAll = (c) => classes.every((k) => c.classList.contains(k));
+    const another = !carriesAll(at) && [...at.classList].some((k) => !classes.includes(k));
+    if (another && !id && !(text && at.textContent.trim() === text)) at = kin.find(carriesAll) || at;
     const same = id ? at.id === id : at.textContent.trim() === text || classes.some((c) => at.classList.contains(c));
     return same ? at : null;
   };

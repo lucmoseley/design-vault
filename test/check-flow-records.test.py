@@ -1179,6 +1179,17 @@ class Pages(unittest.TestCase):
 
     LOOP = "<style>p { animation: k 1s infinite; }</style><p class='on'>On</p>"
 
+    def test_an_entrance_is_matched_past_a_sibling_script_removed_955(self):
+        code, out, err = self.run_page(
+            "entrance",
+            "<style>div { width: 40px; height: 40px; background: #000; } .faint { opacity: 0.5; }</style>"
+            "<div class='box gone'></div><div class='box faint'></div><div class='box moved'></div>"
+            "<script>document.querySelector('.gone').remove();"
+            "document.querySelector('.moved').animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400)</script>",
+        )
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("vault.entrance-visible: pass", out)
+
     def test_a_named_loop_past_the_cap_is_not_judged_945(self):
         with unittest.mock.patch.object(motion_access, "LOOPS_CAP", 0):
             code, out, err = self.run_page("loop-end", self.LOOP, "--brief", "loop=.on")
