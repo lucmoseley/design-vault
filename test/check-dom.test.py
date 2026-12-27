@@ -385,10 +385,15 @@ class TheBlocks(unittest.TestCase):
             parts = pathlib.Path(d, "parts.json")
             parts.write_text(json.dumps({"declared": declared}))
             ran = program(str(page), "--out", d, "--parts", str(parts))
+        self.assertEqual(ran.returncode, 1)
         said = ran.stdout.splitlines()
         self.assertIn("vault.drag-buttons: pass", said)
         self.assertIn("vault.grabber: no match", said)
         self.assertIn("vault.motion-control: fail", said)
+        self.assertIn(
+            "vault.motion-control | part:motion-control | count | >= 1: part:motion-control 0: not >= 1",
+            ran.stdout,
+        )
 
     def test_a_local_file_counts_no_missing_page_load_834(self):
         blocks = table(
