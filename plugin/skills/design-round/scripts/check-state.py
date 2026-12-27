@@ -2695,14 +2695,15 @@ PLAIN_BUTTON = (
 
 PANELS_JS = """(els) => els.filter((e) => __st.text(e) && !e.closest(__st.DIALOGS)
   && !__st.liveOf(e) && !e.closest('[role=tooltip]'))"""
-LEFT_JS = """([panels, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text }) => {
+LOST_JS = """([panels, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text }) => {
   const there = fresh.filter((e) => e.parentElement === parent);
   if (there.some((e) => __st.text(e) === text)) return [];
-  return [[__st.describe(el), there.length ? __st.describe(there[0]) : null]];
+  const beside = new Set(panels.filter((p) => p.parent === parent).map((p) => p.text));
+  return [[__st.describe(el), __st.describe(there.find((e) => !beside.has(__st.text(e))))]];
 })"""
 
 
-def _hides(page, button, shown):
+def _lost_panels(page, button, shown):
     panels = elements(page, PANELS_JS, shown)
     if not panels:
         return []
@@ -2713,7 +2714,7 @@ def _hides(page, button, shown):
     page.evaluate("() => __st.mark()")
     pointer.click(page, button)
     fresh = elements(page, PANELS_JS, elements(page, "() => __st.revealed()"))
-    return page.evaluate(LEFT_JS, [before, fresh])
+    return page.evaluate(LOST_JS, [before, fresh])
 
 
 def check_expanded(run, line, ans):
@@ -2759,12 +2760,12 @@ def check_expanded(run, line, ans):
                 ans.miss(line, at, wrong)
             _shut(page, ov)
             ans.met(line)
-        for _, at, left in trial(run, page, keep=PLAIN_BUTTON, after=_hides):
-            hidden = [was for was, now in left if now is None]
+        for _, at, lost in trial(run, page, keep=PLAIN_BUTTON, after=_lost_panels):
+            hidden = [was for was, now in lost if now is None]
             if hidden:
                 ans.miss(line, at, f"shows and hides {hidden[0]} with no aria-expanded")
-            elif left:
-                was, now = left[0]
+            elif lost:
+                was, now = lost[0]
                 ans.review(
                     line,
                     at,
