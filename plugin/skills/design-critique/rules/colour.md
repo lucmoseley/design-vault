@@ -166,7 +166,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - stage: value
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#near-black-body-text
-- ledger: COL-17
+- ledger: COL-17, TYS-47
 - status: live
 
 ### vault.text-steps
@@ -373,7 +373,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - output: body and secondary text 4.5:1, aiming at 7:1 (SC 1.4.6) where the face's stem is under 0.06 em or the weight is under 400; large text (24 px, or 18.66 px at 700) 3:1, aiming at 4.5:1 on the same thin-face terms; an icon or edge that is a control's only identifier, a state mark and a chart mark 3:1, a 1 px line aiming at 4.5:1 because anti-aliasing fades it; an icon beside its own text label, no floor; a decorative edge or divider about 1.3–2:1 and no floor; focus, as `vault.focus` measures it; disabled, as `vault.disabled-legibility` sets it. Rungs, floor first, the last also the rung under `prefers-contrast: more`: body and secondary text 4.5:1 then 7:1; large text 3:1 then 4.5:1; an icon or edge that alone identifies a control, a control on a photo, a state mark and a chart mark 3:1 then 4.5:1. A part's rung is the highest of its role's it clears
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#contrast-by-role
-- ledger: COL-1, COL-2
+- ledger: COL-1, COL-2, COL-71
 - status: live
 
 ### vault.theme-contrast
@@ -968,4 +968,231 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Give a page used in the dark a dark theme; where it ships light alone, take its largest areas off pure white and off full-chroma colour.
 - reasons: design-critique/references/palette-building.md#dark-rooms
 - ledger: COL-109
+- status: staged
+
+### vault.text-accent
+- applies-when: web-surface; every piece of coloured text that carries no meaning by its colour, so not a link, a control, a status, a category or a chart label
+- question: Is such coloured text kept to one hue across the page, on a whole heading, eyebrow or short line of its own, never on part of a line, and never in the colour the page gives its links or text buttons?
+- answered-by: look
+- writes: accent colour in text
+- yields-to: vault.emphasis-cue, vault.logo-anchors, level 2
+- source: Butterick, Practical Typography, "Color" (as read Dec 2026): "less color is more effective. When everything is emphasized, nothing is emphasized", and colour on "non-clickable text" "may confuse readers"; Typography Handbook (2026): "One strong accent, used sparingly, works harder than five"; Apple HIG Color (16 Dec 2025): a brand colour that marks a button is "confusing" on "noninteractive text"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Emphasise words and figures by weight or slant; keep an accent hue for a whole heading, eyebrow or short line, one hue a page, and leave it out where that hue already marks links.
+- reasons: design-critique/references/role-colours.md#colour-as-emphasis-in-text
+- ledger: COL-20
+- status: staged
+
+### vault.text-colour-strength
+- applies-when: web-surface; every line of text in a hue (OKLCH chroma 0.05 or more), at less than 12:1 against its ground, links inside running text aside
+- question: Does each coloured line take the colour strength the lookup below gives for its size?
+- answered-by: script
+- writes: coloured text strength
+- yields-to: vault.contrast, vault.text-on-dark, vault.text-tint, vault.logo-anchors, level 2
+- source: Butterick, Practical Typography, "Color" (as read Dec 2026): "a thin or small font can carry a more intense color than a heavy or large font", and small coloured text "isn't noticed unless it's loud"; Apple HIG Color, visionOS (16 Dec 2025): "Prefer using color in bold text and large areas", since in "lightweight text or small areas" it is harder to see; Atlassian text tokens for its five statuses, measured Dec 2026: OKLCH lightness 0.48 to 0.51, chroma 0.11 to 0.17, 6:1 or more on white; the 0.08 floor is the house's; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the text's size and weight
+- output: under 24 px (18.66 px bold), OKLCH chroma 0.08 or more, on a light ground from a dark step of the hue, lightness about 0.5; at or above it, a lighter or softer step is free down to the 3:1 floor
+- target: Give small coloured text a dark, saturated step of its hue; keep lighter and softer steps for large text.
+- script: owed
+- reasons: design-critique/references/role-colours.md#strength-of-coloured-text
+- ledger: COL-21
+- status: staged
+
+### vault.coloured-text-weight
+- applies-when: web-surface; every line of text under 24 px in a hue (OKLCH chroma 0.05 or more), at less than 12:1 against its ground
+- question: Is each such line set at weight 400 or more?
+- answered-by: script
+- writes: coloured text weight
+- yields-to: vault.logo-anchors, level 2
+- source: Apple HIG Color, visionOS (16 Dec 2025): "Prefer using color in bold text and large areas", since in "lightweight text or small areas" it is harder to see; Butterick, Practical Typography, "Color" (as read Dec 2026), small coloured text "isn't noticed unless it's loud"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Set small coloured text in regular weight or heavier, and keep thin faces for large text or the plain text colour.
+- script: owed
+- reasons: design-critique/references/role-colours.md#weight-of-coloured-text
+- ledger: COL-21
+- status: staged
+
+### vault.category-colour
+- applies-when: web-surface; every view whose items (tags, cards, events, content types) are coloured by category
+- question: Does the colour help a visitor find or group items across the view, with each category in one colour everywhere, its name written on or beside it, and no category in a colour the page gives a status or its main action?
+- answered-by: look
+- writes: category colour
+- yields-to: vault.colour-distance, vault.carry-status, vault.badge-kind, level 2
+- source: Atlassian, Accents (as read Dec 2026): accents "don't communicate any specific meaning", serve "experiences where color helps categorize content", and never stand for "information, warning, or success"; Atlassian, Object (as read Dec 2026): each content type "has an assigned color to help people identify the content type faster"; Refactoring UI, "Building Your Color Palette" (as read Dec 2026), extra accents to "categorize similar elements"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Leave categories neutral unless visitors scan for them; then give each one fixed accent from a set apart from the status and action colours, no larger than `vault.colour-distance` can hold apart, with the name always written.
+- reasons: design-critique/references/role-colours.md#colour-for-categories
+- ledger: COL-36
+- status: staged
+
+### vault.status-hue
+- applies-when: web-surface; the main fill, icon or edge colour of each status (error, warning, success, information, emergency), its pale tints and its text step aside
+- question: Is each status in the hue the lookup below gives it, the same family in every colour scheme the page ships?
+- answered-by: script
+- writes: status hue
+- yields-to: vault.colour-culture, vault.carry-status, vault.contrast-ladder, vault.dark-palette, vault.ramp-hue, level 2
+- source: Carbon, Status indicators (as read Dec 2026): "red represents danger or error, orange represents a serious warning, yellow represents a regular warning, green represents normal or success, and blue represents passive notifications"; Baymard, "Banner UI" (18 Jun 2026), the same, information "Blue or neutral"; USWDS, State color tokens (as read Dec 2026), emergency a darker error red; Material 3, Color roles (as read Dec 2026): error is static "even in dynamic color schemes" and still adapts "to light and dark theme"; hue bands measured Dec 2026 on the tokens of Atlassian, Carbon, USWDS and GOV.UK; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- inputs: the status; the ground's lightness
+- output: OKLCH hue: error 20 to 40; warning 50 to 95, and for an icon or edge on a light ground its orange end, about 50, since yellow there falls under 3:1; success 125 to 165; information 215 to 265, or a neutral grey; emergency 20 to 45, as a solid fill darker than the error colour, with white text. Lightness changes with the scheme, the hue family never
+- target: Give each status its hue from the lookup, a lightness for each scheme, and where the brand hue falls in a status's band, shift the status within its band until `vault.colour-distance` passes.
+- script: owed
+- reasons: design-critique/references/role-colours.md#a-hue-for-each-status
+- ledger: COL-62
+- status: staged
+
+### vault.badge-colour
+- applies-when: web-surface; every badge, status label and tag that is not a control
+- question: Does each badge or label take its colour from what it says: a status its status colour, a count that needs the visitor now the one bold fill, a "new" or offer label one accent kept for that, and any other label neutral grey?
+- answered-by: look
+- writes: badge colour
+- yields-to: vault.carry-status, vault.category-colour, vault.tag-fill, level 2
+- source: Atlassian, Badge and Lozenge (as read Dec 2026): "Use the correct semantic color for your use case", and "Don't use accents when the label has semantic meaning"; its bold danger badge is for "unread notification counts"; Atlassian, Color: discovery for "something new", neutral for secondary elements; GOV.UK Tag (updated Feb 2026): "make sure you keep the colour consistent"; Baymard, "Badge UI" (as read Dec 2026), "grey for neutral/informational content"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Start every label neutral grey; colour it only for a status, a count that needs action, or the one accent for new and offers, and never put an offer in the error red on a page that shows errors.
+- parts: badge, tag
+- reasons: design-critique/references/role-colours.md#the-colour-of-a-badge
+- ledger: COL-63
+- status: staged
+
+### vault.switch-on
+- applies-when: web-surface; every switch a visitor can use, a disabled one aside
+- question: Is every switch's on track filled in one colour across the site, its action colour or its success green, at 3:1 or more against the ground, with the off track a neutral?
+- answered-by: script
+- writes: switch on colour
+- yields-to: vault.carry-select, vault.control-edges, vault.logo-anchors, level 2
+- source: Apple HIG Toggles (29 Mar 2024): "The default green color tends to work well in most cases, but you might want to use your app's accent color instead", with "enough contrast with the uncolored appearance to be perceptible"; Carbon, Toggle style (as read Dec 2026), on in its success colour, off in a grey; Material 3, Switch specs (as read Dec 2026), on in primary; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026), 3:1 for what identifies a control and its state; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Fill the on track with the action colour, or green where the action colour is red or orange or fails 3:1 on the ground; keep the off track grey, and let the handle's place show the state too.
+- parts: switch
+- script: owed
+- reasons: design-critique/references/role-colours.md#a-switch-that-is-on
+- ledger: COL-68
+- status: staged
+
+### vault.native-accent
+- applies-when: web-surface; every checkbox, radio button, range slider and progress bar the browser draws
+- question: Does each take the site's action colour through `accent-color`, at a value that holds 3:1 or more against the ground in every colour scheme the page ships?
+- answered-by: script
+- writes: native control accent
+- yields-to: vault.color-scheme, vault.logo-anchors, level 2
+- source: web.dev, "CSS accent-color" (11 Aug 2021): it tints checkbox, radio, range and progress, and "The browser will not change your color in a dark theme"; MDN `accent-color` (16 Sep 2026), limited availability; Refactoring UI, "Supercharge the defaults" (as read Dec 2026): a brand colour for selected states "instead of the browser defaults"; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026), 3:1, the browser's own unmodified look exempt; measured on design-vault#789 in Chromium 149: the tick and track adapt to the accent, the accent never to the page, so #ffe08a sits at 1.3:1 on white; strength: platform documentation and a measurement
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Set `accent-color` on the root from the action colour token, with a lighter value in the dark scheme where the light one falls under 3:1 there.
+- script: owed
+- reasons: design-critique/references/role-colours.md#browser-drawn-controls
+- ledger: COL-69
+- status: staged
+
+### vault.icon-hue
+- applies-when: web-surface; every interface icon, save a logo, a flag and a file-type icon with colours of its own
+- question: Does each icon beside a label take the label's colour or a lighter step of it, and each icon alone a text colour, any other colour marking its status, its selected state, its category or the page's main action?
+- answered-by: look
+- writes: icon colour
+- yields-to: vault.icon-prominence, vault.rating-star, vault.status-hue, vault.category-colour, vault.nav-colours, vault.contrast-ladder, level 2
+- source: Carbon, Icons usage (as read Dec 2026): "Do match your icon color with your text color when pairing them", "Don't use different colors for text and icons"; USWDS, Icon (as read Dec 2026): "the color of the icon will be the text color of its parent element"; Atlassian, Iconography (as read Dec 2026), text colour tokens "for when you're matching an icon and text color"; Apple HIG Sidebars (8 Jun 2026): icon colours "serve a clear purpose"; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Let every icon inherit its label's colour, and give one a colour of its own only to say something: a status, a selection, a category or the main action.
+- parts: icon
+- reasons: design-critique/references/role-colours.md#the-colour-of-an-icon
+- ledger: COL-71
+- status: staged
+
+### vault.meter-colour
+- applies-when: web-surface; every meter, gauge and capacity bar, a bar that shows a task's progress aside
+- question: Does each meter's fill suit the value it shows, plain at an ordinary level and in a status colour only at one that needs the visitor (nearly full, too low), with the value also shown by the fill's length and a figure or word, and a spectrum only on a scale whose hues mean something, such as temperature?
+- answered-by: look
+- writes: meter fill colour
+- yields-to: vault.colour-look, vault.icon-level, vault.rating-star, level 2
+- source: Apple HIG Gauges (23 Sep 2022): "you can change the fill color when the current value reaches certain levels, such as very low, very high", and a red-to-blue gradient for "temperatures that range from hot to cold"; MDN `meter` (as read Dec 2026), whose `low`, `high` and `optimum` let the browser "color the meter's bar differently"; WCAG 2.2 success criterion 1.4.1 Use of Color; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Fill a meter in one neutral or action colour, switch it to the warning or error colour at a level that asks for action, and write the value beside it; keep a spectrum for a scale whose hues mean something, such as temperature.
+- reasons: design-critique/references/role-colours.md#meters-and-gauges
+- ledger: COL-74
+- status: staged
+
+### vault.nav-colours
+- applies-when: web-surface; every navigation bar, rail and sidebar, a call-to-action button in it aside
+- question: Do the navigation's labels and icons use two colours at most, one at rest and one for the current item, any further colour kept to a badge or to a single icon it sets apart for a reason?
+- answered-by: look
+- writes: navigation colour count
+- yields-to: vault.carry-navigate, vault.badge-colour, vault.logo-anchors, level 2
+- source: Material 3, Navigation rail, Accessibility (as read Dec 2026): "Don't use more than two colors for destinations or low-contrast colors", which "will make distinguishing active items difficult"; Apple HIG Color (16 Dec 2025): over "colorful backgrounds or visually rich content, prefer a monochromatic appearance for toolbars and tab bars"; Apple HIG Sidebars (8 Jun 2026): fixed icon colours only "sparingly", to "clarify the meaning of an icon or draw attention to it"; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Set labels and icons at rest in one neutral and the current item in the primary text colour or the accent, with its other cue; over colourful content keep the bar in one colour.
+- parts: nav
+- reasons: design-critique/references/role-colours.md#colours-in-navigation
+- ledger: COL-76
+- status: staged
+
+### vault.skeleton-colour
+- applies-when: web-surface; every loading skeleton
+- question: Is each skeleton block a neutral, never a status, action or category colour, at the contrast against its ground the lookup below gives?
+- answered-by: script
+- writes: skeleton colour
+- yields-to: vault.text-tint, level 2
+- source: Atlassian, Skeleton (as read Dec 2026): "Keep custom colors subtle so the placeholder reads as loading content instead of a status, chart, or interactive element"; NN/g, "Skeleton Screens 101" (as read Dec 2026), "light gray boxes represent content and images"; the default skeleton colours of Atlassian, Carbon and MUI, measured Dec 2026: 1.13 to 1.71:1 on light, 1.17 to 1.57:1 on dark; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the ground under the skeleton
+- output: contrast with the ground 1.05 to 1.75:1, about 1.2:1 by default; a shimmer moves between two values inside that range
+- target: Fill skeleton blocks with the neutral one or two steps from the ground, tinted as the page's greys are, with a value for each colour scheme.
+- script: owed
+- reasons: design-critique/references/role-colours.md#loading-skeletons
+- ledger: COL-93
+- status: staged
+
+### vault.scrollbar-colour
+- applies-when: web-surface; the page's scrollbar and that of every part that scrolls on its own
+- question: Is each scrollbar left to the browser under the right `color-scheme`, or, on a part whose ground differs from the page's, coloured by `scrollbar-color` with a neutral thumb at 3:1 or more against a track that matches the part's ground?
+- answered-by: builder
+- writes: scrollbar colour
+- yields-to: vault.color-scheme, vault.section-scheme, level 2
+- source: MDN `scrollbar-color` (12 Nov 2026): "ensure the specified colors have enough contrast between them", by the 3:1 technique, and forced colours set it to `auto`; Chrome for Developers, "Scrollbar styling" (as read Dec 2026): the first colour is the thumb's, the second the track's; web-features: Baseline since 2025-12-12; impeccable 4.5.0 `craft-floor`, "custom scrollbars" themed "from the palette", taken here only where the ground differs; strength: platform documentation
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Leave the page's scrollbar alone and set `color-scheme`; on a tinted or dark panel that scrolls, set `scrollbar-color` to a neutral thumb and the panel's own ground.
+- reasons: design-critique/references/role-colours.md#scrollbars
+- ledger: COL-100
+- status: staged
+
+### vault.selection-colour
+- applies-when: web-surface; every `::selection` rule the page sets
+- question: Does each `::selection` rule set both a background and a text colour, the text at 4.5:1 or more on that background, and the background clearly different from every ground it appears on?
+- answered-by: script
+- writes: selected text colours
+- yields-to: vault.contrast, vault.forced-marks, level 2
+- source: MDN `::selection` (17 Apr 2026): "the contrast ratio between the text and background colors of the selection" at 4.5:1, or 3:1 for large text; Material 3, Inputs, Text selection (as read Dec 2026): "Highlight the selected area using a single color"; web.dev, Learn CSS, Selectors (as read Dec 2026); impeccable 4.5.0 `craft-floor`, selection themed "from the palette"; "clearly different" as `vault.colour-distance` measures it, ΔE00 10 or more, is the house's; strength: platform documentation
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Set selected text to a pale tint of the main hue with the page's text colour on it, and to a dark tint with light text on dark grounds.
+- script: owed
+- reasons: design-critique/references/role-colours.md#selected-text
+- ledger: COL-102
 - status: staged

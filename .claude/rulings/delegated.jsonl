@@ -68,4 +68,6 @@
 {"id":"R788-2","issue":788,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/788#issuecomment-8127581659","governs":["plugin/skills/design-critique/rules/imagery.md#vault.icon-label-size"]}
 {"id":"R795-1","issue":795,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/795#issuecomment-8127460602","governs":["plugin/skills/design-round/scripts/layout-loads.py"]}
 {"id":"R776-1","issue":776,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/776#issuecomment-8128098979","governs":["plugin/skills/design-round/SKILL.md#ask-or-infer"]}
+{"id":"R789-1","issue":789,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/789#issuecomment-8128302021","governs":["plugin/skills/design-critique/rules/colour.md#vault.text-colour-strength"]}
+{"id":"R789-2","issue":789,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/789#issuecomment-8128302690","governs":["plugin/skills/design-critique/rules/colour.md#vault.scrollbar-colour"]}
 {"id":"R879-1","issue":879,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/879#issuecomment-8108699336","governs":["plugin/skills/design-round/scripts/check-cross.py"]}
