@@ -155,6 +155,12 @@ RUNS = {
     "columns-beside": ("tier01-columns-beside.html", RECORDS),
     "cards-clean": ("tier01-cards-clean.html", RECORDS),
     "cards-fault": ("tier01-cards-fault.html", RECORDS),
+    "grounds-clean": ("tier01-grounds-clean.html", RECORDS),
+    "grounds-fault": ("tier01-grounds-fault.html", RECORDS),
+    "paper-fault": ("tier01-paper-fault.html", RECORDS),
+    "lines-fault": ("tier01-lines-fault.html", RECORDS),
+    "near-clean": ("tier01-near-clean.html", RECORDS),
+    "shell-clean": ("tier01-shell-clean.html", RECORDS),
     "panels-clean": ("tier01-panels-clean.html", RECORDS),
     "panels-fault": ("tier01-panels-fault.html", RECORDS),
     "bleed-fault": ("tier01-bleed-fault.html", RECORDS),
@@ -1789,6 +1795,46 @@ class Records(unittest.TestCase):
         ):
             got = sorted({f[2:] for f in self.faults_of(name, "text-edge")})
             self.assertEqual(got, want, name)
+
+    def test_a_boxs_left_edge_is_read_from_the_rendered_page_937(self):
+        off = "starts its text at 64 px, off the {} px edge the page's other sections share"
+        for name, want in (
+            ("grounds-clean", []),
+            ("shell-clean", []),
+            (
+                "grounds-fault",
+                [
+                    (f"section#f-{at}", off.format(32))
+                    for at in (
+                        "faint",
+                        "full-bleed",
+                        "glow",
+                        "off-foot",
+                        "ruled",
+                        "spread",
+                    )
+                ],
+            ),
+            ("near-clean", []),
+            (
+                "lines-fault",
+                [
+                    (f"section#f-{at}", off.format(32).replace("64", "48"))
+                    for at in ("off", "off-filled")
+                ],
+            ),
+            (
+                "paper-fault",
+                [
+                    ("section#f-drawer", off.format(48).replace("64", "3016")),
+                    ("section#f-sheet", off.format(48).replace("64", "80")),
+                ],
+            ),
+        ):
+            got = sorted({f[2:] for f in self.faults_of(name, "text-edge")})
+            self.assertEqual(got, want, name)
+            answer = DONE[name][3]["records"]["answers"]["vault.alignment-lines"]
+            self.assertEqual(answer, "fail" if want else "pass", name)
 
     def test_a_record_table_with_no_phone_width_line_exits_2(self):
         with tempfile.TemporaryDirectory() as out:

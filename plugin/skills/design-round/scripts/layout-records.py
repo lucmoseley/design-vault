@@ -156,7 +156,7 @@ READ_JS = (
   const inView = (el) => { const r = box(el); return drawn(el) && r.right > EDGE && r.left < vw - EDGE; };
   const all = [...document.body.querySelectorAll('*')];
   const place = new Map(all.map((e, i) => [e, i]));
-  const faults = [], seen = new Set(), notes = {}, unread = new Set();
+  const faults = [], seen = new Set(), notes = {}, unread = new Set(), textColumns = [];
   const fault = (kind, subject, detail) => faults.push({ kind, subject, detail });
   const on = (mode) => mode in lines;
   const px = (n) => `${Math.round(n)} px`;
@@ -186,23 +186,10 @@ READ_JS = (
   probe.style.cssText = 'background-color: Canvas; position: absolute';
   const canvas = css(probe).backgroundColor;
   probe.remove();
-  const groundOf = (el) => {
-    for (let e = el.parentElement; e; e = e.parentElement) {
-      const s = css(e);
-      if (s.backgroundImage !== 'none') return null;
-      if (!clear(s.backgroundColor)) return s.backgroundColor;
-    }
-    return canvas;
-  };
-  const showsLeftEdge = (el) => {
-    const s = css(el), ground = groundOf(el);
-    const shows = (c) => !clear(c) && !(opaque(c) && c === ground);
-    const shadows = s.boxShadow === 'none' ? [] : s.boxShadow.split(/,\s*(?![^(]*\))/);
-    return shows(s.backgroundColor) || s.backgroundImage !== 'none' || (parseFloat(s.borderLeftWidth) > 0 && shows(s.borderLeftColor)) ||
-      shadows.some((layer) => {
-        const [x, , blur, spread] = [...layer.matchAll(/(-?[\d.]+)px/g)].map((m) => parseFloat(m[1]));
-        return blur + spread + (/inset$/.test(layer) ? x : -x) > 0 && shows(layer.slice(0, layer.search(/ -?[\d.]+px/)));
-      });
+  const paints = (el) => {
+    const s = css(el);
+    return !clear(s.backgroundColor) || s.backgroundImage !== 'none' || parseFloat(s.borderLeftWidth) > 0 || s.boxShadow !== 'none' ||
+      ['::before', '::after'].some((p) => !['none', 'normal'].includes(getComputedStyle(el, p).content));
   };
   const vOverlap = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > EDGE;
   const beside = (a, b) => vOverlap(a, b) && (a.right <= b.left + EDGE || b.right <= a.left + EDGE);
@@ -460,9 +447,9 @@ READ_JS = (
   if (on('text-edge')) {
     const startsOf = (t) => {
       const [first] = textNodes(t).map((n) => ({ holder: n.parentElement, left: Math.min(...rectsOf(n).map((r) => r.left)) })).sort((a, b) => a.left - b.left);
-      const starts = [first.left];
-      for (let e = first.holder; e !== main; e = e.parentElement) if (box(e).left > EDGE && showsLeftEdge(e)) starts.push(box(e).left); // ruling:R905-2
-      return [...new Set(starts.map(Math.round))];
+      const boxes = [];
+      for (let e = first.holder; e !== main; e = e.parentElement) if (box(e).left > EDGE && paints(e)) boxes.push([place.get(e), Math.round(box(e).left)]); // ruling:R905-2
+      return { text: Math.round(first.left), boxes };
     };
     const edges = [];
     for (const s of main.children) {
@@ -477,12 +464,12 @@ READ_JS = (
     const kids = [...main.children].filter(drawn);
     const boxes = new Map(kids.map((k) => [k, box(k)]));
     const PAGE = 'page';
-    const place = (s) => {
+    const columnOf = (s) => {
       const row = kids.filter((k) => vOverlap(boxes.get(k), boxes.get(s))).sort((a, b) => boxes.get(a).left - boxes.get(b).left);
       const at = row.indexOf(s);
       return { left: boxes.get(s).left, key: at === 0 ? PAGE : `${row.length}:${at}` };
     };
-    const placed = edges.map(([s, e]) => [s, e, place(s)]);
+    const placed = edges.map(([s, e]) => [s, e, columnOf(s)]);
     const columns = new Map();
     for (const [s, e, { left, key }] of placed) {
       const beside = key === PAGE && placed.find(([, , o]) => o.key !== PAGE && Math.abs(o.left - left) <= EDGE);
@@ -492,16 +479,8 @@ READ_JS = (
     for (const [key, column] of columns) {
       if (column.length < 2) continue;
       seen.add('text-edge');
-      const sharing = (at) => column.filter(([, starts]) => starts.includes(at));
-      const sole = (at) => sharing(at).filter(([, starts]) => starts.length === 1).length;
-      const common = [...new Set(column.flatMap(([, starts]) => starts))]
-        .sort((a, b) => sharing(b).length - sharing(a).length || sole(b) - sole(a) || a - b)[0];
-      const whose = key === PAGE ? "the page's other sections" : 'the other sections in its column';
-      for (const [s, starts] of column) {
-        if (starts.some((at) => Math.abs(at - common) <= EDGE)) continue; // ruling:R905-2
-        const [text, around] = starts;
-        fault('text-edge', label(s), `starts its text at ${px(text)}${around === undefined ? '' : ` and the box around it at ${px(around)}`}, off the ${px(common)} edge ${whose} share`);
-      }
+      textColumns.push({ whose: key === PAGE ? "the page's other sections" : 'the other sections in its column',
+        sections: column.map(([s, e]) => ({ subject: label(s), ...e })) });
     }
   }
 
@@ -872,7 +851,7 @@ READ_JS = (
       if (r) notes.logo = { variant: `${images.map((e) => `${place.get(e)} ${e.currentSrc || e.getAttribute('href') || ''}`).join(', ')}${text.length ? ' + text' : ''}`, label: label(logo), aspect: (r.right - r.left) / (r.bottom - r.top) };
     }
   }
-  return { faults, seen: [...seen], notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel) };
+  return { faults, seen: [...seen], textColumns, notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel) };
 }
 """
 )
@@ -929,6 +908,39 @@ def line_faults(blocks, facts, v):
                     "kind": "line-length",
                     "subject": b["block"],
                     "detail": f"sets lines of {', '.join(map(str, lengths))} characters as {role}, which wants {want}",
+                }
+            )
+    return out
+
+
+def text_edge_faults(columns, shows):
+    out = []
+    for column in columns:
+        texts = [s["text"] for s in column["sections"]]
+        if max(texts) - min(texts) <= EDGE:
+            continue
+        held = []
+        for s in column["sections"]:
+            starts = [s["text"]]
+            for at, left in s["boxes"]:
+                if left not in starts and shows(at):
+                    starts.append(left)
+            held.append((s["subject"], starts))
+
+        def rank(at, held=held):
+            sharing = [starts for _, starts in held if at in starts]
+            return -len(sharing), -sum(len(s) == 1 for s in sharing), at
+
+        common = min((at for _, starts in held for at in starts), key=rank)
+        for subject, starts in held:
+            if any(abs(at - common) <= EDGE for at in starts):  # ruling:R905-2
+                continue
+            around = f" and the box around it at {starts[1]} px" if starts[1:] else ""
+            out.append(
+                {
+                    "kind": "text-edge",
+                    "subject": subject,
+                    "detail": f"starts its text at {starts[0]} px{around}, off the {common} px edge {column['whose']} share",
                 }
             )
     return out

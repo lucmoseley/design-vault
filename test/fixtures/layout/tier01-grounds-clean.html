@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cards on the page's shared edge whose ground, or whose own box, only the rendered page shows</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
+  section { position: relative; padding: 16px 32px; }
+  section > div { position: relative; padding: 32px; }
+  .white > div { background: #fff; }
+  .photo > img { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .band::before { content: ""; position: absolute; inset: 0; background: #446; }
+  .drawn > div, .drawn-after > div { z-index: 0; }
+  .drawn > div::before, .drawn-after > div::after { content: ""; position: absolute; z-index: -1; inset: 0; background: #eee; }
+  .framed > div { border: 4px solid; border-image: linear-gradient(#888, #666) 1; }
+  .rounded > div { border-radius: 32px; background: #eee; }
+  .hues { background: #ffd0d0; }
+  .hues > div { background: #e8dbdb; }
+  .hair > div { box-shadow: 0 0 0 1px #888; }
+  .blended > div { background: #fcfcfc; transform: translateX(.4px); }
+  .blended-left > div { background: #fcfcfc; transform: translateX(-.4px); }
+  .topped > div { background: #eee; }
+  .topped img { display: block; width: calc(100% + 64px); height: 200px; margin: -32px -32px 16px; }
+  .near { padding-left: 33px; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Getting here</h2><p>Two ways in from the airport.</p></section>
+  <section class="photo white"><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23446'/%3E%3C/svg%3E"><div><h2>By train</h2></div></section>
+  <section class="band white"><div><h2>By bus</h2></div></section>
+  <section class="drawn"><div><h2>By ferry</h2></div></section>
+  <section class="drawn-after"><div><h2>By van</h2></div></section>
+  <section class="framed"><div><h2>By taxi</h2></div></section>
+  <section class="rounded"><div><h2>On foot</h2></div></section>
+  <section class="hues"><div><h2>By bike</h2></div></section>
+  <section class="hair"><div><h2>By tram</h2></div></section>
+  <section class="blended"><div><h2>By boat</h2></div></section>
+  <section class="blended-left"><div><h2>By lift</h2></div></section>
+  <section class="topped"><div><img alt="" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23446'/%3E%3C/svg%3E"><h2>By coach</h2></div></section>
+  <section class="near"><h2>Luggage</h2><p>Left in the hall.</p></section>
+  <section><h2>Parking</h2><p>Behind the house.</p></section>
+</main>
+</body>
+</html>
