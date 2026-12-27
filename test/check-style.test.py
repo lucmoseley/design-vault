@@ -562,6 +562,29 @@ class RecordsOnAPage(unittest.TestCase):
                     )
                     self.assertEqual(got, (want, ["p#p"] if want == "fail" else []))
 
+    def test_a_blocks_hyphenation_switches_on_its_own_width_not_the_viewports_873(self):
+        text = "Quiet rooms a short walk from the harbour, with breakfast until noon. "
+        cards = "".join(
+            f'<div class="card"><p id="{n}">{text * 6}</p></div>' for n in "abc"
+        )
+        css = (
+            "body { margin: 0 } .row { display: grid } .card { container-type: inline-size }"
+            " p { font: 16px/1.5 monospace; margin: 0; hyphens: manual }"
+            " @media (min-width: 900px) { .row { grid-template-columns: repeat(3, 1fr) } }"
+        )
+        for switch, want in (
+            ("@container (max-width: 24em)", "pass"),
+            ("@media (max-width: 899px)", "fail"),
+        ):
+            with self.subTest(switch=switch):
+                got, _ = self.missed(
+                    "vault.hyphens-body",
+                    f'<div class="row">{cards}</div>',
+                    css=f"{css} {switch} {{ p {{ hyphens: auto }} }}",
+                    widths=(320, 800, 1000, 1920),
+                )
+                self.assertEqual(got, want)
+
     def test_a_var_is_read_as_the_element_itself_inherits_it_866(self):
         got = self.missed(
             "vault.measure-unit",

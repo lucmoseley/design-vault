@@ -720,13 +720,20 @@ function printByPart(q, verdict, parts, unlisted, offKey) {
   else if (offKey) console.log("     parts off the key: split, for a settle critic");
 }
 
+function insideFaults(rows) {
+  const cells = rows.filter((r) => r.verdict === "fault" && r.parts).flatMap((r) => [...r.parts.map(({ cell }) => cell), r.offKey?.verdict]);
+  const count = (cell) => cells.filter((c) => c === cell).length;
+  const said = [[count("split"), "split"], [count("founder"), "for the founder"]].filter(([k]) => k).map(([k, what]) => `${k} part(s) ${what}`);
+  return said.length ? ` Inside the faults: ${said.join(", ")}.` : "";
+}
+
 function printTally(results, critics, clashesNamed) {
   const questions = results[0].rows.length;
   const owed = results[0].rows.filter((r) => isScriptOwed(r.q)).length;
   console.log(`Tally of ${results.length} candidate(s) on ${questions} question(s)${owed ? `, ${owed} of them script owed` : ""}, from ${critics.map((c) => c.name).join(", ")}.`);
   for (const { candidate, rows } of results) {
     const count = (verdict) => rows.filter((r) => r.verdict === verdict).length;
-    console.log(`\n${candidate}: ${count("fault")} fault(s), ${count("split")} split, ${count("founder")} for the founder, ${count("pass")} pass.`);
+    console.log(`\n${candidate}: ${count("fault")} fault(s), ${count("split")} split, ${count("founder")} for the founder, ${count("pass")} pass.${insideFaults(rows)}`);
     for (const row of rows) {
       const { q, verdict, measured, looked, parts, unlisted, offKey } = row;
       const answerer = q.fields["answered-by"].value;
