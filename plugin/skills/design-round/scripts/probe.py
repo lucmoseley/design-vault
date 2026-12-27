@@ -565,7 +565,7 @@ ROWS_JS = (
     + RGBA_JS
     + r"""
 const drawnTest = () => {
-  const clippedAway = clippedAwayTest({ flatHides: true });
+  const { clippedAway } = clipTests({ flatHides: true });
   return (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = el.getBoundingClientRect();
