@@ -10,16 +10,16 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 Record: `vault.body-face`.
 
-- **Why.** Serif or sans hardly changes reading speed on today's screens (Nielsen, Butterick), so tone and use may decide between them. What does hurt is a face drawn for another job: monospace is wide and slow to read, Bodoni's thin strokes tire the eye, and most slabs were drawn for headlines.
+- **Why.** Serif or sans hardly changes reading speed (Nielsen), and both look equally good on today's screens (Butterick), so tone and use may decide between them. What does hurt is a face drawn for another job: monospace is wide and harder to read, Bodoni is "annoying to read after three words" (Butterick), and most slabs were drawn for headlines.
 - **Trade-off.** No face suits everyone: readers were 35% faster in their best font than in their worst, and the best differed from person to person (Wallace 2022). A sans is the safe choice for an interface; a serif gives long reading a bookish voice.
-- **Clash.** `vault.tone-face` picks among the faces this record leaves.
+- **Clash.** `vault.tone-face` picks among the faces this record leaves. Latin notes that faces of Bodoni's kind were made for long texts in books; the record follows Butterick.
 
 ### Odd letters and even ones
 
 Record: `vault.letter-variation`.
 
-- **Why.** In a paragraph every letter repeats many times, so one odd "t" or "y" becomes a distraction (Latin). The opposite fault is a face so uniform that it is "numbing to read" (Butterick on Cambria in print).
-- **Trade-off.** The odd letter that spoils a paragraph can give a headline its character.
+- **Why.** In a paragraph every letter repeats many times, so one odd "j" or "y" becomes a distraction (Latin). The opposite fault is a face so uniform that it is "numbing to read" (Butterick on Cambria in print).
+- **Trade-off.** A plainer face is safer in a paragraph and gives the page less character; a second face for headings can bring it back.
 - **Clash.** `vault.glyph-distinct` needs I, l and 1 to differ, and wins.
 
 ### Which face first
@@ -35,7 +35,7 @@ Record: `vault.face-order`.
 Record: `vault.face-pairing`.
 
 - **Why.** Two faces that nearly match look like a mistake, and two with nothing in common look unplanned. A superfamily or one designer's faces share proportions and spacing, so they fit with little work (Google Fonts Knowledge, Latin, Butterick).
-- **Trade-off.** Low contrast between faces is quiet and can be better (Butterick); high contrast is livelier and easier to get wrong. A serif with a sans is the safe start, not a rule.
+- **Trade-off.** Low contrast between faces is quiet and can be better (Butterick); high contrast is livelier and easier to get wrong. A serif with a sans is the safe start, not a rule. Faces of one period sit together, and faces from periods far apart make the contrast plain (Latin); the same goes for x-heights, which should match or differ widely.
 - **Clash.** `vault.face-count` caps the number of faces; one family is often enough.
 
 ### How good the face is
@@ -60,15 +60,15 @@ Record: `vault.face-distinct`.
 
 - **Why.** A face people meet everywhere cannot set one brand apart (Butterick, Latin). Code generators also fall back on a few faces, Inter above all (Anthropic 2025).
 - **Trade-off.** Common faces are common partly because they work, and some disabled readers do better with familiar ones (web.dev). So the rule binds only the display face of a page meant to be remembered.
-- **Clash.** `vault.ai-look` bans a dated list of overused faces; this record gives the reason, and outlasts the list.
+- **Clash.** `vault.ai-look` bans overused faces on every page until its review date, and wins; this record asks more of a brand page.
 
 ### System or web font
 
 Record: `vault.font-source`.
 
 - **Why.** A system face costs no download and feels native, which suits tools and services (Typography Handbook, web.dev). A web font buys a voice, and one look on every device. A typical file is about 35 KB and one in ten is over 115 KB (Web Almanac 2025), so each needs a job.
-- **Trade-off.** System text looks different on each platform. Butterick and Google Fonts call system faces a compromise, a view about character rather than reading.
-- **Clash.** `vault.ai-look` refuses the platform's sans as the display voice of a brand page.
+- **Trade-off.** System text looks different on each platform, so a design system may name its own interface face, as USWDS does with Public Sans. Butterick and Google Fonts call system faces a compromise, a view about character rather than reading.
+- **Clash.** `vault.ai-look` wins on an overused face, and `vault.glyph-distinct` where the system face draws I and l alike.
 
 ### Rounded faces and rounded shapes
 
@@ -90,7 +90,7 @@ Record: `vault.decorative-face`.
 
 Record: `vault.mono-scope`.
 
-- **Why.** Equal widths help when each character counts, as in a case number (USWDS), or when figures are compared down a column. In prose they slow reading and take more room (Butterick).
+- **Why.** Equal widths help when each character counts, as in a case number (USWDS), or when figures are compared down a column. In prose they are harder to read and take more room (Butterick).
 - **Trade-off.** A monospaced label can be a brand's chosen voice, and Vercel's Geist publishes such styles. That belongs in the project's rules file.
 - **Clash.** `vault.figure-face` tries the text face's own tabular figures first.
 
@@ -107,8 +107,8 @@ Record: `vault.wordmark-legible`.
 Record: `vault.font-loading`.
 
 - **Why.** `swap` always shows the chosen face but may shift the text; `optional` never shifts it but may leave the first visit in the fallback (web.dev). Which loss matters depends on what the face is for.
-- **Trade-off.** Sources split on body text: web.dev says `optional`, the Typography Handbook and Latin `swap`. A matched fallback makes `swap` nearly invisible, and a near-match fallback makes `optional` nearly free.
-- **Clash.** `vault.font-display` allows only these two values.
+- **Trade-off.** Sources split on body text: web.dev says `optional`, the Typography Handbook and Latin `swap`. A fallback with matched metrics makes `swap` shift little, and a preload lets an `optional` face arrive in time (Typography Handbook).
+- **Clash.** `vault.font-display` allows only these two values; `vault.font-preload` says which files may be preloaded.
 
 ### Preloading
 
