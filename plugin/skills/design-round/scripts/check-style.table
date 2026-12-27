@@ -8,6 +8,8 @@ define $text = css:p, li, dd, dt, blockquote, figcaption, caption, td, th, label
 define $dense = css:td, th
 define $headings = css:h1, h2, h3, h4, h5, h6
 define $controls = css:input, select, textarea, button
+# HTML Standard, Rendering, Widgets: non-devolvable, so drawn whatever their border, #897 ruling:R897-1
+define $browser-drawn = [type=radio], [type=checkbox], [type=range]
 define $not-pill = where style:border-top-left-radius per height < 0.5
 define $gradient = where style:background-image matches gradient\(
 # 0.179 is where white and black text tie, vault.fill-text
@@ -174,8 +176,8 @@ vault.side-indent | css:p:not(blockquote p, aside p, [role=note] p) | style:marg
 vault.measure-unit | css:p, article, main, section where authored:max-width matches . | resolved:max-width | matches ^none$|(rem|em|ex|ch)\b
 vault.measure-unit | css:p, article, main, section where authored:max-inline-size matches . | resolved:max-inline-size | matches ^none$|(rem|em|ex|ch)\b
 vault.table-align | css:td where text matches ^[-+−]?[£$€]?(\d{1,3}(,\d{3})+|\d{1,3})(\.\d+)?%?$ | style:text-align | in right or end
-vault.table-align | css:td where text not matches \d | style:text-align | in start or left
-vault.table-align | css:th, td | distinct style:text-align within column | <= 1
+vault.table-align | css:td where text matches . where text not matches \d | style:text-align | in start or left
+vault.table-align | css:th, td where text matches . | distinct style:text-align within column | <= 1
 vault.list-marker | css:ul > li | style:list-style-type | in disc or circle or square or none or "–" or "—"
 vault.list-marker | css:ul > li | style:content of ::marker | not matches [\U0001F300-\U0001FAFF☀-➿]
 vault.name-case | part:user-name | style:text-transform | = none
@@ -200,7 +202,8 @@ vault.caret-shape | css:input, textarea, [contenteditable] | style:caret-shape |
 vault.textarea-resize | css:textarea where style:field-sizing != content | style:resize | not in none or horizontal
 vault.touch-action | css:button, [role=button], input, select, textarea | style:touch-action | = manipulation
 vault.touch-action | css:html, body | style:touch-action | not in none or pan-x or pan-y
-vault.forced-colour-edges | $controls where style:box-shadow != none | style:border-top-width | > 0px
+vault.forced-colour-edges | css:input:not($browser-drawn), select, textarea, button where style:box-shadow != none | style:border-top-width | > 0px
+vault.forced-colour-edges | css:input:is($browser-drawn) where style:appearance = none where style:box-shadow != none | style:border-top-width | > 0px
 
 # Surfaces
 vault.border-width | css:hr:first-child, hr:last-child | style:border-top-width | = 1px
@@ -244,7 +247,9 @@ vault.stacked-row-header | css:tr > :first-child where parent style:display != t
 vault.tag-shape | part:tag | style:border-top-left-radius per height | >= 0.5
 
 under forced_colours
-vault.forced-colour-edges | $controls | style:border-top-style | != none
+vault.forced-colour-edges | css:input:not($browser-drawn, [type=file]), select, textarea, button | style:border-top-style | != none
+vault.forced-colour-edges | css:input:is($browser-drawn) where style:appearance = none | style:border-top-style | != none
+vault.forced-colour-edges | css:input[type=file] | style:border-top-style of ::file-selector-button | != none
 
 under print
 vault.table-print-header | css:thead | style:display | = table-header-group

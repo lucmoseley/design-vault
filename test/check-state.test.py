@@ -719,6 +719,45 @@ class ASecondClickThatRefills(PageRun, unittest.TestCase):  # #889
         )
 
 
+class ARowWhoseLinkIsNotItsAction(PageRun, unittest.TestCase):  # #899
+    page = FIXTURES / "whole-other-rows.html"
+    records = ("vault.whole-target",)
+
+    def test_no_row_is_judged_and_the_page_is_no_match(self):
+        f = self.found["vault.whole-target"]
+        self.assertEqual((f["answer"], f["misses"]), ("no match", []))
+        self.assertEqual(self.code, 0, self.printed)
+
+
+class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
+    page = FIXTURES / "whole-action-rows.html"
+    records = ("vault.whole-target",)
+
+    def test_each_row_whose_control_is_only_part_of_it_fails(self):
+        f = self.found["vault.whole-target"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual(
+            [m["where"].split()[0] for m in f["misses"]],
+            [
+                f"li#{row}"
+                for row in (
+                    "label",
+                    "paragraph",
+                    "collection",
+                    "status-after",
+                    "tag-before",
+                    "flex",
+                    "checkbox",
+                    "button",
+                    "line-break",
+                    "block-between",
+                    "only-item",
+                    "number",
+                )
+            ],
+        )
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError

@@ -1272,6 +1272,18 @@ class Sweep(unittest.TestCase):
             with self.assertRaisesRegex(probe.ProbeError, "names a pseudo-element"):
                 values(CASCADE, table)
 
+    def test_a_cell_that_is_not_drawn_is_in_no_column_904(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                '<!doctype html><table id="t"><tr><td hidden>Sea</td><td>Twin</td></tr></table>',
+                encoding="utf8",
+            )
+            (found,) = values(
+                page.as_uri(), "A | all css:td | distinct text within column | <= 1"
+            )
+        self.assertEqual(set(found), {"(none)", "table#t column 1"})
+
     def test_a_scroller_no_script_can_reach_hides_no_later_selection_924(self):
         with tempfile.TemporaryDirectory() as folder:
             page = pathlib.Path(folder, "p.html")
