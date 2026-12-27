@@ -116,7 +116,7 @@ KEYS = {
 }
 PARALLEL = 4  # guess, #501; 8 measured ~2.2 GiB, past run-lanes.sh's lane room, #656
 SCRATCH = tempfile.TemporaryDirectory()
-REFUSED = ("covered", "resting-faint")  # #939
+REFUSED = ("covered", "resting-faint")
 DONE = {}
 READS = []
 

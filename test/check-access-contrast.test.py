@@ -39,12 +39,15 @@ SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 
 
-def run(name, *args, parts=PARTS, key=None, page=None):
+def run(name, *args, parts=PARTS, key=None, refused=False):
+    page = os.path.join(FIXTURES, f"contrast-tier01-{name}.html")
+    if refused:
+        page = refused_styles.refusing(page, SCRATCH.name)
     out = os.path.join(SCRATCH.name, key or name)
     r = child.run(
         page_clock.clocked_command(
             SCRIPT,
-            page or os.path.join(FIXTURES, f"contrast-tier01-{name}.html"),
+            page,
             "--out",
             out,
             *(("--parts", parts) if parts else ()),
@@ -99,13 +102,7 @@ def setUpModule():
         ),
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
-        "refused": lambda: run(
-            "fault",
-            key="refused",
-            page=refused_styles.refusing(
-                os.path.join(FIXTURES, "contrast-tier01-fault.html"), SCRATCH.name
-            ),
-        ),
+        "refused": lambda: run("fault", key="refused", refused=True),
         "undeclared": lambda: run("clean", parts=None, key="undeclared"),
         "absent": lambda: run("clean", parts=ABSENT, key="absent"),
         "later": lambda: run(
