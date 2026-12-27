@@ -991,7 +991,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: script
 - writes: coloured text strength
 - yields-to: vault.contrast, vault.text-tint, vault.logo-anchors, level 2
-- source: Butterick, Practical Typography, "Color" (as read Dec 2026): "a thin or small font can carry a more intense color than a heavy or large font", and small coloured text "isn't noticed unless it's loud"; Apple HIG Color, visionOS (16 Dec 2025): "Prefer using color in bold text and large areas", since in "lightweight text or small areas" it is harder to see; Atlassian text tokens for its five statuses, measured Dec 2026: OKLCH lightness 0.48 to 0.51, chroma 0.11 to 0.17, 6:1 or more on white; the 0.08 floor and the 7:1 cut-off are the house's; strength: design-system guidance
+- source: Butterick, Practical Typography, "Color" (as read Dec 2026): "a thin or small font can carry a more intense color than a heavy or large font"; Apple HIG Color, visionOS (16 Dec 2025): "Prefer using color in bold text and large areas"; Atlassian text tokens for its five statuses, measured Dec 2026: OKLCH lightness 0.48 to 0.51, chroma 0.11 to 0.17, 6:1 or more on white; the 0.08 floor and the 7:1 cut-off are the house's; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -1009,7 +1009,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: look
 - writes: category colour
 - yields-to: vault.colour-distance, vault.carry-status, vault.badge-kind, level 2
-- source: Atlassian, Accents (as read Dec 2026): accents "don't communicate any specific meaning", serve "experiences where color helps categorize content", and never stand for "information, warning, or success"; Atlassian, Object (as read Dec 2026): each content type "has an assigned color to help people identify the content type faster"; Refactoring UI, "Building Your Color Palette" (as read Dec 2026), extra accents to "categorize similar elements"; strength: design-system guidance
+- source: Atlassian, Accents (as read Dec 2026): accents "don't communicate any specific meaning", serve "experiences where color helps categorize content", and never stand for "information, warning, or success"; Atlassian, Object (as read Dec 2026): each content type "has an assigned color to help people identify the content type faster"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -1029,7 +1029,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: treatment
 - inputs: the status; the ground's lightness
-- output: OKLCH hue: error 20 to 40; warning 50 to 95, and for an icon or edge on a light ground its orange end, about 50, since yellow there falls under 3:1; success 125 to 165; information 215 to 265, or a neutral grey; emergency 20 to 45, as a solid fill darker than the error colour, with white text. Lightness changes with the scheme, the hue family never
+- output: OKLCH hue: error 20 to 40; warning 50 to 95, and for an icon or edge on a light ground its orange end, about 50; success 125 to 165; information 215 to 265, or a neutral grey; emergency 20 to 45, as a solid fill darker than the error colour, with white text
 - target: Give each status its hue from the lookup, a lightness for each scheme, and where the brand hue falls in a status's band, shift the status within its band until `vault.colour-distance` passes.
 - script: owed
 - reasons: design-critique/references/role-colours.md#a-hue-for-each-status
@@ -1042,7 +1042,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: look
 - writes: badge colour
 - yields-to: vault.carry-status, vault.category-colour, vault.tag-fill, level 2
-- source: Atlassian, Badge and Lozenge (as read Dec 2026): "Use the correct semantic color for your use case", and "Don't use accents when the label has semantic meaning"; its bold danger badge is for "unread notification counts"; Atlassian, Color: discovery for "something new", neutral for secondary elements; GOV.UK Tag (updated Feb 2026): "make sure you keep the colour consistent"; Baymard, "Badge UI" (as read Dec 2026), "grey for neutral/informational content"; strength: design-system guidance
+- source: Atlassian, Badge and Lozenge (as read Dec 2026): "Use the correct semantic color for your use case", and "Don't use accents when the label has semantic meaning"; its bold danger badge is for "unread notification counts"; Atlassian, Color: discovery for "something new", neutral for secondary elements; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -1058,7 +1058,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: script
 - writes: switch on colour
 - yields-to: vault.carry-select, vault.control-edges, vault.logo-anchors, level 2
-- source: Apple HIG Toggles (29 Mar 2024): "The default green color tends to work well in most cases, but you might want to use your app's accent color instead", with "enough contrast with the uncolored appearance to be perceptible"; Carbon, Toggle style (as read Dec 2026), on in its success colour, off in a grey; Material 3, Switch specs (as read Dec 2026), on in primary; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026), 3:1 for what identifies a control and its state; strength: design-system guidance
+- source: Apple HIG Toggles (29 Mar 2024): "The default green color tends to work well in most cases, but you might want to use your app's accent color instead"; Carbon, Toggle style (as read Dec 2026), on in its success colour, off in a grey; Material 3, Switch specs (as read Dec 2026), on in primary; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026), 3:1 for what identifies a control and its state; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -1075,7 +1075,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: script
 - writes: native control accent
 - yields-to: vault.color-scheme, vault.logo-anchors, level 2
-- source: web.dev, "CSS accent-color" (11 Aug 2021): it tints checkbox, radio, range and progress, and "The browser will not change your color in a dark theme"; MDN `accent-color` (16 Sep 2026), limited availability; Refactoring UI, "Supercharge the defaults" (as read Dec 2026): a brand colour for selected states "instead of the browser defaults"; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026), 3:1, the browser's own unmodified look exempt; measured on design-vault#789 in Chromium 149: the tick and track adapt to the accent, the accent never to the page, so #ffe08a sits at 1.3:1 on white; strength: platform documentation and a measurement
+- source: web.dev, "CSS accent-color" (11 Aug 2021): it tints checkbox, radio, range and progress, and "The browser will not change your color in a dark theme"; Refactoring UI, "Supercharge the defaults" (as read Dec 2026): a brand colour for selected states "instead of the browser defaults"; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026), 3:1, the browser's own unmodified look exempt; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -1091,7 +1091,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: look
 - writes: icon colour
 - yields-to: vault.icon-prominence, vault.status-hue, vault.category-colour, vault.nav-colours, vault.contrast-ladder, level 2
-- source: Carbon, Icons usage (as read Dec 2026): "Do match your icon color with your text color when pairing them", "Don't use different colors for text and icons"; USWDS, Icon (as read Dec 2026): "the color of the icon will be the text color of its parent element"; Atlassian, Iconography (as read Dec 2026), text colour tokens "for when you're matching an icon and text color"; Apple HIG Sidebars (8 Jun 2026): icon colours "serve a clear purpose"; strength: design-system guidance
+- source: Carbon, Icons usage (as read Dec 2026): "Do match your icon color with your text color when pairing them"; USWDS, Icon (as read Dec 2026): "the color of the icon will be the text color of its parent element"; Apple HIG Sidebars (8 Jun 2026): icon colours "serve a clear purpose"; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -1122,7 +1122,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: look
 - writes: navigation colour count
 - yields-to: vault.carry-navigate, vault.badge-colour, vault.logo-anchors, level 2
-- source: Material 3, Navigation rail, Accessibility (as read Dec 2026): "Don't use more than two colors for destinations or low-contrast colors", which "will make distinguishing active items difficult"; Apple HIG Color (16 Dec 2025): over "colorful backgrounds or visually rich content, prefer a monochromatic appearance for toolbars and tab bars"; Apple HIG Sidebars (8 Jun 2026): fixed icon colours only "sparingly", to "clarify the meaning of an icon or draw attention to it"; strength: design-system guidance
+- source: Material 3, Navigation rail, Accessibility (as read Dec 2026): "Don't use more than two colors for destinations or low-contrast colors"; Apple HIG Color (16 Dec 2025): over "colorful backgrounds or visually rich content, prefer a monochromatic appearance for toolbars and tab bars"; Apple HIG Sidebars (8 Jun 2026): fixed icon colours only "sparingly", to "clarify the meaning of an icon or draw attention to it"; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -1138,7 +1138,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: script
 - writes: skeleton colour
 - yields-to: vault.text-tint, level 2
-- source: Atlassian, Skeleton (as read Dec 2026): "Keep custom colors subtle so the placeholder reads as loading content instead of a status, chart, or interactive element"; NN/g, "Skeleton Screens 101" (as read Dec 2026), "light gray boxes represent content and images"; the default skeleton colours of Atlassian, Carbon and MUI, measured Dec 2026: 1.13 to 1.71:1 on light, 1.17 to 1.57:1 on dark; the range's low end, which lets in #f5f5f5 on white (1.09:1), is the house's; strength: design-system guidance
+- source: Atlassian, Skeleton (as read Dec 2026): "Keep custom colors subtle so the placeholder reads as loading content instead of a status, chart, or interactive element"; the default skeleton colours of Atlassian, Carbon and MUI, measured Dec 2026: 1.13 to 1.71:1 on light, 1.17 to 1.57:1 on dark; the range's low end is the house's; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -1156,7 +1156,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: builder
 - writes: scrollbar colour
 - yields-to: vault.color-scheme, vault.section-scheme, level 2
-- source: MDN `scrollbar-color` (12 Nov 2026): "ensure the specified colors have enough contrast between them", by the 3:1 technique, and forced colours set it to `auto`; Chrome for Developers, "Scrollbar styling" (as read Dec 2026): the first colour is the thumb's, the second the track's; web-features: Baseline since 2025-12-12; impeccable 4.5.0 `craft-floor`, "custom scrollbars" themed "from the palette", taken here only where the ground differs; strength: platform documentation
+- source: MDN `scrollbar-color` (12 Nov 2026): "ensure the specified colors have enough contrast between them", by the 3:1 technique; impeccable 4.5.0 `craft-floor`, "custom scrollbars" themed "from the palette", taken here only where the ground differs; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -1171,7 +1171,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: script
 - writes: selected text colours
 - yields-to: vault.contrast, vault.forced-marks, level 2
-- source: MDN `::selection` (17 Apr 2026): "the contrast ratio between the text and background colors of the selection" at 4.5:1, or 3:1 for large text; Material 3, Inputs, Text selection (as read Dec 2026): "Highlight the selected area using a single color"; web.dev, Learn CSS, Selectors (as read Dec 2026); impeccable 4.5.0 `craft-floor`, selection themed "from the palette"; "clearly different" as `vault.colour-distance` measures it, ΔE00 10 or more, is the house's; strength: platform documentation
+- source: MDN `::selection` (17 Apr 2026): "the contrast ratio between the text and background colors of the selection" at 4.5:1, or 3:1 for large text; impeccable 4.5.0 `craft-floor`, selection themed "from the palette"; "clearly different" as `vault.colour-distance` measures it, ΔE00 10 or more, is the house's; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
