@@ -35,8 +35,8 @@
  * mapped by it.
  *
  * --contacts lists, for vault.contacts-code, every pair of segments from two
- * shapes that run alongside, CONTACT_PX or less apart once drawn: paths,
- * polygons, polylines, circles, ellipses, rects and lines, through their
+ * filled shapes that run alongside, CONTACT_PX or less apart once drawn: paths,
+ * polygons, polylines, circles, ellipses and rects, through their
  * transforms and their <svg>'s viewBox, in painting order. Each is classed,
  * from where the two fills lie: coincident (the edges agree to the coarser
  * path's written precision, both fills on one side) and underlap (one fill runs
@@ -60,15 +60,15 @@
  * selector, painting order and outermost <svg> are the ones the browser's tree
  * gives it, and a <template>'s content is not read. Reading HTML needs the
  * plugin's npm packages (plugin/package.json).
- * --contacts does not read: stroke widths (a stroke is its centre line), a
- * stylesheet's or an animation's geometry, what a <use> draws, an <svg> sized by
- * CSS, whose user units are read as CSS px with a note, and contacts between two
- * outermost <svg>s.
+ * --contacts does not read: a shape with no fill, a stroke's width, a
+ * stylesheet's fill, a stylesheet's or an animation's geometry, what a <use>
+ * draws, an <svg> sized by CSS, whose user units are read as CSS px with a note,
+ * and contacts between two outermost <svg>s.
  *
  * Exits 0 with no breach, 1 with one or more (each printed; path data it
  * cannot read counts as one), 2 on bad usage or an unreadable file. --bends exits
  * 0, or 1 where path data could not be read. --contacts exits 0 with no failing
- * contact, 1 with one or more, 6 where a shape could not be read and none
+ * contact, 1 with one or more, 6 where a filled shape could not be read and none
  * failed, 2 on bad usage or an unreadable file.
  */
 "use strict";
@@ -665,7 +665,7 @@ function drawnShapes(tree) {
     }
     if (DRAWN.has(name)) {
       const list = el.undrawn ? referable : out;
-      const base = { line, tag, id, offset, ...(el.undrawn ? { ids: el.ids } : { order: out.length + 1 }) };
+      const base = { line, tag, id, offset, fill: el.fill && name !== "line", ...(el.undrawn ? { ids: el.ids } : { order: out.length + 1 }) };
       try {
         let shape;
         if (name === "path") shape = attrs.d && { d: attrs.d };
@@ -673,8 +673,7 @@ function drawnShapes(tree) {
         else shape = basicShape(name, attrs);
         if (shape?.d) {
           shape.err ??= Math.min(...tokenise(shape.d).flatMap((c) => c.errs.filter((e) => e > 0)));
-          const fill = el.fill && name !== "line";
-          list.push({ ...base, ...shape, matrix: el.matrix, fill, visible: el.visible, evenodd: el.evenodd, selector: el.selector, root: el.root, transformError: el.transformError });
+          list.push({ ...base, ...shape, matrix: el.matrix, visible: el.visible, evenodd: el.evenodd, selector: el.selector, root: el.root, transformError: el.transformError });
         }
       } catch (err) {
         list.push({ ...base, error: err.message });
@@ -731,7 +730,7 @@ function outline(shape) {
   const end = (closed) => {
     if (!ring) return;
     const [first, last] = [ring[0], ring[ring.length - 1]];
-    if (!closed && shape.fill && (first[0] !== last[0] || first[1] !== last[1])) add([last, first]);
+    if (!closed && (first[0] !== last[0] || first[1] !== last[1])) add([last, first]);
     rings.push(ring);
     ring = null;
   };
@@ -750,7 +749,6 @@ function outline(shape) {
 }
 
 function isFilledAt(shape, [x, y]) {
-  if (!shape.fill) return false;
   let winding = 0;
   for (const ring of shape.rings) {
     for (let i = 0; i < ring.length; i++) {
@@ -887,7 +885,7 @@ function printContacts(argv) {
     const { shapes: found, notes: noted } = drawnShapes(tree);
     for (const note of noted) notes.push(`${file}:${note}`);
     const readable = [];
-    for (const s of found) {
+    for (const s of found.filter((shape) => shape.fill)) { // ruling:R872-1
       let error = s.error ?? s.transformError;
       try {
         if (error === undefined) segments(s.d);
@@ -915,7 +913,7 @@ function printContacts(argv) {
   else {
     for (const line of [...notes, ...unread]) console.log(line);
     for (const c of listed) console.log(`${c.pair}: ${c.cls}: ${c.verdict}. --contact ${shellWord(c.word)}`);
-    if (listed.length === 0 && !unread.length) console.log(`no two shapes come within ${CONTACT_PX} px of each other along an edge in ${files.length} file(s)`);
+    if (listed.length === 0 && !unread.length) console.log(`no two filled shapes come within ${CONTACT_PX} px of each other along an edge in ${files.length} file(s)`);
     else if (listed.length) console.log(`${listed.length} contact(s) in ${files.length} file(s), ${faults} failing`);
   }
   if (faults) return 1;

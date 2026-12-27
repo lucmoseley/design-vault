@@ -23,6 +23,14 @@
 		"route": null,
 		"consumes": null
 	},
+	".claude/rulings/anchors.jsonl": {
+		"section": "Skills & settings",
+		"class": "source-of-truth",
+		"classQualifier": null,
+		"role": "The ruling-anchor sidecar: one row per line a ruling governs that cannot carry an inline `ruling:<id>` anchor, with its `path`, its `text` and its `ids`",
+		"route": "Direct, by the session placing a tie",
+		"consumes": null
+	},
 	".claude/rulings/delegated.jsonl": {
 		"section": "Skills & settings",
 		"class": "generated-only",

@@ -19,11 +19,10 @@ preformatted text and hidden text, a screen reader's clipped text included, are
 not running text. A line outside the range, 50–75 as the record vault.line-length
 sets for one column of body text, is printed with its block and its first words.
 
-Each closed <details> a person could open at a width is then opened, one nested
-in another after it and the members of a `name` group in turn, and the lines it
-holds are counted too; one out of range is marked. All are put back before the
-next width. One whose <summary> is not drawn stays closed. A script that leaves
-one unchanged for 0.25 s after it opens is not waited for.
+Each closed <details> a person could open at a width is then opened, nested ones
+and every member of a `name` group included, and the lines it holds are counted
+too; one out of range is marked. A script that leaves one unchanged for 0.25 s
+after it opens is not waited for.
 
 The page is shown at the machine's own time, or with --date at noon on that day,
 and its clock runs on from there. The report prints the day: give it as --date

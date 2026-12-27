@@ -1,16 +1,20 @@
 import copy
 import json
 import os
+import pathlib
 import re
 import shutil
 import struct
 import sys
 import tempfile
+import time
+import typing
 import unittest
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+import localhost  # noqa: E402
 import two_origins  # noqa: E402
 
 SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
@@ -76,8 +80,10 @@ def _text(**over):
         caps="normal",
         synthesis="none",
         features="normal",
+        numeric="normal",
         variations="normal",
         numbers=False,
+        failed_families=[],
         fonts=[_used("Good", "Good-Regular", True, 5)],
     )
     return {**base, **over}
@@ -106,10 +112,13 @@ def page(**over):
             "https://example.test/good.woff2": _font(features={"smcp", "c2sc", "ss01"})
         },
         texts=[_text()],
-        distinct=[["Good", "400", "normal", {"Il": 0.4, "I1": 0.4, "l1": 0.4}]],
+        distinct=[
+            ["Good", "400", "normal", "normal", {"Il": 0.4, "I1": 0.4, "l1": 0.4}]
+        ],
         images=[],
-        stores=[],
+        stores={"local storage": []},
         unread=[],
+        failed_faces=[],
         faces_unread=[],
         scripts=[],
         styles=[],
@@ -249,6 +258,202 @@ class CrossSite(unittest.TestCase):
         )
 
 
+DELAY_S = 0.3  # guess, past the 100 ms an optional face may block, #871
+WIDTHS_CSS = """
+@font-face {{ font-family: Subset; src: url(/late.woff2); font-stretch: 100% }}
+@font-face {{ font-family: Subset; src: url(/{file}); font-stretch: 75% }}
+"""
+GOOGLE_FONTS_CSS = """
+@font-face {{ font-family: Subset; font-weight: 400; font-display: {display}; src: url(/{file}?latin); unicode-range: U+0020-007E }}
+@font-face {{ font-family: Subset; font-weight: 400; font-display: {display}; src: url(/{file}?ext); unicode-range: U+00A0-024F }}
+"""
+SHEETS = {
+    **{
+        f"/{display}.css": GOOGLE_FONTS_CSS.format(display=display, file="late.woff2")
+        for display in ("block", "optional", "fallback")
+    },
+    "/condensed.css": WIDTHS_CSS.format(file="late.ttf"),
+    "/condensed-gone.css": WIDTHS_CSS.format(file="gone.woff2"),
+    "/gone.css": GOOGLE_FONTS_CSS.format(display="block", file="gone.woff2"),
+}
+
+
+class PageSite(localhost.Quiet):
+    pages: typing.ClassVar = {}
+
+    @typing.override
+    def do_GET(self):
+        path = self.path.partition("?")[0]
+        if path.startswith("/late."):
+            time.sleep(DELAY_S)
+        found = {
+            **{
+                p: ("text/html; charset=utf-8", h.encode())
+                for p, h in self.pages.items()
+            },
+            **{p: ("text/css", css.encode()) for p, css in SHEETS.items()},
+            "/late.woff2": ("font/woff2", pathlib.Path(GOOD).read_bytes()),
+            "/late.ttf": ("font/ttf", pathlib.Path(PLAIN).read_bytes()),
+            "/late.svg": (
+                "image/svg+xml",
+                b"<svg xmlns='http://www.w3.org/2000/svg'/>",
+            ),
+            "/worker.js": ("text/javascript", b"/* no fetch handler */"),
+        }.get(path)
+        self.send_response(200 if found else 404)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        if path.startswith("/sandboxed"):
+            self.send_header("Content-Security-Policy", "sandbox allow-scripts")
+        if found:
+            self.send_header("Content-Type", found[0])
+        self.end_headers()
+        if found:
+            self.wfile.write(found[1])
+
+
+class WebPages(unittest.TestCase):
+    TEXT = "<h1>Rooms near the harbour</h1><p>with a café</p>"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.site = cls.enterClassContext(localhost.served(PageSite))
+        cls.faces = cls.enterClassContext(localhost.served(PageSite))
+        cls.browser = cls.enterClassContext(load.runner.chromium())
+
+    def url(self, body, sheet=None, folder=""):
+        face = (
+            f'<link rel="stylesheet" href="{self.faces}/{sheet}.css">'
+            "<style>body { font-family: Subset, serif }</style>"
+            if sheet
+            else ""
+        )
+        path = f"{folder}/{len(PageSite.pages)}.html"
+        PageSite.pages[path] = f"<!doctype html><title>Page</title>{face}{body}"
+        return self.site + path
+
+    def judged(self, body, sheet=None, folder=""):
+        read = load.read_files(
+            self.browser,
+            self.url(body, sheet, folder),
+            declared={"cookie-banner": "#consent"},
+            timeout=load.TIMEOUT_MS,
+        )
+        return judge(read)
+
+    def test_a_late_subset_face_is_judged_as_its_block_twin_is(self):
+        block = self.judged(self.TEXT, "block")
+        self.assertEqual(block["vault.glyph-coverage"]["answer"], "pass", block)
+        for display in ("optional", "fallback"):
+            with self.subTest(display=display):
+                self.assertEqual(self.judged(self.TEXT, display), block)
+
+    def test_a_character_no_subset_holds_misses_by_name(self):
+        got = self.judged(f"{self.TEXT}<p>é Ł</p>", "optional")["vault.glyph-coverage"]
+        self.assertEqual(len(got["misses"]), 1, got)
+        self.assertIn("(Ł)", got["misses"][0]["what"])
+
+    def test_a_page_that_stores_nothing_owes_no_cookies_page(self):
+        for sheet in (None, "block"):
+            with self.subTest(sheet=sheet):
+                got = self.judged(self.TEXT, sheet)["vault.cookie-banner"]
+                self.assertEqual(got["answer"], "pass", got)
+
+    def test_each_store_a_page_uses_owes_a_cookies_page(self):
+        for script, named in (
+            ("document.cookie = 'room=4'", "cookie room"),
+            ("localStorage.theme = 'dark'", "local storage entry theme"),
+            ("sessionStorage.step = '2'", "session storage entry step"),
+            ("indexedDB.open('rooms')", "IndexedDB entry rooms"),
+            ("caches.open('v1')", "Cache Storage entry v1"),
+            (
+                "navigator.serviceWorker.register('/worker.js')",
+                f"service worker entry {self.site}/",
+            ),
+        ):
+            with self.subTest(script=script):
+                got = self.judged(
+                    f'{self.TEXT}<img src="/late.svg" alt=""><script>{script}</script>'
+                )["vault.cookie-banner"]
+                self.assertEqual(len(got["misses"]), 1, got)
+                self.assertTrue(got["misses"][0]["what"].endswith(f" has {named}"), got)
+
+    def test_storage_the_browser_refuses_to_show_is_not_judged(self):
+        got = self.judged(self.TEXT, folder="/sandboxed")["vault.cookie-banner"]
+        self.assertEqual(got["misses"], [])
+        self.assertEqual(
+            {u["what"].partition(" could not")[0] for u in got["unjudged"]},
+            {
+                "the page's local storage, the page's session storage, "
+                "the page's IndexedDB, the page's Cache Storage, "
+                "the page's service worker"
+            },
+        )
+
+    def test_a_slashed_zero_the_file_lacks_misses_and_figure_styles_do_not(self):
+        got = self.judged(
+            '<p style="font-variant-numeric: slashed-zero">Room 101</p>'
+            '<p style="font-variant-numeric: tabular-nums lining-nums">Room 204</p>',
+            "block",
+        )["vault.font-features"]
+        self.assertEqual(
+            [m["what"] for m in got["misses"]],
+            ['"zero" is switched on, and the face has no zero'],
+        )
+
+    def test_a_face_that_never_loads_is_named_and_its_text_not_judged(self):
+        body = (
+            f"{self.TEXT}<table><tr><td>101</td></tr></table>"
+            '<p style="font-variant-caps: small-caps">open daily</p>'
+            '<p style="font-variant-numeric: slashed-zero">Room 101</p>'
+        )
+        with tempfile.TemporaryDirectory() as out:
+            proc = run(self.url(body, "gone"), out, "--parts", PARTS)
+            with open(os.path.join(out, "files.json"), encoding="utf8") as fh:
+                got = {f["id"]: f for f in json.load(fh)["findings"]}
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        self.assertEqual(
+            proc.stdout.count(
+                "\n  the web face Subset 400 never loaded, so its text is drawn in a "
+                "fallback; make it load, then run again\n"
+            ),
+            1,
+            proc.stdout,
+        )
+        self.assertEqual(got.pop("vault.cookie-banner")["answer"], "pass")
+        self.assertEqual(got.pop("vault.icon-vector")["answer"], "no match")
+        for record, finding in got.items():
+            with self.subTest(record=record):
+                self.assertEqual(finding["answer"], "not judged", finding)
+                for u in finding["unjudged"]:
+                    self.assertIn("the web face Subset never loaded", u["what"])
+
+    def test_a_failed_face_is_matched_as_the_browser_matches_it(self):
+        condensed = '<p style="font-stretch: 75%">Ten rooms</p>'
+        bad = (
+            "<script>document.fonts.add(new FontFace('Bad', new ArrayBuffer(8)))"
+            '</script><p style="font-family: Bad, serif">Ten rooms</p>'
+        )
+        for name, body, sheet, family in (
+            ("case", '<p style="font-family: SUBSET">Ten</p>', "gone", "SUBSET"),
+            ("width", condensed, "condensed-gone", "Subset"),
+            ("bytes", bad, None, "Bad"),
+        ):
+            with self.subTest(name=name):
+                got = self.judged(body, sheet)["vault.glyph-coverage"]
+                self.assertEqual(
+                    [u["what"] for u in got["unjudged"]],
+                    [f"the web face {family} never loaded"],
+                )
+                self.assertEqual(got["misses"], [])
+
+    def test_a_condensed_face_is_measured_for_itself(self):
+        body = '<p>Ten rooms</p><p style="font-stretch: 75%">Ten rooms</p>'
+        got = self.judged(body, "condensed")["vault.glyph-distinct"]
+        self.assertEqual(
+            [m["where"] for m in got["misses"]], ["Subset 400 normal condensed"], got
+        )
+
+
 class Arguments(unittest.TestCase):
     def test_files_without_out_is_a_usage_error(self):
         # guess, #501
@@ -329,6 +534,23 @@ class Coverage(unittest.TestCase):
         t = _text(fonts=[_used("DejaVu Sans", "DejaVuSans", False, 5)])
         self.assertIn("Good draws none of", misses(page(texts=[t]), self.R)[0])
 
+    def test_a_failed_later_family_leaves_only_the_text_it_should_draw_unjudged(self):
+        whole = _text(family="Good, Lost, serif", failed_families=["Lost"])
+        self.assertEqual(answer(page(texts=[whole]), self.R), "pass")
+        part = {
+            **whole,
+            "fonts": [*whole["fonts"], _used("DejaVu Sans", "DejaVuSans", False, 1)],
+        }
+        self.assertEqual(answer(page(texts=[part]), self.R), "not judged")
+
+    def test_a_generic_family_ahead_of_a_failed_one_is_still_judged(self):
+        t = _text(
+            family="system-ui, Lost",
+            failed_families=["Lost"],
+            fonts=[_used("DejaVu Sans", "DejaVuSans", False, 5)],
+        )
+        self.assertEqual(answer(page(texts=[t]), self.R), "pass")
+
     def test_a_generic_first_family_counts_its_main_face(self):
         t = _text(
             family="sans-serif",
@@ -347,7 +569,9 @@ class Distinct(unittest.TestCase):
 
     def _with(self, il):
         return page(
-            distinct=[["Good", "400", "normal", {"Il": il, "I1": 0.4, "l1": 0.4}]]
+            distinct=[
+                ["Good", "400", "normal", "normal", {"Il": il, "I1": 0.4, "l1": 0.4}]
+            ]
         )
 
     def test_the_tables_least_difference_passes_and_less_misses(self):
@@ -450,6 +674,33 @@ class Features(unittest.TestCase):
         self.assertEqual(
             answer(page(texts=[_text(features='"ss05" 0')]), self.R), "no match"
         )
+
+    def test_a_numeric_value_needs_its_feature_in_the_file_871(self):
+        needed = {
+            "slashed-zero": "zero",
+            "diagonal-fractions": "frac",
+            "stacked-fractions": "afrc",
+            "ordinal": "ordn",
+        }
+        for value, tag in needed.items():
+            with self.subTest(value=value):
+                read = page(texts=[_text(text="101", numeric=f"{value} tabular-nums")])
+                self.assertEqual(
+                    misses(read, self.R),
+                    [f'"{tag}" is switched on, and the face has no {tag}'],
+                )
+                read["fonts"]["https://example.test/good.woff2"] = _font(features={tag})
+                self.assertEqual(answer(read, self.R), "pass")
+
+    def test_figure_styles_and_a_text_with_no_figure_need_no_feature_871(self):
+        for over in (
+            {"text": "101", "numeric": "lining-nums tabular-nums"},
+            {"text": "Hello", "numeric": "slashed-zero"},
+        ):
+            with self.subTest(over=over):
+                self.assertEqual(
+                    answer(page(texts=[_text(**over)]), self.R), "no match"
+                )
 
     def test_a_feature_a_property_sets_misses(self):
         got = misses(page(texts=[_text(features='"tnum"')]), self.R)
@@ -631,7 +882,8 @@ class Banner(unittest.TestCase):
         for over in (
             {"cookies": [{"name": "_ga", "domain": "example.test"}]},
             {"cookies": [{"name": "id", "domain": ".ads.other"}]},
-            {"stores": ["ajs_user_id"]},
+            {"stores": {"local storage": ["ajs_user_id"]}},
+            {"stores": {"IndexedDB": ["amp_events"]}},
             {"requested": ["https://www.googletagmanager.com/gtag/js"]},
             {"scripts": ["load('https://static.hotjar.com/c.js')"]},
             {
@@ -651,25 +903,63 @@ class Banner(unittest.TestCase):
         read = page(
             banner=True,
             cookies=[{"name": "session", "domain": "example.test"}],
-            stores=["theme"],
+            stores={"local storage": ["theme"]},
         )
         self.assertIn("only strictly necessary", misses(read, self.R)[0])
 
     def test_storage_or_a_script_it_could_not_read_leaves_it_not_judged(self):
         unread = [["https://example.test/a.js", "script", "no body"]]
-        self.assertEqual(answer(page(stores=None), self.R), "not judged")
+        blind = {"local storage": None}
+        self.assertEqual(answer(page(stores=blind), self.R), "not judged")
         self.assertEqual(answer(page(banner=True, unread=unread), self.R), "not judged")
-        self.assertEqual(answer(page(unread=unread, stores=["_ga"]), self.R), "fail")
+        seen = {**blind, "session storage": ["_ga"]}
+        self.assertEqual(answer(page(unread=unread, stores=seen), self.R), "fail")
 
-    def test_the_footer_must_link_a_cookies_page(self):
-        self.assertIn("no footer", misses(page(footer=None), self.R)[0])
-        self.assertIn(
-            "no footer link matches",
-            misses(page(footer=[["Privacy", "/privacy"]]), self.R)[0],
-        )
+
+class CookiesPage(unittest.TestCase):  # #871
+    R = "vault.cookie-banner"
+
+    def judged(self, **over):
+        return judge(page(**over), declared={})[self.R]
+
+    def test_a_page_that_stores_anything_must_link_one_from_its_footer(self):
+        stored = {"stores": {"local storage": ["theme"]}}
+        got = self.judged(footer=None, **stored)["misses"]
         self.assertEqual(
-            answer(page(footer=[["Your data", "/legal/cookies"]]), self.R), "pass"
+            [m["what"] for m in got],
+            [
+                "no footer, so no footer link to a cookies page, "
+                "and the page has local storage entry theme"
+            ],
         )
+        privacy = [["Privacy", "/privacy"]]
+        for over, named in (
+            (stored, "local storage entry theme"),
+            ({"stores": {"Cache Storage": ["v1"]}}, "Cache Storage entry v1"),
+            ({"cookies": [{"name": "id", "domain": "example.test"}]}, "cookie id"),
+            ({"requested": ["https://www.clarity.ms/tag"]}, "a request to clarity.ms"),
+        ):
+            with self.subTest(over=over):
+                got = self.judged(footer=privacy, **over)["misses"]
+                self.assertEqual(len(got), 1, got)
+                self.assertIn("no footer link matches", got[0]["what"])
+                self.assertIn(named, got[0]["what"])
+        linked = [["Your data", "/legal/cookies"]]
+        self.assertEqual(self.judged(footer=linked, **stored)["misses"], [])
+
+    def test_storage_or_a_script_it_could_not_read_leaves_it_not_judged(self):
+        script = [["https://example.test/a.js", "script", "no body"]]
+        for over, named in (
+            ({"stores": {"IndexedDB": None}}, "the page's IndexedDB"),
+            ({"unread": script}, "script https://example.test/a.js"),
+        ):
+            with self.subTest(over=over):
+                got = self.judged(footer=None, **over)
+                self.assertEqual(got["misses"], [])
+                self.assertIn(
+                    f"{named} could not be read, so storage is not ruled out",
+                    [u["what"] for u in got["unjudged"]],
+                )
 
 
 def _sfnt(tables):
