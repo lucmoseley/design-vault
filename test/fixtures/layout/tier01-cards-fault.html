@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sections whose cards, or whose text in no visible box, start off the page's shared edge</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
+  section { padding: 16px 32px; }
+  section > div { padding: 32px; }
+  #f-card-off > div { margin-left: 32px; background: #eee; }
+  #f-band { padding-left: 64px; background: #eef; }
+  #f-same-fill > div { background: #fff; }
+  #f-rule-above > div { border-top: 1px solid #888; }
+  #f-clear-border > div { border: 1px solid transparent; }
+  #f-clear-oklch > div { border: 1px solid oklch(0.5 0 0 / 0); }
+  #f-clear-shadow > div { box-shadow: 0 0 0 4px rgba(255, 255, 255, 0); }
+  #f-same-shadow > div { box-shadow: 0 0 0 4px #fff; }
+  #f-shadow-above > div { box-shadow: 0 -1px 0 #888, inset 0 1px 0 #888; }
+  #f-shadow-none > div { box-shadow: 0 0 0 0 rgba(0, 0, 0, .4); }
+  #f-shadow-right > div { box-shadow: 4px 0 0 #888, inset -4px 0 0 #888; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Getting here</h2></section>
+  <section><h2>By train</h2></section>
+  <section><h2>Parking</h2></section>
+  <section><h2>Luggage</h2></section>
+  <section><h2>Keys</h2></section>
+  <section><h2>Late arrival</h2></section>
+  <section><h2>Early arrival</h2></section>
+  <section><h2>Leaving</h2></section>
+  <section><h2>Breakfast</h2></section>
+  <section><h2>Towels</h2></section>
+  <section id="f-card-off"><div><h2>By bus</h2></div></section>
+  <section id="f-band"><h2>By ferry</h2></section>
+  <section id="f-same-fill"><div><h2>On foot</h2></div></section>
+  <section id="f-rule-above"><div><h2>By bike</h2></div></section>
+  <section id="f-clear-border"><div><h2>By car</h2></div></section>
+  <section id="f-clear-oklch"><div><h2>By tram</h2></div></section>
+  <section id="f-same-shadow"><div><h2>By boat</h2></div></section>
+  <section id="f-shadow-above"><div><h2>By lift</h2></div></section>
+  <section id="f-shadow-none"><div><h2>By plane</h2></div></section>
+  <section id="f-shadow-right"><div><h2>By horse</h2></div></section>
+  <section id="f-clear-shadow"><div><h2>By coach</h2></div></section>
+</main>
+</body>
+</html>

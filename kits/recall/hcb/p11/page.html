@@ -1,0 +1,1242 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vesta - Portfolio Management</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-bg: #F8FAFC;
+      --color-surface: #FFFFFF;
+      --color-text-primary: #0F172A;
+      --color-text-secondary: #475569;
+      --color-primary: #2563EB;
+      --color-primary-hover: #1D4ED8;
+      --color-primary-active: #1e40af;
+      --color-success: #059669;
+      --color-success-bg: #D1FAE5;
+      --color-danger: #DC2626;
+      --color-danger-bg: #FEE2E2;
+      --color-border: #E2E8F0;
+      --color-overlay: rgba(15, 23, 42, 0.6);
+      --color-neutral-dark: #1E293B;
+      --color-neutral-light: #F1F5F9;
+      --color-neutral-light-hover: #E2E8F0;
+      --color-donut-base: #475569;
+
+      --spacing-1: 4px;
+      --spacing-2: 8px;
+      --spacing-3: 16px;
+      --spacing-4: 24px;
+      --spacing-5: 32px;
+      --font-main: 'Inter', sans-serif;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+      --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+      --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -2px rgba(0, 0, 0, 0.05);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--color-bg);
+      color: var(--color-text-primary);
+      font-family: var(--font-main);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+    h1, h2, h3, p {
+      margin: 0;
+    }
+    :focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    .text-h1 { font-size: 24px; font-weight: 600; }
+    .text-h2 { font-size: 18px; font-weight: 500; }
+    .text-h3 { font-size: 16px; font-weight: 600; }
+    .text-body { font-size: 14px; font-weight: 400; }
+    .text-caption { font-size: 12px; font-weight: 400; color: var(--color-text-secondary); }
+    .text-tabular { font-variant-numeric: tabular-nums; }
+    .text-success { color: var(--color-success); }
+    .text-danger { color: var(--color-danger); }
+    .text-muted { color: var(--color-text-secondary); }
+    .text-right { text-align: right; }
+
+    .top-nav {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0 var(--spacing-3);
+      height: 64px;
+      background-color: var(--color-surface);
+      border-bottom: 1px solid var(--color-border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .nav-left {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-3);
+    }
+    .nav-brand {
+      display: none;
+      font-size: 20px;
+      font-weight: 600;
+      color: var(--color-primary);
+      letter-spacing: -0.5px;
+    }
+    .nav-list {
+      display: flex;
+      gap: var(--spacing-4);
+      list-style: none;
+      margin: 0;
+      padding: 0;
+    }
+    .nav-link {
+      font-size: 14px;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      padding: var(--spacing-2) 0;
+      border-bottom: 2px solid transparent;
+      transition: color 0.2s, border-color 0.2s;
+    }
+    .nav-link:hover {
+      color: var(--color-text-primary);
+    }
+    .nav-link:active {
+      color: var(--color-primary);
+    }
+    .nav-link.active {
+      color: var(--color-primary);
+      border-bottom-color: var(--color-primary);
+    }
+    .main-content {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: var(--spacing-3);
+    }
+    .view-section {
+      display: none;
+      animation: fadeIn 0.3s ease;
+    }
+    .view-section.active {
+      display: block;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .grid-layout {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--spacing-4);
+      align-items: start;
+    }
+    .grid-full {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--spacing-4);
+    }
+
+    .card {
+      background-color: var(--color-surface);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-sm);
+      padding: var(--spacing-4);
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-3);
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--color-border);
+      padding-bottom: var(--spacing-2);
+      margin-bottom: var(--spacing-2);
+    }
+
+    .btn-primary {
+      background-color: var(--color-primary);
+      color: var(--color-surface);
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: 500;
+      transition: background-color 0.2s;
+    }
+    .btn-primary:hover {
+      background-color: var(--color-primary-hover);
+    }
+    .btn-primary:active {
+      background-color: var(--color-primary-active);
+    }
+    .btn-secondary {
+      background-color: var(--color-surface);
+      color: var(--color-text-primary);
+      border: 1px solid var(--color-border);
+      padding: 8px 16px;
+      border-radius: var(--radius-md);
+      font-size: 14px;
+      font-weight: 500;
+      transition: all 0.2s;
+    }
+    .btn-secondary:hover {
+      background-color: var(--color-bg);
+      border-color: var(--color-text-secondary);
+    }
+    .btn-secondary:active {
+      background-color: var(--color-border);
+    }
+    .btn-secondary.active {
+      background-color: var(--color-neutral-light);
+      color: var(--color-text-primary);
+      border-color: var(--color-text-primary);
+    }
+    .btn-secondary.active:hover {
+      background-color: var(--color-neutral-light-hover);
+    }
+    .btn-close {
+      font-size: 24px;
+      line-height: 1;
+      color: var(--color-text-secondary);
+      transition: color 0.2s;
+    }
+    .btn-close:hover {
+      color: var(--color-text-primary);
+    }
+    .btn-close:active {
+      color: var(--color-text-primary);
+    }
+
+    .table-container {
+      overflow-x: auto;
+    }
+    .data-table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+    }
+    .table-head-cell {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--color-text-secondary);
+      padding: var(--spacing-2) var(--spacing-3);
+      border-bottom: 1px solid var(--color-border);
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.2s, background-color 0.2s;
+      border-radius: 0;
+    }
+    .table-head-cell:hover {
+      color: var(--color-text-primary);
+      background-color: var(--color-bg);
+    }
+    .table-head-cell:active {
+      background-color: var(--color-border);
+    }
+    .table-head-cell:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: -2px;
+      border-radius: 0;
+    }
+    .table-cell {
+      padding: var(--spacing-3);
+      border-bottom: 1px solid var(--color-border);
+      font-size: 14px;
+    }
+    .table-row {
+      transition: background-color 0.2s;
+    }
+    .table-row-clickable:hover {
+      background-color: var(--color-bg);
+      cursor: pointer;
+    }
+    .table-row-clickable:focus-visible {
+      outline: none;
+      background-color: var(--color-neutral-light);
+      box-shadow: inset 0 0 0 2px var(--color-primary);
+    }
+    .table-row-clickable:active {
+      background-color: var(--color-border);
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .badge-success { background-color: var(--color-success-bg); color: var(--color-success); }
+    .badge-danger { background-color: var(--color-danger-bg); color: var(--color-danger); }
+    .badge-neutral { background-color: var(--color-bg); color: var(--color-text-secondary); border: 1px solid var(--color-border); }
+    .badge-buy { background-color: var(--color-neutral-dark); color: var(--color-surface); }
+
+    .stat-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-1);
+    }
+    .stat-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: var(--spacing-2) 0;
+      border-bottom: 1px solid var(--color-border);
+    }
+    .stat-row:last-child {
+      border-bottom: none;
+    }
+
+    .chart-container {
+      width: 100%;
+      height: 300px;
+      position: relative;
+    }
+    .chart-svg {
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+    .chart-line {
+      fill: none;
+      stroke: var(--color-primary);
+      stroke-width: 2;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .chart-line-positive {
+      fill: none;
+      stroke: var(--color-success);
+      stroke-width: 2;
+      stroke-linejoin: round;
+      stroke-linecap: round;
+    }
+    .chart-line-benchmark {
+      fill: none;
+      stroke: var(--color-text-secondary);
+      stroke-width: 2;
+      stroke-dasharray: 4 4;
+    }
+    .chart-area {
+      fill: var(--color-primary);
+      opacity: 0.1;
+    }
+    .donut-container {
+      width: 200px;
+      height: 200px;
+      margin: 0 auto;
+      position: relative;
+    }
+    .donut-svg {
+      transform: rotate(-90deg);
+      width: 100%;
+      height: 100%;
+    }
+    .donut-center {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      text-align: center;
+    }
+    .allocation-legend {
+      display: flex;
+      flex-direction: column;
+      gap: var(--spacing-2);
+      margin-top: var(--spacing-3);
+    }
+    .legend-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+    }
+    .legend-color {
+      width: 12px;
+      height: 12px;
+      border-radius: 2px;
+      margin-right: var(--spacing-2);
+      display: inline-block;
+    }
+
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--color-overlay);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 50;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .modal-window {
+      background-color: var(--color-surface);
+      border-radius: var(--radius-lg);
+      width: 100%;
+      max-width: 400px;
+      margin: var(--spacing-3);
+      box-shadow: var(--shadow-lg);
+      transform: translateY(20px);
+      transition: transform 0.2s ease;
+    }
+    .modal-overlay.active .modal-window {
+      transform: translateY(0);
+    }
+    .modal-header {
+      padding: var(--spacing-4);
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .modal-body {
+      padding: var(--spacing-4);
+    }
+    .modal-footer {
+      padding: var(--spacing-4);
+      border-top: 1px solid var(--color-border);
+      display: flex;
+      justify-content: flex-end;
+      gap: var(--spacing-3);
+    }
+
+    .form-group {
+      margin-bottom: var(--spacing-3);
+    }
+    .form-label {
+      display: block;
+      font-size: 14px;
+      font-weight: 500;
+      margin-bottom: var(--spacing-1);
+      color: var(--color-text-primary);
+    }
+    .form-input {
+      width: 100%;
+      padding: 8px 12px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      font-family: var(--font-main);
+      font-size: 14px;
+      background-color: var(--color-surface);
+      color: var(--color-text-primary);
+      transition: border-color 0.2s, box-shadow 0.2s;
+    }
+    .form-input:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+    }
+    .form-input:hover {
+      border-color: var(--color-text-secondary);
+    }
+
+    .checkbox-wrap {
+      display: flex;
+      align-items: center;
+      gap: var(--spacing-2);
+      cursor: pointer;
+      padding: 4px;
+      border-radius: var(--radius-md);
+      transition: background-color 0.2s;
+    }
+    .checkbox-wrap:hover {
+      background-color: var(--color-bg);
+    }
+    .checkbox-input {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--color-primary);
+      cursor: pointer;
+      margin: 0;
+    }
+    .checkbox-input:focus-visible {
+      outline: 2px solid var(--color-primary);
+      outline-offset: 2px;
+    }
+
+    .flex-row { display: flex; align-items: center; gap: var(--spacing-2); }
+    .flex-col { display: flex; flex-direction: column; }
+    .flex-between { display: flex; justify-content: space-between; align-items: center; }
+    .gap-2 { gap: var(--spacing-2); }
+    .gap-3 { gap: var(--spacing-3); }
+    .gap-4 { gap: var(--spacing-4); }
+    .mt-2 { margin-top: var(--spacing-2); }
+    .mt-4 { margin-top: var(--spacing-4); }
+    .mb-2 { margin-bottom: var(--spacing-2); }
+    .mb-4 { margin-bottom: var(--spacing-4); }
+    .ml-2 { margin-left: var(--spacing-2); }
+    .hidden { display: none !important; }
+    .empty-state { text-align: center; padding: var(--spacing-5); color: var(--color-text-secondary); }
+
+    @media (min-width: 768px) {
+      .grid-layout {
+        grid-template-columns: 320px 1fr;
+      }
+      .top-nav {
+        padding: 0 var(--spacing-4);
+      }
+      .nav-brand {
+        display: block;
+      }
+      .nav-left {
+        gap: var(--spacing-5);
+      }
+      .main-content {
+        padding: var(--spacing-4);
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="top-nav">
+    <div class="nav-left">
+      <div class="nav-brand">Vesta</div>
+      <nav aria-label="Main navigation">
+        <ul class="nav-list">
+          <li><a href="#overview" class="nav-link active" id="nav-overview">Overview</a></li>
+          <li><a href="#assets" class="nav-link" id="nav-assets">Assets</a></li>
+          <li><a href="#performance" class="nav-link" id="nav-performance">Performance</a></li>
+        </ul>
+      </nav>
+    </div>
+    <button class="btn-primary" onclick="openModal()" aria-label="Add new position">+ Add Position</button>
+  </header>
+
+  <main class="main-content">
+
+    <!-- View 1: Portfolio Overview -->
+    <section id="view-overview" class="view-section active" aria-label="Portfolio Overview">
+      <div class="flex-between mb-4">
+        <h1 class="text-h1">Portfolio Overview</h1>
+      </div>
+      <div class="grid-layout">
+        <aside class="flex-col gap-4">
+          <div class="card">
+            <div class="text-caption">Total Portfolio Value</div>
+            <div class="text-h1 text-tabular" id="ov-total-value">$0.00</div>
+            <div class="flex-row mt-2" id="ov-total-change-container">
+              <span class="badge badge-success" id="ov-total-change">+$0.00 (0.00%)</span>
+              <span class="text-caption">All time</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="text-h2">Allocation</h2>
+            </div>
+            <div class="donut-container">
+              <svg viewBox="0 0 36 36" class="donut-svg" id="ov-donut-chart" aria-label="Portfolio allocation donut chart" role="img"></svg>
+              <div class="donut-center">
+                <div class="text-caption">Assets</div>
+                <div class="text-h2 text-tabular" id="ov-asset-count">0</div>
+              </div>
+            </div>
+            <div class="allocation-legend" id="ov-allocation-legend"></div>
+          </div>
+        </aside>
+
+        <article class="card">
+          <div class="card-header">
+            <h2 class="text-h2">Holdings</h2>
+          </div>
+          <div class="table-container">
+            <table class="data-table" aria-label="Portfolio holdings">
+              <thead>
+                <tr>
+                  <th class="table-head-cell" tabindex="0" onclick="sortTable('ticker')" onkeydown="handleSortKey(event, 'ticker')" aria-sort="none">Asset &#8597;</th>
+                  <th class="table-head-cell text-right" tabindex="0" onclick="sortTable('price')" onkeydown="handleSortKey(event, 'price')" aria-sort="none">Price &#8597;</th>
+                  <th class="table-head-cell text-right" tabindex="0" onclick="sortTable('value')" onkeydown="handleSortKey(event, 'value')" aria-sort="descending">Value &#8597;</th>
+                  <th class="table-head-cell text-right" tabindex="0" onclick="sortTable('return')" onkeydown="handleSortKey(event, 'return')" aria-sort="none">Return &#8597;</th>
+                  <th class="table-head-cell text-right" tabindex="0" onclick="sortTable('weight')" onkeydown="handleSortKey(event, 'weight')" aria-sort="none">Weight &#8597;</th>
+                </tr>
+              </thead>
+              <tbody id="ov-table-body"></tbody>
+            </table>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- View 2: Asset Detail -->
+    <section id="view-assets" class="view-section" aria-label="Asset Detail">
+      <div class="flex-between mb-4">
+        <div class="flex-row">
+          <button class="btn-secondary" onclick="window.location.hash='#overview'" aria-label="Back to overview">&larr; Back</button>
+          <h1 class="text-h1 ml-2" id="ad-title">Asset Detail</h1>
+        </div>
+      </div>
+
+      <div id="ad-empty-state" class="card empty-state hidden">
+        <p>Select an asset from the Overview to view details.</p>
+      </div>
+
+      <div id="ad-content" class="grid-layout hidden">
+        <aside class="card">
+          <div class="card-header">
+            <h2 class="text-h2" id="ad-ticker">TICKER</h2>
+            <span class="badge badge-neutral" id="ad-sector">Sector</span>
+          </div>
+          <div class="stat-group mt-2">
+            <div class="stat-row">
+              <span class="text-caption">Current Price</span>
+              <span class="text-h3 text-tabular" id="ad-price">$0.00</span>
+            </div>
+            <div class="stat-row">
+              <span class="text-caption">Shares Owned</span>
+              <span class="text-h3 text-tabular" id="ad-shares">0</span>
+            </div>
+            <div class="stat-row">
+              <span class="text-caption">Average Cost</span>
+              <span class="text-h3 text-tabular" id="ad-avg-cost">$0.00</span>
+            </div>
+            <div class="stat-row">
+              <span class="text-caption">Market Value</span>
+              <span class="text-h3 text-tabular" id="ad-value">$0.00</span>
+            </div>
+            <div class="stat-row">
+              <span class="text-caption">Total Return</span>
+              <span class="text-h3 text-tabular" id="ad-return">0.00%</span>
+            </div>
+            <div class="stat-row">
+              <span class="text-caption">Portfolio Weight</span>
+              <span class="text-h3 text-tabular" id="ad-weight">0.00%</span>
+            </div>
+          </div>
+        </aside>
+
+        <article class="flex-col gap-4">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="text-h2">Performance (Simulated)</h2>
+            </div>
+            <div class="chart-container" id="ad-chart-container"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="text-h2">Recent Transactions</h2>
+            </div>
+            <div class="table-container">
+              <table class="data-table" aria-label="Recent transactions">
+                <thead>
+                  <tr>
+                    <th class="table-head-cell">Date</th>
+                    <th class="table-head-cell">Type</th>
+                    <th class="table-head-cell text-right">Shares</th>
+                    <th class="table-head-cell text-right">Price</th>
+                    <th class="table-head-cell text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody id="ad-tx-body"></tbody>
+              </table>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- View 3: Performance History -->
+    <section id="view-performance" class="view-section" aria-label="Portfolio Performance">
+      <div class="flex-between mb-4">
+        <h1 class="text-h1">Portfolio Performance</h1>
+      </div>
+
+      <div class="card">
+        <div class="flex-between mb-4" style="flex-wrap: wrap; gap: var(--spacing-2);">
+          <div class="flex-row gap-2" id="perf-range-buttons">
+            <button class="btn-secondary active" onclick="setPerfRange('1M', this)">1M</button>
+            <button class="btn-secondary" onclick="setPerfRange('3M', this)">3M</button>
+            <button class="btn-secondary" onclick="setPerfRange('1Y', this)">1Y</button>
+            <button class="btn-secondary" onclick="setPerfRange('ALL', this)">ALL</button>
+          </div>
+          <div class="checkbox-wrap">
+            <input type="checkbox" id="toggle-benchmark" class="checkbox-input" onchange="renderPerfChart()">
+            <label for="toggle-benchmark" class="text-body" style="cursor:pointer;">Compare to S&amp;P 500</label>
+          </div>
+        </div>
+
+        <div class="chart-container" style="height: 400px;" id="perf-chart-container"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Add Position Modal -->
+  <div id="modal-position" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-window">
+      <div class="modal-header">
+        <h2 class="text-h2" id="modal-title">Add Position</h2>
+        <button class="btn-close" onclick="closeModal()" aria-label="Close modal">&times;</button>
+      </div>
+      <form id="form-position" onsubmit="handleFormSubmit(event)">
+        <div class="modal-body">
+          <div class="form-group">
+            <label class="form-label" for="input-ticker">Ticker Symbol</label>
+            <input class="form-input" type="text" id="input-ticker" required placeholder="e.g. AAPL" style="text-transform: uppercase;">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="input-name">Company/Asset Name</label>
+            <input class="form-input" type="text" id="input-name" required placeholder="e.g. Apple Inc.">
+          </div>
+          <div class="form-group">
+            <label class="form-label" for="input-sector">Sector</label>
+            <select class="form-input" id="input-sector" required>
+              <option value="Technology">Technology</option>
+              <option value="Finance">Finance</option>
+              <option value="Healthcare">Healthcare</option>
+              <option value="Consumer">Consumer</option>
+              <option value="Energy">Energy</option>
+              <option value="ETF/Index">ETF/Index</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+          <div class="flex-row gap-3">
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" for="input-shares">Shares</label>
+              <input class="form-input" type="number" id="input-shares" required min="0.01" step="0.01" placeholder="0.00">
+            </div>
+            <div class="form-group" style="flex: 1;">
+              <label class="form-label" for="input-cost">Avg Cost ($)</label>
+              <input class="form-input" type="number" id="input-cost" required min="0.01" step="0.01" placeholder="0.00">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn-secondary" onclick="closeModal()">Cancel</button>
+          <button type="submit" class="btn-primary">Save Position</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    // --- State Management ---
+    var STORAGE_KEY = 'vesta_portfolio';
+    var portfolio = [];
+    var sortState = { column: 'value', asc: false };
+    var selectedAssetTicker = null;
+    var currentPerfRange = '1M';
+
+    // Monochromatic opacity scale for donut chart
+    var donutOpacities = [1.0, 0.75, 0.55, 0.40, 0.28, 0.18, 0.10];
+    var donutBaseR = 71;
+    var donutBaseG = 85;
+    var donutBaseB = 105;
+
+    function getDonutColor(index) {
+      var opacity = donutOpacities[Math.min(index, donutOpacities.length - 1)];
+      return 'rgba(' + donutBaseR + ', ' + donutBaseG + ', ' + donutBaseB + ', ' + opacity + ')';
+    }
+
+    // Formatters
+    var fmtCurrency = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+    var fmtPercent = new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    var fmtNum = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    // --- Initialization ---
+    function init() {
+      loadData();
+      setupRouting();
+      handleRoute();
+    }
+
+    function loadData() {
+      var stored = localStorage.getItem(STORAGE_KEY);
+      if (stored) {
+        portfolio = JSON.parse(stored);
+      } else {
+        portfolio = [
+          { ticker: 'AAPL', name: 'Apple Inc.', sector: 'Technology', shares: 50, avgCost: 145.20, currentPrice: 178.35 },
+          { ticker: 'MSFT', name: 'Microsoft Corp.', sector: 'Technology', shares: 35, avgCost: 280.00, currentPrice: 335.10 },
+          { ticker: 'VOO', name: 'Vanguard S&P 500', sector: 'ETF/Index', shares: 120, avgCost: 350.50, currentPrice: 410.20 },
+          { ticker: 'JPM', name: 'JPMorgan Chase', sector: 'Finance', shares: 40, avgCost: 130.00, currentPrice: 145.80 }
+        ];
+        saveData();
+      }
+    }
+
+    function saveData() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(portfolio));
+    }
+
+    // --- Routing ---
+    function setupRouting() {
+      window.addEventListener('hashchange', handleRoute);
+    }
+
+    function handleRoute() {
+      var hash = window.location.hash || '#overview';
+
+      document.querySelectorAll('.view-section').forEach(function(el) { el.classList.remove('active'); });
+      document.querySelectorAll('.nav-link').forEach(function(el) {
+        el.classList.remove('active');
+        el.removeAttribute('aria-current');
+      });
+
+      var viewId = hash.substring(1);
+      var targetView = document.getElementById('view-' + viewId);
+      var targetNav = document.getElementById('nav-' + viewId);
+
+      if (targetView) {
+        targetView.classList.add('active');
+        if (targetNav) {
+          targetNav.classList.add('active');
+          targetNav.setAttribute('aria-current', 'page');
+        }
+      } else {
+        document.getElementById('view-overview').classList.add('active');
+        document.getElementById('nav-overview').classList.add('active');
+        document.getElementById('nav-overview').setAttribute('aria-current', 'page');
+      }
+
+      if (hash === '#overview' || hash === '' || hash === '#') renderOverview();
+      if (hash === '#assets') renderAssetDetail();
+      if (hash === '#performance') renderPerfChart();
+    }
+
+    // --- View: Overview ---
+    function getEnrichedPortfolio() {
+      var totalValue = 0;
+      var totalCost = 0;
+
+      var enriched = portfolio.map(function(item) {
+        var value = item.shares * item.currentPrice;
+        var cost = item.shares * item.avgCost;
+        var returnDol = value - cost;
+        var returnPct = cost > 0 ? returnDol / cost : 0;
+        totalValue += value;
+        totalCost += cost;
+        return {
+          ticker: item.ticker, name: item.name, sector: item.sector,
+          shares: item.shares, avgCost: item.avgCost, currentPrice: item.currentPrice,
+          value: value, cost: cost, returnDol: returnDol, returnPct: returnPct
+        };
+      });
+
+      enriched = enriched.map(function(item) {
+        item.weight = totalValue > 0 ? item.value / totalValue : 0;
+        return item;
+      });
+
+      return { enriched: enriched, totalValue: totalValue, totalCost: totalCost };
+    }
+
+    function renderOverview() {
+      var data = getEnrichedPortfolio();
+      var enriched = data.enriched;
+      var totalValue = data.totalValue;
+      var totalCost = data.totalCost;
+
+      document.getElementById('ov-total-value').textContent = fmtCurrency.format(totalValue);
+      var totalReturnDol = totalValue - totalCost;
+      var totalReturnPct = totalCost > 0 ? totalReturnDol / totalCost : 0;
+
+      var changeBadge = document.getElementById('ov-total-change');
+      changeBadge.textContent = (totalReturnDol >= 0 ? '+' : '') + fmtCurrency.format(totalReturnDol) + ' (' + fmtPercent.format(totalReturnPct) + ')';
+      changeBadge.className = 'badge ' + (totalReturnDol >= 0 ? 'badge-success' : 'badge-danger');
+
+      document.getElementById('ov-asset-count').textContent = portfolio.length;
+
+      renderDonutChart(enriched, totalValue);
+      renderOverviewTable(enriched);
+    }
+
+    function renderDonutChart(enriched, totalValue) {
+      var svg = document.getElementById('ov-donut-chart');
+      var legend = document.getElementById('ov-allocation-legend');
+      svg.innerHTML = '';
+      legend.innerHTML = '';
+
+      if (totalValue === 0) return;
+
+      var sectors = {};
+      enriched.forEach(function(item) {
+        sectors[item.sector] = (sectors[item.sector] || 0) + item.value;
+      });
+
+      var sortedSectors = Object.entries(sectors).sort(function(a, b) { return b[1] - a[1]; });
+
+      var cumulativePercent = 0;
+      sortedSectors.forEach(function(entry, index) {
+        var sector = entry[0];
+        var value = entry[1];
+        var percent = value / totalValue;
+        var dashArray = (percent * 100) + ' 100';
+        var dashOffset = -cumulativePercent * 100;
+        var color = getDonutColor(index);
+
+        var circle = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+        circle.setAttribute('cx', '18');
+        circle.setAttribute('cy', '18');
+        circle.setAttribute('r', '15.91549430918954');
+        circle.setAttribute('fill', 'transparent');
+        circle.setAttribute('stroke', color);
+        circle.setAttribute('stroke-width', '4');
+        circle.setAttribute('stroke-dasharray', dashArray);
+        circle.setAttribute('stroke-dashoffset', String(dashOffset));
+        svg.appendChild(circle);
+
+        var legItem = document.createElement('div');
+        legItem.className = 'legend-item';
+        legItem.innerHTML =
+          '<div class="flex-row">' +
+            '<span class="legend-color" style="background-color: ' + color + '"></span>' +
+            '<span>' + sector + '</span>' +
+          '</div>' +
+          '<span class="text-tabular">' + fmtPercent.format(percent) + '</span>';
+        legend.appendChild(legItem);
+
+        cumulativePercent += percent;
+      });
+    }
+
+    function handleSortKey(e, column) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        sortTable(column);
+      }
+    }
+
+    function sortTable(column) {
+      if (sortState.column === column) {
+        sortState.asc = !sortState.asc;
+      } else {
+        sortState.column = column;
+        sortState.asc = false;
+      }
+
+      var allTh = document.querySelectorAll('#view-overview .table-head-cell');
+      allTh.forEach(function(th) { th.setAttribute('aria-sort', 'none'); });
+      var colIndex = ['ticker', 'price', 'value', 'return', 'weight'].indexOf(column);
+      if (colIndex >= 0 && allTh[colIndex]) {
+        allTh[colIndex].setAttribute('aria-sort', sortState.asc ? 'ascending' : 'descending');
+      }
+
+      renderOverviewTable(getEnrichedPortfolio().enriched);
+    }
+
+    function renderOverviewTable(enriched) {
+      var tbody = document.getElementById('ov-table-body');
+      tbody.innerHTML = '';
+
+      if (enriched.length === 0) {
+        tbody.innerHTML = '<tr class="table-row"><td colspan="5" class="table-cell empty-state">No assets in portfolio. Add a position to get started.</td></tr>';
+        return;
+      }
+
+      var sorted = enriched.slice();
+      sorted.sort(function(a, b) {
+        var valA, valB;
+        if (sortState.column === 'return') { valA = a.returnPct; valB = b.returnPct; }
+        else if (sortState.column === 'price') { valA = a.currentPrice; valB = b.currentPrice; }
+        else if (sortState.column === 'ticker') {
+          return sortState.asc ? a.ticker.localeCompare(b.ticker) : b.ticker.localeCompare(a.ticker);
+        }
+        else { valA = a[sortState.column]; valB = b[sortState.column]; }
+        return sortState.asc ? valA - valB : valB - valA;
+      });
+
+      sorted.forEach(function(item) {
+        var tr = document.createElement('tr');
+        tr.className = 'table-row table-row-clickable';
+        tr.setAttribute('tabindex', '0');
+        tr.setAttribute('role', 'button');
+        tr.setAttribute('aria-label', 'View details for ' + item.ticker);
+        tr.onclick = function() {
+          selectedAssetTicker = item.ticker;
+          window.location.hash = '#assets';
+        };
+        tr.onkeydown = function(e) {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            selectedAssetTicker = item.ticker;
+            window.location.hash = '#assets';
+          }
+        };
+
+        var returnClass = item.returnDol >= 0 ? 'text-success' : 'text-danger';
+        var returnSign = item.returnDol >= 0 ? '+' : '';
+
+        tr.innerHTML =
+          '<td class="table-cell">' +
+            '<div class="text-h3">' + item.ticker + '</div>' +
+            '<div class="text-caption">' + item.name + '</div>' +
+          '</td>' +
+          '<td class="table-cell text-right text-tabular">' + fmtCurrency.format(item.currentPrice) + '</td>' +
+          '<td class="table-cell text-right text-tabular">' +
+            '<div>' + fmtCurrency.format(item.value) + '</div>' +
+            '<div class="text-caption">' + fmtNum.format(item.shares) + ' shs</div>' +
+          '</td>' +
+          '<td class="table-cell text-right text-tabular ' + returnClass + '">' +
+            '<div>' + returnSign + fmtCurrency.format(item.returnDol) + '</div>' +
+            '<div class="text-caption ' + returnClass + '">' + returnSign + fmtPercent.format(item.returnPct) + '</div>' +
+          '</td>' +
+          '<td class="table-cell text-right text-tabular">' + fmtPercent.format(item.weight) + '</td>';
+        tbody.appendChild(tr);
+      });
+    }
+
+    // --- View: Asset Detail ---
+    function renderAssetDetail() {
+      var emptyState = document.getElementById('ad-empty-state');
+      var content = document.getElementById('ad-content');
+
+      if (!selectedAssetTicker) {
+        emptyState.classList.remove('hidden');
+        content.classList.add('hidden');
+        document.getElementById('ad-title').textContent = 'Asset Detail';
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      content.classList.remove('hidden');
+
+      var data = getEnrichedPortfolio();
+      var asset = data.enriched.find(function(a) { return a.ticker === selectedAssetTicker; });
+
+      if (!asset) {
+        emptyState.classList.remove('hidden');
+        content.classList.add('hidden');
+        return;
+      }
+
+      document.getElementById('ad-title').textContent = asset.name;
+      document.getElementById('ad-ticker').textContent = asset.ticker;
+      document.getElementById('ad-sector').textContent = asset.sector;
+      document.getElementById('ad-price').textContent = fmtCurrency.format(asset.currentPrice);
+      document.getElementById('ad-shares').textContent = fmtNum.format(asset.shares);
+      document.getElementById('ad-avg-cost').textContent = fmtCurrency.format(asset.avgCost);
+      document.getElementById('ad-value').textContent = fmtCurrency.format(asset.value);
+
+      var retEl = document.getElementById('ad-return');
+      retEl.textContent = (asset.returnDol >= 0 ? '+' : '') + fmtCurrency.format(asset.returnDol) + ' (' + fmtPercent.format(asset.returnPct) + ')';
+      retEl.className = 'text-h3 text-tabular ' + (asset.returnDol >= 0 ? 'text-success' : 'text-danger');
+
+      document.getElementById('ad-weight').textContent = fmtPercent.format(asset.weight);
+
+      // Determine trend from actual asset return
+      var isPositive = asset.returnDol >= 0;
+      var mockData = generateMockTimeSeries(asset.currentPrice, 30);
+      drawSVGChart(mockData, 'ad-chart-container', false, null, isPositive);
+
+      // BUY badge uses badge-buy (neutral dark surface)
+      var txBody = document.getElementById('ad-tx-body');
+      txBody.innerHTML =
+        '<tr class="table-row">' +
+          '<td class="table-cell text-tabular">2023-10-15</td>' +
+          '<td class="table-cell"><span class="badge badge-buy">BUY</span></td>' +
+          '<td class="table-cell text-right text-tabular">' + fmtNum.format(asset.shares) + '</td>' +
+          '<td class="table-cell text-right text-tabular">' + fmtCurrency.format(asset.avgCost) + '</td>' +
+          '<td class="table-cell text-right text-tabular">' + fmtCurrency.format(asset.shares * asset.avgCost) + '</td>' +
+        '</tr>';
+    }
+
+    // --- View: Performance ---
+    function setPerfRange(range, btnEl) {
+      currentPerfRange = range;
+      var container = document.getElementById('perf-range-buttons');
+      container.querySelectorAll('.btn-secondary').forEach(function(b) { b.classList.remove('active'); });
+      btnEl.classList.add('active');
+      renderPerfChart();
+    }
+
+    function renderPerfChart() {
+      var data = getEnrichedPortfolio();
+      var totalValue = data.totalValue;
+      var totalCost = data.totalCost;
+      var points = 30;
+      if (currentPerfRange === '3M') points = 90;
+      if (currentPerfRange === '1Y') points = 365;
+      if (currentPerfRange === 'ALL') points = 1000;
+
+      var showBenchmark = document.getElementById('toggle-benchmark').checked;
+
+      var portfolioData = generateMockTimeSeries(totalValue || 10000, points, 0.002);
+      var benchmarkData = null;
+      if (showBenchmark) {
+        benchmarkData = generateMockTimeSeries(totalValue || 10000, points, 0.0015);
+      }
+
+      // Determine trend from actual portfolio return
+      var isPositive = totalValue >= totalCost;
+      drawSVGChart(portfolioData, 'perf-chart-container', true, benchmarkData, isPositive);
+    }
+
+    // --- Charting Utility ---
+    function generateMockTimeSeries(endValue, points, drift) {
+      drift = drift || 0.001;
+      var data = [endValue];
+      var current = endValue;
+      for (var i = 1; i < points; i++) {
+        var change = 1 + (Math.random() * 0.04 - 0.02) - drift;
+        current = current / change;
+        data.unshift(current);
+      }
+      return data;
+    }
+
+    function drawSVGChart(data, containerId, fillArea, benchmarkData, isPositive) {
+      var container = document.getElementById(containerId);
+      if (!container || data.length === 0) return;
+
+      var rect = container.getBoundingClientRect();
+      var width = rect.width;
+      var height = rect.height;
+
+      // Ensure minimum dimensions for safe rendering
+      if (width < 100) width = 800;
+      if (height < 50) height = 300;
+
+      var allData = data.slice();
+      if (benchmarkData) allData = allData.concat(benchmarkData);
+
+      var max = Math.max.apply(null, allData);
+      var min = Math.min.apply(null, allData);
+      var range = max - min || 1;
+      var padding = height * 0.1;
+      var usableHeight = height - (padding * 2);
+
+      function getY(val) {
+        return padding + usableHeight - ((val - min) / range) * usableHeight;
+      }
+
+      var pts = data.map(function(val, i) {
+        var x = (i / (data.length - 1)) * width;
+        var y = getY(val);
+        return x + ',' + y;
+      }).join(' ');
+
+      // Line: green for positive trend, blue (primary) otherwise
+      // Area fill: always primary blue
+      var lineClass = isPositive ? 'chart-line-positive' : 'chart-line';
+      var svgContent = '';
+
+      if (fillArea) {
+        var areaPts = '0,' + height + ' ' + pts + ' ' + width + ',' + height;
+        svgContent += '<polygon class="chart-area" points="' + areaPts + '" />';
+      }
+
+      if (benchmarkData) {
+        var benchPts = benchmarkData.map(function(val, i) {
+          var x = (i / (benchmarkData.length - 1)) * width;
+          var y = getY(val);
+          return x + ',' + y;
+        }).join(' ');
+        svgContent += '<polyline class="chart-line-benchmark" points="' + benchPts + '" />';
+      }
+
+      svgContent += '<polyline class="' + lineClass + '" points="' + pts + '" />';
+
+      container.innerHTML =
+        '<svg viewBox="0 0 ' + width + ' ' + height + '" class="chart-svg" preserveAspectRatio="none" role="img" aria-label="Performance chart">' +
+          svgContent +
+        '</svg>';
+    }
+
+    // Handle window resize for charts (debounced)
+    var resizeTimer;
+    window.addEventListener('resize', function() {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(function() {
+        var hash = window.location.hash || '#overview';
+        if (hash === '#assets') renderAssetDetail();
+        if (hash === '#performance') renderPerfChart();
+      }, 150);
+    });
+
+    // --- Modal & Forms ---
+    function openModal() {
+      document.getElementById('modal-position').classList.add('active');
+      setTimeout(function() {
+        document.getElementById('input-ticker').focus();
+      }, 50);
+    }
+
+    function closeModal() {
+      document.getElementById('modal-position').classList.remove('active');
+      document.getElementById('form-position').reset();
+    }
+
+    // Close modal on overlay click
+    document.getElementById('modal-position').addEventListener('click', function(e) {
+      if (e.target === this) closeModal();
+    });
+
+    // Close modal on Escape
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') {
+        var modal = document.getElementById('modal-position');
+        if (modal.classList.contains('active')) closeModal();
+      }
+    });
+
+    function handleFormSubmit(e) {
+      e.preventDefault();
+
+      var ticker = document.getElementById('input-ticker').value.toUpperCase().trim();
+      var name = document.getElementById('input-name').value.trim();
+      var sector = document.getElementById('input-sector').value;
+      var shares = parseFloat(document.getElementById('input-shares').value);
+      var avgCost = parseFloat(document.getElementById('input-cost').value);
+
+      // Mock current price
+      var currentPrice = avgCost * (1 + (Math.random() * 0.1 - 0.05));
+
+      var existingIndex = portfolio.findIndex(function(p) { return p.ticker === ticker; });
+      if (existingIndex >= 0) {
+        var ex = portfolio[existingIndex];
+        var totalShares = ex.shares + shares;
+        var totalCostVal = (ex.shares * ex.avgCost) + (shares * avgCost);
+        ex.shares = totalShares;
+        ex.avgCost = totalCostVal / totalShares;
+        ex.currentPrice = currentPrice;
+      } else {
+        portfolio.push({ ticker: ticker, name: name, sector: sector, shares: shares, avgCost: avgCost, currentPrice: currentPrice });
+      }
+
+      saveData();
+      closeModal();
+      handleRoute();
+    }
+
+    // Boot
+    init();
+  </script>
+</body>
+</html>

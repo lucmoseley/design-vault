@@ -1,0 +1,67 @@
+# The recall kit
+
+Pages with known faults, and the script that scores the vault's critics on them against a blind plain critic (#828, under the map #827).
+
+## The set
+
+| Part | Faults | Pages | Held in |
+|---|---|---|---|
+| `luc`: what Luc caught by eye on a page a round had passed | 15 | 7 versions of the health app's pages | the private tracker |
+| `luc-unreviewed`: what he caught on a page with no earlier round on record | 6 | 5 versions | the private tracker |
+| `hcb`: what professional judges named in the Human Creativity Benchmark | 51 | 6 landing pages, 6 desktop app screens | here |
+| `plain13`: the high and medium findings of the 13 Dec 2026 plain-critic run, scored only where a second reader agrees | 72 before that reader | 6 of the health pages | the private tracker |
+
+This repo is public and the health app is not. Its pages are fetched by commit from the `health-and-fitness` clone, and its page list and faults from the comments `pages.json` names on the private tracker. The tool writes both to gitignored `private/recall/` or the work folder; nothing of them is committed here.
+
+- `pages.json`: each public page's id, brief and screen; `private`, where the other half is; `judges`, how many HCB judges read each page.
+- `key.json`: the HCB faults.
+- `hcb/<page>/`: the page's HTML, and `shots/`, its full height at 1440 × 900 a slice, frozen on 27 Dec 2026. Where a pane scrolls inside a page, its last shots show that pane scrolled down.
+
+The HCB sample was drawn at random (seed 828) from the mockup-stage landing pages and app screens, one a prompt, before any critic ran. Left out: faults with the brief or the prompt's wording, verdicts naming no part or property, and faults a still of the page cannot show.
+
+## Running it
+
+Run the modes in the order `python3 kits/recall/tools/recall.py --help` lists them, after the canary:
+
+```sh
+node calibration-critic.js --canary --model claude-opus-5-6 --out .claude/tmp/recall/canary.json
+python3 kits/recall/tools/recall.py critics --critics P=4,W,T,G --jobs 5
+```
+
+The work folder is swept 24 hours after its last write, so tally before then. Each test of a changed vault takes its own `RECALL_WORK`: the vault's rules are cut from this checkout on the first run and kept there. `CRITIC_MODEL` and `JUDGE_MODEL` set the models; keep the judge another version than the critics (`docs/practice/llm-evaluation.md`).
+
+## The critics
+
+Each runs in a confined child that holds one page's shots, a two-line brief naming the page and its user, and its own rules. None sees an issue, a commit or a known fault.
+
+- `P`, plain: no vault rule, asked for every fault a good designer would fix.
+- `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map. Their prompts are the planted-fault kit's (`WM.md` and `TT1.md` in `kits/planted-faults/prompts/`), so a change to the critic steps in `design-critique/SKILL.md` moves no score until those carry it.
+- `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
+- `A` to `F`, variants of `W` that find which part of it hides faults. Their prompts are frozen in `prompts/` as `results-829.json` scored them, so an edit to `W`'s moves only `W`:
+
+| Variant | The whole-page critic, but |
+|---|---|
+| `A` | no rule records |
+| `B` | `A`, with no parts map and no paragraph leaving measured faults to the scripts |
+| `C` | the lenses alone |
+| `D` | no "No change for the sake of change" paragraph |
+| `E` | `C` without that paragraph |
+| `F` | the plain critic's task first, then the rules to add what the look missed; none of `W`'s three steps, severity scale, scripts paragraph or "No change" paragraph |
+
+A round also gives its critics the project's rules, the direction, the tone line, phone renders, critic examples, impeccable's assessments, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
+
+## Reading the score
+
+- **Recall** is by source, at two levels: `full`, where fixing what the finding says would fix the known fault, and `full or part`. A match counts where two of three scorers give it.
+- **`P x4`** is the plain critic run four times with its findings pooled, the fair rival where the vault costs several times one plain run.
+- **`P+W`** is one plain run with that critic beside it, their findings pooled; `P x2` is its fair rival.
+- **`plain13` favours the plain critic**, which made that list, so it never stands alone.
+- **HCB judges differ**, so read a critic's agreement with one judge beside `one other judge`, how often a second judge of the same page named the same fault.
+- **`sign-flip p over pages`** takes each page as one item, all its versions together.
+- **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
+
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `W` and `A` to `F`, two runs each, in one pool on the same models. The `h` ids are the private pages'.
+
+## Attribution
+
+`hcb/` and `key.json` derive from the Human Creativity Benchmark (Hopkins, Nulty, Minetti, Pakki and Singh, 2026), by [Contra Labs](https://contralabs.com/), under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The pages are unchanged; the faults are our one-line readings of the judges' comments.

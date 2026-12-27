@@ -21,6 +21,7 @@ colour_space = siblings.load(
 )
 face = siblings.load(HERE, "face-profile.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 TABLE = os.path.join(HERE, "check-access-contrast.table")
 SEP = "|"
@@ -62,6 +63,8 @@ ADJ_PX = 2  # guess, #501
 RING_REACH = maths.BLEND_PX + RING_PX
 CHART_EDGE = 1
 ID_BLUE = 167  # guess, #501
+FILL_SIDE = 2048  # guess, #505
+FILL_ALPHA = 127  # guess, #505
 
 
 TableError = rule_table.TableError
@@ -332,6 +335,20 @@ MARK_JS = (
   const chartsOut = [];
   window.__contrastMarks = [];
   const withAlpha = (c, a) => [...c.slice(0, 3), c[3] * a];
+  const seen = (paint) => (paint && paint[3] === 0 ? null : paint);
+  const enclosesArea = (m, cs) => {
+    if (m.localName === 'line') return false;
+    if (!m.matches('path, polyline, polygon')) return true;
+    const b = m.getBBox(), t = m.getScreenCTM();
+    if (!t || !b.width || !b.height) return false;
+    const sx = Math.min(Math.hypot(t.a, t.b), FILL_SIDE / b.width), sy = Math.min(Math.hypot(t.c, t.d), FILL_SIDE / b.height);
+    const w = Math.ceil(b.width * sx), h = Math.ceil(b.height * sy);
+    if (!w || !h) return false;
+    const pen = new OffscreenCanvas(w, h).getContext('2d');
+    pen.setTransform(sx, 0, 0, sy, -b.x * sx, -b.y * sy);
+    pen.fill(new Path2D(m.localName === 'path' ? cs.d.slice(6, -2) : `M${m.getAttribute('points')}`), cs.fillRule);
+    return pen.getImageData(0, 0, w, h).data.some((v, i) => i % 4 === 3 && v > FILL_ALPHA);
+  };
   for (const sel of charts) for (const c of document.querySelectorAll(sel)) {
     if (!shown(c)) continue;
     if (c.matches('canvas, img') || c.querySelector('canvas, img')) {
@@ -347,7 +364,7 @@ MARK_JS = (
       let fill = null, stroke = null;
       if (m.closest('svg')) {
         if (!m.matches(SHAPES) || m.closest('defs, clipPath, mask, marker, pattern, symbol')) continue;
-        if (cs.fill !== 'none') fill = solid(cs.fill) ? withAlpha(rgba(cs.fill), parseFloat(cs.fillOpacity) * o) : 'pattern';
+        if (cs.fill !== 'none' && enclosesArea(m, cs)) fill = solid(cs.fill) ? withAlpha(rgba(cs.fill), parseFloat(cs.fillOpacity) * o) : 'pattern';
         if (cs.stroke !== 'none' && parseFloat(cs.strokeWidth) > 0) stroke = solid(cs.stroke) ? withAlpha(rgba(cs.stroke), parseFloat(cs.strokeOpacity) * o) : 'pattern';
       } else {
         if (m.children.length || /\S/.test(m.textContent)) continue;
@@ -356,20 +373,24 @@ MARK_JS = (
         const side = SIDES.find((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`]));
         if (side) stroke = withAlpha(rgba(cs[`border${side}Color`]), o);
       }
+      const bounded = !!fill;
+      fill = seen(fill);
+      stroke = seen(stroke);
       if (!fill && !stroke) continue;
       const off = isUnneeded(m);
       unneededFound ||= off;
-      if (fill === 'pattern' || stroke === 'pattern') { patterned.push(label(m)); continue; }
-      marks.push({ el: m, subject: label(m), fill, stroke, unneeded: off, rect: box(m.getBoundingClientRect()) });
+      if (fill === 'pattern' || stroke === 'pattern') { patterned.push({ subject: label(m), rect: box(m.getBoundingClientRect()) }); continue; }
+      marks.push({ el: m, subject: label(m), fill, stroke, bounded, unneeded: off, rect: box(m.getBoundingClientRect()) });
     }
-    const holdsAll = (k) => marks.length > 1 && marks.every((o, j) => j === k ||
+    const held = marks.length > 1 ? marks : patterned;
+    const holdsAll = (k) => held.length > 0 && held.every((o) => o === marks[k] ||
       (marks[k].rect[0] <= o.rect[0] && marks[k].rect[1] <= o.rect[1] && marks[k].rect[2] >= o.rect[2] && marks[k].rect[3] >= o.rect[3]));
     const kept = marks.filter((_, k) => !holdsAll(k));
     c.setAttribute('data-contrast-chart', '');
     const first = window.__contrastMarks.length;
-    window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke })));
-    chartsOut.push({ subject: label(c), why: null, rect: box(c.getBoundingClientRect()), patterned, unneededFound,
-      marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke, unneeded: m.unneeded })) });
+    window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke, unneeded: m.unneeded })));
+    chartsOut.push({ subject: label(c), why: null, rect: box(c.getBoundingClientRect()), patterned: patterned.map((m) => m.subject), unneededFound,
+      marks: kept.map((m, k) => ({ index: first + k, subject: m.subject, fill: m.fill, stroke: m.stroke, bounded: m.bounded, unneeded: m.unneeded })) });
   }
   const strayCharts = [];
   if (undeclared.chart) for (const el of document.querySelectorAll('canvas, svg')) {
@@ -396,7 +417,7 @@ MARK_JS = (
   }
   return { photo, iconOnly, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced };
 }
-"""
+""".replace("FILL_SIDE", str(FILL_SIDE)).replace("FILL_ALPHA", str(FILL_ALPHA))
 )
 
 FILLS_JS = (
@@ -465,12 +486,15 @@ MARKS_JS = r"""
   const id = (n) => `rgb(${(n + 1) & 255}, ${((n + 1) >> 8) & 255}, ID_BLUE)`;
   window.__contrastMarks.forEach((m, k) => {
     if (mode === null) {
-      m.style === undefined || m.style === null ? m.el.removeAttribute('style') : m.el.setAttribute('style', m.style);
+      if (m.style === undefined || m.style === null) return m.el.removeAttribute('style');
+      m.el.style.cssText = m.declared; // #939
+      if (m.el.getAttribute('style') !== m.style) m.el.setAttribute('style', m.style);
       return;
     }
     m.style = m.el.getAttribute('style');
+    m.declared = m.el.style.cssText;
     const s = m.el.style, set = (p, v) => s.setProperty(p, v, 'important');
-    if (mode === 'hide') return set('visibility', 'hidden');
+    if (mode === 'hide' || (mode === 'needed' && m.unneeded)) return set('visibility', 'hidden');
     const svg = !!m.el.closest('svg');
     if (m.fill) set(svg ? 'fill' : 'background-color', id(2 * k));
     if (m.stroke) set(svg ? 'stroke' : 'border-color', id(2 * k + 1));
@@ -482,6 +506,10 @@ MARKS_JS = r"""
 }
 """.replace("ID_BLUE", str(ID_BLUE))
 CHART_CSS = "[data-contrast-chart], [data-contrast-chart] * { opacity: 1 !important; }"
+LABEL_CSS = (
+    prelude.text_css("transparent")
+    + "svg text, svg text * { visibility: hidden !important; }"
+)
 
 FORCED_JS = r"""
 () => window.__contrastForced.map((el) => {
@@ -526,9 +554,8 @@ def _shoot(page, rects, pad=0):
 def _recoloured(page, css, rects):
     out = []
     for fill, invert in (("rgb(0, 0, 0)", ""), ("rgb(255, 255, 255)", " invert(1)")):
-        style = page.add_style_tag(content=css.format(fill=fill, invert=invert))
-        out.append(_shoot(page, rects, RING_REACH))
-        style.evaluate("(el) => el.remove()")
+        with sheets.held_css(page, css.format(fill=fill, invert=invert)):
+            out.append(_shoot(page, rects, RING_REACH))
     black, white = out
     if black.shape != white.shape:
         return None
@@ -653,45 +680,62 @@ def _ids(shot):
     return np.where((s[..., 2] == ID_BLUE) & (n >= 0), n, -1)
 
 
-def chart_faults(chart, ids_shot, ground, table):
-    box = _clip(ids_shot.shape, chart["rect"], CHART_EDGE)
-    ids_px, ground_px = maths.window(ids_shot, box), maths.window(ground, box)
+_ChartShots = collections.namedtuple("_ChartShots", "every needed ground")
+
+
+def _mark_pixels(ids_px, ground_px, marks):
     ids = _ids(ids_px)
     ids[(ids_px == ground_px).all(axis=-1)] = -1
-    ground_px = ground_px.astype(float)
-    marks = {m["index"]: m for m in chart["marks"]}
+    unpainted = [
+        2 * k + p
+        for k, m in marks.items()
+        for p, paint in enumerate((m["fill"], m["stroke"]))
+        if paint is None
+    ]
+    ids[np.isin(ids, unpainted)] = -1  # #906
     owner, part = ids // 2, ids % 2
     owner[ids < 0] = -1
-    owner_needed = np.where(
-        np.isin(owner, [k for k, m in marks.items() if m.get("unneeded")]), -1, owner
+    return owner, part
+
+
+def _chart_faults(chart, shots, table):
+    box = _clip(shots.ground.shape, chart["rect"], CHART_EDGE)
+    ground_px = maths.window(shots.ground, box)
+    marks = {m["index"]: m for m in chart["marks"]}
+    every, needed = (
+        _mark_pixels(maths.window(shot, box), ground_px, marks)
+        for shot in (shots.every, shots.needed)
     )
+    ground_px = ground_px.astype(float)
     out, exempt, readings = [], [], []
     for k, mark in marks.items():
+        owner, part = every if mark.get("unneeded") else needed
         filled = mark["fill"] is not None
-        region = (owner == k) & (part == (0 if filled else 1))
+        region = owner == k
+        if mark["fill"] != mark["stroke"]:
+            region &= part == (0 if filled else 1)
         if not region.any():
             continue
-        neighbours = owner if mark.get("unneeded") else owner_needed
         paint = np.array(mark["fill"] if filled else mark["stroke"], dtype=float)
         behind = np.median(ground_px[region], axis=0)
         colour = paint[3] * paint[:3] + (1 - paint[3]) * behind
         edge = _dilate(region, CHART_EDGE) & ~region
         nexts = []
-        bare = edge & (neighbours < 0)
+        bare = edge & (owner < 0)
         if bare.sum() >= ADJ_PX:
             ratios = colour_space.contrast(colour, ground_px[bare])
             i = int(np.argmin(ratios))
             nexts.append((float(ratios[i]), "the chart's ground", ground_px[bare][i]))
         if filled:
-            for j in np.unique(neighbours[edge & (neighbours >= 0)]):
+            for j in np.unique(owner[edge & (owner >= 0)]):
                 other = marks.get(int(j))
                 for p in (0, 1):
-                    touch = edge & (neighbours == j) & (part == p)
+                    touch = edge & (owner == j) & (part == p)
                     if touch.sum() < ADJ_PX or other is None:
                         continue
-                    if p == 0 and j != k and other["fill"] is not None:
+                    if p == 0 and j != k:
                         paint_j, what = other["fill"], other["subject"]
-                    elif p == 1 and (j == k or other["fill"] is not None):
+                    elif p == 1 and (j == k or other["bounded"]):
                         paint_j = other["stroke"]
                         what = (
                             "its own border"
@@ -1109,22 +1153,28 @@ def measure(page, table, *, parts, absent, texts, fresh):
                 f"{m} in {c['subject']} is painted with a gradient or pattern, so its colour is not one"
             )
     if any(c["marks"] for c in measured_charts):
-        style = page.add_style_tag(content=CHART_CSS)
-        page.evaluate(prelude.labelled_js(MARKS_JS), "id")
         areas = [c["rect"] for c in measured_charts]
-        ids_shot = _shoot(page, areas, CHART_EDGE)
-        page.evaluate(prelude.labelled_js(MARKS_JS), None)
-        style.evaluate("(el) => el.remove()")
-        page.evaluate(prelude.labelled_js(MARKS_JS), "hide")
-        ground = _shoot(page, areas, CHART_EDGE)
-        page.evaluate(prelude.labelled_js(MARKS_JS), None)
+
+        def shot(mode):
+            page.evaluate(prelude.labelled_js(MARKS_JS), mode)
+            taken = _shoot(page, areas, CHART_EDGE)
+            page.evaluate(prelude.labelled_js(MARKS_JS), None)
+            return taken
+
+        with sheets.held_css(page, LABEL_CSS):
+            with sheets.held_css(page, CHART_CSS):
+                every = shot("id")
+                needed = every
+                if any(m["unneeded"] for c in measured_charts for m in c["marks"]):
+                    needed = shot("needed")
+            shots = _ChartShots(every, needed, shot("hide"))
         for c in measured_charts:
-            if ids_shot.shape != ground.shape:
+            if len({shot.shape for shot in shots}) > 1:
                 chart_q.unmeasured.append(
                     f"{c['subject']} changed size between its shots"
                 )
                 continue
-            faults, exempt, read = chart_faults(c, ids_shot, ground, table)
+            faults, exempt, read = _chart_faults(c, shots, table)
             chart_q.faults.extend(faults)
             chart_q.exempt.extend(
                 {
@@ -1168,15 +1218,19 @@ def scheme(name, judged, measured, light):
     out = answering.unjudged()
     for qid in ("vault.contrast", "vault.control-edges", *QUESTIONS):
         found = measured[qid] if qid in QUESTIONS else judged[qid]
-        known = {f["subject"] for f in light[qid].faults}
-        out.faults.extend(
-            {
-                "subject": f["subject"],
-                "detail": f"in the {name} scheme, {f['detail']} ({qid})",
-            }
-            for f in found.faults
-            if f["subject"] not in known
-        )
+        for kept, theirs, on_light in (
+            (out.faults, found.faults, light[qid].faults),
+            (out.exempt, found.exempt, light[qid].exempt),
+        ):
+            known = {f["subject"] for f in on_light}
+            kept.extend(
+                {
+                    "subject": f["subject"],
+                    "detail": f"in the {name} scheme, {f['detail']} ({qid})",
+                }
+                for f in theirs
+                if f["subject"] not in known
+            )
         out.unmeasured.extend(
             f"in the {name} scheme, {u}"
             for u in found.unmeasured

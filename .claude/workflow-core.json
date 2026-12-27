@@ -4,7 +4,7 @@
 	"tracker": "lucmoseley/design-vault-tracker",
 	"codeRepo": "lucmoseley/design-vault",
 	"modules": ["comments"],
-	"walkedTo": "v4.15.0",
+	"walkedTo": "v4.16.0",
 	"refillPanel": true,
 	"admissionGate": true,
 	"commands": {
@@ -434,6 +434,7 @@
 		"ledger-stop-numbers.py": "program",
 		"plugin/skills/design-project/scripts/colour_space.py": "library",
 		"plugin/skills/design-round/scripts/access-pixels.py": "library",
+		"plugin/skills/design-round/scripts/box-edge.py": "library",
 		"plugin/skills/design-round/scripts/access-answers.py": "library",
 		"plugin/skills/design-round/scripts/access-keys.py": "library",
 		"plugin/skills/design-round/scripts/access-pointer.py": "library",
@@ -489,6 +490,8 @@
 		"plugin/skills/design-round/scripts/cutout.py": "program",
 		"plugin/skills/design-round/scripts/parts-map.py": "program",
 		"plugin/skills/design-round/scripts/video-sheet.py": "program",
-		"kits/planted-faults/tools/*.py": "program"
+		"kits/planted-faults/tools/*.py": "program",
+		"kits/recall/tools/recall.py": "program",
+		"kits/recall/tools/scoring.py": "library"
 	}
 }

@@ -17,7 +17,9 @@ text-checks.py's.
 Text inside code, pre, kbd and samp is code: only vault.code-quotes reads it.
 Text in script, style, svg and hidden elements is read by none. Alt, title,
 aria-label and placeholder text, and an input button's value, are read as
-text of their element; a title as a tooltip.
+text of their element; a title as a tooltip. The labels of the page's
+headings and controls, those not drawn included, are what vault.label-case
+reads as names where a text names one.
 
 THE TABLE, by default check-text.table beside this script, gives each line
 as `<record id> | <key> | <value>`; blank lines and lines starting with #
@@ -28,12 +30,11 @@ or a repeated key is refused before any page loads.
 THE WORD LISTS, by default check-text.words beside this script, give a
 `[list]` header and one entry a line.
 
---parts is the building session's parts declaration (design-round §1c);
---part gives one part's selector and wins. vault.offer-end-date reads
-the part its table line names: a part the declaration does not name is
-absent, so the record has no match; one declared with no selector is not
-judged. --own-case says the project's rules file names a case other than
-sentence case: vault.label-case is then not judged.
+--parts is the building session's parts declaration (design-round §1c); --part
+gives one part's selector and wins. vault.offer-end-date reads the part its
+table line names. A part declared null, or not named, is one the page has none
+of, so the record has no match. --own-case says the project's rules file names
+a case other than sentence case: vault.label-case is then not judged.
 
 Each record id's finding is fail where any check misses under any load,
 else not judged where it could not be read, else pass where it found
@@ -80,6 +81,10 @@ PRELUDE = r"""
 const SKIP = 'script, style, noscript, template, svg, math, textarea, select';
 const CODE = 'code, pre, kbd, samp';
 const CONTROL = 'button, [role=button], input[type=submit], input[type=button], input[type=reset]';
+const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
+const MENU_ITEM = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]';
+const LABELLED = `${HEADING}, ${CONTROL}, ${MENU_ITEM}, a[href], [role=link], [role=tab], [role=switch], [role=checkbox],
+  [role=radio], input[type=checkbox], input[type=radio], summary, label, legend`;
 const drawn = (el) => {
   if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   const r = el.getBoundingClientRect();
@@ -97,11 +102,15 @@ const place = (el) => {
   return parts.join(' > ');
 };
 const langOf = (el) => (el.closest('[lang]') || {}).lang || '';
-const lines = (el) => {
+const letterRects = (n) => {
   const range = document.createRange();
-  range.selectNodeContents(el);
+  range.setStart(n, n.data.search(/\p{L}/u));
+  range.setEnd(n, n.data.search(/\P{L}*$/u));
+  return [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+};
+const lines = (nodes) => {
   const rows = [];
-  const rects = [...range.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
+  const rects = nodes.flatMap(letterRects);
   for (const r of rects.sort((a, b) => a.top - b.top)) {
     const mid = (r.top + r.bottom) / 2;
     if (!rows.some((row) => mid >= row.top && mid <= row.bottom)) rows.push({ top: r.top, bottom: r.bottom });
@@ -123,24 +132,25 @@ READ_JS = (
     + r"""
   const isCaps = (cs) => cs.textTransform === 'uppercase'
     || ['small-caps', 'all-small-caps', 'petite-caps', 'all-petite-caps', 'unicase'].includes(cs.fontVariantCaps);
+  const typedCaps = (text, cs) => cs.textTransform !== 'lowercase' && /\p{Lu}/u.test(text) && !/\p{Ll}/u.test(text);
   const collapseOf = (cs) => cs.whiteSpaceCollapse
     || ({ pre: 'preserve', 'pre-wrap': 'preserve', 'break-spaces': 'break-spaces' }[cs.whiteSpace] ?? 'collapse');
   const blockOf = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const d = getComputedStyle(e).display;
-      if (d !== 'inline' && d !== 'contents') return e;
+      if (!['inline', 'contents', 'none'].includes(d)) return e;
     }
     return document.body;
   };
   const kindsOf = (el, text) => {
     const kinds = [];
-    if (/^H[1-6]$/.test(el.tagName) || el.getAttribute('role') === 'heading') kinds.push('heading');
+    if (el.matches(HEADING)) kinds.push('heading');
     const holds = (sel) => !!el.closest(sel)
       || [...el.querySelectorAll(sel)].some((e) => e.textContent.trim() === text);
     if (holds(CONTROL)) kinds.push('button');
     if (holds('a[href]')) kinds.push('link');
     if (el.matches('li')) kinds.push('list-item');
-    if (holds('[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]')) kinds.push('menu-item');
+    if (holds(MENU_ITEM)) kinds.push('menu-item');
     if (el.closest('[role=tooltip]')) kinds.push('tooltip');
     return kinds;
   };
@@ -160,7 +170,7 @@ READ_JS = (
     const cs = getComputedStyle(p);
     byBlock.get(block).push(run(n.data, p, cs));
     if (!n.data.trim() || p.closest(CODE)) continue;
-    if (isCaps(cs) || (/\p{Lu}.*\p{Lu}/u.test(n.data) && !/\p{Ll}/u.test(n.data))) capsUnits.add(p);
+    if (/\p{L}/u.test(n.data) && (isCaps(cs) || (typedCaps(n.data, cs) && /\p{Lu}.*\p{Lu}/u.test(n.data)))) capsUnits.add(p);
     for (const m of fractionRe ? n.data.matchAll(fractionRe) : []) {
       const ruler = document.createElement('span');
       ruler.textContent = m[0];
@@ -213,12 +223,66 @@ READ_JS = (
       });
     }
   }
+  const textOf = (el) => {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let text = '', last = null;
+    for (let n; (n = walk.nextNode()); ) {
+      if (n.nodeName === 'BR') text += ' ';
+      if (n.nodeType !== Node.TEXT_NODE || n.parentElement.closest(SKIP)) continue;
+      const block = blockOf(n.parentElement);
+      if (last && block !== last) text += ' ';
+      text += n.data;
+      last = block;
+    }
+    return text;
+  };
+  const labels = [];
+  for (const el of document.body.querySelectorAll(LABELLED)) {
+    if (el.closest(SKIP)) continue;
+    const value = el.matches('input') && el.matches(CONTROL) ? el.getAttribute('value') : null;
+    const transform = getComputedStyle(el).textTransform;
+    for (const [text, drawnAs] of [[textOf(el), transform], [el.getAttribute('aria-label'), 'none'], [value, transform]]) {
+      if (text && text.trim()) labels.push({ text, transform: drawnAs, place: place(blockOf(el)) });
+    }
+  }
+  const languageOf = (el) => (langOf(el).match(/^[a-z]{2,3}(?=-|$)/i) || ['en'])[0];
+  const capsStretches = (unit) => {
+    const stretches = [];
+    let open = null, between = '';
+    const end = () => { open = null; };
+    const read = (n, cs) => {
+      if (!/\p{L}/u.test(n.data)) { between += n.data; return; }
+      if (n.parentElement.matches('details:not([open])') || !letterRects(n).length) return;
+      const styled = isCaps(cs);
+      if (!styled && !typedCaps(n.data, cs)) { end(); return; }
+      if (!open) {
+        open = { text: '', styled: false, nodes: [] };
+        between = '';
+        stretches.push(open);
+      }
+      open.text += between + (cs.textTransform === 'uppercase' ? n.data.toLocaleUpperCase(languageOf(n.parentElement)) : n.data);
+      open.styled ||= styled;
+      open.nodes.push(n);
+      between = '';
+    };
+    const visit = (el) => {
+      const cs = getComputedStyle(el);
+      if (cs.display !== 'contents' && !el.checkVisibility({ opacityProperty: true })) return;
+      if (el.tagName === 'BR') { between += ' '; return; }
+      const block = !/inline|ruby|contents/.test(cs.display);
+      if (block) end();
+      for (const n of el.matches(SKIP) ? [] : el.childNodes) {
+        if (n.nodeType === Node.ELEMENT_NODE) visit(n);
+        else if (n.nodeType === Node.TEXT_NODE && cs.visibility === 'visible') read(n, cs);
+      }
+      if (block) end();
+    };
+    visit(unit);
+    return stretches;
+  };
   const caps = [...capsUnits]
     .filter((el) => { for (let e = el.parentElement; e; e = e.parentElement) if (capsUnits.has(e)) return false; return true; })
-    .map((el) => ({
-      place: place(el), text: el.innerText, typed: el.textContent,
-      styled: isCaps(getComputedStyle(el)), lines: lines(el),
-    }));
+    .flatMap((el) => capsStretches(el).map(({ text, styled, nodes }) => ({ place: place(el), text, styled, lines: lines(nodes) })));
   const calendars = [];
   const weekdays = new Map();
   const daysOf = (lang) => {
@@ -260,7 +324,7 @@ READ_JS = (
   for (const lang of new Set([...blocks.map((b) => b.lang), ...calendars.map((c) => c.lang)])) {
     locales[lang] = lang ? safe(lang) : browser;
   }
-  return { blocks, caps, fractions, rtl, calendars, locales, browser };
+  return { blocks, labels, caps, fractions, rtl, calendars, locales, browser };
 }
 """
 )
@@ -296,7 +360,7 @@ def read_page(page, values):
     )
 
 
-def sweep(browser, url, *, values, words, parts, nulls, timeout):
+def sweep(browser, url, *, values, words, parts, timeout):
     loads = []
 
     def one(condition, width, **given):
@@ -310,7 +374,7 @@ def sweep(browser, url, *, values, words, parts, nulls, timeout):
                     {
                         (loc["tag"], "".join(shape[0]))
                         for _, _, _, shape, loc in checks.number_tokens(
-                            Load(condition, width, data), words
+                            Load(condition, width, data)
                         )
                     }
                 )
@@ -330,9 +394,7 @@ def sweep(browser, url, *, values, words, parts, nulls, timeout):
                 and width == conditions.DESKTOP_WIDTH
                 and "vault.offer-end-date" in values
             ):
-                data["offer"] = read_offer(
-                    page, values["vault.offer-end-date"], parts, nulls
-                )
+                data["offer"] = read_offer(page, values["vault.offer-end-date"], parts)
             loads.append(Load(condition, width, data))
 
     plan = [(PAGE, width, {}) for width in WIDTHS]
@@ -353,10 +415,8 @@ def sweep(browser, url, *, values, words, parts, nulls, timeout):
     return loads
 
 
-def read_offer(page, v, parts, nulls):
+def read_offer(page, v, parts):
     name = v["part"]
-    if name in nulls:
-        return f"the part {name} is declared with no selector"
     if name not in parts:
         return None
     first = page.evaluate(PART_JS, parts[name])
@@ -388,19 +448,7 @@ def parse_args(argv):
     )
     p.add_argument("url", help="an http(s) URL, or a local HTML file")
     p.add_argument("--out", required=True, metavar="DIR", help="where text.json goes")
-    p.add_argument(
-        "--parts",
-        dest="declaration",
-        metavar="FILE",
-        help=f"the building session's parts declaration, {probe.DECLARATION}",
-    )
-    p.add_argument(
-        "--part",
-        action="append",
-        default=[],
-        metavar="NAME=SELECTOR",
-        help="a declared part's name and its CSS selector",
-    )
+    probe.part_arguments(p)
     p.add_argument(
         "--words",
         action="append",
@@ -422,22 +470,7 @@ def parse_args(argv):
         help="for each load",
     )
     at = p.parse_args(argv)
-    at.parts, at.nulls = {}, set()
-    if at.declaration:
-        try:
-            with open(at.declaration, encoding="utf8") as fh:
-                at.parts, nulls = probe.declared_parts(fh.read())
-                at.nulls = set(nulls)
-        except OSError as exc:
-            p.error(f"cannot read --parts {at.declaration}: {exc.strerror}")
-        except probe.DeclarationError as exc:
-            p.error(f"--parts {at.declaration}: {exc}")
-    for given in at.part:
-        name, eq, selector = given.partition("=")
-        if not eq or not name.strip() or not selector.strip():
-            p.error(f"--part wants NAME=SELECTOR, got {given!r}")
-        at.parts[name.strip()] = selector.strip()
-        at.nulls.discard(name.strip())
+    at.parts, _ = probe.part_options(p, at)
     try:
         with open(at.table, encoding="utf8") as fh:
             at.values = checks.parse_table(fh.read())
@@ -466,7 +499,6 @@ def main(argv):
                 values=at.values,
                 words=at.lists,
                 parts=at.parts,
-                nulls=at.nulls,
                 timeout=at.timeout,
             )
 

@@ -45,6 +45,11 @@ class ColourSpace(unittest.TestCase):
             colour_space.contrast("#000000", "#FFFFFF"), 21, places=6
         )
 
+    def test_channel_tones_differ_by_the_log_of_each_channels_contrast(self):
+        red, white = colour_space.channel_tones([(255, 0, 0), (255, 255, 255)])
+        for got, ratio in zip(np.exp(white - red), (1, 21, 21), strict=True):
+            self.assertAlmostEqual(got, ratio, places=6)
+
     def test_a_mid_grey_on_white_is_4_54_to_1_and_one_step_lighter_falls_under(self):
         # WCAG's #767676 on white sits just over the 4.5:1 floor: https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum
         self.assertAlmostEqual(

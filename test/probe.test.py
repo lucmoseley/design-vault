@@ -11,6 +11,7 @@ import unittest
 import unittest.mock
 
 import numpy as np
+from playwright.sync_api import Error as PlaywrightError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -44,6 +45,7 @@ NAMES = pathlib.Path(FIXTURES, "cascade-names.html").resolve().as_uri()
 ATTRIBUTE = pathlib.Path(FIXTURES, "cascade-attribute.html").resolve().as_uri()
 LINKED = pathlib.Path(FIXTURES, "cascade-linked.html").resolve().as_uri()
 ODD = pathlib.Path(FIXTURES, "cascade-linked-odd.html").resolve().as_uri()
+POLICY = pathlib.Path(FIXTURES, "cascade-policy.html").resolve().as_uri()
 QUIRKS = pathlib.Path(FIXTURES, "cascade-linked-quirks.html").resolve().as_uri()
 CONDITIONS = (
     pathlib.Path(HERE, "fixtures", "drivers", "conditions.html").resolve().as_uri()
@@ -288,6 +290,116 @@ class Reads(unittest.TestCase):
             (list(measured), list(plain)),
             (["div.wrap > p:nth-of-type(1)", "div.wrap > p:nth-of-type(2)"],) * 2,
         )
+
+    def test_line_reads_count_the_whole_element_or_its_own_text_874(self):
+        page = (
+            "data:text/html,<style>li{width:9em;font:16px monospace}</style>"
+            "<ul><li id=own>one<p>two<br>three</p></li><li id=none><p>four</p></li></ul>"
+        )
+        got = values(
+            page,
+            "A | css:li | lines | >= 1\n"
+            "B | css:li | own-lines | >= 1\n"
+            "C | css:li | measure | present\n",
+        )
+        self.assertEqual(
+            got,
+            [
+                {"li#own": (3, "pass"), "li#none": (1, "pass")},
+                {"li#own": (1, "pass"), "li#none": (0, "miss")},
+                {"li#own": (None, "miss"), "li#none": (None, "miss")},
+            ],
+        )
+
+    def test_a_letters_read_counts_letters_of_any_script_and_no_digit_or_sign_891(self):
+        (got,) = values(
+            "data:text/html;charset=utf-8,<p id=area>85 m² <b>net</b>, 7½ + Ⅳ</p>"
+            "<p id=meal>朝食は7時</p><p id=none>£12.50</p>",
+            "A | css:p | letters | >= 1\n",
+        )
+        self.assertEqual(
+            got, {"p#area": (4, "pass"), "p#meal": (4, "pass"), "p#none": (0, "miss")}
+        )
+
+    def test_only_an_open_details_counts_the_lines_under_its_summary_874(self):
+        for state, want in (("", 2), (" open", 4)):
+            with self.subTest(state):
+                (got,) = values(
+                    f"data:text/html,<div id=w>one<details{state}><summary>two</summary>"
+                    "<div><h3>three</h3>four</div></details></div>",
+                    "A | css:#w | lines | >= 1",
+                )
+                self.assertEqual(got, {"div#w": (want, "pass")})
+
+    def test_a_measure_counts_only_lines_whose_text_runs_on_874(self):
+        wraps = "aaaa bbbb cccc dddd"
+        style = "div,p{width:10ch;margin:0;font:16px monospace}"
+        for name, body, want in (
+            ("one paragraph", wraps, 10),
+            ("one-line blocks", "<div>aa</div><div>bb</div><div>cc</div>", None),
+            (
+                "short blocks around a wrapped one",
+                f"<div>a</div><div>{wraps}</div><div>b</div>",
+                10,
+            ),
+            ("a run cut by a nested paragraph", "aa<p>long</p>bb<p>long</p>cc", None),
+            ("an inline child", "aaaa <b>bbbb</b> cccc dddd", 9),
+            *(
+                (name, f"aaaa bbbb<i style='{css}'></i> cccc dddd", 9)
+                for name, css in (
+                    ("a hidden child", "display:none"),
+                    ("a child with no box", "display:contents"),
+                    ("an inline block", "display:inline-block"),
+                    ("a floated child", "float:right"),
+                    ("an absolute child", "position:absolute"),
+                    ("a fixed child", "position:fixed"),
+                )
+            ),
+            *(
+                (name, f"aaaa bbbb<{tag} style='{css}'>x</{tag}> cccc dddd", 9)
+                for name, tag, css in (
+                    ("a hidden paragraph", "p", "display:none"),
+                    ("a floated paragraph", "p", "float:right;width:0"),
+                    ("an absolute quotation", "blockquote", "position:absolute"),
+                )
+            ),
+            ("lines ended by br", "aa<br>bb<br>cc", None),
+            ("a br that is not drawn", "aaaa bbbb<br style='display:none'> cccc", 9),
+            (
+                "a badge after a word",
+                "aa<i style='position:absolute;top:99px'>bb</i>",
+                None,
+            ),
+            ("a floated word", "aa<i style='float:left;margin-top:40px'>bb</i>", None),
+            ("ruby text", "aaaa <ruby>bbbb</ruby> cccc dddd", 9),
+            ("a word above a block", "aa<div>bb</div>", None),
+            ("a br in an inline child", "aaaa <b>bb<br>cc</b> dddd", None),
+            *(
+                (
+                    f"words clipped by {clip}",
+                    f"aa<i style='position:absolute;width:10ch;{clip}'>{wraps}</i>",
+                    None,
+                )
+                for clip in ("clip:rect(0,0,0,0)", "clip-path:inset(50%25)")
+            ),
+            ("a raised last word", "aaaa bbbb cccc <sup>dd</sup>", 10),
+        ):
+            with self.subTest(name):
+                (got,) = values(
+                    f"data:text/html,<style>{style}</style><div id=w>{body}</div>",
+                    "A | css:#w | measure | present",
+                )
+                self.assertEqual(got["div#w"][0], want)
+
+    def test_a_line_read_of_the_parent_is_not_the_elements_own_874(self):
+        for read in ("lines", "own-lines"):
+            with self.subTest(read):
+                got = values(
+                    "data:text/html,<div>one<br>two<br><b id=b>three</b></div>",
+                    f"A | css:b | {read} | = 1\n"
+                    f"B | css:b where {read} = 1 | parent {read} | = 3",
+                )
+                self.assertEqual(got, [{"b#b": (1, "pass")}, {"b#b": (3, "pass")}])
 
     def test_a_value_it_cannot_compare_is_not_judged(self):
         (got,) = values(CASCADE, "A | css:#var-short | style:margin | >= 4px\n")
@@ -957,6 +1069,16 @@ class Sweep(unittest.TestCase):
         self.assertEqual(from_file, served)
         self.assertEqual(from_file[0][0][0], {"p#bare": "", "p#unitless": "20px"})
 
+    def test_a_linked_sheet_reads_from_a_file_that_refuses_added_styles_939(self):
+        table = "A | css:p | authored:color | present\nB | sheet where selector matches #wide | decl:color | present"
+        for text in table.splitlines():
+            with self.subTest(text):
+                from_file = self.asked(POLICY, text, [320, 330])
+                with localhost.served(directory=FIXTURES) as base:
+                    served = self.asked(f"{base}/cascade-policy.html", text, [320, 330])
+                self.assertEqual(from_file, served)
+                self.assertTrue(from_file[0][0][0])
+
     def test_a_linked_sheet_with_an_odd_address_reads_as_over_http_850(self):
         table = "A | css:p | authored:color | present\nB | sheet | decl:color | present"
         from_file, _ = self.asked(ODD, table, [320, 330])
@@ -1041,6 +1163,30 @@ class Sweep(unittest.TestCase):
                 values(page.as_uri(), "A | sheet | decl:color | present")
         self.assertEqual(said.getvalue().count("gone.css is left out"), 1)
 
+    def test_a_linked_sheet_with_an_import_reads_where_the_page_refuses_added_styles_939(
+        self,
+    ):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, css in (
+                ("p", '@import "q.css";\n#a { color: rgb(1, 2, 3); }'),
+                ("q", "#b { color: rgb(4, 5, 6); }"),
+            ):
+                pathlib.Path(folder, f"{name}.css").write_text(css, encoding="utf8")
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                '<!doctype html><meta http-equiv="Content-Security-Policy" content="style-src file:">'
+                '<link rel="stylesheet" href="p.css"><p id="a">Text</p><p id="b">Text</p>',
+                encoding="utf8",
+            )
+            sheet, _ = self.asked(
+                page.as_uri(), "A | sheet | decl:color | present", [320]
+            )
+            authored, _ = self.asked(
+                page.as_uri(), "A | css:p | authored:color | present", [320]
+            )
+        self.assertEqual(sheet, [[{"#a": "rgb(1, 2, 3)"}]])
+        self.assertEqual(authored, [[{"p#a": "rgb(1, 2, 3)", "p#b": "rgb(4, 5, 6)"}]])
+
     def test_a_linked_sheet_s_rules_are_selected_from_a_file_850(self):
         table = "A | sheet where decl:src matches local | decl:size-adjust | present"
         (from_file,) = values(LINKED, table)
@@ -1096,6 +1242,46 @@ class Sweep(unittest.TestCase):
         self.assertEqual(len(over.subjects), 5)
         self.assertEqual([s.value for s in first.subjects], ["300px"])
         self.assertEqual(scrolled, [0, 0, 0])
+
+    PHOTO = (
+        "background-image: url(data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=)"
+    )
+
+    def over_image(self, body):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(f"<!doctype html>{body}", encoding="utf8")
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                (got,) = probe.read(at, probe.parse("A | css:.at | over-image | = 1"))
+                scrolled = at.evaluate("() => [scrollX, scrollY]")
+        self.assertEqual(scrolled, [0, 0])
+        return [s.value for s in got.subjects]
+
+    def test_a_centre_no_scroll_brings_on_screen_is_over_no_image_903(self):
+        for name, body in (
+            (
+                "clipped",
+                f'<div style="overflow: clip; width: 300px; {self.PHOTO}">'
+                '<svg class="at" width="3000" height="50" style="display: block"></svg></div>',
+            ),
+            (
+                "fixed",
+                f'<body style="{self.PHOTO}"><div class="at" style="position: fixed;'
+                ' left: -200px; width: 300px; height: 50px"></div><p style="height: 3000px">',
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.over_image(body), [0])
+
+    def test_a_smooth_scrolling_page_is_read_at_the_scrolled_centre_903(self):
+        self.assertEqual(
+            self.over_image(
+                "<style>html { scroll-behavior: smooth }</style>"
+                f'<div style="margin-top: 3000px; {self.PHOTO}"><a class="at">One</a></div>'
+                '<div><a class="at">Two</a></div>'
+            ),
+            [1, 0],
+        )
 
     def test_an_over_image_read_puts_a_slotted_scroller_back_924(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1160,6 +1346,18 @@ class Sweep(unittest.TestCase):
         ):
             with self.assertRaisesRegex(probe.ProbeError, "names a pseudo-element"):
                 values(CASCADE, table)
+
+    def test_a_cell_that_is_not_drawn_is_in_no_column_904(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                '<!doctype html><table id="t"><tr><td hidden>Sea</td><td>Twin</td></tr></table>',
+                encoding="utf8",
+            )
+            (found,) = values(
+                page.as_uri(), "A | all css:td | distinct text within column | <= 1"
+            )
+        self.assertEqual(set(found), {"(none)", "table#t column 1"})
 
     def test_a_scroller_no_script_can_reach_hides_no_later_selection_924(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1327,24 +1525,27 @@ class Refusals(unittest.TestCase):
                     r"--heights wants three heights in px, e\.g\. \d+,\d+,\d+\n",
                 )
 
-    def test_the_parts_declaration_maps_part_lines_and_part_overrides_it(self):
+    def t_part(self, *args):
         with tempfile.TemporaryDirectory() as out:
-            run_at = declaring(out)
+            r = declaring(out)(*args)
+            self.assertIn(r.returncode, (0, 1), r.stderr)
+            with open(os.path.join(out, "probe.json"), encoding="utf8") as fh:
+                got = json.load(fh)
+        return r.returncode, got["answers"]["T-PART"], got["parts"]
 
-            def t_part(*args):
-                r = run_at(*args)
-                self.assertIn(r.returncode, (0, 1), r.stderr)
-                with open(os.path.join(out, "probe.json"), encoding="utf8") as fh:
-                    return r.returncode, json.load(fh)["answers"]["T-PART"]
+    def test_the_parts_declaration_maps_part_lines_and_part_overrides_it(self):
+        hero = '{"declared": {"hero": ".hero"}}'
+        self.assertEqual(self.t_part(hero), self.t_part(None, "--part", "hero=.hero"))
+        self.assertEqual(self.t_part(hero)[1], "fail")
+        over = self.t_part(hero, "--part", "hero=.nothing")
+        self.assertEqual(over[1], "no match")
 
-            hero = '{"declared": {"hero": ".hero", "form": null}}'
-            self.assertEqual(t_part(hero), t_part(None, "--part", "hero=.hero"))
-            self.assertEqual(t_part(hero)[1], "fail")
-            self.assertEqual(t_part(hero, "--part", "hero=.nothing")[1], "no match")
-            unselected = '{"declared": {"hero": null}}'
-            self.assertEqual(
-                t_part(unselected, "--part", "hero=.nothing")[1], "no match"
-            )
+    def test_a_part_line_on_a_part_declared_null_selects_nothing_933(self):
+        names = ["hero", "form", "card", "tag", "badge"]
+        null = json.dumps({"declared": dict.fromkeys(names)})
+        _, answer, parts = self.t_part(null)
+        self.assertEqual((answer, list(parts)), ("no match", names))
+        self.assertEqual(self.t_part(null, "--part", "hero=.hero")[1], "fail")
 
     def test_it_refuses_a_parts_declaration_it_cannot_use_naming_the_way_out(
         self,
@@ -1352,10 +1553,6 @@ class Refusals(unittest.TestCase):
         form = '{"declared": {<part>: <its CSS selector, or null>}}'
         with tempfile.TemporaryDirectory() as out:
             run_at = declaring(out)
-            r = run_at('{"declared": {"hero": null}}')
-            self.assertEqual(r.returncode, 2)
-            self.assertIn("declares hero with no selector", r.stderr)
-            self.assertIn("give one with --part", r.stderr)
             for text, why in (
                 ("{", "is not JSON"),
                 ('{"parts": []}', 'has no "declared" object'),
@@ -1501,6 +1698,25 @@ class Grammar(unittest.TestCase):
             ("pass", 1.0),
         )
 
+    def test_page_tint_is_the_lesser_of_a_grounds_chroma_and_its_distance_893(self):
+        navy, grey, amber = [15, 20, 27, 255], [18, 18, 18, 255], [60, 45, 22, 255]
+        for name, pair, tinted in (
+            ("a wash of another hue", [amber, navy], True),
+            ("a wash on a grey page", [amber, grey], True),
+            ("a grey on a tinted page", [grey, amber], False),
+            (
+                "a tint near the page's own",
+                [[31, 42, 66, 255], [24, 34, 56, 255]],
+                False,
+            ),
+            ("the page itself", [amber, amber], False),
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.judge("A | css:p | page-tint | >= 0.025", [{"pair": pair}])[0],
+                    "pass" if tinted else "miss",
+                )
+
     def test_the_chroma_share_counts_each_drawn_pixel_across_tiles(self):
         tiles = [
             np.array([[[255, 0, 0], [255, 0, 0]], [[0, 0, 255], [0, 0, 0]]], np.uint8),
@@ -1510,6 +1726,19 @@ class Grammar(unittest.TestCase):
         self.assertEqual(
             probe._pixels(read, probe._histogram(iter(tiles))), (0.6667, None)
         )
+
+    def test_a_frame_the_page_drops_mid_read_is_skipped_and_any_other_error_is_not_894(
+        self,
+    ):
+        def page(detached):
+            frame = unittest.mock.Mock()
+            frame.frame_element.side_effect = PlaywrightError("Frame was detached")
+            frame.is_detached.return_value = detached
+            return unittest.mock.Mock(**{"main_frame.child_frames": [frame]})
+
+        probe._cover_framed_pages(page(detached=True))
+        with self.assertRaises(PlaywrightError):
+            probe._cover_framed_pages(page(detached=False))
 
     def test_a_bad_line_is_refused(self):
         for line, why in (

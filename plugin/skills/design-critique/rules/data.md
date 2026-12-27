@@ -133,8 +133,8 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - status: live
 
 ### vault.chart-carried
-- applies-when: web-surface; every chart mark `vault.chart-contrast` lists as exempt
-- question: Is each chart mark `vault.chart-contrast` lists as exempt one a visitor does not need to read the chart: a gridline no value is read against, a mark whose data a label or value on the chart carries, or a decorative mark that carries no data and that nothing is read from?
+- applies-when: web-surface; every chart mark `vault.chart-contrast` or `vault.theme-contrast` lists as exempt
+- question: Is each chart mark `vault.chart-contrast` or `vault.theme-contrast` lists as exempt one a visitor does not need to read the chart: a gridline no value is read against, a mark whose data a label or value on the chart carries, or a decorative mark that carries no data and that nothing is read from?
 - answered-by: look
 - writes: chart mark contrast
 - yields-to: vault.chart-contrast
@@ -142,7 +142,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Declare a chart mark `unneeded-mark` only where it is a gridline no value is read against, its data is labelled on the chart, or it is decorative, carrying no data and nothing read from it; a band or shade marking a span or region a visitor reads is not decorative. Give any other faint mark 3:1.
+- target: Declare a chart mark `unneeded-mark` only where it is a gridline no value is read against, its data is labelled on the chart, or it is decorative, carrying no data and nothing read from it; a band or shade marking a span or region a visitor reads is not decorative. Give any other faint mark 3:1, or 4.5:1 under more contrast.
 - parts: chart
 - reasons: design-critique/references/layout-and-data.md#chart-marks
 - ledger: COL-3

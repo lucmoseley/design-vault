@@ -7,8 +7,10 @@ import json
 import os
 import pathlib
 import re
+import shutil
 import sys
 import tempfile
+import time
 import types
 import unittest
 import unittest.mock
@@ -18,6 +20,7 @@ sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
 from progress_lines import counted, runs, ticks  # noqa: E402
 import localhost  # noqa: E402
+import refused_styles  # noqa: E402
 import roomy  # noqa: E402
 
 SCRIPT = os.path.join(
@@ -42,6 +45,11 @@ pathlib.Path(NO_CHANGE).write_text(
 RECORDS = ["--widths", "390-1400", "--step", "310", "--records"]
 DEVICES = ["--widths", "320-2560", "--step", "320", "--records"]
 PHONE = ["--widths", "320-320", "--records"]
+OFF_LINE = (
+    "starts its text at {} px, off the {} px edge the page's other sections share"
+)
+# guess, #937: long enough that a reader which does not wait misses the picture
+LATE_S = 0.5
 NOT_IN_BAR = "sits at {}, not in a bar along the bottom an app's nav takes under 600 px"
 RECORD_FACTS = [
     "--parts",
@@ -49,11 +57,16 @@ RECORD_FACTS = [
     "--brief",
     "kind=site",
 ]
+PHONE_AND_DESK = ["--widths", "320-1280", "--step", "960", "--records"]
 FOCAL_BOX = "1100,350,200,200"
 RUNS = {
     "overflow": ("overflow.html", ["--widths", "320-620"]),
     "nested": ("nested.html", ["--widths", "320-620"]),
     "probe": ("probe.html", ["--widths", "420-430"]),
+    "refused": (
+        refused_styles.refusing(os.path.join(FIXTURES, "probe.html"), SCRATCH.name),
+        ["--widths", "420-430"],
+    ),
     "cut": ("cut.html", ["--widths", "320-520"]),
     "clip": ("clip.html", ["--widths", "320-420", "--step", "100"]),
     "deferred": ("deferred.html", ["--widths", "320-320"]),
@@ -148,13 +161,37 @@ RUNS = {
     "nav-fixed": ("nav-fixed-in-header.html", [*DEVICES, "--brief", "kind=app"]),
     "nav-footer-list": ("nav-footer-list.html", PHONE),
     "nav-rows": ("nav-rows.html", PHONE),
+    "nav-bar-then-row": ("nav-bar-then-row.html", [*DEVICES, "--brief", "kind=app"]),
     "columns-clean": ("tier01-columns-clean.html", RECORDS),
     "columns-fault": ("tier01-columns-fault.html", RECORDS),
     "columns-beside": ("tier01-columns-beside.html", RECORDS),
+    "cards-clean": ("tier01-cards-clean.html", RECORDS),
+    "cards-fault": ("tier01-cards-fault.html", RECORDS),
+    "grounds-clean": ("tier01-grounds-clean.html", RECORDS),
+    "grounds-fault": ("tier01-grounds-fault.html", RECORDS),
+    "paper-fault": ("tier01-paper-fault.html", RECORDS),
+    "lines-fault": ("tier01-lines-fault.html", RECORDS),
+    "shell-clean": ("tier01-shell-clean.html", RECORDS),
+    "screen-clean": ("tier01-screen-clean.html", RECORDS),
+    "panels-clean": ("tier01-panels-clean.html", RECORDS),
+    "panels-fault": ("tier01-panels-fault.html", RECORDS),
+    "bleed-fault": ("tier01-bleed-fault.html", RECORDS),
     "records-gaps": (
         "tier01-gaps.html",
         [*RECORDS, "--parts", os.path.join(FIXTURES, "tier01-gaps-parts.json")],
     ),
+    "hidden-labels": ("hidden-labels.html", PHONE),
+    "cut-labels": ("cut-labels.html", PHONE),
+    "hidden-headings": (
+        "hidden-headings.html",
+        [
+            *("--widths", "1280-1280", "--records", "--brief", "page=default"),
+            *("--parts", os.path.join(FIXTURES, "tier01-parts.json")),
+        ],
+    ),
+    "hidden-items": ("hidden-items.html", [*PHONE_AND_DESK, "--brief", "kind=site"]),
+    "shut-by-clip": ("shut-by-clip.html", PHONE),
+    "shut-items": ("shut-items.html", [*PHONE_AND_DESK, "--brief", "kind=site"]),
     "main-grid": ("tier01-main-grid.html", ["--widths", "700-700", "--records"]),
     "reading-column": (
         "tier01-reading-column.html",
@@ -163,6 +200,42 @@ RUNS = {
     "reading-wide": (
         "tier01-reading-wide.html",
         ["--widths", "1400-1400", "--records", "--brief", "page=reading"],
+    ),
+    **{
+        f"fill-{name}-{role}": (
+            f"fill-{name}.html",
+            [
+                *("--widths", span, "--step", "253", "--records"),
+                *("--brief", f"page={role}"),
+                *("--parts", os.path.join(FIXTURES, "tier01-parts.json")),
+            ],
+        )
+        for name, span, roles in (
+            ("routine", "1536-1536", ("reading", "default", "canvas")),
+            ("narrow-list", "1283-1536", ("reading", "default")),
+            ("columns", "1030-1536", ("reading", "default")),
+            ("index", "1030-1536", ("reading", "default")),
+            ("pane", "1100-1353", ("reading", "default")),
+            ("gutters", "1024-1024", ("reading", "default")),
+            ("article", "1536-1536", ("reading",)),
+            ("blocks", "1536-1536", ("reading",)),
+            ("essay", "1536-1536", ("reading",)),
+            ("table", "1536-1536", ("reading",)),
+            ("posts", "1536-1536", ("reading",)),
+            ("shell", "1536-1536", ("reading",)),
+            ("settings", "1536-1536", ("default",)),
+            ("questions", "1536-1536", ("default",)),
+            ("one-screen", "1536-1536", ("reading",)),
+        )
+        for role in roles
+    },
+    "fill-narrow-window": (
+        "fill-routine.html",
+        [
+            *("--widths", "390-900", "--step", "510"),
+            *("--records", "--brief", "page=reading"),
+            *("--parts", os.path.join(FIXTURES, "tier01-parts.json")),
+        ],
     ),
     "records-narrow": (
         "tier01-fault.html",
@@ -678,6 +751,11 @@ class Detectors(unittest.TestCase):
         )
         self.assertTrue(all("hidden under" in d for _, _, _, d in found))
         self.assertIn("p.caption text and", stdout)
+
+    def test_a_page_that_refuses_added_styles_gets_the_same_answers_939(self):
+        code, stdout, stderr, found, _ = DONE["refused"]
+        self.assertEqual(code, 1, stdout + stderr)
+        self.assertEqual(found["ranges"], DONE["probe"][3]["ranges"])
 
     def test_captions_hidden_for_a_screen_reader_over_a_photo_do_not_overlap_it(
         self,
@@ -1472,6 +1550,45 @@ class Records(unittest.TestCase):
             ],
         )
 
+    def assert_answers(self, run, answers):
+        code, stdout, stderr, found, _ = DONE[run]
+        self.assertEqual(code, 0, stdout + stderr)
+        for record, answer in answers.items():
+            self.assertEqual(found["records"]["answers"][record], answer, record)
+            self.assertIn(f"\n{record}: {answer}\n", stdout)
+
+    def test_a_label_hidden_for_a_screen_reader_is_in_no_pair_or_row_896(self):
+        self.assert_answers(
+            "hidden-labels",
+            {"vault.label-value-stack": "no match", "vault.row-wrap": "no match"},
+        )
+
+    def test_a_label_a_reader_sees_cut_off_fails_out_of_a_hidden_box_too_896(self):
+        planted = plants("cut-labels.html")
+        self.assertEqual({len(rows) for rows in planted.values()}, {4})
+        self.assert_each_plant_fails("cut-labels", planted)
+
+    def test_an_item_hidden_for_a_screen_reader_is_not_behind_a_menu_896(self):
+        self.assert_answers(
+            "hidden-items",
+            {
+                "vault.breadcrumb-narrow": "pass",
+                "vault.nav-by-width": "pass",
+                "vault.nav-wide": "pass",
+                "vault.side-pane": "no match",
+                "vault.visible-nav": "pass",
+            },
+        )
+
+    def test_a_footer_band_is_as_wide_with_a_heading_hidden_for_a_screen_reader_896(
+        self,
+    ):
+        self.assert_answers("hidden-headings", {"vault.content-width": "pass"})
+
+    def test_an_item_shut_away_from_every_reader_is_behind_a_menu_896(self):
+        for run in ("shut-items", "shut-by-clip"):
+            self.assert_each_plant_fails(run, plants(f"{run}.html"))
+
     def test_a_main_element_laid_as_the_grid_has_its_children_held_to_its_lines(self):
         got = self.assert_each_plant_fails("main-grid", plants("tier01-main-grid.html"))
         self.assertIn(
@@ -1501,6 +1618,61 @@ class Records(unittest.TestCase):
 
         self.assertEqual(width("reading-column"), [])
         self.assertEqual(width("reading-wide"), ["main > img"])
+
+    def width_faults(self, run, answer):
+        code, stdout, stderr, found, _ = DONE[run]
+        self.assertEqual(code, 1 if answer == "fail" else 0, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.content-width"], answer)
+        return [
+            (r["subject"], r["detail"].split(",")[0])
+            for r in found["records"]["ranges"]
+            if r["kind"] == "content-width"
+        ]
+
+    def test_a_long_page_of_like_items_in_a_narrow_column_fails_whatever_its_role_774(
+        self,
+    ):
+        items = " with its list or repeated blocks"
+        for run, faults in {
+            "fill-routine-reading": [("ol#moves", f"fills 704 px{items}")],
+            "fill-routine-default": [("div.wrap", "caps the main content at 704 px")],
+            "fill-narrow-list-reading": [("ul#steps", f"fills 504 px{items}")],
+            "fill-narrow-list-default": [("ul#steps", f"fills 504 px{items}")],
+            "fill-posts-reading": [("main#posts", f"fills 704 px{items}")],
+            "fill-shell-reading": [("ul#steps", f"fills 480 px{items}")],
+        }.items():
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "fail"), faults)
+
+    def test_like_items_that_fill_the_width_pass_with_their_line_length_774(self):
+        for name in ("columns", "index", "pane", "gutters"):
+            for role in ("reading", "default"):
+                run = f"fill-{name}-{role}"
+                with self.subTest(run):
+                    self.assertEqual(self.width_faults(run, "pass"), [])
+                    self.assertEqual(
+                        DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
+                    )
+
+    def test_controls_and_boxed_items_count_toward_the_filled_width_774(self):
+        for run in ("fill-settings-default", "fill-questions-default"):
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "pass"), [])
+
+    def test_prose_a_table_one_screen_a_canvas_and_a_narrow_window_owe_no_filled_width_774(
+        self,
+    ):
+        for run, answer in {
+            "fill-article-reading": "pass",
+            "fill-blocks-reading": "pass",
+            "fill-essay-reading": "pass",
+            "fill-table-reading": "pass",
+            "fill-one-screen-reading": "pass",
+            "fill-routine-canvas": "no match",
+            "fill-narrow-window": "no match",
+        }.items():
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, answer), [])
 
     def test_the_narrow_checks_read_a_partial_sweeps_narrowest_width_or_say_they_cannot(
         self,
@@ -1652,6 +1824,10 @@ class Records(unittest.TestCase):
             ],
         )
 
+    def test_a_footers_bottom_bar_is_judged_where_it_becomes_a_row_890(self):
+        got = [f[:3] for f in self.faults_of("nav-bar-then-row", "nav-place")]
+        self.assertEqual(got, [(640, 2560, "footer > nav")])
+
     def test_a_list_of_links_with_running_text_is_no_nav_strip_867(self):
         for run in ("nav-footer-list", "nav-card-strip"):
             self.assertEqual(self.faults_of(run, "nav-strip"), [], run)
@@ -1685,20 +1861,184 @@ class Records(unittest.TestCase):
             fault["ranges"],
         )
 
-    def test_a_record_table_with_no_phone_width_line_exits_2(self):
-        with tempfile.TemporaryDirectory() as out:
-            table = pathlib.Path(out, "t.table")
-            table.write_text("vault.false-floor | fold | none\n")
-            r = run_it(
-                os.path.join(FIXTURES, "tier01-clean.html"),
-                "--out",
-                out,
-                "--records",
-                "--table",
-                table,
+    def test_text_in_a_visible_box_keeps_the_line_by_either_edge_905(self):
+        for name in ("cards-clean", "panels-clean"):
+            self.assertEqual(self.faults_of(name, "text-edge"), [], name)
+            answers = DONE[name][3]["records"]["answers"]
+            self.assertEqual(answers["vault.alignment-lines"], "pass", name)
+
+    def test_text_and_box_both_off_the_line_or_no_visible_box_fails_905(self):
+        for name, want in (
+            (
+                "cards-fault",
+                [
+                    ("section#f-band", OFF_LINE.format(64, 32)),
+                    (
+                        "section#f-card-off",
+                        OFF_LINE.format("96 px and the box around it at 64", 32),
+                    ),
+                    ("section#f-clear-border", OFF_LINE.format(65, 32)),
+                    ("section#f-clear-oklch", OFF_LINE.format(65, 32)),
+                    ("section#f-clear-shadow", OFF_LINE.format(64, 32)),
+                    ("section#f-rule-above", OFF_LINE.format(64, 32)),
+                    ("section#f-same-fill", OFF_LINE.format(64, 32)),
+                    ("section#f-same-shadow", OFF_LINE.format(64, 32)),
+                    ("section#f-shadow-above", OFF_LINE.format(64, 32)),
+                    ("section#f-shadow-none", OFF_LINE.format(64, 32)),
+                    ("section#f-shadow-right", OFF_LINE.format(64, 32)),
+                ],
+            ),
+            (
+                "panels-fault",
+                [
+                    (
+                        "section#f-panel",
+                        OFF_LINE.format("96 px and the box around it at 32", 64),
+                    ),
+                    ("section#f-same-as-page", OFF_LINE.format(96, 64)),
+                ],
+            ),
+            ("bleed-fault", [("section#f-bleed", OFF_LINE.format(64, 32))]),
+        ):
+            got = sorted({f[2:] for f in self.faults_of(name, "text-edge")})
+            self.assertEqual(got, want, name)
+
+    def test_a_boxs_left_edge_is_read_from_the_rendered_page_937(self):
+        for name, want in (
+            ("grounds-clean", []),
+            ("shell-clean", []),
+            ("screen-clean", []),
+            (
+                "grounds-fault",
+                [
+                    (f"section#f-{at}", OFF_LINE.format(64, 32))
+                    for at in (
+                        "faint",
+                        "full-bleed",
+                        "glow",
+                        "ruled",
+                        "spread",
+                        "striped",
+                        "tick-glow",
+                        "ticked",
+                    )
+                ],
+            ),
+            (
+                "paper-fault",
+                [
+                    (
+                        "section#f-drawer",
+                        OFF_LINE.format("3016 px and the box around it at 3000", 48),
+                    ),
+                    ("section#f-sheet", OFF_LINE.format(80, 48)),
+                ],
+            ),
+        ):
+            got = sorted({f[2:] for f in self.faults_of(name, "text-edge")})
+            self.assertEqual(got, want, name)
+            answer = DONE[name][3]["records"]["answers"]["vault.alignment-lines"]
+            self.assertEqual(answer, "fail" if want else "pass", name)
+
+    def test_the_shared_line_is_the_one_most_sections_start_on_937(self):
+        got = sorted({f[2:] for f in self.faults_of("lines-fault", "text-edge")})
+        self.assertEqual(
+            got,
+            [
+                ("section#f-off", OFF_LINE.format(48, 32)),
+                (
+                    "section#f-off-card",
+                    OFF_LINE.format("88 px and the box around it at 56", 32),
+                ),
+                ("section#f-off-filled", OFF_LINE.format(48, 32)),
+            ],
+        )
+
+    def test_text_within_a_pixel_keeps_the_line_whatever_boxes_share_937(self):
+        def column(*texts):
+            sections = [
+                {"subject": f"s{n}", "text": text, "boxes": [[n, 16]] if n else []}
+                for n, text in enumerate(texts)
+            ]
+            return [{"whose": "the page's other sections", "sections": sections}]
+
+        records = layout.records
+        near, apart = column(33, 32, 32, 32), column(34, 32, 32, 32)
+        self.assertEqual(records.text_edge_faults(near, {1, 2, 3}), [])
+        for visible, line in (({1, 2, 3}, 16), (set(), 32)):
+            self.assertEqual(
+                [f["detail"] for f in records.text_edge_faults(apart, visible)],
+                [OFF_LINE.format(34, line)],
             )
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("no phone-width line", r.stderr)
+
+    def test_reading_the_edges_leaves_the_page_as_it_was_937(self):
+        url = pathlib.Path(FIXTURES, "tier01-shell-clean.html").as_uri() + "#/inbox"
+        with tempfile.TemporaryDirectory() as out:
+            r = run_it(
+                *(url, "--out", out, "--widths", "700-1320", "--step", "310"),
+                *("--cta", ".book", "--records"),
+            )
+            with open(os.path.join(out, "layout.json"), encoding="utf8") as fh:
+                found = json.load(fh)
+        self.assertEqual(r.returncode, 1, r.stderr)
+        self.assertEqual([x for x in found["ranges"] if x["kind"] == "cta"], [])
+        faults = [x for x in found["records"]["ranges"] if x["kind"] == "text-edge"]
+        self.assertEqual(faults, [])
+
+    def test_a_card_passes_over_a_band_image_that_comes_late_and_fails_where_none_comes_937(
+        self,
+    ):
+        class LatePicture(localhost.QuietFiles):
+            def do_GET(self):  # noqa: N802 - the name http.server calls
+                if self.path.endswith(".svg"):
+                    time.sleep(LATE_S)
+                super().do_GET()
+
+        def subjects(served, out):
+            with localhost.served(LatePicture, directory=served) as origin:
+                r = run_it(
+                    *(f"{origin}/tier01-late-clean.html", "--out", out),
+                    *("--widths", "700-700", "--records"),
+                )
+            self.assertEqual(r.returncode, 1, r.stderr)
+            with open(os.path.join(out, "layout.json"), encoding="utf8") as fh:
+                ranges = json.load(fh)["records"]["ranges"]
+            return [x["subject"] for x in ranges if x["kind"] == "text-edge"]
+
+        band = "main > section.band:nth-of-type({})"
+        with (
+            tempfile.TemporaryDirectory() as served,
+            tempfile.TemporaryDirectory() as out,
+        ):
+            shutil.copy(os.path.join(FIXTURES, "tier01-late-clean.html"), served)
+            self.assertEqual(
+                sorted(subjects(served, out)), [band.format(3), band.format(5)]
+            )
+            pathlib.Path(served, "band.svg").write_text(
+                "<svg xmlns='http://www.w3.org/2000/svg' width='8' height='8'><path fill='#446' d='M0 0h8v8H0z'/></svg>"
+            )
+            self.assertEqual(subjects(served, out), [])
+
+    def test_a_record_table_missing_a_line_its_checks_read_exits_2(self):
+        width = "vault.content-width | content-width | reading 864 or text in 2/3, default 1020-1300\n"
+        phone = "vault.content-columns | phone-width | under 600\n"
+        for lines, lacks in (
+            ("vault.false-floor | fold | none\n", "no phone-width line"),
+            (width + phone, "no line-length line"),
+        ):
+            with self.subTest(lacks), tempfile.TemporaryDirectory() as out:
+                table = pathlib.Path(out, "t.table")
+                table.write_text(lines)
+                r = run_it(
+                    os.path.join(FIXTURES, "tier01-clean.html"),
+                    "--out",
+                    out,
+                    "--records",
+                    "--table",
+                    table,
+                )
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn(lacks, r.stderr)
 
     def test_a_check_lacking_its_part_or_brief_fact_is_not_judged_and_says_why(self):
         code, stdout, stderr, found, _ = DONE["records-bare"]
@@ -1720,6 +2060,251 @@ class Records(unittest.TestCase):
         _, stdout, _, found, _ = DONE["clean"]
         self.assertIsNone(found["records"])
         self.assertNotIn("records, by", stdout)
+
+
+LINKS = "".join(
+    f'<li><a href="/{at.lower()}">{at}</a></li>' for at in ("Gym", "Food", "Sleep")
+)
+
+
+def nav(label=None, attrs=""):
+    named = "" if label is None else f'aria-label="{label}"'
+    return f"<nav {named} {attrs}><ul>{LINKS}</ul></nav>"
+
+
+ARTICLE = "<main><h1>What to log</h1><p>Weight, sets and reps.</p></main>"
+RELATED = '<h2 id="related">Related pages</h2>' + nav(attrs='aria-labelledby="related"')
+CONTENTS = nav("On this page")
+PINNED = "position:fixed;bottom:0;left:0;right:0"
+NAV_RECORDS = ("vault.nav-by-width", "vault.nav-wide", "vault.visible-nav")
+NAV_TABLE = """vault.nav-by-width | nav-place | under 600
+vault.nav-wide | nav-wide | from 1024
+vault.visible-nav | visible-nav | at most 4 links
+vault.content-columns | phone-width | under 600
+"""
+
+
+class MainNavigation(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        stack = contextlib.ExitStack()
+        cls.addClassCleanup(stack.close)
+        cls.browser = stack.enter_context(layout.runner.chromium())
+        cls.folder = pathlib.Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        (cls.folder / "nav.table").write_text(NAV_TABLE)
+
+    def judged(self, body, kind, *extra, css=""):
+        page = self.folder / "page.html"
+        page.write_text(
+            '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            f"<style>body,ul{{margin:0;padding:0;list-style:none}}{css}</style></head>"
+            f"<body>{body}</body></html>\n"
+        )
+        _, at = layout.parse(
+            [
+                *(str(page), "--out", str(self.folder), "--records"),
+                *("--table", str(self.folder / "nav.table")),
+                *("--brief", f"kind={kind}", *extra),
+            ]
+        )
+        rec = layout.Records(at)
+        viewer = layout.Viewer(self.browser, at, rec)
+        for width in (320, 1280):
+            rec.take(layout.at_width(viewer, at, width, rec)[4])
+        rec.settle_navs()
+        for opened in viewer.pages.values():
+            opened.context.close()
+        faults = [(w, f) for w, found in rec.found.items() for f in found]
+        by_mode = {f["kind"]: True for _, f in faults}
+        answers = records.answers(at.checks, by_mode, rec.seen, at.unmet)
+        return [answers[r] for r in NAV_RECORDS], [
+            (w, f["subject"]) for w, f in faults if f["kind"] == "nav-place"
+        ]
+
+    def assert_judged(
+        self, body, answers, faults, *extra, kinds=("app", "site"), css=""
+    ):
+        for kind in kinds:
+            with self.subTest(body=body, kind=kind):
+                got = self.judged(body, kind, *extra, css=css)
+                self.assertEqual(got, (answers, faults))
+
+    def test_a_labelled_list_in_a_footer_or_main_is_not_the_main_navigation_890(self):
+        for body in (
+            f"{ARTICLE}<footer>{RELATED}</footer>",
+            f'{ARTICLE}<div role="contentinfo">{RELATED}</div>',
+            f"{ARTICLE}<footer>{nav('Site map')}</footer>",
+            f"<main><h1>What to log</h1>{CONTENTS}<p>Weight.</p></main>",
+            f'<div role="main"><h1>What to log</h1>{CONTENTS}</div>',
+            '<main><h1>What to log</h1><aside style="position:sticky;top:0">'
+            f"{CONTENTS}</aside><p>Weight.</p></main>",
+        ):
+            self.assert_judged(body, ["no match"] * 3, [])
+
+    def test_a_footer_list_a_short_page_ends_on_is_no_bottom_bar_890(self):
+        for above in (
+            ARTICLE,
+            '<main style="flex:1;overflow-x:hidden"><h1>What to log</h1></main>',
+            '<main style="flex:1;display:flex"><textarea></textarea></main>',
+            f'{ARTICLE}<div style="height:80px;overflow:auto"><p>Cards</p></div>',
+            '<aside style="position:fixed;top:0;bottom:0;right:0;overflow:auto">Menu'
+            f"</aside>{ARTICLE}",
+            '<aside style="position:absolute;left:-300px;width:200px;height:100vh;'
+            f'overflow:auto">Menu</aside>{ARTICLE}',
+        ):
+            self.assert_judged(
+                f"{above}<footer>{RELATED}</footer>",
+                ["no match"] * 3,
+                [],
+                css="body{display:flex;flex-direction:column;min-height:100vh}"
+                "footer{margin-top:auto}nav{height:60px}nav ul{height:100%;overflow:auto}",
+            )
+
+    def test_a_footers_main_or_unlabelled_navigation_is_still_judged_890(self):
+        for named in (
+            nav("Main"),
+            nav("Primary"),
+            nav("Site"),
+            nav("Hostel main navigation"),
+            nav(),
+            nav(" ", attrs="aria-labelledby=gone"),
+        ):
+            self.assert_judged(
+                f"{ARTICLE}<footer>{named}</footer>",
+                ["fail", "pass", "pass"],
+                [(320, "footer > nav"), (1280, "footer > nav")],
+            )
+
+    def test_the_main_navigation_is_found_after_a_labelled_footer_list_890(self):
+        self.assert_judged(
+            f'<footer>{RELATED}</footer><div id="late">{nav("Main")}</div>{ARTICLE}',
+            ["fail", "pass", "pass"],
+            [(320, "div#late > nav"), (1280, "div#late > nav")],
+        )
+
+    def test_navigation_in_a_header_inside_main_is_judged_by_any_label_890(self):
+        self.assert_judged(
+            f"<main><header>{nav('Health')}</header><h1>Today</h1></main>",
+            ["fail", "pass", "pass"],
+            [(320, "main > header > nav"), (1280, "main > header > nav")],
+        )
+
+    def test_a_footer_bar_pinned_to_the_bottom_is_an_apps_navigation_890(self):
+        for footer in (
+            f"<footer>{nav('Health', attrs=f'style={PINNED}')}</footer>",
+            f'<footer style="{PINNED};padding:8px">{nav("Health")}</footer>',
+        ):
+            self.assert_judged(
+                f"{ARTICLE}{footer}",
+                ["fail", "pass", "pass"],
+                [(1280, "footer > nav")],
+                kinds=("app",),
+            )
+
+    def test_an_apps_bottom_bar_is_judged_in_the_rail_it_becomes_890(self):
+        self.assert_judged(
+            f"{ARTICLE}<footer>{nav('Health')}</footer>",
+            ["pass", "fail", "pass"],
+            [],
+            kinds=("app",),
+            css=f"nav{{{PINNED}}}@media(min-width:600px){{main{{margin-left:88px}}"
+            "nav{top:0;right:auto;width:88px}li:last-child{display:none}}",
+        )
+
+    def test_a_bar_that_becomes_a_rail_stays_ahead_of_a_pager_890(self):
+        self.assert_judged(
+            f"{ARTICLE}<footer>{nav('Health')}</footer><div>{nav()}</div>",
+            ["pass", "pass", "pass"],
+            [],
+            kinds=("app",),
+            css=f"footer nav{{{PINNED}}}@media(min-width:600px)"
+            "{main,div{margin-left:88px}footer nav{top:0;right:auto;width:88px}}",
+        )
+
+    def test_a_bar_that_leaves_for_another_navigation_is_not_judged_there_890(self):
+        self.assert_judged(
+            f"{ARTICLE}<footer>{nav('Health')}</footer><aside>{nav('Main')}</aside>",
+            ["pass", "pass", "pass"],
+            [],
+            kinds=("app",),
+            css=f"footer{{{PINNED}}}aside{{position:fixed;inset:0 auto 0 0;width:88px}}"
+            "@media(max-width:599px){aside{display:none}}"
+            "@media(min-width:600px){footer{display:none}main{margin-left:88px}}",
+        )
+
+    def test_a_bar_under_content_that_scrolls_by_itself_is_an_apps_navigation_890(self):
+        column = "display:flex;flex-direction:column;height:100vh"
+        scrolls = "flex:1;min-height:0;overflow:auto"
+        health = nav("Health")
+        for body, at in (
+            (
+                f'<div style="{column}"><main style="{scrolls}"><h1>Today</h1></main>'
+                f'<footer style="padding:8px">{health}</footer></div>',
+                "div > footer > nav",
+            ),
+            (
+                f'<div style="{column}"><div style="{scrolls}">{ARTICLE}</div>'
+                f"<footer>{health}</footer></div>",
+                "div > footer > nav",
+            ),
+            (
+                f'<main style="{column}"><div style="{scrolls}"><h1>Today</h1></div>'
+                f"{health}</main>",
+                "main > nav",
+            ),
+            (
+                f'<main style="height:100vh;overflow:auto"><h1>Today</h1></main>'
+                '<footer style="position:absolute;bottom:0;left:0;right:0;padding:8px">'
+                f"{health}</footer>",
+                "footer > nav",
+            ),
+        ):
+            self.assert_judged(
+                body, ["fail", "pass", "pass"], [(1280, at)], kinds=("app",)
+            )
+
+    def test_a_footer_list_declared_as_the_nav_part_is_judged_890(self):
+        parts = self.folder / "parts.json"
+        parts.write_text(json.dumps({"declared": {"nav": "footer nav"}}))
+        self.assert_judged(
+            f"<div>{nav('Main')}</div>{ARTICLE}<footer>{RELATED}</footer>",
+            ["fail", "pass", "pass"],
+            [(320, "footer > nav"), (1280, "footer > nav")],
+            *("--parts", str(parts)),
+        )
+
+    def test_navigation_in_the_top_header_comes_before_one_ahead_of_it_890(self):
+        self.assert_judged(
+            f"<div>{nav()}</div><header>{nav('Main')}</header>{ARTICLE}",
+            ["pass", "pass", "pass"],
+            [],
+            kinds=("site",),
+        )
+
+
+class RefusedStyles(unittest.TestCase):  # #939
+    def test_reading_a_box_s_edge_leaves_its_own_style_as_the_page_drew_it(self):
+        box_edge = siblings.load(SCRIPTS, "box-edge.py")
+        drawn = (
+            "() => [...document.querySelectorAll('div')].map((el) =>"
+            " [getComputedStyle(el).paddingLeft, el.getAttribute('style')])"
+        )
+        with layout.runner.chromium() as browser:
+            page = browser.new_page()
+            page.set_content(
+                f"<!doctype html>{refused_styles.POLICY}"
+                '<style nonce="fixture">div { background: #036; margin: 20px; padding: 10px }</style>'
+                '<div style="padding-left: 200px">Refused</div><div id="scripted">Scripted</div>'
+            )
+            page.evaluate(
+                "() => { document.getElementById('scripted').style.paddingLeft = '30px';"
+                " window.__textBoxes = [...document.querySelectorAll('div')].map((el) => [[el, 0]]); }"
+            )
+            before = page.evaluate(drawn)
+            self.assertEqual([padding for padding, _ in before], ["10px", "30px"])
+            self.assertEqual(box_edge.visible(page, [0, 1]), {0, 1})
+            self.assertEqual(page.evaluate(drawn), before)
 
 
 class Screenshots(unittest.TestCase):

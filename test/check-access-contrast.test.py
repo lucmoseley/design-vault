@@ -17,6 +17,7 @@ SCRIPT = os.path.join(
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 import page_clock  # noqa: E402
+import refused_styles  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "access")
 PARTS = os.path.join(FIXTURES, "contrast-tier01-parts.json")
@@ -38,12 +39,15 @@ SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 
 
-def run(name, *args, parts=PARTS, key=None):
+def run(name, *args, parts=PARTS, key=None, refused=False):
+    page = os.path.join(FIXTURES, f"contrast-tier01-{name}.html")
+    if refused:
+        page = refused_styles.refusing(page, SCRATCH.name)
     out = os.path.join(SCRATCH.name, key or name)
     r = child.run(
         page_clock.clocked_command(
             SCRIPT,
-            os.path.join(FIXTURES, f"contrast-tier01-{name}.html"),
+            page,
             "--out",
             out,
             *(("--parts", parts) if parts else ()),
@@ -90,8 +94,15 @@ def setUpModule():
             )
             for key, parts in UNNEEDED.items()
         },
+        "unneeded-schemes": lambda: run(
+            "unneeded-schemes",
+            parts=declared(
+                "unneeded-schemes", **{"chart": ".chart", "unneeded-mark": ".grid"}
+            ),
+        ),
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
+        "refused": lambda: run("fault", key="refused", refused=True),
         "undeclared": lambda: run("clean", parts=None, key="undeclared"),
         "absent": lambda: run("clean", parts=ABSENT, key="absent"),
         "later": lambda: run(
@@ -357,29 +368,7 @@ class FillText(unittest.TestCase):
             )
 
 
-class Chart(unittest.TestCase):
-    def chart(self, fill):
-        ground = solid(255)
-        ids = ground.copy()
-        ids[5:15, 10:20] = (1, 0, contrasts.ID_BLUE)
-        mark = {"index": 0, "subject": "rect#bar", "fill": [*fill, 1], "stroke": None}
-        return contrasts.chart_faults(
-            {"rect": [0, 0, 40, 20], "marks": [mark]}, ids, ground, TABLE
-        )
-
-    def test_a_filled_mark_takes_the_mark_figure_against_the_ground(self):
-        (fault,), _, readings = self.chart([0xDD] * 3)
-        self.assertEqual(fault["subject"], "rect#bar")
-        self.assertIn("against the chart's ground (#ffffff)", fault["detail"])
-        self.assertIn("3:1 needed", fault["detail"])
-        self.assertEqual(readings, [])
-        faults, _, (reading,) = self.chart([0x33] * 3)
-        self.assertEqual(faults, [])
-        self.assertEqual(reading[:2], ("rect#bar", "chart mark"))
-        self.assertAlmostEqual(reading.ratio, 12.63, places=2)
-
-
-def photo_answer(fixture, carousel, fresh=None):
+def measured(fixture, parts, absent=(), fresh=None):
     from playwright.sync_api import sync_playwright
 
     url = pathlib.Path(FIXTURES, fixture).resolve().as_uri()
@@ -392,16 +381,20 @@ def photo_answer(fixture, carousel, fresh=None):
                 page.goto(url)
                 return page
 
-            out, readings = contrasts.measure(
+            return contrasts.measure(
                 load(),
                 TABLE,
-                parts={"carousel": carousel},
-                absent={"chart"},
+                parts=parts,
+                absent=absent,
                 texts=None,
                 fresh=fresh or load,
             )
         finally:
             browser.close()
+
+
+def photo_answer(fixture, carousel, fresh=None):
+    out, readings = measured(fixture, {"carousel": carousel}, {"chart"}, fresh)
     return out["vault.controls-on-photo"], readings
 
 
@@ -441,6 +434,45 @@ class Signature(unittest.TestCase):  # #756
                     "() => { const p = document.getElementById('dusk'); p.getAnimations()[0].cancel(); p.style.color = 'rgb(1, 2, 3)'; }"
                 )
                 self.assertEqual(finishing, contrasts.signature(page))
+            finally:
+                browser.close()
+
+
+class RefusedStyles(unittest.TestCase):  # #939
+    def test_a_page_that_refuses_added_styles_gets_the_same_answers(self):
+        code, out, err, found = DONE["refused"]
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(found["answers"], DONE["fault"][3]["answers"])
+
+    def test_a_mark_the_page_s_script_coloured_gets_its_colour_back(self):
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.set_content(
+                    refused_styles.POLICY
+                    + '<svg><rect id="scripted"/><rect id="refused" style="fill: red"/></svg>'
+                )
+                page.evaluate(
+                    "() => { document.getElementById('scripted').style.fill = 'rgb(1, 2, 3)';"
+                    " window.__contrastMarks = [...document.querySelectorAll('rect')].map((el) => ({ el, fill: true, unneeded: true })); }"
+                )
+                drawn = (
+                    "() => [...document.querySelectorAll('rect')].map((el) =>"
+                    " [getComputedStyle(el).fill, getComputedStyle(el).visibility, el.getAttribute('style')])"
+                )
+                before = page.evaluate(drawn)
+                self.assertEqual(
+                    [fill for fill, _, _ in before], ["rgb(1, 2, 3)", "rgb(0, 0, 0)"]
+                )
+                marks = contrasts.prelude.labelled_js(contrasts.MARKS_JS)
+                for mode in ("id", "needed", "hide"):
+                    page.evaluate(marks, mode)
+                    self.assertNotEqual(page.evaluate(drawn), before)
+                    page.evaluate(marks, None)
+                    self.assertEqual(page.evaluate(drawn), before)
             finally:
                 browser.close()
 
@@ -720,6 +752,127 @@ class Undeclared(unittest.TestCase):  # #429, #453
                 self.assertEqual((answer["answer"], answer["unmeasured"]), ("pass", []))
 
 
+class Labelled(unittest.TestCase):  # #906
+    def test_marks_under_labels_in_their_own_colour_are_each_read_and_none_faults(self):
+        out, readings = measured(
+            "contrast-tier01-labelled.html", {"chart": ".chart", "carousel": None}
+        )
+        self.assertEqual(out["vault.chart-contrast"].faults, [])
+        self.assertEqual(
+            sorted(r.subject for r in readings if r.role == "chart mark"),
+            [
+                "div#bar-i",
+                "div#bar-i2",
+                "polyline#line-h",
+                "polyline#line-h2",
+                "rect#bar-g",
+                "rect#ring-g",
+            ],
+        )
+
+
+class Scheme(unittest.TestCase):  # #678
+    def test_a_logotype_exempt_only_in_another_scheme_is_listed_and_one_in_both_is_not(
+        self,
+    ):
+        qids = ("vault.contrast", "vault.control-edges", *contrasts.QUESTIONS)
+        light, dark = (
+            {qid: contrasts.answering.unjudged() for qid in qids} for _ in range(2)
+        )
+        logo, both = (
+            {"subject": subject, "detail": "is exempt as a logotype"}
+            for subject in ("p#logo", "p#logo-both")
+        )
+        light["vault.contrast"].exempt.append(both)
+        dark["vault.contrast"].exempt.extend((logo, both))
+        found = contrasts.scheme("dark", dark, dark, light)
+        self.assertEqual(
+            found.exempt,
+            [
+                {
+                    "subject": "p#logo",
+                    "detail": "in the dark scheme, is exempt as a logotype (vault.contrast)",
+                }
+            ],
+        )
+        self.assertEqual((found.faults, found.unmeasured), ([], []))
+
+
+class ChartMarks(unittest.TestCase):  # #505
+    @classmethod
+    def setUpClass(cls):
+        out, readings = measured(
+            "contrast-tier01-covered-marks.html",
+            {"chart": "figure", "unneeded-mark": ".band"},
+            {"carousel"},
+        )
+        found = out["vault.chart-contrast"]
+        cls.faults, cls.exempt = (
+            {f["subject"]: f["detail"] for f in kept}
+            for kept in (found.faults, found.exempt)
+        )
+        cls.ratios = {r.subject: r.ratio for r in readings if r.role == "chart mark"}
+
+    def test_a_filled_mark_takes_the_mark_figure_against_the_ground(self):
+        self.assertIn("against the chart's ground (#ffffff)", self.faults["rect#pale"])
+        self.assertIn("3:1 needed", self.faults["rect#pale"])
+        self.assertAlmostEqual(self.ratios["rect#dark"], 12.63, places=2)
+
+    def test_a_pixel_with_the_id_of_a_paint_its_mark_lacks_is_no_mark(self):  # #906
+        self.assertIn("against div#right", self.faults["div#left"])
+        self.assertIn("against div#left", self.faults["div#right"])
+
+    def test_a_faint_needed_mark_under_an_unneeded_one_still_faults(self):
+        self.assertIn("against the chart's ground", self.faults["polyline#line-under"])
+        self.assertIn("rect#weekend", self.exempt)
+        self.assertNotIn("rect#weekend", self.faults)
+
+    def test_two_needed_marks_meeting_under_an_unneeded_one_are_read_against_each_other(
+        self,
+    ):
+        self.assertIn("against rect#part-b", self.faults["rect#part-a"])
+        self.assertIn("against rect#part-a", self.faults["rect#part-b"])
+
+    def test_a_shape_whose_fill_encloses_nothing_is_read_by_its_stroke(self):
+        for subject in (
+            "line#line-faint",
+            "path#path-faint",
+            "polyline#slope-faint",
+            "polyline#flat-faint",
+        ):
+            self.assertIn("1.36:1 (#dddddd)", self.faults[subject])
+
+    def test_a_bar_is_not_read_against_a_line_it_touches(self):
+        self.assertIn("rect#bar", self.ratios)
+
+    def test_a_small_or_styled_shape_with_a_fill_is_read_by_it(self):
+        for subject in ("path#dots", "path#styled"):
+            self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
+
+    def test_a_bar_over_all_of_a_tracks_fill_is_read_against_its_border(self):
+        for bar, track in (("bar-full", "track"), ("bar-clear", "track-clear")):
+            self.assertIn(
+                f"against the border of rect#{track} ", self.faults[f"rect#{bar}"]
+            )
+
+    def test_a_filled_mark_is_read_against_its_own_border(self):
+        self.assertIn("against its own border (#000000)", self.faults["rect#edged"])
+
+    def test_a_mark_with_a_border_of_its_own_colour_is_read_as_one(self):
+        self.assertIn("against the chart's ground", self.faults["rect#hairline"])
+
+    def test_a_plot_under_gradient_marks_alone_is_ground(self):
+        self.assertNotIn("rect#plot", self.faults)
+
+    def test_a_bordered_mark_whose_fill_is_covered_is_not_read_by_its_border(self):
+        self.assertIn("circle#dot-over", self.ratios)
+        self.assertNotIn("circle#dot-under", self.faults)
+
+    def test_a_line_with_a_see_through_fill_is_read_by_its_stroke(self):
+        for subject in ("polyline#line-clear", "polyline#line-zero"):
+            self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
+
+
 class Unneeded(unittest.TestCase):  # #507
     def chart(self, key):
         code, out, err, found = DONE[key]
@@ -743,6 +896,35 @@ class Unneeded(unittest.TestCase):  # #507
         )
         self.assertIn("against rect#slice-b", exempt["rect#slice-a"])
 
+    def test_a_mark_exempt_only_in_another_scheme_is_listed_there_with_its_ratio(
+        self,
+    ):  # #678
+        code, said, _, _ = self.chart("unneeded-schemes")
+        theme = DONE["unneeded-schemes"][3]["answers"]["vault.theme-contrast"]
+        self.assertEqual(
+            (code, theme["answer"], theme["faults"]), (0, "pass", []), said
+        )
+        exempt = {f["subject"]: f["detail"] for f in theme["exempt"]}
+        mark = "is exempt as an unneeded mark by --parts unneeded-mark '.grid', and is"
+        self.assertEqual(
+            exempt["path#grid-dark"],
+            f"in the dark scheme, {mark} 1.49:1 (#333333) against the chart's ground (#111111) next to it; "
+            "3:1 needed (vault.chart-contrast)",
+        )
+        self.assertEqual(
+            exempt["path#grid-more"],
+            f"in the more contrast scheme, {mark} 3.54:1 (#888888) against the chart's ground (#ffffff) next to it; "
+            "4.5:1 needed (vault.chart-contrast)",
+        )
+
+    def test_a_mark_exempt_in_light_too_is_listed_once_under_the_chart_question(
+        self,
+    ):  # #678
+        _, _, answer, _ = self.chart("unneeded-schemes")
+        self.assertEqual([f["subject"] for f in answer["exempt"]], ["path#grid-both"])
+        theme = DONE["unneeded-schemes"][3]["answers"]["vault.theme-contrast"]
+        self.assertNotIn("path#grid-both", [f["subject"] for f in theme["exempt"]])
+
     def test_a_declared_mark_clearing_3_to_1_is_not_listed_exempt(self):
         _, said, answer, _ = self.chart("unneeded")
         self.assertNotIn("path#grid-e", said)
@@ -751,8 +933,9 @@ class Unneeded(unittest.TestCase):  # #507
     def test_a_mark_beside_an_unneeded_one_is_read_against_the_ground_behind(self):
         _, _, _, faults = self.chart("unneeded")
         self.assertNotIn("rect#bar-c", faults)
-        _, _, _, undeclared = self.chart("unneeded-undeclared")
-        self.assertIn("rect#bar-c", undeclared)
+        _, _, undeclared, _ = self.chart("unneeded-undeclared")
+        details = {f["subject"]: f["detail"] for f in undeclared["faults"]}
+        self.assertIn("is 2.83:1 (#767676) against rect#grid-c", details["rect#bar-c"])
 
     def test_a_faint_mark_left_undeclared_still_faults(self):
         code, said, answer, faults = self.chart("unneeded-undeclared")

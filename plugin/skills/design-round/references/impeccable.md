@@ -83,14 +83,14 @@ The precedence levels are the house's [source precedence](../../design-critique/
 - **Body measure** (`craft-floor` 65–75ch, `operate` the same; `typeset` 45–75): `vault.line-length`, counted in characters rather than `ch`, by the text's role and column count.
 - **Line height under 1.3** (detector): `vault.type-leading`, a finding on running text only; one-line UI text and headings take their own bands.
 - **`flat-type-hierarchy`** (detector: heading and body under 1.25× in size): `vault.heading-step`, no finding where weight, space or tone carries the step, as `typeset` itself says.
-- **Display at most 6rem, tracking no tighter than -0.04em** (`craft-floor`): the 6rem cap is one author's number with no source found, and the project's type scale replaces it; tracking is `vault.type-tracking`, the face's own size curve, else USWDS's.
-- **Light or dark picked from the use scene** (`craft-floor`): `vault.theme`. The visitor's system setting already says which they want, and most people read long text more easily light (NN/g 2020); shipping both themes doubles the colour work, which is why a one-theme project ships light unless its rules file rules dark.
+- **Display at most 6rem, tracking no tighter than -0.04em** (`craft-floor`): the project's type scale replaces the 6rem cap; tracking is `vault.type-tracking`, the face's own size curve, else USWDS's.
+- **Light or dark picked from the use scene** (`craft-floor`): `vault.theme`; the use scene does not pick ([why](../../design-critique/references/colour-schemes.md#which-themes-the-site-ships)).
 - **Touch targets of 44×44 px** (`adapt`, `audit`): `vault.target-size`, at WCAG 2.2 SC 2.5.8's 24×24 floor. 44 px (Apple 44 pt, Material 48 dp) is a target a project's rules file may set as its own question; the vault holds only the floor.
 - **A hamburger or drawer on mobile** (`adapt`): `vault.visible-nav`. Navigation out of sight is used less and found more slowly (NN/g 2016); keeping four links in view costs header room on a phone, which is why the menu takes over past four.
 
 ### The "AI look" bans: dated defaults, review by 14 Apr 2027
 
-The record is `vault.ai-look`. These are impeccable's reaction to 2024–2026 model output (design-vault#119 F3), so they sit at precedence level 6. Purple, as a gradient or the default accent, rests on more than impeccable: Hallmark's lint bans the gradient and Krebs's scan of Show HN pages counts it (#400), though impeccable's catalogue dates it to 2022, so it is reviewed with the rest. The rest of the Refuse list keeps impeccable's weight, its light-or-dark row as conditioned above.
+The records are `vault.ai-look` and, for neon on near-black and terracotta on cream, `vault.reflex-palette`. These are impeccable's reaction to 2024–2026 model output (design-vault#119 F3), so they sit at precedence level 6. Purple, as a gradient or the default accent, rests on more than impeccable: Hallmark's lint bans the gradient and Krebs's scan of Show HN pages counts it (#400), though impeccable's catalogue dates it to 2022, so it is reviewed with the rest. The rest of the Refuse list keeps impeccable's weight, its light-or-dark row as conditioned above.
 
 A candidate that uses one is reported at P2 at most. It never fails a gate and never decides a pick. At the review date, check each against Anthropic's `frontend-design` list of current AI-made traits, which the House DNA follows, and strike what no longer marks it.
 

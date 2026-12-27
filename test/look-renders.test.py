@@ -282,6 +282,74 @@ class Bends(unittest.TestCase):
             self.assertEqual(bends["polyline#run"]["segments"], 5)
             self.assertEqual(renders["unread"][0]["shape"], "path#broken")
 
+    def bends_of(self, body):
+        with tempfile.TemporaryDirectory() as out:
+            page = os.path.join(out, "p.html")
+            with open(page, "w", encoding="utf8") as fh:
+                fh.write(f"<!doctype html><style>body {{ margin: 0 }}</style>{body}")
+            proc = run("bends", page, "--out", out)
+            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+            with open(os.path.join(out, "renders.json"), encoding="utf8") as fh:
+                renders = json.load(fh)
+            for b in renders["bends"]:
+                self.assertTrue(os.path.isfile(os.path.join(out, b["file"])), b)
+            return renders, proc.stdout
+
+    CLIPPED = (
+        '<div style="overflow: hidden; width: 600px; height: 100px">'
+        '<svg width="4000" height="100" style="display: block">{}</svg></div>'
+    )
+
+    def test_a_bend_clipped_off_the_page_is_named_and_the_rest_are_shot_903(self):
+        renders, said = self.bends_of(
+            self.CLIPPED.format(
+                '<circle id="off" cx="3000" cy="50" r="20"/>'
+                '<circle id="on" cx="100" cy="50" r="20"/>'
+                '<circle id="left" cx="-60" cy="50" r="20"/>'
+                '<circle id="above" cx="300" cy="-60" r="20"/>'
+                '<circle id="below" cx="300" cy="3000" r="20"/>'
+            )
+        )
+        self.assertEqual([b["shape"] for b in renders["bends"]], ["circle#on"])
+        self.assertEqual(
+            [b["shape"] for b in renders["outside"]],
+            ["circle#off", "circle#left", "circle#above", "circle#below"],
+        )
+        self.assertIn("4 bend(s) lie outside the page's picture", said)
+        self.assertIn("circle#off at (", said)
+
+    def test_a_page_whose_every_bend_is_clipped_off_names_them_and_says_the_question_does_not_apply_903(
+        self,
+    ):
+        renders, said = self.bends_of(
+            self.CLIPPED.format('<circle id="off" cx="3000" cy="50" r="20"/>')
+        )
+        self.assertEqual((renders["bends"], renders["sheets"]), ([], []))
+        self.assertIn("1 bend(s) lie outside", said)
+        self.assertIn("vault.curves-look does not apply", said)
+
+    def test_a_shape_the_page_does_not_draw_is_not_shot_903(self):
+        svg = '<svg width="100" height="100"><circle id="{}" cx="50" cy="50" r="20"/></svg>'
+        renders, said = self.bends_of(
+            svg.format("drawn")
+            + f"<details><summary>More</summary>{svg.format('shut')}</details>"
+            + f'<div style="visibility: hidden">{svg.format("hidden")}</div>'
+            + f"<details open><summary>More</summary>{svg.format('open')}</details>"
+        )
+        self.assertEqual(
+            [b["shape"] for b in renders["bends"]], ["circle#drawn", "circle#open"]
+        )
+        self.assertEqual(renders["outside"], [])
+        self.assertIn("2 bend(s) shot", said)
+
+    def test_a_bend_below_the_first_screen_is_shot_903(self):
+        renders, _ = self.bends_of(
+            '<svg width="100" height="100" style="display: block; margin-top: 3000px">'
+            '<circle id="low" cx="50" cy="50" r="20"/></svg>'
+        )
+        self.assertEqual([b["shape"] for b in renders["bends"]], ["circle#low"])
+        self.assertEqual(renders["outside"], [])
+
     def test_a_page_with_no_curve_says_the_question_does_not_apply_and_names_the_route_for_css(
         self,
     ):

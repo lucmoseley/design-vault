@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sections whose text, or the card around it, starts on the page's shared edge</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
+  section { padding: 16px 32px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .cards > div { padding: 32px; }
+  .filled > div { background: #eee; }
+  .bordered > div { border: 1px solid #888; }
+  .raised > div { background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .4); }
+  .barred > div { box-shadow: inset 4px 0 0 #888; }
+  .cast > div { box-shadow: -4px 0 0 #888; }
+  .ringed > div { box-shadow: 0 0 0 4px #888; }
+  .band { background: #eef; }
+  .gradient > div { background: linear-gradient(#eee, #ddd); }
+  .tint { background: rgba(0, 0, 0, .05); }
+  .tint > div { background: rgba(0, 0, 0, .05); }
+  .mixed { background: oklab(0 0 0 / .05); }
+  .mixed > div { background: oklab(0 0 0 / .05); }
+  .white > div { background: #fff; }
+  .shade { background: linear-gradient(#eef, #dde); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; padding: 0; }
+  .split > .side { padding: 32px; background: #eee; }
+  .split > .photo { background: #99a; }
+  .list { margin: 0; padding: 0; list-style: none; }
+  .list a { display: block; margin-bottom: 16px; padding: 32px; background: #eee; }
+  .inset { padding: 16px; }
+  .inset > div { padding: 16px; background: #eee; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Getting here</h2><p>Two ways in from the airport.</p></section>
+  <section class="cards filled"><div><h2>By train</h2></div><div><h2>By bus</h2></div></section>
+  <section class="cards bordered"><div><h2>By taxi</h2></div><div><h2>By ferry</h2></div></section>
+  <section class="cards raised"><div><h2>On foot</h2></div><div><h2>By bike</h2></div></section>
+  <section class="cards barred"><div><h2>By van</h2></div><div><h2>By bike taxi</h2></div></section>
+  <section class="cards cast"><div><h2>By rail bus</h2></div><div><h2>By cable car</h2></div></section>
+  <section class="cards ringed"><div><h2>By tuk-tuk</h2></div><div><h2>By rickshaw</h2></div></section>
+  <section class="cards mixed"><div><h2>By monorail</h2></div><div><h2>By funicular</h2></div></section>
+  <section><ul class="list"><li><a href="#east">From the east</a></li><li><a href="#west">From the west</a></li></ul></section>
+  <section class="cards filled band"><div><h2>By car</h2></div><div><h2>By coach</h2></div></section>
+  <section class="cards gradient"><div><h2>By tram</h2></div><div><h2>By boat</h2></div></section>
+  <section class="cards tint"><div><h2>By lift</h2></div><div><h2>By scooter</h2></div></section>
+  <section class="cards tint white"><div><h2>By plane</h2></div><div><h2>By raft</h2></div></section>
+  <section class="cards white shade"><div><h2>By horse</h2></div><div><h2>By sled</h2></div></section>
+  <section class="split"><div class="side"><h2>From the north</h2></div><div class="photo"></div></section>
+  <section class="inset"><div><h2>From the south</h2></div></section>
+  <section class="band"><h2>Parking</h2><p>Behind the house.</p></section>
+</main>
+</body>
+</html>

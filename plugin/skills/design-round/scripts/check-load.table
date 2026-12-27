@@ -6,7 +6,8 @@ vault.glyph-coverage | coverage
 vault.glyph-distinct | distinct | >= 0.05
 vault.small-caps | small-caps
 vault.font-features | features
-vault.figure-face | tabular
+# measured: 12 letters or fewer in 2,913 of 3,095 table cells holding a digit, #891
+vault.figure-face | tabular | letters <= 12
 vault.type-axes | variable | weights >= 3
 # Apple's SF Pro Text below 20 pt, SF Pro Display from 20 pt.
 vault.type-axes | opsz | display >= 20px

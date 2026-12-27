@@ -4,7 +4,7 @@ and measure a part or two pixels.
 
 USAGE
   python3 look.py zoom <url or file> --clip X,Y,W,H --out FILE.png [--scale 4]
-        [--width W] [--height H] [--after MS]
+        [--width W] [--height H] [--after MS] [STEP]…
       The settled page, the clip (CSS px, page coordinates) shot at --scale
       times its pixels: 4, or 8 for the tightest bend of a curve. --after
       waits MS in place of SETTLE_MS, for motion a seek cannot reach (a
@@ -22,30 +22,40 @@ USAGE
       its timeline was read, or that holds a script timer past check-frames.py's
       SETTLE_CAP_MS, is refused and its frames are not written.
   python3 look.py measure <url or file> --at X,Y [--width W] [--height H]
-        [--after MS]
+        [--after MS] [STEP]…
       The part under the point (CSS px, page coordinates) on the settled page:
       its element, box, font size and weight, and colour. --after waits MS in
       place of SETTLE_MS, as zoom's does.
   python3 look.py pixels <png> --at X,Y --against X,Y
       Two pixels of a screenshot, their colours and their WCAG contrast ratio.
 
+A STEP puts the settled page in a state before zoom shoots it or measure reads
+it. Give as many as it takes; they run in the order given, each once the page
+has gone quiet from the one before, and --after is waited again after the last:
+  --hover SEL   rest the pointer on the part; refused at a phone's width
+  --click SEL   click it, the pointer left there
+  --key KEY     press a key by Playwright's name: Tab, Enter, Shift+Tab
+
 --width is 1920 unless given. --height is the first screen at that width: for
 zoom and measure the one check-layout.py shoots (633 at 1920); for scrub the
 motion scripts' window (945 at 1920). The settled page is the page once its
 fonts load and SETTLE_MS have passed.
 
-EXITS 0 done / 2 the arguments are wrong / 3 Playwright, its browser, numpy or
-Pillow is missing / 4 the page did not load in time / 5 the browser refused the
-page / 6 a web face the page asks for never loaded, or scrub cannot seek the
-page (why, on stdout) / 7 a call hung that would never return.
+EXITS 0 done / 2 the arguments are wrong, or a step cannot run (why, on stderr) /
+3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not load
+in time / 5 the browser refused the page / 6 a web face the page asks for never
+loaded, or scrub cannot seek the page (why, on stdout) / 7 a call hung that would
+never return.
 """
 
 import argparse
 import collections
+import functools
 import json
 import os
 import pathlib
 import sys
+import typing
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -57,6 +67,7 @@ frames = siblings.load(HERE, "check-frames.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 page_shot = siblings.load(HERE, "page-shot.py")
+pointer = siblings.load(HERE, "drive-pointer.py")
 try:
     maths = siblings.load(HERE, "access-pixels.py")
 except ImportError as err:
@@ -70,7 +81,7 @@ SETTLE_MS = 4000  # guess, #170
 
 MEASURE_JS = r"""
 ([x, y]) => {
-  window.scrollTo(0, Math.max(0, y - innerHeight / 2));
+  window.scrollTo({ top: Math.max(0, y - innerHeight / 2), left: 0, behavior: 'instant' });
   const el = document.elementFromPoint(x - scrollX, y - scrollY);
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -84,6 +95,41 @@ MEASURE_JS = r"""
     background: cs.backgroundColor };
 }
 """
+
+
+class StepError(Exception):
+    pass
+
+
+def find(page, selector):
+    page.query_selector(selector)
+
+
+def press(page, key):
+    page.keyboard.press(key)
+
+
+def settle(page, _key):
+    pointer.settle(page)
+
+
+SELECTOR = "a selector the browser accepts"
+KEY = "a key Playwright knows, such as Tab, Enter or Shift+Tab"
+Act = collections.namedtuple("Act", "metavar wants first then")
+ACTS = {
+    "hover": Act("SEL", SELECTOR, find, pointer.hover),
+    "click": Act("SEL", SELECTOR, find, pointer.click),
+    "key": Act("KEY", KEY, press, settle),
+}
+
+
+class Step(typing.NamedTuple):
+    name: str
+    arg: str
+
+    @typing.override
+    def __str__(self):
+        return f"--{self.name} {self.arg}"
 
 
 def numbers(p, flag, value, count):
@@ -121,6 +167,15 @@ def parse(argv):
     pages["measure"].add_argument("--at", required=True)
     for name in ("zoom", "measure"):
         pages[name].add_argument("--after", type=int, default=SETTLE_MS)
+        for act, (metavar, *_) in ACTS.items():
+            pages[name].add_argument(
+                f"--{act}",
+                dest="steps",
+                metavar=metavar,
+                action="append",
+                default=[],
+                type=functools.partial(Step, act),
+            )
     px = sub.add_parser("pixels")
     px.add_argument("png")
     px.add_argument("--at", required=True)
@@ -144,6 +199,12 @@ def parse(argv):
         value = getattr(args, flag, None)
         if value is not None and value < least:
             p.error(f"--{flag} wants {least} or more")
+    if conditions.is_phone(args.width) and any(
+        step.name == "hover" for step in getattr(args, "steps", ())
+    ):
+        p.error(
+            f"--hover wants a --width over {conditions.PHONE_MAX}: a phone has no hover"
+        )
     if args.height is None:
         args.height = conditions.height_at(args.width, COMMANDS[args.cmd].heights)
     args.url = runner.page_url(p, args.page)
@@ -154,27 +215,51 @@ def parse(argv):
     return args
 
 
-def settled_page(browser, args, scale=1):
+def run_step(page, step):
+    from playwright.sync_api import Error as PlaywrightError
+
+    act = ACTS[step.name]
+    try:
+        act.first(page, step.arg)
+    except PlaywrightError as err:
+        raise StepError(
+            f"cannot run {step}: it is not {act.wants}: {runner.first_line(err)}"
+        ) from err
+    try:
+        act.then(page, step.arg)
+    except pointer.PointerError as err:
+        raise StepError(f"cannot run {step}: {err}") from err
+
+
+def settled_page(browser, args, scale=1, steps=()):
     context = runner.new_context(
         browser,
         viewport={"width": args.width, "height": args.height},
         device_scale_factor=scale,
         **conditions.device(args.width),
     )
+    if steps:
+        context.add_init_script(pointer.WATCH_JS)
     page = context.new_page()
     page.set_default_timeout(runner.LOAD_TIMEOUT_MS)
     page.goto(args.url, wait_until="load")
     page.evaluate("document.fonts.ready")
     page.wait_for_timeout(args.after)
     conditions.refuse_failed_faces(page)
+    for step in steps:
+        run_step(page, step)
+    if steps:
+        page.wait_for_timeout(args.after)
+        conditions.refuse_failed_faces(page)
     return page
 
 
 def zoom(browser, args):
-    page = settled_page(browser, args, args.scale)
+    page = settled_page(browser, args, args.scale, args.steps)
     x, y, w, h = args.clip
     page_shot.save(page, args.out, {"x": x, "y": y, "width": w, "height": h})
-    return f"wrote {args.out}: {w:g}x{h:g} CSS px at {args.scale}x, from a {args.width}x{args.height} screen"
+    ran = f", after {' '.join(map(str, args.steps))}" if args.steps else ""
+    return f"wrote {args.out}: {w:g}x{h:g} CSS px at {args.scale}x, from a {args.width}x{args.height} screen{ran}"
 
 
 def scrub(browser, args):
@@ -206,7 +291,7 @@ def scrub(browser, args):
 
 
 def measure(browser, args):
-    page = settled_page(browser, args)
+    page = settled_page(browser, args, steps=args.steps)
     found = page.evaluate(MEASURE_JS, args.at)
     if found is None:
         return f"nothing is drawn at {args.at[0]:g},{args.at[1]:g}"
@@ -273,12 +358,16 @@ def main(argv):
         with runner.chromium(command.flags) as browser:
             return command.work(browser, args)
 
-    said, code = runner.run_browser(
-        run,
-        runner.LOAD_TIMEOUT_MS,
-        args.url,
-        (f"cannot {args.cmd} {args.url}, because this page:", command.refused),
-    )
+    try:
+        said, code = runner.run_browser(
+            run,
+            runner.LOAD_TIMEOUT_MS,
+            args.url,
+            (f"cannot {args.cmd} {args.url}, because this page:", command.refused),
+        )
+    except StepError as err:
+        print(f"look.py: {err}", file=sys.stderr)
+        return 2
     if code:
         return code
     print(said)

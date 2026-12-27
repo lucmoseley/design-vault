@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
 from progress_lines import counted, ticks  # noqa: E402
 import page_clock  # noqa: E402
+import refused_styles  # noqa: E402
 
 REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements.txt"))
 
@@ -77,12 +78,16 @@ RUNS = (
     "resting",
     "resting-faint",
     "resting-strip",
+    "skip-away",
+    "skip-away-elsewhere",
     "menu-redrawn",
     "menu-wrapped",
     "menu-gone",
     "details-closed",
     "details-open",
     "details-edges",
+    "refused-covered",
+    "refused-resting-faint",
 )
 MENUS = pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html").resolve()
 PAGES = {
@@ -111,12 +116,17 @@ KEYS = {
 }
 PARALLEL = 4  # guess, #501; 8 measured ~2.2 GiB, past run-lanes.sh's lane room, #656
 SCRATCH = tempfile.TemporaryDirectory()
+REFUSED = ("covered", "resting-faint")
 DONE = {}
 READS = []
 
 
 def setUpModule():
     siblings.load(SCRIPTS, "check-access.py")
+    for name in REFUSED:
+        PAGES[f"refused-{name}"] = refused_styles.refusing(
+            os.path.join(FIXTURES, f"{name}.html"), SCRATCH.name
+        )
     wall, prelude.CLOCK = prelude.CLOCK, page_clock.PageClock()
     try:
         with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
@@ -1198,6 +1208,125 @@ class TimedChange(unittest.TestCase):  # #545
         )
 
 
+class WalkStart(Browsed):  # #881
+    THREE_BUTTONS = "<button id=ok style='outline: none'>OK</button><button>No</button><button>More</button>"
+
+    def walked(self, change, fixture="skip-away-elsewhere.html", click="h1"):
+        access = siblings.load(SCRIPTS, "check-access.py")
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.add_init_script(access.LISTEN_JS)
+        page.goto(fixture_page(fixture))
+        page.evaluate(change, self.THREE_BUTTONS)
+        if click:
+            page.click(click)
+        answers = access.tab_walk(page, [])
+        return page, {
+            "unmeasured": answers["vault.focus"].unmeasured,
+            **{
+                q.removeprefix("vault."): [f["subject"] for f in answers[q].faults]
+                for q in ("vault.skip-link", "vault.visual-order", "vault.focus")
+            },
+        }
+
+    def test_the_tab_walk_starts_at_the_skip_link_after_a_click_below_it(self):
+        for body in (
+            "() => {}",
+            "() => { document.body.tabIndex = 0; }",
+            "() => { document.body.style.display = 'contents'; }",
+        ):
+            with self.subTest(body):
+                self.assertEqual(
+                    self.walked(body)[1],
+                    {
+                        "unmeasured": [],
+                        "skip-link": ["a.skip"],
+                        "visual-order": [],
+                        "focus": [],
+                    },
+                )
+
+    def test_the_tab_walk_starts_at_a_positive_tabindex_last_in_the_source(self):
+        _, faults = self.walked(
+            "() => document.body.insertAdjacentHTML('beforeend', '<button id=late tabindex=1>Late</button>')"
+        )
+        self.assertEqual(faults["skip-link"], ["button#late"])
+        self.assertEqual(faults["visual-order"], ["button#late"])
+
+    def test_the_tab_walk_starts_at_the_first_stop_of_an_open_dialog(self):
+        trap = "document.addEventListener('focusin', (e) => { if (!box.contains(e.target)) %s.focus(); });"
+        for name, tag, opened, own in (
+            ("native", "dialog", "document.body.append(box); box.showModal();", None),
+            (
+                "native in a shadow root",
+                "dialog",
+                "const host = document.createElement('x-box'); host.attachShadow({ mode: 'open' }).append(box); "
+                "document.body.append(host); box.showModal();",
+                None,
+            ),
+            (
+                "scripted, to its first button",
+                "div",
+                "document.body.append(box); " + trap % "box.firstChild",
+                None,
+            ),
+            (
+                "scripted, to its box",
+                "div",
+                "document.body.append(box); box.tabIndex = -1; box.style.outline = 'none'; "
+                + trap % "box",
+                "-1",
+            ),
+        ):
+            with self.subTest(name):
+                page, faults = self.walked(
+                    "(buttons) => { const box = window.box = document.createElement('%s'); box.innerHTML = buttons; %s }"
+                    % (tag, opened),
+                    click=None,
+                )
+                [first] = faults["skip-link"]
+                self.assertIn("button#ok", first)
+                self.assertIn(first, faults["focus"])
+                self.assertEqual(
+                    page.evaluate(
+                        "() => [document.documentElement, box].map((el) => el.getAttribute('tabindex'))"
+                    ),
+                    [None, own],
+                )
+
+    def test_the_first_tab_reaches_a_keydown_listener_on_the_body(self):
+        _, faults = self.walked(
+            "() => { document.head.insertAdjacentHTML('beforeend', '<style>.skip { top: 8px } body:not(.keys) :focus { outline: none }</style>'); "
+            "document.body.addEventListener('keydown', () => document.body.classList.add('keys')); }"
+        )
+        self.assertEqual(faults["focus"], [])
+
+    def test_a_page_with_no_tab_stop_is_walked_to_its_end(self):
+        _, faults = self.walked(
+            "() => { for (const a of document.querySelectorAll('a')) a.remove(); }"
+        )
+        self.assertEqual(
+            faults,
+            {"unmeasured": [], "skip-link": [], "visual-order": [], "focus": []},
+        )
+
+    def test_the_walk_back_is_judged_where_the_body_takes_focus(self):
+        _, faults = self.walked(
+            "() => { document.body.tabIndex = 0; }", "focus.html", click=None
+        )
+        self.assertIn("a.hours:nth-of-type(3)", faults["focus"])
+
+    def test_the_walk_gives_the_page_its_own_tabindex_back(self):
+        for had in (None, "0"):
+            with self.subTest(had):
+                page, _ = self.walked(
+                    "() => {}"
+                    if had is None
+                    else "() => { document.documentElement.tabIndex = 0; }"
+                )
+                self.assertEqual(page.locator("html").get_attribute("tabindex"), had)
+
+
 class LateTimerRead(Browsed):  # #730
     # guess, #730: a watch ending 1 ms after load, and a timeout past it
     WATCH = (0, 1)
@@ -1659,12 +1788,9 @@ class Questions(unittest.TestCase):
     def test_skip_links_hidden_at_rest_off_the_page_or_clipped_pass_every_question(
         self,
     ):  # #421
-        _, stdout, stderr, found = DONE["resting"]
-        self.assertEqual(
-            {a["answer"] for q, a in found["answers"].items() if q not in KEYS},
-            {"pass"},
-            stdout + stderr,
-        )
+        code, stdout, stderr, found = DONE["resting"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
 
     def test_skip_links_hidden_at_rest_are_read_for_contrast_as_they_show_focused(
         self,
@@ -1685,6 +1811,23 @@ class Questions(unittest.TestCase):
                 "focused, and generated text is not read there"
             ],
         )
+
+    def test_a_skip_link_held_off_the_page_until_focused_is_the_first_tab_stop_judged(
+        self,
+    ):  # #881
+        code, stdout, stderr, found = DONE["skip-away"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
+
+    def test_a_skip_link_held_off_the_page_that_points_outside_main_fails_by_name(
+        self,
+    ):  # #881
+        code, stdout, stderr, found = DONE["skip-away-elsewhere"]
+        self.assertEqual(code, 1, stdout + stderr)
+        [fault] = found["answers"]["vault.skip-link"]["faults"]
+        self.assertEqual(fault["subject"], "a.skip")
+        self.assertIn("links to #foot, which is not the main content", fault["detail"])
+        self.assertEqual(fault["at"], ["desktop", "phone"])
 
     def test_links_off_the_page_in_a_scrolling_strip_are_still_measured_for_target_size(
         self,
@@ -2061,6 +2204,13 @@ class Questions(unittest.TestCase):
             self.assertIn("each text's whole box was read", n["note"])
             self.assertIn(f"  note, {n['at'][0]}: {n['note']}", stdout)
         self.assertEqual(DONE["strokes"][3]["answers"]["vault.contrast"]["notes"], [])
+
+    def test_a_page_that_refuses_added_styles_gets_the_same_answers_939(self):
+        for name in REFUSED:
+            with self.subTest(name):
+                code, stdout, stderr, found = DONE[f"refused-{name}"]
+                self.assertEqual(code, DONE[name][0], stdout + stderr)
+                self.assertEqual(found["answers"], DONE[name][3]["answers"])
 
     def test_text_under_a_fixed_or_sticky_bar_at_load_is_read_clear_of_it_where_pale_text_still_fails(
         self,

@@ -221,17 +221,17 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.content-width
 - applies-when: web-surface; the page's content container, and each container whose width a role below sets
-- question: At wide viewports, is each content container capped at the maximum width its role gives: a reading page's about 864 px, a default page's about 1020–1300 px, a canvas or board uncapped, stacked footer bands one shared width, an empty state's text 304–464 px?
+- question: At wide viewports, is each content container capped at the maximum width its role gives: a reading page's about 864 px, a default page's about 1020–1300 px, a canvas or board uncapped, stacked footer bands one shared width, an empty state's text 304–464 px; and does a page of mostly like items or blocks that scrolls past one screen fill at least the default page's 1020 px, whatever its role, a canvas alone exempt?
 - answered-by: script
-- writes: content max-width
+- writes: content width
 - yields-to: level 2
-- source: Atlassian Design System, "Grid" (as read Oct 2026): "Fixed-wide has a maximum width of 1296px (including margins). Use this as the default", for "Dashboards, directories, search results"; "Fixed-narrow has a maximum width of 864px (including margins). Use this for long-form content such as blogs and articles"; fluid, "No maximum", for "Kanban boards, whiteboards", and "Use sparingly"; GOV.UK Design System, "Layout": "The default maximum page width is 1020px", main content "always be in a two-thirds column"; USWDS layout grid (updated Nov 2024): `grid-container` "maximum width of desktop (1024px)"; USWDS identifier (updated Nov 2024): "Use the same max-width as your site footer"; Atlassian, Empty state usage (as read Oct 2026): text "464px", narrow "304px"; strength: design-system guidance
+- source: Atlassian Design System, "Grid" (as read Oct 2026): "Fixed-wide has a maximum width of 1296px (including margins). Use this as the default", for "Dashboards, directories, search results"; "Fixed-narrow has a maximum width of 864px (including margins). Use this for long-form content such as blogs and articles"; fluid, "No maximum", for "Kanban boards, whiteboards", and "Use sparingly"; GOV.UK Design System, "Layout": "The default maximum page width is 1020px", main content "always be in a two-thirds column"; USWDS layout grid (updated Nov 2024): `grid-container` "maximum width of desktop (1024px)"; USWDS identifier (updated Nov 2024): "Use the same max-width as your site footer"; Atlassian, Empty state usage (as read Oct 2026): text "464px", narrow "304px"; NN/g, "The Negative Impact of Mobile-First Web Design on Desktop" (13 Oct 2023): "Long pages require users to scroll more and thus increase the interaction cost"; NN/g, "Scrolling and Attention" (15 Apr 2018): designers "did not leverage the larger screens"; Android Developers, "Canonical layouts" (as read Dec 2026), a feed's grid and list-detail at expanded width; the filled floor is the founder's ruling (health-and-fitness#959), its number the design systems' default page width; strength: design-system guidance and the founder's ruling
 - era: dated 2027-10-19
 - owner: vault
 - stage: role
-- inputs: the container's role (reading page, default page or app view, canvas or board, footer band, empty state), the viewport width
-- output: reading page (articles, docs, blog): 864 px at most, margins included, or the main text in a two-thirds column (2/3) of a wider page; default page (dashboard, directory, search results, and any page no other role names): 1020–1300 px, margins included; canvas or board: no cap; each stacked footer band (footer, identifier, sub-footer): the site footer's one max-width; empty state text: 464 px, or 304 px in a container narrower than 464 px
-- target: Cap each container by its role: about 864 px for a reading page, 1020–1300 px for the default page, none for a canvas; give every footer band the footer's one max-width and an empty state's text 464 px (304 px in a narrow container).
+- inputs: the container's role (reading page, default page or app view, canvas or board, footer band, empty state), the viewport width, whether most of the main text sits in like items or blocks (a list, steps, a reference, repeated cards or sections of one structure; not a table, whose width `vault.table-width` sets), whether the page scrolls past one screen
+- output: reading page (continuous prose: articles, blogs, long-form docs): 864 px at most, margins included, or the main text in a two-thirds column (2/3) of a wider page; default page (dashboard, directory, search results, any page of mostly like items, and any page no other role names): 1020–1300 px, margins included; a page of mostly like items, in a window wider than 1020 px and longer than one screen, unless the brief calls it a canvas: the items and what sits beside them, a side index or pane included, span at least 1020 px, margins included, or the window less its gutters; canvas or board: no cap; each stacked footer band (footer, identifier, sub-footer): the site footer's one max-width; empty state text: 464 px, or 304 px in a container narrower than 464 px
+- target: Cap each container by its role: about 864 px for a page of continuous prose, 1020–1300 px for the default page, none for a canvas; fill at least 1020 px of a wide window with a long page of like items, in grid columns or beside an index or pane; give every footer band the footer's one max-width and an empty state's text 464 px (304 px in a narrow container).
 - script: check-layout.py <page> --out <dir> --records --parts <declaration> [--brief page=<reading, default or canvas>]
 - reasons: design-critique/references/alignment-and-width.md#content-width-by-role
 - ledger: LAY-43, LAY-45, LAY-49
@@ -255,7 +255,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.alignment-lines
 - applies-when: web-surface; every top-level content container (text block, card, image, table, form) in a CSS grid of the main content area, and each section's main text edge; a container placed without a CSS grid is `vault.alignment-lines-look`'s
-- question: Does each top-level content container in the main content's CSS grid start and end on one of its column lines, never in a gutter or margin, with the main text edge on one line in every section of a column but a full-bleed part (header, hero, image band) or a centred section, sections set side by side each keeping their own column's line?
+- question: Does each top-level content container in the main content's CSS grid start and end on one of its column lines, never in a gutter or margin, with the main text edge on one line in every section of a column but a full-bleed part (header, hero, image band) or a centred section, sections set side by side each keeping their own column's line, and text in a filled, bordered or shadowed box keeping the line by its own edge or by the box's left edge where that can be seen, a box edge at the screen's edge never counting?
 - answered-by: script
 - writes: grid alignment
 - yields-to: level 2
@@ -263,7 +263,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Lay the main content on one column grid: each text block, card, image, table and form starts and ends on its column lines, and the main text edge stays on one line through every section of a column.
+- target: Lay the main content on one column grid: each text block, card, image, table and form starts and ends on its column lines, and the main text edge, or the edge of the card that holds the text, stays on one line through every section of a column.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#alignment-lines-between-sections
 - ledger: LAY-24
@@ -373,8 +373,8 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: dated 2027-11-13
 - owner: vault
 - stage: role
-- inputs: viewport width, viewport height, the page's pattern (list-detail, main with supporting pane, single pane), each pane's minimum content width
-- output: width < 840 px or height < 480 px: one pane; list-detail shows the list, then the detail in its place; main with supporting pane shows the main pane and hands the supporting pane to `vault.side-pane`; width ≥ 840 px and height ≥ 480 px: list-detail shows both side by side, main with supporting pane splits about 70/30, each only where both panes keep their minimum content width, else one pane; a single-pane page keeps one pane at every width; at every width the header spans the top and the footer the bottom, the panes between them, save an app's header that is its navigation's side rail or bottom bar, which `vault.nav-by-width` places
+- inputs: viewport width, viewport height, the page's pattern (list-detail, main with supporting pane, single pane), each pane's minimum content width, whether the main pane holds mostly like items
+- output: width < 840 px or height < 480 px: one pane; list-detail shows the list, then the detail in its place; main with supporting pane shows the main pane and hands the supporting pane to `vault.side-pane`; width ≥ 840 px and height ≥ 480 px: list-detail shows both side by side, main with supporting pane splits about 70/30, each only where both panes keep their minimum content width, else one pane; a single-pane page keeps one pane at every width, its like items set in grid columns inside that pane where `vault.content-width` asks for the width; at every width the header spans the top and the footer the bottom, the panes between them, save an app's header that is its navigation's side rail or bottom bar, which `vault.nav-by-width` places
 - target: Restructure by window width: one pane under 840 px wide or 480 px tall, two side by side from 840 px (main about 70%, supporting about 30%), never a zoomed-out copy of the wide layout.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#panes-by-window-width
@@ -554,7 +554,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.busy-density
 - applies-when: web-surface; the whole page, every view, against its visitor mode and audience
-- question: Does each view carry as much information per screen as its visitor mode and audience need, dense for a working view of lists, tables or long forms used by repeat, skilled people, lower in complexity for a page judged at first sight, and never so sparse that content spreads across many screens or a gap looks like the end of the page?
+- question: Does each view carry as much information per screen as its visitor mode and audience need, dense for a working view of lists, tables or long forms used by repeat, skilled people, lower in complexity for a page judged at first sight, and never so sparse, by a count of the screens it runs to at each rendered width, that content spreads across many screens, a wide render runs to about as many screens as the phone one with its sides empty, or a gap looks like the end of the page?
 - answered-by: whole-page
 - writes: information density
 - yields-to: vault.element-count, vault.top-tasks, level 2
@@ -562,9 +562,9 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: dated 2027-11-13
 - owner: vault
 - stage: function
-- inputs: the visitor mode (operate, persuade or experience, read); whether the view serves repeat, skilled people; the content type (list, table, long form, editing view, marketing section, long text); the audience's age and culture where the brief states them; the signifier strength (strong edges and fills, or flat)
-- output: operate with repeat, skilled people and a list, table or long form: high density, one density held within a component, sections parted by dividers or muted surfaces; operate on a focused editing view: low density, larger targets; persuade or experience: low to moderate complexity, the priority content and main action in the first screen; read: text in paragraphs with white space and nothing competing beside it; an audience stated as over 45 moves one step lower and one whose culture prefers dense pages may go one step higher; flat signifiers only at low density
-- target: Set each view's density by its visitor mode: dense and steady for repeat users of lists, tables and long forms, lower for a page judged at first sight, and never so sparse that the content scatters across screens.
+- inputs: the visitor mode (operate, persuade or experience, read); whether the view serves repeat, skilled people; the content type (list, table, long form, editing view, marketing section, long text); the audience's age and culture where the brief states them; the signifier strength (strong edges and fills, or flat); the number of screens the page runs to at each rendered width, and whether a wide window's sides are empty
+- output: operate with repeat, skilled people and a list, table or long form: high density, one density held within a component, sections parted by dividers or muted surfaces; operate on a focused editing view: low density, larger targets; persuade or experience: low to moderate complexity, the priority content and main action in the first screen; read: text in paragraphs with white space and nothing competing beside it; an audience stated as over 45 moves one step lower and one whose culture prefers dense pages may go one step higher; flat signifiers only at low density; screens counted at each rendered width, page height over window height: a wide render about as many screens long as the phone one, with empty sides, is too sparse
+- target: Set each view's density by its visitor mode: dense and steady for repeat users of lists, tables and long forms, lower for a page judged at first sight, and never so sparse that the content scatters across screens: use a wide window's sides to make the page shorter than on a phone.
 - reasons: design-critique/references/busyness.md#how-busy-for-which-visitor
 - ledger: LAY-5
 - status: live
@@ -574,8 +574,8 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - question: Do type sizes and spacing grow smoothly between a smallest and a largest viewport, each a `clamp()` of `rem` bounds, while the page's structure (panes, columns, navigation form) changes only at breakpoints?
 - answered-by: builder
 - writes: sizing between breakpoints
-- yields-to: vault.fluid-type, vault.fluid-zoom, level 2
-- source: Utopia (Gilbert, "Designing with fluid type scales", 1 Feb 2020; utopia.fyi as read Dec 2026): "Elegantly scale type and space without breakpoints", a scale at a small and a large viewport interpolated between; web.dev Learn Design, Intro (as read Dec 2026): a liquid layout "worsens at the extremes", and media queries supply structure; Comeau, "Container Queries Unleashed" (27 Jan 2025): "Fluid design is wonderful, but it really only works in a narrow set of circumstances", media queries for the top-level layout; strength: expert guidance
+- yields-to: vault.fluid-type, vault.fluid-zoom, vault.body-width-size, vault.heading-narrow, level 2
+- source: Utopia (Gilyead, "Designing with fluid type scales", 1 Feb 2020; utopia.fyi as read Dec 2026): "Elegantly scale type and space without breakpoints", a scale at a small and a large viewport interpolated between; web.dev Learn Design, Intro (as read Dec 2026): a liquid layout "worsens at the extremes", and media queries supply structure; Comeau, "Container Queries Unleashed" (27 Jan 2025): "Fluid design is wonderful, but it really only works in a narrow set of circumstances", media queries for the top-level layout; strength: expert guidance
 - era: dated 2027-12-01
 - owner: vault
 - stage: treatment

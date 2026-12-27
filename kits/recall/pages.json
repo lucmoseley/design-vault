@@ -1,0 +1,168 @@
+{
+ "private": {
+  "repo": "lucmoseley/design-vault-tracker",
+  "comments": [
+   8118056886
+  ]
+ },
+ "judges": {
+  "p01": 5,
+  "p02": 5,
+  "p03": 5,
+  "p04": 5,
+  "p05": 5,
+  "p06": 5,
+  "p07": 5,
+  "p08": 5,
+  "p09": 5,
+  "p10": 5,
+  "p11": 5,
+  "p12": 5
+ },
+ "pages": [
+  {
+   "id": "p01",
+   "source": "hcb",
+   "content_id": "e097fb49-96cf-58d7-b147-bb54b7acfa1c",
+   "prompt_id": "landing_page_mockup_05",
+   "model": "claude-opus-4.6",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The launch page of a limited-run phone, the NOVA X1. Visitors are people deciding whether to preorder it."
+  },
+  {
+   "id": "p02",
+   "source": "hcb",
+   "content_id": "e1f0981f-29b0-53ff-9a14-67ea2470c682",
+   "prompt_id": "landing_page_mockup_03",
+   "model": "gemini-3.1-pro-preview",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The home page of a high-end interior design studio. Visitors are homeowners choosing a designer, who look at past projects and send an inquiry."
+  },
+  {
+   "id": "p03",
+   "source": "hcb",
+   "content_id": "f4f0b2d9-5e59-5208-aba1-590c0b32b1e6",
+   "prompt_id": "landing_page_mockup_04",
+   "model": "gpt-5.3-codex",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The home page of a climate nonprofit, TerraForward. Visitors are people who may donate or volunteer."
+  },
+  {
+   "id": "p04",
+   "source": "hcb",
+   "content_id": "cd22de14-128a-58ef-a969-726567b3ef86",
+   "prompt_id": "landing_page_mockup_01",
+   "model": "qwen3.5-397b-a17b",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The home page of a natural skincare shop, Verdana Botanics. Visitors are shoppers browsing and buying products."
+  },
+  {
+   "id": "p05",
+   "source": "hcb",
+   "content_id": "05ecf84c-a56d-5dea-9209-7c2c1278a6be",
+   "prompt_id": "landing_page_mockup_06",
+   "model": "claude-opus-4.6",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The home page of a gym, Forge. Visitors are people choosing a class or a membership and starting a trial."
+  },
+  {
+   "id": "p06",
+   "source": "hcb",
+   "content_id": "bbbde371-4289-5cb8-96b0-532f30279d4a",
+   "prompt_id": "landing_page_mockup_02",
+   "model": "gemini-3.1-pro-preview",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The home page of a small-batch coffee roaster, Ember & Origin. Visitors are shoppers buying beans or a subscription."
+  },
+  {
+   "id": "p07",
+   "source": "hcb",
+   "content_id": "8ec41004-c5f8-594c-b8f2-4609fb944def",
+   "prompt_id": "desktop_app_mockup_01",
+   "model": "claude-opus-4.6",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The first screen of a family expense tracker, finfam, before any expense is added. A family member opens it to log spending and see the month's total."
+  },
+  {
+   "id": "p08",
+   "source": "hcb",
+   "content_id": "e8022097-c72d-500a-956a-d44cc726ef6c",
+   "prompt_id": "desktop_app_mockup_04",
+   "model": "gemini-3.1-pro-preview",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The main screen of a desktop video editor. An editor arranges clips on the timeline and exports the result."
+  },
+  {
+   "id": "p09",
+   "source": "hcb",
+   "content_id": "f49fb3d5-581a-5744-949c-af041caf81d8",
+   "prompt_id": "desktop_app_mockup_02",
+   "model": "gpt-5.3-codex",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The home screen of a journaling app, Melo. A person opens it each day to log a mood and write an entry."
+  },
+  {
+   "id": "p10",
+   "source": "hcb",
+   "content_id": "91d0c999-46b6-575b-bd2e-236945e385f4",
+   "prompt_id": "desktop_app_mockup_07",
+   "model": "qwen3.5-397b-a17b",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The first screen of a shopping list app, Lolist, before anything is added. A person taps items to build a list and sends it by WhatsApp. A pane scrolls inside the page: after the full page, the last shots show the screen with that pane scrolled down."
+  },
+  {
+   "id": "p11",
+   "source": "hcb",
+   "content_id": "21cfec05-d4fa-52c7-a3a3-48a4277f8ff4",
+   "prompt_id": "desktop_app_mockup_05",
+   "model": "claude-opus-4.6",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The overview screen of a portfolio tracker, Vesta. An investor checks holdings, returns and allocation."
+  },
+  {
+   "id": "p12",
+   "source": "hcb",
+   "content_id": "b3100ad5-c040-502b-a919-aad161a70d72",
+   "prompt_id": "desktop_app_mockup_03",
+   "model": "gemini-3.1-pro-preview",
+   "viewport": [
+    1440,
+    900
+   ],
+   "brief": "The dashboard of an online course app, Coursly. A learner returns to pick up a course."
+  }
+ ]
+}

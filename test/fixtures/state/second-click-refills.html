@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<title>Panes a second click fills again</title>
+<ul>
+  <li><button type="button" data-row="plain">Wall stand</button></li>
+  <li><button type="button" data-row="plain">Chin tuck</button></li>
+</ul>
+<section id="plain"></section>
+<ul>
+  <li><button type="button" data-row="current" aria-current="true">Hip hinge</button></li>
+  <li><button type="button" data-row="current">Split squat</button></li>
+</ul>
+<section id="current"></section>
+<button type="button" id="next">Next tip</button>
+<section id="tip"></section>
+<button type="button" id="undo">Remove last set</button>
+<ol id="sets"></ol>
+<script>
+  const byId = (id) => document.getElementById(id);
+  const drawn = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  const rows = [...document.querySelectorAll("[data-row]")];
+  const show = (row) => {
+    const move = document.createElement("div");
+    move.append(drawn("h2", row.textContent), drawn("p", "Watch the form video"));
+    byId(row.dataset.row).replaceChildren(move);
+  };
+  rows.forEach((row) => {
+    row.onclick = () => {
+      const list = rows.filter((other) => other.dataset.row === row.dataset.row);
+      if (list.some((other) => other.hasAttribute("aria-current"))) {
+        list.forEach((other) => other.removeAttribute("aria-current"));
+        row.setAttribute("aria-current", "true");
+      }
+      show(row);
+    };
+  });
+  show(rows[0]);
+  show(rows[2]);
+  const tips = ["Tip one", "Tip two", "Tip three"];
+  let at = 0;
+  const tell = () => byId("tip").replaceChildren(drawn("h2", "Tip of the day"), drawn("p", tips[at]));
+  byId("next").onclick = () => {
+    at = (at + 1) % tips.length;
+    tell();
+  };
+  tell();
+  const sets = ["Eight reps", "Seven reps", "Six reps"];
+  const list = () => byId("sets").replaceChildren(...sets.map((set) => drawn("li", set)));
+  byId("undo").onclick = () => {
+    sets.pop();
+    list();
+  };
+  list();
+</script>
+</html>

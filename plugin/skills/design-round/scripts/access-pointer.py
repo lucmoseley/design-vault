@@ -12,6 +12,7 @@ answering = siblings.load(HERE, "access-answers.py")
 conditions = siblings.load(HERE, "conditions.py")
 prelude = siblings.load(HERE, "access-page.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 TABLE = os.path.join(HERE, "check-access-pointer.table")
 SEP = " | "
@@ -74,13 +75,12 @@ return targets().filter((el) => !inText(el)).flatMap((el) => {
 
 FINE_JS = (
     TARGETS_JS
+    + sheets.HOLD_CSS_JS
     + r"""
 const POINTER_MEDIA = /\b(any-)?(pointer|hover)\b/;
 const els = targets();
 const before = els.map(tapBox);
-const still = document.createElement('style');
-still.textContent = '*, *::before, *::after { transition: none !important }';
-document.head.append(still);
+holdCss('*, *::before, *::after { transition: none !important }');
 const unread = [];
 const off = (media) => { if (media && POINTER_MEDIA.test(media.mediaText)) media.mediaText = 'not all'; };
 const walkRules = (rules) => {

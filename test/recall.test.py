@@ -1,0 +1,335 @@
+import io
+import json
+import os
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+
+VAULT = pathlib.Path(__file__).resolve().parent.parent
+SCRIPT = VAULT / "kits/recall/tools/recall.py"
+SET = VAULT / "kits/recall"
+CLAUDE = VAULT / "test/claude-fake.js"
+VERSION = "2.1.358 (Claude Code)"
+CHILD_MODES = ("confirm", "critics", "match", "group", "real")
+CRITICS = ("--critics", "P=2,W,T,G", "--jobs", "1")
+PAGE = {"id": "p01", "source": "hcb", "viewport": [400, 300], "brief": "A page."}
+PANE_PAGE = """<!doctype html><title>Pane</title><style>body{margin:0;height:500px}
+div{height:200px;overflow-y:auto}p{margin:0;height:200px}</style>
+<div><p style="background:#f00">Top</p><p style="background:#0f0">Below</p></div>"""
+GH_STUB = """#!/usr/bin/env python3
+import sys
+assert sys.argv[1:] == ["api", "repos/o/r/issues/comments/7"]
+print({body!r})
+"""
+
+
+def fault(fid, source, **more):
+    row = {"id": fid, "page": fid.split(".")[0], "source": source}
+    return row | {"what": "x", "where": "y"} | more
+
+
+def verdicts(**said):
+    return {"verdicts": {k: {"verdict": v} for k, v in said.items()}}
+
+
+def model_of(call):
+    return call["args"][call["args"].index("--model") + 1]
+
+
+# #828
+class PublicSet(unittest.TestCase):
+    def setUp(self):
+        self.pages = {
+            p["id"]: p for p in json.loads((SET / "pages.json").read_text())["pages"]
+        }
+        self.key = json.loads((SET / "key.json").read_text())
+
+    def test_every_page_ships_its_html_and_its_frozen_shots(self):
+        for page in self.pages:
+            folder = SET / "hcb" / page
+            self.assertTrue((folder / "page.html").exists(), page)
+            self.assertTrue(list((folder / "shots").glob("shot-*.jpg")), page)
+
+    def test_every_fault_names_a_page_a_place_and_who_said_it(self):
+        self.assertEqual(len({r["id"] for r in self.key}), len(self.key))
+        for r in self.key:
+            self.assertIn(r["page"], self.pages)
+            self.assertTrue(r["what"] and r["where"] and r["judges"], r["id"])
+
+    def test_the_public_half_holds_no_health_page(self):
+        self.assertEqual({p["source"] for p in self.pages.values()}, {"hcb"})
+        self.assertEqual({r["source"] for r in self.key}, {"hcb"})
+
+
+class Kit:
+    def __init__(self, *key):
+        self.tmp = pathlib.Path(tempfile.mkdtemp())
+        self.work = self.tmp / "work"
+        self.env = os.environ | {
+            "RECALL_SET": str(self.tmp / "set"),
+            "RECALL_PRIVATE": str(self.tmp / "private"),
+            "RECALL_WORK": str(self.work),
+            "HEALTH_REPO": str(self.tmp / "app"),
+            "WFC_GH": str(self.tmp / "gh"),
+            "WFC_CLAUDE_BIN": str(CLAUDE),
+            "FAKE_CLAUDE_VERSION": VERSION,
+            "FAKE_CLAUDE_REPLIES": str(self.tmp / "replies.json"),
+        }
+        where = {"repo": "o/r", "comments": [7]}
+        data = {"pages": [PAGE], "private": where, "judges": {"p01": 5}}
+        self.write("set/pages.json", data)
+        self.write("set/key.json", key)
+        for name in ("brief.md", "parts.txt", "shots/shot-01.png"):
+            self.write(f"work/packets/p01/{name}", name)
+
+    def write(self, name, data):
+        path = self.tmp / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(data if isinstance(data, str) else json.dumps(data))
+
+    def read(self, name):
+        return json.loads((self.tmp / name).read_text())
+
+    def run(self, *args, code=0):
+        cmd = [sys.executable, str(SCRIPT), *args]
+        done = subprocess.run(cmd, env=self.env, capture_output=True, text=True)
+        if done.returncode != code:
+            raise AssertionError(f"exit {done.returncode}: {done.stdout}{done.stderr}")
+        return done
+
+    def serve(self, *replies):
+        said = [{"text": f"```json\n{json.dumps(r)}\n```"} for r in replies]
+        self.write("replies.json", said)
+        self.calls = self.tmp / f"calls-{len(list(self.tmp.glob('calls-*')))}.jsonl"
+        self.calls.touch()
+        self.env["FAKE_CLAUDE_LOG"] = str(self.calls)
+
+    def called(self):
+        return [json.loads(line) for line in self.calls.read_text().splitlines()]
+
+    def step(self, mode, *replies):
+        self.serve(*replies)
+        self.run(mode, *CRITICS)
+        calls = self.called()
+        if len(calls) != len(replies):
+            raise AssertionError(f"{mode} made {len(calls)} calls, not {len(replies)}")
+        return calls
+
+
+class Refusals(unittest.TestCase):
+    def setUp(self):
+        self.kit = Kit(fault("p01.1", "hcb", judges=["a"]))
+        self.addCleanup(shutil.rmtree, self.kit.tmp)
+
+    def refused(self, *args, code=1):
+        return self.kit.run(*args, code=code).stderr
+
+    def test_no_child_starts_before_the_canary_holds(self):
+        self.kit.serve({})
+        for mode in CHILD_MODES:
+            self.assertIn("no canary held", self.refused(mode), mode)
+        self.assertEqual(self.kit.called(), [])
+
+    def test_a_page_or_critic_the_set_has_not_is_named(self):
+        self.assertIn("no page p99", self.refused("packets", "--pages", "p99"))
+        for bad in ("X", "P=0", "P=x"):
+            said = self.refused("critics", "--critics", bad, code=2)
+            self.assertIn(f"{bad}: a critic of P, W, T, G, A, B", said)
+
+    def test_a_score_before_the_second_reader_has_run_is_refused(self):
+        self.assertIn("no second reader on p01", self.refused("tally"))
+
+
+class Private(unittest.TestCase):
+    def setUp(self):
+        self.kit = Kit()
+        self.addCleanup(shutil.rmtree, self.kit.tmp)
+
+    def git(self, *args):
+        who = ["-c", "user.name=t", "-c", "user.email=t@example.com"]
+        cmd = ["git", "-C", str(self.kit.tmp / "app"), *who, *args]
+        return subprocess.run(cmd, check=True, capture_output=True, text=True).stdout
+
+    def test_a_private_page_is_fetched_and_shot_to_the_end_of_its_pane(self):
+        from PIL import Image
+
+        self.kit.write("app/guides/a.html", PANE_PAGE)
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("commit", "-qm", "page")
+        sha = self.git("rev-parse", "HEAD").strip()
+        page = PAGE | {"id": "h01", "sha": sha, "repo": "app", "path": "guides/a.html"}
+        half = json.dumps({"pages": [page], "key": [fault("h01.1", "luc")]})
+        body = json.dumps({"body": f"```json\n{half}\n```"})
+        self.kit.write("gh", GH_STUB.format(body=body))
+        (self.kit.tmp / "gh").chmod(0o755)
+
+        self.assertIn("1 pages, 1 faults", self.kit.run("private").stdout)
+        self.kit.run("packets", "--pages", "h01")
+        packet = self.kit.work / "packets/h01"
+        shots = sorted((packet / "shots").iterdir())
+        self.assertEqual([s.name for s in shots], [f"shot-0{n}.png" for n in (1, 2, 3)])
+        images = [Image.open(io.BytesIO(shots[n].read_bytes())) for n in (0, 2)]
+        colours = [im.convert("RGB").getpixel((200, 100)) for im in images]
+        self.assertEqual(colours, [(255, 0, 0), (0, 255, 0)])
+        brief = (packet / "brief.md").read_text()
+        self.assertIn("A pane scrolls inside the page", brief)
+        self.assertTrue((packet / "parts.txt").exists())
+
+
+def confirm(kit):
+    minor = verdicts(f1="minor", f2="minor", f3="minor")
+    kit.step("confirm", verdicts(f1="minor"), minor)
+    folder = "work/runs/score/confirm/p01-1"
+    reply = kit.read(f"{folder}/result.json")
+    for shown, known in kit.read(f"{folder}.ids.json").items():
+        said = "fix" if known == "p01.2" else "absent"
+        reply["parsed"]["verdicts"][shown]["verdict"] = said
+    kit.write(f"{folder}/result.json", reply)
+
+
+def judge(kit):
+    gate = VAULT / "plugin/skills/design-round/scripts/gate.js"
+    rules = VAULT / "plugin/skills/design-critique/rules"
+    cmd = f"node {gate} list --asset web-surface --fact has-cta --look {rules}".split()
+    asked = subprocess.run(cmd, capture_output=True, text=True, check=True).stdout
+    passes = int(re.search(r"in (\d+) passes", asked).group(1))
+    ids = re.findall(r"^\d+\. (vault\.[\w-]+)", asked, re.MULTILINE)
+    answers = {q: {"answer": "yes", "evidence": "seen"} for q in ids}
+    answers[ids[0]] = {"answer": "No", "evidence": "small (vault.type-floor)"}
+    found = {"findings": [{"where": "Header", "fault": "Too small."}]}
+    none = {"findings": []}
+    gate_replies = [{"answers": {}}] + [{"answers": answers}] * passes
+    return passes, kit.step("critics", found, none, none, none, *gate_replies)
+
+
+class Score(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = kit = Kit(
+            fault("p01.1", "hcb", judges=["a"]),
+            fault("p01.2", "plain13"),
+            fault("p01.3", "plain13"),
+        )
+        cls.addClassCleanup(shutil.rmtree, kit.tmp)
+        held = {"held": True, "claude_code": VERSION.split()[0]}
+        kit.write("work/canary.json", held)
+        confirm(kit)
+        cls.passes, cls.judged = judge(kit)
+        named = {"f1": "full", "f2": "full"}
+        wrong = {"matches": {"k1": {"f1": "Full"}, "k2": {}}}
+        match = {"matches": {"k1": named, "k2": named}}
+        cls.matched = kit.step("match", wrong, match, match, match)
+        whole = {"groups": [{"fault": "small", "findings": ["f1", "f2"]}]}
+        kit.step("group", {"groups": []}, whole)
+        fix, absent = verdicts(f1="fix"), verdicts(f1="absent")
+        kit.step("real", verdicts(f1="Fix"), fix, absent, fix)
+        kit.run("tally", *CRITICS, "--out", str(kit.tmp / "score.json"))
+
+    def test_the_modes_score_a_set_end_to_end(self):
+        got = self.kit.read("score.json")
+        second = got["second reader on the known faults"]
+        self.assertEqual(second["plain13"], {"fix": 1, "absent": 1})
+        self.assertEqual(second["hcb"], {"absent": 1})
+        self.assertEqual(got["recall"]["plain13"]["faults"], 1)
+        hcb = got["recall"]["hcb"]
+        self.assertEqual(hcb["faults"], 1)
+        for side, share in (("P", 0.5), ("P x2", 1), ("W", 0), ("G", 1), ("vault", 1)):
+            self.assertEqual(hcb[side]["full"], share, side)
+            self.assertEqual(got["found"][side]["fix a page"], share, side)
+        self.assertEqual(got["found"]["P x2"]["tokens a page"], 4)
+        self.assertEqual(got["found"]["G"]["tokens a page"], 2 * self.passes)
+        alone = {"P": [], "W": [], "T": [], "G": []}
+        self.assertEqual(hcb["full match by one critic alone"], alone)
+        self.assertEqual(hcb["full match by no critic"], [])
+
+    def test_critics_and_judges_run_on_different_models(self):
+        self.assertEqual({model_of(c) for c in self.judged}, {"claude-opus-5-6"})
+        self.assertEqual({model_of(c) for c in self.matched}, {"claude-sonnet-5-6"})
+
+    def test_a_rerun_keeps_finished_children_and_refuses_another_tests_folder(self):
+        self.kit.serve({})
+        self.kit.run("critics", *CRITICS)
+        self.assertEqual(self.kit.called(), [])
+        said = self.kit.run("group", "--critics", "P=2", code=1).stderr
+        self.assertIn("give this test its own RECALL_WORK", said)
+
+    # #828
+    def test_no_child_is_shown_the_known_faults_or_whose_finding_it_reads(self):
+        own = {"brief.md", "shots", "rules", "parts.txt", "look.txt"}
+        for call in self.judged:
+            held = {f.name for f in pathlib.Path(call["cwd"]).iterdir()}
+            extra = {f for f in held - own if not f.startswith("transcript")}
+            self.assertEqual(extra, {"result.json"})
+        for call in self.matched:
+            folder = pathlib.Path(call["cwd"])
+            shown = {f.name for f in folder.glob("*.json")}
+            self.assertEqual(shown, {"findings.json", "faults.json", "result.json"})
+            rows = json.loads((folder / "findings.json").read_text())
+            said = {r["fault"] for r in rows}
+            self.assertEqual(said, {"Header: Too small.", "small"})
+            self.assertEqual({tuple(r) for r in rows}, {("id", "fault")})
+            self.assertNotIn("p01.", (folder / "faults.json").read_text())
+
+    def test_the_vault_critics_are_told_of_the_shots_they_get(self):
+        for call in self.judged[2:4]:
+            self.assertIn("shot-01", call["prompt"])
+            self.assertNotIn("desktop-", call["prompt"])
+            self.assertNotIn("{EXTRA_FILES}", call["prompt"])
+
+
+# #829
+class Variants(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = kit = Kit()
+        cls.addClassCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.serve(*[{"findings": []}] * 7)
+        kit.run("critics", "--critics", "W,A,B,C,D,E,F", "--jobs", "1")
+        cls.calls = dict(zip("WABCDEF", kit.called(), strict=True))
+
+    def held(self, critic):
+        folder = pathlib.Path(self.calls[critic]["cwd"])
+        rules = {f.name for f in (folder / "rules").iterdir()}
+        return rules, (folder / "parts.txt").exists()
+
+    def test_each_variant_holds_only_the_files_it_is_told_of(self):
+        whole = {"house-principles.md", "first-visit-trust.md", "tone.md", "lenses.md"}
+        every = whole | {"records.md", "sections.md"}
+        for critic, rules, parts in (
+            ("W", every, True),
+            ("A", whole, True),
+            ("B", whole, False),
+            ("C", {"lenses.md"}, False),
+            ("D", every, True),
+            ("E", {"lenses.md"}, False),
+            ("F", every, True),
+        ):
+            self.assertEqual(self.held(critic), (rules, parts), critic)
+            prompt = self.calls[critic]["prompt"]
+            self.assertEqual("records.md" in prompt, "records.md" in rules, critic)
+            self.assertEqual("parts.txt" in prompt, parts, critic)
+            self.assertNotIn("{SHOTS}", prompt)
+            self.assertIn("reply with only one JSON object", prompt)
+
+    def test_each_variant_is_told_only_what_the_readme_leaves_it(self):
+        for words, told in (
+            ("No change for the sake of change", "ABC"),
+            ("Out of scope: scripts", "AD"),
+            ("The `function` records.", "D"),
+            ("Severity (impeccable's scale)", "ABCDE"),
+            ("finishing each step", "ABD"),
+            ("**Look.**", "F"),
+        ):
+            said = {c for c in "ABCDEF" if words in self.calls[c]["prompt"]}
+            with self.subTest(words):
+                self.assertEqual(said, set(told))
+
+
+if __name__ == "__main__":
+    unittest.main()

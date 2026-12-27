@@ -73,6 +73,16 @@ are written onto it as attributes, for attr: lines to read:
                          white-space keeps spaces (pre, pre-wrap or
                          break-spaces): its text as written, each space,
                          tab and line break shown as ␠, ␉ and ␤
+  data-vault-dated       on the smallest element holding a line of text with
+                         four digits together, as a year has: those lines,
+                         " ␤ "-joined
+  data-vault-lone-link   on a link to another page whose line holds no words
+                         outside links and buttons, which no fixed box holds
+                         and whose address no link in a footer has: its name
+  data-vault-top-logo    on the declared logo, and on a link that holds an
+                         image, leads to the site's home and is not named as a
+                         way back: 1 where it starts in the first screen and
+                         comes before main, unless a header holds another such
   data-vault-heads       on a div or span drawn as a block, holding phrasing
                          text alone, outside a heading, label, control,
                          nav or element with a role, and followed by a
@@ -103,9 +113,9 @@ are written onto it as attributes, for attr: lines to read:
 
 --parts is the building session's parts declaration, {"declared": {<part>:
 <its CSS selector, or null>}} (design-round §1c); --part gives one
-part's selector and wins. A part the declaration does not name selects
-nothing, so a count of it is 0; a line reading a part declared with no
-selector is not judged, and goes to the look critics.
+part's selector and wins. A part declared null, or not named, is one the
+page has none of: it selects nothing, so a count of it is 0 and a line on its
+attributes finds nothing to judge.
 
 Each record id's finding is fail where any line misses in any block, else
 not judged where any could not be compared, else pass, else no match. Each
@@ -154,7 +164,6 @@ WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 DEFINE = re.compile(r"define (\$[\w-]+) = (.+)")
 NAME = re.compile(r"\$[\w-]+")
-NOTHING = ":not(*)"
 
 Block = collections.namedtuple("Block", "load when rules")
 
@@ -242,7 +251,7 @@ LISTEN_JS = r"""
 """
 
 STAMP_JS = r"""
-({ parts, places }) => {
+({ parts, logo, places }) => {
   const round = (x) => Math.round(x * 10 ** places) / 10 ** places;
   const CONTROLS = 'button, [role=button], input[type=button], input[type=submit]';
   const drawn = (el) => {
@@ -413,6 +422,63 @@ STAMP_JS = r"""
     if (!outer && el.textContent.trim()) set(el, 'spaced-text', el.textContent.replace(/[ \t\n]/g, (c) => shown[c]));
   }
 
+  const lines = [[]];
+  const readLines = (n) => {
+    if (n.nodeType === Node.TEXT_NODE) return lines[lines.length - 1].push(n);
+    if (n.nodeType !== Node.ELEMENT_NODE) return;
+    const { display } = getComputedStyle(n);
+    if (display === 'none') return;
+    const boxes = /flex|grid/.test(getComputedStyle(n.parentElement).display);
+    const inSentence = boxes && [...n.parentElement.childNodes].some((c) => c.nodeType === Node.TEXT_NODE && c.textContent.trim());
+    const breaks = n.tagName === 'BR' || !(inSentence || /^(inline|contents)/.test(display));
+    if (breaks) lines.push([]);
+    n.childNodes.forEach(readLines);
+    if (breaks) lines.push([]);
+  };
+  readLines(document.body);
+  const inFixed = (el) => {
+    for (let at = el; at; at = at.parentElement) if (getComputedStyle(at).position === 'fixed') return true;
+    return false;
+  };
+  const inFooters = new Set([...document.querySelectorAll('footer a[href]')].map((a) => a.href));
+  const elsewhere = (a) => a.href.split('#')[0] !== location.href.split('#')[0];
+  const range = document.createRange();
+  for (const line of lines) {
+    const held = line.filter((t) => t.textContent.trim());
+    if (!held.length) continue;
+    const text = squash(line.map((t) => t.textContent).join(''));
+    if (/\d{4}/.test(text)) {
+      range.setStart(held[0], 0);
+      range.setEnd(held[held.length - 1], 0);
+      const at = range.commonAncestorContainer;
+      const holder = at.nodeType === Node.TEXT_NODE ? at.parentElement : at;
+      const before = holder.getAttribute('data-vault-dated');
+      set(holder, 'dated', before ? `${before} \u2424 ${text}` : text);
+    }
+    if (held.some((t) => /\p{L}/u.test(t.textContent) && !t.parentElement.closest('a, button'))) continue;
+    for (const t of held) {
+      const link = t.parentElement.closest('a[href]');
+      if (link && elsewhere(link) && !inFixed(link) && !inFooters.has(link.href)) set(link, 'lone-link', accessible(link));
+    }
+  }
+
+  const mains = [...document.querySelectorAll('main, [role=main i]')].filter(drawn);
+  const folder = new URL('.', location.href).pathname;
+  const home = (a) => {
+    if (a.origin !== location.origin || a.search || a.hash) return false;
+    const path = a.pathname.replace(/index\.html?$/, '');
+    return path === '/' || /^\/[a-z]{2}(-[a-z]{2})?\/?$/i.test(path) || (location.protocol === 'file:' && path === folder);
+  };
+  const logos = logo ? [...document.querySelectorAll(logo)] : [];
+  const homeImages = [...document.querySelectorAll('a[href]')]
+    .filter((a) => home(a) && a.querySelector('img, svg') && !/\bback\b/i.test(accessible(a)) && !logos.some((l) => l.contains(a) || a.contains(l)));
+  const candidates = [...logos, ...homeImages];
+  for (const el of candidates.some((c) => c.closest('header') && drawn(c)) ? [] : candidates) {
+    const first = el.getBoundingClientRect().top + scrollY < innerHeight;  // ruling:R878-3
+    const leads = mains.every((m) => m.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_PRECEDING);  // ruling:R878-3
+    if (first && leads) set(el, 'top-logo', 1);
+  }
+
   const PHRASING = 'br, b, strong, i, em, span, a, small, sup, sub, abbr, cite, q, mark';
   const HOLDERS = 'h1, h2, h3, h4, h5, h6, [role], label, legend, caption, summary, th, dt, button, a, nav, pre, code';
   for (const el of document.body.querySelectorAll('div, span')) {
@@ -495,7 +561,14 @@ STATUS_JS = "() => performance.getEntriesByType('navigation')[0]?.responseStatus
 
 
 def stamp(page, parts):
-    page.evaluate(STAMP_JS, {"parts": list(parts.values()), "places": probe.PLACES})
+    page.evaluate(
+        STAMP_JS,
+        {
+            "parts": list(parts.values()),
+            "logo": parts.get("logo"),
+            "places": probe.PLACES,
+        },
+    )
     page.evaluate(ICON_FILES_JS)
     shots = page.locator("[data-vault-ink-want]")
     for i in range(shots.count()):
@@ -525,9 +598,9 @@ def missing_url(url):
     )
 
 
-def run(browser, url, blocks, *, parts, unset, timeout):
+def run(browser, url, blocks, *, parts, timeout):
     named = {n for b in blocks for r in _rules(b) for n in part_names(r)}
-    given = {**dict.fromkeys(named, NOTHING), **parts}
+    given = {**dict.fromkeys(named), **parts}
     loads = {PAGE: url, RTL: url, MISSING: missing_url(url)}
     read = collections.defaultdict(dict)
     tick = progress.Progress("dom").tick
@@ -555,7 +628,7 @@ def run(browser, url, blocks, *, parts, unset, timeout):
                     )
                 for i, block in enumerate(blocks):
                     if block.load == load:
-                        read[width][i] = _block(page, block, given, unset)
+                        read[width][i] = _block(page, block, given)
                 tick(load=(k, len(to_load)), width=(n, len(WIDTHS)))
     swept = []
     for width in WIDTHS:
@@ -586,28 +659,12 @@ def _rules(block):
     return [block.when, *block.rules] if block.when else block.rules
 
 
-def _block(page, block, parts, unset):
-    empty = block.when and part_names(block.when) & unset
-    if empty:
-        return [probe.Result(r, [_no_selector(r, empty)]) for r in block.rules]
+def _block(page, block, parts):
     if block.when is not None:
         (held,) = probe.read(page, [block.when], parts)[0].subjects
         if held.verdict != "pass":
             return [probe.Result(r, []) for r in block.rules]
-    out = []
-    for rule in block.rules:
-        empty = part_names(rule) & unset
-        if empty:
-            out.append(probe.Result(rule, [_no_selector(rule, empty)]))
-        else:
-            out.extend(probe.read(page, [rule], parts))
-    return out
-
-
-def _no_selector(rule, parts):
-    return _unjudged(
-        rule, f"the declaration gives {', '.join(sorted(parts))} no selector"
-    )
+    return probe.read(page, block.rules, parts)
 
 
 def _unjudged(rule, why):
@@ -648,19 +705,7 @@ def parse_args(argv):
     )
     p.add_argument("url", help="an http(s) URL, or a local HTML file")
     p.add_argument("--out", required=True, metavar="DIR", help="where dom.json goes")
-    p.add_argument(
-        "--parts",
-        dest="declaration",
-        metavar="FILE",
-        help=f"the building session's parts declaration, {probe.DECLARATION}",
-    )
-    p.add_argument(
-        "--part",
-        action="append",
-        default=[],
-        metavar="NAME=SELECTOR",
-        help="a declared part's name and its CSS selector, for part: lines",
-    )
+    probe.part_arguments(p)
     p.add_argument("--table", default=TABLE, metavar="FILE", help="the rule table")
     p.add_argument(
         "--timeout",
@@ -670,21 +715,7 @@ def parse_args(argv):
         help="for each load",
     )
     at = p.parse_args(argv)
-    at.parts, at.unset = {}, set()
-    if at.declaration:
-        try:
-            with open(at.declaration, encoding="utf8") as fh:
-                at.parts, at.unset = probe.declared_parts(fh.read())
-        except OSError as exc:
-            p.error(f"cannot read --parts {at.declaration}: {exc.strerror}")
-        except probe.DeclarationError as exc:
-            p.error(f"--parts {at.declaration}: {exc}")
-    for given in at.part:
-        name, eq, selector = given.partition("=")
-        if not eq or not name.strip() or not selector.strip():
-            p.error(f"--part wants NAME=SELECTOR, got {given!r}")
-        at.parts[name.strip()] = selector.strip()
-        at.unset.discard(name.strip())
+    at.parts, _ = probe.part_options(p, at)
     try:
         with open(at.table, encoding="utf8") as fh:
             at.blocks = parse(fh.read())
@@ -707,7 +738,6 @@ def main(argv):
                 at.url,
                 at.blocks,
                 parts=at.parts,
-                unset=at.unset,
                 timeout=at.timeout,
             )
 

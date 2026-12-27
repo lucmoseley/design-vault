@@ -139,12 +139,20 @@ class ThePartLine(unittest.TestCase):
             got = found(page, *LOGO)["vault.logo-link-name"]
         self.assertEqual((got["answer"], got["misses"]), ("pass", []))
 
-    def test_a_part_with_no_selector_is_not_judged(self):
+    def test_a_part_no_declaration_names_is_not_judged(self):
         got = found(FAULT)["vault.logo-link-name"]
         self.assertEqual(got["answer"], "not judged")
         self.assertEqual(
-            {u["what"] for u in got["unjudged"]}, {"no selector for the part logo"}
+            {u["what"] for u in got["unjudged"]},
+            {"no declaration names the part logo"},
         )
+
+    def test_a_part_declared_null_has_no_match_933(self):
+        with tempfile.TemporaryDirectory() as d:
+            parts = pathlib.Path(d, "parts.json")
+            parts.write_text('{"declared": {"logo": null}}')
+            got = found(FAULT, "--parts", str(parts))["vault.logo-link-name"]
+        self.assertEqual((got["answer"], got["unjudged"]), ("no match", []))
 
     def test_a_parts_declaration_gives_the_part_its_selector(self):
         with tempfile.TemporaryDirectory() as d:

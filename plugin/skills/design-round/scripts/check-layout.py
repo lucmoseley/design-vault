@@ -164,6 +164,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 records = siblings.load(HERE, "layout-records.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 
 STEPPED = 1920  # guess, #197
@@ -284,6 +285,7 @@ def parse_table(text):
 MEASURE_JS = (
     flow.LABEL_JS
     + flow.CLIP_JS
+    + sheets.HOLD_CSS_JS
     + r"""
 async ({ cta, focal }) => {
   const EDGE = 1, CROSS = 2, HIDDEN = 2, EMPTY = 0.5, MIN_IMAGE = 4; // guess, #501
@@ -302,7 +304,7 @@ async ({ cta, focal }) => {
 
   const clippedAway = (el, cs) => {
     const box = el.getBoundingClientRect();
-    return (box.width <= 1 && box.height <= 1 && clips(cs)) || clipRectGone(cs, box) || insetGone(el, cs);
+    return (box.width <= READER_ONLY_PX && box.height <= READER_ONLY_PX && clips(cs)) || clipRectGone(cs, box) || insetGone(el, cs);
   };
   const shownCache = new Map();
   const shown = (el) => {
@@ -496,9 +498,7 @@ async ({ cta, focal }) => {
       else stackCheck.push({ t, im, subject });
     }
   }
-  const probe = document.createElement('style');
-  probe.textContent = '* { pointer-events: auto !important }';
-  document.head.append(probe);
+  const release = holdCss('* { pointer-events: auto !important }');
   for (const { t, im, subject } of stackCheck) {
     const c = intersect(t.r, im.r);
     const x = (c.left + c.right) / 2, y = (c.top + c.bottom) / 2;
@@ -510,7 +510,7 @@ async ({ cta, focal }) => {
     const j = stack.indexOf(t.el);
     if (i >= 0 && j >= 0 && i < j) note(subject, 'the text is hidden under the image');
   }
-  probe.remove();
+  release();
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
   for (const [subject, detail] of pairs) add('overlap', subject, detail);
 
@@ -845,10 +845,15 @@ class Records:
             if "line-length" in self.checks
             else None
         )
+        self.box_edge = (
+            siblings.load(HERE, "box-edge.py") if "text-edge" in self.checks else None
+        )
         self.found = collections.defaultdict(list)
         self.seen = set()
         self.notes = []
         self.unmet = {}
+        self.navs = []
+        self.bars = set()
         self.phone_under = at.checks["phone-width"].value["under"]
 
     def phone(self, width):
@@ -858,6 +863,7 @@ class Records:
         part = copy.copy(self)
         part.found = collections.defaultdict(list)
         part.seen, part.notes, part.unmet = set(), [], {}
+        part.navs, part.bars = [], set()
         return part
 
     def take(self, part):
@@ -866,10 +872,28 @@ class Records:
         self.seen |= part.seen
         self.notes += part.notes
         self.unmet.update(part.unmet)
+        self.navs += part.navs
+        self.bars |= part.bars
 
     def add(self, width, faults, seen=()):
         self.found[width].extend(faults)
         self.seen.update(seen)
+
+    def main_nav(self, navs):
+        able = [
+            n
+            for n in navs
+            if not n["leftOut"]
+            or (n["shown"] and n["name"] in self.bars)  # ruling:R890-3
+        ]
+        hidden = [n for n in navs if n["name"] in self.bars]
+        return next(iter(able or hidden), None)
+
+    def settle_navs(self):
+        for width, navs in self.navs:
+            nav = self.main_nav(navs)
+            if nav:
+                self.add(width, nav["faults"], nav["seen"])
 
     def lines(self, only=None):
         return {
@@ -888,10 +912,18 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "snap": records.SNAP,
         "phrase": records.PHRASE,
         "barShare": records.BAR_SHARE,
+        **(
+            {"shortLines": rec.checks["line-length"].value["short_lines"]}
+            if "content-width" in rec.checks
+            else {}
+        ),
     }
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
+    uneven = records.uneven_columns(got["textColumns"])
     rec.add(width, got["faults"], got["seen"])
     rec.notes.append((width, got["notes"]))
+    rec.navs.append((width, got["navs"]))
+    rec.bars.update(got["bars"])
     for mode in got["unread"]:
         rec.unmet[mode] = UNREAD
     checks = rec.checks
@@ -957,6 +989,11 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
         rec.add(width, got["faults"], ["safe-bottom"] if got["seen"] else [])
+    if uneven:
+        boxes = [i for c in uneven for s in c["sections"] for i, _ in s["boxes"]]
+        rec.add(
+            width, records.text_edge_faults(uneven, rec.box_edge.visible(page, boxes))
+        )
 
 
 def records_after(browser, at, rec, page_as, *, tick):
@@ -1148,6 +1185,7 @@ def run(at, when):
             for name, got in more.items():
                 text[name].append((width, got))
         if rec:
+            rec.settle_navs()
             records_after(browser, at, rec, viewer.page_as, tick=tick)
         shooting = sorted(
             {w for w in (*SHOT_WIDTHS, *at.devices) if at.span[0] <= w <= at.span[1]}
@@ -1476,6 +1514,8 @@ def parse(argv):
                     at.checks[name] = mode
         if "phone-width" not in at.checks:
             p.error(f"{at.table} has no phone-width line, which --records needs")
+        if "content-width" in at.checks and "line-length" not in at.checks:
+            p.error(f"{at.table} has no line-length line, which content-width needs")
     if at.step < 1:
         p.error("--step wants 1 or more")
     wants = f"--heights wants three heights in px, e.g. {','.join(map(str, conditions.HEIGHTS))}"

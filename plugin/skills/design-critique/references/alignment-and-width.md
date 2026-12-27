@@ -12,7 +12,7 @@ Record: `vault.line-length`.
 
 - **Why.** Very long lines tire readers and make the next line hard to find; very short ones break the reading rhythm (Baymard 2022). The 45–75 range was set for a single column of a serif text face at text size (Bringhurst), so other roles take their own: columns narrower (40–50), large text shorter, since it fills the width with fewer characters (USWDS), and short passages are read too briefly for the range to matter (USWDS). The count is of characters as set, so a wide or narrow face is already in it; line height rises with the count by `vault.type-leading`.
 - **Trade-off.** A phone column cannot reach 50 characters at a readable size; a short line beats sideways scrolling (Typography Handbook 2026), so the floor lifts there.
-- **Clash.** Butterick allows 45–90 and WCAG's AAA ceiling is 80; the house holds body text to Baymard's 50–75, inside both. Typography Handbook wants captions at 35–50 where USWDS lets them run longer; the house sets only WCAG's 80 ceiling on them, and its three-line bound for a short passage follows USWDS's "captions of fewer than three lines" loosely. Butterick keeps the range on small screens by scaling size and width together; the house leaves size to `vault.type-size` and lets the phone line run short.
+- **Clash.** Butterick allows 45–90 and WCAG's AAA ceiling is 80; the house holds body text to Baymard's 50–75, inside both. Typography Handbook wants captions at 35–50 where USWDS lets them run longer; the house sets only WCAG's 80 ceiling on them, and its three-line bound for a short passage follows USWDS's "captions of fewer than three lines" loosely. Butterick keeps the range on small screens by scaling size and width together; the house leaves size to `vault.type-size` and lets the phone line run short. `vault.content-width` asks a long page of like items to fill a wide window: the range caps each column, so the page meets both with more columns, never with one narrow layout.
 
 ### Cap the measure in a font-relative unit
 
@@ -74,9 +74,10 @@ Record: `vault.side-indent`.
 
 Record: `vault.content-width`.
 
-- **Why.** Uncapped content on a wide screen stretches text lines and pulls related parts apart (Atlassian). A reading page caps narrower to hold the line length; dashboards and directories need more room; a board or canvas needs all of it (Atlassian). Footer bands at one width read as one footer (USWDS). An empty state's text sits on six grid columns, or four in a narrow container (Atlassian).
+- **Why.** Uncapped content on a wide screen stretches text lines and pulls related parts apart (Atlassian). A page of continuous prose caps narrower to hold the line length; dashboards and directories need more room; a board or canvas needs all of it (Atlassian). Footer bands at one width read as one footer (USWDS). An empty state's text sits on six grid columns, or four in a narrow container (Atlassian).
+- **Why a floor.** A long page costs the reader scrolling, and a condensed layout keeps related content in one view (NN/g, 2023). Prose cannot use the width, since its lines would run too long, but a list, steps, a reference or repeated blocks can: in grid columns, or beside an index or pane. A list set in CSS text columns taller than the screen makes the reader scroll back up (`vault.text-columns`). The floor is the founder's ruling (health-and-fitness#959); no source read gives a pixel figure for it, so it takes the default page's.
 - **Trade-off.** A cap leaves empty sides on a very wide screen; a page of wide data may need the cap raised, as GOV.UK allows.
-- **Clash.** The house takes the range of design systems' values, not one system's number. A project's rules file may set its own.
+- **Clash.** The house takes the range of design systems' values, not one system's number. NN/g argues against stretched content as well as sparse: fill the width with more columns, not wider gaps or longer lines. A project's rules file may set its own.
 
 ### Capped blocks sit centred
 
@@ -90,7 +91,7 @@ Record: `vault.capped-centre`.
 
 Records: `vault.alignment-lines`, `vault.alignment-break`, `vault.alignment-lines-look`.
 
-- **Why.** The eye follows a line and groups what sits on it (good continuation, Wagemans et al. 2012). A grid gives every section the same lines, so text, cards and images relate across the page; content in a gutter breaks them (Atlassian, NN/g). That the main text edge repeats from section to section is the house's reading of NN/g's "keep alignment consistent"; no source read states it for sections. Small parts (buttons, icons) sit by their spacing, not the grid (Atlassian).
+- **Why.** The eye follows a line and groups what sits on it (good continuation, Wagemans et al. 2012). A grid gives every section the same lines, so text, cards and images relate across the page; content in a gutter breaks them (Atlassian, NN/g). That the main text edge repeats from section to section is the house's reading of NN/g's "keep alignment consistent"; no source read states it for sections. A card's visible edge is a line the eye follows too, so the card may sit on the shared line in place of its text. A box that starts at the screen's edge shows no edge there, so only its text can. Small parts (buttons, icons) sit by their spacing, not the grid (Atlassian).
 - **Trade-off.** A strict grid can feel rigid; a break (a full-bleed header, a centred hero) draws the eye, which is why it needs a reason. No outside source decides whether a measure-capped text column in a wide section sits on the left grid line or centred; GOV.UK sets it left in two thirds, Atlassian centres a block of 8–12 columns. Either passes if the choice repeats from section to section.
 - **Clash.** One 2023 preprint (Zelchenko et al.) finds aligned arrays of icons hurt location recall; it concerns object arrays, not text edges, and is not peer-reviewed.
 

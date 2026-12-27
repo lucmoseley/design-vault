@@ -316,12 +316,12 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.forced-colour-edges
-- applies-when: web-surface; every form control and button
-- question: Is each form control's and button's edge drawn by a `border` or `outline`, or a `box-shadow` backed by a border of some width, so it survives forced-colours mode?
+- applies-when: web-surface; every form control and button whose edge the page's CSS draws: a radio, checkbox or range input only where its `appearance` is `none`, a file input by its `::file-selector-button` where it has no border of its own, and by its own border where it has a `box-shadow`
+- question: Is each such edge drawn by a `border` or `outline`, or a `box-shadow` backed by a border of some width, so it survives forced-colours mode?
 - answered-by: script
 - writes: meaningful edge mechanism
 - yields-to: level 2
-- source: MDN, `forced-colors` (last modified 20 Apr 2026, as read Oct 2026): in forced colors mode "box-shadow is forced to 'none'", while `border-color` and `outline-color` take system colours; Josh Comeau, "Introducing Shadow Palette Generator" (16 Nov 2021): "Shadows can be thought of as a progressive enhancement; the product should still be fully usable even without shadows"; strength: platform guidance
+- source: MDN, `forced-colors` (last modified 20 Apr 2026, as read Oct 2026): in forced colors mode "box-shadow is forced to 'none'", while `border-color` and `outline-color` take system colours; Josh Comeau, "Introducing Shadow Palette Generator" (16 Nov 2021): "Shadows can be thought of as a progressive enhancement; the product should still be fully usable even without shadows"; HTML Standard, Rendering, Widgets (last updated 21 Dec 2026): radio, checkbox and range inputs are each a "non-devolvable widget", so they keep their native drawing whatever border the page sets, while buttons and text fields are devolvable and lose it; strength: platform guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -504,7 +504,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - target: Give every button, chip or acting card drawn by a fill or shadow alone a `1px solid transparent` border, its fill clipped with `background-clip: padding-box` where it keeps the browser's focus ring, or a transparent outline beside a focus ring of its own, so forced colours paints its edge.
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#edges-in-forced-colours
-- ledger: BTN-11
+- ledger: BTN-11, COL-58
 - status: live
 
 ### vault.edge-alpha
@@ -592,12 +592,12 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.side-accent
-- applies-when: web-surface; every block marked by a border on one side
+- applies-when: web-surface; every block whose left or right border is wider than 1 px and wider than its top one
 - question: Is a side border kept to a block that is a distinct kind of content (a quote, an example, an aside, an alert) or to the active item of a navigation list, used sparingly, and never the only cue for information a visitor must not miss?
 - answered-by: script
 - writes: side border
 - yields-to: level 2
-- source: GOV.UK Design System, Inset text: a 10px left border for "quotes, examples, additional information", "Use inset text very sparingly", and not for "very important information" (govuk-frontend v6.6.0, as read Oct 2026); Refactoring UI, "Use accent borders to add color to a bland design", alerts and active navigation (Wathan and Schoger, 2018); strength: design-system guidance
+- source: GOV.UK Design System, Inset text: a 10px left border for "quotes, examples, additional information", "Use inset text very sparingly", and not for "very important information" (govuk-frontend v6.6.0, as read Oct 2026); Refactoring UI, "Use accent borders to add color to a bland design", alerts and active navigation (Wathan and Schoger, 2018); the 1 px cut: impeccable 4.5.0, craft-floor.md:35, a coloured side border "above 1px"; strength: design-system guidance
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
@@ -617,7 +617,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: value
-- inputs: the contrast ratio of each neutral level against the page ground; the gap between neighbouring levels
+- inputs: the contrast ratio of each neutral level against the page ground; the gap between neighbouring levels. On a page whose ground's luminance is under 0.179, a dark tinted ground, such as a status wash, is no neutral level. It is tinted where its own luminance is under 0.179 too, and its OKLCH chroma and its distance from the page ground in OKLab a and b are each 0.025 or more (R893-2)
 - output: each neighbouring gap at vault.colour-distance's floor for large greys (near white, about 1.14:1); the set within about 1.3:1 of the page ground, so near white two steps reach the span and a third level alternates back toward the ground
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#the-step-between-neighbouring-grounds
@@ -687,8 +687,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.footer-ground
-- applies-when: web-surface; a footer with a last block naming the site's owner, its legal and required links
-- question: Does the footer's last block sit on a ground darker than the footer above it, a dark neutral or the brand's darkest, with the logo version made for dark grounds and colours that draw no more attention than the footer?
+- applies-when: web-surface; an owner block, a separate block after the footer's own content, inside the footer or below it, naming the site's owner and its required links; a closing copyright line or a row of links among the footer's content is not one
+- question: Does the owner block sit on a ground darker than the page's footer, a dark neutral or the brand's darkest, with the logo version made for dark grounds and colours that draw no more attention than the footer?
 - answered-by: script
 - writes: footer base ground
 - yields-to: vault.logo-ground, level 2
@@ -696,9 +696,10 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Set the footer's last block on a ground darker than the footer, use the logo version for dark grounds, and keep its colours quiet.
+- target: Set the owner block on a ground darker than the page's footer, use the logo version for dark grounds, and keep its colours quiet.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
-- reasons: design-critique/references/grounds-and-gradients.md#the-last-footer-block
+- parts: owner-block
+- reasons: design-critique/references/grounds-and-gradients.md#the-owner-block
 - ledger: SUR-70
 - status: live
 

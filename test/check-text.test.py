@@ -29,6 +29,9 @@ FAULT = FIXTURES / "tier01-fault.html"
 CLEAN = FIXTURES / "tier01-clean.html"
 COUNTDOWN = FIXTURES / "countdown.html"
 TOUCH = FIXTURES / "touch.html"
+LABEL_NAMES = FIXTURES / "label-names.html"
+CAPITALS = FIXTURES / "capitals.html"
+LANG_TAG = FIXTURES / "lang-tag.html"
 OFFER = ("--part", "offer-deadline=.offer")
 TABLE = checks.parse_table(pathlib.Path(TABLE_FILE).read_text())
 RECORDS = list(TABLE)
@@ -111,6 +114,7 @@ LOCALES["x-bad"] = None
 def load(*blocks, **data):
     base = {
         "blocks": list(blocks),
+        "labels": [],
         "caps": [],
         "fractions": [],
         "rtl": [],
@@ -181,6 +185,83 @@ class CleanPage(unittest.TestCase):
         self.assertEqual(ticks(out, "text"), [])
 
 
+class LabelNamesPage(unittest.TestCase):
+    def test_fails_title_case_and_passes_each_control_or_heading_named_880(self):
+        code, out, _, data = run(LABEL_NAMES)
+        self.assertEqual(code, 1, out)
+        got = by_id(data)["vault.label-case"]["misses"]
+        self.assertEqual(
+            [(m["place"], m["what"].partition("(")[2].partition(")")[0]) for m in got],
+            [
+                (f"#title-case > li:nth-of-type({n})", named)
+                for n, named in enumerate(
+                    (
+                        "It, With, The, Button",
+                        "Our, Rooms",
+                        "Print",
+                        "Disk",
+                        "Beds",
+                    ),
+                    1,
+                )
+            ]
+            + [("#own-name [value]", "Book")],
+            out,
+        )
+
+
+class CapitalsPage(unittest.TestCase):
+    def test_fails_each_long_run_of_capitals_on_its_own_words_and_lines_900(self):
+        code, out, _, data = run(CAPITALS)
+        self.assertEqual(code, 1, out)
+        got = by_id(data)["vault.caps-extent"]["misses"]
+        nine = "EVERY ROOM ON THIS FLOOR IS BOOKED OUT TODAY"
+        self.assertEqual(
+            [
+                (m["place"], m["text"], m["what"].partition(" in capitals")[0])
+                for m in got
+            ],
+            [
+                (f"#long > p:nth-of-type({n})", said, extent)
+                for n, (said, extent) in enumerate(
+                    (
+                        (nine, "9 words on 1 line(s)"),
+                        (nine, "9 words on 1 line(s)"),
+                        (nine, "9 words on 1 line(s)"),
+                        (nine.removesuffix(" TODAY"), "8 words on 1 line(s)"),
+                        (f"NHS {nine}", "10 words on 1 line(s)"),
+                        ("DORM BEDS", "2 words on 2 line(s)"),
+                        ("HOURS CALL US ON 111 AT NIGHT", "6 words on 1 line(s)"),
+                        ("DORM BEDS FOR EVERY GUEST", "5 words on 1 line(s)"),
+                        ("every room on this floor", "5 words on 1 line(s)"),
+                        ("EVERY ROOM ON THIS FLOOR", "5 words on 1 line(s)"),
+                        ("HER MİSAFİR İÇİN İKİ YATAK", "5 words on 1 line(s)"),
+                        ("EVERY ROOM ON THIS FLOOR", "5 words on 1 line(s)"),
+                    ),
+                    1,
+                )
+            ],
+            out,
+        )
+        widths = [
+            f"{w} px"
+            for w in (text.conditions.PHONE_WIDTH, text.conditions.DESKTOP_WIDTH)
+        ]
+        for m in got:
+            self.assertEqual(m["under"], widths, m)
+
+
+class LangTagPage(unittest.TestCase):
+    def test_a_malformed_lang_leaves_its_numbers_not_judged(self):
+        code, out, _, data = run(LANG_TAG)
+        self.assertEqual(code, 0, out)
+        got = by_id(data)["vault.locale-numbers"]
+        self.assertEqual(
+            (got["answer"], [u["what"] for u in got["unjudged"]]),
+            ("not judged", ["lang 'en_GB' is no locale tag"]),
+        )
+
+
 class Arguments(unittest.TestCase):
     def test_reads_each_limit_from_the_table(self):
         given = pathlib.Path(TABLE_FILE).read_text()
@@ -207,15 +288,12 @@ class Arguments(unittest.TestCase):
         got = by_id(run(FAULT, *OFFER, "--own-case")[3])
         self.assertEqual(got["vault.label-case"]["answer"], "not judged")
 
-    def test_an_undeclared_offer_part_has_no_match_and_a_null_one_is_not_judged(self):
-        self.assertEqual(
-            by_id(run(FAULT)[3])["vault.offer-end-date"]["answer"], "no match"
-        )
+    def test_an_offer_part_undeclared_or_declared_null_has_no_match_933(self):
         null = json.dumps({"declared": {"offer-deadline": None}})
-        self.assertEqual(
-            by_id(run(FAULT, parts=null)[3])["vault.offer-end-date"]["answer"],
-            "not judged",
-        )
+        for parts in (None, null):
+            with self.subTest(parts=parts):
+                got = by_id(run(FAULT, parts=parts)[3])["vault.offer-end-date"]
+                self.assertEqual((got["answer"], got["unjudged"]), ("no match", []))
 
     def test_a_ticking_deadline_fails_as_a_countdown(self):
         got = by_id(run(COUNTDOWN, *OFFER)[3])["vault.offer-end-date"]
@@ -465,6 +543,84 @@ class Checks(unittest.TestCase):
         prose_ = block("our rooms are shared")
         self.assertEqual(len(misses(checks.label_case, heading, prose_)), 1)
 
+    def label_case_misses(self, body, *labels, kind="list-item", own=()):
+        lower = block(body.lower())
+        judged = {**block(body, kinds=[kind]), "place": "#judged"}
+        return misses(
+            checks.label_case,
+            lower,
+            judged,
+            labels=[
+                {"text": t, "transform": "none", "place": place}
+                for place, texts in (("#other", labels), ("#judged", own))
+                for t in texts
+            ],
+        )
+
+    def test_label_case_passes_a_label_of_the_page_named_in_an_item_880(self):
+        for body, label in (
+            ("Stop, and log it with the Tingle button", "Tingle"),
+            ("Stop, and log it with the Tingle button", "Tingle in WhatsApp"),
+            ("Use the Log tingle button", "Log tingle in WhatsApp"),
+            ("None of the signs under Now", "Now"),
+            ("Press Save", "Save"),
+            ("Press ‘Save’ to finish", "Save"),
+            ("Look under What’s on Now", "What's on Now"),
+            ("See the Step 2 list", "Step 2"),
+        ):
+            with self.subTest(body, label=label):
+                self.assertEqual(len(self.label_case_misses(body)), 1)
+                self.assertEqual(self.label_case_misses(body, label), [])
+
+    def test_label_case_fails_title_case_beside_the_labels_of_the_page_880(self):
+        for body, *labels in (
+            ("Log It With The Button", "Tingle"),
+            ("Log It With The Button", "Button", "Log"),
+            ("Log it with the Tingle button", "Start"),
+            ("Log it with the Tingle button", "tingle"),
+            ("Free Breakfast", "Breakfast"),
+            ("See the Rooms", "Rooms in May"),
+            ("See the Step 2 list", "Step 1"),
+        ):
+            with self.subTest(body, labels=labels):
+                self.assertEqual(len(self.label_case_misses(body, *labels)), 1)
+        self.assertEqual(
+            self.label_case_misses("Log it in the Rooms Now", "Rooms"),
+            ["title case (Now), where sentence case belongs"],
+        )
+
+    def test_label_case_wants_an_element_noun_after_a_label_outside_running_text_880(
+        self,
+    ):
+        for kind in ("heading", "button", "link", "menu-item"):
+            with self.subTest(kind):
+                self.assertEqual(
+                    len(self.label_case_misses("Meet the Team", "Team", kind=kind)), 1
+                )
+                self.assertEqual(
+                    self.label_case_misses(
+                        "How to use the Tingle button", "Tingle", kind=kind
+                    ),
+                    [],
+                )
+
+    def test_label_case_takes_no_label_inside_the_text_it_judges_880(self):
+        for body, kind, own, *others in (
+            ("Our Rooms", "heading", "Our Rooms", "Rooms"),
+            ("Book Now", "link", "Book Now", "Now"),
+            ("Read about Our Rooms", "list-item", "Our Rooms"),
+        ):
+            with self.subTest(body):
+                self.assertEqual(
+                    len(self.label_case_misses(body, *others, kind=kind, own=[own])), 1
+                )
+        self.assertEqual(
+            self.label_case_misses(
+                "Read about Our Rooms", "Our Rooms", own=["Our Rooms"]
+            ),
+            [],
+        )
+
     def test_nonbreaking_fails_a_broken_group_and_passes_a_trailing_mark(self):
         for body in ("see Fig. 2", "ask Ms. Marvel", "© 2026 the hostel"):
             with self.subTest(body):
@@ -545,7 +701,6 @@ class Sweep(unittest.TestCase):
                 values={},
                 words=WORDS,
                 parts={},
-                nulls=set(),
                 timeout=text.runner.LOAD_TIMEOUT_MS,
             )
         self.assertEqual(

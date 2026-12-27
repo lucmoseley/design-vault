@@ -108,11 +108,11 @@ conditions.py does, and measures each question at both:
   HTML box painted with a fill or a stroke is read in a shot painting each in
   colours of its own: a filled mark against the ground, the stroke round it
   and every filled mark beside it, a line only against the ground, at the
-  table's figure. The box holding every other mark is the plot's ground. A
-  mark matching the declaration's unneeded-mark, or inside an element
-  matching it, is measured and, where it
-  falls short, listed as exempt, not faulted; no other mark is read against
-  it, so an edge it alone sits beside is read against the ground behind. An
+  table's figure. A shape whose fill encloses no area is a line. The box
+  holding every other mark is the plot's ground. A mark matching the
+  declaration's unneeded-mark, or inside an element matching it, is measured
+  and, where it falls short, listed as exempt, not faulted; every other mark
+  is read in a shot with it hidden, against what is there without it. An
   unneeded-mark matching no mark of the chart, or declared with no chart, is
   a note. Whether a visitor needs each exempt mark is vault.chart-carried's. A
   chart on a canvas or image, or a mark painted with a gradient or pattern,
@@ -132,7 +132,8 @@ conditions.py does, and measures each question at both:
   each fault there is this question's, as is each part, by subject and role,
   read in light and dark whose worst ratio sits on a lower rung of the
   ladder in dark, a rung being the highest of its role's floor and top it
-  clears, capped at the top;
+  clears, capped at the top. A mark or logotype exempt in either scheme but
+  not on the light page is listed here as exempt;
 - vault.keyboard: Tab walks the page from its top to its end, then Shift+Tab
   walks it back. Every part a pointer can work must take
   focus: a link, button, form control or ARIA widget, or an element with a
@@ -314,6 +315,7 @@ keys = siblings.load(HERE, "access-keys.py")
 contrasts = siblings.load(HERE, "access-contrast.py")
 pointing = siblings.load(HERE, "access-pointer.py")
 drive_pointer = siblings.load(HERE, "drive-pointer.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 WATCH_MS = 1000  # guess, #164
 PAUSE_WINDOW = (prelude.LONG_MS, prelude.LONG_MS + keys.ROTATE_MS)  # #628
@@ -496,12 +498,11 @@ GENERATED_JS = r"""
 
 UNDER_JS = (
     flow.LABEL_JS
+    + sheets.HOLD_CSS_JS
     + r"""
 (whys) => {
   const BAR = /^(fixed|sticky)$/;
-  const style = document.createElement('style');
-  style.textContent = '*, *::before, *::after { pointer-events: auto !important }';
-  document.documentElement.append(style);
+  const release = holdCss('*, *::before, *::after { pointer-events: auto !important }');
   const barOf = (hit, el) => {
     for (let e = hit; e && !e.contains(el); e = e.parentElement) {
       if (BAR.test(css(e).position) && e.getBoundingClientRect().height < innerHeight) return e;
@@ -535,7 +536,7 @@ UNDER_JS = (
     }
     return null;
   });
-  style.remove();
+  release();
   const scrollsWithPage = (el) => {
     for (let e = el; e; e = e.parentElement) if (BAR.test(css(e).position)) return false;
     return true;
@@ -637,7 +638,9 @@ async (back) => {
   await settled();
   const w = window.__walk;
   const el = focused();
-  if (!el || el === document.body || el === document.documentElement) return { end: true };
+  if (!el || el === document.body || el === document.documentElement) {
+    return el && el.matches(':focus') ? { body: true } : { end: true };
+  }
   const frame = el.localName === 'iframe';
   const open = frame && !!el.contentDocument;
   if (el === w.last && frame) return open ? { frame: true } : { inside: true };
@@ -940,16 +943,6 @@ CAROUSEL_JS = (
 )
 
 
-def text_css(fill):
-    return f"""
-*, *::before, *::after, *::placeholder, *::marker {{
-  -webkit-text-fill-color: {fill} !important; text-shadow: none !important;
-  text-decoration-color: transparent !important; -webkit-text-stroke-width: 0 !important;
-  caret-color: transparent !important;
-}}
-"""
-
-
 def decoded(png):
     return np.asarray(Image.open(io.BytesIO(png)).convert("RGB"))
 
@@ -1005,34 +998,35 @@ def screenshot(page, texts, controls, covered, *, recheck=True):
     for _ in range(2):
         shots, clear, hidden = [], [], {}
         for fill in FILLS:
-            style = page.add_style_tag(content=text_css(fill))
-            shots.append(shoot(read + edges if not shots else read))
-            if covered:
-                clear.append(shoot_hidden("bars", under))
-            if len(shots) == 1:
-                held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": True})
-                for k, g in sorted(
-                    {
-                        (k, g)
-                        for g, c in zip(groups, controls, strict=True)
-                        for k in range(len(c))
-                    }
-                ):
-                    which = [
-                        i
-                        for i, c in enumerate(controls)
-                        if groups[i] == g and len(c) > k
-                    ]
-                    hidden[k, g] = shoot_hidden(
-                        [k, which],
-                        [maths.edge_region(controls[i][k]["rect"]) for i in which],
+            with sheets.held_css(page, prelude.text_css(fill)):
+                shots.append(shoot(read + edges if not shots else read))
+                if covered:
+                    clear.append(shoot_hidden("bars", under))
+                if len(shots) == 1:
+                    held = page.evaluate(
+                        HELD_FILL_JS, {"fill": fill, "generated": True}
                     )
-                again = (
-                    shoot([maths.edge_region(c[-1]["rect"]) for c in controls])
-                    if recheck
-                    else None
-                )
-            style.evaluate("(el) => el.remove()")
+                    for k, g in sorted(
+                        {
+                            (k, g)
+                            for g, c in zip(groups, controls, strict=True)
+                            for k in range(len(c))
+                        }
+                    ):
+                        which = [
+                            i
+                            for i, c in enumerate(controls)
+                            if groups[i] == g and len(c) > k
+                        ]
+                        hidden[k, g] = shoot_hidden(
+                            [k, which],
+                            [maths.edge_region(controls[i][k]["rect"]) for i in which],
+                        )
+                    again = (
+                        shoot([maths.edge_region(c[-1]["rect"]) for c in controls])
+                        if recheck
+                        else None
+                    )
         if (
             len(
                 {
@@ -1077,16 +1071,50 @@ async (i) => {
 }
 """
 
-TOP_JS = r"""
+START_BEFORE_FIRST_STOP_JS = r"""
 () => {
-  const b = document.body, had = b.getAttribute('tabindex');
-  b.tabIndex = -1;
-  b.focus({ preventScroll: true });
-  b.blur();
-  had === null ? b.removeAttribute('tabindex') : b.setAttribute('tabindex', had);
-  scrollTo({ left: 0, top: 0, behavior: 'instant' });
+  const MOVES = ['focus', 'focusin', 'blur', 'focusout'];
+  const mute = (e) => e.stopImmediatePropagation();
+  const startAt = (el) => {
+    const had = el.getAttribute('tabindex');
+    window.__tabindexBack = () => (had === null ? el.removeAttribute('tabindex') : el.setAttribute('tabindex', had));
+    el.tabIndex = 1;
+    el.focus({ preventScroll: true });
+    const took = el.matches(':focus');
+    el.blur();
+    if (!took) window.__tabindexBack();
+    return took;
+  };
+  const modals = (root) => [...root.querySelectorAll('*')].flatMap((el) => [
+    ...(el.matches('dialog:modal') ? [el] : []),
+    ...(el.shadowRoot ? modals(el.shadowRoot) : []),
+  ]);
+  for (const type of MOVES) addEventListener(type, mute, true);
+  [document.documentElement, ...modals(document)].some(startAt);
+  for (const type of MOVES) removeEventListener(type, mute, true);
 }
 """
+
+
+PUT_THERE_BY_SCRIPT_JS = r"""
+() => {
+  const el = focused();
+  return !!el && el !== document.body && el.tabIndex < 0;
+}
+"""
+
+
+def drop_focus_at_top(page):
+    drive_pointer.blur(page)
+    page.evaluate("() => scrollTo({ left: 0, top: 0, behavior: 'instant' })")
+
+
+def tab_to_first_stop(page):
+    page.evaluate(START_BEFORE_FIRST_STOP_JS)
+    page.keyboard.press("Tab")
+    page.evaluate("() => window.__tabindexBack()")
+    if page.evaluate(prelude.page_js(PUT_THERE_BY_SCRIPT_JS)):
+        page.keyboard.press("Tab")
 
 
 def focused_texts(page, hidden_stops):
@@ -1100,18 +1128,17 @@ def focused_texts(page, hidden_stops):
             for phase in prelude.phases_or_none(page)
         ]
         found += [(t, phased) for t in texts]
-    page.evaluate(TOP_JS)
+    drop_focus_at_top(page)
     return found
 
 
 def focused_shot(page):
     shots = []
     for fill in FILLS:
-        style = page.add_style_tag(content=text_css(fill))
-        shots.append(viewport_shot(page))
-        if len(shots) == 1:
-            held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": False})
-        style.evaluate("(el) => el.remove()")
+        with sheets.held_css(page, prelude.text_css(fill)):
+            shots.append(viewport_shot(page))
+            if len(shots) == 1:
+                held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": False})
     return (shots[0], maths.ink_mask(*shots)), held
 
 
@@ -1167,21 +1194,23 @@ def stop_at(frame, back, entered):
 
 
 def tab_walk(page, carousels):
-    page.add_style_tag(content="*, html { scroll-behavior: auto !important }")
+    sheets.add_css(page, "*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
-    drive_pointer.blur(page)
-    page.evaluate("() => scrollTo(0, 0)")
+    drop_focus_at_top(page)
     faults, notes, cut, entered, readings, unseen = {}, [], [], {}, [], set()
     for key in ("Tab", "Shift+Tab"):
         n = 0
         while n < 2 * (focusable + sum(entered.values())) + WALK_SLACK:
             n += 1
-            page.keyboard.press(key)
+            if key == "Tab" and n == 1:
+                tab_to_first_stop(page)
+            else:
+                page.keyboard.press(key)
             stop = stop_at(page.main_frame, key != "Tab", entered)
             if stop.get("end"):
                 break
-            if stop.get("inside") or stop.get("datePart"):
+            if stop.get("inside") or stop.get("datePart") or stop.get("body"):
                 continue
             if stop["unreadable"] and key == "Tab":
                 note = (
@@ -1808,7 +1837,7 @@ def parse(argv):
         p.error(f"cannot read --contrast-table {at.contrast_table}: {exc.strerror}")
     except contrasts.TableError as exc:
         p.error(f"--contrast-table {at.contrast_table}: {exc}")
-    at.parts, at.absent = {}, set()
+    at.parts, at.absent = {}, {}
     if at.parts_file:
         probe = siblings.load(HERE, "probe.py")
         try:

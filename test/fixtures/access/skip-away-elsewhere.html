@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>skip link off the page, to elsewhere</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; color: #222; background: #fff }
+  :focus-visible { outline: 3px solid #b3261e; outline-offset: 2px }
+  .skip { position: absolute; left: 8px; top: -100px; padding: 8px; color: #fff; background: #000; z-index: 1 }
+  .skip:focus { top: 8px }
+  header, main, footer { padding: 16px }
+  nav a { display: inline-block; padding: 8px }
+  a { color: #0a3542 }
+</style>
+<a class="skip" href="#foot">Skip to contact details</a>
+<header>
+  <nav><a href="#main">Rooms</a></nav>
+</header>
+<main id="main">
+  <h1>Beds in Lisbon</h1>
+  <p>See <a href="#deal">today's deal</a> before it ends.</p>
+</main>
+<footer id="foot">
+  <p>Rua das Flores 12, Lisbon</p>
+</footer>
+</html>

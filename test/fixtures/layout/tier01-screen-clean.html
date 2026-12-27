@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>White cards on the shared edge, seen only against a ground fixed to the screen, on a page that rebuilds its sections and slides a card in while it is read</title>
+<style>
+  body { margin: 0; font: 16px/1.5 sans-serif; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='8'%3E%3Crect width='8' height='8' fill='%23cba'/%3E%3C/svg%3E") #fff center / cover no-repeat fixed; }
+  section { position: relative; padding: 16px 32px; }
+  .tall { min-height: 120vh; }
+  .card > div, .wrap > div { height: 60px; padding: 40px 32px; background: #fff; }
+  .shown > div { opacity: 0; }
+  .shown.in > div { opacity: 1; }
+  .wrap > div { height: 220px; }
+  .lap > div { transform: translateY(-132px); }
+  .over { z-index: 1; }
+  .bar > div { position: relative; transition: all .3s; }
+  .bar > div::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 4px; background: #c60; }
+  .away > div { transform: translateX(-9999px); }
+  .far > div { position: fixed; top: 3000px; left: 32px; }
+  .slid.in > div { animation: slide .5s; }
+  @keyframes slide { from { transform: translateX(80px); } }
+  .arrow { position: absolute; top: 50%; left: 10px; width: 44px; height: 44px; margin-top: -22px; background: #223; }
+  .grain { position: fixed; inset: 0; background: #ffe; opacity: .99; pointer-events: none; }
+</style>
+</head>
+<body>
+<main>
+  <section><h2>Getting here</h2><p>Two ways in from the airport.</p></section>
+  <section class="tall"><h2>By train</h2><p>From the main station.</p></section>
+  <section class="card"><div><h2>By bus</h2></div></section>
+  <section class="card"><div><h2>By ferry</h2></div><i class="arrow"></i></section>
+  <section class="card"><div><h2>By van</h2></div></section>
+  <section class="lap"><div><div class="wrap"><div><h2>By taxi</h2></div></div></div></section>
+  <section class="card over"><div><h2>By bike</h2></div></section>
+  <section class="card lap"><div><h2>By lift</h2></div></section>
+  <section class="tall"><h2>Luggage</h2><p>Left in the hall.</p></section>
+  <section class="card slid"><div><h2>By tram</h2></div></section>
+  <section class="card bar"><div><h2>By sled</h2></div></section>
+  <section class="card far"><div><h2>By raft</h2></div></section>
+  <section class="card gone"><div><h2>By canoe</h2></div></section>
+  <section class="tall"><h2>Keys</h2><p>From the desk.</p></section>
+  <section class="card shown"><div><h2>By plane</h2></div></section>
+  <section class="tall"><h2>Parking</h2><p>Behind the house.</p></section>
+  <section class="card"><div><h2>By boat</h2></div></section>
+</main>
+<div class="grain"></div>
+<script>
+const main = document.querySelector('main'), fresh = main.innerHTML;
+const seen = new IntersectionObserver((all) => all.forEach((e) => e.isIntersecting && e.target.classList.add('in')));
+const watchIn = () => main.querySelectorAll('.slid, .shown').forEach((s) => seen.observe(s));
+watchIn();
+const rebuilds = [() => fresh, () => main.innerHTML];
+new MutationObserver((_, watch) => {
+  if (rebuilds.length === 1 && !main.querySelector('[data-box-edge^="bare"]')) return;
+  main.innerHTML = rebuilds.shift()();
+  watchIn();
+  if (rebuilds.length) watch.takeRecords(); else watch.disconnect();
+}).observe(main, { attributeFilter: ['data-box-edge'], subtree: true });
+new MutationObserver(() => main.querySelector('.gone:has([data-box-edge])')?.classList.add('away')).observe(main, { attributeFilter: ['data-box-edge'], subtree: true });
+</script>
+</body>
+</html>

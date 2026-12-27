@@ -12,7 +12,7 @@ Record: `vault.ground-step`.
 
 The levels themselves are `vault.surface-layers`'s, in [named surface levels](surface-styling.md#named-surface-levels).
 
-- **Why.** The systems that publish their surface tones keep the steps small. Material's light containers span tones 100 to 90, about 1.29:1 in all. Carbon's first layer, #f4f4f4 on white, is 1.10:1, and its next layer returns to white, so the set alternates rather than darkening. A step that small groups without drawing a line. The house asks more per step than either: the founder's 3 ΔE00 for large greys that meet (`vault.colour-distance`), about 1.14:1 near white, against Carbon's 2.2 ΔE00 and Material's 1.2. Two such steps reach the 1.3:1 span, so a third level alternates.
+- **Why.** The systems that publish their surface tones keep the steps small. Material's light containers span tones 100 to 90, about 1.29:1 in all. Carbon's first layer, #f4f4f4 on white, is 1.10:1, and its next layer returns to white, so the set alternates rather than darkening. A step that small groups without drawing a line. The house asks more per step than either: the founder's 3 ΔE00 for large greys that meet (`vault.colour-distance`), about 1.14:1 near white, against Carbon's 2.2 ΔE00 and Material's 1.2. Two such steps reach the 1.3:1 span, so a third level alternates. On a dark page a status wash is dark, so it holds little chroma and can pass for a grey, yet it is meant to stand off the page. So a dark ground tinted past the record's cut is outside the span. The cut is measured on the dark scales of Radix Colors 3.0.0 and Tailwind 4.3.5: it lets off no grey on its own scale's page and every status wash that broke the span. A pale panel on a dark page stays inside the span, since a pale ground can hold enough chroma to show its tint.
 - **Trade-off.** A small step can vanish on a poor screen or in sunlight, which is where `vault.border-fill` keeps a border. A bigger span makes the page look striped.
 - **Clash.** Where the step is the only sign of a control or a state, `vault.control-edges`' 3:1 applies. The 1.3:1 span is read off these systems, not a measured threshold.
 
@@ -40,13 +40,13 @@ Record: `vault.section-ground`.
 - **Trade-off.** Alternating bands make a long marketing page easy to chunk, but they add no information once every section has one, and each edge risks a false floor.
 - **Clash.** How much of the page is in colour at all is `vault.tone-colour-share`'s. A project's own zone rule, such as Manta's loud marketing and calm working zones, sits in its rules file and wins.
 
-### The last footer block
+### The owner block
 
 Record: `vault.footer-ground`.
 
 - **Why.** USWDS darkens the identifier, the block naming the site's owner and its required links, past the footer's own ground ("grade 80 or higher, or black"), anchoring the page's end.
-- **Trade-off.** A dark last block adds one more ground. A short footer with no separate block needs none.
-- **Clash.** Which logo version a ground takes is `vault.logo-ground`'s.
+- **Trade-off.** A dark owner block adds one more ground. A footer with no separate block needs none.
+- **Clash.** Which logo version a ground takes is `vault.logo-ground`'s. Put the block inside the page's `footer` element: `vault.landmark-elements` fails a copyright line or a lone legal link left outside one.
 
 ### Section headers in long lists
 

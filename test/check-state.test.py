@@ -10,6 +10,7 @@ import time
 import types
 import typing
 import unittest
+import urllib.parse
 from unittest import mock
 
 HERE = os.path.dirname(__file__)
@@ -61,6 +62,9 @@ def command(page, out, *extra):
 def table_for(records):
     lines = TABLE_TEXT.splitlines()
     return "".join(f"{x}\n" for x in lines if x.split("|")[0].strip() in records)
+
+
+EXPANDED_LINE = table_for({"vault.expanded-state"}).strip()
 
 
 def marked(page):
@@ -253,13 +257,15 @@ class TheFixtures(unittest.TestCase):
     def test_the_shares_run_every_record_once_and_each_record_test_s_record_is_in_the_table(
         self,
     ):
-        runs = [
-            c.records
-            for c in globals().values()
-            if isinstance(c, type) and issubclass(c, PageRun) and c is not PageRun
-        ]
-        self.assertEqual(sorted(sum(runs, ())), sorted(RECORDS * 2))
         for on_page in (OnTheFaultPage, OnTheCleanPage):
+            runs = [
+                c.records
+                for c in globals().values()
+                if isinstance(c, type)
+                and issubclass(c, PageRun)
+                and c.page == on_page.page
+            ]
+            self.assertEqual(sorted(sum(runs, ())), sorted(RECORDS), on_page.page)
             for test in vars(on_page).values():
                 if hasattr(test, "record"):
                     self.assertIn(test.record, RECORDS, test.__name__)
@@ -380,9 +386,7 @@ class TheRulesExemptions(unittest.TestCase):
         self.assertNotIn("button#delete", printed)
 
     def test_a_delete_whose_press_adds_an_undo_is_no_disclosure_423(self):
-        code, printed, _ = self.run_line(
-            EXEMPT, "vault.expanded-state | expanded | axe aria-valid-attr-value"
-        )
+        code, printed, _ = self.run_line(EXEMPT, EXPANDED_LINE)
         self.assertEqual(code, 0, printed)
         self.assertIn("vault.expanded-state: pass", printed)
 
@@ -590,7 +594,7 @@ class RedrawnMenus(unittest.TestCase):  # #868
         for redraws in ("whole", "content", "whole&unnamed&renames"):
             for line in (
                 "vault.submenu-close | submenu",
-                "vault.expanded-state | expanded | axe aria-valid-attr-value",
+                EXPANDED_LINE,
             ):
                 with self.subTest(redraws=redraws, line=line):
                     code, printed, _ = self.run_line(
@@ -624,7 +628,7 @@ class RedrawnMenus(unittest.TestCase):  # #868
     def test_a_menu_another_one_takes_away_leaves_the_check_not_judged(self):
         code, printed, _ = self.run_line(
             f"{REDRAWN}?once=other",
-            "vault.expanded-state | expanded | axe aria-valid-attr-value",
+            EXPANDED_LINE,
         )
         self.assertEqual(code, 0, printed)
         self.assertIn("vault.expanded-state: not judged", printed)
@@ -636,7 +640,7 @@ class RedrawnMenus(unittest.TestCase):  # #868
     def test_a_trigger_lost_as_its_menu_opens_leaves_the_open_state_not_judged(self):
         code, printed, _ = self.run_line(
             f"{REDRAWN}?redraws=whole&unnamed&renames&bare",
-            "vault.expanded-state | expanded | axe aria-valid-attr-value",
+            EXPANDED_LINE,
         )
         self.assertEqual(code, 1, printed)
         self.assertIn("shut, it reads aria-expanded None", printed)
@@ -669,12 +673,159 @@ class RedrawnMenus(unittest.TestCase):  # #868
                 )
 
 
+class ASecondClickThatEmpties(PageRun, unittest.TestCase):  # #889
+    page = FIXTURES / "second-click-empties.html"
+    records = ("vault.expanded-state",)
+
+    def test_each_panel_whose_place_is_left_empty_is_a_miss(self):
+        f = self.found["vault.expanded-state"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual(
+            [(m["where"], m["what"]) for m in f["misses"]],
+            [
+                (
+                    f'button{at} "{name}"',
+                    f"shows and hides {what} with no aria-expanded",
+                )
+                for at, name, what in (
+                    ("", "Guides", 'div#plain "Every guide"'),
+                    ("", "Library", 'div#current "Every book"'),
+                    ("", "Opening hours", 'div#announced "Nine to five"'),
+                    ("#make", "Contact", 'div "Write to us"'),
+                    ("#all", "Show all moves", 'li "Row"'),
+                    ("#more", "Show more stretches", 'li "Chin tuck"'),
+                )
+            ],
+        )
+        self.assertEqual(f["review"], [])
+
+
+class ASecondClickThatRefills(PageRun, unittest.TestCase):  # #889
+    page = FIXTURES / "second-click-refills.html"
+    records = ("vault.expanded-state",)
+
+    def test_the_same_text_passes_and_different_text_goes_to_review(self):
+        f = self.found["vault.expanded-state"]
+        self.assertEqual(self.code, 0, self.printed)
+        self.assertEqual(f["answer"], "pass")
+        self.assertEqual(
+            [(r["where"], r["what"]) for r in f["review"]],
+            [
+                (
+                    'button#next "Next tip"',
+                    'a second click puts p "Tip three" where p "Tip two" was: '
+                    "see whether it shows and hides a panel, which needs aria-expanded",
+                )
+            ],
+        )
+
+
+class ARowWhoseLinkIsNotItsAction(PageRun, unittest.TestCase):  # #899
+    page = FIXTURES / "whole-other-rows.html"
+    records = ("vault.whole-target",)
+
+    def test_no_row_is_judged_and_the_page_is_no_match(self):
+        f = self.found["vault.whole-target"]
+        self.assertEqual((f["answer"], f["misses"]), ("no match", []))
+        self.assertEqual(self.code, 0, self.printed)
+
+
+class ARowASmoothScrollingPageHoldsBelowTheFold(PageRun, unittest.TestCase):  # #903
+    page = FIXTURES / "whole-smooth-scroll.html"
+    records = ("vault.whole-target",)
+
+    def test_a_link_that_fills_its_row_passes_and_one_on_part_of_it_fails(self):
+        f = self.found["vault.whole-target"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual([m["where"].split()[0] for m in f["misses"]], ["li#part"])
+
+
+class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
+    page = FIXTURES / "whole-action-rows.html"
+    records = ("vault.whole-target",)
+
+    def test_each_row_whose_control_is_only_part_of_it_fails(self):
+        f = self.found["vault.whole-target"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual(
+            [
+                (m["where"].split()[0], m["what"].split(": not at ")[0])
+                for m in f["misses"]
+            ],
+            [
+                (f"li#{row}", f"only part of it reaches {control}")
+                for row, control in (
+                    ("label", 'a "Pay rent"'),
+                    ("black-border", 'a "Pay rent"'),
+                    ("paragraph", 'a "Lisbon"'),
+                    ("collection", 'a "Lisbon"'),
+                    ("status-after", 'a "Pay rent"'),
+                    ("tag-before", 'a "Pay rent"'),
+                    ("flex", 'a "Pay"'),
+                    ("floated-link", 'a "Pay"'),
+                    ("checkbox", 'input "Pay rent"'),
+                    ("button", 'button "Pay"'),
+                    ("line-break", 'a "Pay rent"'),
+                    ("block-between", 'a "Book"'),
+                    ("heading-on-its-own-line", 'a "Lisbon"'),
+                    ("kept-newline", 'a "Pay rent"'),
+                    ("line-break-in-link", 'a "Pay rent"'),
+                    ("line-break-in-tag", 'a "Pay rent"'),
+                    ("inner-button", 'button "Pay"'),
+                    ("other-item-hidden", 'a "Porto"'),
+                    ("only-item", 'a "Porto"'),
+                    ("number", 'a "Lisbon"'),
+                )
+            ]
+            + [("span#chip", 'only part of it reaches a "Design"')],
+        )
+
+
+class AListLinkThatIsWhatItsItemIsFor(PageRun, unittest.TestCase):  # #918
+    page = FIXTURES / "visited-article-links.html"
+    records = ("vault.visited-links",)
+
+    def test_each_one_with_no_visited_colour_fails(self):
+        f = self.found["vault.visited-links"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual(
+            [(m["where"].split()[0], m["what"].split(": ")[-1]) for m in f["misses"]],
+            [
+                (f"a#{link}", "once visited it looks as it did")
+                for link in (
+                    "alone",
+                    "text-after",
+                    "date-before",
+                    "number-before",
+                    "half",
+                    "time-before",
+                    "line-after",
+                    "line-before",
+                    "in-strong",
+                    "inline-block",
+                    "floated",
+                    "same-address",
+                )
+            ],
+        )
+
+
+class AListLinkThatIsAPhraseOfASentence(PageRun, unittest.TestCase):  # #918
+    page = FIXTURES / "visited-in-sentences.html"
+    records = ("vault.visited-links",)
+
+    def test_none_is_judged_and_the_page_is_no_match(self):
+        f = self.found["vault.visited-links"]
+        self.assertEqual((f["answer"], f["misses"]), ("no match", []))
+        self.assertEqual(self.code, 0, self.printed)
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError
 
         table = state.parse("vault.a | reveal\n")
-        run = types.SimpleNamespace(popups=[])
+        run = types.SimpleNamespace()
         gone = state.overlay.OverlayError(
             types.SimpleNamespace(name="Target"), "closed"
         )
@@ -706,6 +857,140 @@ def served_late(late_s, ending=".html"):
             super().do_GET()
 
     return localhost.served(Late, FIXTURES)
+
+
+# guess, #913
+REPORTED_LATE_S = 1.5
+EXIT_LINE = table_for({"vault.exit-warning"}).strip()
+
+
+def late_guard(context, start):
+    late = urllib.parse.urljoin(start, "/pages/b.html")
+    context.route(
+        lambda url: state._off_site(start, url), lambda route: route.continue_(url=late)
+    )
+
+
+class ATabReportedLate(unittest.TestCase):  # #913
+    @classmethod
+    def setUpClass(cls):
+        cls.site = cls.enterClassContext(served_late(REPORTED_LATE_S, "/pages/b.html"))
+        cls.enterClassContext(mock.patch.object(state, "guard", late_guard))
+        cls.browser = cls.enterClassContext(state.runner.chromium())
+
+    def misses(self, page, line):
+        run = state.Run(
+            self.browser,
+            f"{self.site}/{page}",
+            parts={},
+            absent=set(),
+            handover=[],
+            timeout=LEAVE_TIMEOUT_MS,
+        )
+        (found,) = state.findings(run, state.parse(line + "\n"))
+        self.assertEqual(found["unjudged"], [])
+        return [(m["where"], m["what"]) for m in found["misses"]]
+
+    def test_only_a_link_that_asks_or_goes_elsewhere_first_fails_the_exit_line(self):
+        self.assertEqual(
+            self.misses("exit.html", EXIT_LINE),
+            [
+                (
+                    'a#modal "Drawn dialog"',
+                    "leaving the site opens a warning dialog",
+                ),
+                (
+                    'a#confirm "Browser dialog"',
+                    "leaving the site asks first: a confirm dialog",
+                ),
+                (
+                    'a#first "Same site first"',
+                    f"it goes to {self.site}/pages/a.html first, not to http://example.org/first",
+                ),
+                (
+                    'a#first-tab "Same site first, in a new tab"',
+                    f"it goes to {self.site}/pages/a.html first, not to http://example.org/first-tab",
+                ),
+                (
+                    'a#notice "A notice that moves on"',
+                    f"it goes to {self.site}/leaving.html first, not to http://example.org/notice",
+                ),
+                (
+                    'a#notice-tab "A notice that moves on, in a new tab"',
+                    f"it goes to {self.site}/leaving.html?bar first, not to http://example.org/notice-tab",
+                ),
+                (
+                    'a#sheet "Dialog that slides in"',
+                    "leaving the site opens a warning dialog",
+                ),
+                (
+                    'a#dead "Goes nowhere"',
+                    f"it goes to {self.site}/exit.html?tidied first, not to http://example.org/dead",
+                ),
+            ],
+        )
+
+    def test_a_tab_opened_by_a_press_a_key_focus_or_a_choice_is_seen(self):
+        for line, where, what in (
+            (
+                "vault.act-on-release | release | undone by undo",
+                'button#press "Press"',
+                "acts on the press, before release: opened a window",
+            ),
+            (
+                "vault.key-shortcuts | single-key | turned off by shortcut",
+                None,
+                "the key 's', pressed with focus on the page, opened a window",
+            ),
+            (
+                table_for({"vault.on-focus"}).strip(),
+                'input#focus "Focus"',
+                "taking focus opened a window",
+            ),
+            (
+                table_for({"vault.on-input"}).strip(),
+                'select#choose "Choose One Two"',
+                "choosing a value opened a window",
+            ),
+        ):
+            with self.subTest(line):
+                self.assertEqual(self.misses("tabs.html", line), [(where, what)])
+
+
+class APageThatDoesNotAnswer(unittest.TestCase):
+    def test_only_a_page_that_is_leaving_is_read_as_opening_no_dialog(self):
+        from playwright.sync_api import Error as PlaywrightError
+
+        def page(said):
+            return types.SimpleNamespace(
+                evaluate=mock.Mock(side_effect=PlaywrightError(said))
+            )
+
+        self.assertFalse(state._dialog_opened(page("Execution context was destroyed")))
+        with self.assertRaisesRegex(PlaywrightError, "Target crashed"):
+            state._dialog_opened(page("Target crashed"))
+
+    def test_a_same_site_tab_whose_load_never_ends_is_still_named(self):
+        from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
+
+        page = types.SimpleNamespace(url="http://a.test/")
+        tab = types.SimpleNamespace(
+            url="http://a.test/leaving",
+            wait_for_load_state=mock.Mock(side_effect=PlaywrightTimeoutError("late")),
+        )
+        page.context = types.SimpleNamespace(pages=[page, tab])
+        run = types.SimpleNamespace(timeout=1, opened_since=lambda _: {"tab"})
+        self.assertEqual(
+            state._kept_from_its_site(
+                run,
+                page,
+                "http://b.test/",
+                asked=[],
+                tabs=set(),
+                url0="http://a.test/",
+            ),
+            "it goes to http://a.test/leaving first, not to http://b.test/",
+        )
 
 
 VISITED_LINE = "vault.visited-links | visited | contrast >= 4.5\n"

@@ -1,0 +1,1090 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Melo Journal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --color-bg: #f5f2ec;
+      --color-surface: #fcfaf6;
+      --color-primary: #2d4a3e;
+      --color-primary-hover: #243c33;
+      --color-secondary: #8fa898;
+      --color-secondary-soft: #d7e0d9;
+      --color-text: #1f2a24;
+      --color-text-muted: #5f6f66;
+      --color-border: #b8c8bd;
+      --color-focus: #2d4a3e;
+
+      --mood-1: rgba(45, 74, 62, 0.28);
+      --mood-2: rgba(45, 74, 62, 0.42);
+      --mood-3: rgba(45, 74, 62, 0.58);
+      --mood-4: rgba(45, 74, 62, 0.74);
+      --mood-5: rgba(45, 74, 62, 0.92);
+
+      --font-serif: "Cormorant Garamond", Georgia, serif;
+      --font-sans: "Inter", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+
+      --space: 8px;
+      --space-1: 8px;
+      --space-2: 16px;
+      --space-3: 24px;
+      --space-4: 32px;
+      --space-5: 40px;
+      --space-6: 48px;
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 22px;
+      --radius-pill: 999px;
+      --shadow-soft: 0 8px 24px rgba(31, 42, 36, 0.08);
+      --transition-fast: 0.2s ease;
+      --mobile-nav-h: 72px;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background-color: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-sans);
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    ul {
+      list-style: none;
+    }
+
+    :focus-visible {
+      outline: 2px solid var(--color-focus);
+      outline-offset: 3px;
+      border-radius: 8px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      clip-path: inset(50%);
+    }
+
+    .app {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      background-color: var(--color-bg);
+    }
+
+    .sidebar-nav {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: var(--mobile-nav-h);
+      background-color: var(--color-surface);
+      border-top: 1px solid var(--color-border);
+      z-index: 20;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: var(--space-1) var(--space-2);
+      box-shadow: 0 -6px 18px rgba(31, 42, 36, 0.06);
+    }
+
+    .brand {
+      display: none;
+      font-family: var(--font-serif);
+      font-size: clamp(1.5rem, 2vw, 2rem);
+      color: var(--color-primary);
+      font-weight: 600;
+    }
+
+    .nav-list {
+      display: flex;
+      width: 100%;
+      gap: var(--space-1);
+      justify-content: space-around;
+    }
+
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 44px;
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-pill);
+      color: var(--color-text-muted);
+      font-weight: 600;
+      font-size: 0.92rem;
+      transition: background-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .nav-link:hover {
+      background-color: rgba(143, 168, 152, 0.15);
+      color: var(--color-primary);
+    }
+
+    .nav-link:active {
+      transform: translateY(1px);
+    }
+
+    .nav-link.is-active {
+      background-color: var(--color-primary);
+      color: #f8f6f1;
+    }
+
+    .main {
+      flex: 1;
+      padding: var(--space-3) var(--space-2) calc(var(--mobile-nav-h) + var(--space-3));
+      overflow-y: auto;
+      min-height: 100dvh;
+    }
+
+    .content-wrap {
+      width: min(100%, 980px);
+      margin-inline: auto;
+      container-type: inline-size;
+    }
+
+    .view {
+      display: none;
+      min-height: 100%;
+      animation: fadeIn 0.24s ease;
+    }
+
+    .view.is-active {
+      display: block;
+    }
+
+    .label {
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--color-text-muted);
+      font-weight: 600;
+    }
+
+    .display-title {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: clamp(2rem, 5vw, 3rem);
+      line-height: 1;
+      color: var(--color-primary);
+    }
+
+    .date-title {
+      font-family: var(--font-serif);
+      font-weight: 600;
+      font-size: clamp(1.75rem, 3vw, 2.5rem);
+      line-height: 1.1;
+      color: var(--color-primary);
+    }
+
+    .body-text {
+      font-size: 1rem;
+      line-height: 1.65;
+      color: var(--color-text);
+    }
+
+    .meta-text {
+      font-size: 0.9rem;
+      color: var(--color-text-muted);
+      line-height: 1.45;
+    }
+
+    .btn {
+      border: 1px solid transparent;
+      border-radius: var(--radius-pill);
+      padding: 10px 16px;
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      cursor: pointer;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .btn-primary {
+      background-color: var(--color-primary);
+      color: #f8f6f1;
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background-color: var(--color-primary-hover);
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px);
+    }
+
+    .btn-ghost {
+      background-color: transparent;
+      border-color: var(--color-border);
+      color: var(--color-primary);
+      font-weight: 600;
+    }
+
+    .btn-ghost:hover {
+      background-color: rgba(143, 168, 152, 0.16);
+    }
+
+    .status-text {
+      min-height: 20px;
+      font-size: 0.9rem;
+      color: var(--color-text-muted);
+    }
+
+    .home-header {
+      display: grid;
+      gap: var(--space-1);
+      margin-bottom: var(--space-4);
+    }
+
+    .home-card {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-3);
+      background-color: var(--color-surface);
+      margin-bottom: var(--space-3);
+      box-shadow: var(--shadow-soft);
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .home-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .mood-inline {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      color: var(--color-text-muted);
+    }
+
+    .recent-list {
+      display: grid;
+      gap: var(--space-2);
+      margin-top: var(--space-2);
+    }
+
+    .entry-item {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-2);
+      background-color: transparent;
+      transition: border-color var(--transition-fast), background-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .entry-item:hover {
+      border-color: var(--color-secondary);
+      background-color: rgba(143, 168, 152, 0.08);
+      transform: translateX(2px);
+    }
+
+    .entry-top {
+      display: flex;
+      justify-content: space-between;
+      gap: var(--space-2);
+      margin-bottom: var(--space-1);
+      align-items: center;
+    }
+
+    .journal-shell {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100dvh - var(--mobile-nav-h) - var(--space-6));
+      gap: var(--space-2);
+    }
+
+    .journal-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .chip-row {
+      display: flex;
+      gap: var(--space-1);
+      overflow-x: auto;
+      padding-bottom: var(--space-1);
+      scrollbar-width: thin;
+      scroll-snap-type: x proximity;
+    }
+
+    .prompt-chip {
+      border: 1px solid var(--color-border);
+      background-color: var(--color-surface);
+      color: var(--color-text);
+      border-radius: var(--radius-pill);
+      padding: 9px 14px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: border-color var(--transition-fast), background-color var(--transition-fast), color var(--transition-fast);
+      scroll-snap-align: start;
+    }
+
+    .prompt-chip:hover {
+      border-color: var(--color-secondary);
+      background-color: rgba(143, 168, 152, 0.14);
+    }
+
+    .prompt-chip.is-selected {
+      background-color: var(--color-primary);
+      border-color: var(--color-primary);
+      color: #f8f6f1;
+    }
+
+    .journal-editor {
+      flex: 1;
+      min-height: 0;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-2);
+      background-color: var(--color-surface);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .journal-textarea {
+      flex: 1;
+      min-height: 240px;
+      resize: none;
+      border: none;
+      outline: none;
+      background: transparent;
+      line-height: 1.8;
+      font-size: 1rem;
+      color: var(--color-text);
+      padding-bottom: var(--space-6);
+    }
+
+    .journal-textarea::placeholder {
+      color: var(--color-text-muted);
+      opacity: 0.8;
+    }
+
+    .mood-dock {
+      position: sticky;
+      bottom: 0;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-pill);
+      background-color: var(--color-surface);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-1);
+      box-shadow: 0 8px 20px rgba(31, 42, 36, 0.08);
+    }
+
+    .mood-scale {
+      display: inline-flex;
+      gap: 6px;
+      flex-wrap: nowrap;
+      align-items: center;
+    }
+
+    .mood-option {
+      border: 1px solid transparent;
+      background-color: transparent;
+      border-radius: var(--radius-pill);
+      padding: 6px 8px;
+      min-height: 34px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: background-color var(--transition-fast), border-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .mood-option:hover {
+      border-color: var(--color-border);
+      background-color: rgba(143, 168, 152, 0.16);
+    }
+
+    .mood-option:active {
+      transform: translateY(1px);
+    }
+
+    .mood-option.is-active {
+      border-color: var(--color-primary);
+      background-color: rgba(45, 74, 62, 0.12);
+    }
+
+    .mood-label {
+      font-size: 0.78rem;
+      color: var(--color-text-muted);
+      font-weight: 600;
+    }
+
+    .mood-shape-group {
+      display: inline-flex;
+      gap: 4px;
+      align-items: center;
+    }
+
+    .mood-shape {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--color-secondary-soft);
+      transition: background-color var(--transition-fast), transform var(--transition-fast);
+    }
+
+    .mood-shape.is-on {
+      background-color: var(--color-primary);
+    }
+
+    .insights-head {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: end;
+      gap: var(--space-2);
+      margin-bottom: var(--space-3);
+    }
+
+    .insights-grid {
+      display: grid;
+      gap: var(--space-2);
+      grid-template-columns: 1fr;
+    }
+
+    .insight-card {
+      border: 1px solid var(--color-secondary);
+      border-radius: var(--radius-lg);
+      padding: var(--space-3);
+      background-color: transparent;
+      display: grid;
+      gap: var(--space-1);
+    }
+
+    .insight-value {
+      font-family: var(--font-serif);
+      color: var(--color-primary);
+      font-weight: 600;
+      font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+      line-height: 1;
+    }
+
+    .chart-row {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: var(--space-1);
+      align-items: end;
+      min-height: 180px;
+      margin-top: var(--space-1);
+    }
+
+    .chart-col {
+      display: grid;
+      gap: 6px;
+      justify-items: center;
+      align-items: end;
+    }
+
+    .chart-bar {
+      width: 100%;
+      max-width: 34px;
+      border-radius: 10px 10px 2px 2px;
+      border: 1px solid var(--color-secondary);
+      background: linear-gradient(to top, rgba(143, 168, 152, 0.25), rgba(143, 168, 152, 0.6));
+      min-height: 2px;
+      transition: height 0.35s ease;
+    }
+
+    .chart-label {
+      font-size: 0.74rem;
+      color: var(--color-text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+    }
+
+    .empty-state {
+      border: 1px dashed var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+      color: var(--color-text-muted);
+      background-color: rgba(252, 250, 246, 0.55);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (min-width: 768px) {
+      .app {
+        flex-direction: row;
+      }
+
+      .sidebar-nav {
+        position: sticky;
+        top: 0;
+        bottom: auto;
+        height: 100dvh;
+        width: 230px;
+        border-right: 1px solid var(--color-border);
+        border-top: none;
+        justify-content: flex-start;
+        align-items: flex-start;
+        padding: var(--space-4) var(--space-2);
+      }
+
+      .brand {
+        display: block;
+        margin-bottom: var(--space-4);
+      }
+
+      .nav-list {
+        flex-direction: column;
+        width: 100%;
+      }
+
+      .nav-link {
+        width: 100%;
+        justify-content: flex-start;
+      }
+
+      .main {
+        padding: var(--space-4);
+        min-height: 100dvh;
+      }
+
+      .journal-shell {
+        min-height: calc(100dvh - var(--space-6));
+      }
+
+      .insights-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .insight-card.is-wide {
+        grid-column: span 2;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .insights-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .insight-card.is-wide {
+        grid-column: span 3;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .view,
+      .btn,
+      .nav-link,
+      .entry-item,
+      .mood-option,
+      .prompt-chip,
+      .chart-bar {
+        animation: none;
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <nav class="sidebar-nav" aria-label="Primary Navigation">
+      <div class="brand">Melo</div>
+      <ul class="nav-list">
+        <li><a class="nav-link is-active" href="#home" data-route="home">Home</a></li>
+        <li><a class="nav-link" href="#journal" data-route="journal">Journal</a></li>
+        <li><a class="nav-link" href="#insights" data-route="insights">Insights</a></li>
+      </ul>
+    </nav>
+
+    <main class="main" id="app-main">
+      <div class="content-wrap">
+        <section class="view is-active" id="view-home" aria-labelledby="home-title">
+          <header class="home-header">
+            <p class="label">Today</p>
+            <h1 class="date-title" id="home-title">Loading date...</h1>
+            <p class="meta-text" id="home-weekday">Loading day...</p>
+          </header>
+
+          <article class="home-card">
+            <p class="label">Current prompt</p>
+            <p class="body-text" id="home-prompt">...</p>
+            <div class="home-actions">
+              <div class="mood-inline">
+                <span class="meta-text">Mood</span>
+                <span class="mood-shape-group" id="home-mood-shapes" aria-hidden="true"></span>
+                <span class="meta-text" id="home-mood-text">Not set</span>
+              </div>
+              <a class="btn btn-primary" href="#journal">Write entry</a>
+            </div>
+          </article>
+
+          <section aria-labelledby="recent-title">
+            <div class="home-actions">
+              <h2 class="display-title" id="recent-title" style="font-size: clamp(1.5rem, 3vw, 2rem);">Recent Entries</h2>
+              <a class="btn btn-ghost" href="#insights">View insights</a>
+            </div>
+            <div class="recent-list" id="recent-list"></div>
+          </section>
+        </section>
+
+        <section class="view" id="view-journal" aria-labelledby="journal-title">
+          <div class="journal-shell">
+            <header class="journal-header">
+              <div>
+                <p class="label">Journal canvas</p>
+                <h1 class="date-title" id="journal-title">Today</h1>
+              </div>
+              <button class="btn btn-primary" id="save-entry-btn" type="button">Save Entry</button>
+            </header>
+
+            <div>
+              <p class="label">Guided prompts</p>
+              <div class="chip-row" id="prompt-row" role="listbox" aria-label="Prompt suggestions"></div>
+            </div>
+
+            <div class="journal-editor">
+              <textarea class="journal-textarea" id="journal-textarea" aria-label="Write your journal entry" placeholder="Start writing. Keep it simple, honest, and for yourself."></textarea>
+              <p class="status-text" id="draft-status" aria-live="polite"></p>
+            </div>
+
+            <div class="mood-dock" aria-label="Mood selector">
+              <span class="label">Mood</span>
+              <div class="mood-scale" id="mood-scale"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="view" id="view-insights" aria-labelledby="insights-title">
+          <header class="insights-head">
+            <div>
+              <p class="label">Reflection</p>
+              <h1 class="display-title" id="insights-title">Insights</h1>
+            </div>
+            <p class="meta-text">Last 7 days</p>
+          </header>
+
+          <div class="insights-grid">
+            <article class="insight-card">
+              <p class="label">Entries</p>
+              <p class="insight-value" id="stat-entries">0</p>
+              <p class="meta-text">Total saved entries</p>
+            </article>
+
+            <article class="insight-card">
+              <p class="label">Words</p>
+              <p class="insight-value" id="stat-words">0</p>
+              <p class="meta-text">Words written overall</p>
+            </article>
+
+            <article class="insight-card">
+              <p class="label">Average</p>
+              <p class="insight-value" id="stat-average">0</p>
+              <p class="meta-text">Average words per entry</p>
+            </article>
+
+            <article class="insight-card is-wide">
+              <p class="label">Writing volume trend</p>
+              <div class="chart-row" id="chart-row"></div>
+            </article>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEYS = {
+        entries: "melo_entries_v1",
+        draft: "melo_draft_v1",
+        selectedPrompt: "melo_selected_prompt_v1",
+        moodByDate: "melo_mood_by_date_v1",
+        prefs: "melo_ui_prefs_v1"
+      };
+
+      const prompts = [
+        "What felt most grounding today?",
+        "What challenge did you meet, and what helped you through it?",
+        "What moment made you pause and breathe?",
+        "What are three quiet wins from today?",
+        "If your thoughts were weather, what would they be?",
+        "What can you release before tomorrow begins?",
+        "What do you need a little more of right now?"
+      ];
+
+      const moodLabels = {
+        1: "Very low",
+        2: "Low",
+        3: "Steady",
+        4: "Good",
+        5: "Great"
+      };
+
+      const state = {
+        entries: loadJSON(STORAGE_KEYS.entries, []),
+        draft: localStorage.getItem(STORAGE_KEYS.draft) || "",
+        selectedPrompt: Number(localStorage.getItem(STORAGE_KEYS.selectedPrompt) || "0"),
+        moodByDate: loadJSON(STORAGE_KEYS.moodByDate, {}),
+        prefs: loadJSON(STORAGE_KEYS.prefs, { lastRoute: "#home" })
+      };
+
+      const elHomeTitle = document.getElementById("home-title");
+      const elHomeWeekday = document.getElementById("home-weekday");
+      const elHomePrompt = document.getElementById("home-prompt");
+      const elHomeMoodShapes = document.getElementById("home-mood-shapes");
+      const elHomeMoodText = document.getElementById("home-mood-text");
+      const elRecentList = document.getElementById("recent-list");
+      const elPromptRow = document.getElementById("prompt-row");
+      const elTextarea = document.getElementById("journal-textarea");
+      const elDraftStatus = document.getElementById("draft-status");
+      const elSaveEntryBtn = document.getElementById("save-entry-btn");
+      const elMoodScale = document.getElementById("mood-scale");
+      const elChartRow = document.getElementById("chart-row");
+      const elStatEntries = document.getElementById("stat-entries");
+      const elStatWords = document.getElementById("stat-words");
+      const elStatAverage = document.getElementById("stat-average");
+      const navLinks = Array.from(document.querySelectorAll(".nav-link"));
+      const views = Array.from(document.querySelectorAll(".view"));
+
+      let autosaveTimer = null;
+
+      function loadJSON(key, fallback) {
+        try {
+          const raw = localStorage.getItem(key);
+          return raw ? JSON.parse(raw) : fallback;
+        } catch (e) {
+          return fallback;
+        }
+      }
+
+      function saveJSON(key, value) {
+        localStorage.setItem(key, JSON.stringify(value));
+      }
+
+      function todayLocalKey() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, "0");
+        const day = String(d.getDate()).padStart(2, "0");
+        return y + "-" + m + "-" + day;
+      }
+
+      function routeFromHash() {
+        const clean = (window.location.hash || "").replace("#", "").trim();
+        if (clean === "home" || clean === "journal" || clean === "insights") return clean;
+        return "home";
+      }
+
+      function setActiveRoute(route) {
+        views.forEach(view => {
+          const match = view.id === "view-" + route;
+          view.classList.toggle("is-active", match);
+        });
+
+        navLinks.forEach(link => {
+          const isActive = link.getAttribute("data-route") === route;
+          link.classList.toggle("is-active", isActive);
+          if (isActive) {
+            link.setAttribute("aria-current", "page");
+          } else {
+            link.removeAttribute("aria-current");
+          }
+        });
+
+        state.prefs.lastRoute = "#" + route;
+        saveJSON(STORAGE_KEYS.prefs, state.prefs);
+
+        if (route === "home") renderHome();
+        if (route === "journal") renderJournal();
+        if (route === "insights") renderInsights();
+      }
+
+      function moodLevelToday() {
+        return Number(state.moodByDate[todayLocalKey()] || 0);
+      }
+
+      function createShapeGroup(level, sizeClass) {
+        const group = document.createElement("span");
+        group.className = "mood-shape-group " + (sizeClass || "");
+        for (let i = 1; i <= 5; i++) {
+          const dot = document.createElement("span");
+          dot.className = "mood-shape";
+          if (i <= level) dot.classList.add("is-on");
+          dot.style.opacity = String(0.2 + i * 0.16);
+          group.appendChild(dot);
+        }
+        return group;
+      }
+
+      function renderHome() {
+        const now = new Date();
+        elHomeTitle.textContent = now.toLocaleDateString("en-US", { month: "long", day: "numeric" });
+        elHomeWeekday.textContent = now.toLocaleDateString("en-US", { weekday: "long", year: "numeric" });
+
+        const promptText = prompts[state.selectedPrompt % prompts.length];
+        elHomePrompt.textContent = promptText;
+
+        const todayMood = moodLevelToday();
+        elHomeMoodShapes.innerHTML = "";
+        elHomeMoodShapes.appendChild(createShapeGroup(todayMood));
+        elHomeMoodText.textContent = todayMood ? moodLabels[todayMood] : "Not set";
+
+        const sorted = [...state.entries].sort((a, b) => new Date(b.dateISO) - new Date(a.dateISO));
+        const recent = sorted.slice(0, 4);
+        elRecentList.innerHTML = "";
+
+        if (recent.length === 0) {
+          const empty = document.createElement("p");
+          empty.className = "empty-state";
+          empty.textContent = "No entries yet. Open Journal to write your first reflection.";
+          elRecentList.appendChild(empty);
+          return;
+        }
+
+        recent.forEach(entry => {
+          const card = document.createElement("article");
+          card.className = "entry-item";
+
+          const top = document.createElement("div");
+          top.className = "entry-top";
+
+          const dateText = document.createElement("p");
+          dateText.className = "meta-text";
+          dateText.textContent = new Date(entry.dateISO).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+          const moodWrap = document.createElement("span");
+          moodWrap.className = "mood-inline";
+          moodWrap.appendChild(createShapeGroup(Number(entry.moodLevel || 0)));
+          const moodText = document.createElement("span");
+          moodText.className = "meta-text";
+          moodText.textContent = entry.moodLevel ? moodLabels[entry.moodLevel] : "No mood";
+          moodWrap.appendChild(moodText);
+
+          top.appendChild(dateText);
+          top.appendChild(moodWrap);
+
+          const text = document.createElement("p");
+          text.className = "body-text";
+          text.textContent = entry.text.length > 170 ? entry.text.slice(0, 170) + "…" : entry.text;
+
+          card.appendChild(top);
+          card.appendChild(text);
+          elRecentList.appendChild(card);
+        });
+      }
+
+      function renderPromptChips() {
+        elPromptRow.innerHTML = "";
+        prompts.forEach((prompt, idx) => {
+          const chip = document.createElement("button");
+          chip.type = "button";
+          chip.className = "prompt-chip";
+          if (idx === state.selectedPrompt) chip.classList.add("is-selected");
+          chip.setAttribute("role", "option");
+          chip.setAttribute("aria-selected", idx === state.selectedPrompt ? "true" : "false");
+          chip.setAttribute("data-prompt-id", String(idx));
+          chip.textContent = prompt;
+          chip.addEventListener("click", function () {
+            state.selectedPrompt = idx;
+            localStorage.setItem(STORAGE_KEYS.selectedPrompt, String(state.selectedPrompt));
+            renderPromptChips();
+            renderHome();
+          });
+          elPromptRow.appendChild(chip);
+        });
+      }
+
+      function renderMoodScale() {
+        elMoodScale.innerHTML = "";
+        const today = moodLevelToday();
+
+        for (let lvl = 1; lvl <= 5; lvl++) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "mood-option";
+          if (lvl === today) btn.classList.add("is-active");
+          btn.setAttribute("aria-pressed", lvl === today ? "true" : "false");
+          btn.setAttribute("aria-label", "Set mood to " + moodLabels[lvl]);
+
+          const shapes = createShapeGroup(lvl);
+          const text = document.createElement("span");
+          text.className = "mood-label";
+          text.textContent = String(lvl);
+
+          btn.appendChild(shapes);
+          btn.appendChild(text);
+
+          btn.addEventListener("click", function () {
+            state.moodByDate[todayLocalKey()] = lvl;
+            saveJSON(STORAGE_KEYS.moodByDate, state.moodByDate);
+            renderMoodScale();
+            renderHome();
+          });
+
+          elMoodScale.appendChild(btn);
+        }
+      }
+
+      function renderJournal() {
+        renderPromptChips();
+        renderMoodScale();
+        elTextarea.value = state.draft || "";
+        if (!state.draft) {
+          elDraftStatus.textContent = "Draft is empty";
+        }
+      }
+
+      function countWords(text) {
+        const cleaned = text.trim();
+        if (!cleaned) return 0;
+        return cleaned.split(/\s+/).length;
+      }
+
+      function saveDraftSoon() {
+        clearTimeout(autosaveTimer);
+        elDraftStatus.textContent = "Saving draft…";
+        autosaveTimer = setTimeout(function () {
+          state.draft = elTextarea.value;
+          localStorage.setItem(STORAGE_KEYS.draft, state.draft);
+          elDraftStatus.textContent = "Draft saved";
+        }, 500);
+      }
+
+      function saveEntry() {
+        const text = elTextarea.value.trim();
+        if (!text) {
+          elDraftStatus.textContent = "Please write something before saving.";
+          return;
+        }
+
+        const moodLevel = moodLevelToday();
+        const promptId = state.selectedPrompt % prompts.length;
+        const entry = {
+          id: Date.now(),
+          dateISO: new Date().toISOString(),
+          localDate: todayLocalKey(),
+          text: text,
+          moodLevel: moodLevel,
+          promptId: promptId,
+          promptText: prompts[promptId],
+          wordCount: countWords(text)
+        };
+
+        state.entries.push(entry);
+        saveJSON(STORAGE_KEYS.entries, state.entries);
+
+        state.draft = "";
+        localStorage.removeItem(STORAGE_KEYS.draft);
+        elTextarea.value = "";
+        elDraftStatus.textContent = "Entry saved.";
+
+        window.location.hash = "#home";
+      }
+
+      function renderInsights() {
+        const totalEntries = state.entries.length;
+        const totalWords = state.entries.reduce((sum, item) => sum + Number(item.wordCount || countWords(item.text)), 0);
+        const averageWords = totalEntries ? Math.round(totalWords / totalEntries) : 0;
+
+        elStatEntries.textContent = String(totalEntries);
+        elStatWords.textContent = String(totalWords);
+        elStatAverage.textContent = String(averageWords);
+
+        const today = new Date();
+        const days = [];
+        for (let i = 6; i >= 0; i--) {
+          const d = new Date(today);
+          d.setDate(today.getDate() - i);
+          const y = d.getFullYear();
+          const m = String(d.getMonth() + 1).padStart(2, "0");
+          const dd = String(d.getDate()).padStart(2, "0");
+          days.push({
+            key: y + "-" + m + "-" + dd,
+            short: d.toLocaleDateString("en-US", { weekday: "narrow" })
+          });
+        }
+
+        const volume = days.map(day => {
+          const dayEntries = state.entries.filter(entry => entry.localDate === day.key);
+          const words = dayEntries.reduce((sum, item) => sum + Number(item.wordCount || countWords(item.text)), 0);
+          return { day: day.short, words: words };
+        });
+
+        const maxWords = Math.max(10, ...volume.map(v => v.words));
+        elChartRow.innerHTML = "";
+
+        volume.forEach(item => {
+          const col = document.createElement("div");
+          col.className = "chart-col";
+
+          const bar = document.createElement("div");
+          bar.className = "chart-bar";
+          const pct = item.words === 0 ? 2 : Math.max(8, Math.round((item.words / maxWords) * 100));
+          bar.style.height = pct + "%";
+          bar.setAttribute("role", "img");
+          bar.setAttribute("aria-label", item.day + ": " + item.words + " words");
+
+          const lbl = document.createElement("span");
+          lbl.className = "chart-label";
+          lbl.textContent = item.day;
+
+          col.appendChild(bar);
+          col.appendChild(lbl);
+          elChartRow.appendChild(col);
+        });
+      }
+
+      elTextarea.addEventListener("input", saveDraftSoon);
+      elSaveEntryBtn.addEventListener("click", saveEntry);
+
+      window.addEventListener("hashchange", function () {
+        const route = routeFromHash();
+        setActiveRoute(route);
+      });
+
+      function init() {
+        const hasHash = Boolean(window.location.hash);
+        if (!hasHash) {
+          window.location.hash = state.prefs.lastRoute || "#home";
+        }
+        setActiveRoute(routeFromHash());
+        renderHome();
+      }
+
+      init();
+    })();
+  </script>
+</body>
+</html>

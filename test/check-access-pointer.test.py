@@ -17,6 +17,7 @@ SHEETS = os.path.join(FIXTURES, "target-pointer-sheets.html")
 
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+import refused_styles  # noqa: E402
 import localhost  # noqa: E402
 
 SCRIPTS = os.path.dirname(SCRIPT)
@@ -79,6 +80,7 @@ def setUpModule():
             os.path.join(SCRATCH.name, "absent-contrast.table"),
         ),
         "sheets": (SHEETS,),
+        "refused": (refused_styles.refusing(FAULT, SITE.name),),
         "table24": (
             FAULT,
             "--pointer-table",
@@ -119,6 +121,11 @@ class Pointer(unittest.TestCase):
         )
         for f in got.values():
             self.assertEqual(f["at"], ["desktop", "phone"])
+
+    def test_a_page_that_refuses_added_styles_gets_the_same_answers_939(self):
+        code, said, found = DONE["refused"]
+        self.assertEqual(code, 1, said)
+        self.assertEqual(found["answers"], DONE["fault"][2]["answers"])
 
     def test_the_clean_page_passes_with_its_prose_link_skip_link_and_labelled_checkbox_and_no_contrast_table(
         self,

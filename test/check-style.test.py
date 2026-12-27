@@ -245,6 +245,21 @@ def rounded_boxes(*sizes):
     )
 
 
+TALE = (
+    "Quiet rooms a short walk from the harbour, with breakfast served until noon"
+    " and a garden to sit in when the weather is kind, and a library of old books"
+    " in the hall."
+)
+SENTENCE = "After food testing 41 marks the interval session of the week"
+AT_THE_CUT_OFF = {
+    "twelve": "7 (abcdef-ghijkl)",
+    "thirteen": "7 (abcdef-ghijklm)",
+    "squared": "85 m² with balcony",
+    "japanese": "朝食は7時から10時まで食堂で出します",
+}
+UNDER_40_A_LINE = "body { font: 16px/1.5 monospace }"
+
+
 class RecordsOnAPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -253,11 +268,22 @@ class RecordsOnAPage(unittest.TestCase):
         cls.browser = stack.enter_context(style.runner.chromium())
         cls.folder = pathlib.Path(stack.enter_context(tempfile.TemporaryDirectory()))
 
-    def finding(self, rid, body, *, css="", parts=None, headers=None, widths=(320,)):
+    def finding(
+        self,
+        rid,
+        body,
+        *,
+        css="",
+        parts=None,
+        headers=None,
+        widths=(320,),
+        brief=None,
+    ):
         page = self.folder / "page.html"
         page.write_text(paged(body, css), encoding="utf8")
         with open(TABLE, encoding="utf8") as fh:
             blocks = style.parse(fh.read())
+        self.assertIn(rid, [r.id for b in blocks for r in b.rules])
         parts = parts or {}
         blocks = [
             style.without(b._replace(rules=[r for r in b.rules if r.id == rid]), parts)
@@ -271,10 +297,10 @@ class RecordsOnAPage(unittest.TestCase):
             widths=list(widths),
             heights=style.conditions.HEIGHTS,
             parts=parts,
-            brief={},
+            brief=brief or {},
             timeout=style.runner.LOAD_TIMEOUT_MS,
         )
-        (found,) = style.merged(ran)
+        (found,) = style.for_every([rid], style.merged(ran))
         return found
 
     def missed(self, rid, body, **given):
@@ -534,6 +560,331 @@ class RecordsOnAPage(unittest.TestCase):
                 self.assertEqual(got["answer"], "not judged")
                 self.assertEqual(got["unjudged"][0]["why"], "no row follows it")
 
+    def test_an_owner_block_is_judged_against_the_pages_footer_892(self):
+        css = (
+            "body { background: #fff } footer { background: #ddd }"
+            " .dark { background: #999 } .darker { background: #555 }"
+        )
+        links = '<ul><li><a href="/a">Rooms</a></li></ul>'
+        plain = '<div class="owner">Run by Acme Ltd</div>'
+        same = '<div class="owner" style="background: #ddd">Run by Acme Ltd</div>'
+        dark = '<div class="owner dark">Run by Acme Ltd</div>'
+        for name, body, want in (
+            (
+                "the footer's child, on its ground",
+                f"<footer>{links}{plain}</footer>",
+                "fail",
+            ),
+            (
+                "after the footer, on its ground",
+                f"<footer>{links}</footer>{same}",
+                "fail",
+            ),
+            (
+                "in a footer inside main, on its ground",
+                f"<main><footer>{links}{plain}</footer></main>",
+                "fail",
+            ),
+            ("the footer's child, darker", f"<footer>{links}{dark}</footer>", "pass"),
+            (
+                "a wrapper's darker fill",
+                f'<footer>{links}<div class="dark">{plain}</div></footer>',
+                "pass",
+            ),
+            ("after the footer, darker", f"<footer>{links}</footer>{dark}", "pass"),
+            (
+                "a contentinfo that is no footer element, on its ground",
+                f'<div role="contentinfo" style="background: #ddd">{links}{plain}</div>',
+                "fail",
+            ),
+            *(
+                (
+                    f"a footer in {tag}, darker still",
+                    f'<{tag} open><footer class="darker">By Ann</footer></{tag}>'
+                    f"<footer>{links}{dark}</footer>",
+                    "pass",
+                )
+                for tag in (
+                    "article",
+                    "aside",
+                    "section",
+                    "nav",
+                    "blockquote",
+                    "figure",
+                    "li",
+                    "dialog",
+                )
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding(
+                    "vault.footer-ground",
+                    body,
+                    css=css,
+                    parts={"owner-block": ".owner"},
+                )
+                self.assertEqual(got["answer"], want, got)
+
+    def test_a_dark_page_leaves_a_tinted_ground_out_of_its_neutral_set_893(self):
+        navy, grey = "oklch(19% 0.02 255)", "oklch(19% 0 0)"
+        amber = "oklch(30% 0.04 80)"
+        for name, page, ground, want in (
+            ("an amber wash on navy", navy, amber, "pass"),
+            ("a further neutral level on navy", navy, "oklch(32% 0.02 255)", "fail"),
+            ("a blue-grey in navy's own hue", navy, "oklch(30% 0.045 255)", "fail"),
+            ("an amber wash on grey", grey, amber, "pass"),
+            ("a further grey level on grey", grey, "oklch(32% 0 0)", "fail"),
+            (
+                "a grey card on a stronger navy",
+                "oklch(19% 0.04 255)",
+                "oklch(32% 0 0)",
+                "fail",
+            ),
+            ("a pale cream panel on navy", navy, "#f5ecd7", "fail"),
+            ("a tinted ground on white", "#fff", "oklch(85% 0.04 80)", "fail"),
+        ):
+            with self.subTest(name):
+                answer, missed = self.missed(
+                    "vault.ground-step",
+                    '<div class="band">Call 112</div>',
+                    css=f"body {{ background: {page} }} .band {{ background: {ground} }}",
+                )
+                self.assertEqual(
+                    (answer, len(missed)), (want, 1 if want == "fail" else 0), missed
+                )
+
+    def test_a_side_border_of_1px_is_a_divider_and_a_wider_one_an_accent_895(self):
+        body, accents = "", set()
+        for side in ("left", "right"):
+            thin = f"border-{side}: 1px solid #d4d4d4"
+            body += f"""
+                <div style="display: flex; height: 300px">
+                <nav id="rail-{side}" style="{thin}">Guides</nav>
+                <nav id="short-rail-{side}" style="height: 90px; {thin}">Guides</nav>
+                </div>
+                <table><tr><td id="cell-{side}" style="{thin}">£24</td></tr></table>
+                <div id="coloured-{side}" style="border-{side}: 4px solid #1d4ed8">A</div>
+                <div id="neutral-{side}" style="border-{side}: 2px solid #d4d4d4">A</div>
+                <div id="bordered-card-{side}" style="border: 1px solid #d4d4d4;
+                border-{side}: 2px solid #1d4ed8">A</div>"""
+            accents |= {
+                f"div#{name}-{side}"
+                for name in ("coloured", "neutral", "bordered-card")
+            }
+        self.assertEqual(set(self.missed("vault.side-accent", body)[1]), accents)
+
+    def edgeless(self, header, inputs, css=""):
+        body = "".join(
+            f'<input id="{name}" type="{kind}" aria-label="A" style="{look}">'
+            for name, kind, look in inputs
+        )
+        answer, missed = self.missed(
+            "vault.forced-colour-edges", body, css=css, headers=[header]
+        )
+        self.assertEqual(answer, "fail")
+        return {subject.removeprefix("input#") for subject in missed}
+
+    def test_a_control_misses_its_forced_colours_edge_unless_the_browser_draws_it_897(
+        self,
+    ):
+        restyled = "appearance: none; border: 0"
+        missed = self.edgeless(
+            "under forced_colours",
+            (
+                ("native-radio", "radio", "border: 0"),
+                ("native-checkbox", "checkbox", "border: 0"),
+                ("native-range", "range", "border: 0"),
+                ("native-file", "file", "border: 0"),
+                (
+                    "restyled-bordered",
+                    "checkbox",
+                    "appearance: none; border: 1px solid",
+                ),
+                ("restyled-radio", "radio", restyled),
+                ("restyled-checkbox", "checkbox", restyled),
+                ("restyled-range", "range", restyled),
+                ("text", "text", "border: 0"),
+                ("bare-file", "file", "border: 0"),
+                ("zero-width-file", "file", "border: 0 solid"),
+                ("framed-file", "file", "border: 1px solid"),
+            ),
+            css="""#bare-file::file-selector-button { border: 0 }
+            #zero-width-file::file-selector-button { border: 0 solid }
+            #framed-file::file-selector-button { border: 0 }""",
+        )
+        self.assertEqual(
+            missed,
+            {
+                "restyled-radio",
+                "restyled-checkbox",
+                "restyled-range",
+                "text",
+                "bare-file",
+                "zero-width-file",
+            },
+        )
+
+    def test_a_shadowed_control_needs_a_border_unless_the_browser_draws_it_897(self):
+        native = "border: 0; box-shadow: 0 0 0 1px #767676"
+        restyled = f"appearance: none; {native}"
+        missed = self.edgeless(
+            style.DEFAULT,
+            (
+                ("native-radio", "radio", native),
+                ("native-checkbox", "checkbox", native),
+                ("native-range", "range", native),
+                ("restyled-radio", "radio", restyled),
+                ("restyled-checkbox", "checkbox", restyled),
+                ("restyled-range", "range", restyled),
+                ("text", "text", native),
+                ("file", "file", native),
+            ),
+        )
+        self.assertEqual(
+            missed,
+            {"restyled-radio", "restyled-checkbox", "restyled-range", "text", "file"},
+        )
+
+    def test_a_framed_page_is_area_and_not_colour_in_the_calm_share_894(self):
+        routine = "<body style='background: #fde68a'>Routine"
+
+        def framed(css, attrs="", page=routine):
+            return (
+                f'<iframe srcdoc="{page}" {attrs}'
+                f' style="display: block; border: 0; width: 100%; {css}"></iframe>'
+            )
+
+        def nav(height, colour, css=""):
+            return (
+                f'<nav style="height: {height}px; background: {colour}; {css}"></nav>'
+            )
+
+        def resized(height):
+            return (
+                "<script>const frame = document.querySelector('iframe');"
+                "new MutationObserver((_, seen) => { seen.disconnect();"
+                f" frame.style.height = '{height}' }})"
+                ".observe(frame, { attributes: true })</script>"
+            )
+
+        frame, screen = framed("height: 600px"), framed("height: 100vh")
+        fixed = "position: fixed; inset: 0 0 auto"
+        hidden = framed("height: 600px; visibility: hidden")
+        policy = (
+            "<meta http-equiv='Content-Security-Policy'"
+            " content=&quot;style-src 'none'&quot;><body bgcolor='#fde68a'>Routine"
+        )
+        dialog = (
+            "<dialog style='background: #2563eb; width: 100%; height: 100%'>Plan"
+            "</dialog><script>document.querySelector('dialog').showModal()</script>"
+        )
+        reloading = f"{routine}<script>setTimeout(() => location.reload(), 70)</script>"
+        drawing = (
+            "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'>"
+            "<rect width='100%25' height='100%25' fill='%232563eb'/></svg>"
+        )
+        for name, body, want in (
+            ("a neutral nav over the frame", nav(48, "#f5f5f5") + frame, None),
+            ("a coloured nav over the frame", nav(200, "#fde68a") + frame, 0.25),
+            (
+                "a coloured nav fixed over a frame before it",
+                framed("height: 800px") + nav(200, "#2563eb", fixed),
+                0.25,
+            ),
+            (
+                "a coloured nav fixed over a frame after it",
+                nav(200, "#2563eb", fixed) + framed("height: 800px"),
+                0.25,
+            ),
+            (
+                "a neutral nav fixed over a full-screen frame",
+                screen + nav(48, "#f5f5f5", fixed),
+                None,
+            ),
+            ("a page that is all frame", screen, None),
+            ("a hidden frame on white", f"<div>{hidden}</div>", None),
+            (
+                "a hidden frame on a colour",
+                f'<div style="background: #2563eb">{hidden}</div>'
+                '<div style="height: 200px"></div>',
+                0.75,
+            ),
+            (
+                "a frame in a shadow root",
+                '<div><template shadowrootmode="closed">'
+                + framed("height: 600px; transition: all 5s")
+                + "</template></div>",
+                None,
+            ),
+            (
+                "a framed page that keeps reloading",
+                framed("height: 600px", page=reloading),
+                None,
+            ),
+            (
+                "a frame of an odd size with round corners",
+                framed("height: 333.5px; width: 211.3px; border-radius: 40px"),
+                None,
+            ),
+            (
+                "a frame on a page that bars outlines",
+                "<style>iframe { outline: 0 !important }</style>" + frame,
+                None,
+            ),
+            (
+                "a frame that grows while it is read",
+                nav(48, "#f5f5f5") + framed("height: 200px") + resized("2000px"),
+                None,
+            ),
+            (
+                "a frame that shrinks while it is read",
+                nav(200, "#2563eb") + framed("height: 600px") + resized("100px"),
+                0.25,
+            ),
+            (
+                "a framed page whose policy bars injected styles",
+                framed("height: 600px", page=policy),
+                None,
+            ),
+            (
+                "a framed page with a dialog open",
+                framed("height: 600px", page=dialog),
+                None,
+            ),
+            ("a sandboxed frame", framed("height: 600px", "sandbox"), None),
+            (
+                "the page's own drawing in an object",
+                f'<object data="{drawing}" style="display: block; width: 100%;'
+                ' height: 200px"></object><div style="height: 600px"></div>',
+                0.25,
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding(
+                    "vault.calm-colour-share",
+                    body,
+                    css="body { margin: 0 }",
+                    brief={"energy": "calm"},
+                )
+                self.assertEqual(got["unjudged"], [])
+                self.assertEqual(got["answer"], "fail" if want else "pass", got)
+                self.assertEqual(
+                    [m["value"] for m in got["misses"]], [want] if want else []
+                )
+
+    def test_a_footer_with_no_owner_block_declared_is_no_match_892(self):
+        links = '<ul><li><a href="/a">Rooms</a></li></ul>'
+        for name, body in (
+            ("one list of links", f"<footer>{links}</footer>"),
+            (
+                "links and a copyright line",
+                f"<footer>{links}<p>© 2026 Acme</p></footer>",
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding("vault.footer-ground", body)
+                self.assertEqual(got["answer"], "no match", got)
+
     def test_a_measure_is_judged_by_the_unit_its_var_was_authored_in_866(self):
         css = (
             ":root { --rem: 40rem; --px: 640px; --deep: var(--rem);"
@@ -561,6 +912,31 @@ class RecordsOnAPage(unittest.TestCase):
                         css=css,
                     )
                     self.assertEqual(got, (want, ["p#p"] if want == "fail" else []))
+
+    def test_a_blocks_hyphenation_switches_on_its_own_width_not_the_viewports_873(self):
+        text = "Quiet rooms a short walk from the harbour, with breakfast until noon. "
+        cards = "".join(
+            f'<div class="card"><p id="{n}">{text * 6}</p></div>' for n in "abc"
+        )
+        with open(TABLE, encoding="utf8") as fh:
+            narrow = re.search(r"vault\.hyphens-body .* measure < (\d+)", fh.read())[1]
+        css = (
+            "body { margin: 0; font: 16px/1.5 monospace } p { margin: 0; hyphens: manual }"
+            " .row { display: grid } .card { container-type: inline-size }"
+            " @media (min-width: 900px) { .row { grid-template-columns: repeat(3, 1fr) } }"
+        )
+        for switch, want in (
+            (f"@container (max-width: {narrow}ch)", "pass"),
+            ("@media (max-width: 899px)", "fail"),
+        ):
+            with self.subTest(switch=switch):
+                got, _ = self.missed(
+                    "vault.hyphens-body",
+                    f'<div class="row">{cards}</div>',
+                    css=f"{css} {switch} {{ p {{ hyphens: auto }} }}",
+                    widths=(320, 800, 1000, 1920),
+                )
+                self.assertEqual(got, want)
 
     def test_a_var_is_read_as_the_element_itself_inherits_it_866(self):
         got = self.missed(
@@ -647,6 +1023,345 @@ class RecordsOnAPage(unittest.TestCase):
                     css=css,
                 )
                 self.assertEqual(got, want)
+
+    def test_a_wrapper_is_not_hyphenated_by_the_blocks_nested_in_it_874(self):
+        short = "<li>Eggs</li><li>Oats</li><li>Plums</li>"
+        nested = f'<li id="in">{TALE}</li>'
+        block = f'<p id="in">{TALE}</p>'
+        justified = 'style="text-align: justify"'
+        for name, body, want in (
+            (
+                "a heading and a nested list",
+                f'<ul><li id="w"><h3>Now</h3><ul>{short}{nested}</ul></li></ul>',
+                ["li#in"],
+            ),
+            (
+                "a word and a nested list",
+                f'<ul><li id="w">Breakfast<ul>{short}{nested}</ul></li></ul>',
+                ["li#in"],
+            ),
+            (
+                "an item's text all in a paragraph",
+                f'<ul><li id="w">{block}</li></ul>',
+                ["p#in"],
+            ),
+            (
+                "a quotation's text all in a paragraph",
+                f'<blockquote id="w">{block}</blockquote>',
+                ["p#in"],
+            ),
+            (
+                "a justified item around a hyphenated paragraph",
+                f'<ul><li id="w" {justified}><p style="hyphens: auto">{TALE}</p></li></ul>',
+                [],
+            ),
+            (
+                "a justified item around a paragraph left whole",
+                f'<ul><li id="w" {justified}>{block}</li></ul>',
+                ["p#in"],
+            ),
+            (
+                "a block of code",
+                '<ul><li id="w">Run<pre>one\ntwo\nthree\nfour</pre></li></ul>',
+                [],
+            ),
+            (
+                "a long heading of each level",
+                '<ul><li id="w">Now'
+                + "".join(f"<h{n}>{TALE}</h{n}>" for n in range(1, 7))
+                + "</li></ul>",
+                [],
+            ),
+            (
+                "a definition list",
+                f'<ul><li id="w">Now<dl><dt>{TALE}</dt><dd id="in">{TALE}</dd></dl></li></ul>',
+                ["dd#in"],
+            ),
+            (
+                "a captioned figure and table",
+                f'<ul><li id="w">Now<figure><figcaption>{TALE}</figcaption></figure>'
+                f"<table><caption>{TALE}</caption><tr><th>{TALE}</th></tr>"
+                f"<tr><td>{TALE}</td></tr></table></li></ul>",
+                [],
+            ),
+            (
+                "a quotation nested in an item",
+                f'<ul><li id="w">Now<blockquote id="in">{TALE}</blockquote></li></ul>',
+                ["blockquote#in"],
+            ),
+        ):
+            with self.subTest(name):
+                _, misses = self.missed("vault.hyphens-body", body, css=UNDER_40_A_LINE)
+                self.assertEqual(misses, want)
+
+    def test_an_item_with_long_text_of_its_own_is_still_judged_874(self):
+        items = (
+            f'<ul><li id="list">{TALE}<ul><li>Eggs</li><li>Oats</li></ul></li>'
+            f'<li id="div"><div>{TALE}</div></li>'
+            f'<li id="inline"><b>Now</b> <span>{TALE}</span></li></ul>'
+        )
+        for rid, css in (
+            ("vault.hyphens-body", UNDER_40_A_LINE),
+            (
+                "vault.type-leading",
+                "li { line-height: 1.2 } li li { line-height: 1.5 }",
+            ),
+        ):
+            with self.subTest(rid):
+                got = self.finding(rid, items, css=css)
+                self.assertEqual(
+                    {m["subject"] for m in got["misses"]},
+                    {"li#list", "li#div", "li#inline"},
+                )
+
+    def test_a_wrappers_one_line_parts_are_no_narrow_column_874(self):
+        long = f"<p>{TALE} {TALE}</p>"
+        wrappers = (
+            f"<ul><li><div>12 December 2026</div><h2>Rooms</h2>{long}"
+            '<div>Four minutes</div><a href="#">Read on</a></li>'
+            f"<li><b>Jane Smith</b><br>Director<br>Since March 2019{long}</li>"
+            '<li><i style="position: absolute; right: 0">Sold out</i>'
+            f'<a href="#">Rooms</a><div>12 December 2026</div>{long}</li></ul>'
+            f"<blockquote>{long}Jane Smith<br>Director<br>Harbour Rooms</blockquote>"
+        )
+        for rid in ("vault.hyphens-body", "vault.type-leading"):
+            with self.subTest(rid):
+                got = self.finding(
+                    rid,
+                    wrappers,
+                    css="li, blockquote { line-height: 1.7 } h2 { line-height: 1.3 }",
+                    widths=(1000,),
+                )
+                self.assertEqual([m["subject"] for m in got["misses"]], [])
+
+    def test_line_height_is_judged_on_the_block_that_holds_the_text_874(self):
+        for name, body, want in (
+            (
+                "a tight item around a paragraph set right",
+                '<ul><li style="line-height: 0.9">'
+                f'<p style="line-height: 1.5">{TALE}</p></li></ul>',
+                set(),
+            ),
+            (
+                "a loose button around a paragraph",
+                '<div role="button" id="b" style="line-height: 2"><p>Book</p></div>',
+                {"div#b"},
+            ),
+        ):
+            with self.subTest(name):
+                got = self.finding("vault.type-leading", body)
+                self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_an_item_of_two_lines_takes_no_rule_for_three_from_its_paragraph_874(self):
+        items = "".join(
+            f'<li style="width: {wide}ch; hyphens: {item}">{TALE[: wide * 7 // 5]}'
+            f'<p style="line-height: 1.5; hyphens: {paragraph}">{TALE}</p></li>'
+            for wide, item, paragraph in (
+                (30, "manual", "auto"),
+                (55, "auto", "manual"),
+                (80, "auto", "manual"),
+            )
+        )
+        for rid in ("vault.type-leading", "vault.hyphens-body"):
+            with self.subTest(rid):
+                got = self.finding(
+                    rid,
+                    f"<ul>{items}</ul>",
+                    css="li { font: 16px/1.8 monospace }",
+                    widths=(1000,),
+                )
+                self.assertEqual(got["misses"], [])
+
+    def test_centred_text_counts_an_items_own_lines_and_a_whole_quotation_874(self):
+        css = "li, blockquote { text-align: center; margin: 0; width: 240px }"
+        two = "Quiet rooms a short walk from the harbour."
+        three = f"{two} Breakfast is served until noon."
+        for name, body, want in (
+            (
+                "a card of a heading and three lines",
+                f"<ul><li><h3>Rooms</h3><p>{three}</p></li></ul>",
+                [],
+            ),
+            (
+                "a card with a long paragraph",
+                f'<ul><li><h3>Rooms</h3><p id="in">{TALE}</p></li></ul>',
+                ["p#in"],
+            ),
+            (
+                "a quotation of two short paragraphs",
+                f'<blockquote id="w"><p>{two}</p><p>{two}</p></blockquote>',
+                ["blockquote#w"],
+            ),
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.missed("vault.centred-text", body, css=css),
+                    ("fail" if want else "pass", want),
+                )
+
+    def test_a_wrappers_alignment_is_not_counted_beside_its_paragraphs_874(self):
+        for align, want in (("start", "pass"), ("end", "fail")):
+            with self.subTest(align):
+                got = self.finding(
+                    "vault.alignment-count",
+                    f'<section><p style="text-align: start">{TALE}</p>'
+                    '<ul style="text-align: center"><li>'
+                    f'<p style="text-align: {align}">{TALE}</p></li></ul></section>',
+                )
+                self.assertEqual(got["answer"], want)
+
+    def test_a_long_quotation_in_a_paragraph_needs_no_balance_874(self):
+        for text, want in (
+            (f"{TALE} {TALE}", ("pass", [])),
+            ("Quiet rooms.", ("fail", ["blockquote#w"])),
+        ):
+            with self.subTest(text):
+                got = self.missed(
+                    "vault.text-wrap",
+                    f'<blockquote id="w"><p>{text}</p></blockquote>',
+                    css="p { text-wrap: pretty }",
+                )
+                self.assertEqual(got, want)
+
+    def test_a_table_column_is_the_grid_column_its_cells_are_drawn_in_904(self):
+        head = '<tr><th>Room</th><th>Bed</th><th class="n">Nights</th><th class="n">Price</th></tr>'
+        two = '<td class="n">3</td><td class="n">£40</td>'
+        row = f"<tr><td>Garden</td><td>Twin</td>{two}</tr>"
+        for name, body, want in (
+            (
+                "a cell across two columns, and an empty number cell",
+                f'{head}{row}<tr><td colspan="2">Whole house</td><td class="n">3</td><td class="n"></td></tr>',
+                [],
+            ),
+            (
+                "an empty cell in a text column",
+                f'{head}{row}<tr><td>Attic</td><td class="n"> &nbsp; </td>{two}</tr>',
+                [],
+            ),
+            (
+                "a right-aligned text cell, alone in its column",
+                '<tr><td class="n" id="w">None</td></tr>',
+                ["td#w"],
+            ),
+            (
+                "a cell down two rows",
+                f'{head}<tr><td rowspan="2">Garden</td><td>Twin</td>{two}</tr><tr><td>Double</td>{two}</tr>',
+                [],
+            ),
+            (
+                "a cell down the rest of its section, then another section",
+                f'<tbody>{head}<tr><td rowspan="0">Garden</td><td>Twin</td>{two}</tr>'
+                f"<tr><td>Double</td>{two}</tr></tbody><tbody>{row}</tbody>",
+                [],
+            ),
+            (
+                "a cell across two columns, and a column that is not drawn",
+                f"<tr><td>Garden</td><td hidden>Sea</td><td>Twin</td>{two}</tr>"
+                f'<tr><td colspan="2">Attic</td>{two}</tr>',
+                [],
+            ),
+            (
+                "a cell down two rows, the row between them not drawn",
+                f'{head}<tr><td rowspan="2">Garden</td><td>Twin</td>{two}</tr>'
+                f"<tr hidden><td>Sea</td>{two}</tr><tr><td>Double</td>{two}</tr>",
+                [],
+            ),
+            (
+                "a mixed column after a cell across two",
+                f'{head}{row}<tr><td colspan="2">Attic</td><td>None</td><td class="n">£40</td></tr>',
+                ["table#t column 3"],
+            ),
+            (
+                "a mixed column beside a cell down two rows",
+                f'{head}<tr><td rowspan="2">Garden</td><td>Twin</td>{two}</tr>'
+                '<tr><td>Double</td><td>None</td><td class="n">£40</td></tr>',
+                ["table#t column 3"],
+            ),
+            (
+                "a total across a text and a number column",
+                f'{head}{row}<tr><td>Total</td><td class="n" colspan="2">£120</td><td class="n">£40</td></tr>',
+                [],
+            ),
+            (
+                "a total across a number and a text column",
+                '<tr><td>Garden</td><td class="n">£40</td><td>Paid</td></tr>'
+                '<tr><td>Total</td><td class="n" colspan="2">£120</td></tr>',
+                [],
+            ),
+            (
+                "a full-width note over a number column",
+                f'<tr><td class="n">1</td><td>Garden</td>{two}</tr><tr><td colspan="4">Upstairs</td></tr>',
+                [],
+            ),
+            (
+                "a number across more columns than text ones are drawn",
+                '<tr><td>Garden</td><td>Twin</td></tr><tr><td class="n" colspan="100">£120</td></tr>',
+                ["table#t column 1"],
+            ),
+            (
+                "a text heading across two number columns",
+                f'<tr><th>Room</th><th>Bed</th><th colspan="2">Stay</th></tr>{row}',
+                ["table#t column 3"],
+            ),
+        ):
+            with self.subTest(name):
+                _, misses = self.missed(
+                    "vault.table-align",
+                    f'<table id="t">{body}</table>',
+                    css="th, td { text-align: start } .n { text-align: end }",
+                )
+                self.assertEqual(misses, want)
+
+    def missed_figures(self, numeric, body):
+        css = f"body {{ font-variant-numeric: {numeric} }}"
+        return set(self.missed("vault.figures", body, css=css)[1])
+
+    def test_proportional_figures_miss_on_a_value_and_not_in_a_sentence_891(self):
+        cells = "".join(f'<td id="{n}">{t}</td>' for n, t in AT_THE_CUT_OFF.items())
+        got = self.missed_figures(
+            "normal",
+            f"""<table><tr><td id="sentence">{SENTENCE}</td>
+            <td id="wrapped-sentence"><p>{SENTENCE}</p></td>
+            <td id="phrases"><ul><li>5 sets</li><li>8 reps</li><li>90 s rest</li></ul></td>
+            <td id="amount">£12.50</td><td id="wrapped-amount"><p>£12.50</p></td>
+            <td id="weight">12 kg</td><td id="date">22 Dec 2026</td>{cells}</tr></table>
+            <output id="total">42</output><div id="found" aria-live="polite">3 results</div>
+            <p id="status" aria-live="polite">3 results</p>
+            <p id="news" aria-live="polite">{SENTENCE}</p>""",
+        )
+        self.assertEqual(
+            got,
+            {
+                "td#amount",
+                "td#wrapped-amount",
+                "td#weight",
+                "td#date",
+                "td#twelve",
+                "td#squared",
+                "output#total",
+                "div#found",
+                "p#status",
+            },
+        )
+
+    def test_tabular_figures_miss_in_a_sentence_and_not_on_a_value_891(self):
+        lines = "".join(f'<p id="{n}">{t}</p>' for n, t in AT_THE_CUT_OFF.items())
+        got = self.missed_figures(
+            "tabular-nums",
+            f"""<table><tr><td><p id="amount">£12.50</p></td>
+            <td><p id="in-a-cell">{SENTENCE}</p></td></tr></table>
+            <p id="alone">{SENTENCE}</p>
+            <p id="status" aria-live="polite">3 results</p>{lines}""",
+        )
+        self.assertEqual(got, {"p#in-a-cell", "p#alone", "p#thirteen", "p#japanese"})
+
+    def test_old_style_figures_miss_on_a_cells_value_and_not_its_sentence_891(self):
+        got = self.missed_figures(
+            "oldstyle-nums tabular-nums",
+            f"""<table><tr><td id="amount">£12.50</td>
+            <td id="sentence">{SENTENCE}</td></tr></table>""",
+        )
+        self.assertEqual(got, {"td#amount"})
 
 
 class AcrossPages(unittest.TestCase):

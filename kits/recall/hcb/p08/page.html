@@ -1,0 +1,916 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Slicer - Video Editor</title>
+    
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap" rel="stylesheet">
+    
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <style>
+        :root {
+            /* Slicer Color Palette */
+            --color-bg: #0d0d0d;
+            --color-surface: #1c1c1e;
+            --color-surface-hover: #2c2c2e;
+            --color-border: #333333;
+            --color-accent: #f0a500;
+            --color-text: #ffffff;
+            --color-text-muted: #8e8e93;
+            
+            /* Track Colors */
+            --color-track-video: #2e3440;
+            --color-track-audio: #3a3a3c;
+
+            /* Typography */
+            --font-ui: 'Roboto Condensed', sans-serif;
+            --font-mono: 'Roboto Mono', monospace;
+
+            /* Spacing & Geometry */
+            --spacing-1: 4px;
+            --spacing-2: 8px;
+            --spacing-3: 12px;
+            --spacing-4: 16px;
+            --spacing-6: 24px;
+            --radius-sm: 4px;
+            --radius-md: 6px;
+            --radius-lg: 8px;
+            
+            /* Layout State (Updated via JS) */
+            --sidebar-width: 320px;
+            --timeline-height: 300px;
+            --topbar-height: 56px;
+        }
+
+        /* Reset & Base */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            background-color: var(--color-bg);
+            color: var(--color-text);
+            font-family: var(--font-ui);
+            font-size: 14px;
+            overflow: hidden;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        /* Typography */
+        h1, h2, h3 { font-weight: 600; }
+        .text-mono { font-family: var(--font-mono); }
+        .text-muted { color: var(--color-text-muted); }
+        .text-sm { font-size: 12px; }
+        
+        .section-header {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--color-text-muted);
+            padding: var(--spacing-2) var(--spacing-3);
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+
+        /* Scrollbars */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--color-bg); }
+        ::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: var(--radius-sm); }
+        ::-webkit-scrollbar-thumb:hover { background: var(--color-text-muted); }
+
+        /* Focus Outline */
+        :focus-visible {
+            outline: 2px solid var(--color-accent);
+            outline-offset: -2px;
+        }
+
+        /* Base Components */
+        .btn {
+            background: none;
+            border: none;
+            color: inherit;
+            font-family: var(--font-ui);
+            font-size: 14px;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: var(--spacing-2);
+            padding: var(--spacing-2) var(--spacing-3);
+            border-radius: var(--radius-sm);
+            transition: background-color 0.2s, color 0.2s;
+            text-decoration: none;
+        }
+
+        .input-base {
+            background: var(--color-bg);
+            border: 1px solid var(--color-border);
+            color: var(--color-text);
+            font-family: var(--font-ui);
+            font-size: 14px;
+            padding: var(--spacing-2) var(--spacing-3);
+            border-radius: var(--radius-sm);
+            transition: border-color 0.2s;
+        }
+        .input-base:focus {
+            border-color: var(--color-text-muted);
+            outline: none;
+        }
+
+        .select-base {
+            background: var(--color-bg);
+            border: 1px solid var(--color-border);
+            color: var(--color-text);
+            padding: var(--spacing-2);
+            border-radius: var(--radius-sm);
+            font-family: var(--font-ui);
+            font-size: 14px;
+        }
+
+        .range-slider {
+            -webkit-appearance: none;
+            background: transparent;
+            border: none;
+            padding: 0;
+            height: 24px;
+        }
+        .range-slider::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            background: var(--color-border);
+            border-radius: 2px;
+        }
+        .range-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 12px;
+            width: 12px;
+            border-radius: 50%;
+            background: var(--color-text-muted);
+            margin-top: -4px;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        .range-slider:hover::-webkit-slider-thumb {
+            background: var(--color-text);
+        }
+
+        .form-label {
+            font-size: 12px;
+            color: var(--color-text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Specific Button Styles */
+        .btn-icon {
+            padding: var(--spacing-1);
+            color: var(--color-text-muted);
+        }
+        .btn-icon:hover {
+            color: var(--color-text);
+            background-color: var(--color-surface-hover);
+        }
+
+        .btn-accent {
+            background-color: var(--color-accent);
+            color: #000000;
+            font-weight: 600;
+        }
+        .btn-accent:hover { 
+            filter: brightness(1.1); 
+        }
+
+        .btn-ghost {
+            background-color: transparent;
+            border: 1px solid var(--color-border);
+        }
+        .btn-ghost:hover { background-color: var(--color-surface-hover); }
+
+        /* Layout Structure */
+        .app-layout {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            min-width: 800px;
+            min-height: 600px;
+        }
+
+        /* Top Toolbar */
+        .top-toolbar {
+            height: var(--topbar-height);
+            background-color: var(--color-surface);
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 var(--spacing-4);
+            flex-shrink: 0;
+        }
+
+        .toolbar-group {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+
+        .project-title {
+            background: transparent;
+            border: 1px solid transparent;
+            font-weight: 600;
+            font-size: 16px;
+            padding: var(--spacing-1) var(--spacing-2);
+            width: 200px;
+        }
+        .project-title:hover, .project-title:focus {
+            border-color: var(--color-border);
+            background: var(--color-bg);
+        }
+
+        /* Middle Workspace */
+        .middle-workspace {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Sidebar (Asset Library) */
+        .sidebar-panel {
+            width: var(--sidebar-width);
+            background-color: var(--color-surface);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .sidebar-header {
+            padding: var(--spacing-2) var(--spacing-3) var(--spacing-3);
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-3);
+        }
+
+        .asset-tabs {
+            display: flex;
+            gap: var(--spacing-1);
+            border-bottom: 1px solid var(--color-border);
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: var(--spacing-2) 0;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--color-text-muted);
+            border-radius: 0;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn:hover {
+            color: var(--color-text);
+            background-color: var(--color-surface-hover);
+        }
+        .tab-btn[aria-selected="true"] {
+            color: var(--color-text);
+            border-bottom-color: var(--color-accent);
+        }
+
+        .search-input {
+            width: 100%;
+            padding-left: 32px;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="%238e8e93" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>');
+            background-repeat: no-repeat;
+            background-position: 8px center;
+        }
+
+        .asset-grid {
+            flex: 1;
+            overflow-y: auto;
+            padding: var(--spacing-3);
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+            gap: var(--spacing-2);
+            align-content: start;
+        }
+
+        .asset-card {
+            aspect-ratio: 16/9;
+            background-color: var(--color-bg);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: grab;
+            position: relative;
+            overflow: hidden;
+            transition: border-color 0.2s;
+        }
+        .asset-card:hover { border-color: var(--color-text-muted); }
+        .asset-label {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background: rgba(0,0,0,0.8);
+            font-size: 11px;
+            padding: 2px 4px;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        /* Resizers */
+        .resizer-vertical {
+            width: 4px;
+            background-color: var(--color-border);
+            cursor: col-resize;
+            flex-shrink: 0;
+            transition: background-color 0.2s;
+            z-index: 10;
+        }
+        .resizer-horizontal {
+            height: 4px;
+            background-color: var(--color-border);
+            cursor: row-resize;
+            flex-shrink: 0;
+            transition: background-color 0.2s;
+            z-index: 10;
+        }
+        .resizer-vertical:hover, .resizer-vertical.is-resizing,
+        .resizer-horizontal:hover, .resizer-horizontal.is-resizing {
+            background-color: var(--color-text-muted);
+        }
+
+        /* Preview Window */
+        .preview-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background-color: var(--color-bg);
+            min-width: 0;
+        }
+
+        .video-canvas-container {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: var(--spacing-4);
+            overflow: hidden;
+        }
+
+        .video-canvas {
+            width: 100%;
+            height: 100%;
+            max-width: 1280px;
+            max-height: 720px;
+            background-color: #000;
+            border-radius: var(--radius-md);
+            box-shadow: 0 8px 24px rgba(0,0,0,0.8);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--color-text-muted);
+            position: relative;
+            border: 1px solid var(--color-border);
+        }
+
+        .playback-controls {
+            height: 56px;
+            background-color: var(--color-surface);
+            border-top: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            padding: 0 var(--spacing-4);
+            gap: var(--spacing-4);
+        }
+
+        .time-display {
+            font-size: 13px;
+            min-width: 160px;
+            text-align: center;
+            letter-spacing: 0.05em;
+        }
+
+        .scrubber-input { flex: 1; }
+        .volume-input { width: 80px; }
+
+        /* Timeline */
+        .timeline-panel {
+            height: var(--timeline-height);
+            background-color: var(--color-surface);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+        }
+
+        .timeline-toolbar {
+            height: 40px;
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 var(--spacing-3);
+            background-color: var(--color-surface);
+        }
+
+        .timeline-layout {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .track-headers {
+            width: 120px;
+            background-color: var(--color-surface);
+            border-right: 1px solid var(--color-border);
+            display: flex;
+            flex-direction: column;
+            flex-shrink: 0;
+            z-index: 2;
+        }
+
+        .track-header {
+            height: 48px;
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            align-items: center;
+            padding: 0 var(--spacing-2);
+            gap: var(--spacing-2);
+            color: var(--color-text-muted);
+        }
+
+        .track-lanes-container {
+            flex: 1;
+            overflow-x: auto;
+            overflow-y: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background-color: var(--color-bg);
+            background-image: linear-gradient(to right, var(--color-border) 1px, transparent 1px);
+            background-size: 100px 100%;
+        }
+
+        .track-lane {
+            height: 48px;
+            border-bottom: 1px solid var(--color-border);
+            position: relative;
+            display: flex;
+            align-items: center;
+        }
+
+        .clip-item {
+            position: absolute;
+            height: 36px;
+            border-radius: var(--radius-sm);
+            padding: var(--spacing-1) var(--spacing-2);
+            font-size: 12px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+            cursor: pointer;
+            border: 1px solid rgba(255,255,255,0.1);
+            transition: filter 0.2s;
+            display: flex;
+            align-items: center;
+        }
+        .clip-item:hover { filter: brightness(1.2); }
+        .clip-video { background-color: var(--color-track-video); }
+        .clip-audio { background-color: var(--color-track-audio); }
+        
+        .clip-active {
+            border-left: 2px solid var(--color-accent);
+            border-top: 1px solid var(--color-text-muted);
+            border-right: 1px solid var(--color-text-muted);
+            border-bottom: 1px solid var(--color-text-muted);
+            z-index: 3;
+        }
+
+        .playhead-marker {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background-color: var(--color-accent);
+            z-index: 5;
+            pointer-events: none;
+            transform: translateX(150px);
+        }
+        .playhead-marker::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -5px;
+            width: 11px;
+            height: 11px;
+            background-color: var(--color-accent);
+            clip-path: polygon(0 0, 100% 0, 50% 100%);
+        }
+
+        /* Modal */
+        .modal {
+            background: var(--color-surface);
+            color: var(--color-text);
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-lg);
+            padding: 0;
+            width: 400px;
+            max-width: 90vw;
+            margin: auto;
+            box-shadow: 0 24px 38px 3px rgba(0,0,0,0.14), 0 9px 46px 8px rgba(0,0,0,0.12), 0 11px 15px -7px rgba(0,0,0,0.2);
+        }
+        .modal::backdrop {
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(2px);
+        }
+        .modal-header {
+            padding: var(--spacing-4);
+            border-bottom: 1px solid var(--color-border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .modal-header h3 {
+            font-size: 16px;
+            letter-spacing: 0.02em;
+        }
+        .modal-body {
+            padding: var(--spacing-4);
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-4);
+        }
+        .modal-footer {
+            padding: var(--spacing-4);
+            border-top: 1px solid var(--color-border);
+            display: flex;
+            justify-content: flex-end;
+            gap: var(--spacing-2);
+        }
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: var(--spacing-2);
+        }
+
+        /* Utility */
+        .hidden { display: none !important; }
+        body.is-resizing { user-select: none; cursor: col-resize; }
+        body.is-resizing-row { user-select: none; cursor: row-resize; }
+
+        @media (max-width: 1024px) {
+            .hide-on-mobile { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="app-layout">
+        <!-- Top Toolbar -->
+        <header class="top-toolbar">
+            <div class="toolbar-group">
+                <button class="btn btn-icon" aria-label="Menu"><i data-lucide="menu"></i></button>
+                <input type="text" class="input-base project-title" id="project-title" value="Untitled Project" aria-label="Project Title">
+            </div>
+            
+            <div class="toolbar-group hide-on-mobile">
+                <button class="btn btn-icon" aria-label="Undo"><i data-lucide="undo"></i></button>
+                <button class="btn btn-icon" aria-label="Redo"><i data-lucide="redo"></i></button>
+            </div>
+
+            <div class="toolbar-group">
+                <button class="btn btn-ghost hide-on-mobile"><i data-lucide="download"></i> Import</button>
+                <a href="#export" class="btn btn-accent"><i data-lucide="upload"></i> Export</a>
+            </div>
+        </header>
+
+        <!-- Middle Workspace -->
+        <main class="middle-workspace">
+            <!-- Asset Library -->
+            <aside class="sidebar-panel">
+                <div class="section-header">
+                    <i data-lucide="folder-open" style="width: 14px; height: 14px;"></i> Assets
+                </div>
+                <div class="sidebar-header">
+                    <div class="asset-tabs" role="tablist">
+                        <button class="btn tab-btn" role="tab" aria-selected="true" data-tab="video">Video</button>
+                        <button class="btn tab-btn" role="tab" aria-selected="false" data-tab="audio">Audio</button>
+                        <button class="btn tab-btn" role="tab" aria-selected="false" data-tab="effects">Effects</button>
+                    </div>
+                    <input type="text" class="input-base search-input" placeholder="Search assets..." aria-label="Search assets">
+                </div>
+                <div class="asset-grid" id="asset-grid">
+                    <!-- Populated by JS -->
+                </div>
+            </aside>
+
+            <!-- Vertical Resizer -->
+            <div class="resizer-vertical" id="resizer-v" aria-hidden="true"></div>
+
+            <!-- Preview Window -->
+            <section class="preview-panel">
+                <div class="video-canvas-container">
+                    <div class="video-canvas">
+                        <div style="text-align: center;">
+                            <i data-lucide="image" style="width: 48px; height: 48px; opacity: 0.3; margin-bottom: 8px;"></i>
+                            <p>No Media Selected</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <div class="playback-controls">
+                    <button class="btn btn-icon" aria-label="Skip Back"><i data-lucide="skip-back"></i></button>
+                    <button class="btn btn-icon" id="play-btn" aria-label="Play/Pause"><i data-lucide="play"></i></button>
+                    <button class="btn btn-icon" aria-label="Skip Forward"><i data-lucide="skip-forward"></i></button>
+                    
+                    <div class="time-display text-mono text-muted" id="time-display">
+                        <span style="color: var(--color-text);">00:00:00:00</span> / 00:05:30:00
+                    </div>
+
+                    <input type="range" class="range-slider scrubber-input" id="scrubber" min="0" max="100" value="0" aria-label="Timeline Scrubber">
+                    
+                    <div class="toolbar-group hide-on-mobile">
+                        <i data-lucide="volume-2" class="text-muted" style="width: 16px;"></i>
+                        <input type="range" class="range-slider volume-input" min="0" max="100" value="80" aria-label="Volume">
+                    </div>
+                </div>
+            </section>
+        </main>
+
+        <!-- Horizontal Resizer -->
+        <div class="resizer-horizontal" id="resizer-h" aria-hidden="true"></div>
+
+        <!-- Timeline -->
+        <footer class="timeline-panel">
+            <div class="section-header" style="border-bottom: 1px solid var(--color-border); background: var(--color-surface);">
+                <i data-lucide="clock" style="width: 14px; height: 14px;"></i> Timeline
+            </div>
+            <div class="timeline-toolbar">
+                <div class="toolbar-group">
+                    <button class="btn btn-icon" aria-label="Select Tool"><i data-lucide="mouse-pointer-2"></i></button>
+                    <button class="btn btn-icon" aria-label="Blade Tool"><i data-lucide="scissors"></i></button>
+                    <button class="btn btn-icon" aria-label="Snapping"><i data-lucide="magnet"></i></button>
+                </div>
+                <div class="toolbar-group hide-on-mobile">
+                    <i data-lucide="zoom-out" class="text-muted" style="width: 16px;"></i>
+                    <input type="range" class="range-slider" style="width: 100px;" min="1" max="100" value="50" aria-label="Zoom Timeline">
+                    <i data-lucide="zoom-in" class="text-muted" style="width: 16px;"></i>
+                </div>
+            </div>
+
+            <div class="timeline-layout">
+                <div class="track-headers">
+                    <div class="track-header"><i data-lucide="video" style="width: 16px;"></i> <span class="text-sm">V2</span></div>
+                    <div class="track-header"><i data-lucide="video" style="width: 16px;"></i> <span class="text-sm">V1</span></div>
+                    <div class="track-header"><i data-lucide="music" style="width: 16px;"></i> <span class="text-sm">A1</span></div>
+                    <div class="track-header"><i data-lucide="music" style="width: 16px;"></i> <span class="text-sm">A2</span></div>
+                </div>
+                <div class="track-lanes-container" id="timeline-lanes">
+                    <div class="playhead-marker" id="playhead"></div>
+                    
+                    <div class="track-lane">
+                        <div class="clip-item clip-video" style="left: 260px; width: 150px;">B_Roll_City.mp4</div>
+                    </div>
+                    <div class="track-lane">
+                        <div class="clip-item clip-video clip-active" style="left: 50px; width: 200px;">A_Roll_01.mp4</div>
+                        <div class="clip-item clip-video" style="left: 420px; width: 180px;">A_Roll_02.mp4</div>
+                    </div>
+                    <div class="track-lane">
+                        <div class="clip-item clip-audio" style="left: 50px; width: 410px;">Interview_Audio.wav</div>
+                    </div>
+                    <div class="track-lane">
+                        <div class="clip-item clip-audio" style="left: 100px; width: 600px;">Background_Music.mp3</div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Export Modal -->
+    <dialog id="export-modal" class="modal">
+        <div class="modal-header">
+            <h3>Export Settings</h3>
+            <a href="#" class="btn btn-icon" aria-label="Close"><i data-lucide="x"></i></a>
+        </div>
+        <div class="modal-body">
+            <div class="form-group">
+                <label class="form-label" for="export-name">File Name</label>
+                <input type="text" class="input-base" id="export-name" value="Untitled Project">
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="export-format">Format</label>
+                <select class="select-base" id="export-format">
+                    <option>MP4 (H.264)</option>
+                    <option>MOV (ProRes)</option>
+                    <option>Audio Only (WAV)</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label" for="export-res">Resolution</label>
+                <select class="select-base" id="export-res">
+                    <option>1080p (1920x1080)</option>
+                    <option>4K (3840x2160)</option>
+                    <option>720p (1280x720)</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <a href="#" class="btn btn-ghost">Cancel</a>
+            <button class="btn btn-accent" onclick="window.location.hash=''">Export Video</button>
+        </div>
+    </dialog>
+
+    <script>
+        // Initialize Icons
+        lucide.createIcons();
+
+        // --- State & LocalStorage ---
+        const STATE = {
+            title: localStorage.getItem('slicer_project_name') || 'Untitled Project',
+            activeTab: localStorage.getItem('slicer_active_tab') || 'video',
+            sidebarWidth: localStorage.getItem('slicer_sidebar_width') || '320px',
+            timelineHeight: localStorage.getItem('slicer_timeline_height') || '300px',
+            isPlaying: false
+        };
+
+        // Apply initial layout state
+        document.documentElement.style.setProperty('--sidebar-width', STATE.sidebarWidth);
+        document.documentElement.style.setProperty('--timeline-height', STATE.timelineHeight);
+        
+        const titleInput = document.getElementById('project-title');
+        const exportNameInput = document.getElementById('export-name');
+        titleInput.value = STATE.title;
+        exportNameInput.value = STATE.title;
+
+        titleInput.addEventListener('input', (e) => {
+            const val = e.target.value;
+            localStorage.setItem('slicer_project_name', val);
+            exportNameInput.value = val;
+        });
+
+        // --- Resizing Logic ---
+        const resizerV = document.getElementById('resizer-v');
+        const resizerH = document.getElementById('resizer-h');
+        let isResizingV = false;
+        let isResizingH = false;
+
+        resizerV.addEventListener('mousedown', () => {
+            isResizingV = true;
+            document.body.classList.add('is-resizing');
+            resizerV.classList.add('is-resizing');
+        });
+
+        resizerH.addEventListener('mousedown', () => {
+            isResizingH = true;
+            document.body.classList.add('is-resizing-row');
+            resizerH.classList.add('is-resizing');
+        });
+
+        document.addEventListener('mousemove', (e) => {
+            if (isResizingV) {
+                const newWidth = Math.max(200, Math.min(e.clientX, 600));
+                document.documentElement.style.setProperty('--sidebar-width', `${newWidth}px`);
+            }
+            if (isResizingH) {
+                const newHeight = Math.max(150, Math.min(window.innerHeight - e.clientY, 600));
+                document.documentElement.style.setProperty('--timeline-height', `${newHeight}px`);
+            }
+        });
+
+        document.addEventListener('mouseup', () => {
+            if (isResizingV) {
+                isResizingV = false;
+                document.body.classList.remove('is-resizing');
+                resizerV.classList.remove('is-resizing');
+                localStorage.setItem('slicer_sidebar_width', document.documentElement.style.getPropertyValue('--sidebar-width'));
+            }
+            if (isResizingH) {
+                isResizingH = false;
+                document.body.classList.remove('is-resizing-row');
+                resizerH.classList.remove('is-resizing');
+                localStorage.setItem('slicer_timeline_height', document.documentElement.style.getPropertyValue('--timeline-height'));
+            }
+        });
+
+        // --- Tabs & Asset Grid Mocking ---
+        const tabBtns = document.querySelectorAll('.tab-btn');
+        const assetGrid = document.getElementById('asset-grid');
+
+        const mockAssets = {
+            video: ['A_Roll_01.mp4', 'A_Roll_02.mp4', 'B_Roll_City.mp4', 'Drone_Shot.mov', 'Interview_Cam1.mp4'],
+            audio: ['Interview_Audio.wav', 'Background_Music.mp3', 'SFX_Whoosh.wav', 'Room_Tone.wav'],
+            effects: ['Color Grade', 'Gaussian Blur', 'Cross Dissolve', 'Glitch', 'Sharpen']
+        };
+
+        function renderAssets(type) {
+            assetGrid.innerHTML = '';
+            const items = mockAssets[type] || [];
+            items.forEach(item => {
+                const div = document.createElement('div');
+                div.className = 'asset-card';
+                div.innerHTML = `
+                    <i data-lucide="${type === 'video' ? 'video' : type === 'audio' ? 'music' : 'wand-2'}" class="text-muted"></i>
+                    <div class="asset-label">${item}</div>
+                `;
+                assetGrid.appendChild(div);
+            });
+            lucide.createIcons();
+        }
+
+        tabBtns.forEach(btn => {
+            btn.addEventListener('click', () => {
+                tabBtns.forEach(b => b.setAttribute('aria-selected', 'false'));
+                btn.setAttribute('aria-selected', 'true');
+                const tabType = btn.getAttribute('data-tab');
+                localStorage.setItem('slicer_active_tab', tabType);
+                renderAssets(tabType);
+            });
+            if(btn.getAttribute('data-tab') === STATE.activeTab) {
+                btn.click();
+            }
+        });
+
+        // --- Clip Selection Logic ---
+        const clips = document.querySelectorAll('.clip-item');
+        clips.forEach(clip => {
+            clip.addEventListener('click', () => {
+                clips.forEach(c => c.classList.remove('clip-active'));
+                clip.classList.add('clip-active');
+            });
+        });
+
+        // --- Routing (Modal) ---
+        const exportModal = document.getElementById('export-modal');
+        
+        function handleRoute() {
+            if (window.location.hash === '#export') {
+                exportModal.showModal();
+            } else {
+                exportModal.close();
+            }
+        }
+        window.addEventListener('hashchange', handleRoute);
+        handleRoute();
+
+        // --- Playback Mocking ---
+        const playBtn = document.getElementById('play-btn');
+        const playhead = document.getElementById('playhead');
+        const scrubber = document.getElementById('scrubber');
+        const timeDisplay = document.getElementById('time-display');
+        let playInterval;
+        let currentFrame = 0;
+        const totalFrames = 3300; // Mock 5:30 at 10fps
+
+        function formatTime(frames) {
+            const totalSeconds = Math.floor(frames / 10);
+            const m = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
+            const s = (totalSeconds % 60).toString().padStart(2, '0');
+            const f = (frames % 10 * 3).toString().padStart(2, '0');
+            return `00:${m}:${s}:${f}`;
+        }
+
+        function updatePlayhead() {
+            const percentage = (currentFrame / totalFrames) * 100;
+            scrubber.value = percentage;
+            playhead.style.transform = `translateX(${percentage * 10}px)`; 
+            timeDisplay.innerHTML = `<span style="color: var(--color-text);">${formatTime(currentFrame)}</span> / 00:05:30:00`;
+        }
+
+        playBtn.addEventListener('click', () => {
+            STATE.isPlaying = !STATE.isPlaying;
+            if (STATE.isPlaying) {
+                playBtn.innerHTML = '<i data-lucide="pause"></i>';
+                playInterval = setInterval(() => {
+                    currentFrame++;
+                    if (currentFrame > totalFrames) currentFrame = 0;
+                    updatePlayhead();
+                }, 100);
+            } else {
+                playBtn.innerHTML = '<i data-lucide="play"></i>';
+                clearInterval(playInterval);
+            }
+            lucide.createIcons();
+        });
+
+        scrubber.addEventListener('input', (e) => {
+            currentFrame = Math.floor((e.target.value / 100) * totalFrames);
+            updatePlayhead();
+        });
+
+    </script>
+</body>
+</html>
