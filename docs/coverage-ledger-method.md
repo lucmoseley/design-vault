@@ -21,7 +21,7 @@ One more source, VG (Vercel Web Interface Guidelines), is held out: it is coded 
 
 One coder per source. The coder reads no repository file, issue, `docs/research/` or `plugin/` file, so the house's view cannot steer what is found. Read every in-scope page as raw text (`curl -sL`, then strip the HTML), never through a summarising fetch tool.
 
-**Scope:** everything a builder decides that shows on a web page, conversion and trust included. Out: copy wording save what a heading says, technical SEO, page-speed engineering, back-end, native-only matters with no web equal, developer API use that changes nothing shown.
+**Scope:** everything a builder decides that shows on a web page, conversion and trust included. Wording is in where it names a thing, tells the visitor how to act, or reports what happened: headings, page titles, link text, labels and names of fields, buttons and other controls, instructions and hints, confirmations, error, empty, loading and success messages, badges, and text alternatives. All other wording is out: what body text claims, persuasion, tone of voice, reading level, grammar and house style. The ledger's `meta.wcag_wording` places every WCAG 2.2 A and AA criterion by this line, with its rows or why it is out. Also out: technical SEO, page-speed engineering, back-end, native-only matters with no web equal, developer API use that changes nothing shown.
 
 **One row = one decision:** one property of one element in one context, written as the builder's question ("How much letter-spacing on large headings?"). Split a row where the source answers differently by context; never split by value (16 px vs 18 px is one decision). A hard limit is a row (the decision it limits). A CSS feature is a row as the choice it opens. Code what the source names as a choice or rule, even with no answer.
 
@@ -109,7 +109,7 @@ A method miss is a design decision the founder raises that the ledger holds no r
 ## 9. Refresh triggers
 
 - **A new impeccable version adopted:** re-code source I by §2, and re-check every `impeccable-only` verdict and every row tagged `fill: source`.
-- **A new WCAG version:** re-code source WC, and re-check every row whose `sources` include WC.
+- **A new WCAG version:** re-code source WC, re-check every row whose `sources` include WC, and place each new or changed A and AA criterion in `meta.wcag_wording`.
 - **A new project type:** re-tag `kinds` and re-rule (§6) the rows that kind of site raises, `meta.ruling.scope` gaining it, and check that some family's sources cover that kind of site.
 - **A founder lead:** §8.
 - **The yearly re-scan:** §7.
