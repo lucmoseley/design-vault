@@ -77,3 +77,4 @@
 {"id":"R780-2","issue":780,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/780#issuecomment-8129520708","governs":[]}
 {"id":"R790-1","issue":790,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129419281","governs":["plugin/skills/design-critique/rules/text.md#vault.option-order"]}
 {"id":"R790-2","issue":790,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129420019","governs":["plugin/skills/design-critique/rules/text.md#vault.heading-levels"]}
+{"id":"R781-1","issue":781,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/781#issuecomment-8129931911","governs":[]}
