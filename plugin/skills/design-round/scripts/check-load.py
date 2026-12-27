@@ -67,9 +67,10 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       holding a figure; no font-feature-settings or
                       font-variant declaration precedes a font shorthand in
                       one rule
-  tabular             numbers in table cells, live regions and outputs are in
-                      a face whose figures share one advance under
-                      tabular-nums
+  tabular letters <= N
+                      numbers in table cells, live regions and outputs whose
+                      whole text holds N letters or fewer are in a face whose
+                      figures share one advance under tabular-nums
   variable weights >= N
                       a variable file draws N or more weights, an in-between
                       weight, a width other than 100% or a GRAD setting
@@ -280,7 +281,7 @@ CHECKS = {
     "distinct": re.compile(r">=\s*(0?\.\d+|[01])"),
     "small-caps": None,
     "features": None,
-    "tabular": None,
+    "tabular": re.compile(r"letters\s*<=\s*(\d+)"),
     "variable": re.compile(r"weights\s*>=\s*(\d+)"),
     "opsz": re.compile(r"display\s*>=\s*(\d+(?:\.\d+)?)px"),
     "vector": re.compile(r"icon\s*<=\s*(\d+(?:\.\d+)?)px"),
@@ -370,7 +371,7 @@ def _line_value(n, check, m):
     raw = m[1]
     if check in ("distinct", "opsz", "vector"):
         return float(raw)
-    if check == "variable":
+    if check in ("tabular", "variable"):
         return int(raw)
     if check == "banner":
         return [t.strip() for t in raw.split(",") if t.strip()]
@@ -428,6 +429,7 @@ READ_JS = (
   }
   const SKIP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "TITLE"]);
   const NUMBERS = 'td, th, output, [aria-live]:not([aria-live="off"]), [role="status"], [role="timer"], [role="log"], [role="marquee"]';
+  const letters = (el) => ((el.innerText ?? el.textContent).match(/\p{L}/gu) ?? []).length;
   const texts = [];
   for (const el of [document.body, ...document.body.querySelectorAll("*")]) {
     if (SKIP.has(el.tagName)) continue;
@@ -435,12 +437,13 @@ READ_JS = (
       .join("").replace(/\s+/g, " ").trim();
     if (!own || !drawn(el)) continue;
     const cs = getComputedStyle(el);
+    const holder = /\d/.test(own) ? el.closest(NUMBERS) : null;
     el.setAttribute("data-vault-net", texts.length);
     const read = { where: where(el), text: own, family: cs.fontFamily, weight: cs.fontWeight,
       style: cs.fontStyle, stretch: cs.fontStretch, size: parseFloat(cs.fontSize),
       caps: cs.fontVariantCaps, synthesis: cs.fontSynthesisSmallCaps,
       features: cs.fontFeatureSettings, numeric: cs.fontVariantNumeric, variations: cs.fontVariationSettings,
-      numbers: /\d/.test(own) && !!el.closest(NUMBERS) };
+      numbers: !!holder, letters: holder ? letters(holder) : 0 };
     if (read.numbers) {
       const probe = document.createElement("span");
       probe.style.cssText = "position:absolute;visibility:hidden;white-space:pre;font-size:100px;font-variant-numeric:tabular-nums";
@@ -1021,7 +1024,7 @@ def _text(css):
 
 def _tabular(answers, line, read, faces):
     for t in read["texts"]:
-        if not t["numbers"]:
+        if not t["numbers"] or t["letters"] > line.value:  # ruling:R891-1
             continue
         if _left_unjudged(answers, line, t, faces):
             continue

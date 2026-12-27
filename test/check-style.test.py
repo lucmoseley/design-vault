@@ -250,6 +250,13 @@ TALE = (
     " and a garden to sit in when the weather is kind, and a library of old books"
     " in the hall."
 )
+SENTENCE = "After food testing 41 marks the interval session of the week"
+AT_THE_CUT_OFF = {
+    "twelve": "7 (abcdef-ghijkl)",
+    "thirteen": "7 (abcdef-ghijklm)",
+    "squared": "85 m² with balcony",
+    "japanese": "朝食は7時から10時まで食堂で出します",
+}
 UNDER_40_A_LINE = "body { font: 16px/1.5 monospace }"
 
 
@@ -879,6 +886,57 @@ class RecordsOnAPage(unittest.TestCase):
                     css="p { text-wrap: pretty }",
                 )
                 self.assertEqual(got, want)
+
+    def missed_figures(self, numeric, body):
+        css = f"body {{ font-variant-numeric: {numeric} }}"
+        return set(self.missed("vault.figures", body, css=css)[1])
+
+    def test_proportional_figures_miss_on_a_value_and_not_in_a_sentence_891(self):
+        cells = "".join(f'<td id="{n}">{t}</td>' for n, t in AT_THE_CUT_OFF.items())
+        got = self.missed_figures(
+            "normal",
+            f"""<table><tr><td id="sentence">{SENTENCE}</td>
+            <td id="wrapped-sentence"><p>{SENTENCE}</p></td>
+            <td id="phrases"><ul><li>5 sets</li><li>8 reps</li><li>90 s rest</li></ul></td>
+            <td id="amount">£12.50</td><td id="wrapped-amount"><p>£12.50</p></td>
+            <td id="weight">12 kg</td><td id="date">22 Dec 2026</td>{cells}</tr></table>
+            <output id="total">42</output><div id="found" aria-live="polite">3 results</div>
+            <p id="status" aria-live="polite">3 results</p>
+            <p id="news" aria-live="polite">{SENTENCE}</p>""",
+        )
+        self.assertEqual(
+            got,
+            {
+                "td#amount",
+                "td#wrapped-amount",
+                "td#weight",
+                "td#date",
+                "td#twelve",
+                "td#squared",
+                "output#total",
+                "div#found",
+                "p#status",
+            },
+        )
+
+    def test_tabular_figures_miss_in_a_sentence_and_not_on_a_value_891(self):
+        lines = "".join(f'<p id="{n}">{t}</p>' for n, t in AT_THE_CUT_OFF.items())
+        got = self.missed_figures(
+            "tabular-nums",
+            f"""<table><tr><td><p id="amount">£12.50</p></td>
+            <td><p id="in-a-cell">{SENTENCE}</p></td></tr></table>
+            <p id="alone">{SENTENCE}</p>
+            <p id="status" aria-live="polite">3 results</p>{lines}""",
+        )
+        self.assertEqual(got, {"p#in-a-cell", "p#alone", "p#thirteen", "p#japanese"})
+
+    def test_old_style_figures_miss_on_a_cells_value_and_not_its_sentence_891(self):
+        got = self.missed_figures(
+            "oldstyle-nums tabular-nums",
+            f"""<table><tr><td id="amount">£12.50</td>
+            <td id="sentence">{SENTENCE}</td></tr></table>""",
+        )
+        self.assertEqual(got, {"td#amount"})
 
 
 class AcrossPages(unittest.TestCase):

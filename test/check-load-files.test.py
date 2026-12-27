@@ -83,6 +83,7 @@ def _text(**over):
         numeric="normal",
         variations="normal",
         numbers=False,
+        letters=0,
         failed_families=[],
         fonts=[_used("Good", "Good-Regular", True, 5)],
     )
@@ -400,6 +401,27 @@ class WebPages(unittest.TestCase):
             ['"zero" is switched on, and the face has no zero'],
         )
 
+    def test_an_uneven_face_misses_on_a_value_and_not_in_a_sentence_891(self):
+        sentence = "After food testing 41 marks the interval session of the week"
+        got = self.judged(
+            "<style>@font-face { font-family: Uneven; src: url(/late.ttf) }"
+            " body { font-family: Uneven, serif }</style>"
+            f"""<table><tr><td id="sentence">{sentence}</td>
+            <td><p id="wrapped-sentence">{sentence}</p></td>
+            <td>After food testing <b id="bold-in-a-sentence">41</b> marks the session</td>
+            <td id="room">101</td><td><p id="wrapped-room">101</p></td>
+            <td id="twelve">7 (abcdef-ghijkl)</td>
+            <td id="thirteen">7 (abcdef-ghijklm)</td>
+            <td id="squared">85 m² with balcony</td>
+            <td id="japanese">朝食は7時から10時まで食堂で出します</td></tr></table>
+            <p id="news" aria-live="polite">{sentence}</p>
+            <p id="found" aria-live="polite">3 results</p>"""
+        )["vault.figure-face"]
+        self.assertEqual(
+            {m["where"].rpartition("#")[2] for m in got["misses"]},
+            {"room", "wrapped-room", "twelve", "squared", "found"},
+        )
+
     def test_a_face_that_never_loads_is_named_and_its_text_not_judged(self):
         body = (
             f"{self.TEXT}<table><tr><td>101</td></tr></table>"
@@ -466,6 +488,7 @@ class Arguments(unittest.TestCase):
             ("vault.x | nothing", "no check 'nothing'"),
             ("vault.x | coverage | 3", "coverage reads no value"),
             ("vault.x | distinct | 2", "distinct wants a value"),
+            ("vault.x | tabular", "tabular wants a value"),
             ("vault.x | cookies-page | (", "cookies-page wants a regular expression"),
             ("# only a comment", "the table has no lines"),
         ):
@@ -478,6 +501,7 @@ class Arguments(unittest.TestCase):
     def test_the_shipped_table_carries_each_records_value(self):
         self.assertEqual(line("distinct").value, 0.05)
         self.assertEqual(line("variable").value, 3)
+        self.assertEqual(line("tabular").value, 12)
         self.assertEqual(line("opsz").value, 20)
         self.assertEqual(line("vector").value, 48)
         self.assertIn("_ga", line("banner").value)

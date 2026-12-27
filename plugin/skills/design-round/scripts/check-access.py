@@ -638,9 +638,7 @@ async (back) => {
   const w = window.__walk;
   const el = focused();
   if (!el || el === document.body || el === document.documentElement) {
-    if (!el || !el.matches(':focus') || el === w.last) return { end: true };
-    w.last = el;
-    return { inside: true };
+    return el && el.matches(':focus') ? { body: true } : { end: true };
   }
   const frame = el.localName === 'iframe';
   const open = frame && !!el.contentDocument;
@@ -1081,19 +1079,23 @@ async (i) => {
 }
 """
 
-FIRST_IN_TAB_ORDER_JS = r"""
+START_BEFORE_FIRST_STOP_JS = r"""
 () => {
-  const root = document.documentElement, had = root.getAttribute('tabindex');
-  root.tabIndex = 1;
-  root.focus({ preventScroll: true });
-  return had;
-}
-"""
-
-TABINDEX_BACK_JS = r"""
-(had) => {
-  const root = document.documentElement;
-  had === null ? root.removeAttribute('tabindex') : root.setAttribute('tabindex', had);
+  const MOVES = ['focus', 'focusin', 'blur', 'focusout'];
+  const mute = (e) => e.stopImmediatePropagation();
+  const startAt = (el) => {
+    const had = el.getAttribute('tabindex');
+    window.__tabindexBack = () => (had === null ? el.removeAttribute('tabindex') : el.setAttribute('tabindex', had));
+    el.tabIndex = 1;
+    el.focus({ preventScroll: true });
+    const took = el.matches(':focus');
+    el.blur();
+    if (!took) window.__tabindexBack();
+    return took;
+  };
+  for (const type of MOVES) addEventListener(type, mute, true);
+  [document.documentElement, ...document.querySelectorAll('dialog:modal')].some(startAt);
+  for (const type of MOVES) removeEventListener(type, mute, true);
 }
 """
 
@@ -1104,9 +1106,9 @@ def drop_focus_at_top(page):
 
 
 def tab_to_first_stop(page):
-    had = page.evaluate(FIRST_IN_TAB_ORDER_JS)
+    page.evaluate(START_BEFORE_FIRST_STOP_JS)
     page.keyboard.press("Tab")
-    page.evaluate(TABINDEX_BACK_JS, had)
+    page.evaluate("() => window.__tabindexBack()")
 
 
 def focused_texts(page, hidden_stops):
@@ -1203,7 +1205,7 @@ def tab_walk(page, carousels):
             stop = stop_at(page.main_frame, key != "Tab", entered)
             if stop.get("end"):
                 break
-            if stop.get("inside") or stop.get("datePart"):
+            if stop.get("inside") or stop.get("datePart") or stop.get("body"):
                 continue
             if stop["unreadable"] and key == "Tab":
                 note = (
