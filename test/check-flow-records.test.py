@@ -31,6 +31,7 @@ sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
 records = siblings.load(SCRIPTS, "motion-records.py")
+motion = siblings.load(SCRIPTS, "motion-access.py")
 flow = siblings.load(SCRIPTS, os.path.basename(FLOW))
 access = siblings.load(SCRIPTS, os.path.basename(ACCESS))
 with open(flow.TABLE, encoding="utf8") as fh:
@@ -63,6 +64,7 @@ class Table(unittest.TestCase):
             "vault.x | nosuch | none",
             "vault.x | frequent",
             "vault.parallax | replay | none",
+            "vault.flicker-contrast | flicker | none",
         ):
             with self.subTest(bad=bad), self.assertRaises(records.TableError):
                 records.parse_table(bad)
@@ -84,6 +86,8 @@ class Table(unittest.TestCase):
         for argv in (
             ["page.html", "--out", "o", "--parts", "p.json"],
             ["page.html", "--out", "o", "--records", "--table", bad],
+            ["page.html", "--out", "o", "--brief", "loop=.x"],
+            ["page.html", "--out", "o", "--records", "--brief", "loops=.x"],
         ):
             with (
                 self.subTest(argv=argv),
@@ -379,6 +383,49 @@ class Judgements(unittest.TestCase):
         }
         self.assertEqual(len(records.slow_update_faults(got)), 2)
 
+    def test_a_loop_the_brief_does_not_name_ends_inside_its_limit_945(self):
+        def faults(**over):
+            loop = {
+                "label": "i",
+                "endless": False,
+                "ms": 5000,
+                "named": False,
+                "offScreen": False,
+                "hidden": False,
+                "endsHidden": False,
+            }
+            return [
+                f["detail"]
+                for f in motion.loop_faults([{**loop, **over}], V["loop-end"])
+            ]
+
+        self.assertEqual(faults(), [])
+        self.assertEqual(faults(ms=5100), ["repeats for 5.1 s"])
+        self.assertEqual(faults(endless=True, ms=None), ["repeats without end"])
+        self.assertEqual(faults(endless=True, ms=None, named=True), [])
+        self.assertEqual(
+            faults(endless=True, ms=None, named=True, hidden=True),
+            ["goes on in a hidden tab"],
+        )
+
+    def test_an_entering_part_the_page_lacks_is_listed_not_failed_945(self):
+        whole = {"opacity": 1, "placed": ["transform"]}
+        part = [{"label": "p", "chain": [{"state": whole}]}]
+
+        def read(got):
+            return motion.entrance_faults(part, [got], "with script off")
+
+        self.assertEqual(read(None), ([], ["p"]))
+        self.assertEqual(read({"at": 0, **whole}), ([], []))
+        self.assertEqual(
+            read({"at": 0, "opacity": 0.4, "placed": ["transform"]})[0][0]["detail"],
+            "is at opacity 0.4 with script off",
+        )
+        self.assertEqual(
+            read({"at": 0, "opacity": 1, "placed": []})[0][0]["detail"],
+            "is off its final place (transform) with script off",
+        )
+
     def test_a_fault_outranks_not_judged_which_outranks_a_pass(self):
         lines = [
             records.Line("r1", "frequent", None, "r1 | frequent"),
@@ -423,31 +470,31 @@ def strobe(hz, *, seconds=2, size=(48, 64), fps=60, colours=((0, 0, 0), (1, 1, 1
     return rgb, t
 
 
+def flash_faults(rgb, times, px, v):
+    return records.flash_faults(records.transitions(rgb, v), times, px, v)
+
+
 class Flash(unittest.TestCase):
     v = V["flash"]
 
     def test_three_flashes_a_second_pass_and_more_fail(self):
         for hz, fails in ((3, False), (3.5, True), (10, True)):
             with self.subTest(hz=hz):
-                self.assertEqual(
-                    bool(records.flash_faults(*strobe(hz), 16, self.v)), fails
-                )
+                self.assertEqual(bool(flash_faults(*strobe(hz), 16, self.v)), fails)
 
     def test_a_small_change_is_no_transition(self):
         rgb, t = strobe(10, colours=((0.5, 0.5, 0.5), (0.55, 0.55, 0.55)))
-        self.assertEqual(records.flash_faults(rgb, t, 16, self.v), [])
+        self.assertEqual(flash_faults(rgb, t, 16, self.v), [])
 
     def test_a_flash_between_two_bright_states_is_none(self):
         rgb, t = strobe(10, colours=((0.92, 0.92, 0.92), (1, 1, 1)))
-        self.assertEqual(records.flash_faults(rgb, t, 16, self.v), [])
+        self.assertEqual(flash_faults(rgb, t, 16, self.v), [])
 
     def test_a_saturated_red_flash_with_little_luminance_change_fails_as_a_red_flash(
         self,
     ):
         rgb, t = strobe(10, colours=((0.8, 0, 0), (0, 0, 0.8)))
-        self.assertEqual(
-            {f["kind"] for f in records.flash_faults(rgb, t, 16, self.v)}, {"red"}
-        )
+        self.assertEqual({f["kind"] for f in flash_faults(rgb, t, 16, self.v)}, {"red"})
 
     def test_a_flash_under_a_quarter_of_the_field_passes(self):
         px = 4
@@ -458,7 +505,7 @@ class Flash(unittest.TestCase):
             rgb[:, n:, :] = 0
             rgb[:, :, n:] = 0
             with self.subTest(n=n):
-                self.assertEqual(bool(records.flash_faults(rgb, t, px, self.v)), fails)
+                self.assertEqual(bool(flash_faults(rgb, t, px, self.v)), fails)
 
 
 def table_of(where, *checks):
@@ -515,6 +562,10 @@ PLANTS = {
         "button.tip-open",
     ],
     "vault.slow-update": [".note"],
+    "vault.motion-base": [".spinner", "h2.drift"],
+    "vault.flicker-contrast": ["div.dot", "div.strobe"],
+    "vault.loop-end": ["div.spinner"],
+    "vault.entrance-visible": ["div.layer.reveal", "p.enter"],
 }
 
 
@@ -535,13 +586,43 @@ FIXES = {
     "vault.drag-release": [],
     "vault.motion-frequency": ["end it under 150 ms, or drop it"],
     "vault.slow-update": ["move it inside @media (update: fast)"],
+    "vault.motion-base": [
+        "move it inside @media (prefers-reduced-motion: no-preference)",
+        "start it only where matchMedia('(prefers-reduced-motion: no-preference)') matches",
+    ],
+    "vault.flicker-contrast": ["slow it to 3 flashes in any second"],
+    "vault.loop-end": ["end it within 5 s on a complete frame"],
+    "vault.entrance-visible": ["leave it visible in the base styles"],
 }
 
 
 def page_runs(where):
     return {
         "fault": (os.path.join(FIXTURES, "tier01-fault.html"),),
-        "clean": (os.path.join(FIXTURES, "tier01-clean.html"),),
+        "clean": (
+            os.path.join(FIXTURES, "tier01-clean.html"),
+            "--brief",
+            "loop=.spinner",
+        ),
+        "access-fault": (
+            os.path.join(FIXTURES, "access-fault.html"),
+            "--brief",
+            "loop=.brand",
+            "--table",
+            table_of(where, "motion-base", "loop-end", "entrance", "slow-update"),
+        ),
+        "access-clean": (
+            os.path.join(FIXTURES, "access-clean.html"),
+            "--brief",
+            "loop=.brand",
+            "--table",
+            table_of(where, "motion-base", "loop-end", "entrance"),
+        ),
+        "flicker": (
+            os.path.join(FIXTURES, "flicker.html"),
+            "--table",
+            table_of(where, "flash", "flicker"),
+        ),
         "keys": (
             os.path.join(FIXTURES, "scrolljack-keys.html"),
             "--table",
@@ -934,6 +1015,82 @@ class Pages(unittest.TestCase):
             [f["subject"] for f in got["vault.slow-update"]["faults"]], ["div.pulse"]
         )
         self.assertIn("Fix: skip it where matchMedia('(update: slow)') matches.", out)
+
+    def subjects(self, name, rid):
+        _, got, out = self.runs[name]
+        return [f["subject"].split(" > ")[-1] for f in got[rid]["faults"]], out
+
+    def test_a_length_held_in_a_custom_property_is_read_945(self):
+        found, out = self.subjects("access-fault", "vault.slow-update")
+        self.assertIn("the page's <style>: .slid", found, out)
+
+    def test_each_move_that_plays_with_neither_motion_value_matched_fails_945(self):
+        found, out = self.subjects("access-fault", "vault.motion-base")
+        rules = ("html", ".slid", ".grows", ".negated", ".either", ".blurred", ".wiped")
+        self.assertEqual(
+            found,
+            [f"the page's <style>: {s}" for s in rules]
+            + ["div.box.nudged:nth-of-type(1)", "div.box.framed:nth-of-type(2)"],
+            out,
+        )
+
+    def test_a_long_loop_a_named_loop_that_never_stops_and_one_left_hidden_fail_945(
+        self,
+    ):
+        _, got, out = self.runs["access-fault"]
+        details = [f["detail"] for f in got["vault.loop-end"]["faults"]]
+        self.assertEqual(
+            details,
+            [
+                "repeats for 8.0 s, and goes on off screen and in a hidden tab",
+                "goes on off screen and in a hidden tab",
+                "comes to rest hidden",
+            ],
+            out,
+        )
+
+    def test_an_entrance_hidden_without_script_or_without_its_animation_fails_945(self):
+        _, got, out = self.runs["access-fault"]
+        self.assertEqual(
+            {
+                f["subject"].split(" > ")[-1]: f["detail"]
+                for f in got["vault.entrance-visible"]["faults"]
+            },
+            {
+                "p.wiped.in": "is off its final place (clip-path) with script off",
+                "p.drawn:nth-of-type(8)": "is hidden with script off",
+                "p.enter:nth-of-type(7)": "is hidden with every animation and transition removed",
+            },
+            out,
+        )
+
+    def test_gated_moves_stopped_loops_and_script_set_starts_pass_945(self):
+        code, got, out = self.runs["access-clean"]
+        self.assertEqual(code, 0, out)
+        self.assertEqual({r["answer"] for r in got.values()}, {"pass"}, out)
+
+    def test_a_flicker_of_any_size_fails_and_a_low_swing_a_slow_one_or_sliding_text_does_not_945(
+        self,
+    ):
+        found, out = self.subjects("flicker", "vault.flicker-contrast")
+        self.assertEqual(
+            set(found),
+            {
+                "div.spark:nth-of-type(1)",
+                "div.ember:nth-of-type(2)",
+                "span.lamp:nth-of-type(1)",
+                "span.lamp:nth-of-type(2)",
+            },
+            out,
+        )
+        _, got, _ = self.runs["flicker"]
+        details = " | ".join(
+            f["detail"] for f in got["vault.flicker-contrast"]["faults"]
+        )
+        self.assertIn("saturated red", details)
+        self.assertIn(
+            "p.headline", " ".join(got["vault.flicker-contrast"]["not_judged"])
+        )
 
 
 class Pause(unittest.TestCase):
