@@ -222,6 +222,10 @@ def open_page(
         context.close()
 
 
+def stamp(when):
+    return when.strftime("%Y%m%dT%H%M%SZ")
+
+
 def date_shown(page):
     return datetime.date(*page.evaluate(TODAY_JS))
 
