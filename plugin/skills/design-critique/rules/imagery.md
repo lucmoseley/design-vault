@@ -48,8 +48,8 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - status: live
 
 ### vault.contacts-script
-- applies-when: any; every place two separately drawn paths nearly touch
-- question: Where segments of two separately drawn shapes run alongside within 2 px of each other at the drawn size, does each pair either match to the paths' written precision with both fills on one side, or have one fill run on past the other's edge, leaving no exact edge with a fill on each side, or, where a gap parts them, have a shape painted after both span it? Whether an upper fill or a cover's paint hides what lies under it is vault.contacts-seam's to measure.
+- applies-when: any; every place two separately drawn filled shapes nearly touch
+- question: Where segments of two separately drawn filled shapes run alongside within 2 px of each other at the drawn size, does each pair either match to the paths' written precision with both fills on one side, or have one fill run on past the other's edge, leaving no exact edge with a fill on each side, or, where a gap parts them, have a shape painted after both span it? Whether an upper fill or a cover's paint hides what lies under it is vault.contacts-seam's to measure.
 - answered-by: script
 - writes: contact
 - yields-to: level 2
@@ -63,7 +63,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - status: live
 
 ### vault.contacts-seam
-- applies-when: any; every place two separately drawn paths nearly touch
+- applies-when: any; every place two separately drawn filled shapes nearly touch
 - question: On every key frame at scales 1×, 2× and 3×, with the contact's two shapes, and any shape check-curves.js names as covering its gap, drawn alone over black and over white to find the ground in each pixel, does every contact keep the ground's width times its luminance contrast along the edge under 0.5 arcsec?
 - answered-by: script
 - writes: contact

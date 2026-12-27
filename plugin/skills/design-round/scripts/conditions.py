@@ -72,7 +72,7 @@ FAILED_FACES_JS = r"""
     walk(sheet.cssRules);
   }
   const failed = [...document.fonts].filter((f) => f.status === 'error' && fetched.get(key(f)) !== false);
-  return [...new Set(failed.map((f) => [family(f), f.weight, f.style].filter((part) => part !== 'normal').join(' ')))];
+  return failed.map((f) => [[family(f), f.weight, f.style].filter((part) => part !== 'normal').join(' '), family(f)]);
 }
 """
 
@@ -225,15 +225,20 @@ def settle(page):
     return page.evaluate(SETTLE_JS)
 
 
-def failed_faces(page):
+def failed_families(page):
     page.wait_for_function(FACES_SETTLED_JS)
     if not page.evaluate(ANY_FAILED_FACE_JS):
-        return []
+        return {}
     texts = [text for _, text in sheets.attached(page)]
-    return [
-        f"the web face {name} never loaded, so its text is drawn in a fallback; make it load, then run again"
-        for name in page.evaluate(FAILED_FACES_JS, texts)
-    ]
+    return dict(page.evaluate(FAILED_FACES_JS, texts))
+
+
+def never_loaded(name):
+    return f"the web face {name} never loaded, so its text is drawn in a fallback; make it load, then run again"
+
+
+def failed_faces(page):
+    return [never_loaded(name) for name in failed_families(page)]
 
 
 def refuse_failed_faces(page):
