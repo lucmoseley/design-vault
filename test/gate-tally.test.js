@@ -178,14 +178,14 @@ test("a chart whose script answer passes with marks exempt passes or fails on th
   assert.deepEqual(verdicts("No"), [{ by: "script", verdict: "pass" }, { by: "look", verdict: "fault" }]);
 });
 
-test("every clash a critic named is printed for the reveal, and None where none was", () => {
+test("every clash a critic named is printed to show the founder, and None where none was", () => {
   const { out } = tally();
   const clashes = out.slice(out.indexOf("Clashes the critics named")).split("\n").filter((l) => l.startsWith("- "));
   assert.equal(clashes.length, 2);
   assert.match(clashes[0], /critic-a\.json, on v2-water: "the hero runs edge to edge" against "keep 24 px clear around the logo"/);
   assert.match(clashes[1], /critic-c\.json, on the whole round: "one main action per view" against "show both booking buttons"/);
   const quiet = CRITICS.map((c) => buildBrokenCopy(c, (d) => (d.clashes = [])));
-  assert.match(tally({ critics: quiet }).out, /Clashes the critics named, for the reveal:\n\nNone\./);
+  assert.match(tally({ critics: quiet }).out, /Clashes the critics named, to show the founder:\n\nNone\./);
 });
 
 test("list --answered adds each question a script could not measure to the critics' list, keeping its number", () => {

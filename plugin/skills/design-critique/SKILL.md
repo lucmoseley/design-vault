@@ -125,7 +125,7 @@ Then give the **review strip** the round record carries, as three lines:
 - the critique's score, and the audit's where it ran;
 - the top finding in one line.
 
-In a design round, end with **your leader**: the one candidate you would take forward among those that pass the project's gate and the craft gate and have no P0 from the function walk, with one line of reason, and the runner-up you weighed it against, with why it lost; or "none" where no candidate does.
+In a design round of more than one candidate, end with **your leader**: the one candidate you would take forward among those that pass the project's gate and the craft gate and have no P0 from the function walk, with one line of reason, and the runner-up you weighed it against, with why it lost; or "none" where no candidate does.
 
 ## 5. A client asset, judged in place
 

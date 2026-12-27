@@ -17,7 +17,7 @@ const list = (args, files = [VAULT_GATE]) => {
   return { status: r.status, out: r.stdout, err: r.stderr };
 };
 const ids = (out) => [...out.matchAll(/^\d+\. (\S+?)(?: \(\w+\))?:/gm)].map((m) => m[1]);
-const clashLines = (out) => out.slice(out.indexOf("Clashes, for the reveal:")).split("\n").filter((l) => l.startsWith("- "));
+const clashLines = (out) => out.slice(out.indexOf("Clashes, to show the founder:")).split("\n").filter((l) => l.startsWith("- "));
 const clash = (lines, a, b) => {
   const found = lines.filter((l) => l.includes(` ${a} `) && l.includes(` ${b} `)).map((l) => l.replace(/\d+\. /g, "N. "));
   assert.equal(found.length, 1, `${a} with ${b}:\n${lines.join("\n")}`);
@@ -184,7 +184,7 @@ test("the vault's own gate holds no clash for any asset", () => {
   for (const asset of ASSET_CLASSES) {
     const { status, out } = list(["--asset", asset, ...ASSET_FACTS.flatMap((f) => ["--fact", f])]);
     assert.equal(status, 0, out);
-    assert.match(out, /Clashes, for the reveal:\n\nNone\.$/m, `${asset}:\n${out}`);
+    assert.match(out, /Clashes, to show the founder:\n\nNone\.$/m, `${asset}:\n${out}`);
   }
 });
 
