@@ -657,6 +657,7 @@ def _ids(shot):
     return np.where((s[..., 2] == ID_BLUE) & (n >= 0), n, -1)
 
 
+ChartShots = collections.namedtuple("ChartShots", "every needed ground")
 MarkPixels = collections.namedtuple("MarkPixels", "owner part filled")
 
 
@@ -675,13 +676,13 @@ def _mark_pixels(ids_px, ground_px, marks):
     return MarkPixels(owner, part, set(np.unique(owner[(owner >= 0) & (part == 0)])))
 
 
-def chart_faults(chart, ids_shot, needed_shot, ground, table):
-    box = _clip(ids_shot.shape, chart["rect"], CHART_EDGE)
-    ground_px = maths.window(ground, box)
+def chart_faults(chart, shots, table):
+    box = _clip(shots.ground.shape, chart["rect"], CHART_EDGE)
+    ground_px = maths.window(shots.ground, box)
     marks = {m["index"]: m for m in chart["marks"]}
     every, needed = (
         _mark_pixels(maths.window(shot, box), ground_px, marks)
-        for shot in (ids_shot, needed_shot)
+        for shot in (shots.every, shots.needed)
     )
     ground_px = ground_px.astype(float)
     out, exempt, readings = [], [], []
@@ -1132,25 +1133,25 @@ def measure(page, table, *, parts, absent, texts, fresh):
         style = page.add_style_tag(content=CHART_CSS)
         page.evaluate(prelude.labelled_js(MARKS_JS), "id")
         areas = [c["rect"] for c in measured_charts]
-        ids_shot = _shoot(page, areas, CHART_EDGE)
+        every = _shoot(page, areas, CHART_EDGE)
         page.evaluate(prelude.labelled_js(MARKS_JS), None)
-        needed_shot = ids_shot
+        needed = every
         if any(m["unneeded"] for c in measured_charts for m in c["marks"]):
             page.evaluate(prelude.labelled_js(MARKS_JS), "needed")
-            needed_shot = _shoot(page, areas, CHART_EDGE)
+            needed = _shoot(page, areas, CHART_EDGE)
             page.evaluate(prelude.labelled_js(MARKS_JS), None)
         style.evaluate("(el) => el.remove()")
         page.evaluate(prelude.labelled_js(MARKS_JS), "hide")
-        ground = _shoot(page, areas, CHART_EDGE)
+        shots = ChartShots(every, needed, _shoot(page, areas, CHART_EDGE))
         page.evaluate(prelude.labelled_js(MARKS_JS), None)
         label_style.evaluate("(el) => el.remove()")
         for c in measured_charts:
-            if not ids_shot.shape == needed_shot.shape == ground.shape:
+            if len({shot.shape for shot in shots}) > 1:
                 chart_q.unmeasured.append(
                     f"{c['subject']} changed size between its shots"
                 )
                 continue
-            faults, exempt, read = chart_faults(c, ids_shot, needed_shot, ground, table)
+            faults, exempt, read = chart_faults(c, shots, table)
             chart_q.faults.extend(faults)
             chart_q.exempt.extend(
                 {

@@ -370,7 +370,9 @@ class Chart(unittest.TestCase):
         ids[5:15, 10:20] = (1, 0, contrasts.ID_BLUE)
         mark = {"index": 0, "subject": "rect#bar", "fill": [*fill, 1], "stroke": None}
         return contrasts.chart_faults(
-            {"rect": [0, 0, 40, 20], "marks": [mark]}, ids, ids, ground, TABLE
+            {"rect": [0, 0, 40, 20], "marks": [mark]},
+            contrasts.ChartShots(ids, ids, ground),
+            TABLE,
         )
 
     def test_a_filled_mark_takes_the_mark_figure_against_the_ground(self):
@@ -399,7 +401,9 @@ class Chart(unittest.TestCase):
             },
         ]
         (fault,), _, (reading,) = contrasts.chart_faults(
-            {"rect": [0, 0, 40, 20], "marks": marks}, ids, ids, ground, TABLE
+            {"rect": [0, 0, 40, 20], "marks": marks},
+            contrasts.ChartShots(ids, ids, ground),
+            TABLE,
         )
         self.assertEqual(reading[:2], ("bar", "chart mark"))
         self.assertEqual(fault["subject"], "ring")
