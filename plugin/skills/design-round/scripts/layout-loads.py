@@ -324,7 +324,7 @@ def _fault(kind, subject, detail):
     return {"kind": kind, "subject": subject, "detail": detail}
 
 
-def pinned_faults(page, load, js, under, edge):
+def pinned_faults(page, load, js, *, under, edge):
     found, seen = {}, False
     for view in ((ACROSS_WIDTH, round(under) - 1), ZOOMED_IN):
         size = f"{view[0]} by {view[1]} px"
@@ -359,7 +359,7 @@ def pinned_faults(page, load, js, under, edge):
     return found, seen
 
 
-def edge_faults(page, load, js, edge):
+def edge_faults(page, load, js, *, edge):
     cdp = page.context.new_cdp_session(page)
     found, seen = {}, False
     for notch in NOTCHES:

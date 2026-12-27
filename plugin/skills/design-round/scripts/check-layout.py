@@ -1130,14 +1130,16 @@ def _in_views(browser, at, rec, page_as, *, tick):
     def short():
         page = page_as(conditions.PHONE)
         under = checks["short-viewport"].value["under"]
-        return loads.pinned_faults(page, load_view, rec.loads, under, records.EDGE)
+        return loads.pinned_faults(
+            page, load_view, rec.loads, under=under, edge=records.EDGE
+        )
 
     def safe():
         context = runner.new_context(browser, **conditions.PHONE)
         context.set_default_timeout(at.timeout)
         try:
             page = context.new_page()
-            return loads.edge_faults(page, load_view, rec.loads, records.EDGE)
+            return loads.edge_faults(page, load_view, rec.loads, edge=records.EDGE)
         finally:
             context.close()
 
