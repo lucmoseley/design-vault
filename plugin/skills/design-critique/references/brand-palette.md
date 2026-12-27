@@ -28,9 +28,9 @@ Record: `vault.colour-look`.
 
 Record: `vault.marks-stand-out`.
 
-- **Why.** A page reads dull when everything on it has the same weight, not when it has few colours. What makes one thing stand out is its contrast with what surrounds it, in value, saturation, scale or grouping (NN/g, 2021), so a warning set like the line above it is missed however colourful the page is.
-- **Trade-off.** Each mark made stronger weakens the rest, so what needs nothing from the reader stays plain, as GOV.UK leaves "Completed". Colour spent on decoration leaves less to signal with.
-- **Judging it.** Start from the reader's task, not from what already stands out, or the marks that are missing go unnamed. Say for each what sets it apart, or that nothing does. Squint to tell, which blurs the words and leaves the weights: an item due today and one due next week that differ only in what their tags say look the same. The fault is a named mark that looks like its neighbours; "dull" alone is no finding, and more colour is never the fix by itself.
+- **Why.** A page reads dull when everything on it has the same weight, not when it has few colours.
+- **Trade-off.** Each mark made stronger weakens the rest, so what needs nothing from the reader stays plain.
+- **Judging it.** Start from the reader's task, not from what already stands out. Say for each mark what sets it apart, or that nothing does. Squint to tell, which blurs the words and leaves the weights: an item due today and one due next week that differ only in what their tags say look the same. "Dull" alone is no finding.
 - **Clash.** `vault.weight-order` asks whether the parts rank in the right order; this record asks whether a mark shows at all. `vault.carry-status` decides a status's colour, and `vault.sibling-emphasis` the step that sets one item apart from its equals.
 
 ### The same colour or clearly different
