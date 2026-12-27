@@ -28,7 +28,7 @@ Records: `vault.icon-label-size`, `vault.icon-label-place`.
 
 - **Why.** An icon a little taller than the letters looks the same size as them, since its drawing does not fill its box. Set on the baseline, it looks too high.
 - **Trade-off.** Material gives the icon and the text the same size and shifts the icon down. USWDS goes to 1.5 times. The range holds both.
-- **Clash.** `vault.optical-icon` has the last word on a shape that still looks off. The sources part on wrapped text: Baymard centres a banner's icon on the whole message, USWDS sets a list's icon against the first line, so the rule splits by part.
+- **Clash.** `vault.optical-icon` wins although it is judged by eye: a lopsided shape centred by measurement can still look off. The sources part on wrapped text: Baymard centres a banner's icon on the whole message, USWDS sets a list's icon against the first line, so the rule splits by part.
 
 ### The gap after an avatar
 

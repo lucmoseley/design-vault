@@ -704,7 +704,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Pick two or three of the set's own sizes and use only those: 16, 20 or 24 px for most icons, 12 px for chevrons, icons in tags or field messages and icons meant to recede, 32 to 48 px only beside display type.
+- target: Pick two or three of the set's own sizes and use only those: 16, 20 or 24 px for most icons, 12 px for chevrons, icons in tags or field messages and icons meant to recede, 32 to 48 px only beside display type or in a large space.
 - parts: icon
 - script: owed
 - reasons: design-critique/references/icon-drawing.md#icon-sizes
@@ -748,8 +748,8 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - status: staged
 
 ### vault.icon-label-place
-- applies-when: web-surface; an icon beside a text label or message
-- question: Is each icon centred on its label's line, on the first line where a list item or paragraph wraps, and on the whole message in a banner?
+- applies-when: web-surface; an icon, or an icon tile, beside a text label or message
+- question: Is each icon centred on its label's line, on the first line where a list item or paragraph wraps, on the whole message in a banner, and on the whole text block for a tile?
 - answered-by: script
 - writes: icon place beside its label
 - yields-to: vault.optical-icon, level 2
@@ -757,7 +757,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Centre the icon on the label's line, never on its baseline; in a wrapping list item or paragraph centre it on the first line, and in a banner on the whole message.
+- target: Centre the icon on the label's line, never on its baseline; in a wrapping list item or paragraph centre it on the first line, in a banner on the whole message, and centre a tile on the text block beside it.
 - parts: icon
 - script: owed
 - reasons: design-critique/references/icon-drawing.md#an-icon-beside-its-label
@@ -783,7 +783,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-stroke
 - applies-when: web-surface; every line icon
-- question: Is each line icon's stroke, as drawn on the page, about 1.5 px at 16 px and 2 px at 24 px, in proportion between them, and never under 1 px, save where the weight of the text beside it or the focus ring calls for another width?
+- question: Is each line icon's stroke, as drawn on the page, about 1.5 px at 16 px and 2 px at 24 px, in proportion between them, and never under 1 px, save where the weight of the text beside it, a dark ground or the focus ring calls for another width?
 - answered-by: script
 - writes: icon stroke width
 - yields-to: vault.stroke-weight, vault.icon-optical-size, level 2
@@ -793,7 +793,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Draw line icons with a 1.5 px stroke at 16 px and 2 px at 24 px, then move it only to match lighter or heavier text beside it.
 - inputs: the icon's drawn size, the weight of the text beside it, the focus ring's width
-- output: beside regular text: 1 to 1.25 px at 12 px, 1.5 px at 16 px, 1.5 to 1.75 px at 18 to 20 px, 1.75 to 2 px at 24 px, and above that the width `vault.icon-optical-size` keeps; lighter or heavier text moves it by `vault.stroke-weight`; always under the focus ring's width, never under 1 px
+- output: beside regular text: 1 to 1.25 px at 12 px where the set's 12 px drawing is thinner, else its 16 px stroke, 1.5 px at 16 px, 1.5 to 1.75 px at 18 to 20 px, 1.75 to 2 px at 24 px, and above that the width `vault.icon-optical-size` keeps; lighter or heavier text moves it by `vault.stroke-weight`; always under the focus ring's width, never under 1 px
 - parts: icon
 - script: owed
 - reasons: design-critique/references/icon-drawing.md#stroke-width
@@ -854,7 +854,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - question: Do all the page's interface icons look drawn by one hand, matching in stroke, corners, detail, viewpoint and visual size, none borrowed from a second set that shows?
 - answered-by: look
 - writes: icon set consistency
-- yields-to: vault.icon-fill, vault.current-icon, vault.icon-stroke, vault.icon-ends, level 2
+- yields-to: vault.icon-fill, vault.current-icon, vault.icon-size, vault.icon-stroke, vault.icon-ends, level 2
 - source: Apple HIG, Icons (as read Dec 2026): all icons, custom and system, need "a consistent size, level of detail, stroke thickness (or weight), and perspective"; Material Design 3, Icons (as read Dec 2026): "Avoid mixing styles for one icon set"; NN/g, "Using Imagery in Visual Design" (23 Jul 2023): icons share "stroke weight, height, width, type of corners"; Devouring Details, Behind scenes (as read Dec 2026): icons from different sets "looked slightly different and would not align"; strength: design-system guidance
 - era: timeless
 - owner: vault
