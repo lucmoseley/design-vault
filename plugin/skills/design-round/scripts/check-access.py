@@ -942,16 +942,6 @@ CAROUSEL_JS = (
 )
 
 
-def text_css(fill):
-    return f"""
-*, *::before, *::after, *::placeholder, *::marker {{
-  -webkit-text-fill-color: {fill} !important; text-shadow: none !important;
-  text-decoration-color: transparent !important; -webkit-text-stroke-width: 0 !important;
-  caret-color: transparent !important;
-}}
-"""
-
-
 def decoded(png):
     return np.asarray(Image.open(io.BytesIO(png)).convert("RGB"))
 
@@ -1007,7 +997,7 @@ def screenshot(page, texts, controls, covered, *, recheck=True):
     for _ in range(2):
         shots, clear, hidden = [], [], {}
         for fill in FILLS:
-            style = page.add_style_tag(content=text_css(fill))
+            style = page.add_style_tag(content=prelude.text_css(fill))
             shots.append(shoot(read + edges if not shots else read))
             if covered:
                 clear.append(shoot_hidden("bars", under))
@@ -1143,7 +1133,7 @@ def focused_texts(page, hidden_stops):
 def focused_shot(page):
     shots = []
     for fill in FILLS:
-        style = page.add_style_tag(content=text_css(fill))
+        style = page.add_style_tag(content=prelude.text_css(fill))
         shots.append(viewport_shot(page))
         if len(shots) == 1:
             held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": False})
