@@ -103,9 +103,9 @@ are written onto it as attributes, for attr: lines to read:
 
 --parts is the building session's parts declaration, {"declared": {<part>:
 <its CSS selector, or null>}} (design-round §1c); --part gives one
-part's selector and wins. A part the declaration does not name selects
-nothing, so a count of it is 0; a line reading a part declared with no
-selector is not judged, and goes to the look critics.
+part's selector and wins. A part declared null, or not named, is one the
+page has none of: it selects nothing, so a count of it is 0 and a line on its
+attributes finds nothing to judge.
 
 Each record id's finding is fail where any line misses in any block, else
 not judged where any could not be compared, else pass, else no match. Each
@@ -525,7 +525,7 @@ def missing_url(url):
     )
 
 
-def run(browser, url, blocks, *, parts, unset, timeout):
+def run(browser, url, blocks, *, parts, timeout):
     named = {n for b in blocks for r in _rules(b) for n in part_names(r)}
     given = {**dict.fromkeys(named, NOTHING), **parts}
     loads = {PAGE: url, RTL: url, MISSING: missing_url(url)}
@@ -555,7 +555,7 @@ def run(browser, url, blocks, *, parts, unset, timeout):
                     )
                 for i, block in enumerate(blocks):
                     if block.load == load:
-                        read[width][i] = _block(page, block, given, unset)
+                        read[width][i] = _block(page, block, given)
                 tick(load=(k, len(to_load)), width=(n, len(WIDTHS)))
     swept = []
     for width in WIDTHS:
@@ -586,28 +586,12 @@ def _rules(block):
     return [block.when, *block.rules] if block.when else block.rules
 
 
-def _block(page, block, parts, unset):
-    empty = block.when and part_names(block.when) & unset
-    if empty:
-        return [probe.Result(r, [_no_selector(r, empty)]) for r in block.rules]
+def _block(page, block, parts):
     if block.when is not None:
         (held,) = probe.read(page, [block.when], parts)[0].subjects
         if held.verdict != "pass":
             return [probe.Result(r, []) for r in block.rules]
-    out = []
-    for rule in block.rules:
-        empty = part_names(rule) & unset
-        if empty:
-            out.append(probe.Result(rule, [_no_selector(rule, empty)]))
-        else:
-            out.extend(probe.read(page, [rule], parts))
-    return out
-
-
-def _no_selector(rule, parts):
-    return _unjudged(
-        rule, f"the declaration gives {', '.join(sorted(parts))} no selector"
-    )
+    return probe.read(page, block.rules, parts)
 
 
 def _unjudged(rule, why):
@@ -648,19 +632,7 @@ def parse_args(argv):
     )
     p.add_argument("url", help="an http(s) URL, or a local HTML file")
     p.add_argument("--out", required=True, metavar="DIR", help="where dom.json goes")
-    p.add_argument(
-        "--parts",
-        dest="declaration",
-        metavar="FILE",
-        help=f"the building session's parts declaration, {probe.DECLARATION}",
-    )
-    p.add_argument(
-        "--part",
-        action="append",
-        default=[],
-        metavar="NAME=SELECTOR",
-        help="a declared part's name and its CSS selector, for part: lines",
-    )
+    probe.part_arguments(p)
     p.add_argument("--table", default=TABLE, metavar="FILE", help="the rule table")
     p.add_argument(
         "--timeout",
@@ -670,21 +642,7 @@ def parse_args(argv):
         help="for each load",
     )
     at = p.parse_args(argv)
-    at.parts, at.unset = {}, set()
-    if at.declaration:
-        try:
-            with open(at.declaration, encoding="utf8") as fh:
-                at.parts, at.unset = probe.declared_parts(fh.read())
-        except OSError as exc:
-            p.error(f"cannot read --parts {at.declaration}: {exc.strerror}")
-        except probe.DeclarationError as exc:
-            p.error(f"--parts {at.declaration}: {exc}")
-    for given in at.part:
-        name, eq, selector = given.partition("=")
-        if not eq or not name.strip() or not selector.strip():
-            p.error(f"--part wants NAME=SELECTOR, got {given!r}")
-        at.parts[name.strip()] = selector.strip()
-        at.unset.discard(name.strip())
+    at.parts, _ = probe.part_options(p, at)
     try:
         with open(at.table, encoding="utf8") as fh:
             at.blocks = parse(fh.read())
@@ -707,7 +665,6 @@ def main(argv):
                 at.url,
                 at.blocks,
                 parts=at.parts,
-                unset=at.unset,
                 timeout=at.timeout,
             )
 
