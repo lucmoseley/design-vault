@@ -126,7 +126,7 @@ function parsePartsPresent(text) {
   for (const [name, selector] of Object.entries(isObject(data.declared) ? data.declared : {})) {
     if (!DECLARABLE.includes(name)) faults.push(`declares ${name}, which is no part in the vocabulary (${DECLARABLE.join(", ")})`);
     else if (!(selector === null || (typeof selector === "string" && selector.trim()))) faults.push(`declares ${name} with neither a CSS selector nor null`);
-    else names.push(name);
+    else if (selector !== null) names.push(name);
   }
   return { names: [...new Set(names)], faults };
 }
@@ -483,7 +483,8 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   --staged adds the staged records to whatever the command reads;
   list's --parts names the parts the candidate has: parts.json from parts-map.py, whose part roles count where they are one of
   ${MAPPED_PARTS.join(", ")}, or the building session's parts declaration, {"declared": {<part>: <its CSS selector, or null>}},
-  or one parts map carrying a "declared" beside its "parts", which tally and recheck also take; <part> is one of
+  or one parts map carrying a "declared" beside its "parts", which tally and recheck also take; a part declared null, or not named,
+  is one the page has none of; <part> is one of
   ${PARTS.join(", ")}, or, in a declaration alone, ${DECLARED_ONLY.join(", ")};
   --rules reads the device range the project's rules file states on a \`Widths: <low>-<high>\` line, and --devices one the brief states,
   which wins; the finish list gives each sweep (${SWEEPS.join(", ")}) one line, every option its records owe, then --devices <low>-<high>, and --phone keeps its floor at

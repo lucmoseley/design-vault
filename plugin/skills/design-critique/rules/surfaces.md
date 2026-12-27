@@ -687,8 +687,8 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - status: live
 
 ### vault.footer-ground
-- applies-when: web-surface; a footer with a last block naming the site's owner, its legal and required links
-- question: Does the footer's last block sit on a ground darker than the footer above it, a dark neutral or the brand's darkest, with the logo version made for dark grounds and colours that draw no more attention than the footer?
+- applies-when: web-surface; an owner block, a separate block after the footer's own content, inside the footer or below it, naming the site's owner and its required links; a closing copyright line or a row of links among the footer's content is not one
+- question: Does the owner block sit on a ground darker than the page's footer, a dark neutral or the brand's darkest, with the logo version made for dark grounds and colours that draw no more attention than the footer?
 - answered-by: script
 - writes: footer base ground
 - yields-to: vault.logo-ground, level 2
@@ -696,9 +696,10 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Set the footer's last block on a ground darker than the footer, use the logo version for dark grounds, and keep its colours quiet.
+- target: Set the owner block on a ground darker than the page's footer, use the logo version for dark grounds, and keep its colours quiet.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
-- reasons: design-critique/references/grounds-and-gradients.md#the-last-footer-block
+- parts: owner-block
+- reasons: design-critique/references/grounds-and-gradients.md#the-owner-block
 - ledger: SUR-70
 - status: live
 
