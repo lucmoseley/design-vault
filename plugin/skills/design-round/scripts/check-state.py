@@ -313,6 +313,7 @@ TAP_JS = r"""
     types.add(type);
     return add.call(this, type, fn, options);
   };
+  const clear = (colour) => colour === "transparent" || /^rgba\(.*,\s*0\)$/.test(colour);
   const drawn = (el) => {
     if (!el || !el.isConnected || el.nodeType !== 1) return false;
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
@@ -397,7 +398,7 @@ TAP_JS = r"""
     background(el) {
       for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
         const c = getComputedStyle(e).backgroundColor;
-        if (c !== "transparent" && !/^rgba\(.*,\s*0\)$/.test(c)) return c;
+        if (!clear(c)) return c;
       }
       return "rgb(255, 255, 255)";
     },
@@ -410,7 +411,7 @@ TAP_JS = r"""
       if (this.background(el) !== this.background(el.parentElement)) return true;
       if (cs.boxShadow !== "none") return true;
       return ["Top", "Right", "Bottom", "Left"].some((s) =>
-        parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none" && !/,\s*0\)$/.test(cs[`border${s}Color`]));
+        parseFloat(cs[`border${s}Width`]) > 0 && cs[`border${s}Style`] !== "none" && !clear(cs[`border${s}Color`]));
     },
     distinct(els) {
       const seen = new Set();

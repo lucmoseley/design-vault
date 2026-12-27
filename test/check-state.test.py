@@ -745,6 +745,7 @@ class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
                 (f"li#{row}", f"only part of it reaches {control}")
                 for row, control in (
                     ("label", 'a "Pay rent"'),
+                    ("black-border", 'a "Pay rent"'),
                     ("paragraph", 'a "Lisbon"'),
                     ("collection", 'a "Lisbon"'),
                     ("status-after", 'a "Pay rent"'),
