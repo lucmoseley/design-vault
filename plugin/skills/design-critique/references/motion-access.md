@@ -10,9 +10,9 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 Record: `vault.reduced-form`.
 
-- **Why.** Movement, scaling and spinning set off dizziness and nausea; a change of colour or opacity does not move anything, so WCAG leaves it out of motion animation. Removing every animation can leave the page harder to follow, so a move that says something becomes a fade (Apple).
-- **Trade-off.** Freiberg leaves small hover and press moves running, as none is large. The house reduces them too, since no source gives a size that is safe for everyone. Atlassian keeps its spinner turning; a fading or filling indicator says the same without the spin.
-- **Clash.** `vault.reduced-motion` asks for a reduced version; this record says which. `vault.parallax` and `vault.drag-release` keep their own effects under it.
+- **Why.** Movement, scaling, spinning and animated blur can set off dizziness and nausea; a change of colour or opacity moves nothing, so WCAG leaves it out of motion animation. Removing every animation can leave the page harder to follow, so a move that says something becomes a fade (Apple).
+- **Trade-off.** Freiberg leaves small hover and press moves running, as none is large. The house reduces them too, since no source gives a size that is safe for everyone. Atlassian keeps its spinner turning; a filling bar or changing text says the same without the spin, and without the pulse `vault.carry-status` rules out.
+- **Clash.** `vault.reduced-motion` asks for a reduced version; this record says which. `vault.parallax` yields to that request, so its image stays still; a released part settles with no bounce.
 
 ### Motion is added to a still page
 
@@ -20,7 +20,7 @@ Record: `vault.motion-base`.
 
 - **Why.** A page styled still first is whole before any motion is added, and a browser or screen that never matches the query gets the whole page.
 - **Trade-off.** web.dev would go further and keep motion off until the visitor asks for it. We expect few to look for that switch, so the brand's motion would go unseen; the system setting already speaks for those it harms.
-- **Clash.** `vault.slow-update` puts motion inside `(update: fast)`: join the two, `@media (update: fast) and (prefers-reduced-motion: no-preference)`. The reduced form of a move is written in the still base.
+- **Clash.** `vault.slow-update` puts motion inside `(update: fast)`: join the two, `@media (update: fast) and (prefers-reduced-motion: no-preference)`. The reduced form of a move is written in the still base. A visitor who turns motion on with `vault.motion-switch`'s control gets it, whatever the system setting says.
 
 ### One switch for a page with much motion
 
@@ -40,7 +40,7 @@ Record: `vault.motion-not-alone`.
 
 ### Feedback never waits for motion
 
-Record: `vault.feedback-first`.
+Records: `vault.feedback-first`, `vault.focus-first`.
 
 - **Why.** A visitor who sees nothing after pressing a button presses it again. A screen-reader user whose focus moves only after the entrance is left behind for its whole length (Atlassian).
 - **Trade-off.** An error cannot take its turn in a staggered reveal. It may still fade in, so long as the fade starts at once.
@@ -48,11 +48,11 @@ Record: `vault.feedback-first`.
 
 ### Nobody waits for motion
 
-Record: `vault.motion-no-wait`.
+Records: `vault.motion-no-wait`, `vault.motion-turns-back`.
 
 - **Why.** The second time through, an animation that must finish is only a delay (Apple). A page turned in a book can be turned back halfway (Freiberg).
 - **Trade-off.** Moves that can turn back need transitions or springs rather than fixed keyframes, which restart from the beginning.
-- **Clash.** `vault.load` times the page's main content; an intro does not extend it.
+- **Clash.** `vault.drag-release` settles a part let go after a drag. `vault.load` times the page's main content; an intro does not extend it.
 
 ### Rapid motion runs at low contrast
 
@@ -90,6 +90,6 @@ Record: `vault.marquee`.
 
 Record: `vault.entrance-visible`.
 
-- **Why.** Content hidden until script reveals it is lost when the script fails or an observer never fires, and people who scroll into the gap take the page as finished (NN/g 2023).
+- **Why.** Content hidden until script reveals it is lost when the script fails, and people who scroll into the gap take the page as finished (NN/g 2023).
 - **Trade-off.** The hidden start must be set before the first paint, or the part shows, vanishes and enters. `@starting-style`, a CSS animation with a backwards fill, or a class a small script in the head adds, each does it.
 - **Clash.** The still base is `vault.motion-base`'s; this record checks that nothing in it is hidden.
