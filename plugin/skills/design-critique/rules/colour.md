@@ -200,7 +200,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - output: primary off-white at about 10:1 (never pure #FFF on #000); secondary 7:1 or more under 24 px (18.66 px bold), 4.5:1 at or above; status carried by a border, icon or chip with off-white text
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#text-on-a-dark-ground
-- ledger: COL-109, COL-52
+- ledger: COL-52
 - status: live
 
 ### vault.controls-on-photo
@@ -766,7 +766,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Use yellow or amber as a fill under dark text or on a dark ground; on a light ground give text, icons and thin lines another accent, such as orange, or the text colour.
+- target: Use yellow or amber for fills and shapes, with dark text on them, or on a dark ground; on a light ground give text, icons and thin lines another accent, such as orange, or the text colour.
 - reasons: design-critique/references/palette-building.md#yellow-as-an-accent
 - ledger: COL-30
 - status: staged
@@ -807,12 +807,12 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: builder
 - writes: ramp steps
 - yields-to: vault.palette-roles, vault.contrast-ladder, vault.dark-ground, level 2
-- source: Refactoring UI, "Building Your Color Palette" (as read Dec 2026): "at least 5 shades per color, and probably closer to 10", greys "8-10"; Radix Colors, 12 steps, each for a use; Tailwind v4 and Radix, lightness range and step sizes measured Dec 2026; Butterick, "Color": "light colors, make gentle adjustments; dark colors need bigger adjustments"; the house for counting by job; strength: design-system guidance
+- source: Refactoring UI, "Building Your Color Palette" (as read Dec 2026): "at least 5 shades per color, and probably closer to 10", greys "8-10"; Radix Colors, 12 steps, each for a use; Radix and Tailwind v4, lightness range, and Tailwind's step sizes, measured Dec 2026; Butterick, "Color": "light colors, make gentle adjustments; dark colors need bigger adjustments"; the house for counting by job; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
 - inputs: the jobs the ramp fills: page ground, tint, hover and selected tints, border, fill, its hover, text; whether it is a hue or a grey
-- output: count: one step a job, usually 5 to 10 for a hue and 8 to 12 for a grey, never over 12; lightest step OKLCH lightness 0.96 to 0.99; darkest step 0.26 to 0.36 for a hue, down to about 0.13 for a grey; between neighbours about 0.02 to 0.05 above lightness 0.88 and 0.05 to 0.10 below it
+- output: count: one step a job, usually 5 to 10 for a hue and 8 to 12 for a grey, never over 12; lightest step OKLCH lightness 0.96 to 0.99; darkest step 0.26 to 0.36 for a hue, down to about 0.13 for a grey; step size: narrower on average above lightness 0.88 than below it, a full 11-step scale running about 0.02 to 0.06 above and 0.05 to 0.12 below, and a shorter ramp leaving out steps of such a scale
 - target: List the jobs each ramp fills, give each one fixed step, and set the steps by the lookup, closer together at the light end.
 - reasons: design-critique/references/palette-building.md#steps-in-a-ramp
 - ledger: COL-38
@@ -856,7 +856,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: builder
 - writes: ramp base step
 - yields-to: vault.logo-anchors, vault.fill-text, vault.contrast, level 2
-- source: Refactoring UI, "Building Your Color Palette" (as read Dec 2026): "pick a shade that would work well as a button background", with no rule "like 'start at 50% lightness'"; Radix Colors, step 9 for solid fills, measured Dec 2026 at OKLCH lightness 0.54 to 0.69 for most hues and 0.85 to 0.92 for sky, mint, lime, yellow and amber; strength: design-system guidance
+- source: Refactoring UI, "Building Your Color Palette" (as read Dec 2026): "pick a shade that would work well as a button background", with no rule "like 'start at 50% lightness'"; Radix Colors, step 9 for solid fills; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -901,7 +901,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - answered-by: builder
 - writes: scheme source
 - yields-to: vault.logo-anchors, vault.contrast, vault.theme, level 2
-- source: Android Developers, Color (12 Dec 2024): "we strongly recommend creating a static scheme" even beside dynamic colour, "try to avoid pulling colors from multiple content pieces", and one meaning per colour "throughout the app"; Spotify, Design & Branding Guidelines (as read Dec 2026): behind an album, "Extract artwork color for background", with a set colour where that fails; the house for limiting a generated scheme to grounds and decoration; strength: design-system guidance
+- source: Android Developers, Color (12 Dec 2024): "we strongly recommend creating a static scheme" even beside dynamic colour, "try to avoid pulling colors from multiple content pieces", and one meaning per colour "throughout the app"; Spotify, Design & Branding Guidelines (as read Dec 2026): behind an album, "Extract artwork color for background", with a set colour where that fails; the house for a fixed scheme as the default and for limiting a generated one to grounds and decoration; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: role
@@ -952,5 +952,20 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - stage: value
 - target: Check the page under Chrome's reduced-contrast emulation, and give anything lost a stronger tint, a visible edge or darker text.
 - reasons: design-critique/references/palette-building.md#bright-sun
+- ledger: COL-109
+- status: staged
+
+### vault.dark-room
+- applies-when: web-surface; a page visitors mostly use in a dark room: a film or slide view, a night guide, a bedside page
+- question: Does the page offer a dark theme, or, where it ships light alone, keep its largest areas off pure white and off full-chroma colour?
+- answered-by: whole-page
+- writes: page brightness in the dark
+- yields-to: vault.theme, vault.logo-anchors, vault.body-ink, level 2
+- source: Apple HIG, Color (as read Dec 2026): "In dark environments, colors appear bright and saturated", so test "under a variety of lighting conditions"; Apple HIG, Dark Mode (6 Aug 2024), a dark appearance for immersive viewing; the house for what a light-only page does; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give a page used in the dark a dark theme; where it ships light alone, take its largest areas off pure white and off full-chroma colour.
+- reasons: design-critique/references/palette-building.md#dark-rooms
 - ledger: COL-109
 - status: staged

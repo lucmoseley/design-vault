@@ -132,4 +132,4 @@ Records: `vault.error-page`, `vault.missing-page`.
 Record: `vault.illustration-detail`.
 
 - **Why.** An illustration explains by leaving things out: the fewest elements, flat colour and no decorative shadow keep the message visible (GOV.UK, Images). One set of line widths and radii makes a set read as one family.
-- **Trade-off.** A brand's illustration style may be richer; a project's rules file wins, and art kept out of the working zone (`vault.decoration-place`) can carry more detail.
+- **Trade-off.** A brand's illustration style may be richer; a project's rules file wins, and art kept out of the working zone (`vault.decoration-place`) can carry more detail. The number of colours is the project's to set: the founder ruled a cap unjustified before trials (design-vault#2).

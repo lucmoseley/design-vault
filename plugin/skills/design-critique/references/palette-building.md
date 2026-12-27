@@ -1,6 +1,6 @@
 # Building a palette
 
-How a brand hue is chosen, how a ramp is laid out, which hues and pairings to avoid, and when a colour is worked out in the browser rather than fixed. The source checks behind the records are on design-vault#787: https://github.com/lucmoseley/design-vault-tracker/issues/787#issuecomment-8125132037.
+The source checks behind the records are on design-vault#787: https://github.com/lucmoseley/design-vault-tracker/issues/787#issuecomment-8125132037.
 
 Where a project's rules file and a record here disagree, [source precedence](house-principles.md#source-precedence) decides. A colour's job, its distance from the others and the client's fixed colours are [brand-palette.md](brand-palette.md)'s; how much colour a tone takes is [tone.md](tone.md)'s; the dark theme is [colour-schemes.md](colour-schemes.md)'s.
 
@@ -10,8 +10,8 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 Record: `vault.brand-hue`.
 
-- **Why.** A hue taken from the thing itself needs no explaining, and gives the rest of the palette something to answer to.
-- **Trade-off.** A trade's usual colour is recognised at once: visitors liked green for cleaning firms (NN/g). It costs being remembered as different.
+- **Why.** A hue taken from the thing itself needs no explaining.
+- **Trade-off.** A trade's usual colour is recognised at once. It costs being remembered as different.
 - **Clash.** A colour the client fixed ends the question: `vault.logo-anchors`. `vault.brand-distinct` rules out a rival's colour.
 
 ### Palettes that read as machine-made
@@ -20,7 +20,7 @@ Record: `vault.reflex-palette`.
 
 - **Why.** Generators reach for these pairings whatever the subject, so a visitor who has seen many reads the page as made without thought.
 - **Trade-off.** Both can be right: cream for a bakery, neon for a night club. The brief has to ask for it.
-- **Clash.** `vault.ai-look` holds the purple default. The list follows a fashion, so it is reviewed on the same date.
+- **Clash.** `vault.ai-look` holds the purple default.
 
 ### Yellow as an accent
 
@@ -36,14 +36,14 @@ Record: `vault.colour-culture`.
 
 - **Why.** Most links between colour and feeling are shared across countries, but not all: red means danger in some cultures and something good in others (Apple). Which hues excite is not settled between studies; how vivid and how light a colour is matters more.
 - **Trade-off.** A value per market is one more thing to keep in step, so it is worth it only where a meaning reverses, not for a difference in mood.
-- **Clash.** None: `vault.colour-look` already puts each meaning in words or an icon too, which limits the harm of a miss.
+- **Clash.** None: `vault.colour-look` already puts each meaning in words or an icon too.
 
 ### Colours a script picks
 
 Record: `vault.random-colours`.
 
 - **Why.** Fully random colours mix muddy with bright. Holding lightness and chroma still makes any set of hues look like one family.
-- **Trade-off.** Even spacing loses some of the feel of chance; in a burst of many particles the clumps do not show, so spacing matters only for a few.
+- **Trade-off.** Even spacing loses some of the feel of chance.
 - **Clash.** The set has one job, decoration, so its hues do not each need one under `vault.palette-roles`. Text on a picked colour, such as initials on an avatar, still meets `vault.contrast`: one fixed lightness lets one text colour pass on all of them.
 
 ### Steps in a ramp
@@ -51,14 +51,14 @@ Record: `vault.random-colours`.
 Record: `vault.ramp-steps`.
 
 - **Why.** A step with no job is a choice nobody needs to make; a job with no step sends a builder off to invent one. The eye parts light colours more easily than dark ones, so dark steps need wider gaps.
-- **Trade-off.** Published scales run from 5 to 12 steps because they serve every product. One page needs only the steps its parts use.
+- **Trade-off.** A published scale serves every product; one page needs only the steps its parts use.
 - **Clash.** `vault.contrast-ladder` sets the contrast a step must reach for its job, and moves the step's lightness where the two differ.
 
 ### Hue along a ramp
 
 Record: `vault.ramp-hue`.
 
-- **Why.** A colour held at one hue number does not look like one hue: a yellow taken dark on its own hue is an olive (Strom-Awn's example comes out at #877814).
+- **Why.** A colour held at one hue number does not look like one hue: a yellow taken dark on its own hue is an olive.
 - **Trade-off.** Material holds the hue still, which is simpler to generate and close enough for greens and purples. Yellow to orange is where it shows.
 - **Clash.** A fixed logo colour stays on its own hue; the steps around it move.
 
@@ -75,7 +75,7 @@ Record: `vault.ramp-chroma`.
 Record: `vault.ramp-base`.
 
 - **Why.** The button is where the colour is used largest with text on it, so a base that works there makes the rest of the ramp follow.
-- **Trade-off.** White text wants a darker base than the brand may like: on most of Radix's base steps white reaches only 3 to 4:1.
+- **Trade-off.** White text wants a darker base than the brand may like.
 - **Clash.** `vault.fill-text` decides the label's colour and its floor. Where a fixed logo colour fails as a button, the button takes a darker step and the logo colour keeps its place.
 
 ### Fixed steps or derived ones
@@ -122,6 +122,14 @@ Record: `vault.palette-cvd`.
 
 Record: `vault.ambient-light`.
 
-- **Why.** Reflected light adds to every colour on a screen, so contrast falls: worked out for a phone in bright shade, 4.5:1 shows as about 2.6:1 and 12:1 as about 3.7:1. The faintest tints and lines go first.
+- **Why.** Reflected light adds to every colour on a screen, so contrast falls. The faintest tints and lines go first.
 - **Trade-off.** Stronger edges make a page look heavier at a desk. A page only ever used indoors need not pay for it.
-- **Clash.** `vault.body-ink` sets the text figure. A dark room is the dark theme's business: `vault.theme` and `vault.text-on-dark`.
+- **Clash.** `vault.body-ink` sets the text figure.
+
+### Dark rooms
+
+Record: `vault.dark-room`.
+
+- **Why.** Eyes used to the dark see a white page as a lamp, and strong colours as stronger still.
+- **Trade-off.** An off-white ground gives up a little contrast and the crispness of white in daylight.
+- **Clash.** `vault.theme` decides which themes ship, so a project that rules light only takes the softer ground.
