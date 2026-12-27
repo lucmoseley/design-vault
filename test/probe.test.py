@@ -1611,6 +1611,25 @@ class Grammar(unittest.TestCase):
             ("pass", 1.0),
         )
 
+    def test_page_tint_is_the_lesser_of_a_grounds_chroma_and_its_distance_893(self):
+        navy, grey, amber = [15, 20, 27, 255], [18, 18, 18, 255], [60, 45, 22, 255]
+        for name, pair, tinted in (
+            ("a wash of another hue", [amber, navy], True),
+            ("a wash on a grey page", [amber, grey], True),
+            ("a grey on a tinted page", [grey, amber], False),
+            (
+                "a tint near the page's own",
+                [[31, 42, 66, 255], [24, 34, 56, 255]],
+                False,
+            ),
+            ("the page itself", [amber, amber], False),
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.judge("A | css:p | page-tint | >= 0.025", [{"pair": pair}])[0],
+                    "pass" if tinted else "miss",
+                )
+
     def test_the_chroma_share_counts_each_drawn_pixel_across_tiles(self):
         tiles = [
             np.array([[[255, 0, 0], [255, 0, 0]], [[0, 0, 255], [0, 0, 0]]], np.uint8),
