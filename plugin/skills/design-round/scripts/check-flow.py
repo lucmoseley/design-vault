@@ -1308,6 +1308,7 @@ class _Film:
 
         if not self.frames:
             return np.zeros((0,)), []
+        self.frames.sort(key=lambda frame: frame[0])
         t0 = self.frames[0][0]
         self.frames = [(t, d) for t, d in self.frames if t - t0 <= seconds]
         size = self.page.viewport_size

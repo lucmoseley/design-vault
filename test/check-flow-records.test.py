@@ -1,3 +1,4 @@
+import base64
 import concurrent.futures
 import contextlib
 import io
@@ -6,9 +7,11 @@ import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
@@ -506,6 +509,53 @@ class Flash(unittest.TestCase):
             rgb[:, :, n:] = 0
             with self.subTest(n=n):
                 self.assertEqual(bool(flash_faults(rgb, t, px, self.v)), fails)
+
+
+def sliding_text(fps, speed=400, px=4):
+    line = Image.new("L", (3000, 140), 255)
+    ImageDraw.Draw(line).text(
+        (0, 0), "Millimi" * 6, font=ImageFont.load_default(120), fill=0, stroke_width=3
+    )
+    t = np.arange(0, 2, 1 / fps)
+    rgb = [
+        line.crop((x, 0, x + 600, 140)).resize((600 // px, 140 // px), Image.BOX)
+        for x in (int(speed * at) for at in t)
+    ]
+    return np.repeat(np.stack(rgb)[..., None] / 255, 3, -1), t
+
+
+class Flicker(unittest.TestCase):
+    v = V["flash"]
+
+    def steady(self, rgb, times):
+        found, _ = records.flickers(records.transitions(rgb, self.v), times, 4, self.v)
+        return {(x, y) for f in found for x, y in f["points"]}
+
+    def test_text_sliding_past_is_no_flicker_at_any_film_rate_955(self):
+        for fps in (60, 30, 26, 20):
+            with self.subTest(fps=fps):
+                self.assertEqual(len(self.steady(*sliding_text(fps))), 0)
+
+    def test_two_dots_blinking_in_turn_are_flickers_at_any_film_rate_955(self):
+        for fps in (60, 40, 30, 24):
+            t = np.arange(0, 2, 1 / fps)
+            on = (t * 20 % 2 >= 1).astype(float)[:, None, None, None]
+            rgb = np.ones((len(t), 30, 64, 3))
+            rgb[:, 10:14, 10:14], rgb[:, 10:14, 15:19] = on, 1 - on
+            with self.subTest(fps=fps):
+                self.assertEqual({x // 20 for x, _ in self.steady(rgb, t)}, {2, 3})
+
+    def test_a_film_whose_frames_arrive_out_of_order_is_read_in_time_order_955(self):
+        film = flow._Film.__new__(flow._Film)
+        film.page = types.SimpleNamespace(viewport_size={"width": 8, "height": 8})
+        film.frames = []
+        for at, grey in ((10.02, 60), (10.0, 0), (10.06, 180), (10.04, 120)):
+            png = io.BytesIO()
+            Image.new("RGB", (8, 8), (grey,) * 3).save(png, "PNG")
+            film.frames.append((at, base64.b64encode(png.getvalue())))
+        rgb, times = film.read(2)
+        self.assertEqual([round(t, 2) for t in times], [0, 0.02, 0.04, 0.06])
+        self.assertEqual([round(g * 255) for g in rgb[:, 0, 0, 0]], [0, 60, 120, 180])
 
 
 def table_of(where, *checks):

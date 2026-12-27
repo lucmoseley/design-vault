@@ -17,7 +17,7 @@ colour_space = siblings.load(
 
 FLICKER_POINTS = 400  # guess, #945
 FLICKER_REACH = 6  # guess, #945: cells, 24 px
-FLICKER_TOGETHER = 0.7  # guess, #945
+FLICKER_TOGETHER = 0.85  # measured, #955: sliding text reaches 0.73, a blinking part 1
 FLICKER_BODY = 2  # guess, #945: cells each way, 20 px, taller than a line of body text
 NUMBER = r"(\d+(?:\.\d+)?)"
 Check = collections.namedtuple("Check", "pattern parse needs")
@@ -451,13 +451,13 @@ def red_transitions(uv, share, v):
     import numpy as np
 
     n = uv.shape[0]
-    out = np.zeros(uv.shape[:-1], dtype=bool)
+    out = np.zeros(uv.shape[:-1], dtype=np.int8)
     anchor_uv, anchor_red = uv[0].copy(), share[0] >= v["red"]
     for t in range(1, n):
         dist = np.sqrt(((uv[t] - anchor_uv) ** 2).sum(axis=-1))
         red = share[t] >= v["red"]
         hit = (dist > v["chroma"]) & (red | anchor_red)
-        out[t] = hit
+        out[t] = np.where(hit, np.where(red, 1, -1), 0)
         anchor_uv = np.where(hit[..., None], uv[t], anchor_uv)
         anchor_red = np.where(hit, red, anchor_red)
     return out
@@ -527,7 +527,10 @@ def around(cells, reach):
 
     h, w = cells.shape[-2:]
     lead = [(0, 0)] * (cells.ndim - 2)
-    s = np.pad(cells.astype(np.int32).cumsum(-2).cumsum(-1), (*lead, (1, 0), (1, 0)))
+    s = np.pad(
+        cells.astype(np.result_type(cells, np.int32)).cumsum(-2).cumsum(-1),
+        (*lead, (1, 0), (1, 0)),
+    )
     top, bottom = (np.clip(np.arange(h) + d, 0, h) for d in (-reach, reach + 1))
     left, right = (np.clip(np.arange(w) + d, 0, w) for d in (-reach, reach + 1))
     rows = s[..., bottom, :] - s[..., top, :]
@@ -543,6 +546,27 @@ def fastest(hits, times, v):
     return most
 
 
+def in_step(hits, cells):
+    import numpy as np
+
+    r = FLICKER_REACH
+    rows, cols = (np.flatnonzero(cells.any(axis)) for axis in (1, 0))
+    box = np.s_[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
+    here = cells[box]
+    signs = np.where(here, hits[(slice(None), *box)], 0).astype(np.int16)
+    signs = signs[signs.any((1, 2))]
+    _, h, w = signs.shape
+    wide = np.pad(signs, ((0, 0), (r, r), (r, r)))
+    agree = np.zeros((h, w))
+    for dy in range(2 * r + 1):
+        for dx in range(2 * r + 1):
+            agree += abs((signs * wide[:, dy : dy + h, dx : dx + w]).sum(0))
+    share = agree / np.maximum(1, abs(signs).sum(0) * around(here, r))
+    out = np.zeros(cells.shape)
+    out[box] = share
+    return out
+
+
 def flickers(kinds, times, px, v):
     import numpy as np
 
@@ -551,12 +575,11 @@ def flickers(kinds, times, px, v):
         most = fastest(hits, times, v)
         if not most.any():
             continue
-        hit = (hits != 0) & (most > 0)
-        near = around(hit, FLICKER_REACH)
-        together = (hit * near).sum(0) / np.maximum(
-            1, hit.sum(0) * around(most > 0, FLICKER_REACH)
+        fast = most > 0
+        together = around(in_step(hits, fast), FLICKER_BODY) / np.maximum(
+            1, around(fast, FLICKER_BODY)
         )
-        steady = (most > 0) & (together >= FLICKER_TOGETHER)
+        steady = fast & (together >= FLICKER_TOGETHER)
 
         def points(mask):
             ys, xs = np.nonzero(mask)
@@ -574,7 +597,7 @@ def flickers(kinds, times, px, v):
                     "points": points(steady),
                 }
             )
-        whole = around(most > 0, FLICKER_BODY) == (2 * FLICKER_BODY + 1) ** 2
+        whole = around(fast, FLICKER_BODY) == (2 * FLICKER_BODY + 1) ** 2
         passing += points(whole & ~steady)
     return out, passing
 
