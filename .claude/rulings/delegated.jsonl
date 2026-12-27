@@ -48,3 +48,7 @@
 {"id":"R783-2","issue":783,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/783#issuecomment-8118394541","governs":["plugin/skills/design-critique/rules/colour.md"]}
 {"id":"R937-2","issue":937,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/937#issuecomment-8118516861","governs":["plugin/skills/design-round/scripts/box-edge.py"],"supersedes":["R937-1"]}
 {"id":"R937-3","issue":937,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/937#issuecomment-8120369517","governs":["plugin/skills/design-round/scripts/box-edge.py"],"supersedes":["R937-2"]}
+{"id":"R784-1","issue":784,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/784#issuecomment-8123244727","governs":["plugin/skills/design-critique/rules/typography.md"]}
+{"id":"R784-2","issue":784,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/784#issuecomment-8123245546","governs":["plugin/skills/design-critique/rules/typography.md"]}
+{"id":"R784-3","issue":784,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/784#issuecomment-8123391412","governs":["plugin/skills/design-critique/rules/typography.md"],"supersedes":["R784-1"]}
+{"id":"R784-4","issue":784,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/784#issuecomment-8123392101","governs":["plugin/skills/design-critique/rules/typography.md"],"supersedes":["R784-2"]}

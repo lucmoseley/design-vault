@@ -201,7 +201,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: function
-- target: Build each section title as a heading element at its outline level, and style the level, never a `div` or `p` made to look like one.
+- target: Build each section title as a heading element at its outline level, and style that element, never a `div` or `p` made to look like one.
 - script: check-markup.py
 - reasons: design-critique/references/platform-defaults.md#headings-and-lists-are-markup
 - ledger: PAG-8
