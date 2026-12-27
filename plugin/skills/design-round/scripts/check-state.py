@@ -134,8 +134,7 @@ starting with # are skipped.
                   leaves itself for another document within H warns N ms or
                   more before, and one button in the warning restarts the
                   limit; each new address after load that keeps the document
-                  is put to review, the first four and the last where there
-                  are more than five, as a view a limit ends or only a
+                  is put to review, as a view a limit ends or only a
                   carousel's next slide
 
 Each record id's finding is fail where any check misses, else not judged
