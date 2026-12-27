@@ -32,6 +32,21 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - ledger: BTN-74, COL-4, COL-36, COL-60, COL-62, COL-106, FFB-1, FFB-7, IMG-31, IMG-32, IMG-59, NAV-114, NAV-262, OTH-21, OTH-24
 - status: live
 
+### vault.marks-stand-out
+- applies-when: web-surface; every view a reader acts from or finds their place in, and in it each mark they must pick out at a glance: where they are, what is selected, what is due now against later, a changed or unavailable item, a warning, the figure they act on; never continuous prose with no state or rank to show
+- question: With the marks this view needs listed first, from what its reader comes to do, does each one at a squint, its words unread, differ visibly by weight, size, space, shape or colour from its neighbours and from any mark that asks something else of the reader, and does what colour the page uses go to a mark that needs it before decoration, marks that stand out in greys passing as they are and a state left plain so that the open ones stand out being no fault?
+- answered-by: whole-page
+- writes: visibility of states and ranks
+- yields-to: vault.colour-look, vault.calm-colour-share, level 2
+- source: GOV.UK Design System, Complete multiple tasks (as read Dec 2026): a finished task is "black text with no background colour. This will draw more attention to tasks that require action"; NN/g, Gordon, "Visual Hierarchy in UX: Definition" (2021): hierarchy comes from "the contrast in value and saturation between the element and the context in which it appears", from scale and from grouping; impeccable 4.5.0 `colorize.md`: on Operate and Read, colour "primarily encodes action, selection, status, wayfinding, and reading hierarchy"; no source says how much a mark must differ, so the question is the house's; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Write down the marks the reader's task needs before styling any; blur the page, strengthen each mark that sinks into its neighbours or passes for one with another meaning, and give a mark the colour before any decoration has it; where a page looks dull, strengthen a mark rather than add colour.
+- reasons: design-critique/references/brand-palette.md#the-readers-marks-stand-out
+- ledger: TXL-90
+- status: live
+
 ### vault.palette-roles
 - applies-when: any; every colour in the palette
 - question: Does every palette colour hold a job (the main action, text, ground, surface, border, a status), each job one hue family laid out as a ramp of lightness steps, the body of the palette in near hues with one contrasting hue given a single job as the figure, every colour picked in OKLCH or measured in CIELAB rather than HSL, and is a colour with no job dropped?
@@ -411,7 +426,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.tone-colour-share
 - applies-when: any; the whole asset, every view, against the tone the brief or direction card states in its tone line
-- question: Does the share of the surface in colour match the stated energy and the visitor mode by the lookup in `output`, with neutrals carrying the rest and one hue leading rather than several at equal weight?
+- question: Does the share of the surface in colour fit the stated energy and the visitor mode by the lookup in `output`, with neutrals carrying the rest and one hue leading rather than several at equal weight?
 - answered-by: whole-page
 - writes: share of surface in colour
 - yields-to: vault.calm-colour-share, vault.brand-layer, level 2
@@ -420,8 +435,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: role
 - inputs: the stated energy (calm, middle, loud); the visitor mode of the view or zone (operate or read, persuade or experience), a hero or marketing zone of a working product counting as persuade
-- output: calm, or an operate or read view: restrained, neutrals carry the surface and colour sits on actions, status and one accent, about a tenth; middle: full palette, the neutral base predominant and the colour split about 60/30/10 across its families; loud on a persuade or experience surface: committed, one hue carrying 30–60% of the surface, or drenched, the surface in that hue; an operate or read surface never goes past full palette
-- target: Set how much of the surface is in colour from the tone's energy and the visitor mode by the lookup, let one hue lead, and keep neutrals on the rest.
+- output: calm, any mode: restrained, neutrals carry the surface and colour sits on actions, status and one accent, about a tenth at most, a ceiling and never a target; operate or read, middle or loud: restrained too, going past the tenth only where the added colour marks state, category, selection or data, and never past full palette; persuade or experience, middle: full palette, the neutral base predominant and the colour split about 60/30/10 across its families; persuade or experience, loud: committed, one hue carrying 30–60% of the surface, or drenched, the surface in that hue; a tint under OKLCH chroma 0.05 counts as neutral
+- target: Set how much of the surface is in colour from the tone's energy and the visitor mode by the lookup in `output`, let one hue lead, and keep neutrals on the rest.
 - reasons: design-critique/references/tone.md#colour-share
 - ledger: COL-24
 - status: live
@@ -436,7 +451,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - era: dated 2027-10-19
 - owner: vault
 - stage: role
-- target: Keep a calm page to about a tenth of its surface in colour.
+- target: Keep colour on a calm page to a tenth of its surface or less; less is no fault.
 - script: check-style.py <page> --out <dir> --brief energy=<calm, middle or loud> [--parts <declaration>]
 - reasons: design-critique/references/tone.md#colour-share
 - ledger: COL-24

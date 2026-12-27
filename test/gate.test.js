@@ -458,6 +458,7 @@ const refusals = [
   ["record-no-target.md", /:1: vault\.no-target is loaded by the builder \(stage function\) but gives no target$/m],
   ["record-builder-no-target.md", /:1: vault\.builder-no-target is loaded by the builder \(answered by builder\) but gives no target$/m],
   ["record-inputs-alone.md", /:12: vault\.inputs-alone gives inputs with no output/m],
+  ["record-output-named.md", /:3: vault\.output-named names `output` in its question but gives none$/m],
   ["record-bad-ledger.md", /:13: vault\.bad-ledger names a ledger entry that is no row key \(or `none`\): forms$/m],
   ["project-stage-no-target.md", /:1: demo\.staged is loaded by the builder \(stage role\) but gives no target$/m],
   ["record-unread-target.md", /:14: vault\.unread-target gives a target no reader prints \(stage value, answered by script\): only a record at function, role, treatment, or answered by builder, gives one$/m],

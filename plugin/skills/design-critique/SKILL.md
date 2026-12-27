@@ -9,7 +9,7 @@ This skill holds no brand rules, only the craft gate (§1a), which binds every p
 
 ## 0. A fresh critic
 
-Run in a subagent given the brief, the brief delta and this round's candidates only: never an earlier round, save the two settled shots of a kept draft the gate check gives for `vault.drafts-kept`, and never the building session's transcript. A critic never sees the same draft twice. The whole-page critic may also open the project glossary the brief names, for `vault.heading-describes`; outside a design round, look for one yourself (`GLOSSARY.md` at the project's root, or the file its `CLAUDE.md` or rules file names).
+Run in a subagent given the brief, the brief delta and this round's candidates only: never an earlier round, save the two settled shots of a kept draft the gate check gives for `vault.drafts-kept`, and never the building session's transcript. A critic never sees the same draft twice. The whole-page critic may also open the project glossary the brief names, for `vault.heading-describes`; outside a design round, find it as [the brief's Glossary line](../design-round/SKILL.md#1-the-brief) does.
 
 **Every image seen, before any verdict.** For each candidate, name each render or screenshot you were given and say you saw it, and on a page count its slices at each device against the dispatch's count. Where one is missing, will not open, or was removed from your view ("media removed"), or a count falls short, stop: report which, and judge nothing (design-vault#90 P13).
 
@@ -89,7 +89,7 @@ Report absent social proof as a finding. Never fix it by inventing proof: `vault
 
 **SEO.** Title and meta description, the heading outline, internal linking, and above all **whether the `h1`'s promise matches what the page actually contains**. Skip this lens for an asset that is not a page, and say that you skipped it.
 
-**Headings.** For `vault.heading-describes`, look up in the glossary what each section is about before you judge its heading. A heading fails where a visitor would expect the wrong section or miss the right one; one you could only word better passes. For each that fails, quote it, say what a visitor would take it to mean, name the glossary's term for the section's subject or write "no entry", and give a replacement, using that term where the readers know it. A heading that came with existing content is judged like a new one, and is reported even where the task may not change the page's words.
+**Headings.** For `vault.heading-describes`, look up in the glossary what each section is about before you judge its heading. For each that fails, quote it, say what a visitor would take it to mean, name the glossary's term for the section's subject or write "no entry", and give a replacement. Report it even where the task may not change the page's words.
 
 **The house records.** Run `node ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/gate.js list --asset <class> [--fact <fact>]… --reader whole-page ${CLAUDE_PLUGIN_ROOT}/skills/design-critique/rules`, with the class and facts the dispatch gives, and answer every record it prints by its question, coarse to fine as it orders them, citing its id with each finding. Read the reference sections it names for their reasons; never read [rules/](rules/) whole. The function walk (§0a) and the trust lens take many of them in their own order; answer each record once. Outside a design round, answer the type critic's records (`--reader type`) and its lens (§2a) here too.
 

@@ -95,6 +95,9 @@ function recordFaults(q) {
     else if (unknown.length) out.push([`names a part outside the vocabulary: ${unknown.join(", ")} (the parts are ${PARTS.join(", ")})`, f.parts.line]);
   }
   if (Boolean(value("inputs")) !== Boolean(value("output"))) out.push([`gives ${value("inputs") ? "inputs with no output" : "an output with no inputs"}: a value several factors combine into names both`, (f.inputs ?? f.output).line]);
+  for (const field of ["question", "target"]) {
+    if (value(field)?.includes("`output`") && !value("output")) out.push([`names \`output\` in its ${field} but gives none`, f[field].line]);
+  }
   if (value("ledger") && value("ledger") !== "none") {
     const bad = value("ledger").split(",").map((k) => k.trim()).filter((k) => !LEDGER_KEY.test(k));
     if (bad.length) out.push([`names a ledger entry that is no row key (or \`none\`): ${bad.join(", ")}`, f.ledger.line]);
