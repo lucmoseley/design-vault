@@ -225,7 +225,7 @@ def settle(page):
     return page.evaluate(SETTLE_JS)
 
 
-def failed_families(page):
+def family_by_failed_face(page):
     page.wait_for_function(FACES_SETTLED_JS)
     if not page.evaluate(ANY_FAILED_FACE_JS):
         return {}
@@ -234,11 +234,15 @@ def failed_families(page):
 
 
 def never_loaded(name):
-    return f"the web face {name} never loaded, so its text is drawn in a fallback; make it load, then run again"
+    return f"the web face {name} never loaded"
+
+
+def drawn_in_fallback(name):
+    return f"{never_loaded(name)}, so its text is drawn in a fallback; make it load, then run again"
 
 
 def failed_faces(page):
-    return [never_loaded(name) for name in failed_families(page)]
+    return [drawn_in_fallback(name) for name in family_by_failed_face(page)]
 
 
 def refuse_failed_faces(page):

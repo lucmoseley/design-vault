@@ -83,7 +83,7 @@ def _text(**over):
         numeric="normal",
         variations="normal",
         numbers=False,
-        failed=[],
+        failed_families=[],
         fonts=[_used("Good", "Good-Regular", True, 5)],
     )
     return {**base, **over}
@@ -112,11 +112,13 @@ def page(**over):
             "https://example.test/good.woff2": _font(features={"smcp", "c2sc", "ss01"})
         },
         texts=[_text()],
-        distinct=[["Good", "400", "normal", {"Il": 0.4, "I1": 0.4, "l1": 0.4}]],
+        distinct=[
+            ["Good", "400", "normal", "normal", {"Il": 0.4, "I1": 0.4, "l1": 0.4}]
+        ],
         images=[],
         stores={"local storage": []},
         unread=[],
-        failed=[],
+        failed_faces=[],
         faces_unread=[],
         scripts=[],
         styles=[],
@@ -257,6 +259,10 @@ class CrossSite(unittest.TestCase):
 
 
 DELAY_S = 0.3  # guess, past the 100 ms an optional face may block, #871
+WIDTHS_CSS = """
+@font-face {{ font-family: Subset; src: url(/late.woff2); font-stretch: 100% }}
+@font-face {{ font-family: Subset; src: url(/{file}); font-stretch: 75% }}
+"""
 GOOGLE_FONTS_CSS = """
 @font-face {{ font-family: Subset; font-weight: 400; font-display: {display}; src: url(/{file}?latin); unicode-range: U+0020-007E }}
 @font-face {{ font-family: Subset; font-weight: 400; font-display: {display}; src: url(/{file}?ext); unicode-range: U+00A0-024F }}
@@ -266,6 +272,8 @@ SHEETS = {
         f"/{display}.css": GOOGLE_FONTS_CSS.format(display=display, file="late.woff2")
         for display in ("block", "optional", "fallback")
     },
+    "/condensed.css": WIDTHS_CSS.format(file="late.ttf"),
+    "/condensed-gone.css": WIDTHS_CSS.format(file="gone.woff2"),
     "/gone.css": GOOGLE_FONTS_CSS.format(display="block", file="gone.woff2"),
 }
 
@@ -285,6 +293,7 @@ class PageSite(localhost.Quiet):
             },
             **{p: ("text/css", css.encode()) for p, css in SHEETS.items()},
             "/late.woff2": ("font/woff2", pathlib.Path(GOOD).read_bytes()),
+            "/late.ttf": ("font/ttf", pathlib.Path(PLAIN).read_bytes()),
             "/late.svg": (
                 "image/svg+xml",
                 b"<svg xmlns='http://www.w3.org/2000/svg'/>",
@@ -293,6 +302,8 @@ class PageSite(localhost.Quiet):
         }.get(path)
         self.send_response(200 if found else 404)
         self.send_header("Access-Control-Allow-Origin", "*")
+        if path.startswith("/sandboxed"):
+            self.send_header("Content-Security-Policy", "sandbox allow-scripts")
         if found:
             self.send_header("Content-Type", found[0])
         self.end_headers()
@@ -300,7 +311,7 @@ class PageSite(localhost.Quiet):
             self.wfile.write(found[1])
 
 
-class WebPages(unittest.TestCase):  # #871
+class WebPages(unittest.TestCase):
     TEXT = "<h1>Rooms near the harbour</h1><p>with a café</p>"
 
     @classmethod
@@ -309,21 +320,21 @@ class WebPages(unittest.TestCase):  # #871
         cls.faces = cls.enterClassContext(localhost.served(PageSite))
         cls.browser = cls.enterClassContext(load.runner.chromium())
 
-    def url(self, body, sheet=None):
+    def url(self, body, sheet=None, folder=""):
         face = (
             f'<link rel="stylesheet" href="{self.faces}/{sheet}.css">'
             "<style>body { font-family: Subset, serif }</style>"
             if sheet
             else ""
         )
-        path = f"/{len(PageSite.pages)}.html"
+        path = f"{folder}/{len(PageSite.pages)}.html"
         PageSite.pages[path] = f"<!doctype html><title>Page</title>{face}{body}"
         return self.site + path
 
-    def judged(self, body, sheet=None):
+    def judged(self, body, sheet=None, folder=""):
         read = load.read_files(
             self.browser,
-            self.url(body, sheet),
+            self.url(body, sheet, folder),
             declared={"cookie-banner": "#consent"},
             timeout=load.TIMEOUT_MS,
         )
@@ -366,6 +377,18 @@ class WebPages(unittest.TestCase):  # #871
                 self.assertEqual(len(got["misses"]), 1, got)
                 self.assertTrue(got["misses"][0]["what"].endswith(f" has {named}"), got)
 
+    def test_storage_the_browser_refuses_to_show_is_not_judged(self):
+        got = self.judged(self.TEXT, folder="/sandboxed")["vault.cookie-banner"]
+        self.assertEqual(got["misses"], [])
+        self.assertEqual(
+            {u["what"].partition(" could not")[0] for u in got["unjudged"]},
+            {
+                "the page's local storage, the page's session storage, "
+                "the page's IndexedDB, the page's Cache Storage, "
+                "the page's service worker"
+            },
+        )
+
     def test_a_slashed_zero_the_file_lacks_misses_and_figure_styles_do_not(self):
         got = self.judged(
             '<p style="font-variant-numeric: slashed-zero">Room 101</p>'
@@ -389,7 +412,10 @@ class WebPages(unittest.TestCase):  # #871
                 got = {f["id"]: f for f in json.load(fh)["findings"]}
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(
-            proc.stdout.count("\n  the web face Subset 400 never loaded, so its text"),
+            proc.stdout.count(
+                "\n  the web face Subset 400 never loaded, so its text is drawn in a "
+                "fallback; make it load, then run again\n"
+            ),
             1,
             proc.stdout,
         )
@@ -400,6 +426,32 @@ class WebPages(unittest.TestCase):  # #871
                 self.assertEqual(finding["answer"], "not judged", finding)
                 for u in finding["unjudged"]:
                     self.assertIn("the web face Subset never loaded", u["what"])
+
+    def test_a_failed_face_is_matched_as_the_browser_matches_it(self):
+        condensed = '<p style="font-stretch: 75%">Ten rooms</p>'
+        bad = (
+            "<script>document.fonts.add(new FontFace('Bad', new ArrayBuffer(8)))"
+            '</script><p style="font-family: Bad, serif">Ten rooms</p>'
+        )
+        for name, body, sheet, family in (
+            ("case", '<p style="font-family: SUBSET">Ten</p>', "gone", "SUBSET"),
+            ("width", condensed, "condensed-gone", "Subset"),
+            ("bytes", bad, None, "Bad"),
+        ):
+            with self.subTest(name=name):
+                got = self.judged(body, sheet)["vault.glyph-coverage"]
+                self.assertEqual(
+                    [u["what"] for u in got["unjudged"]],
+                    [f"the web face {family} never loaded"],
+                )
+                self.assertEqual(got["misses"], [])
+
+    def test_a_condensed_face_is_measured_for_itself(self):
+        body = '<p>Ten rooms</p><p style="font-stretch: 75%">Ten rooms</p>'
+        got = self.judged(body, "condensed")["vault.glyph-distinct"]
+        self.assertEqual(
+            [m["where"] for m in got["misses"]], ["Subset 400 normal condensed"], got
+        )
 
 
 class Arguments(unittest.TestCase):
@@ -483,13 +535,21 @@ class Coverage(unittest.TestCase):
         self.assertIn("Good draws none of", misses(page(texts=[t]), self.R)[0])
 
     def test_a_failed_later_family_leaves_only_the_text_it_should_draw_unjudged(self):
-        whole = _text(family="Good, Lost, serif", failed=["Lost"])
+        whole = _text(family="Good, Lost, serif", failed_families=["Lost"])
         self.assertEqual(answer(page(texts=[whole]), self.R), "pass")
         part = {
             **whole,
             "fonts": [*whole["fonts"], _used("DejaVu Sans", "DejaVuSans", False, 1)],
         }
         self.assertEqual(answer(page(texts=[part]), self.R), "not judged")
+
+    def test_a_generic_family_ahead_of_a_failed_one_is_still_judged(self):
+        t = _text(
+            family="system-ui, Lost",
+            failed_families=["Lost"],
+            fonts=[_used("DejaVu Sans", "DejaVuSans", False, 5)],
+        )
+        self.assertEqual(answer(page(texts=[t]), self.R), "pass")
 
     def test_a_generic_first_family_counts_its_main_face(self):
         t = _text(
@@ -509,7 +569,9 @@ class Distinct(unittest.TestCase):
 
     def _with(self, il):
         return page(
-            distinct=[["Good", "400", "normal", {"Il": il, "I1": 0.4, "l1": 0.4}]]
+            distinct=[
+                ["Good", "400", "normal", "normal", {"Il": il, "I1": 0.4, "l1": 0.4}]
+            ]
         )
 
     def test_the_tables_least_difference_passes_and_less_misses(self):
