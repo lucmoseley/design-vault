@@ -493,7 +493,7 @@ test("the fill rule decides a seam: a square in an even-odd ring's hole meets it
 
 const LINE = (x) => `<path fill="none" stroke="#000" d="M${x} 10 V50"/>`;
 
-test("#872: a fill and a second path stroking its outline are not a contact, whichever is painted first", () => {
+test("#872: a fill and a second path stroking its outline are not a contact, whichever is painted first, paired with a filled shape with a stroke is still compared", () => {
   const stroked = '<path fill="none" stroke="#000" d="M10 10 H50 V50 H10 Z"/>';
   for (const body of [`${A()}\n${stroked}`, `${stroked}\n${A()}`]) {
     const r = contactsIn(body);
@@ -503,18 +503,22 @@ test("#872: a fill and a second path stroking its outline are not a contact, whi
   }
 });
 
-test("#872: a line with no fill is no contact with another line or with a fill within 2 px of it", () => {
+test("#872: a line with no fill is no contact with another line or with a fill within 2 px of it, paired with a filled shape with a stroke is still compared", () => {
   for (const body of [`${LINE(50)}\n${LINE(51)}`, `${A()}\n${LINE(51)}`, `${LINE(9)}\n${A()}`, `${A()}\n<line stroke="#000" x1="51" y1="10" x2="51" y2="50"/>`]) {
     assert.deepEqual(contactsIn(body).found, [], body);
   }
 });
 
-test("#872: a fill of none counts inherited from a group or set in a style attribute, and a filled shape with a stroke is still compared", () => {
-  const b = (paint) => `<path ${paint} d="M51 10 H90 V50 H51 Z"/>`;
-  assert.deepEqual(contactsIn(`${A()}\n<g fill="none">${b("")}</g>`).found, []);
-  assert.deepEqual(contactsIn(`${A()}\n${b('fill="#00c" style="fill: none"')}`).found, []);
-  assert.deepEqual(classes(contactsIn(`${A()}\n<g fill="none">${b('fill="#00c"')}</g>`)), ["separate"]);
-  assert.deepEqual(classes(contactsIn(`${A()}\n${b('fill="#00c" stroke="#000"')}`)), ["separate"]);
+const SHIFTED = (paint) => `<path ${paint} d="M51 10 H90 V50 H51 Z"/>`;
+
+test("#872: a fill of none counts inherited from a group or set in a style attribute, paired with a filled shape with a stroke is still compared", () => {
+  assert.deepEqual(contactsIn(`${A()}\n<g fill="none">${SHIFTED("")}</g>`).found, []);
+  assert.deepEqual(contactsIn(`${A()}\n${SHIFTED('fill="#00c" style="fill: none"')}`).found, []);
+});
+
+test("a filled shape with a stroke is still compared, in a group with no fill too", () => {
+  assert.deepEqual(classes(contactsIn(`${A()}\n${SHIFTED('fill="#00c" stroke="#000"')}`)), ["separate"]);
+  assert.deepEqual(classes(contactsIn(`${A()}\n<g fill="none">${SHIFTED('fill="#00c"')}</g>`)), ["separate"]);
 });
 
 test("a contact prints as a --contact look-renders.py takes: the upper shape's selector and the meeting point in its user units", () => {

@@ -143,16 +143,16 @@ class UnlistedError(Exception):
 
 
 def why_unlisted(proc):
-    said = proc.stderr.strip()
-    if proc.returncode >= 0:
-        cause = f"exited {proc.returncode}"
-        return f"{cause}: {said}" if said else f"{cause} and gave no reason"
-    number = -proc.returncode
-    name = next((s.name for s in signal.Signals if s == number), f"signal {number}")
-    cause = f"was killed by {name}"
-    if number == signal.SIGKILL:
-        cause += ", most likely for running out of memory"
-    return f"{cause}: {said}" if said else cause
+    said, unsaid = proc.stderr.strip(), ""
+    if proc.returncode < 0:
+        number = -proc.returncode
+        name = next((s.name for s in signal.Signals if s == number), f"signal {number}")
+        cause = f"was killed by {name}"
+        if number == signal.SIGKILL:
+            cause += ", most likely for running out of memory; rerun it with more memory free"
+    else:
+        cause, unsaid = f"exited {proc.returncode}", " and gave no reason"
+    return f"{cause}: {said}" if said else f"{cause}{unsaid}"
 
 
 def list_contacts(file):
@@ -168,15 +168,16 @@ def list_contacts(file):
             3,
             "Node is not on PATH; check-seams.py lists contacts with check-curves.js. Install Node.",
         ) from None
-    if proc.returncode in (0, 1, 6):
-        try:
-            return json.loads(proc.stdout)
-        except ValueError:
-            pass
-    raise UnlistedError(
+    unlisted = UnlistedError(
         2,
-        f"check-curves.js --contacts listed no contacts for {file}: it {why_unlisted(proc)}",
+        f"check-curves.js --contacts printed no readable list for {file}: it {why_unlisted(proc)}",
     )
+    if proc.returncode not in (0, 1, 6):
+        raise unlisted
+    try:
+        return json.loads(proc.stdout)
+    except ValueError:
+        raise unlisted from None
 
 
 def look_args(args, measured):

@@ -372,18 +372,26 @@ class Edges(unittest.TestCase):
                 {**os.environ, "PATH": bin_dir + os.pathsep + os.environ["PATH"]},
             )
 
-    def test_872_a_contacts_run_a_signal_kills_exits_2_naming_it_and_memory_for_sigkill(
+    def test_872_a_contacts_run_a_signal_kills_exits_2_naming_it_and_memory_for_sigkill_paired_with_a_closed_contact_passes_at_every_scale(
         self,
     ):
         proc = self.with_node("kill -KILL $$")
         self.assertEqual(proc.returncode, 2, proc.stderr)
-        self.assertRegex(proc.stderr, r"killed by SIGKILL, .*out of memory\n$")
+        self.assertRegex(
+            proc.stderr, r"killed by SIGKILL, .*out of memory; rerun .*\n$"
+        )
+        self.assertIn(
+            f"printed no readable list for {fixture('closed')}: it", proc.stderr
+        )
         proc = self.with_node("echo 'half a reason' >&2; kill -TERM $$")
         self.assertEqual(proc.returncode, 2, proc.stderr)
         self.assertIn("killed by SIGTERM: half a reason\n", proc.stderr)
         self.assertNotIn("memory", proc.stderr)
+        proc = self.with_node("kill -36 $$")
+        self.assertEqual(proc.returncode, 2, proc.stderr)
+        self.assertTrue(proc.stderr.endswith("killed by signal 36\n"), proc.stderr)
 
-    def test_872_a_contacts_run_that_prints_no_list_exits_2_naming_its_exit_and_stderr(
+    def test_872_a_contacts_run_that_prints_no_list_exits_2_naming_its_exit_and_stderr_paired_with_a_closed_contact_passes_at_every_scale(
         self,
     ):
         for body, cause in (
