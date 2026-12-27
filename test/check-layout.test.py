@@ -1659,7 +1659,9 @@ class Records(unittest.TestCase):
             with self.subTest(run):
                 self.assertEqual(self.width_faults(run, "pass"), [])
 
-    def test_prose_a_table_one_screen_a_canvas_and_a_narrow_window_owe_no_filled_width_774(self):
+    def test_prose_a_table_one_screen_a_canvas_and_a_narrow_window_owe_no_filled_width_774(
+        self,
+    ):
         for run, answer in {
             "fill-article-reading": "pass",
             "fill-blocks-reading": "pass",
