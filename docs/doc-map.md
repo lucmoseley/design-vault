@@ -41,7 +41,7 @@ v1.0 · 28 September 2026
 | `.claude/declines/register.jsonl` | Decline register — one row per review finding left unfixed, with its reason | `generated-only` | workflow-core's `record-decline.mts` and `record-ruling.mts` only | — |
 | `.claude/guard-registry-anchors.json` | Guard registry anchors — data file | `generated-only` | `node scripts/check-guard-registry.js --review`, which re-anchors a guard whose annotation has been read | — |
 | `.claude/implicit-behaviours.json` | Implicit behaviours — what each wired script of this repo's own does to a session unasked, why, and its escape | `source-of-truth` | Direct | — |
-| `.claude/rulings/anchors.jsonl` | The ruling-anchor sidecar: one row per line a ruling governs that cannot carry an inline `ruling:<id>` anchor, with its `path`, its `text` and its `ids` | `source-of-truth` | Direct, by the session placing a tie | — |
+| `.claude/rulings/anchors.jsonl` | The ruling-anchor sidecar: one row per line a ruling governs that cannot carry an inline `ruling:<id>` anchor | `source-of-truth` | Direct, by the session placing a tie | — |
 | `.claude/rulings/delegated.jsonl` | Delegated decisions — one row per decision id, with its issue and its comment | `generated-only` | workflow-core's `record-delegated-decision.js` only | — |
 | `.claude/rulings/keys.json` | Rulings register — the topic keys and synonyms its entries are filed under | `generated-only` | workflow-core's rulings scripts only: `record-ruling.mts` and `rulings-backfill.mts` | — |
 | `.claude/rulings/paid.jsonl` | Rulings register — each owed ruling marked paid, with the record that paid it | `generated-only` | workflow-core's `record-ruling.mts` only | — |

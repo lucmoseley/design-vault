@@ -95,6 +95,26 @@ const triggers = () => {
   }
   return out;
 };
+const roleOf = (el) => (el.matches(OVERLAYS) ? el.getAttribute("role") || el.localName : null);
+const markOf = (el) => {
+  if (!el) return null;
+  const path = pathOf(el);
+  const others = [...document.querySelectorAll(OVERLAYS)].filter((o) => o !== el && drawn(o)).map(describe);
+  return { path, unique: path === "#" + CSS.escape(el.id), role: roleOf(el), names: [describe(el)], others };
+};
+const refound = (mark) => {
+  const el = mark && document.querySelector(mark.path);
+  if (!el) return null;
+  const name = describe(el);
+  const reworded = mark.role && !mark.role.endsWith("dialog") && roleOf(el) === mark.role && !mark.others.includes(name);
+  return mark.unique || mark.names.includes(name) || reworded ? el : null;
+};
+const looks = (el) => el.cloneNode(false).outerHTML + el.textContent;
+const tally = (els) => {
+  const out = new Map();
+  for (const el of els) out.set(looks(el), (out.get(looks(el)) || 0) + 1);
+  return out;
+};
 """
 
 FIND_JS = (
@@ -146,7 +166,7 @@ READ_JS = (
   const focus = document.activeElement;
   return {
     open: isOpen(target),
-    expanded: trigger ? trigger.getAttribute("aria-expanded") : null,
+    expanded: trigger?.isConnected ? trigger.getAttribute("aria-expanded") : null,
     modal: Boolean(target && target.matches(":modal")),
     focus_inside: Boolean(target && focus && target.contains(focus) && !(trigger && trigger.contains(focus))),
     focus: describe(focus && focus !== document.body ? focus : null),
@@ -180,17 +200,40 @@ SETTLE_JS = (
 }"""
 )
 
+MARKS_JS = "(els) => {" + LIB_JS + "return els.map(markOf); }"
+
+REFIND_JS = (
+    "([trigger, target, marks, pressed]) => {"
+    + LIB_JS
+    + r"""
+  const was = target;
+  if (trigger && !trigger.isConnected) {
+    const there = document.querySelector(marks.trigger.path);
+    const renamed = pressed && there?.getAttribute("aria-expanded") === "true";
+    if (renamed) marks.trigger.names.push(describe(there));
+    trigger = renamed ? there : refound(marks.trigger) || trigger;
+  }
+  if (!target?.isConnected) target = refound(marks.target);
+  return { trigger, target, gone: Boolean(trigger && !trigger.isConnected), moved: target !== was,
+    marks: { trigger: marks.trigger, target: markOf(target) || marks.target } };
+}"""
+)
+
 DRAWN_JS = (
     "() => {"
     + LIB_JS
-    + "return new Set([...document.querySelectorAll('*')].filter(drawn)); }"
+    + "const els = [...document.querySelectorAll('*')].filter(drawn); return { els: new Set(els), looks: tally(els) }; }"
 )
 
 DREW_JS = (
-    "([before, trigger]) => {"
+    "([before, was, mark]) => {"
     + LIB_JS
     + r"""
-  const fresh = new Set([...document.querySelectorAll("*")].filter((el) => !before.has(el) && !trigger.contains(el) && drawn(el)));
+  const trigger = was.isConnected ? was : document.querySelector(mark.path) || was;
+  const now = [...document.querySelectorAll("*")].filter(drawn);
+  const added = tally(now);
+  const fresh = new Set(now.filter((el) => !before.els.has(el) && !trigger.contains(el) && !el.contains(trigger) &&
+    added.get(looks(el)) > (before.looks.get(looks(el)) || 0)));
   const roots = [...fresh].filter((el) => !fresh.has(el.parentElement));
   const holds = (el) => el.matches(OVERLAYS) || Boolean(el.querySelector(OVERLAYS));
   const area = (el) => { const r = el.getBoundingClientRect(); return r.width * r.height; };
@@ -211,7 +254,7 @@ CONTROL_JS = (
   const named = (el) => /\b(close|cancel|dismiss|done|hide)\b|^\s*[×✕✖xX]\s*$/i.test(
     [el.getAttribute("aria-label"), el.getAttribute("title"), el.textContent].filter(Boolean).join(" "));
   return inside.find(shuts) || inside.find((el) => inDialogForm(el) && named(el)) ||
-    inside.find(inDialogForm) || inside.find(named) || (kind === "dialog" ? null : trigger);
+    inside.find(inDialogForm) || inside.find(named) || (kind === "dialog" || !trigger?.isConnected ? null : trigger);
 }"""
 )
 
@@ -223,6 +266,13 @@ class Overlay:
     kind: str
     name: str
     declared: bool
+    marks: dict = dataclasses.field(default_factory=dict)
+
+
+class OverlayError(Exception):
+    def __init__(self, ov, what):
+        super().__init__(f"{ov.name} {what}")
+        self.overlay = ov
 
 
 _trials: dict[tuple[str, str], dict[str, str]] = {}
@@ -336,9 +386,31 @@ def _openers(page, orphans):
         context.close()
 
 
+def refind(page, ov, *, pressed=False):
+    got = page.evaluate_handle(REFIND_JS, [ov.trigger, ov.target, ov.marks, pressed])
+    ov.trigger = got.get_property("trigger").as_element()
+    ov.target = got.get_property("target").as_element()
+    ov.marks = got.get_property("marks").json_value()
+    return {k: got.get_property(k).json_value() for k in ("gone", "moved")}
+
+
+def _settle_refound(page, ov, *, pressed=False):
+    settled = settle(page, ov.target)
+    if refind(page, ov, pressed=pressed)["moved"] and ov.target:
+        settled = settle(page, ov.target)
+    return settled
+
+
+def settle_overlay(page, ov):
+    settled = _settle_refound(page, ov)
+    return {**read(page, ov), "settled": settled}
+
+
 def read(page, ov):
+    gone = refind(page, ov)["gone"]
     return {
         **page.evaluate(READ_JS, [ov.trigger, ov.target]),
+        "gone": gone,
         "control": None,
         "settled": True,
     }
@@ -378,12 +450,18 @@ def find(page, within=None):
         )
         for item in _items(listing.get_property("standing"))
     ]
+    for part in ("trigger", "target"):
+        marks = page.evaluate(MARKS_JS, [getattr(ov, part) for ov in found])
+        for ov, mark in zip(found, marks, strict=True):
+            ov.marks[part] = mark
     return found
 
 
 def open(page, ov, by="click", key="Enter"):
     if ov.trigger is None:
         raise ValueError(f"{ov.name} has no trigger: it opened by itself")
+    if refind(page, ov)["gone"]:
+        raise OverlayError(ov, "is no longer on the page")
     before = None if ov.target else page.evaluate_handle(DRAWN_JS)
     if by == "click":
         ov.trigger.click(timeout=ACTION_TIMEOUT_MS)
@@ -392,15 +470,18 @@ def open(page, ov, by="click", key="Enter"):
         page.keyboard.press(key)
     else:
         raise ValueError(f"open by 'click' or 'keyboard', not {by!r}")
-    settled = settle(page, ov.target)
-    if before is not None:
-        ov.target = page.evaluate_handle(DREW_JS, [before, ov.trigger]).as_element()
+    settled = _settle_refound(page, ov, pressed=True)
+    if ov.target is None and before is not None:
+        ov.target = page.evaluate_handle(
+            DREW_JS, [before, ov.trigger, ov.marks["trigger"]]
+        ).as_element()
         if ov.target:
             settled = settle(page, ov.target)
     return {**read(page, ov), "settled": settled}
 
 
 def close(page, ov, by="escape"):
+    refind(page, ov)
     control = None
     if by == "escape":
         page.keyboard.press("Escape")
@@ -417,8 +498,7 @@ def close(page, ov, by="escape"):
             page.keyboard.press("Enter")
     else:
         raise ValueError(f"close by 'escape', 'click' or 'keyboard', not {by!r}")
-    settled = settle(page, ov.target)
-    state = {**read(page, ov), "settled": settled}
+    state = settle_overlay(page, ov)
     if control is not None:
         state["control"] = control.evaluate(
             "el => {" + LIB_JS + "return describe(el); }"
