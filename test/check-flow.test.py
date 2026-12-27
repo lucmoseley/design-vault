@@ -1796,6 +1796,24 @@ class Sweep(unittest.TestCase):
             [b - a for a, b in itertools.pairwise(log)], [1] * (len(log) - 1)
         )
 
+    def test_a_smooth_scrolling_page_is_swept_to_its_foot_903(self):
+        with (
+            runner.chromium(launch=shared_launch()) as browser,
+            browser.new_context() as context,
+        ):
+            context.add_init_script(flow.COLLECTOR_JS)
+            page = context.new_page()
+            page.goto(
+                "file://"
+                + os.path.abspath(os.path.join(FIXTURES, "scroll-reveal.html"))
+            )
+            page.add_style_tag(
+                content="html { scroll-behavior: smooth } #late { margin-top: 9000px }"
+            )
+            flow.sweep(page)
+            shown = page.evaluate("() => document.querySelector('#late').className")
+        self.assertEqual(shown, "in")
+
 
 FROM = "M 0 300 C 0 233 0 167 0 100 C 0 45 45 0 100 0 C 155 0 200 45 200 100 Z"
 TO = "M 0 300 C 0 283 0 267 0 250 C 0 167 67 100 150 100 C 233 100 300 167 300 250 Z"

@@ -733,10 +733,10 @@ class ARowASmoothScrollingPageHoldsBelowTheFold(PageRun, unittest.TestCase):  # 
     page = FIXTURES / "whole-smooth-scroll.html"
     records = ("vault.whole-target",)
 
-    def test_a_link_that_fills_its_row_passes(self):
+    def test_a_link_that_fills_its_row_passes_and_one_on_part_of_it_fails(self):
         f = self.found["vault.whole-target"]
-        self.assertEqual((f["answer"], f["misses"]), ("pass", []))
-        self.assertEqual(self.code, 0, self.printed)
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual([m["where"].split()[0] for m in f["misses"]], ["li#part"])
 
 
 class ARowWhoseControlIsItsAction(PageRun, unittest.TestCase):  # #899
