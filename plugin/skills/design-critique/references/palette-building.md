@@ -10,9 +10,9 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 Record: `vault.brand-hue`.
 
-- **Why.** A hue taken from the thing itself needs no explaining, and one a rival already leads with makes the two hard to tell apart.
+- **Why.** A hue taken from the thing itself needs no explaining, and gives the rest of the palette something to answer to.
 - **Trade-off.** A trade's usual colour is recognised at once: visitors liked green for cleaning firms (NN/g). It costs being remembered as different.
-- **Clash.** A colour the client fixed ends the question: `vault.logo-anchors`.
+- **Clash.** A colour the client fixed ends the question: `vault.logo-anchors`. `vault.brand-distinct` rules out a rival's colour.
 
 ### Palettes that read as machine-made
 
@@ -34,17 +34,9 @@ Record: `vault.yellow-accent`.
 
 Record: `vault.colour-culture`.
 
-- **Why.** Most links between colour and feeling are shared across countries, but not all: red means danger in some cultures and something good in others (Apple).
+- **Why.** Most links between colour and feeling are shared across countries, but not all: red means danger in some cultures and something good in others (Apple). Which hues excite is not settled between studies; how vivid and how light a colour is matters more.
 - **Trade-off.** A value per market is one more thing to keep in step, so it is worth it only where a meaning reverses, not for a difference in mood.
 - **Clash.** None: `vault.colour-look` already puts each meaning in words or an icon too, which limits the harm of a miss.
-
-### Colours in an illustration
-
-Record: `vault.illustration-colours`.
-
-- **Why.** Art in the palette belongs to the page, and a tint adds depth without a new colour to place.
-- **Trade-off.** Atlassian caps its interface art at three colours, which keeps a small drawing clear; a painted scene needs more, so the count is the project's.
-- **Clash.** `vault.illustration-detail` decides flat fills and shading.
 
 ### Colours a script picks
 
@@ -52,13 +44,13 @@ Record: `vault.random-colours`.
 
 - **Why.** Fully random colours mix muddy with bright. Holding lightness and chroma still makes any set of hues look like one family.
 - **Trade-off.** Even spacing loses some of the feel of chance; in a burst of many particles the clumps do not show, so spacing matters only for a few.
-- **Clash.** Text on a picked colour, such as initials on an avatar, still meets `vault.contrast`: one fixed lightness lets one text colour pass on all of them.
+- **Clash.** The set has one job, decoration, so its hues do not each need one under `vault.palette-roles`. Text on a picked colour, such as initials on an avatar, still meets `vault.contrast`: one fixed lightness lets one text colour pass on all of them.
 
 ### Steps in a ramp
 
 Record: `vault.ramp-steps`.
 
-- **Why.** Too few steps send a builder off to invent one; too many leave neighbours no one can tell apart. The eye parts light colours more easily than dark ones, so dark steps need wider gaps.
+- **Why.** A step with no job is a choice nobody needs to make; a job with no step sends a builder off to invent one. The eye parts light colours more easily than dark ones, so dark steps need wider gaps.
 - **Trade-off.** Published scales run from 5 to 12 steps because they serve every product. One page needs only the steps its parts use.
 - **Clash.** `vault.contrast-ladder` sets the contrast a step must reach for its job, and moves the step's lightness where the two differ.
 
@@ -66,7 +58,7 @@ Record: `vault.ramp-steps`.
 
 Record: `vault.ramp-hue`.
 
-- **Why.** A colour held at one hue number does not look like one hue: dark yellow goes olive.
+- **Why.** A colour held at one hue number does not look like one hue: a yellow taken dark on its own hue is an olive (Strom-Awn's example comes out at #877814).
 - **Trade-off.** Material holds the hue still, which is simpler to generate and close enough for greens and purples. Yellow to orange is where it shows.
 - **Clash.** A fixed logo colour stays on its own hue; the steps around it move.
 
@@ -107,7 +99,7 @@ Record: `vault.wide-gamut`.
 Record: `vault.generated-scheme`.
 
 - **Why.** A brand is recognised by colours that stay put. A scheme drawn from a cover or a photo makes each page suit its subject and none look like the brand.
-- **Trade-off.** Every generated scheme is one nobody has looked at, so contrast has to be checked by rule rather than by eye.
+- **Trade-off.** A generated scheme is one nobody has looked at, so contrast has to be checked by rule rather than by eye.
 - **Clash.** `vault.imagery-colour` draws single accents from a picture by hand, which is not a generated scheme.
 
 ### Colour fonts
@@ -126,10 +118,10 @@ Record: `vault.palette-cvd`.
 - **Trade-off.** Parting two colours by lightness pulls them away from matching strengths.
 - **Clash.** `vault.colour-look` asks for the second cue; this record checks that it does its job once the colour is gone.
 
-### Bright sun and dark rooms
+### Bright sun
 
 Record: `vault.ambient-light`.
 
 - **Why.** Reflected light adds to every colour on a screen, so contrast falls: worked out for a phone in bright shade, 4.5:1 shows as about 2.6:1 and 12:1 as about 3.7:1. The faintest tints and lines go first.
 - **Trade-off.** Stronger edges make a page look heavier at a desk. A page only ever used indoors need not pay for it.
-- **Clash.** `vault.body-ink` and `vault.text-on-dark` set the text figures.
+- **Clash.** `vault.body-ink` sets the text figure. A dark room is the dark theme's business: `vault.theme` and `vault.text-on-dark`.

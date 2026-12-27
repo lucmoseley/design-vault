@@ -200,7 +200,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - output: primary off-white at about 10:1 (never pure #FFF on #000); secondary 7:1 or more under 24 px (18.66 px bold), 4.5:1 at or above; status carried by a border, icon or chip with off-white text
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#text-on-a-dark-ground
-- ledger: COL-52
+- ledger: COL-109, COL-52
 - status: live
 
 ### vault.controls-on-photo
@@ -728,15 +728,15 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.brand-hue
 - applies-when: any; a project whose client fixes no brand colour
-- question: Does the brand hue come from the subject itself (a colour of its product, place or material, or the feeling the brief states), and stand clearly apart from the lead colour of each direct rival the brief names, rather than from a palette generator or the colour its trade always uses?
+- question: Does the brand hue have a reason in the subject itself (a colour of its product, place or material, or the feeling the brief states), rather than coming from a palette generator or from trade habit alone?
 - answered-by: builder
 - writes: brand hue
-- yields-to: vault.logo-anchors, vault.contrast, level 2
-- source: MDN, Using color wisely (27 Aug 2026): a colour "naturally associated with the topic of your content" or "physically present on that item"; NN/g, "Trustworthy Design" (updated 31 Oct 2020): colours "should match the type of service"; Refactoring UI, "Building Your Color Palette" (as read Dec 2026), on generators: "not very useful"; impeccable 4.5.0 `colorize`: "never from a default category association"; the house for standing apart from rivals; strength: design-system guidance
+- yields-to: vault.logo-anchors, vault.brand-distinct, vault.contrast, level 2
+- source: MDN, Using color wisely (27 Aug 2026): a colour "naturally associated with the topic of your content" or "physically present on that item"; NN/g, "Trustworthy Design" (updated 31 Oct 2020): colours "should match the type of service"; Refactoring UI, "Building Your Color Palette" (as read Dec 2026), on generators: "not very useful"; impeccable 4.5.0 `colorize`: "never from a default category association"; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: role
-- target: Take the brand hue from the subject or the feeling the brief states, and check it against each named rival's lead colour before building the palette on it.
+- target: Take the brand hue from the subject or the feeling the brief states, and note the reason in one line; a trade's usual colour needs a reason of its own.
 - reasons: design-critique/references/palette-building.md#the-brand-hue
 - ledger: COL-28
 - status: staged
@@ -758,7 +758,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.yellow-accent
 - applies-when: any; every yellow or amber used as an accent
-- question: Does each yellow or amber accent still read as yellow, used as a fill under dark text or on a dark ground, with no yellow darkened to a brown or olive so it can serve as text, an icon or a thin line on a light ground?
+- question: Does each yellow or amber accent still read as yellow, with none darkened to a brown or olive so it can serve as text, an icon or a thin line on a light ground?
 - answered-by: look
 - writes: yellow accent
 - yields-to: vault.contrast, vault.logo-anchors, level 2
@@ -786,24 +786,9 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - ledger: COL-31
 - status: staged
 
-### vault.illustration-colours
-- applies-when: any; every illustration the asset draws or commissions
-- question: Does each illustration take its colours from the palette, reaching for tints and shades of a palette hue before a new hue, with any new hue there because the subject needs it?
-- answered-by: look
-- writes: illustration colours
-- yields-to: vault.logo-anchors, level 2
-- source: GOV.UK Design System, Images (as read Dec 2026): "use the GOV.UK colour palette. If you need more colours, try to use tints"; the founder on design-vault#2 round 4: a cap on colours per scene is not imposed before trials (docs/research/past-design-rejections.md C5); strength: design-system guidance
-- era: timeless
-- owner: vault
-- stage: treatment
-- target: Colour each illustration from the palette, then its tints and shades, and add a hue only where the subject needs it; the vault sets no cap on the count.
-- reasons: design-critique/references/palette-building.md#colours-in-an-illustration
-- ledger: COL-35
-- status: staged
-
 ### vault.random-colours
 - applies-when: any; decorative colours a script picks: confetti, particles, avatars, generated covers
-- question: Do randomly picked decorative colours vary in hue alone, at one OKLCH lightness and chroma, or come from a fixed list of palette colours, with hues spaced evenly wherever a few sit side by side?
+- question: Do randomly picked decorative colours come from a fixed list of palette colours, or vary in hue alone at one OKLCH lightness and chroma, spaced evenly round the wheel wherever a few sit side by side?
 - answered-by: builder
 - writes: generated colour set
 - yields-to: vault.contrast, level 2
@@ -818,17 +803,17 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.ramp-steps
 - applies-when: any; every ramp in the palette
-- question: Is each ramp a fixed set of named steps, one for each job it fills and no step without a job, over the count and OKLCH lightness range the lookup below gives, with smaller steps at the light end than the dark?
+- question: Is each ramp a fixed set of named steps, one for each job it fills and no step without a job, inside the count, OKLCH lightness range and step size the lookup below gives?
 - answered-by: builder
 - writes: ramp steps
 - yields-to: vault.palette-roles, vault.contrast-ladder, vault.dark-ground, level 2
-- source: Refactoring UI, "Building Your Color Palette" (as read Dec 2026): "at least 5 shades per color, and probably closer to 10", greys "8-10"; Radix Colors, 12 steps, each for a use, and Tailwind v4, 11, measured Dec 2026 for the range; USWDS, Color, ten grades by luminance; Butterick, "Color": "light colors, make gentle adjustments; dark colors need bigger adjustments"; strength: design-system guidance
+- source: Refactoring UI, "Building Your Color Palette" (as read Dec 2026): "at least 5 shades per color, and probably closer to 10", greys "8-10"; Radix Colors, 12 steps, each for a use; Tailwind v4 and Radix, lightness range and step sizes measured Dec 2026; Butterick, "Color": "light colors, make gentle adjustments; dark colors need bigger adjustments"; the house for counting by job; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- inputs: the ramp's role; whether the asset is a page of a few parts or an interface with hover, selected, border and alert states
-- output: an accent on a page of a few parts: about 5 steps; an accent or status in a full interface: 9 to 12; greys: 8 to 12; lightest step OKLCH lightness 0.96 to 0.99; darkest step 0.26 to 0.36 for a hue, down to about 0.13 for a grey
-- target: Lay out each ramp as fixed steps, one per job, at the count and lightness range in the lookup, closer together at the light end.
+- inputs: the jobs the ramp fills: page ground, tint, hover and selected tints, border, fill, its hover, text; whether it is a hue or a grey
+- output: count: one step a job, usually 5 to 10 for a hue and 8 to 12 for a grey, never over 12; lightest step OKLCH lightness 0.96 to 0.99; darkest step 0.26 to 0.36 for a hue, down to about 0.13 for a grey; between neighbours about 0.02 to 0.05 above lightness 0.88 and 0.05 to 0.10 below it
+- target: List the jobs each ramp fills, give each one fixed step, and set the steps by the lookup, closer together at the light end.
 - reasons: design-critique/references/palette-building.md#steps-in-a-ramp
 - ledger: COL-38
 - status: staged
@@ -840,11 +825,11 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - writes: ramp hue shift
 - yields-to: vault.logo-anchors, level 2
 - source: Strom-Awn, "How to generate color palettes for design systems" (20 Apr 2024): a shift of 5° end to end, "tweak the numbers to your liking"; Radix Colors and Tailwind v4, hue from pale to dark step measured Dec 2026; against Material 3's tonal palettes, which hold one hue; strength: design-system guidance
-- era: timeless
+- era: dated 2027-12-27
 - owner: vault
 - stage: treatment
 - inputs: the ramp's base hue
-- output: OKLCH hue, pale step to dark: orange, amber or yellow, 15° to 50° toward red; cyan, sky or blue, 5° to 30° toward purple; any other hue, 0° to 20°, starting at 5°; a grey, none needed
+- output: OKLCH hue, pale step to dark: orange, amber or yellow, 15° to 50° toward red; cyan, sky or blue, 5° to 30° toward purple; any other hue, 0° to 20° in whichever direction keeps the strip one colour by eye, trying 5° first; a grey, none needed
 - target: Start each ramp from one hue, move it by the lookup as it darkens, then judge the strip by eye.
 - reasons: design-critique/references/palette-building.md#hue-along-a-ramp
 - ledger: COL-39
@@ -881,8 +866,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - status: staged
 
 ### vault.derived-variants
-- applies-when: web-surface; every tint, shade, hover, pressed or see-through version of a palette colour
-- question: Is every variant of a colour a solid step fixed in its ramp, with one worked out in the browser (`color-mix()` or relative colour, in OKLab or OKLCH) kept for a base colour not known until the page runs or one state layer laid over many grounds, and its contrast measured on each ground it meets?
+- applies-when: web-surface; every tint, shade, hover or pressed version of a palette colour used for a fill, text or a border, scrims, image washes, shadows and glass aside
+- question: Is every variant of a colour a solid step fixed in its ramp, with one worked out in the browser (`color-mix()` or relative colour, in OKLab or OKLCH) kept for a base colour not known until the page runs or for one state layer laid over many grounds, and its contrast measured on each ground it meets?
 - answered-by: builder
 - writes: colour variant source
 - yields-to: vault.edge-alpha, vault.text-steps, vault.hover-signal, vault.press-state, level 2
@@ -912,15 +897,15 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.generated-scheme
 - applies-when: web-surface; the page's colour scheme
-- question: Is the colour scheme fixed by the project, with one generated from content or a visitor's choice used only where that content or personal space is the point (an album, a book, a profile), and there limited to grounds and decoration, so the main action, links and statuses keep their own colours?
+- question: Is the colour scheme fixed by the project, with one generated only from a single piece of content the page is about (an album, a book) or from a visitor's choice for their own space, over a fixed scheme to fall back on, and limited to grounds and decoration so the main action, links and statuses keep their own colours?
 - answered-by: builder
 - writes: scheme source
 - yields-to: vault.logo-anchors, vault.contrast, vault.theme, level 2
-- source: material-color-utilities `scheme_content.ts` and material-components-android, Color (as read Dec 2026): schemes built from a source colour, "based on the user's wallpaper or color choice", error colours harmonised; the house for where one fits and for keeping action and status colours; strength: design-system guidance
+- source: Android Developers, Color (12 Dec 2024): "we strongly recommend creating a static scheme" even beside dynamic colour, "try to avoid pulling colors from multiple content pieces", and one meaning per colour "throughout the app"; Spotify, Design & Branding Guidelines (as read Dec 2026): behind an album, "Extract artwork color for background", with a set colour where that fails; the house for limiting a generated scheme to grounds and decoration; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: role
-- target: Fix the scheme; generate one only for a page about a single coloured work or a visitor's own space, for its grounds and decoration alone, and measure text contrast on the palest and darkest result.
+- target: Fix the scheme; generate one only for a page about a single work or a visitor's own space, for its grounds and decoration alone, with the fixed scheme as fallback, and measure text contrast on the palest and darkest result.
 - reasons: design-critique/references/palette-building.md#a-fixed-scheme-or-a-generated-one
 - ledger: COL-56
 - status: staged
@@ -941,8 +926,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - status: staged
 
 ### vault.palette-cvd
-- applies-when: any; every pair of colours a visitor must tell apart: two statuses, a danger colour and an accent, two chart series, a link and its text
-- question: Was the page rendered as a visitor with protanopia, deuteranopia and tritanopia sees it, and is each pair a visitor must tell apart still apart in lightness there, or told apart by its label, icon or shape alone?
+- applies-when: any; a page or image where two colours carry two meanings: two statuses, a danger colour beside an accent, two chart series
+- question: Was the asset rendered as a viewer with protanopia, deuteranopia and tritanopia sees it, and is each pair of meanings still apart in lightness there, or told apart by its label, icon or shape alone?
 - answered-by: builder
 - writes: colour-blind check
 - yields-to: vault.logo-anchors, level 2
@@ -950,22 +935,22 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - era: timeless
 - owner: vault
 - stage: value
-- target: Render the page under Chrome's protanopia, deuteranopia and tritanopia emulation, and where a pair merges, part the two by lightness first, then check the label or icon carries it.
+- target: Render the asset under Chrome's protanopia, deuteranopia and tritanopia emulation, and where a pair merges, part the two by lightness first, then check the label or icon carries it.
 - reasons: design-critique/references/palette-building.md#the-palette-through-colour-blind-eyes
 - ledger: COL-106
 - status: staged
 
 ### vault.ambient-light
-- applies-when: web-surface; a page visitors use outdoors, on the move or in a dark room
-- question: Rendered under Chrome's reduced-contrast emulation and looked at on a phone in bright light, does the page keep every text, control and state a visitor needs, none resting on a faint tint or hairline alone, and does no large bright area glare on a phone in a dark room?
+- applies-when: web-surface; a page visitors use outdoors or on the move
+- question: Rendered under Chrome's reduced-contrast emulation, does the page keep every text, control and state a visitor needs, with none resting on a faint tint or hairline alone?
 - answered-by: builder
 - writes: colours in ambient light
-- yields-to: vault.logo-anchors, vault.body-ink, vault.text-on-dark, level 2
-- source: Apple HIG, Color (as read Dec 2026): "Test your app's color scheme under a variety of lighting conditions", as colours look "darker and more muted" in bright surroundings and "bright and saturated" in dark ones; PMC3903962: on handhelds "performance deteriorates" as ambient light rises; the house for the emulation; strength: design-system guidance
+- yields-to: vault.logo-anchors, vault.body-ink, level 2
+- source: Apple HIG, Color (as read Dec 2026): "Test your app's color scheme under a variety of lighting conditions", as "in bright surroundings, colors look darker and more muted"; PMC3903962: on handhelds "performance deteriorates" as ambient light rises; the house for the emulation; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: value
-- target: Check the page under Chrome's reduced-contrast emulation, then on a phone in sun and in a dark room; give anything lost a stronger tint, a visible edge or darker text.
-- reasons: design-critique/references/palette-building.md#bright-sun-and-dark-rooms
+- target: Check the page under Chrome's reduced-contrast emulation, and give anything lost a stronger tint, a visible edge or darker text.
+- reasons: design-critique/references/palette-building.md#bright-sun
 - ledger: COL-109
 - status: staged
