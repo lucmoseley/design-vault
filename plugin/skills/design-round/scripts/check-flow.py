@@ -796,7 +796,7 @@ def settle(page, at):
 SWEEP_JS = r"""
 async (stops) => {
   for (const y of stops) {
-    scrollTo(0, y);
+    scrollTo({ top: y, behavior: 'instant' });
     await new Promise((done) => window.__flow.raf(done));
   }
 }

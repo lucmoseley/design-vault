@@ -92,7 +92,6 @@ def setUpModule():
         },
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
-        "labelled": lambda: run("labelled", parts=declared("labelled", chart=".chart")),
         "undeclared": lambda: run("clean", parts=None, key="undeclared"),
         "absent": lambda: run("clean", parts=ABSENT, key="absent"),
         "later": lambda: run(
@@ -401,7 +400,7 @@ class Chart(unittest.TestCase):
         self.assertIn("against its own border (#000000)", fault["detail"])
 
 
-def photo_answer(fixture, carousel, fresh=None):
+def measured(fixture, parts, absent=(), fresh=None):
     from playwright.sync_api import sync_playwright
 
     url = pathlib.Path(FIXTURES, fixture).resolve().as_uri()
@@ -414,16 +413,20 @@ def photo_answer(fixture, carousel, fresh=None):
                 page.goto(url)
                 return page
 
-            out, readings = contrasts.measure(
+            return contrasts.measure(
                 load(),
                 TABLE,
-                parts={"carousel": carousel},
-                absent={"chart"},
+                parts=parts,
+                absent=absent,
                 texts=None,
                 fresh=fresh or load,
             )
         finally:
             browser.close()
+
+
+def photo_answer(fixture, carousel, fresh=None):
+    out, readings = measured(fixture, {"carousel": carousel}, {"chart"}, fresh)
     return out["vault.controls-on-photo"], readings
 
 
@@ -743,11 +746,22 @@ class Undeclared(unittest.TestCase):  # #429, #453
 
 
 class Labelled(unittest.TestCase):  # #906
-    def test_marks_with_labels_over_them_are_read_as_if_the_labels_were_not_there(self):
-        _, out, err, found = DONE["labelled"]
-        self.assertIsNotNone(found, out + err)
-        answer = found["answers"]["vault.chart-contrast"]
-        self.assertEqual((answer["answer"], answer["faults"]), ("pass", []), out + err)
+    def test_marks_under_labels_in_their_own_colour_are_each_read_and_none_faults(self):
+        out, readings = measured(
+            "contrast-tier01-labelled.html", {"chart": ".chart", "carousel": None}
+        )
+        self.assertEqual(out["vault.chart-contrast"].faults, [])
+        self.assertEqual(
+            sorted(r.subject for r in readings if r.role == "chart mark"),
+            [
+                "div#bar-i",
+                "div#bar-i2",
+                "polyline#line-h",
+                "polyline#line-h2",
+                "rect#bar-g",
+                "rect#ring-g",
+            ],
+        )
 
 
 class Unneeded(unittest.TestCase):  # #507

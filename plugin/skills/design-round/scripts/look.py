@@ -81,7 +81,7 @@ SETTLE_MS = 4000  # guess, #170
 
 MEASURE_JS = r"""
 ([x, y]) => {
-  window.scrollTo(0, Math.max(0, y - innerHeight / 2));
+  window.scrollTo({ top: Math.max(0, y - innerHeight / 2), left: 0, behavior: 'instant' });
   const el = document.elementFromPoint(x - scrollX, y - scrollY);
   if (!el) return null;
   const r = el.getBoundingClientRect();

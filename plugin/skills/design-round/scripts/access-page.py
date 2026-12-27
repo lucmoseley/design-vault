@@ -208,6 +208,16 @@ const visiblePart = (el, r) => {
 )
 
 
+def text_css(fill):
+    return f"""
+*, *::before, *::after, *::placeholder, *::marker {{
+  -webkit-text-fill-color: {fill} !important; text-shadow: none !important;
+  text-decoration-color: transparent !important; -webkit-text-stroke-width: 0 !important;
+  caret-color: transparent !important;
+}}
+"""
+
+
 def page_js(body):
     consts = (
         f"const MIN_TARGET = {MIN_TARGET}, PX_SLACK = {maths.PX_SLACK}, BOLD_CUE = {BOLD_CUE}, WRAP = {WRAP}, "

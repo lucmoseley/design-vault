@@ -318,13 +318,29 @@ class Bends(unittest.TestCase):
         self.assertIn("4 bend(s) lie outside the page's picture", said)
         self.assertIn("circle#off at (", said)
 
-    def test_a_page_whose_every_bend_is_clipped_off_still_draws_a_curve_903(self):
+    def test_a_page_whose_every_bend_is_clipped_off_names_them_and_says_the_question_does_not_apply_903(
+        self,
+    ):
         renders, said = self.bends_of(
             self.CLIPPED.format('<circle id="off" cx="3000" cy="50" r="20"/>')
         )
         self.assertEqual((renders["bends"], renders["sheets"]), ([], []))
         self.assertIn("1 bend(s) lie outside", said)
-        self.assertNotIn("does not apply", said)
+        self.assertIn("vault.curves-look does not apply", said)
+
+    def test_a_shape_the_page_does_not_draw_is_not_shot_903(self):
+        svg = '<svg width="100" height="100"><circle id="{}" cx="50" cy="50" r="20"/></svg>'
+        renders, said = self.bends_of(
+            svg.format("drawn")
+            + f"<details><summary>More</summary>{svg.format('shut')}</details>"
+            + f'<div style="visibility: hidden">{svg.format("hidden")}</div>'
+            + f"<details open><summary>More</summary>{svg.format('open')}</details>"
+        )
+        self.assertEqual(
+            [b["shape"] for b in renders["bends"]], ["circle#drawn", "circle#open"]
+        )
+        self.assertEqual(renders["outside"], [])
+        self.assertIn("2 bend(s) shot", said)
 
     def test_a_bend_below_the_first_screen_is_shot_903(self):
         renders, _ = self.bends_of(
