@@ -4,7 +4,8 @@
   private   fetch the private half (health pages and their faults) into private/recall/
   packets   make each page's packet: its shots, brief and parts map
   confirm   a second reader on each known fault: does the page have it?
-  critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass)
+  critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass),
+            A to F variants of W (README.md)
   match     three text-only scorers a page: which findings name each known fault
   group     one text-only scorer a page: which findings name the same fault
   real      two readers a page, a third on their splits: is each grouped fault there?
@@ -50,6 +51,38 @@ CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-sonnet-5-6")
 STORE = {"W": "whole-page", "T": "type"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
+RECORD_FILES = ("records.md", "sections.md")
+LENSES = "lenses.md"
+
+
+class Variant(NamedTuple):
+    cuts: tuple[str, ...] = ()
+    rules: tuple[str, ...] = (*RECORD_FILES, *WHOLE_FILES, LENSES)
+    task: str | None = None
+
+
+# #829
+VARIANTS = {
+    "A": Variant(("records",), (*WHOLE_FILES, LENSES)),
+    "B": Variant(("records", "scripts"), (*WHOLE_FILES, LENSES)),
+    "C": Variant(("scripts",), (LENSES,), "lenses-task.md"),
+    "D": Variant(("restraint",)),
+    "E": Variant(("scripts", "restraint"), (LENSES,), "lenses-task.md"),
+}
+LOOK_FIRST = "F"
+CUTS = {
+    "records": (
+        r" `rules/records\.md` lists the house records.*?answers the type records apart\.",
+        r" The (?:`\w+`(?: and )?)+ records\.",
+    ),
+    "scripts": (
+        r"- `parts\.txt`: [^\n]*\n",
+        r", `parts\.txt`(?= and every file)",
+        r", with `parts\.txt` for what acts",
+        r"Out of scope: [^\n]*\n\n",
+    ),
+    "restraint": (r"\*\*No change for the sake of change\.\*\* [^\n]*\n\n",),
+}
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
 MATCHERS = (1, 2, 3)  # guess, #828
 CRITICS = "P=4,W,T,G"  # guess, #828
@@ -322,7 +355,22 @@ def vault_prompt(critic):
     if swapped != 1:
         raise ValueError("common-head.md names shots/ on no one line")
     task = (KIT / "prompts" / {"W": "WM.md", "T": "TT1.md"}[critic]).read_text()
-    return head + task + (KIT / "prompts/common-tail.md").read_text()
+    return head + task
+
+
+def variant_prompt(critic):
+    if critic == LOOK_FIRST:
+        return (HERE.parent / "prompts/look-first.md").read_text()
+    variant = VARIANTS[critic]
+    text = vault_prompt("W")
+    for pattern in (p for name in variant.cuts for p in CUTS[name]):
+        text, n = re.subn(pattern, "", text, flags=re.DOTALL)
+        if not n:
+            raise ValueError(f"the whole-page prompt no longer holds {pattern}")
+    if variant.task:
+        head = text[: text.index("\n**Your task:")]
+        text = head + (HERE.parent / "prompts" / variant.task).read_text()
+    return text
 
 
 class Job(NamedTuple):
@@ -365,12 +413,10 @@ def run_critic(job):
     critic, page, folder = job.critic, job.page, job.folder
     if (folder / "result.json").exists():
         return True
+    tail = (KIT / "prompts/common-tail.md").read_text()
     if critic == "P":
         fill(folder, page)
-        prompt = (
-            PLAIN_PROMPT.replace("{SHOTS}", SHOTS)
-            + (KIT / "prompts/common-tail.md").read_text()
-        )
+        prompt = PLAIN_PROMPT.replace("{SHOTS}", SHOTS) + tail
         return child(folder, prompt, "findings", model=CRITIC_MODEL)
     if critic == "G":
         fill(folder, page)
@@ -383,9 +429,18 @@ def run_critic(job):
             model=CRITIC_MODEL,
             valid=lambda parsed: scoring.unanswered(parsed, asked, runner.LOOKED),
         )
-    fill(folder, page, "parts.txt")
-    shutil.copytree(rules_folder(critic), folder / "rules", dirs_exist_ok=True)
-    return child(folder, vault_prompt(critic), "findings", model=CRITIC_MODEL)
+    if critic in STORE:
+        prompt, rules = vault_prompt(critic), None
+    else:
+        prompt = variant_prompt(critic).replace("{SHOTS}", SHOTS)
+        rules = VARIANTS.get(critic, Variant()).rules
+    fill(folder, page, *(["parts.txt"] if "parts.txt" in prompt else []))
+    source = rules_folder(critic if critic in STORE else "W")
+    (folder / "rules").mkdir(exist_ok=True)
+    for f in source.iterdir():
+        if rules is None or f.name in rules:
+            shutil.copy(f, folder / "rules" / f.name)
+    return child(folder, prompt + tail, "findings", model=CRITIC_MODEL)
 
 
 def findings(run, critic, page):
@@ -605,7 +660,7 @@ def cost_of(run, critic, page):
 
 def side_cost(side, chosen, runs):
     critic, k = scoring.times(side)
-    critics = scoring.vault_critics(runs) if side == scoring.VAULT else [critic]
+    critics = scoring.members(critic, runs)
     tokens = dollars = 0
     for run, c in asked_runs(runs, critics):
         for page in chosen:
@@ -627,11 +682,11 @@ def recall_table(rows, levels, runs, subject):
         "pages": len({page for page, _ in items}),
         **{s: scoring.both_levels(named, s, runs) for s in scoring.sides(runs)},
         **{
-            f"vault against {plain}": {
-                name: scoring.versus(items, plain, runs, n)
+            f"{side} against {rival}": {
+                name: scoring.versus(items, (side, rival), runs, n)
                 for name, n in scoring.MATCHED
             }
-            for plain in paired(runs)
+            for side, rival in scoring.rivals(runs)
         },
         "full match by one critic alone": {c: alone[c] for c in runs},
         "full match by no critic": [
@@ -640,12 +695,6 @@ def recall_table(rows, levels, runs, subject):
             if not any(scoring.runs_naming(levels[r["id"]], c, 2) for c in runs)
         ],
     }
-
-
-def paired(runs):
-    if not scoring.vault_critics(runs):
-        return []
-    return [s for s in scoring.sides(runs) if s in ("P", f"P x{runs.get('P')}")]
 
 
 def found_table(judged, side, chosen, runs):
@@ -701,11 +750,11 @@ def tally(chosen, runs):
     out["found"] = {
         side: found_table(judged, side, chosen, runs) for side in scoring.sides(runs)
     }
-    for plain in paired(runs):
+    for side, rival in scoring.rivals(runs):
         for name, kept in (("fix or minor", scoring.REAL), ("fix", ("fix",))):
             items = [(page, by) for page, by, verdict in judged if verdict in kept]
-            out["found"][f"vault against {plain}, {name}"] = scoring.versus(
-                items, plain, runs
+            out["found"][f"{side} against {rival}, {name}"] = scoring.versus(
+                items, (side, rival), runs
             )
     return out
 

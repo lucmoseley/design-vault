@@ -1,0 +1,2339 @@
+{
+ "runs": {
+  "P": 2,
+  "W": 2,
+  "A": 2,
+  "B": 2,
+  "C": 2,
+  "D": 2,
+  "E": 2,
+  "F": 2
+ },
+ "page versions": 28,
+ "pages": 18,
+ "second reader on the known faults": {
+  "luc": {
+   "minor": 2,
+   "fix": 5,
+   "absent": 8
+  },
+  "luc-unreviewed": {
+   "fix": 4,
+   "minor": 1,
+   "absent": 1
+  },
+  "hcb": {
+   "fix": 18,
+   "minor": 16,
+   "absent": 17
+  },
+  "plain13": {
+   "minor": 41,
+   "fix": 14,
+   "absent": 17
+  }
+ },
+ "recall": {
+  "luc": {
+   "faults": 15,
+   "page versions": 7,
+   "pages": 4,
+   "P": {
+    "full": 0.4,
+    "full or part": 0.667
+   },
+   "P x2": {
+    "full": 0.4,
+    "full or part": 0.733
+   },
+   "W": {
+    "full": 0.333,
+    "full or part": 0.533
+   },
+   "A": {
+    "full": 0.333,
+    "full or part": 0.533
+   },
+   "B": {
+    "full": 0.333,
+    "full or part": 0.533
+   },
+   "C": {
+    "full": 0.3,
+    "full or part": 0.433
+   },
+   "D": {
+    "full": 0.333,
+    "full or part": 0.667
+   },
+   "E": {
+    "full": 0.367,
+    "full or part": 0.7
+   },
+   "F": {
+    "full": 0.5,
+    "full or part": 0.7
+   },
+   "vault": {
+    "full": 0.333,
+    "full or part": 0.533
+   },
+   "P+W": {
+    "full": 0.4,
+    "full or part": 0.733
+   },
+   "P+A": {
+    "full": 0.4,
+    "full or part": 0.7
+   },
+   "P+B": {
+    "full": 0.4,
+    "full or part": 0.667
+   },
+   "P+C": {
+    "full": 0.4,
+    "full or part": 0.7
+   },
+   "P+D": {
+    "full": 0.4,
+    "full or part": 0.767
+   },
+   "P+E": {
+    "full": 0.433,
+    "full or part": 0.767
+   },
+   "P+F": {
+    "full": 0.5,
+    "full or part": 0.733
+   },
+   "vault against P": {
+    "full": {
+     "both": 5.0,
+     "vault only": 0.0,
+     "P only": 1.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 7.2,
+     "vault only": 0.8,
+     "P only": 2.8,
+     "neither": 4.2,
+     "sign-flip p over pages": 0.375
+    }
+   },
+   "vault against P x2": {
+    "full": {
+     "both": 5.0,
+     "vault only": 0.0,
+     "P x2 only": 1.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 7.5,
+     "vault only": 0.5,
+     "P x2 only": 3.5,
+     "neither": 3.5,
+     "sign-flip p over pages": 0.25
+    }
+   },
+   "A against P": {
+    "full": {
+     "both": 5.0,
+     "A only": 0.0,
+     "P only": 1.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 7.5,
+     "A only": 0.5,
+     "P only": 2.5,
+     "neither": 4.5,
+     "sign-flip p over pages": 0.25
+    }
+   },
+   "A against W": {
+    "full": {
+     "both": 5.0,
+     "A only": 0.0,
+     "W only": 0.0,
+     "neither": 10.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 7.5,
+     "A only": 0.5,
+     "W only": 0.5,
+     "neither": 6.5,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "B against P": {
+    "full": {
+     "both": 5.0,
+     "B only": 0.0,
+     "P only": 1.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 7.8,
+     "B only": 0.2,
+     "P only": 2.2,
+     "neither": 4.8,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "B against W": {
+    "full": {
+     "both": 5.0,
+     "B only": 0.0,
+     "W only": 0.0,
+     "neither": 10.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 7.0,
+     "B only": 1.0,
+     "W only": 1.0,
+     "neither": 6.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "C against P": {
+    "full": {
+     "both": 4.5,
+     "C only": 0.0,
+     "P only": 1.5,
+     "neither": 9.0,
+     "sign-flip p over pages": 0.5
+    },
+    "full or part": {
+     "both": 6.0,
+     "C only": 0.5,
+     "P only": 4.0,
+     "neither": 4.5,
+     "sign-flip p over pages": 0.25
+    }
+   },
+   "C against W": {
+    "full": {
+     "both": 4.5,
+     "C only": 0.0,
+     "W only": 0.5,
+     "neither": 10.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 6.0,
+     "C only": 0.5,
+     "W only": 2.0,
+     "neither": 6.5,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "D against P": {
+    "full": {
+     "both": 5.0,
+     "D only": 0.0,
+     "P only": 1.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 8.8,
+     "D only": 1.2,
+     "P only": 1.2,
+     "neither": 3.8,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "D against W": {
+    "full": {
+     "both": 5.0,
+     "D only": 0.0,
+     "W only": 0.0,
+     "neither": 10.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 7.2,
+     "D only": 2.8,
+     "W only": 0.8,
+     "neither": 4.2,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "E against P": {
+    "full": {
+     "both": 5.0,
+     "E only": 0.5,
+     "P only": 1.0,
+     "neither": 8.5,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 9.0,
+     "E only": 1.5,
+     "P only": 1.0,
+     "neither": 3.5,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "E against W": {
+    "full": {
+     "both": 4.0,
+     "E only": 1.5,
+     "W only": 1.0,
+     "neither": 8.5,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 7.2,
+     "E only": 3.2,
+     "W only": 0.8,
+     "neither": 3.8,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "F against P": {
+    "full": {
+     "both": 6.0,
+     "F only": 1.5,
+     "P only": 0.0,
+     "neither": 7.5,
+     "sign-flip p over pages": 0.5
+    },
+    "full or part": {
+     "both": 9.5,
+     "F only": 1.0,
+     "P only": 0.5,
+     "neither": 4.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "F against W": {
+    "full": {
+     "both": 5.0,
+     "F only": 2.5,
+     "W only": 0.0,
+     "neither": 7.5,
+     "sign-flip p over pages": 0.5
+    },
+    "full or part": {
+     "both": 7.2,
+     "F only": 3.2,
+     "W only": 0.8,
+     "neither": 3.8,
+     "sign-flip p over pages": 0.375
+    }
+   },
+   "P+W against P x2": {
+    "full": {
+     "both": 6.0,
+     "P+W only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 10.5,
+     "P+W only": 0.5,
+     "P x2 only": 0.5,
+     "neither": 3.5,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+A against P x2": {
+    "full": {
+     "both": 6.0,
+     "P+A only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 10.5,
+     "P+A only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 4.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+B against P x2": {
+    "full": {
+     "both": 6.0,
+     "P+B only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 10.0,
+     "P+B only": 0.0,
+     "P x2 only": 1.0,
+     "neither": 4.0,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "P+C against P x2": {
+    "full": {
+     "both": 6.0,
+     "P+C only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 10.0,
+     "P+C only": 0.5,
+     "P x2 only": 1.0,
+     "neither": 3.5,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+D against P x2": {
+    "full": {
+     "both": 6.0,
+     "P+D only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 9.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 11.0,
+     "P+D only": 0.5,
+     "P x2 only": 0.0,
+     "neither": 3.5,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+E against P x2": {
+    "full": {
+     "both": 6.0,
+     "P+E only": 0.5,
+     "P x2 only": 0.0,
+     "neither": 8.5,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 10.5,
+     "P+E only": 1.0,
+     "P x2 only": 0.5,
+     "neither": 3.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+F against P x2": {
+    "full": {
+     "both": 6.0,
+     "P+F only": 1.5,
+     "P x2 only": 0.0,
+     "neither": 7.5,
+     "sign-flip p over pages": 0.5
+    },
+    "full or part": {
+     "both": 10.5,
+     "P+F only": 0.5,
+     "P x2 only": 0.5,
+     "neither": 3.5,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "full match by one critic alone": {
+    "P": [],
+    "W": [],
+    "A": [],
+    "B": [],
+    "C": [],
+    "D": [],
+    "E": [
+     "h16.3"
+    ],
+    "F": [
+     "h01.3",
+     "h09.1"
+    ]
+   },
+   "full match by no critic": [
+    "h01.4",
+    "h08.1",
+    "h08.2",
+    "h14.1",
+    "h15.1",
+    "h16.2"
+   ]
+  },
+  "luc-unreviewed": {
+   "faults": 6,
+   "page versions": 5,
+   "pages": 4,
+   "P": {
+    "full": 0.167,
+    "full or part": 0.917
+   },
+   "P x2": {
+    "full": 0.167,
+    "full or part": 1.0
+   },
+   "W": {
+    "full": 0.167,
+    "full or part": 0.583
+   },
+   "A": {
+    "full": 0.167,
+    "full or part": 0.583
+   },
+   "B": {
+    "full": 0.167,
+    "full or part": 0.75
+   },
+   "C": {
+    "full": 0.167,
+    "full or part": 0.75
+   },
+   "D": {
+    "full": 0.167,
+    "full or part": 0.75
+   },
+   "E": {
+    "full": 0.167,
+    "full or part": 0.917
+   },
+   "F": {
+    "full": 0.083,
+    "full or part": 0.917
+   },
+   "vault": {
+    "full": 0.167,
+    "full or part": 0.583
+   },
+   "P+W": {
+    "full": 0.167,
+    "full or part": 0.917
+   },
+   "P+A": {
+    "full": 0.167,
+    "full or part": 0.917
+   },
+   "P+B": {
+    "full": 0.167,
+    "full or part": 0.917
+   },
+   "P+C": {
+    "full": 0.167,
+    "full or part": 0.917
+   },
+   "P+D": {
+    "full": 0.167,
+    "full or part": 0.917
+   },
+   "P+E": {
+    "full": 0.167,
+    "full or part": 0.917
+   },
+   "P+F": {
+    "full": 0.167,
+    "full or part": 1.0
+   },
+   "vault against P": {
+    "full": {
+     "both": 1.0,
+     "vault only": 0.0,
+     "P only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.5,
+     "vault only": 0.0,
+     "P only": 2.0,
+     "neither": 0.5,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "vault against P x2": {
+    "full": {
+     "both": 1.0,
+     "vault only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.5,
+     "vault only": 0.0,
+     "P x2 only": 2.5,
+     "neither": 0.0,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "A against P": {
+    "full": {
+     "both": 1.0,
+     "A only": 0.0,
+     "P only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.5,
+     "A only": 0.0,
+     "P only": 2.0,
+     "neither": 0.5,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "A against W": {
+    "full": {
+     "both": 1.0,
+     "A only": 0.0,
+     "W only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.0,
+     "A only": 0.5,
+     "W only": 0.5,
+     "neither": 2.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "B against P": {
+    "full": {
+     "both": 1.0,
+     "B only": 0.0,
+     "P only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 4.5,
+     "B only": 0.0,
+     "P only": 1.0,
+     "neither": 0.5,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "B against W": {
+    "full": {
+     "both": 1.0,
+     "B only": 0.0,
+     "W only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.2,
+     "B only": 1.2,
+     "W only": 0.2,
+     "neither": 1.2,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "C against P": {
+    "full": {
+     "both": 1.0,
+     "C only": 0.0,
+     "P only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 4.5,
+     "C only": 0.0,
+     "P only": 1.0,
+     "neither": 0.5,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "C against W": {
+    "full": {
+     "both": 1.0,
+     "C only": 0.0,
+     "W only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.2,
+     "C only": 1.2,
+     "W only": 0.2,
+     "neither": 1.2,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "D against P": {
+    "full": {
+     "both": 1.0,
+     "D only": 0.0,
+     "P only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 4.5,
+     "D only": 0.0,
+     "P only": 1.0,
+     "neither": 0.5,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "D against W": {
+    "full": {
+     "both": 1.0,
+     "D only": 0.0,
+     "W only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.2,
+     "D only": 1.2,
+     "W only": 0.2,
+     "neither": 1.2,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "E against P": {
+    "full": {
+     "both": 1.0,
+     "E only": 0.0,
+     "P only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 5.2,
+     "E only": 0.2,
+     "P only": 0.2,
+     "neither": 0.2,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "E against W": {
+    "full": {
+     "both": 1.0,
+     "E only": 0.0,
+     "W only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.5,
+     "E only": 2.0,
+     "W only": 0.0,
+     "neither": 0.5,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "F against P": {
+    "full": {
+     "both": 0.5,
+     "F only": 0.0,
+     "P only": 0.5,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 5.2,
+     "F only": 0.2,
+     "P only": 0.2,
+     "neither": 0.2,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "F against W": {
+    "full": {
+     "both": 0.5,
+     "F only": 0.0,
+     "W only": 0.5,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 3.5,
+     "F only": 2.0,
+     "W only": 0.0,
+     "neither": 0.5,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "P+W against P x2": {
+    "full": {
+     "both": 1.0,
+     "P+W only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 5.5,
+     "P+W only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 0.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+A against P x2": {
+    "full": {
+     "both": 1.0,
+     "P+A only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 5.5,
+     "P+A only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 0.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+B against P x2": {
+    "full": {
+     "both": 1.0,
+     "P+B only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 5.5,
+     "P+B only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 0.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+C against P x2": {
+    "full": {
+     "both": 1.0,
+     "P+C only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 5.5,
+     "P+C only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 0.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+D against P x2": {
+    "full": {
+     "both": 1.0,
+     "P+D only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 5.5,
+     "P+D only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 0.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+E against P x2": {
+    "full": {
+     "both": 1.0,
+     "P+E only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 5.5,
+     "P+E only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 0.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+F against P x2": {
+    "full": {
+     "both": 1.0,
+     "P+F only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 6.0,
+     "P+F only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 0.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "full match by one critic alone": {
+    "P": [],
+    "W": [],
+    "A": [],
+    "B": [],
+    "C": [],
+    "D": [],
+    "E": [],
+    "F": []
+   },
+   "full match by no critic": [
+    "h02.1",
+    "h03.2",
+    "h04.1",
+    "h06.1",
+    "h07.1"
+   ]
+  },
+  "hcb": {
+   "faults": 51,
+   "page versions": 12,
+   "pages": 12,
+   "P": {
+    "full": 0.431,
+    "full or part": 0.784
+   },
+   "P x2": {
+    "full": 0.451,
+    "full or part": 0.843
+   },
+   "W": {
+    "full": 0.392,
+    "full or part": 0.735
+   },
+   "A": {
+    "full": 0.343,
+    "full or part": 0.676
+   },
+   "B": {
+    "full": 0.373,
+    "full or part": 0.696
+   },
+   "C": {
+    "full": 0.343,
+    "full or part": 0.637
+   },
+   "D": {
+    "full": 0.412,
+    "full or part": 0.794
+   },
+   "E": {
+    "full": 0.412,
+    "full or part": 0.804
+   },
+   "F": {
+    "full": 0.441,
+    "full or part": 0.843
+   },
+   "vault": {
+    "full": 0.392,
+    "full or part": 0.735
+   },
+   "P+W": {
+    "full": 0.461,
+    "full or part": 0.833
+   },
+   "P+A": {
+    "full": 0.441,
+    "full or part": 0.824
+   },
+   "P+B": {
+    "full": 0.451,
+    "full or part": 0.824
+   },
+   "P+C": {
+    "full": 0.441,
+    "full or part": 0.794
+   },
+   "P+D": {
+    "full": 0.461,
+    "full or part": 0.863
+   },
+   "P+E": {
+    "full": 0.451,
+    "full or part": 0.843
+   },
+   "P+F": {
+    "full": 0.461,
+    "full or part": 0.882
+   },
+   "vault against P": {
+    "full": {
+     "both": 18.8,
+     "vault only": 1.2,
+     "P only": 3.2,
+     "neither": 27.8,
+     "sign-flip p over pages": 0.438
+    },
+    "full or part": {
+     "both": 35.0,
+     "vault only": 2.5,
+     "P only": 5.0,
+     "neither": 8.5,
+     "sign-flip p over pages": 0.312
+    }
+   },
+   "vault against P x2": {
+    "full": {
+     "both": 19.5,
+     "vault only": 0.5,
+     "P x2 only": 3.5,
+     "neither": 27.5,
+     "sign-flip p over pages": 0.25
+    },
+    "full or part": {
+     "both": 35.5,
+     "vault only": 2.0,
+     "P x2 only": 7.5,
+     "neither": 6.0,
+     "sign-flip p over pages": 0.109
+    }
+   },
+   "A against P": {
+    "full": {
+     "both": 16.8,
+     "A only": 0.8,
+     "P only": 5.2,
+     "neither": 28.2,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 32.5,
+     "A only": 2.0,
+     "P only": 7.5,
+     "neither": 9.0,
+     "sign-flip p over pages": 0.102
+    }
+   },
+   "A against W": {
+    "full": {
+     "both": 17.2,
+     "A only": 0.2,
+     "W only": 2.8,
+     "neither": 30.8,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 32.8,
+     "A only": 1.8,
+     "W only": 4.8,
+     "neither": 11.8,
+     "sign-flip p over pages": 0.281
+    }
+   },
+   "B against P": {
+    "full": {
+     "both": 18.0,
+     "B only": 1.0,
+     "P only": 4.0,
+     "neither": 28.0,
+     "sign-flip p over pages": 0.375
+    },
+    "full or part": {
+     "both": 33.5,
+     "B only": 2.0,
+     "P only": 6.5,
+     "neither": 9.0,
+     "sign-flip p over pages": 0.258
+    }
+   },
+   "B against W": {
+    "full": {
+     "both": 17.8,
+     "B only": 1.2,
+     "W only": 2.2,
+     "neither": 29.8,
+     "sign-flip p over pages": 0.75
+    },
+    "full or part": {
+     "both": 32.0,
+     "B only": 3.5,
+     "W only": 5.5,
+     "neither": 10.0,
+     "sign-flip p over pages": 0.641
+    }
+   },
+   "C against P": {
+    "full": {
+     "both": 17.0,
+     "C only": 0.5,
+     "P only": 5.0,
+     "neither": 28.5,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 31.5,
+     "C only": 1.0,
+     "P only": 8.5,
+     "neither": 10.0,
+     "sign-flip p over pages": 0.023
+    }
+   },
+   "C against W": {
+    "full": {
+     "both": 17.0,
+     "C only": 0.5,
+     "W only": 3.0,
+     "neither": 30.5,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 30.8,
+     "C only": 1.8,
+     "W only": 6.8,
+     "neither": 11.8,
+     "sign-flip p over pages": 0.078
+    }
+   },
+   "D against P": {
+    "full": {
+     "both": 19.5,
+     "D only": 1.5,
+     "P only": 2.5,
+     "neither": 27.5,
+     "sign-flip p over pages": 0.875
+    },
+    "full or part": {
+     "both": 36.5,
+     "D only": 4.0,
+     "P only": 3.5,
+     "neither": 7.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "D against W": {
+    "full": {
+     "both": 18.8,
+     "D only": 2.2,
+     "W only": 1.2,
+     "neither": 28.8,
+     "sign-flip p over pages": 0.5
+    },
+    "full or part": {
+     "both": 36.5,
+     "D only": 4.0,
+     "W only": 1.0,
+     "neither": 9.5,
+     "sign-flip p over pages": 0.062
+    }
+   },
+   "E against P": {
+    "full": {
+     "both": 20.2,
+     "E only": 0.8,
+     "P only": 1.8,
+     "neither": 28.2,
+     "sign-flip p over pages": 0.75
+    },
+    "full or part": {
+     "both": 38.2,
+     "E only": 2.8,
+     "P only": 1.8,
+     "neither": 8.2,
+     "sign-flip p over pages": 0.75
+    }
+   },
+   "E against W": {
+    "full": {
+     "both": 18.0,
+     "E only": 3.0,
+     "W only": 2.0,
+     "neither": 28.0,
+     "sign-flip p over pages": 0.781
+    },
+    "full or part": {
+     "both": 36.0,
+     "E only": 5.0,
+     "W only": 1.5,
+     "neither": 8.5,
+     "sign-flip p over pages": 0.062
+    }
+   },
+   "F against P": {
+    "full": {
+     "both": 21.0,
+     "F only": 1.5,
+     "P only": 1.0,
+     "neither": 27.5,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 38.2,
+     "F only": 4.8,
+     "P only": 1.8,
+     "neither": 6.2,
+     "sign-flip p over pages": 0.328
+    }
+   },
+   "F against W": {
+    "full": {
+     "both": 19.5,
+     "F only": 3.0,
+     "W only": 0.5,
+     "neither": 28.0,
+     "sign-flip p over pages": 0.062
+    },
+    "full or part": {
+     "both": 36.0,
+     "F only": 7.0,
+     "W only": 1.5,
+     "neither": 6.5,
+     "sign-flip p over pages": 0.039
+    }
+   },
+   "P+W against P x2": {
+    "full": {
+     "both": 23.0,
+     "P+W only": 0.5,
+     "P x2 only": 0.0,
+     "neither": 27.5,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 40.5,
+     "P+W only": 2.0,
+     "P x2 only": 2.5,
+     "neither": 6.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+A against P x2": {
+    "full": {
+     "both": 22.5,
+     "P+A only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 28.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 41.0,
+     "P+A only": 1.0,
+     "P x2 only": 2.0,
+     "neither": 7.0,
+     "sign-flip p over pages": 0.75
+    }
+   },
+   "P+B against P x2": {
+    "full": {
+     "both": 23.0,
+     "P+B only": 0.0,
+     "P x2 only": 0.0,
+     "neither": 28.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 41.0,
+     "P+B only": 1.0,
+     "P x2 only": 2.0,
+     "neither": 7.0,
+     "sign-flip p over pages": 0.75
+    }
+   },
+   "P+C against P x2": {
+    "full": {
+     "both": 22.5,
+     "P+C only": 0.0,
+     "P x2 only": 0.5,
+     "neither": 28.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 40.0,
+     "P+C only": 0.5,
+     "P x2 only": 3.0,
+     "neither": 7.5,
+     "sign-flip p over pages": 0.312
+    }
+   },
+   "P+D against P x2": {
+    "full": {
+     "both": 22.5,
+     "P+D only": 1.0,
+     "P x2 only": 0.5,
+     "neither": 27.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 41.5,
+     "P+D only": 2.5,
+     "P x2 only": 1.5,
+     "neither": 5.5,
+     "sign-flip p over pages": 0.75
+    }
+   },
+   "P+E against P x2": {
+    "full": {
+     "both": 22.5,
+     "P+E only": 0.5,
+     "P x2 only": 0.5,
+     "neither": 27.5,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 41.5,
+     "P+E only": 1.5,
+     "P x2 only": 1.5,
+     "neither": 6.5,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+F against P x2": {
+    "full": {
+     "both": 22.5,
+     "P+F only": 1.0,
+     "P x2 only": 0.5,
+     "neither": 27.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 41.5,
+     "P+F only": 3.5,
+     "P x2 only": 1.5,
+     "neither": 4.5,
+     "sign-flip p over pages": 0.562
+    }
+   },
+   "full match by one critic alone": {
+    "P": [],
+    "W": [],
+    "A": [],
+    "B": [],
+    "C": [],
+    "D": [],
+    "E": [
+     "p09.4"
+    ],
+    "F": []
+   },
+   "full match by no critic": [
+    "p01.1",
+    "p01.4",
+    "p02.3",
+    "p03.1",
+    "p03.3",
+    "p04.1",
+    "p04.4",
+    "p05.2",
+    "p05.3",
+    "p06.1",
+    "p07.4",
+    "p07.5",
+    "p07.6",
+    "p07.7",
+    "p08.1",
+    "p08.2",
+    "p08.3",
+    "p08.4",
+    "p08.5",
+    "p09.3",
+    "p10.2",
+    "p11.1",
+    "p11.2",
+    "p12.4",
+    "p12.5",
+    "p12.7"
+   ]
+  },
+  "plain13": {
+   "faults": 55,
+   "page versions": 5,
+   "pages": 5,
+   "P": {
+    "full": 0.573,
+    "full or part": 0.809
+   },
+   "P x2": {
+    "full": 0.618,
+    "full or part": 0.873
+   },
+   "W": {
+    "full": 0.545,
+    "full or part": 0.736
+   },
+   "A": {
+    "full": 0.464,
+    "full or part": 0.7
+   },
+   "B": {
+    "full": 0.473,
+    "full or part": 0.7
+   },
+   "C": {
+    "full": 0.409,
+    "full or part": 0.591
+   },
+   "D": {
+    "full": 0.573,
+    "full or part": 0.764
+   },
+   "E": {
+    "full": 0.527,
+    "full or part": 0.782
+   },
+   "F": {
+    "full": 0.664,
+    "full or part": 0.855
+   },
+   "vault": {
+    "full": 0.545,
+    "full or part": 0.736
+   },
+   "P+W": {
+    "full": 0.682,
+    "full or part": 0.873
+   },
+   "P+A": {
+    "full": 0.627,
+    "full or part": 0.845
+   },
+   "P+B": {
+    "full": 0.609,
+    "full or part": 0.836
+   },
+   "P+C": {
+    "full": 0.6,
+    "full or part": 0.827
+   },
+   "P+D": {
+    "full": 0.673,
+    "full or part": 0.891
+   },
+   "P+E": {
+    "full": 0.618,
+    "full or part": 0.836
+   },
+   "P+F": {
+    "full": 0.7,
+    "full or part": 0.891
+   },
+   "vault against P": {
+    "full": {
+     "both": 24.5,
+     "vault only": 5.5,
+     "P only": 7.0,
+     "neither": 18.0,
+     "sign-flip p over pages": 0.562
+    },
+    "full or part": {
+     "both": 36.8,
+     "vault only": 3.8,
+     "P only": 7.8,
+     "neither": 6.8,
+     "sign-flip p over pages": 0.188
+    }
+   },
+   "vault against P x2": {
+    "full": {
+     "both": 26.0,
+     "vault only": 4.0,
+     "P x2 only": 8.0,
+     "neither": 17.0,
+     "sign-flip p over pages": 0.25
+    },
+    "full or part": {
+     "both": 39.5,
+     "vault only": 1.0,
+     "P x2 only": 8.5,
+     "neither": 6.0,
+     "sign-flip p over pages": 0.125
+    }
+   },
+   "A against P": {
+    "full": {
+     "both": 22.8,
+     "A only": 2.8,
+     "P only": 8.8,
+     "neither": 20.8,
+     "sign-flip p over pages": 0.062
+    },
+    "full or part": {
+     "both": 36.2,
+     "A only": 2.2,
+     "P only": 8.2,
+     "neither": 8.2,
+     "sign-flip p over pages": 0.125
+    }
+   },
+   "A against W": {
+    "full": {
+     "both": 23.8,
+     "A only": 1.8,
+     "W only": 6.2,
+     "neither": 23.2,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 35.2,
+     "A only": 3.2,
+     "W only": 5.2,
+     "neither": 11.2,
+     "sign-flip p over pages": 0.375
+    }
+   },
+   "B against P": {
+    "full": {
+     "both": 23.8,
+     "B only": 2.2,
+     "P only": 7.8,
+     "neither": 21.2,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 37.0,
+     "B only": 1.5,
+     "P only": 7.5,
+     "neither": 9.0,
+     "sign-flip p over pages": 0.125
+    }
+   },
+   "B against W": {
+    "full": {
+     "both": 24.0,
+     "B only": 2.0,
+     "W only": 6.0,
+     "neither": 23.0,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 36.0,
+     "B only": 2.5,
+     "W only": 4.5,
+     "neither": 12.0,
+     "sign-flip p over pages": 0.5
+    }
+   },
+   "C against P": {
+    "full": {
+     "both": 21.0,
+     "C only": 1.5,
+     "P only": 10.5,
+     "neither": 22.0,
+     "sign-flip p over pages": 0.062
+    },
+    "full or part": {
+     "both": 31.5,
+     "C only": 1.0,
+     "P only": 13.0,
+     "neither": 9.5,
+     "sign-flip p over pages": 0.062
+    }
+   },
+   "C against W": {
+    "full": {
+     "both": 20.2,
+     "C only": 2.2,
+     "W only": 9.8,
+     "neither": 22.8,
+     "sign-flip p over pages": 0.062
+    },
+    "full or part": {
+     "both": 30.0,
+     "C only": 2.5,
+     "W only": 10.5,
+     "neither": 12.0,
+     "sign-flip p over pages": 0.125
+    }
+   },
+   "D against P": {
+    "full": {
+     "both": 25.8,
+     "D only": 5.8,
+     "P only": 5.8,
+     "neither": 17.8,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 38.0,
+     "D only": 4.0,
+     "P only": 6.5,
+     "neither": 6.5,
+     "sign-flip p over pages": 0.438
+    }
+   },
+   "D against W": {
+    "full": {
+     "both": 26.8,
+     "D only": 4.8,
+     "W only": 3.2,
+     "neither": 20.2,
+     "sign-flip p over pages": 0.75
+    },
+    "full or part": {
+     "both": 37.8,
+     "D only": 4.2,
+     "W only": 2.8,
+     "neither": 10.2,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "E against P": {
+    "full": {
+     "both": 26.2,
+     "E only": 2.8,
+     "P only": 5.2,
+     "neither": 20.8,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 41.0,
+     "E only": 2.0,
+     "P only": 3.5,
+     "neither": 8.5,
+     "sign-flip p over pages": 0.25
+    }
+   },
+   "E against W": {
+    "full": {
+     "both": 24.0,
+     "E only": 5.0,
+     "W only": 6.0,
+     "neither": 20.0,
+     "sign-flip p over pages": 0.75
+    },
+    "full or part": {
+     "both": 36.5,
+     "E only": 6.5,
+     "W only": 4.0,
+     "neither": 8.0,
+     "sign-flip p over pages": 0.625
+    }
+   },
+   "F against P": {
+    "full": {
+     "both": 29.5,
+     "F only": 7.0,
+     "P only": 2.0,
+     "neither": 16.5,
+     "sign-flip p over pages": 0.375
+    },
+    "full or part": {
+     "both": 42.5,
+     "F only": 4.5,
+     "P only": 2.0,
+     "neither": 6.0,
+     "sign-flip p over pages": 0.438
+    }
+   },
+   "F against W": {
+    "full": {
+     "both": 28.8,
+     "F only": 7.8,
+     "W only": 1.2,
+     "neither": 17.2,
+     "sign-flip p over pages": 0.125
+    },
+    "full or part": {
+     "both": 39.5,
+     "F only": 7.5,
+     "W only": 1.0,
+     "neither": 7.0,
+     "sign-flip p over pages": 0.125
+    }
+   },
+   "P+W against P x2": {
+    "full": {
+     "both": 33.5,
+     "P+W only": 4.0,
+     "P x2 only": 0.5,
+     "neither": 17.0,
+     "sign-flip p over pages": 0.375
+    },
+    "full or part": {
+     "both": 47.0,
+     "P+W only": 1.0,
+     "P x2 only": 1.0,
+     "neither": 6.0,
+     "sign-flip p over pages": 1.0
+    }
+   },
+   "P+A against P x2": {
+    "full": {
+     "both": 32.5,
+     "P+A only": 2.0,
+     "P x2 only": 1.5,
+     "neither": 19.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 46.0,
+     "P+A only": 0.5,
+     "P x2 only": 2.0,
+     "neither": 6.5,
+     "sign-flip p over pages": 0.25
+    }
+   },
+   "P+B against P x2": {
+    "full": {
+     "both": 32.5,
+     "P+B only": 1.0,
+     "P x2 only": 1.5,
+     "neither": 20.0,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 46.0,
+     "P+B only": 0.0,
+     "P x2 only": 2.0,
+     "neither": 7.0,
+     "sign-flip p over pages": 0.125
+    }
+   },
+   "P+C against P x2": {
+    "full": {
+     "both": 32.0,
+     "P+C only": 1.0,
+     "P x2 only": 2.0,
+     "neither": 20.0,
+     "sign-flip p over pages": 0.75
+    },
+    "full or part": {
+     "both": 45.0,
+     "P+C only": 0.5,
+     "P x2 only": 3.0,
+     "neither": 6.5,
+     "sign-flip p over pages": 0.125
+    }
+   },
+   "P+D against P x2": {
+    "full": {
+     "both": 32.5,
+     "P+D only": 4.5,
+     "P x2 only": 1.5,
+     "neither": 16.5,
+     "sign-flip p over pages": 0.75
+    },
+    "full or part": {
+     "both": 47.5,
+     "P+D only": 1.5,
+     "P x2 only": 0.5,
+     "neither": 5.5,
+     "sign-flip p over pages": 0.75
+    }
+   },
+   "P+E against P x2": {
+    "full": {
+     "both": 32.5,
+     "P+E only": 1.5,
+     "P x2 only": 1.5,
+     "neither": 19.5,
+     "sign-flip p over pages": 1.0
+    },
+    "full or part": {
+     "both": 45.5,
+     "P+E only": 0.5,
+     "P x2 only": 2.5,
+     "neither": 6.5,
+     "sign-flip p over pages": 0.25
+    }
+   },
+   "P+F against P x2": {
+    "full": {
+     "both": 33.0,
+     "P+F only": 5.5,
+     "P x2 only": 1.0,
+     "neither": 15.5,
+     "sign-flip p over pages": 0.375
+    },
+    "full or part": {
+     "both": 47.0,
+     "P+F only": 2.0,
+     "P x2 only": 1.0,
+     "neither": 5.0,
+     "sign-flip p over pages": 0.75
+    }
+   },
+   "full match by one critic alone": {
+    "P": [
+     "h12.p02"
+    ],
+    "W": [],
+    "A": [],
+    "B": [],
+    "C": [],
+    "D": [
+     "h10.p11"
+    ],
+    "E": [
+     "h09.p09"
+    ],
+    "F": []
+   },
+   "full match by no critic": [
+    "h08.p05",
+    "h08.p06",
+    "h08.p10",
+    "h08.p11",
+    "h08.p12",
+    "h09.p11",
+    "h10.p06",
+    "h11.p06",
+    "h11.p13",
+    "h11.p19",
+    "h11.p20",
+    "h12.p05"
+   ]
+  }
+ },
+ "agreement with one HCB judge": {
+  "judge faults": 69,
+  "one other judge": 0.167,
+  "P": {
+   "full": 0.493,
+   "full or part": 0.797
+  },
+  "P x2": {
+   "full": 0.507,
+   "full or part": 0.841
+  },
+  "W": {
+   "full": 0.471,
+   "full or part": 0.783
+  },
+  "A": {
+   "full": 0.428,
+   "full or part": 0.725
+  },
+  "B": {
+   "full": 0.449,
+   "full or part": 0.746
+  },
+  "C": {
+   "full": 0.428,
+   "full or part": 0.696
+  },
+  "D": {
+   "full": 0.493,
+   "full or part": 0.833
+  },
+  "E": {
+   "full": 0.478,
+   "full or part": 0.826
+  },
+  "F": {
+   "full": 0.514,
+   "full or part": 0.884
+  },
+  "vault": {
+   "full": 0.471,
+   "full or part": 0.783
+  },
+  "P+W": {
+   "full": 0.522,
+   "full or part": 0.855
+  },
+  "P+A": {
+   "full": 0.5,
+   "full or part": 0.833
+  },
+  "P+B": {
+   "full": 0.507,
+   "full or part": 0.841
+  },
+  "P+C": {
+   "full": 0.5,
+   "full or part": 0.812
+  },
+  "P+D": {
+   "full": 0.529,
+   "full or part": 0.884
+  },
+  "P+E": {
+   "full": 0.507,
+   "full or part": 0.855
+  },
+  "P+F": {
+   "full": 0.529,
+   "full or part": 0.913
+  }
+ },
+ "found": {
+  "P": {
+   "fix a page": 5.39,
+   "minor a page": 11.04,
+   "absent a page": 1.57,
+   "unsure a page": 0.21,
+   "tokens a page": 33682,
+   "list price a page, USD": 0.171,
+   "fix or minor per 100k tokens": 48.78,
+   "fix per 100k tokens": 16.01,
+   "fix or minor per USD": 96.01
+  },
+  "P x2": {
+   "fix a page": 5.64,
+   "minor a page": 13.0,
+   "absent a page": 2.0,
+   "unsure a page": 0.29,
+   "tokens a page": 67363,
+   "list price a page, USD": 0.342,
+   "fix or minor per 100k tokens": 27.68,
+   "fix per 100k tokens": 8.38,
+   "fix or minor per USD": 54.47
+  },
+  "W": {
+   "fix a page": 4.5,
+   "minor a page": 8.39,
+   "absent a page": 1.23,
+   "unsure a page": 0.66,
+   "tokens a page": 86520,
+   "list price a page, USD": 0.546,
+   "fix or minor per 100k tokens": 14.9,
+   "fix per 100k tokens": 5.2,
+   "fix or minor per USD": 23.61
+  },
+  "A": {
+   "fix a page": 4.77,
+   "minor a page": 7.52,
+   "absent a page": 0.66,
+   "unsure a page": 0.62,
+   "tokens a page": 60160,
+   "list price a page, USD": 0.336,
+   "fix or minor per 100k tokens": 20.42,
+   "fix per 100k tokens": 7.93,
+   "fix or minor per USD": 36.52
+  },
+  "B": {
+   "fix a page": 5.16,
+   "minor a page": 7.96,
+   "absent a page": 0.79,
+   "unsure a page": 0.02,
+   "tokens a page": 51286,
+   "list price a page, USD": 0.3,
+   "fix or minor per 100k tokens": 25.59,
+   "fix per 100k tokens": 10.06,
+   "fix or minor per USD": 43.74
+  },
+  "C": {
+   "fix a page": 4.98,
+   "minor a page": 6.43,
+   "absent a page": 0.34,
+   "unsure a page": 0.05,
+   "tokens a page": 34506,
+   "list price a page, USD": 0.167,
+   "fix or minor per 100k tokens": 33.07,
+   "fix per 100k tokens": 14.44,
+   "fix or minor per USD": 68.22
+  },
+  "D": {
+   "fix a page": 4.89,
+   "minor a page": 9.29,
+   "absent a page": 1.88,
+   "unsure a page": 0.75,
+   "tokens a page": 84862,
+   "list price a page, USD": 0.544,
+   "fix or minor per 100k tokens": 16.71,
+   "fix per 100k tokens": 5.77,
+   "fix or minor per USD": 26.07
+  },
+  "E": {
+   "fix a page": 5.41,
+   "minor a page": 9.64,
+   "absent a page": 1.18,
+   "unsure a page": 0.2,
+   "tokens a page": 34685,
+   "list price a page, USD": 0.179,
+   "fix or minor per 100k tokens": 43.4,
+   "fix per 100k tokens": 15.6,
+   "fix or minor per USD": 84.14
+  },
+  "F": {
+   "fix a page": 5.95,
+   "minor a page": 13.68,
+   "absent a page": 2.79,
+   "unsure a page": 1.12,
+   "tokens a page": 98851,
+   "list price a page, USD": 0.567,
+   "fix or minor per 100k tokens": 19.85,
+   "fix per 100k tokens": 6.02,
+   "fix or minor per USD": 34.63
+  },
+  "vault": {
+   "fix a page": 4.5,
+   "minor a page": 8.39,
+   "absent a page": 1.23,
+   "unsure a page": 0.66,
+   "tokens a page": 86520,
+   "list price a page, USD": 0.546,
+   "fix or minor per 100k tokens": 14.9,
+   "fix per 100k tokens": 5.2,
+   "fix or minor per USD": 23.61
+  },
+  "P+W": {
+   "fix a page": 5.55,
+   "minor a page": 13.09,
+   "absent a page": 2.23,
+   "unsure a page": 0.82,
+   "tokens a page": 120201,
+   "list price a page, USD": 0.717,
+   "fix or minor per 100k tokens": 15.51,
+   "fix per 100k tokens": 4.62,
+   "fix or minor per USD": 25.99
+  },
+  "P+A": {
+   "fix a page": 5.66,
+   "minor a page": 12.52,
+   "absent a page": 1.77,
+   "unsure a page": 0.8,
+   "tokens a page": 93841,
+   "list price a page, USD": 0.507,
+   "fix or minor per 100k tokens": 19.37,
+   "fix per 100k tokens": 6.03,
+   "fix or minor per USD": 35.82
+  },
+  "P+B": {
+   "fix a page": 5.7,
+   "minor a page": 12.39,
+   "absent a page": 1.86,
+   "unsure a page": 0.21,
+   "tokens a page": 84968,
+   "list price a page, USD": 0.471,
+   "fix or minor per 100k tokens": 21.29,
+   "fix per 100k tokens": 6.7,
+   "fix or minor per USD": 38.39
+  },
+  "P+C": {
+   "fix a page": 5.77,
+   "minor a page": 11.89,
+   "absent a page": 1.61,
+   "unsure a page": 0.25,
+   "tokens a page": 68187,
+   "list price a page, USD": 0.338,
+   "fix or minor per 100k tokens": 25.9,
+   "fix per 100k tokens": 8.46,
+   "fix or minor per USD": 52.19
+  },
+  "P+D": {
+   "fix a page": 5.64,
+   "minor a page": 13.34,
+   "absent a page": 2.55,
+   "unsure a page": 0.86,
+   "tokens a page": 118543,
+   "list price a page, USD": 0.715,
+   "fix or minor per 100k tokens": 16.01,
+   "fix per 100k tokens": 4.76,
+   "fix or minor per USD": 26.55
+  },
+  "P+E": {
+   "fix a page": 5.84,
+   "minor a page": 12.82,
+   "absent a page": 1.79,
+   "unsure a page": 0.27,
+   "tokens a page": 68367,
+   "list price a page, USD": 0.35,
+   "fix or minor per 100k tokens": 27.29,
+   "fix per 100k tokens": 8.54,
+   "fix or minor per USD": 53.31
+  },
+  "P+F": {
+   "fix a page": 6.04,
+   "minor a page": 15.23,
+   "absent a page": 3.16,
+   "unsure a page": 1.12,
+   "tokens a page": 132533,
+   "list price a page, USD": 0.738,
+   "fix or minor per 100k tokens": 16.05,
+   "fix per 100k tokens": 4.55,
+   "fix or minor per USD": 28.83
+  },
+  "vault against P, fix or minor": {
+   "both": 297.5,
+   "vault only": 63.5,
+   "P only": 162.5,
+   "neither": 177.5,
+   "sign-flip p over pages": 0.0
+  },
+  "vault against P, fix": {
+   "both": 121.0,
+   "vault only": 5.0,
+   "P only": 30.0,
+   "neither": 22.0,
+   "sign-flip p over pages": 0.008
+  },
+  "vault against P x2, fix or minor": {
+   "both": 315.0,
+   "vault only": 46.0,
+   "P x2 only": 207.0,
+   "neither": 133.0,
+   "sign-flip p over pages": 0.0
+  },
+  "vault against P x2, fix": {
+   "both": 123.5,
+   "vault only": 2.5,
+   "P x2 only": 34.5,
+   "neither": 17.5,
+   "sign-flip p over pages": 0.001
+  },
+  "A against P, fix or minor": {
+   "both": 295.0,
+   "A only": 49.0,
+   "P only": 165.0,
+   "neither": 192.0,
+   "sign-flip p over pages": 0.0
+  },
+  "A against P, fix": {
+   "both": 125.5,
+   "A only": 8.0,
+   "P only": 25.5,
+   "neither": 19.0,
+   "sign-flip p over pages": 0.065
+  },
+  "A against W, fix or minor": {
+   "both": 285.8,
+   "A only": 58.2,
+   "W only": 75.2,
+   "neither": 281.8,
+   "sign-flip p over pages": 0.104
+  },
+  "A against W, fix": {
+   "both": 118.5,
+   "A only": 15.0,
+   "W only": 7.5,
+   "neither": 37.0,
+   "sign-flip p over pages": 0.012
+  },
+  "B against P, fix or minor": {
+   "both": 319.0,
+   "B only": 48.5,
+   "P only": 141.0,
+   "neither": 192.5,
+   "sign-flip p over pages": 0.0
+  },
+  "B against P, fix": {
+   "both": 136.2,
+   "B only": 8.2,
+   "P only": 14.8,
+   "neither": 18.8,
+   "sign-flip p over pages": 0.445
+  },
+  "B against W, fix or minor": {
+   "both": 283.5,
+   "B only": 84.0,
+   "W only": 77.5,
+   "neither": 256.0,
+   "sign-flip p over pages": 0.512
+  },
+  "B against W, fix": {
+   "both": 121.5,
+   "B only": 23.0,
+   "W only": 4.5,
+   "neither": 29.0,
+   "sign-flip p over pages": 0.004
+  },
+  "C against P, fix or minor": {
+   "both": 284.5,
+   "C only": 35.0,
+   "P only": 175.5,
+   "neither": 206.0,
+   "sign-flip p over pages": 0.0
+  },
+  "C against P, fix": {
+   "both": 129.2,
+   "C only": 10.2,
+   "P only": 21.8,
+   "neither": 16.8,
+   "sign-flip p over pages": 0.195
+  },
+  "C against W, fix or minor": {
+   "both": 251.0,
+   "C only": 68.5,
+   "W only": 110.0,
+   "neither": 271.5,
+   "sign-flip p over pages": 0.004
+  },
+  "C against W, fix": {
+   "both": 115.5,
+   "C only": 24.0,
+   "W only": 10.5,
+   "neither": 28.0,
+   "sign-flip p over pages": 0.029
+  },
+  "D against P, fix or minor": {
+   "both": 325.5,
+   "D only": 71.5,
+   "P only": 134.5,
+   "neither": 169.5,
+   "sign-flip p over pages": 0.002
+  },
+  "D against P, fix": {
+   "both": 129.8,
+   "D only": 7.2,
+   "P only": 21.2,
+   "neither": 19.8,
+   "sign-flip p over pages": 0.082
+  },
+  "D against W, fix or minor": {
+   "both": 306.8,
+   "D only": 90.2,
+   "W only": 54.2,
+   "neither": 249.8,
+   "sign-flip p over pages": 0.001
+  },
+  "D against W, fix": {
+   "both": 119.5,
+   "D only": 17.5,
+   "W only": 6.5,
+   "neither": 34.5,
+   "sign-flip p over pages": 0.027
+  },
+  "E against P, fix or minor": {
+   "both": 358.0,
+   "E only": 63.5,
+   "P only": 102.0,
+   "neither": 177.5,
+   "sign-flip p over pages": 0.004
+  },
+  "E against P, fix": {
+   "both": 138.8,
+   "E only": 12.8,
+   "P only": 12.2,
+   "neither": 14.2,
+   "sign-flip p over pages": 1.0
+  },
+  "E against W, fix or minor": {
+   "both": 286.2,
+   "E only": 135.2,
+   "W only": 74.8,
+   "neither": 204.8,
+   "sign-flip p over pages": 0.0
+  },
+  "E against W, fix": {
+   "both": 118.5,
+   "E only": 33.0,
+   "W only": 7.5,
+   "neither": 19.0,
+   "sign-flip p over pages": 0.008
+  },
+  "F against P, fix or minor": {
+   "both": 413.2,
+   "F only": 136.2,
+   "P only": 46.8,
+   "neither": 104.8,
+   "sign-flip p over pages": 0.0
+  },
+  "F against P, fix": {
+   "both": 148.2,
+   "F only": 18.2,
+   "P only": 2.8,
+   "neither": 8.8,
+   "sign-flip p over pages": 0.014
+  },
+  "F against W, fix or minor": {
+   "both": 328.0,
+   "F only": 221.5,
+   "W only": 33.0,
+   "neither": 118.5,
+   "sign-flip p over pages": 0.0
+  },
+  "F against W, fix": {
+   "both": 124.8,
+   "F only": 41.8,
+   "W only": 1.2,
+   "neither": 10.2,
+   "sign-flip p over pages": 0.0
+  },
+  "P+W against P x2, fix or minor": {
+   "both": 476.0,
+   "P+W only": 46.0,
+   "P x2 only": 46.0,
+   "neither": 133.0,
+   "sign-flip p over pages": 1.0
+  },
+  "P+W against P x2, fix": {
+   "both": 153.0,
+   "P+W only": 2.5,
+   "P x2 only": 5.0,
+   "neither": 17.5,
+   "sign-flip p over pages": 0.341
+  },
+  "P+A against P x2, fix or minor": {
+   "both": 477.0,
+   "P+A only": 32.0,
+   "P x2 only": 45.0,
+   "neither": 147.0,
+   "sign-flip p over pages": 0.048
+  },
+  "P+A against P x2, fix": {
+   "both": 153.5,
+   "P+A only": 5.0,
+   "P x2 only": 4.5,
+   "neither": 15.0,
+   "sign-flip p over pages": 1.0
+  },
+  "P+B against P x2, fix or minor": {
+   "both": 475.0,
+   "P+B only": 31.5,
+   "P x2 only": 47.0,
+   "neither": 147.5,
+   "sign-flip p over pages": 0.077
+  },
+  "P+B against P x2, fix": {
+   "both": 155.5,
+   "P+B only": 4.0,
+   "P x2 only": 2.5,
+   "neither": 16.0,
+   "sign-flip p over pages": 0.703
+  },
+  "P+C against P x2, fix or minor": {
+   "both": 473.0,
+   "P+C only": 21.5,
+   "P x2 only": 49.0,
+   "neither": 157.5,
+   "sign-flip p over pages": 0.001
+  },
+  "P+C against P x2, fix": {
+   "both": 155.5,
+   "P+C only": 6.0,
+   "P x2 only": 2.5,
+   "neither": 14.0,
+   "sign-flip p over pages": 0.609
+  },
+  "P+D against P x2, fix or minor": {
+   "both": 482.0,
+   "P+D only": 49.5,
+   "P x2 only": 40.0,
+   "neither": 129.5,
+   "sign-flip p over pages": 0.267
+  },
+  "P+D against P x2, fix": {
+   "both": 154.0,
+   "P+D only": 4.0,
+   "P x2 only": 4.0,
+   "neither": 16.0,
+   "sign-flip p over pages": 1.0
+  },
+  "P+E against P x2, fix or minor": {
+   "both": 483.5,
+   "P+E only": 39.0,
+   "P x2 only": 38.5,
+   "neither": 140.0,
+   "sign-flip p over pages": 1.0
+  },
+  "P+E against P x2, fix": {
+   "both": 155.5,
+   "P+E only": 8.0,
+   "P x2 only": 2.5,
+   "neither": 12.0,
+   "sign-flip p over pages": 0.344
+  },
+  "P+F against P x2, fix or minor": {
+   "both": 497.0,
+   "P+F only": 98.5,
+   "P x2 only": 25.0,
+   "neither": 80.5,
+   "sign-flip p over pages": 0.0
+  },
+  "P+F against P x2, fix": {
+   "both": 156.0,
+   "P+F only": 13.0,
+   "P x2 only": 2.0,
+   "neither": 7.0,
+   "sign-flip p over pages": 0.043
+  }
+ }
+}
