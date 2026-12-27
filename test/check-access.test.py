@@ -1201,19 +1201,42 @@ class TimedChange(unittest.TestCase):  # #545
 
 
 class WalkStart(Browsed):  # #881
-    def test_the_tab_walk_starts_at_the_skip_link_after_a_click_below_it(self):
+    def faults(self, change):
         access = siblings.load(SCRIPTS, "check-access.py")
         page = self.browser.new_page()
         self.addCleanup(page.close)
         page.add_init_script(access.LISTEN_JS)
-        page.goto(fixture_page("skip-away.html"))
+        page.goto(fixture_page("skip-away-elsewhere.html"))
+        page.evaluate(change)
         page.click("h1")
         answers = access.tab_walk(page, [])
-        self.assertEqual(
-            page.evaluate("() => [...window.__walk.forward].map((el) => el.hash)"),
-            ["#main", "#foot", "#deal"],
+        self.assertIsNone(
+            page.evaluate("() => document.documentElement.getAttribute('tabindex')")
         )
-        self.assertEqual(answers["vault.skip-link"].faults, [])
+        return {
+            q: [f["subject"] for f in answers[q].faults]
+            for q in ("vault.skip-link", "vault.visual-order")
+        }
+
+    def test_the_tab_walk_starts_at_the_skip_link_after_a_click_below_it(self):
+        for body in (
+            "() => {}",
+            "() => { document.body.tabIndex = 0; }",
+            "() => { document.body.style.display = 'contents'; }",
+        ):
+            with self.subTest(body):
+                self.assertEqual(
+                    self.faults(body),
+                    {"vault.skip-link": ["a.skip"], "vault.visual-order": []},
+                )
+
+    def test_the_tab_walk_starts_at_a_positive_tabindex_last_in_the_source(self):
+        self.assertEqual(
+            self.faults(
+                "() => document.body.insertAdjacentHTML('beforeend', '<button id=late tabindex=1>Late</button>')"
+            ),
+            {"vault.skip-link": ["button#late"], "vault.visual-order": ["button#late"]},
+        )
 
 
 class LateTimerRead(Browsed):  # #730
@@ -1677,12 +1700,9 @@ class Questions(unittest.TestCase):
     def test_skip_links_hidden_at_rest_off_the_page_or_clipped_pass_every_question(
         self,
     ):  # #421
-        _, stdout, stderr, found = DONE["resting"]
-        self.assertEqual(
-            {a["answer"] for q, a in found["answers"].items() if q not in KEYS},
-            {"pass"},
-            stdout + stderr,
-        )
+        code, stdout, stderr, found = DONE["resting"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
 
     def test_skip_links_hidden_at_rest_are_read_for_contrast_as_they_show_focused(
         self,
