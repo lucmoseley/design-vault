@@ -1,3 +1,4 @@
+import contextlib
 import os
 import pathlib
 import sys
@@ -8,6 +9,31 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 from fail_open import expected, fail_open  # noqa: E402
+
+# #939
+HOLD_CSS_JS = r"""
+const holdCss = (text) => {
+  const held = new CSSStyleSheet();
+  held.replaceSync(text);
+  document.adoptedStyleSheets.push(held);
+  return () => { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== held); };
+};
+"""
+
+
+def hold_css(page, css):
+    return page.evaluate_handle(
+        f"(css) => {{{HOLD_CSS_JS} return holdCss(css); }}", css
+    )
+
+
+@contextlib.contextmanager
+def held_css(page, css):
+    release = hold_css(page, css)
+    try:
+        yield
+    finally:
+        release.evaluate("(release) => release()")
 
 
 def _path(href):
@@ -84,15 +110,17 @@ def read(page, href, walk, text=None):
             unread.append(at)
             continue
         body, base = got
-        got = page.evaluate(
-            "({ text, base }) => { const doc = document.implementation.createHTMLDocument('');"
-            " const style = doc.createElement('style'); style.textContent = text; doc.head.append(style);"
-            " const rules = style.sheet.cssRules;"
-            " const imports = [...rules].filter((r) => r instanceof CSSImportRule)"
-            "   .map((r) => new URL(r.href, base).href);"
-            f" return {{ result: ({walk})(rules, base), imports }}; }}",
-            {"text": body, "base": base},
-        )
+        # #939
+        with contextlib.closing(page.context.new_page()) as blank:
+            got = blank.evaluate(
+                "({ text, base }) => { const doc = document.implementation.createHTMLDocument('');"
+                " const style = doc.createElement('style'); style.textContent = text; doc.head.append(style);"
+                " const rules = style.sheet.cssRules;"
+                " const imports = [...rules].filter((r) => r instanceof CSSImportRule)"
+                "   .map((r) => new URL(r.href, base).href);"
+                f" return {{ result: ({walk})(rules, base), imports }}; }}",
+                {"text": body, "base": base},
+            )
         results.append(got["result"])
         todo += [(i, None) for i in got["imports"]]
     return results, unread

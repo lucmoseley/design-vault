@@ -21,6 +21,7 @@ colour_space = siblings.load(
 )
 face = siblings.load(HERE, "face-profile.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 TABLE = os.path.join(HERE, "check-access-contrast.table")
 SEP = "|"
@@ -465,10 +466,13 @@ MARKS_JS = r"""
   const id = (n) => `rgb(${(n + 1) & 255}, ${((n + 1) >> 8) & 255}, ID_BLUE)`;
   window.__contrastMarks.forEach((m, k) => {
     if (mode === null) {
-      m.style === undefined || m.style === null ? m.el.removeAttribute('style') : m.el.setAttribute('style', m.style);
+      if (m.style === undefined || m.style === null) return m.el.removeAttribute('style');
+      m.el.style.cssText = m.declared; // #939
+      if (m.el.getAttribute('style') !== m.style) m.el.setAttribute('style', m.style);
       return;
     }
     m.style = m.el.getAttribute('style');
+    m.declared = m.el.style.cssText;
     const s = m.el.style, set = (p, v) => s.setProperty(p, v, 'important');
     if (mode === 'hide') return set('visibility', 'hidden');
     const svg = !!m.el.closest('svg');
@@ -530,9 +534,8 @@ def _shoot(page, rects, pad=0):
 def _recoloured(page, css, rects):
     out = []
     for fill, invert in (("rgb(0, 0, 0)", ""), ("rgb(255, 255, 255)", " invert(1)")):
-        style = page.add_style_tag(content=css.format(fill=fill, invert=invert))
-        out.append(_shoot(page, rects, RING_REACH))
-        style.evaluate("(el) => el.remove()")
+        with sheets.held_css(page, css.format(fill=fill, invert=invert)):
+            out.append(_shoot(page, rects, RING_REACH))
     black, white = out
     if black.shape != white.shape:
         return None
@@ -1120,17 +1123,15 @@ def measure(page, table, *, parts, absent, texts, fresh):
                 f"{m} in {c['subject']} is painted with a gradient or pattern, so its colour is not one"
             )
     if any(c["marks"] for c in measured_charts):
-        label_style = page.add_style_tag(content=LABEL_CSS)
-        style = page.add_style_tag(content=CHART_CSS)
-        page.evaluate(prelude.labelled_js(MARKS_JS), "id")
         areas = [c["rect"] for c in measured_charts]
-        ids_shot = _shoot(page, areas, CHART_EDGE)
-        page.evaluate(prelude.labelled_js(MARKS_JS), None)
-        style.evaluate("(el) => el.remove()")
-        page.evaluate(prelude.labelled_js(MARKS_JS), "hide")
-        ground = _shoot(page, areas, CHART_EDGE)
-        page.evaluate(prelude.labelled_js(MARKS_JS), None)
-        label_style.evaluate("(el) => el.remove()")
+        with sheets.held_css(page, LABEL_CSS):
+            with sheets.held_css(page, CHART_CSS):
+                page.evaluate(prelude.labelled_js(MARKS_JS), "id")
+                ids_shot = _shoot(page, areas, CHART_EDGE)
+                page.evaluate(prelude.labelled_js(MARKS_JS), None)
+            page.evaluate(prelude.labelled_js(MARKS_JS), "hide")
+            ground = _shoot(page, areas, CHART_EDGE)
+            page.evaluate(prelude.labelled_js(MARKS_JS), None)
         for c in measured_charts:
             if ids_shot.shape != ground.shape:
                 chart_q.unmeasured.append(

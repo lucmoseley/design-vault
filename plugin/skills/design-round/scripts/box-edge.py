@@ -11,6 +11,7 @@ if HERE not in sys.path:
 import siblings  # noqa: E402
 
 maths = siblings.load(HERE, "access-pixels.py")
+sheets = siblings.load(HERE, "sheets.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -29,12 +30,11 @@ HIDE_CSS = """
 [data-box-edge="cover"] { visibility: hidden !important; }
 """
 
-HOLD_JS = r"""
-(css) => {
+HOLD_JS = (
+    "(css) => {"
+    + sheets.HOLD_CSS_JS
+    + r"""
   const root = document.documentElement, of = (el) => getComputedStyle(el);
-  const sheet = new CSSStyleSheet();
-  sheet.replaceSync(css);
-  document.adoptedStyleSheets.push(sheet);
   const scrollers = (el) => {
     const out = [];
     for (let e = el.parentElement; e && e !== root; e = e.parentElement)
@@ -46,7 +46,7 @@ HOLD_JS = r"""
     return !['none', 'normal'].includes(s.content) && parseFloat(s.width) >= r.width / 2 && parseFloat(s.height) >= r.height / 2; // ruling:R937-3
   });
   window.__boxEdge = {
-    sheet, scrollers, spanning, scrolled: new Map(), waited: new Set(),
+    release: holdCss(css), scrollers, spanning, scrolled: new Map(), waited: new Set(),
     find: (index) => {
       const path = window.__textBoxes[index], at = path.findIndex(([e]) => e.isConnected);
       return path.slice(0, at).reduceRight((e, [, nth]) => e?.children[nth], path[at][0]);
@@ -64,6 +64,7 @@ HOLD_JS = r"""
   };
 }
 """
+)
 
 PLACE_JS = r"""
 async ([pending, wait]) => {
@@ -141,9 +142,9 @@ UNMARK_JS = r"""
 
 RELEASE_JS = r"""
 () => {
-  const { sheet, scrolled } = window.__boxEdge;
+  const { release, scrolled } = window.__boxEdge;
   for (const [el, [top, left]] of scrolled) el.scrollTo({ top, left, behavior: 'instant' });
-  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+  release();
   delete window.__boxEdge;
 }
 """

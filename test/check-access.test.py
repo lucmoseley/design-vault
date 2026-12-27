@@ -25,6 +25,7 @@ sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
 from progress_lines import counted, ticks  # noqa: E402
 import page_clock  # noqa: E402
+import refused_styles  # noqa: E402
 
 REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements.txt"))
 
@@ -85,6 +86,8 @@ RUNS = (
     "details-closed",
     "details-open",
     "details-edges",
+    "refused-covered",
+    "refused-resting-faint",
 )
 MENUS = pathlib.Path(HERE, "fixtures", "drivers", "overlay-redrawn.html").resolve()
 PAGES = {
@@ -113,12 +116,17 @@ KEYS = {
 }
 PARALLEL = 4  # guess, #501; 8 measured ~2.2 GiB, past run-lanes.sh's lane room, #656
 SCRATCH = tempfile.TemporaryDirectory()
+REFUSED = ("covered", "resting-faint")  # #939
 DONE = {}
 READS = []
 
 
 def setUpModule():
     siblings.load(SCRIPTS, "check-access.py")
+    for name in REFUSED:
+        PAGES[f"refused-{name}"] = refused_styles.refusing(
+            os.path.join(FIXTURES, f"{name}.html"), SCRATCH.name
+        )
     wall, prelude.CLOCK = prelude.CLOCK, page_clock.PageClock()
     try:
         with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
@@ -2196,6 +2204,13 @@ class Questions(unittest.TestCase):
             self.assertIn("each text's whole box was read", n["note"])
             self.assertIn(f"  note, {n['at'][0]}: {n['note']}", stdout)
         self.assertEqual(DONE["strokes"][3]["answers"]["vault.contrast"]["notes"], [])
+
+    def test_a_page_that_refuses_added_styles_gets_the_same_answers_939(self):
+        for name in REFUSED:
+            with self.subTest(name):
+                code, stdout, stderr, found = DONE[f"refused-{name}"]
+                self.assertEqual(code, DONE[name][0], stdout + stderr)
+                self.assertEqual(found["answers"], DONE[name][3]["answers"])
 
     def test_text_under_a_fixed_or_sticky_bar_at_load_is_read_clear_of_it_where_pale_text_still_fails(
         self,

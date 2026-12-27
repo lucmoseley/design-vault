@@ -17,6 +17,7 @@ SCRIPT = os.path.join(
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 import page_clock  # noqa: E402
+import refused_styles  # noqa: E402
 
 FIXTURES = os.path.join(HERE, "fixtures", "access")
 PARTS = os.path.join(FIXTURES, "contrast-tier01-parts.json")
@@ -38,12 +39,12 @@ SCRATCH = tempfile.TemporaryDirectory()
 DONE = {}
 
 
-def run(name, *args, parts=PARTS, key=None):
+def run(name, *args, parts=PARTS, key=None, page=None):
     out = os.path.join(SCRATCH.name, key or name)
     r = child.run(
         page_clock.clocked_command(
             SCRIPT,
-            os.path.join(FIXTURES, f"contrast-tier01-{name}.html"),
+            page or os.path.join(FIXTURES, f"contrast-tier01-{name}.html"),
             "--out",
             out,
             *(("--parts", parts) if parts else ()),
@@ -98,6 +99,13 @@ def setUpModule():
         ),
         "fault": lambda: run("fault"),
         "clean": lambda: run("clean"),
+        "refused": lambda: run(
+            "fault",
+            key="refused",
+            page=refused_styles.refusing(
+                os.path.join(FIXTURES, "contrast-tier01-fault.html"), SCRATCH.name
+            ),
+        ),
         "undeclared": lambda: run("clean", parts=None, key="undeclared"),
         "absent": lambda: run("clean", parts=ABSENT, key="absent"),
         "later": lambda: run(
@@ -472,6 +480,45 @@ class Signature(unittest.TestCase):  # #756
                     "() => { const p = document.getElementById('dusk'); p.getAnimations()[0].cancel(); p.style.color = 'rgb(1, 2, 3)'; }"
                 )
                 self.assertEqual(finishing, contrasts.signature(page))
+            finally:
+                browser.close()
+
+
+class RefusedStyles(unittest.TestCase):  # #939
+    def test_a_page_that_refuses_added_styles_gets_the_same_answers(self):
+        code, out, err, found = DONE["refused"]
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(found["answers"], DONE["fault"][3]["answers"])
+
+    def test_a_mark_the_page_s_script_coloured_gets_its_colour_back(self):
+        from playwright.sync_api import sync_playwright
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.set_content(
+                    refused_styles.POLICY
+                    + '<svg><rect id="scripted"/><rect id="refused" style="fill: red"/></svg>'
+                )
+                page.evaluate(
+                    "() => { document.getElementById('scripted').style.fill = 'rgb(1, 2, 3)';"
+                    " window.__contrastMarks = [...document.querySelectorAll('rect')].map((el) => ({ el, fill: true })); }"
+                )
+                drawn = (
+                    "() => [...document.querySelectorAll('rect')].map((el) =>"
+                    " [getComputedStyle(el).fill, getComputedStyle(el).visibility, el.getAttribute('style')])"
+                )
+                before = page.evaluate(drawn)
+                self.assertEqual(
+                    [fill for fill, _, _ in before], ["rgb(1, 2, 3)", "rgb(0, 0, 0)"]
+                )
+                marks = contrasts.prelude.labelled_js(contrasts.MARKS_JS)
+                for mode in ("id", "hide"):
+                    page.evaluate(marks, mode)
+                    self.assertNotEqual(page.evaluate(drawn), before)
+                    page.evaluate(marks, None)
+                    self.assertEqual(page.evaluate(drawn), before)
             finally:
                 browser.close()
 

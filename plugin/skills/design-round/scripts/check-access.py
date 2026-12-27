@@ -315,6 +315,7 @@ keys = siblings.load(HERE, "access-keys.py")
 contrasts = siblings.load(HERE, "access-contrast.py")
 pointing = siblings.load(HERE, "access-pointer.py")
 drive_pointer = siblings.load(HERE, "drive-pointer.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 WATCH_MS = 1000  # guess, #164
 PAUSE_WINDOW = (prelude.LONG_MS, prelude.LONG_MS + keys.ROTATE_MS)  # #628
@@ -497,12 +498,11 @@ GENERATED_JS = r"""
 
 UNDER_JS = (
     flow.LABEL_JS
+    + sheets.HOLD_CSS_JS
     + r"""
 (whys) => {
   const BAR = /^(fixed|sticky)$/;
-  const style = document.createElement('style');
-  style.textContent = '*, *::before, *::after { pointer-events: auto !important }';
-  document.documentElement.append(style);
+  const release = holdCss('*, *::before, *::after { pointer-events: auto !important }');
   const barOf = (hit, el) => {
     for (let e = hit; e && !e.contains(el); e = e.parentElement) {
       if (BAR.test(css(e).position) && e.getBoundingClientRect().height < innerHeight) return e;
@@ -536,7 +536,7 @@ UNDER_JS = (
     }
     return null;
   });
-  style.remove();
+  release();
   const scrollsWithPage = (el) => {
     for (let e = el; e; e = e.parentElement) if (BAR.test(css(e).position)) return false;
     return true;
@@ -998,34 +998,35 @@ def screenshot(page, texts, controls, covered, *, recheck=True):
     for _ in range(2):
         shots, clear, hidden = [], [], {}
         for fill in FILLS:
-            style = page.add_style_tag(content=prelude.text_css(fill))
-            shots.append(shoot(read + edges if not shots else read))
-            if covered:
-                clear.append(shoot_hidden("bars", under))
-            if len(shots) == 1:
-                held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": True})
-                for k, g in sorted(
-                    {
-                        (k, g)
-                        for g, c in zip(groups, controls, strict=True)
-                        for k in range(len(c))
-                    }
-                ):
-                    which = [
-                        i
-                        for i, c in enumerate(controls)
-                        if groups[i] == g and len(c) > k
-                    ]
-                    hidden[k, g] = shoot_hidden(
-                        [k, which],
-                        [maths.edge_region(controls[i][k]["rect"]) for i in which],
+            with sheets.held_css(page, prelude.text_css(fill)):
+                shots.append(shoot(read + edges if not shots else read))
+                if covered:
+                    clear.append(shoot_hidden("bars", under))
+                if len(shots) == 1:
+                    held = page.evaluate(
+                        HELD_FILL_JS, {"fill": fill, "generated": True}
                     )
-                again = (
-                    shoot([maths.edge_region(c[-1]["rect"]) for c in controls])
-                    if recheck
-                    else None
-                )
-            style.evaluate("(el) => el.remove()")
+                    for k, g in sorted(
+                        {
+                            (k, g)
+                            for g, c in zip(groups, controls, strict=True)
+                            for k in range(len(c))
+                        }
+                    ):
+                        which = [
+                            i
+                            for i, c in enumerate(controls)
+                            if groups[i] == g and len(c) > k
+                        ]
+                        hidden[k, g] = shoot_hidden(
+                            [k, which],
+                            [maths.edge_region(controls[i][k]["rect"]) for i in which],
+                        )
+                    again = (
+                        shoot([maths.edge_region(c[-1]["rect"]) for c in controls])
+                        if recheck
+                        else None
+                    )
         if (
             len(
                 {
@@ -1134,11 +1135,10 @@ def focused_texts(page, hidden_stops):
 def focused_shot(page):
     shots = []
     for fill in FILLS:
-        style = page.add_style_tag(content=prelude.text_css(fill))
-        shots.append(viewport_shot(page))
-        if len(shots) == 1:
-            held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": False})
-        style.evaluate("(el) => el.remove()")
+        with sheets.held_css(page, prelude.text_css(fill)):
+            shots.append(viewport_shot(page))
+            if len(shots) == 1:
+                held = page.evaluate(HELD_FILL_JS, {"fill": fill, "generated": False})
     return (shots[0], maths.ink_mask(*shots)), held
 
 
@@ -1194,7 +1194,7 @@ def stop_at(frame, back, entered):
 
 
 def tab_walk(page, carousels):
-    page.add_style_tag(content="*, html { scroll-behavior: auto !important }")
+    sheets.hold_css(page, "*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
     drop_focus_at_top(page)
