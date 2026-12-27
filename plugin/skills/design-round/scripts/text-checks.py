@@ -514,7 +514,7 @@ def words_naming(said, label, nouns):
     if said[: len(label)] == label:
         return len(label)
     size = 0
-    for n, (one, other) in enumerate(zip(said, label), 1):
+    for n, (one, other) in enumerate(zip(said, label, strict=False), 1):
         if one != other:
             break
         if said[n : n + 1] and said[n] in nouns:
