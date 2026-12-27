@@ -8,7 +8,7 @@ USAGE
         [--jolt-ratio R] [--view-cm CM] [--quiet MS] [--wait SEL]
         [--timeout MS] [--viewport WxH] [--reduced-motion]
   python3 check-flow.py <url or file> --out DIR --records [--parts FILE]
-        [--table FILE] [--timeout MS] [--viewport WxH]
+        [--brief loop=SELECTOR] [--table FILE] [--timeout MS] [--viewport WxH]
 
 It opens the page in the machine-wide Python Playwright. It lets the page play
 until every animation has finished, every script timer (setTimeout) has fired
@@ -89,7 +89,20 @@ control or on what its aria-controls or popovertarget names, else on its
 parent, must end inside the record's time
 (vault.motion-frequency). Every animation and transition rule
 must sit inside @media (update: fast), and no script animation may run once
-matchMedia says the screen updates slowly (vault.slow-update). A record whose
+matchMedia says the screen updates slowly (vault.slow-update). Every style rule
+that moves something must sit where only prefers-reduced-motion: no-preference
+turns it on, and with reduce set no script may move anything on load or on
+scroll; `transition: all` counts where the element also has a transform rule
+(vault.motion-base). In the flash check's films no part, however small, may
+flicker faster than its rate past its luminance or red limits
+(vault.flicker-contrast). Each repeating CSS or script animation must end
+inside the record's time and not come to rest hidden; one --brief loop=SELECTOR
+names may go on, but not off screen nor once document.hidden is true. A loop
+drawn frame by frame is not read (vault.loop-end). Each part that animates in
+on load or scroll must reach the same opacity and place with script off, and
+again with every animation and transition removed; a part that is on the page
+only once script has run is not judged, and one that rests on a transform is
+judged by its opacity alone (vault.entrance-visible). A record whose
 part the declaration does not give is not judged. It prints each fault with
 its fix, writes DIR/motion.json and exits 0 with no fault, 1 with one.
 
@@ -962,10 +975,12 @@ TABLE = os.path.join(HERE, "check-flow.table")
 
 pace = siblings.load(HERE, "flow-pace.py")
 records = siblings.load(HERE, "motion-records.py")
+access = siblings.load(HERE, "motion-access.py")
 pointer = siblings.load(HERE, "drive-pointer.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 answers_file = siblings.load(HERE, "answers-file.py")
+sheets = siblings.load(HERE, "sheets.py")
 
 TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
@@ -1007,7 +1022,8 @@ class Opener:
         page = ctx.new_page()
         page.set_default_timeout(self.at.timeout)
         page.goto(self.at.url, wait_until="load", timeout=runner.LOAD_TIMEOUT_MS)
-        conditions.refuse_failed_faces(page)
+        if (extra or {}).get("java_script_enabled", True):
+            conditions.refuse_failed_faces(page)
         return page
 
     def close(self):
@@ -1336,7 +1352,7 @@ def flash_check(open_page, at, values, phone):
             film.stop()
         films += batch
     point = records.with_label(records.POINT_JS, LABEL_JS)
-    faults, moved = [], False
+    faults, flickers, passed, moved = [], [], [], False
     for k, film in enumerate(films):
         page = film.page
         rgb, times = film.read(v["watch"])
@@ -1344,7 +1360,8 @@ def flash_check(open_page, at, values, phone):
             continue
         if float(abs(rgb[1:] - rgb[:-1]).max()) > 0:
             moved = True
-        for f in records.flash_faults(rgb, times, CELL_PX, v):
+        kinds = records.transitions(rgb, v)
+        for f in records.flash_faults(kinds, times, CELL_PX, v):
             x, y, w, h = f["box"]
             faults.append(
                 records.fault(
@@ -1357,7 +1374,25 @@ def flash_check(open_page, at, values, phone):
                     f"{v['share']:.0%} of a {v['field_w']:.0f}x{v['field_h']:.0f} px field",
                 )
             )
-    return {"flash": records.Answer(faults, moved, None)}
+        if "flicker" not in values:
+            continue
+        steady, sliding = records.flickers(kinds, times, CELL_PX, v)
+        under = records.with_label(records.UNDER_JS, LABEL_JS)
+        with sheets.held_css(page, "* { pointer-events: auto !important; }"):
+            for flicker in steady:
+                names = page.evaluate(under, flicker["points"])
+                flickers += records.flicker_faults(flicker, names, k + 1, v)
+            if sliding:
+                passed.append(
+                    f"{listed(page.evaluate(under, sliding))} on screen {k + 1}"
+                )
+    out = {"flash": records.Answer(faults, moved, None)}
+    if "flicker" in values:
+        why = None
+        if passed:
+            why = f"light and dark pass too fast by moving, at {'; '.join(passed)}"
+        out["flicker"] = records.Answer(flickers, moved, why)
+    return out
 
 
 def _rest(page, sel, axis):
@@ -1522,6 +1557,66 @@ def slow_update_check(open_page, at, values, phone):
     return {"slow-update": records.Answer(faults, got["any"], None)}
 
 
+def motion_base_check(open_page, at, values, phone):
+    page = open_page(
+        at.viewport_size, extra={"reduced_motion": "reduce"}, init=[access.LOG_INIT]
+    )
+    access.sweep(page, SETTLE_MS, lambda _page: None)
+    got = page.evaluate(records.with_label(access.BASE_RULES_JS, LABEL_JS))
+    scripted = page.evaluate(
+        records.with_label(access.BASE_SCRIPT_JS, LABEL_JS), REWRITE_FRAMES
+    )
+    faults = access.base_faults(got, scripted)
+    why = None
+    if got["unread"]:
+        why = f"cannot read the stylesheet(s) {', '.join(got['unread'])}"
+    return {"motion-base": records.Answer(faults, got["any"], why)}
+
+
+def loop_end_check(open_page, at, values, phone):
+    v = values["loop-end"]
+    page = open_page(at.viewport_size)
+    access.sweep(page, SETTLE_MS, lambda p: p.evaluate(access.LOOPS_JS))
+    loops = page.evaluate(
+        records.with_label(access.LOOPS_END_JS, LABEL_JS),
+        [
+            v["most"] * 1000,
+            access.LOOPS_CAP,
+            access.STOPPED_MS,
+            at.brief.get("loop"),
+        ],
+    )
+    return {"loop-end": records.Answer(access.loop_faults(loops, v), bool(loops), None)}
+
+
+def entrance_check(open_page, at, values, phone):
+    asked = [REWRITE_FRAMES, access.ENTRANCE_RUNS, at.parts.get("carousel")]
+    page = open_page(at.viewport_size, init=[access.LOG_INIT])
+    access.sweep(page, SETTLE_MS, lambda p: p.evaluate(access.ENTRANCES_JS, asked))
+    entered = page.evaluate(records.with_label(access.ENTERED_JS, LABEL_JS))
+    if not entered:
+        return {"entrance": records.Answer([], False, None)}
+    faults, why = [], None
+    for when, how in (
+        ("with script off", {"extra": {"java_script_enabled": False}}),
+        (
+            "with every animation and transition removed",
+            {"init": [access.NO_MOTION_INIT, access.LOG_INIT]},
+        ),
+    ):
+        got = []
+
+        def read(page, got=got):
+            got[:] = page.evaluate(access.MATCHED_JS, entered)
+
+        access.sweep(open_page(at.viewport_size, **how), SETTLE_MS, read)
+        short, absent = access.entrance_faults(entered, got, when)
+        faults += short
+        if absent and why is None:
+            why = f"{listed(absent)} cannot be found on the page {when}"
+    return {"entrance": records.Answer(faults, True, why)}
+
+
 RUNS = {
     "native-scroll": native_scroll_check,
     "parallax": parallax_check,
@@ -1531,6 +1626,10 @@ RUNS = {
     "drag-release": drag_check,
     "frequent": frequent_check,
     "slow-update": slow_update_check,
+    "motion-base": motion_base_check,
+    "flicker": flash_check,
+    "loop-end": loop_end_check,
+    "entrance": entrance_check,
 }
 
 
@@ -1652,6 +1751,11 @@ def parse(argv):
         help="with --records: the building session's parts declaration, for the records that read a part",
     )
     p.add_argument(
+        "--brief",
+        metavar="loop=SELECTOR",
+        help="with --records: the loops the brief names, which may repeat without end",
+    )
+    p.add_argument(
         "--table", default=TABLE, metavar="FILE", help="with --records: the rule table"
     )
     at = p.parse_args(argv)
@@ -1667,6 +1771,10 @@ def parse(argv):
     at.url = runner.page_url(p, at.url)
     if at.parts_file and not at.records:
         p.error("--parts goes with --records")
+    loop = re.fullmatch(r"loop=(.*\S)", at.brief or "")
+    if at.brief and not (at.records and loop):
+        p.error("--brief wants loop=SELECTOR, and goes with --records")
+    at.brief = {"loop": loop[1]} if loop else {}
     if at.records:
         try:
             with open(at.table, encoding="utf8") as fh:

@@ -4,20 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Motion records, each met</title>
+<script>document.documentElement.classList.add('js');</script>
 <style>
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
   section { padding: 40px; }
   .spacer { height: 1400px; }
   .spinner { width: 40px; height: 40px; border: 4px solid #999; border-top-color: #111; border-radius: 50%; }
-  .spinner.paused { animation-play-state: paused; }
+  .spinner.paused, .spinner.away { animation-play-state: paused; }
   @keyframes spin { to { transform: rotate(1turn); } }
   .buy { background: #1d4ed8; color: #fff; border: 0; padding: 12px 20px; }
   .buy:hover { background-color: #1e3a8a; }
   .carousel { width: 600px; height: 200px; overflow: hidden; position: relative; }
   .track { display: flex; height: 100%; }
   .slide { flex: 0 0 600px; height: 100%; display: grid; place-items: center; background: #eef; }
-  .reveal { opacity: 0; }
-  .reveal.in { opacity: 1; }
+  .js .reveal { opacity: 0; }
+  .js .reveal.in { opacity: 1; }
   .card { width: 160px; height: 100px; background: #fde68a; touch-action: none; user-select: none; }
   .lane { width: 800px; height: 120px; }
   .tick { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; }
@@ -28,8 +29,8 @@
   .menu-list.open, .palette.open { opacity: 1; }
   @keyframes open-in { from { opacity: 0; } }
   .backdrop { height: 300px; background-image: linear-gradient(#bfdbfe, #1e3a8a); }
-  /* Every animation and transition runs only on a screen that updates fast. */
-  @media (update: fast) {
+  /* Every animation and transition runs only on a screen that updates fast, for a visitor who has asked for no less motion. */
+  @media (update: fast) and (prefers-reduced-motion: no-preference) {
     .spinner { animation: spin 1s linear infinite; }
     .buy { transition: background-color 100ms; }
     .track { transition: transform 300ms; }
@@ -75,6 +76,7 @@
 <div class="spacer"></div>
 <script>
   const fast = matchMedia('(update: fast)').matches;
+  const calm = !matchMedia('(prefers-reduced-motion: no-preference)').matches;
 
   // A menu its button opens and a palette Control+K opens; Escape closes both.
   const menuButton = document.querySelector('.menu');
@@ -89,20 +91,26 @@
 
 
   const spinner = document.querySelector('.spinner');
-  // A script animation, run only on a screen that updates fast.
-  const glow = fast ? spinner.animate([{ opacity: 1 }, { opacity: 0.6 }], { duration: 1000, iterations: Infinity, direction: 'alternate' }) : null;
+  // A script animation, run only on a screen that updates fast and where motion is welcome.
+  const glow = fast && !calm ? spinner.animate([{ opacity: 1 }, { opacity: 0.6 }], { duration: 1000, iterations: Infinity, direction: 'alternate' }) : null;
   document.querySelector('.pause').addEventListener('click', (e) => {
     const on = spinner.classList.toggle('paused');
-    if (glow) on ? glow.pause() : glow.play();
+    playGlow();
     e.currentTarget.setAttribute('aria-pressed', String(on));
   });
+  // The loop the brief names stops off screen and in a hidden tab.
+  let shown = true;
+  const playGlow = () => { if (glow) /paused|away/.test(spinner.className) ? glow.pause() : glow.play(); };
+  const rest = () => { spinner.classList.toggle('away', !shown || document.hidden); playGlow(); };
+  new IntersectionObserver(([e]) => { shown = e.isIntersecting; rest(); }).observe(spinner);
+  document.addEventListener('visibilitychange', rest);
 
   // A live dot that blinks by the clock, whatever the scroll: no replay.
   const tick = document.querySelector('.tick');
   setInterval(() => tick.classList.toggle('off'), 400);
 
   const backdrop = document.querySelector('.backdrop');
-  addEventListener('scroll', () => { backdrop.style.transform = `translateY(${scrollY * 0.4}px)`; });
+  if (!calm) addEventListener('scroll', () => { backdrop.style.transform = `translateY(${scrollY * 0.4}px)`; });
 
   const reveal = backdrop;
   const seen = new IntersectionObserver(([e]) => {
