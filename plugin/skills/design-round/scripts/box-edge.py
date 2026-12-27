@@ -1,14 +1,15 @@
+import io
 import os
 import sys
 
 import numpy as np
+from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
-page_shot = siblings.load(HERE, "page-shot.py")
 maths = siblings.load(HERE, "access-pixels.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
@@ -18,110 +19,131 @@ colour_space = siblings.load(
 OUTSIDE, INSIDE = 2, 2
 # guess, #937
 RETRIES = 3
+# guess, #937
+IMAGE_WAIT_MS = 2000
 
 HIDE_CSS = """
+* { pointer-events: auto !important; }
 [data-box-edge] *, [data-box-edge] *::before, [data-box-edge] *::after,
-[data-box-edge="bare"]::before, [data-box-edge="bare"]::after,
+[data-box-edge~="before"]::before, [data-box-edge~="after"]::after,
 [data-box-edge="cover"] { visibility: hidden !important; }
 """
 
-UNMARK_JS = r"""
-() => {
-  const held = window.__boxEdge;
-  if (!held) return;
-  for (const { el, style } of held.marked) {
-    delete el.dataset.boxEdge;
-    if (style === null) el.removeAttribute('style'); else el.style.cssText = style;
-  }
-  held.marked = [];
-}
-"""
-
-PICK_JS = r"""
-([pending, css]) => {
-  const root = document.documentElement, els = window.__textBoxes, of = (el) => getComputedStyle(el);
-  if (!window.__boxEdge) {
-    const sheet = new CSSStyleSheet();
-    sheet.replaceSync(css);
-    document.adoptedStyleSheets.push(sheet);
-    window.__boxEdge = { marked: [], scrolled: new Map() };
-  }
-  const held = window.__boxEdge;
-  const spans = (el, pseudo) => {
-    const s = getComputedStyle(el, pseudo), r = el.getBoundingClientRect();
-    return !['none', 'normal'].includes(s.content) && parseFloat(s.width) >= r.width / 2 && parseFloat(s.height) >= r.height / 2; // ruling:R937-2
-  };
-  const paints = (el) => {
-    const s = of(el);
-    return !/^rgba\(.*, 0\)$/.test(s.backgroundColor) || s.backgroundImage !== 'none' || parseFloat(s.borderLeftWidth) > 0 || s.boxShadow !== 'none' ||
-      spans(el, '::before') || spans(el, '::after');
-  };
+HOLD_JS = r"""
+(css) => {
+  const root = document.documentElement, of = (el) => getComputedStyle(el);
+  const sheet = new CSSStyleSheet();
+  sheet.replaceSync(css);
+  document.adoptedStyleSheets.push(sheet);
   const scrollers = (el) => {
     const out = [];
     for (let e = el.parentElement; e && e !== root; e = e.parentElement)
       if (of(e).overflowY !== 'visible' && !(e === document.body && of(root).overflowY === 'visible')) out.push(e);
     return out;
   };
-  held.rowsOf = (el) => {
-    const r = el.getBoundingClientRect(), third = r.height / 3, clips = scrollers(el).map((e) => e.getBoundingClientRect());
-    const top = Math.max(r.top + third, ...clips.map((c) => c.top)), bottom = Math.min(r.bottom - third, ...clips.map((c) => c.bottom));
-    return { left: Math.round(r.left), top, bottom, whole: bottom - top >= third - 1 };
+  const spanning = (el) => ['before', 'after'].filter((pseudo) => {
+    const s = getComputedStyle(el, `::${pseudo}`), r = el.getBoundingClientRect();
+    return !['none', 'normal'].includes(s.content) && parseFloat(s.width) >= r.width / 2 && parseFloat(s.height) >= r.height / 2; // ruling:R937-2
+  });
+  window.__boxEdge = {
+    sheet, scrollers, spanning, scrolled: new Map(), waited: new Set(),
+    find: (index) => {
+      const path = window.__textBoxes[index], at = path.findIndex(([e]) => e.isConnected);
+      return path.slice(0, at).reduceRight((e, [, nth]) => e?.children[nth], path[at][0]);
+    },
+    paints: (el) => {
+      const s = of(el);
+      return !/^rgba\(.*, 0\)$/.test(s.backgroundColor) || s.backgroundImage !== 'none' || parseFloat(s.borderLeftWidth) > 0 || s.boxShadow !== 'none' || spanning(el).length > 0;
+    },
+    rowsOf: (el) => {
+      const r = el.getBoundingClientRect(), clips = scrollers(el).map((e) => e.getBoundingClientRect());
+      const from = r.top + r.height / 3, to = r.bottom - r.height / 3; // ruling:R937-2
+      const top = Math.max(from, 0, ...clips.map((c) => c.top)), bottom = Math.min(to, innerHeight, ...clips.map((c) => c.bottom));
+      return { left: Math.round(r.left), top, bottom, whole: top === from && bottom === to };
+    },
   };
+}
+"""
+
+PLACE_JS = r"""
+async ([pending, wait]) => {
+  const held = window.__boxEdge, root = document.documentElement;
+  const drawn = pending.filter((i) => { const el = held.find(i); return el && held.paints(el); });
+  const inView = (el) => { const r = el.getBoundingClientRect(); return r.bottom >= 0 && r.top <= innerHeight; };
+  for (let late = [null]; drawn.length && late.length;) {
+    const first = held.find(drawn[0]);
+    if (first && !held.rowsOf(first).whole) {
+      for (const e of [root, ...held.scrollers(first)]) if (!held.scrolled.has(e)) held.scrolled.set(e, [e.scrollTop, e.scrollLeft]);
+      first.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
+      for (const [e, [, x]] of held.scrolled) e.scrollTo({ left: x, behavior: 'instant' });
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    }
+    late = [...document.images].filter((img) => !img.complete && !held.waited.has(img) && inView(img));
+    for (const img of late) held.waited.add(img);
+    if (late.length) await Promise.race([Promise.allSettled(late.map((img) => img.decode())), new Promise((r) => setTimeout(r, wait))]);
+  }
+  return drawn;
+}
+"""
+
+PICK_JS = r"""
+([drawn, outside, inside]) => {
+  const held = window.__boxEdge, picked = [], rest = [], covers = new Set();
+  const coversOf = (el, rows) => {
+    const stack = document.elementsFromPoint(rows.left + 1, (rows.top + rows.bottom) / 2).filter((e) => e === el || !el.contains(e));
+    const under = stack.findIndex((e) => e.contains(el));
+    return under < 0 ? [] : stack.slice(0, under);
+  };
+  for (const index of drawn) {
+    const el = held.find(index);
+    if (!el) continue;
+    const rows = held.rowsOf(el);
+    const apart = !rows.whole || rows.left !== picked[0]?.left || picked.some((p) => p.el.contains(el) || el.contains(p.el));
+    if (picked.length && apart) { rest.push(index); continue; }
+    picked.push({ index, el, ...rows });
+    for (const c of coversOf(el, rows)) covers.add(c);
+  }
   const mark = (el, as) => {
-    held.marked.push({ el, style: el.getAttribute('style') });
+    if (el.hasAttribute('style')) el.dataset.boxEdgeStyle = el.getAttribute('style');
     el.dataset.boxEdge = as;
   };
-  const uncover = (el, rows) => {
-    for (const share of [1 / 4, 1 / 2, 3 / 4])
-      for (const e of document.elementsFromPoint(rows.left + 1, rows.top + (rows.bottom - rows.top) * share)) {
-        if (e.contains(el) || el.contains(e)) break;
-        let fixed = e;
-        while (fixed && of(fixed).position !== 'fixed') fixed = fixed.parentElement;
-        if (fixed && !fixed.contains(el) && !fixed.dataset.boxEdge) mark(fixed, 'cover');
-      }
-  };
-  const drawn = pending.filter((i) => paints(els[i]));
-  if (!drawn.length) return { rest: [], picked: [] };
-  const first = els[drawn[0]];
-  if (!held.rowsOf(first).whole) {
-    for (const e of [root, ...scrollers(first)]) if (!held.scrolled.has(e)) held.scrolled.set(e, [e.scrollTop, e.scrollLeft]);
-    first.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' });
-    for (const [e, [, x]] of held.scrolled) e.scrollTo({ left: x, behavior: 'instant' });
-  }
-  const { left } = held.rowsOf(first), picked = [], rest = [];
-  for (const i of drawn) {
-    const el = els[i], rows = held.rowsOf(el);
-    if (el !== first && (!rows.whole || rows.left !== left || picked.some((p) => els[p.index].contains(el) || el.contains(els[p.index])))) rest.push(i);
-    else picked.push({ index: i, ...rows });
-  }
-  held.places = picked.map(({ index, left, top }) => [els[index], left, top]);
-  for (const p of picked) uncover(els[p.index], p);
-  for (const p of picked) mark(els[p.index], 'drawn');
-  const wide = Math.max(root.scrollWidth, document.body.scrollWidth), tall = Math.max(root.scrollHeight, document.body.scrollHeight);
-  return { rest, picked: picked.map((p) => ({ index: p.index, left: p.left + Math.round(scrollX), top: Math.ceil(p.top + scrollY), bottom: Math.floor(p.bottom + scrollY) }))
-    .filter((p) => p.left < wide && p.top >= 0 && p.bottom <= tall && p.bottom > p.top) };
+  for (const c of covers) if (!picked.some((p) => c.contains(p.el))) mark(c, 'cover');
+  for (const p of picked) mark(p.el, 'drawn');
+  held.places = picked;
+  return { rest, picked: picked.map(({ index, left, top, bottom }) => ({ index, left, top: Math.ceil(top), bottom: Math.floor(bottom) }))
+    .filter((p) => p.left >= outside && p.left + inside <= innerWidth && p.bottom > p.top) };
 }
 """
 
 BARE_JS = r"""
 () => {
-  for (const { el } of window.__boxEdge.marked) {
-    if (el.dataset.boxEdge !== 'drawn') continue;
-    el.dataset.boxEdge = 'bare';
+  for (const el of document.querySelectorAll('[data-box-edge="drawn"]')) {
+    el.dataset.boxEdge = ['bare', ...window.__boxEdge.spanning(el)].join(' ');
     for (const [name, value] of [['background', 'none'], ['border-color', 'transparent'], ['border-image', 'none'], ['box-shadow', 'none']])
       el.style.setProperty(name, value, 'important');
   }
 }
 """
 
-MOVED_JS = r"""
-() => window.__boxEdge.places.some(([el, left, top]) => { const at = window.__boxEdge.rowsOf(el); return at.left !== left || at.top !== top; })
+UNMARK_JS = r"""
+() => {
+  const held = window.__boxEdge;
+  const moved = (held.places || []).some(({ el, left, top }) => { const at = held.rowsOf(el); return at.left !== left || at.top !== top; });
+  for (const el of document.querySelectorAll('[data-box-edge]')) {
+    if ('boxEdgeStyle' in el.dataset) el.style.cssText = el.dataset.boxEdgeStyle; else el.removeAttribute('style');
+    delete el.dataset.boxEdge;
+    delete el.dataset.boxEdgeStyle;
+  }
+  return moved;
+}
 """
 
-UNSCROLL_JS = r"""
+RELEASE_JS = r"""
 () => {
-  for (const [el, [top, left]] of window.__boxEdge?.scrolled || []) el.scrollTo({ top, left, behavior: 'instant' });
-  window.__boxEdge?.scrolled.clear();
+  const { sheet, scrolled } = window.__boxEdge;
+  for (const [el, [top, left]] of scrolled) el.scrollTo({ top, left, behavior: 'instant' });
+  document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet);
+  delete window.__boxEdge;
 }
 """
 
@@ -136,7 +158,7 @@ def seen(step):
     return np.abs(np.median(step, axis=0)) >= floor  # ruling:R937-2
 
 
-def shown(page, boxes):
+def pictured(page, boxes):
     top = min(b["top"] for b in boxes)
     clip = {
         "x": boxes[0]["left"] - OUTSIDE,
@@ -144,40 +166,36 @@ def shown(page, boxes):
         "width": OUTSIDE + INSIDE,
         "height": max(b["bottom"] for b in boxes) - top,
     }
-    rows = {b["index"]: slice(b["top"] - top, b["bottom"] - top) for b in boxes}
+    png = page.screenshot(clip=clip, scale="css", animations="disabled")
+    shot = np.asarray(Image.open(io.BytesIO(png)).convert("RGB"))
+    return {
+        b["index"]: steps(shot, slice(b["top"] - top, b["bottom"] - top)) for b in boxes
+    }
 
-    def shot():
-        return page_shot.rgb(page, clip, scale="css", animations="disabled")
 
-    drawn = shot()
-    stepped = {i: r for i, r in rows.items() if seen(steps(drawn, r)).any()}
-    if not stepped:
+def edges_drawn(page, boxes):
+    drawn = {i: s for i, s in pictured(page, boxes).items() if seen(s).any()}
+    if not drawn:
         return set()
     page.evaluate(BARE_JS)
-    bare = shot()
-    return {
-        i
-        for i, r in stepped.items()
-        if (
-            seen(steps(drawn, r)) & seen(steps(drawn, r) - steps(bare, r))
-        ).any()  # ruling:R937-2
-    }
+    bare = pictured(page, [b for b in boxes if b["index"] in drawn])
+    own = {i: seen(s) & seen(s - bare[i]) for i, s in drawn.items()}  # ruling:R937-2
+    return {i for i, channels in own.items() if channels.any()}
 
 
 def visible(page, boxes):
     out, rest, retries = set(), list(boxes), RETRIES
+    page.evaluate(HOLD_JS, HIDE_CSS)
     try:
-        while rest:
-            got = page.evaluate(PICK_JS, [rest, HIDE_CSS])
-            found = shown(page, got["picked"]) if got["picked"] else set()
-            moved = got["picked"] and page.evaluate(MOVED_JS)
-            page.evaluate(UNMARK_JS)
-            if moved and retries:
+        while rest := page.evaluate(PLACE_JS, [rest, IMAGE_WAIT_MS]):
+            got = page.evaluate(PICK_JS, [rest, OUTSIDE, INSIDE])
+            found = edges_drawn(page, got["picked"]) if got["picked"] else set()
+            if page.evaluate(UNMARK_JS) and retries:
                 retries -= 1
                 continue
             out |= found
-            rest = got["rest"]
+            rest, retries = got["rest"], RETRIES
     finally:
         page.evaluate(UNMARK_JS)
-        page.evaluate(UNSCROLL_JS)
+        page.evaluate(RELEASE_JS)
     return out

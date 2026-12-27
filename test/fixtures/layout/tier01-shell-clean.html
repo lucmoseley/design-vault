@@ -7,7 +7,7 @@
 <title>Cards on the shared edge in a main that scrolls by itself, on a page that refuses added style tags, drops its loader on the first scroll and opens a tall consent sheet</title>
 <style nonce="fixture">
   body { margin: 0; font: 16px/1.5 sans-serif; background: #fff; }
-  main { height: 100vh; overflow-y: auto; scroll-behavior: smooth; }
+  main { height: 40vh; margin: 30vh 0; overflow-y: auto; scroll-behavior: smooth; }
   section { padding: 16px 32px; }
   .cards > div { padding: 32px; background: #eee; transition: background .5s; }
   .wide > div { width: 640px; }
@@ -21,6 +21,8 @@
   <section><h2>Getting here</h2><p><a class="book" href="#book">Book</a></p><p>Two ways in from the airport.</p></section>
   <section class="tall"><h2>By train</h2><p>From the main station.</p></section>
   <section class="cards"><div><h2>By bus</h2></div></section>
+  <section class="cards"><div><h2>By van</h2></div></section>
+  <section class="cards"><div><h2>By taxi</h2></div></section>
   <section class="tall"><h2>By tram</h2><p>From the old town.</p></section>
   <section class="cards"><div><h2>By ferry</h2></div></section>
   <section class="tall"><h2>On foot</h2><p>From the harbour.</p></section>

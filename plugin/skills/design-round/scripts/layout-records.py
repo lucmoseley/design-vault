@@ -440,12 +440,13 @@ READ_JS = (
 
   if (on('text-edge')) {
     window.__textBoxes = [];
+    const pathOf = (e) => (e ? [[e, [...(e.parentElement?.children || [])].indexOf(e)], ...pathOf(e.parentElement)] : []);
     const startsOf = (t) => {
       const [first] = textNodes(t).map((n) => ({ holder: n.parentElement, left: Math.min(...rectsOf(n).map((r) => r.left)) })).sort((a, b) => a.left - b.left);
       const text = Math.round(first.left), boxes = [];
       for (let e = first.holder; e !== main; e = e.parentElement) {
         const left = Math.round(box(e).left);
-        if (box(e).left > EDGE && left !== text) boxes.push([window.__textBoxes.push(e) - 1, left]); // ruling:R905-2
+        if (box(e).left > EDGE && left !== text) boxes.push([window.__textBoxes.push(pathOf(e)) - 1, left]); // ruling:R905-2
       }
       return { text, boxes };
     };
