@@ -305,16 +305,52 @@ class Reads(unittest.TestCase):
             [
                 {"li#own": (3, "pass"), "li#none": (1, "pass")},
                 {"li#own": (1, "pass"), "li#none": (0, "miss")},
-                {"li#own": (3, "pass"), "li#none": (None, "miss")},
+                {"li#own": (None, "miss"), "li#none": (None, "miss")},
             ],
         )
 
+    def test_a_measure_counts_only_lines_whose_text_runs_on_874(self):
+        wraps = "aaaa bbbb cccc dddd"
+        style = "div,p{width:10ch;margin:0;font:16px monospace}"
+        for name, body, want in (
+            ("one paragraph", wraps, 10),
+            ("one-line blocks", "<div>aa</div><div>bb</div><div>cc</div>", None),
+            (
+                "short blocks around a wrapped one",
+                f"<div>a</div><div>{wraps}</div><div>b</div>",
+                10,
+            ),
+            ("a run cut by a nested paragraph", "aa<p>long</p>bb<p>long</p>cc", None),
+            ("an inline child", "aaaa <b>bbbb</b> cccc dddd", 9),
+            *(
+                (name, f"aaaa bbbb<i style='{css}'></i> cccc dddd", 9)
+                for name, css in (
+                    ("a hidden child", "display:none"),
+                    ("a child with no box", "display:contents"),
+                    ("an inline block", "display:inline-block"),
+                    ("a floated child", "float:right"),
+                    ("an absolute child", "position:absolute"),
+                    ("a fixed child", "position:fixed"),
+                )
+            ),
+            ("a raised last word", "aaaa bbbb cccc <sup>dd</sup>", 10),
+        ):
+            with self.subTest(name):
+                (got,) = values(
+                    f"data:text/html,<style>{style}</style><div id=w>{body}</div>",
+                    "A | css:#w | measure | present",
+                )
+                self.assertEqual(got["div#w"][0], want)
+
     def test_a_line_read_of_the_parent_is_not_the_elements_own_874(self):
-        got = values(
-            "data:text/html,<div>one<br>two<br><b id=b>three</b></div>",
-            "A | css:b | lines | = 1\nB | css:b where lines = 1 | parent lines | = 3",
-        )
-        self.assertEqual(got, [{"b#b": (1, "pass")}, {"b#b": (3, "pass")}])
+        for read in ("lines", "own-lines"):
+            with self.subTest(read):
+                got = values(
+                    "data:text/html,<div>one<br>two<br><b id=b>three</b></div>",
+                    f"A | css:b | {read} | = 1\n"
+                    f"B | css:b where {read} = 1 | parent {read} | = 3",
+                )
+                self.assertEqual(got, [{"b#b": (1, "pass")}, {"b#b": (3, "pass")}])
 
     def test_a_value_it_cannot_compare_is_not_judged(self):
         (got,) = values(CASCADE, "A | css:#var-short | style:margin | >= 4px\n")
