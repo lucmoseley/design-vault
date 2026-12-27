@@ -781,7 +781,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.new-tab-mark
 - applies-when: web-surface; every link that opens a new tab or window
-- question: Does each link that opens a new tab say so in its own name, any words hidden for screen readers included ("opens in new tab")?
+- question: Does the accessible name of each link that opens a new tab warn of it, as "opens in new tab" does?
 - answered-by: script
 - writes: new-tab warning in the name
 - yields-to: none
