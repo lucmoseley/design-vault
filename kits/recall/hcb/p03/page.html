@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TerraForward — Climate Action Initiative</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --color-bg: #F4F8F4;
+      --color-bg-solid: #FFFFFF;
+      --color-surface: #ECF4EC;
+      --color-surface-strong: #DCEBDD;
+      --color-text: #102217;
+      --color-text-muted: #355244;
+      --color-heading: #0B1A11;
+      --color-primary: #146C43;
+      --color-primary-hover: #0F5A37;
+      --color-primary-soft: #E3F2E9;
+      --color-accent: #C73E1D;
+      --color-border: #C9DCCB;
+      --color-focus: #0A7A4B;
+      --color-shadow: rgba(16, 34, 23, 0.12);
+
+      --font-display: clamp(2rem, 5vw, 4rem);
+      --font-h1: clamp(1.5rem, 3vw, 2.5rem);
+      --font-h2: clamp(1.2rem, 2vw, 1.75rem);
+      --font-body: 1rem;
+      --font-caption: 0.875rem;
+      --font-metric: clamp(2rem, 4vw, 3.5rem);
+
+      --spacing-unit: 8px;
+      --space-1: 8px;
+      --space-2: 16px;
+      --space-3: 24px;
+      --space-4: 32px;
+      --space-5: 40px;
+      --space-6: 48px;
+      --space-7: 56px;
+      --space-8: 64px;
+      --space-9: 80px;
+      --space-10: 96px;
+
+      --radius-sm: 10px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --radius-pill: 999px;
+
+      --shadow-sm: 0 2px 10px var(--color-shadow);
+      --shadow-md: 0 8px 30px var(--color-shadow);
+
+      --container-max: 1200px;
+      --transition: 220ms ease;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      background-color: var(--color-bg);
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--color-bg);
+      color: var(--color-text);
+      font-family: "Inter", sans-serif;
+      font-size: var(--font-body);
+      line-height: 1.65;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    img {
+      display: block;
+      max-width: 100%;
+      height: auto;
+    }
+
+    button, input, select {
+      font: inherit;
+    }
+
+    :focus-visible {
+      outline: 3px solid var(--color-focus);
+      outline-offset: 2px;
+      border-radius: 6px;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: 0 var(--space-3);
+    }
+
+    .section {
+      padding: var(--space-8) 0;
+    }
+
+    .section-alt {
+      background-color: var(--color-surface);
+      border-top: 1px solid var(--color-border);
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .eyebrow {
+      font-size: var(--font-caption);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      font-weight: 700;
+      color: var(--color-primary);
+      margin-bottom: var(--space-2);
+    }
+
+    .title {
+      font-family: "Manrope", sans-serif;
+      color: var(--color-heading);
+      font-weight: 800;
+      line-height: 1.2;
+    }
+
+    .text-muted {
+      color: var(--color-text-muted);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      padding: 12px 22px;
+      border-radius: var(--radius-pill);
+      font-weight: 700;
+      border: 2px solid transparent;
+      cursor: pointer;
+      transition: transform var(--transition), background-color var(--transition), border-color var(--transition), color var(--transition), box-shadow var(--transition);
+      min-height: 44px;
+    }
+
+    .btn-primary {
+      background-color: var(--color-primary);
+      color: #FFFFFF;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .btn-primary:hover,
+    .btn-primary:focus-visible {
+      background-color: var(--color-primary-hover);
+      transform: translateY(-1px);
+    }
+
+    .btn-primary:active {
+      transform: translateY(0);
+    }
+
+    .btn-secondary {
+      background-color: #FFFFFF;
+      color: var(--color-primary);
+      border-color: var(--color-primary);
+    }
+
+    .btn-secondary:hover,
+    .btn-secondary:focus-visible {
+      background-color: var(--color-primary-soft);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary:active {
+      transform: translateY(0);
+    }
+
+    .top-alert {
+      background-color: #0F5A37;
+      color: #EAF7EF;
+      padding: var(--space-1) var(--space-3);
+    }
+
+    .top-alert-inner {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      justify-content: center;
+      position: relative;
+      padding-right: 40px;
+      text-align: center;
+    }
+
+    .top-alert-text {
+      font-size: var(--font-caption);
+      font-weight: 600;
+    }
+
+    .top-alert-badge {
+      color: #FFFFFF;
+      background-color: rgba(255, 255, 255, 0.14);
+      border-radius: var(--radius-pill);
+      padding: 3px 10px;
+      margin-right: var(--space-1);
+    }
+
+    .top-alert-close {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      border: none;
+      background-color: transparent;
+      color: #EAF7EF;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      cursor: pointer;
+      transition: background-color var(--transition);
+    }
+
+    .top-alert-close:hover,
+    .top-alert-close:focus-visible {
+      background-color: rgba(255, 255, 255, 0.2);
+    }
+
+    .top-alert-hidden {
+      display: none;
+    }
+
+    .nav {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background-color: rgba(244, 248, 244, 0.95);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid transparent;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .nav-scrolled {
+      border-color: var(--color-border);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .nav-inner {
+      max-width: var(--container-max);
+      margin: 0 auto;
+      padding: var(--space-2) var(--space-3);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-2);
+    }
+
+    .nav-brand {
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 1.1rem;
+      color: var(--color-heading);
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      flex-shrink: 0;
+    }
+
+    .nav-brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      background-color: var(--color-primary);
+      color: #FFFFFF;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.8rem;
+    }
+
+    .nav-links {
+      display: none;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .nav-link {
+      font-weight: 600;
+      color: var(--color-text-muted);
+      padding: 4px 2px;
+      border-bottom: 2px solid transparent;
+      transition: color var(--transition), border-color var(--transition);
+    }
+
+    .nav-link:hover,
+    .nav-link:focus-visible {
+      color: var(--color-primary);
+    }
+
+    .nav-link.is-active {
+      color: var(--color-primary);
+      border-bottom-color: var(--color-primary);
+    }
+
+    .nav-actions {
+      display: none;
+      align-items: center;
+      gap: var(--space-1);
+    }
+
+    .mobile-toggle {
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      width: 42px;
+      height: 42px;
+      background-color: #FFFFFF;
+      color: var(--color-heading);
+      cursor: pointer;
+      transition: background-color var(--transition), border-color var(--transition);
+    }
+
+    .mobile-toggle:hover,
+    .mobile-toggle:focus-visible {
+      background-color: var(--color-surface);
+      border-color: var(--color-primary);
+    }
+
+    .mobile-menu {
+      display: none;
+      background-color: #FFFFFF;
+      border-top: 1px solid var(--color-border);
+      padding: var(--space-3);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .mobile-menu.is-active {
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .mobile-link {
+      display: block;
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      font-weight: 600;
+      color: var(--color-text);
+      border: 1px solid transparent;
+      transition: background-color var(--transition), border-color var(--transition), color var(--transition);
+    }
+
+    .mobile-link:hover,
+    .mobile-link:focus-visible {
+      background-color: var(--color-surface);
+      border-color: var(--color-border);
+      color: var(--color-primary);
+    }
+
+    .hero {
+      position: relative;
+      min-height: 78vh;
+      display: flex;
+      align-items: center;
+      isolation: isolate;
+      overflow: hidden;
+    }
+
+    .hero-media {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+    }
+
+    .hero-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+    }
+
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(95deg, rgba(11, 26, 17, 0.82) 0%, rgba(11, 26, 17, 0.56) 45%, rgba(11, 26, 17, 0.4) 100%);
+    }
+
+    .hero-content {
+      width: 100%;
+      max-width: 760px;
+      color: #FFFFFF;
+      padding: var(--space-9) var(--space-3) var(--space-8);
+    }
+
+    .hero-kicker {
+      display: inline-block;
+      margin-bottom: var(--space-2);
+      font-size: var(--font-caption);
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: #CCF3DD;
+    }
+
+    .hero-title {
+      font-family: "Manrope", sans-serif;
+      font-size: var(--font-display);
+      line-height: 1.08;
+      font-weight: 800;
+      margin-bottom: var(--space-2);
+    }
+
+    .hero-subtitle {
+      max-width: 62ch;
+      margin-bottom: var(--space-4);
+      color: #E3EFE8;
+      font-size: 1.06rem;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .metrics-head {
+      margin-bottom: var(--space-4);
+      max-width: 720px;
+    }
+
+    .metrics-title {
+      font-size: var(--font-h1);
+      margin-bottom: var(--space-2);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-2);
+    }
+
+    .metric-card {
+      background-color: var(--color-bg-solid);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .metric-value {
+      font-family: "Manrope", sans-serif;
+      font-size: var(--font-metric);
+      line-height: 1.05;
+      font-weight: 800;
+      color: var(--color-primary);
+      margin-bottom: var(--space-1);
+    }
+
+    .metric-copy {
+      color: var(--color-text-muted);
+      max-width: 28ch;
+    }
+
+    .work-head {
+      max-width: 760px;
+      margin-bottom: var(--space-5);
+    }
+
+    .work-title {
+      font-size: var(--font-h1);
+      margin-bottom: var(--space-2);
+    }
+
+    .story-row {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-3);
+      margin-bottom: var(--space-5);
+      align-items: center;
+    }
+
+    .story-row:last-child {
+      margin-bottom: 0;
+    }
+
+    .story-media {
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      min-height: 250px;
+      border: 1px solid var(--color-border);
+      box-shadow: var(--shadow-sm);
+      background-color: var(--color-surface);
+    }
+
+    .story-image {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .story-body {
+      background-color: var(--color-bg-solid);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-md);
+      padding: var(--space-3);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .story-title {
+      font-size: var(--font-h2);
+      margin-bottom: var(--space-1);
+    }
+
+    .story-text {
+      color: var(--color-text-muted);
+      margin-bottom: var(--space-2);
+    }
+
+    .cta-panel {
+      background-color: var(--color-bg-solid);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      box-shadow: var(--shadow-md);
+      display: grid;
+      gap: var(--space-3);
+      align-items: center;
+    }
+
+    .cta-title {
+      font-size: var(--font-h1);
+      margin-bottom: var(--space-1);
+    }
+
+    .cta-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    .donate-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-4);
+      align-items: start;
+    }
+
+    .donate-card {
+      background-color: var(--color-bg-solid);
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      box-shadow: var(--shadow-md);
+    }
+
+    .donate-title {
+      font-size: var(--font-h1);
+      margin-bottom: var(--space-1);
+    }
+
+    .amount-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--space-1);
+      margin: var(--space-3) 0;
+    }
+
+    .amount-btn {
+      border: 1px solid var(--color-border);
+      background-color: #FFFFFF;
+      color: var(--color-heading);
+      border-radius: var(--radius-sm);
+      min-height: 44px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: border-color var(--transition), background-color var(--transition), color var(--transition);
+    }
+
+    .amount-btn:hover,
+    .amount-btn:focus-visible {
+      border-color: var(--color-primary);
+      background-color: var(--color-primary-soft);
+      color: var(--color-primary);
+    }
+
+    .amount-btn.is-active {
+      border-color: var(--color-primary);
+      background-color: var(--color-primary);
+      color: #FFFFFF;
+    }
+
+    .form-grid {
+      display: grid;
+      gap: var(--space-2);
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .label {
+      font-size: var(--font-caption);
+      font-weight: 700;
+      color: var(--color-text);
+    }
+
+    .input {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid var(--color-border);
+      border-radius: var(--radius-sm);
+      background-color: #FFFFFF;
+      color: var(--color-text);
+      padding: 10px 12px;
+      transition: border-color var(--transition), box-shadow var(--transition);
+    }
+
+    .input:focus {
+      outline: none;
+      border-color: var(--color-primary);
+      box-shadow: 0 0 0 3px rgba(20, 108, 67, 0.16);
+    }
+
+    .form-note {
+      font-size: var(--font-caption);
+      color: var(--color-text-muted);
+    }
+
+    .form-success {
+      display: none;
+      margin-top: var(--space-2);
+      padding: 10px 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--color-primary-soft);
+      color: var(--color-primary-hover);
+      font-weight: 700;
+      font-size: var(--font-caption);
+    }
+
+    .form-success.is-visible {
+      display: block;
+    }
+
+    .donate-media {
+      border-radius: var(--radius-lg);
+      overflow: hidden;
+      border: 1px solid var(--color-border);
+      min-height: 340px;
+      box-shadow: var(--shadow-sm);
+      background-color: var(--color-surface);
+    }
+
+    .footer {
+      padding: var(--space-6) 0 var(--space-3);
+      background-color: #EAF2EA;
+      border-top: 1px solid var(--color-border);
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: var(--space-3);
+    }
+
+    .footer-title {
+      font-family: "Manrope", sans-serif;
+      font-size: 1rem;
+      font-weight: 800;
+      color: var(--color-heading);
+      margin-bottom: var(--space-1);
+    }
+
+    .footer-copy {
+      color: var(--color-text-muted);
+      font-size: var(--font-caption);
+      max-width: 45ch;
+    }
+
+    .footer-link {
+      display: inline-block;
+      color: var(--color-text-muted);
+      font-weight: 600;
+      margin-right: var(--space-2);
+      margin-bottom: var(--space-1);
+      transition: color var(--transition);
+    }
+
+    .footer-link:hover,
+    .footer-link:focus-visible {
+      color: var(--color-primary);
+    }
+
+    .footer-bottom {
+      margin-top: var(--space-4);
+      padding-top: var(--space-2);
+      border-top: 1px solid var(--color-border);
+      color: var(--color-text-muted);
+      font-size: var(--font-caption);
+    }
+
+    .fade-in {
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 500ms ease, transform 500ms ease;
+    }
+
+    .fade-in.in-view {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (min-width: 600px) {
+      .metrics-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .footer-grid {
+        grid-template-columns: 1.3fr 1fr;
+      }
+    }
+
+    @media (min-width: 900px) {
+      .nav-links {
+        display: flex;
+      }
+
+      .nav-actions {
+        display: flex;
+      }
+
+      .mobile-toggle {
+        display: none;
+      }
+
+      .mobile-menu {
+        display: none !important;
+      }
+
+      .story-row {
+        grid-template-columns: 1fr 1fr;
+        gap: var(--space-4);
+      }
+
+      .story-row.reverse .story-media {
+        order: 2;
+      }
+
+      .story-row.reverse .story-body {
+        order: 1;
+      }
+
+      .donate-grid {
+        grid-template-columns: 1.1fr 1fr;
+      }
+    }
+
+    @media (min-width: 1200px) {
+      .metrics-grid {
+        grid-template-columns: repeat(4, 1fr);
+      }
+
+      .section {
+        padding: var(--space-10) 0;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      html {
+        scroll-behavior: auto;
+      }
+
+      .fade-in,
+      .btn,
+      .nav,
+      .amount-btn {
+        transition: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="top-alert" id="top-alert" role="region" aria-label="Campaign announcement">
+      <div class="top-alert-inner">
+        <p class="top-alert-text">
+          <span class="top-alert-badge">Urgent</span>
+          Restoration teams are scaling after severe wildfire loss — help fund this month’s field operations.
+        </p>
+        <a class="btn btn-secondary" href="#donate">Donate Now</a>
+        <button class="top-alert-close" id="top-alert-close" aria-label="Dismiss announcement">✕</button>
+      </div>
+    </div>
+
+    <nav class="nav" id="site-nav" aria-label="Main navigation">
+      <div class="nav-inner">
+        <a href="#home" class="nav-brand" aria-label="TerraForward home">
+          <span class="nav-brand-mark" aria-hidden="true">🌱</span>
+          TerraForward
+        </a>
+
+        <div class="nav-links" role="list">
+          <a class="nav-link route-link" href="#home">Home</a>
+          <a class="nav-link route-link" href="#impact">Impact</a>
+          <a class="nav-link route-link" href="#work">Our Work</a>
+          <a class="nav-link route-link" href="#get-involved">Get Involved</a>
+          <a class="nav-link route-link" href="#donate">Donate</a>
+        </div>
+
+        <div class="nav-actions">
+          <a class="btn btn-secondary route-link" href="#get-involved">Volunteer</a>
+          <a class="btn btn-primary route-link" href="#donate">Donate Now</a>
+        </div>
+
+        <button class="mobile-toggle" id="mobile-toggle" aria-label="Open mobile menu" aria-expanded="false" aria-controls="mobile-menu">☰</button>
+      </div>
+
+      <div class="mobile-menu" id="mobile-menu">
+        <a class="mobile-link route-link" href="#home">Home</a>
+        <a class="mobile-link route-link" href="#impact">Impact</a>
+        <a class="mobile-link route-link" href="#work">Our Work</a>
+        <a class="mobile-link route-link" href="#get-involved">Volunteer</a>
+        <a class="mobile-link route-link" href="#donate">Donate Now</a>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero" id="home" aria-labelledby="hero-title">
+      <div class="hero-media" aria-hidden="true">
+        <img class="hero-image" src="https://images.unsplash.com/photo-1542601906990-b4d3fb778b09?auto=format&fit=crop&w=1800&q=80" alt="" loading="eager" />
+      </div>
+      <div class="hero-overlay" aria-hidden="true"></div>
+      <div class="container">
+        <div class="hero-content">
+          <p class="hero-kicker">Community-Led Climate Action</p>
+          <h1 class="hero-title" id="hero-title">Restore ecosystems, support communities, and protect our climate now.</h1>
+          <p class="hero-subtitle">
+            TerraForward partners with local leaders, researchers, and volunteers to deliver measurable restoration and resilience where climate risk is highest.
+          </p>
+          <div class="hero-actions">
+            <a class="btn btn-primary route-link" href="#donate" data-cta="donate">Donate Now</a>
+            <a class="btn btn-secondary route-link" href="#get-involved" data-cta="volunteer">Volunteer</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="impact" aria-labelledby="impact-title">
+      <div class="container">
+        <div class="metrics-head fade-in">
+          <p class="eyebrow">Data Highlights</p>
+          <h2 class="title metrics-title" id="impact-title">Trusted impact, reported with clarity.</h2>
+          <p class="text-muted">Every metric is verified with local partners and independent field documentation.</p>
+        </div>
+
+        <div class="metrics-grid">
+          <article class="metric-card fade-in" aria-label="14 point 8 million seedlings restored">
+            <p class="metric-value">14.8M</p>
+            <p class="metric-copy">native seedlings restored across river basins, mangroves, and degraded forest corridors.</p>
+          </article>
+          <article class="metric-card fade-in" aria-label="270 community climate teams">
+            <p class="metric-value">270</p>
+            <p class="metric-copy">community climate teams trained in restoration, wildfire prevention, and water stewardship.</p>
+          </article>
+          <article class="metric-card fade-in" aria-label="1 point 9 million people reached">
+            <p class="metric-value">1.9M</p>
+            <p class="metric-copy">people reached through clean-energy access, adaptation workshops, and local resilience programs.</p>
+          </article>
+          <article class="metric-card fade-in" aria-label="860 thousand tons of emissions reduced">
+            <p class="metric-value">860K</p>
+            <p class="metric-copy">tons of annual emissions reduced through reforestation and community-scale renewable projects.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="work" aria-labelledby="work-title">
+      <div class="container">
+        <div class="work-head fade-in">
+          <p class="eyebrow">Our Work</p>
+          <h2 class="title work-title" id="work-title">Documentary-grounded work with people at the center.</h2>
+          <p class="text-muted">From restoration to research, our field teams work alongside communities most affected by climate disruption.</p>
+        </div>
+
+        <article class="story-row fade-in">
+          <div class="story-media">
+            <img class="story-image" src="https://images.unsplash.com/photo-1559027615-cd4628902d4a?auto=format&fit=crop&w=1200&q=80" alt="Community volunteers cleaning a coastline together" loading="lazy" />
+          </div>
+          <div class="story-body">
+            <p class="eyebrow">Community Action</p>
+            <h3 class="title story-title">Local leaders driving restoration from the ground up.</h3>
+            <p class="story-text">We equip neighborhood teams with tools, small grants, and training so restoration plans are designed and owned locally.</p>
+            <a class="btn btn-secondary route-link" href="#get-involved">Volunteer</a>
+          </div>
+        </article>
+
+        <article class="story-row reverse fade-in">
+          <div class="story-media">
+            <img class="story-image" src="https://images.unsplash.com/photo-1473448912268-2022ce9509d8?auto=format&fit=crop&w=1200&q=80" alt="Field researchers documenting biodiversity in dense forest" loading="lazy" />
+          </div>
+          <div class="story-body">
+            <p class="eyebrow">Field Research</p>
+            <h3 class="title story-title">Science-led decisions that strengthen outcomes.</h3>
+            <p class="story-text">Our research partners track survival rates, soil recovery, and biodiversity return to ensure every intervention is measurable and effective.</p>
+            <a class="btn btn-secondary route-link" href="#impact">View Impact</a>
+          </div>
+        </article>
+
+        <article class="story-row fade-in">
+          <div class="story-media">
+            <img class="story-image" src="https://images.unsplash.com/photo-1509391366360-2e959784a276?auto=format&fit=crop&w=1200&q=80" alt="Solar panels installed near a rural settlement" loading="lazy" />
+          </div>
+          <div class="story-body">
+            <p class="eyebrow">Clean Energy Access</p>
+            <h3 class="title story-title">Resilient energy for climate-vulnerable communities.</h3>
+            <p class="story-text">We co-finance community solar and storage systems that reduce fuel dependence while improving health, education, and economic stability.</p>
+            <a class="btn btn-secondary route-link" href="#donate">Donate Now</a>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="get-involved" aria-labelledby="involved-title">
+      <div class="container">
+        <div class="cta-panel fade-in">
+          <div>
+            <p class="eyebrow">Take Action</p>
+            <h2 class="title cta-title" id="involved-title">Two ways to help this week.</h2>
+            <p class="text-muted">Your support funds urgent restoration while your time strengthens local climate resilience teams.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn-primary route-link" href="#donate" data-cta="donate">Donate Now</a>
+            <a class="btn btn-secondary route-link" href="#donate" data-cta="volunteer">Volunteer</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="donate" aria-labelledby="donate-title">
+      <div class="container">
+        <div class="donate-grid">
+          <div class="donate-card fade-in">
+            <p class="eyebrow">Support the Mission</p>
+            <h2 class="title donate-title" id="donate-title">Fund urgent restoration today.</h2>
+            <p class="text-muted">Choose an amount and we’ll direct it to high-priority field operations this month.</p>
+
+            <div class="amount-grid" role="group" aria-label="Select donation amount">
+              <button class="amount-btn" type="button" data-amount="25">$25</button>
+              <button class="amount-btn" type="button" data-amount="50">$50</button>
+              <button class="amount-btn" type="button" data-amount="100">$100</button>
+              <button class="amount-btn" type="button" data-amount="250">$250</button>
+              <button class="amount-btn" type="button" data-amount="500">$500</button>
+              <button class="amount-btn" type="button" data-amount="1000">$1000</button>
+            </div>
+
+            <form class="form-grid" id="donation-form" aria-label="Donation interest form">
+              <div class="field">
+                <label class="label" for="donor-name">Full name</label>
+                <input class="input" id="donor-name" name="donor-name" autocomplete="name" required />
+              </div>
+              <div class="field">
+                <label class="label" for="donor-email">Email address</label>
+                <input class="input" id="donor-email" name="donor-email" type="email" autocomplete="email" required />
+              </div>
+              <div class="field">
+                <label class="label" for="volunteer-interest">Volunteer interest (optional)</label>
+                <select class="input" id="volunteer-interest" name="volunteer-interest">
+                  <option value="">Select an area</option>
+                  <option value="restoration">Restoration events</option>
+                  <option value="research-support">Research support</option>
+                  <option value="community-outreach">Community outreach</option>
+                </select>
+              </div>
+              <button class="btn btn-primary" type="submit">Confirm Support</button>
+              <p class="form-note">We’ll send a secure contribution link and next steps.</p>
+              <p class="form-success" id="donation-success" role="status" aria-live="polite">Thank you — your support details have been saved.</p>
+            </form>
+          </div>
+
+          <div class="donate-media fade-in">
+            <img class="story-image" src="https://images.unsplash.com/photo-1583212292454-1fe6229603b7?auto=format&fit=crop&w=1200&q=80" alt="Divers restoring coral reef habitat in clear blue water" loading="lazy" />
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer" role="contentinfo">
+    <div class="container">
+      <div class="footer-grid">
+        <section>
+          <h3 class="footer-title">TerraForward</h3>
+          <p class="footer-copy">A nonprofit climate initiative advancing restoration, research, and community resilience with transparent impact reporting.</p>
+        </section>
+
+        <nav aria-label="Footer links">
+          <h3 class="footer-title">Quick Links</h3>
+          <a class="footer-link route-link" href="#home">Home</a>
+          <a class="footer-link route-link" href="#impact">Impact</a>
+          <a class="footer-link route-link" href="#work">Our Work</a>
+          <a class="footer-link route-link" href="#get-involved">Volunteer</a>
+          <a class="footer-link route-link" href="#donate">Donate</a>
+        </nav>
+      </div>
+      <p class="footer-bottom">© 2026 TerraForward. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+
+      var LS_ALERT = "climate_alert_dismissed";
+      var LS_ROUTE = "climate_preferred_route";
+      var LS_LAST_CTA = "climate_last_cta";
+      var LS_AMOUNT = "climate_donation_amount";
+      var LS_NAME = "climate_form_name";
+      var LS_EMAIL = "climate_form_email";
+      var LS_INTEREST = "climate_volunteer_interest";
+      var LS_SUBMITTED = "climate_form_submitted";
+
+      var alertBar = document.getElementById("top-alert");
+      var alertClose = document.getElementById("top-alert-close");
+      var nav = document.getElementById("site-nav");
+      var mobileToggle = document.getElementById("mobile-toggle");
+      var mobileMenu = document.getElementById("mobile-menu");
+      var routeLinks = document.querySelectorAll(".route-link");
+      var ctaLinks = document.querySelectorAll("[data-cta]");
+      var amountButtons = document.querySelectorAll(".amount-btn");
+      var donationForm = document.getElementById("donation-form");
+      var donorName = document.getElementById("donor-name");
+      var donorEmail = document.getElementById("donor-email");
+      var volunteerInterest = document.getElementById("volunteer-interest");
+      var donationSuccess = document.getElementById("donation-success");
+      var reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      function lsGet(key) {
+        try { return localStorage.getItem(key); } catch (e) { return null; }
+      }
+
+      function lsSet(key, value) {
+        try { localStorage.setItem(key, value); } catch (e) {}
+      }
+
+      function applySavedAlert() {
+        if (lsGet(LS_ALERT) === "true") {
+          alertBar.classList.add("top-alert-hidden");
+        }
+      }
+
+      function closeAlert() {
+        alertBar.classList.add("top-alert-hidden");
+        lsSet(LS_ALERT, "true");
+      }
+
+      function setNavScrolled() {
+        if (window.scrollY > 24) {
+          nav.classList.add("nav-scrolled");
+        } else {
+          nav.classList.remove("nav-scrolled");
+        }
+      }
+
+      function setActiveLinks(hash) {
+        for (var i = 0; i < routeLinks.length; i++) {
+          var href = routeLinks[i].getAttribute("href");
+          if (href === hash && routeLinks[i].classList.contains("nav-link")) {
+            routeLinks[i].classList.add("is-active");
+          } else if (routeLinks[i].classList.contains("nav-link")) {
+            routeLinks[i].classList.remove("is-active");
+          }
+        }
+      }
+
+      function handleRoute(isInitial) {
+        var hash = window.location.hash || "#home";
+        var target = document.querySelector(hash);
+
+        if (!target) {
+          hash = "#home";
+          target = document.querySelector(hash);
+          if (history.replaceState) {
+            history.replaceState(null, "", hash);
+          } else {
+            window.location.hash = hash;
+          }
+        }
+
+        setActiveLinks(hash);
+        lsSet(LS_ROUTE, hash);
+
+        if (target && !isInitial) {
+          target.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "start" });
+        }
+      }
+
+      function toggleMobileMenu() {
+        var isOpen = mobileMenu.classList.toggle("is-active");
+        mobileToggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+        mobileToggle.setAttribute("aria-label", isOpen ? "Close mobile menu" : "Open mobile menu");
+      }
+
+      function closeMobileMenu() {
+        mobileMenu.classList.remove("is-active");
+        mobileToggle.setAttribute("aria-expanded", "false");
+        mobileToggle.setAttribute("aria-label", "Open mobile menu");
+      }
+
+      function setAmount(amount) {
+        for (var i = 0; i < amountButtons.length; i++) {
+          var btnAmount = amountButtons[i].getAttribute("data-amount");
+          if (btnAmount === amount) {
+            amountButtons[i].classList.add("is-active");
+            amountButtons[i].setAttribute("aria-pressed", "true");
+          } else {
+            amountButtons[i].classList.remove("is-active");
+            amountButtons[i].setAttribute("aria-pressed", "false");
+          }
+        }
+        lsSet(LS_AMOUNT, amount);
+      }
+
+      function restoreFormState() {
+        var savedName = lsGet(LS_NAME);
+        var savedEmail = lsGet(LS_EMAIL);
+        var savedInterest = lsGet(LS_INTEREST);
+        var savedAmount = lsGet(LS_AMOUNT);
+        var submitted = lsGet(LS_SUBMITTED);
+
+        if (savedName) donorName.value = savedName;
+        if (savedEmail) donorEmail.value = savedEmail;
+        if (savedInterest) volunteerInterest.value = savedInterest;
+        if (savedAmount) setAmount(savedAmount);
+        if (submitted === "true") donationSuccess.classList.add("is-visible");
+      }
+
+      function initFadeIn() {
+        var nodes = document.querySelectorAll(".fade-in");
+        if (!("IntersectionObserver" in window) || reduceMotion) {
+          for (var i = 0; i < nodes.length; i++) {
+            nodes[i].classList.add("in-view");
+          }
+          return;
+        }
+
+        var obs = new IntersectionObserver(function(entries) {
+          for (var j = 0; j < entries.length; j++) {
+            if (entries[j].isIntersecting) {
+              entries[j].target.classList.add("in-view");
+              obs.unobserve(entries[j].target);
+            }
+          }
+        }, { threshold: 0.2 });
+
+        for (var k = 0; k < nodes.length; k++) {
+          obs.observe(nodes[k]);
+        }
+      }
+
+      alertClose.addEventListener("click", closeAlert);
+      window.addEventListener("scroll", setNavScrolled, { passive: true });
+
+      mobileToggle.addEventListener("click", toggleMobileMenu);
+
+      document.addEventListener("keydown", function(e) {
+        if (e.key === "Escape") {
+          closeMobileMenu();
+        }
+      });
+
+      for (var i = 0; i < routeLinks.length; i++) {
+        routeLinks[i].addEventListener("click", function(e) {
+          var href = this.getAttribute("href");
+          if (!href || href.charAt(0) !== "#") return;
+          e.preventDefault();
+          closeMobileMenu();
+          if (window.location.hash === href) {
+            handleRoute(false);
+          } else {
+            window.location.hash = href;
+          }
+        });
+      }
+
+      for (var j = 0; j < ctaLinks.length; j++) {
+        ctaLinks[j].addEventListener("click", function() {
+          var value = this.getAttribute("data-cta");
+          if (value) lsSet(LS_LAST_CTA, value);
+        });
+      }
+
+      for (var k = 0; k < amountButtons.length; k++) {
+        amountButtons[k].addEventListener("click", function() {
+          setAmount(this.getAttribute("data-amount"));
+        });
+      }
+
+      donorName.addEventListener("input", function() { lsSet(LS_NAME, donorName.value); });
+      donorEmail.addEventListener("input", function() { lsSet(LS_EMAIL, donorEmail.value); });
+      volunteerInterest.addEventListener("change", function() { lsSet(LS_INTEREST, volunteerInterest.value); });
+
+      donationForm.addEventListener("submit", function(e) {
+        e.preventDefault();
+        if (!donationForm.checkValidity()) return;
+        lsSet(LS_NAME, donorName.value.trim());
+        lsSet(LS_EMAIL, donorEmail.value.trim());
+        lsSet(LS_INTEREST, volunteerInterest.value);
+        lsSet(LS_SUBMITTED, "true");
+        donationSuccess.classList.add("is-visible");
+      });
+
+      window.addEventListener("hashchange", function() { handleRoute(false); });
+
+      applySavedAlert();
+      restoreFormState();
+      setNavScrolled();
+      initFadeIn();
+
+      if (!window.location.hash) {
+        var preferred = lsGet(LS_ROUTE) || "#home";
+        window.location.hash = preferred;
+      } else {
+        handleRoute(true);
+      }
+    })();
+  </script>
+</body>
+</html>

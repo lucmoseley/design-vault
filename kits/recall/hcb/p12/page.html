@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Coursly - Online Learning Platform</title>
+  
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Phosphor Icons -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <style>
+    /* --- Design System & Variables --- */
+    :root {
+      /* Colors */
+      --color-bg: #f8f9fb;
+      --color-surface: #ffffff;
+      
+      /* Typography & UI Elements */
+      --color-text: #1a1f2e;
+      --color-text-muted: rgba(26, 31, 46, 0.6);
+      --color-border: #e2e4e9;
+      
+      /* Navigation Rail */
+      --color-nav-bg: #1a1f2e;
+      --color-nav-text: rgba(255, 255, 255, 0.6);
+      --color-nav-active-bg: rgba(255, 255, 255, 0.1);
+      
+      /* Accent */
+      --color-accent: #5b6af0;
+      --color-accent-hover: #4a57d4;
+      --color-accent-light: rgba(91, 106, 240, 0.1);
+      
+      /* Spacing (8px baseline) */
+      --space-1: 8px;
+      --space-2: 16px;
+      --space-3: 24px;
+      --space-4: 32px;
+      --space-5: 48px;
+      --space-6: 64px;
+      
+      /* Typography */
+      --font-family: 'Inter', sans-serif;
+      --radius-sm: 4px;
+      --radius-md: 8px;
+      --radius-lg: 12px;
+      --radius-full: 9999px;
+    }
+
+    /* --- Resets & Base --- */
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      background-color: var(--color-bg);
+      color: var(--color-text);
+      font-family: var(--font-family);
+      font-size: 16px;
+      line-height: 1.5;
+      height: 100%;
+      width: 100%;
+      overflow: hidden; /* Prevent body scroll, handled in main-area */
+      -webkit-font-smoothing: antialiased;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      border: none;
+      background: none;
+      cursor: pointer;
+      color: inherit;
+      text-align: left;
+      font-size: inherit;
+    }
+
+    ul {
+      list-style: none;
+    }
+
+    img, video {
+      max-width: 100%;
+      display: block;
+    }
+
+    /* Accessibility: Focus Styles */
+    :focus-visible {
+      outline: 2px solid var(--color-accent);
+      outline-offset: 2px;
+    }
+
+    /* --- Typography --- */
+    .text-title-xl { font-size: 2.5rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.02em; }
+    .text-title-lg { font-size: 1.75rem; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+    .text-title-md { font-size: 1.25rem; font-weight: 600; line-height: 1.3; }
+    .text-title-sm { font-size: 1rem; font-weight: 600; line-height: 1.4; }
+    
+    .text-body { font-size: 1rem; font-weight: 400; }
+    .text-body-sm { font-size: 0.875rem; font-weight: 400; }
+    .text-caption { font-size: 0.75rem; font-weight: 500; text-transform: uppercase; letter-spacing: 0.05em; }
+    
+    .text-muted { color: var(--color-text-muted); }
+    .text-accent { color: var(--color-accent); }
+    .font-medium { font-weight: 500; }
+
+    /* --- Utility Classes --- */
+    .mb-1 { margin-bottom: var(--space-1); }
+    .mb-2 { margin-bottom: var(--space-2); }
+    .mb-3 { margin-bottom: var(--space-3); }
+    .mb-4 { margin-bottom: var(--space-4); }
+    .mt-2 { margin-top: var(--space-2); }
+    .mt-4 { margin-top: var(--space-4); }
+    
+    .p-3 { padding: var(--space-3); }
+    .p-4 { padding: var(--space-4); }
+    
+    .w-full { width: 100%; }
+    .flex-1 { flex: 1; }
+    .flex-row { display: flex; flex-direction: row; align-items: center; }
+    .flex-col { display: flex; flex-direction: column; }
+    .gap-1 { gap: var(--space-1); }
+    .gap-2 { gap: var(--space-2); }
+    .gap-3 { gap: var(--space-3); }
+    .gap-4 { gap: var(--space-4); }
+
+    /* --- Layout --- */
+    .app-layout {
+      display: flex;
+      flex-direction: column-reverse; /* Mobile: nav at bottom */
+      height: 100vh;
+    }
+
+    .nav-rail {
+      background-color: var(--color-nav-bg);
+      display: flex;
+      flex-direction: row;
+      justify-content: space-around;
+      align-items: center;
+      padding: var(--space-2);
+      height: 72px;
+      flex-shrink: 0;
+      z-index: 20;
+    }
+
+    .main-area {
+      flex: 1;
+      overflow-y: auto;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .view-section {
+      display: none;
+      flex: 1;
+      padding: var(--space-3);
+      max-width: 1200px;
+      margin: 0 auto;
+      width: 100%;
+      animation: fadeIn 0.3s ease;
+    }
+
+    .view-section.active {
+      display: flex;
+      flex-direction: column;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* --- Navigation --- */
+    .nav-brand {
+      display: none; /* Hidden on mobile */
+      color: var(--color-surface);
+      font-size: 1.5rem;
+      font-weight: 700;
+      padding: var(--space-4) var(--space-4) var(--space-5) var(--space-4);
+      letter-spacing: -0.02em;
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      color: var(--color-nav-text);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-md);
+      transition: all 0.2s ease;
+      text-decoration: none;
+    }
+
+    .nav-item:hover {
+      color: var(--color-surface);
+      background-color: var(--color-nav-active-bg);
+    }
+
+    .nav-item.active {
+      color: var(--color-accent);
+    }
+
+    .nav-icon {
+      font-size: 1.5rem;
+    }
+
+    .nav-label {
+      font-size: 0.75rem;
+      font-weight: 500;
+    }
+
+    /* --- Components --- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-1);
+      padding: 10px var(--space-3);
+      border-radius: var(--radius-md);
+      font-weight: 500;
+      font-size: 0.875rem;
+      transition: all 0.2s ease;
+      text-align: center;
+      line-height: 1.2;
+    }
+
+    .btn-primary {
+      background-color: var(--color-accent);
+      color: var(--color-surface);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--color-accent-hover);
+    }
+
+    .btn-primary:active {
+      transform: scale(0.98);
+    }
+
+    .btn-outline {
+      background-color: transparent;
+      border: 1px solid var(--color-border);
+      color: var(--color-text);
+    }
+
+    .btn-outline:hover {
+      border-color: var(--color-text);
+      background-color: rgba(26, 31, 46, 0.03);
+    }
+
+    .btn-icon {
+      padding: var(--space-1);
+      border-radius: var(--radius-md);
+      color: var(--color-text-muted);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+    }
+
+    .btn-icon:hover {
+      background-color: rgba(26, 31, 46, 0.05);
+      color: var(--color-text);
+    }
+
+    .card {
+      background-color: var(--color-surface);
+      border-radius: var(--radius-lg);
+      border: 1px solid var(--color-border);
+      /* Requirement: Skip shadows */
+      box-shadow: none; 
+      overflow: hidden;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 4px 8px;
+      border-radius: var(--radius-sm);
+      font-size: 0.75rem;
+      font-weight: 600;
+      background-color: var(--color-bg);
+      color: var(--color-text-muted);
+    }
+
+    .badge-accent {
+      background-color: var(--color-accent-light);
+      color: var(--color-accent);
+    }
+
+    /* --- Course Cards --- */
+    .course-grid {
+      display: grid;
+      gap: var(--space-3);
+      grid-template-columns: 1fr;
+    }
+
+    .course-card {
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      padding-bottom: 4px; /* Space for progress bar */
+      transition: border-color 0.2s ease, transform 0.2s ease;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    .course-card:hover {
+      border-color: var(--color-accent);
+      transform: translateY(-2px);
+    }
+
+    .course-thumb {
+      height: 140px;
+      width: 100%;
+      background-color: var(--color-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-text-muted);
+      font-size: 3rem;
+      border-bottom: 1px solid var(--color-border);
+    }
+
+    .course-info {
+      padding: var(--space-3);
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .progress-edge-container {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      width: 100%;
+      height: 4px;
+      background-color: transparent;
+    }
+
+    .progress-edge-fill {
+      height: 100%;
+      background-color: var(--color-accent);
+      transition: width 0.5s ease;
+    }
+
+    /* --- Dashboard View --- */
+    .view-header {
+      margin-bottom: var(--space-4);
+    }
+
+    .dashboard-layout {
+      display: grid;
+      gap: var(--space-4);
+      grid-template-columns: 1fr;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: var(--space-3);
+      margin-bottom: var(--space-4);
+    }
+
+    .stat-card {
+      padding: var(--space-3);
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+    }
+
+    .stat-value {
+      font-size: 2rem;
+      font-weight: 700;
+      color: var(--color-text);
+      line-height: 1;
+    }
+
+    /* --- Course View --- */
+    .course-split {
+      display: grid;
+      gap: var(--space-4);
+      grid-template-columns: 1fr;
+      align-items: start;
+    }
+
+    .module-sidebar {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .module-header {
+      padding: var(--space-3);
+      border-bottom: 1px solid var(--color-border);
+      background-color: var(--color-surface);
+    }
+
+    .lesson-list {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .lesson-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--color-border);
+      transition: background-color 0.2s ease;
+      width: 100%;
+      background-color: var(--color-surface);
+    }
+
+    .lesson-row:last-child {
+      border-bottom: none;
+    }
+
+    .lesson-row:hover {
+      background-color: var(--color-bg);
+    }
+
+    .lesson-row.active {
+      background-color: var(--color-accent-light);
+    }
+
+    .lesson-icon {
+      color: var(--color-text-muted);
+      font-size: 1.25rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .lesson-row.completed .lesson-icon {
+      color: var(--color-accent);
+    }
+
+    .lesson-row.active .lesson-title-text {
+      color: var(--color-accent);
+      font-weight: 500;
+    }
+
+    .course-main {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+
+    .lesson-hero {
+      height: 280px;
+      border-radius: var(--radius-lg);
+      background-color: var(--color-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--color-surface);
+      font-size: 4rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* --- Player View --- */
+    .player-section {
+      padding: 0;
+      max-width: none;
+      height: 100%;
+    }
+
+    .player-layout {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background-color: var(--color-surface);
+    }
+
+    .player-header {
+      padding: var(--space-2) var(--space-3);
+      border-bottom: 1px solid var(--color-border);
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+
+    .video-container {
+      width: 100%;
+      background-color: #000;
+      aspect-ratio: 16 / 9;
+      max-height: 60vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .play-btn-large {
+      width: 72px;
+      height: 72px;
+      border-radius: var(--radius-full);
+      background-color: var(--color-accent);
+      color: var(--color-surface);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.5rem;
+      transition: transform 0.2s ease, background-color 0.2s ease;
+    }
+
+    .play-btn-large:hover {
+      transform: scale(1.05);
+      background-color: var(--color-accent-hover);
+    }
+
+    .lesson-content {
+      flex: 1;
+      padding: var(--space-4);
+      overflow-y: auto;
+      max-width: 800px;
+      margin: 0 auto;
+      width: 100%;
+    }
+
+    .lesson-content p {
+      margin-bottom: var(--space-2);
+      color: var(--color-text-muted);
+    }
+
+    .player-footer {
+      padding: var(--space-3) var(--space-4);
+      border-top: 1px solid var(--color-border);
+      background-color: var(--color-surface);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      bottom: 0;
+    }
+
+    /* --- Modals --- */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background-color: rgba(26, 31, 46, 0.8);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+      padding: var(--space-3);
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-content {
+      background-color: var(--color-surface);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      width: 100%;
+      max-width: 420px;
+      transform: translateY(16px);
+      transition: transform 0.2s ease;
+    }
+
+    .modal-overlay.active .modal-content {
+      transform: translateY(0);
+    }
+
+    /* --- Responsive Breakpoints --- */
+    @media (min-width: 768px) {
+      .app-layout {
+        flex-direction: row;
+      }
+
+      .nav-rail {
+        flex-direction: column;
+        justify-content: flex-start;
+        align-items: stretch;
+        width: 240px;
+        height: 100vh;
+        padding: 0 var(--space-3) var(--space-3) var(--space-3);
+        gap: var(--space-1);
+      }
+
+      .nav-brand {
+        display: block;
+      }
+
+      /* Requirement: horizontal icon-and-label layout per item, left-aligned, generous vertical padding */
+      .nav-item {
+        flex-direction: row;
+        justify-content: flex-start;
+        padding: var(--space-3) var(--space-3);
+        gap: var(--space-3);
+      }
+
+      .nav-label {
+        font-size: 1rem;
+      }
+
+      .view-section {
+        padding: var(--space-5);
+      }
+
+      .course-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .dashboard-layout {
+        grid-template-columns: 1fr 320px;
+      }
+
+      .course-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+
+      .course-split {
+        grid-template-columns: 340px 1fr;
+      }
+      
+      .stats-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-layout">
+    <!-- Navigation Rail -->
+    <nav class="nav-rail" aria-label="Main Navigation">
+      <div class="nav-brand">Coursly</div>
+      <a href="#dashboard" class="nav-item active" data-nav="dashboard" aria-current="page">
+        <i class="ph ph-squares-four nav-icon" aria-hidden="true"></i>
+        <span class="nav-label">Dashboard</span>
+      </a>
+      <a href="#explore" class="nav-item" data-nav="explore">
+        <i class="ph ph-compass nav-icon" aria-hidden="true"></i>
+        <span class="nav-label">Explore</span>
+      </a>
+    </nav>
+
+    <!-- Main Content Area -->
+    <main class="main-area">
+      
+      <!-- VIEW: Dashboard -->
+      <section id="view-dashboard" class="view-section active">
+        <header class="view-header">
+          <h1 class="text-title-xl mb-1">Welcome back, Alex</h1>
+          <p class="text-muted text-body">Pick up where you left off and keep your streak alive.</p>
+        </header>
+
+        <div class="dashboard-layout">
+          <!-- Main Content: Active Courses -->
+          <div>
+            <h2 class="text-title-md mb-3">In Progress</h2>
+            <div class="course-grid" id="dashboard-courses-grid">
+              <!-- Populated by JS -->
+            </div>
+          </div>
+
+          <!-- Sidebar: Stats -->
+          <aside>
+            <h2 class="text-title-md mb-3">Your Activity</h2>
+            <div class="stats-grid">
+              <div class="card stat-card">
+                <span class="text-caption text-muted">Current Streak</span>
+                <div class="flex-row gap-2">
+                  <i class="ph ph-fire text-accent" style="font-size: 2rem;"></i>
+                  <span class="stat-value" id="stat-streak">3</span>
+                </div>
+              </div>
+              <div class="card stat-card">
+                <span class="text-caption text-muted">Lessons Completed</span>
+                <div class="flex-row gap-2">
+                  <i class="ph ph-check-circle text-accent" style="font-size: 2rem;"></i>
+                  <span class="stat-value" id="stat-completed">0</span>
+                </div>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- VIEW: Explore -->
+      <section id="view-explore" class="view-section">
+        <header class="view-header">
+          <h1 class="text-title-xl mb-1">Explore Courses</h1>
+          <p class="text-muted text-body">Discover new skills and expand your knowledge.</p>
+        </header>
+        <div class="course-grid" id="explore-courses-grid">
+          <!-- Populated by JS -->
+        </div>
+      </section>
+
+      <!-- VIEW: Course View -->
+      <section id="view-course" class="view-section">
+        <header class="view-header flex-col gap-3">
+          <div>
+            <a href="#dashboard" class="btn-icon" aria-label="Back to Dashboard">
+              <i class="ph ph-arrow-left"></i>
+            </a>
+          </div>
+          <div>
+            <h1 class="text-title-xl mb-1" id="cv-title">Course Title</h1>
+            <p class="text-muted text-body" id="cv-desc">Course Description</p>
+          </div>
+        </header>
+
+        <div class="course-split">
+          <!-- Left Sidebar: Modules -->
+          <aside class="card module-sidebar">
+            <div class="module-header">
+              <h3 class="text-title-sm mb-1">Course Content</h3>
+              <div class="flex-row" style="justify-content: space-between;">
+                <span class="text-caption text-muted">Progress</span>
+                <span class="text-caption text-accent" id="cv-progress-text">0%</span>
+              </div>
+            </div>
+            <div class="lesson-list" id="cv-lesson-list">
+              <!-- Populated by JS -->
+            </div>
+          </aside>
+
+          <!-- Main Area: Lesson Details -->
+          <article class="course-main">
+            <div class="lesson-hero">
+              <i class="ph ph-monitor-play"></i>
+            </div>
+            <div class="card p-4">
+              <div class="flex-row gap-2 mb-3">
+                <span class="badge badge-accent" id="cv-lesson-status">Up Next</span>
+                <span class="badge" id="cv-lesson-duration">10 Min</span>
+              </div>
+              <h2 class="text-title-lg mb-2" id="cv-lesson-title">Lesson Title</h2>
+              <p class="text-muted text-body mb-4">In this lesson, we will cover the foundational concepts required to master this module. Make sure to take notes and complete the exercises.</p>
+              <button class="btn btn-primary" id="btn-start-lesson">
+                Start Lesson
+              </button>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- VIEW: Lesson Player -->
+      <section id="view-player" class="view-section player-section">
+        <div class="player-layout">
+          <header class="player-header">
+            <a href="#course" class="btn-icon" aria-label="Close Player">
+              <i class="ph ph-x"></i>
+            </a>
+            <h2 class="text-title-sm" id="player-title">Course - Lesson</h2>
+          </header>
+          
+          <div class="video-container">
+            <button class="play-btn-large" aria-label="Play Video">
+              <i class="ph ph-play-fill"></i>
+            </button>
+          </div>
+
+          <div class="lesson-content">
+            <h3 class="text-title-md mb-3">Lesson Notes</h3>
+            <p>Welcome to the lesson. Here are the key takeaways you should remember:</p>
+            <ul class="flex-col gap-2 mt-2 mb-4">
+              <li class="flex-row gap-2"><i class="ph ph-check text-accent"></i> <span class="text-muted">Concept 1 is crucial for understanding the broader system.</span></li>
+              <li class="flex-row gap-2"><i class="ph ph-check text-accent"></i> <span class="text-muted">Always ensure your variables are properly scoped.</span></li>
+              <li class="flex-row gap-2"><i class="ph ph-check text-accent"></i> <span class="text-muted">Practice makes perfect. Try building a small prototype.</span></li>
+            </ul>
+            <p>Additional resources and reading materials are available in the course dashboard.</p>
+          </div>
+
+          <footer class="player-footer">
+            <button class="btn btn-outline" id="btn-prev-lesson">
+              Previous
+            </button>
+            <button class="btn btn-primary" id="btn-complete-lesson">
+              Complete & Continue
+            </button>
+          </footer>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- Enrollment Modal -->
+  <div id="enroll-modal" class="modal-overlay" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <div class="modal-content">
+      <h2 class="text-title-md mb-2" id="modal-title">Enroll in Course</h2>
+      <p class="text-muted text-body mb-4" id="modal-desc">Are you sure you want to enroll in this course? It will be added to your dashboard.</p>
+      <div class="flex-row gap-2" style="justify-content: flex-end;">
+        <button class="btn btn-outline" id="btn-cancel-enroll">Cancel</button>
+        <button class="btn btn-primary" id="btn-confirm-enroll">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- Data & State Management ---
+    const COURSES = [
+      {
+        id: 'c1',
+        title: 'UI/UX Fundamentals',
+        desc: 'Learn the core principles of user interface and user experience design.',
+        icon: 'ph-paint-brush-broad',
+        lessons: [
+          { id: 'c1-l1', title: 'Introduction to UI Design', duration: '5 Min' },
+          { id: 'c1-l2', title: 'Color Theory & Typography', duration: '12 Min' },
+          { id: 'c1-l3', title: 'Layout & Spacing', duration: '15 Min' }
+        ]
+      },
+      {
+        id: 'c2',
+        title: 'Advanced JavaScript',
+        desc: 'Master modern JavaScript concepts, closures, and asynchronous programming.',
+        icon: 'ph-file-code',
+        lessons: [
+          { id: 'c2-l1', title: 'ES6+ Features', duration: '10 Min' },
+          { id: 'c2-l2', title: 'Promises & Async/Await', duration: '20 Min' },
+          { id: 'c2-l3', title: 'Design Patterns', duration: '25 Min' }
+        ]
+      },
+      {
+        id: 'c3',
+        title: 'Product Management 101',
+        desc: 'Discover how to lead cross-functional teams to build great products.',
+        icon: 'ph-kanban',
+        lessons: [
+          { id: 'c3-l1', title: 'What is Product Management?', duration: '8 Min' },
+          { id: 'c3-l2', title: 'User Research Basics', duration: '15 Min' }
+        ]
+      }
+    ];
+
+    // Default state
+    let state = {
+      enrolled: ['c1'],
+      progress: { 'c1-l1': true },
+      currentCourseId: 'c1',
+      currentLessonId: 'c1-l1',
+      pendingEnrollmentId: null
+    };
+
+    // Load state from LocalStorage
+    function loadState() {
+      const saved = localStorage.getItem('coursly_user_data');
+      if (saved) {
+        try {
+          state = { ...state, ...JSON.parse(saved) };
+        } catch (e) {
+          console.error("Failed to parse local storage data.");
+        }
+      }
+    }
+
+    // Save state to LocalStorage
+    function saveState() {
+      localStorage.setItem('coursly_user_data', JSON.stringify(state));
+      updateUI();
+    }
+
+    // --- Routing ---
+    function handleRoute() {
+      const hash = window.location.hash || '#dashboard';
+      const viewId = `view-${hash.substring(1)}`;
+      
+      // Hide all views
+      document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+      
+      // Show target view
+      const targetView = document.getElementById(viewId);
+      if (targetView) {
+        targetView.classList.add('active');
+      } else {
+        document.getElementById('view-dashboard').classList.add('active');
+        window.location.hash = '#dashboard';
+      }
+
+      // Update Nav Rail
+      document.querySelectorAll('.nav-item').forEach(el => {
+        const isActive = el.getAttribute('href') === hash;
+        el.classList.toggle('active', isActive);
+        if (isActive) {
+          el.setAttribute('aria-current', 'page');
+        } else {
+          el.removeAttribute('aria-current');
+        }
+      });
+
+      // View specific logic
+      if (hash === '#dashboard' || hash === '') renderDashboard();
+      if (hash === '#explore') renderExplore();
+      if (hash === '#course') renderCourseView();
+      if (hash === '#player') renderPlayerView();
+    }
+
+    // --- Rendering Logic ---
+    function renderDashboard() {
+      const grid = document.getElementById('dashboard-courses-grid');
+      grid.innerHTML = '';
+      
+      const enrolledCourses = COURSES.filter(c => state.enrolled.includes(c.id));
+      
+      if (enrolledCourses.length === 0) {
+        grid.innerHTML = '<p class="text-muted">You are not enrolled in any courses yet. Go to Explore to find one!</p>';
+      } else {
+        enrolledCourses.forEach(course => {
+          const completedLessons = course.lessons.filter(l => state.progress[l.id]).length;
+          const totalLessons = course.lessons.length;
+          const percent = Math.round((completedLessons / totalLessons) * 100);
+
+          const card = document.createElement('button');
+          card.className = 'card course-card';
+          card.onclick = () => {
+            state.currentCourseId = course.id;
+            saveState();
+            window.location.hash = '#course';
+          };
+          card.innerHTML = `
+            <div class="course-thumb">
+              <i class="ph ${course.icon}"></i>
+            </div>
+            <div class="course-info">
+              <h3 class="text-title-sm mb-1">${course.title}</h3>
+              <p class="text-body-sm text-muted mb-3 flex-1">${course.desc}</p>
+              <div class="flex-row" style="justify-content: space-between;">
+                <span class="text-caption text-muted">${completedLessons}/${totalLessons} Lessons</span>
+                <span class="text-caption font-medium">${percent}%</span>
+              </div>
+            </div>
+            <div class="progress-edge-container">
+              <div class="progress-edge-fill" style="width: ${percent}%;"></div>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+
+      // Update Stats
+      const totalCompleted = Object.values(state.progress).filter(Boolean).length;
+      document.getElementById('stat-completed').textContent = totalCompleted;
+    }
+
+    function renderExplore() {
+      const grid = document.getElementById('explore-courses-grid');
+      grid.innerHTML = '';
+      
+      const unenrolledCourses = COURSES.filter(c => !state.enrolled.includes(c.id));
+      
+      if (unenrolledCourses.length === 0) {
+        grid.innerHTML = '<p class="text-muted">You have enrolled in all available courses!</p>';
+      } else {
+        unenrolledCourses.forEach(course => {
+          const card = document.createElement('div');
+          card.className = 'card course-card';
+          card.innerHTML = `
+            <div class="course-thumb">
+              <i class="ph ${course.icon}"></i>
+            </div>
+            <div class="course-info">
+              <h3 class="text-title-sm mb-1">${course.title}</h3>
+              <p class="text-body-sm text-muted mb-3 flex-1">${course.desc}</p>
+              <button class="btn btn-outline w-full" onclick="showEnrollModal('${course.id}')">Enroll Now</button>
+            </div>
+          `;
+          grid.appendChild(card);
+        });
+      }
+    }
+
+    function renderCourseView() {
+      const course = COURSES.find(c => c.id === state.currentCourseId);
+      if (!course) return;
+
+      document.getElementById('cv-title').textContent = course.title;
+      document.getElementById('cv-desc').textContent = course.desc;
+
+      // Progress
+      const completedLessons = course.lessons.filter(l => state.progress[l.id]).length;
+      const totalLessons = course.lessons.length;
+      const percent = Math.round((completedLessons / totalLessons) * 100);
+      document.getElementById('cv-progress-text').textContent = `${percent}%`;
+
+      // Sidebar Lessons
+      const list = document.getElementById('cv-lesson-list');
+      list.innerHTML = '';
+      
+      let firstUncompleted = course.lessons.find(l => !state.progress[l.id]) || course.lessons[0];
+      
+      // If no lesson is currently selected or selected lesson is not in this course, select the first uncompleted one
+      if (!course.lessons.find(l => l.id === state.currentLessonId)) {
+        state.currentLessonId = firstUncompleted.id;
+      }
+
+      course.lessons.forEach((lesson, index) => {
+        const isCompleted = state.progress[lesson.id];
+        const isActive = state.currentLessonId === lesson.id;
+        
+        const row = document.createElement('button');
+        row.className = `lesson-row ${isCompleted ? 'completed' : ''} ${isActive ? 'active' : ''}`;
+        row.onclick = () => {
+          state.currentLessonId = lesson.id;
+          saveState();
+          renderCourseView(); // Re-render to update active states
+        };
+        
+        row.innerHTML = `
+          <div class="lesson-icon">
+            <i class="ph ${isCompleted ? 'ph-check-circle-fill' : 'ph-circle'}"></i>
+          </div>
+          <div class="flex-1 flex-col" style="align-items: flex-start;">
+            <span class="text-body-sm lesson-title-text">${index + 1}. ${lesson.title}</span>
+            <span class="text-caption text-muted">${lesson.duration}</span>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+
+      // Main Area Details
+      const currentLesson = course.lessons.find(l => l.id === state.currentLessonId);
+      if (currentLesson) {
+        document.getElementById('cv-lesson-title').textContent = currentLesson.title;
+        document.getElementById('cv-lesson-duration').textContent = currentLesson.duration;
+        const isCompleted = state.progress[currentLesson.id];
+        const statusBadge = document.getElementById('cv-lesson-status');
+        const startBtn = document.getElementById('btn-start-lesson');
+        
+        if (isCompleted) {
+          statusBadge.textContent = 'Completed';
+          statusBadge.className = 'badge badge-accent';
+          startBtn.textContent = 'Review Lesson';
+          startBtn.className = 'btn btn-outline';
+        } else {
+          statusBadge.textContent = 'Up Next';
+          statusBadge.className = 'badge';
+          startBtn.textContent = 'Start Lesson';
+          startBtn.className = 'btn btn-primary';
+        }
+      }
+    }
+
+    function renderPlayerView() {
+      const course = COURSES.find(c => c.id === state.currentCourseId);
+      if (!course) return;
+      
+      const lessonIndex = course.lessons.findIndex(l => l.id === state.currentLessonId);
+      const lesson = course.lessons[lessonIndex];
+      if (!lesson) return;
+
+      document.getElementById('player-title').textContent = `${course.title} — ${lesson.title}`;
+
+      // Controls
+      const btnPrev = document.getElementById('btn-prev-lesson');
+      const btnNext = document.getElementById('btn-complete-lesson');
+
+      btnPrev.style.visibility = lessonIndex > 0 ? 'visible' : 'hidden';
+      
+      if (state.progress[lesson.id]) {
+        btnNext.textContent = 'Next Lesson';
+        btnNext.className = 'btn btn-outline';
+      } else {
+        btnNext.textContent = 'Complete & Continue';
+        btnNext.className = 'btn btn-primary';
+      }
+
+      // If last lesson and completed
+      if (lessonIndex === course.lessons.length - 1 && state.progress[lesson.id]) {
+        btnNext.textContent = 'Back to Course';
+      }
+    }
+
+    // --- Interactions ---
+    function updateUI() {
+      handleRoute();
+    }
+
+    // Modal Logic
+    const modal = document.getElementById('enroll-modal');
+    
+    window.showEnrollModal = function(courseId) {
+      state.pendingEnrollmentId = courseId;
+      const course = COURSES.find(c => c.id === courseId);
+      document.getElementById('modal-title').textContent = `Enroll in ${course.title}`;
+      modal.classList.add('active');
+    };
+
+    function hideEnrollModal() {
+      modal.classList.remove('active');
+      state.pendingEnrollmentId = null;
+    }
+
+    document.getElementById('btn-cancel-enroll').addEventListener('click', hideEnrollModal);
+    
+    document.getElementById('btn-confirm-enroll').addEventListener('click', () => {
+      if (state.pendingEnrollmentId && !state.enrolled.includes(state.pendingEnrollmentId)) {
+        state.enrolled.push(state.pendingEnrollmentId);
+        state.currentCourseId = state.pendingEnrollmentId;
+        saveState();
+        hideEnrollModal();
+        window.location.hash = '#course';
+      }
+    });
+
+    // Player Controls
+    document.getElementById('btn-start-lesson').addEventListener('click', () => {
+      window.location.hash = '#player';
+    });
+
+    document.getElementById('btn-prev-lesson').addEventListener('click', () => {
+      const course = COURSES.find(c => c.id === state.currentCourseId);
+      const index = course.lessons.findIndex(l => l.id === state.currentLessonId);
+      if (index > 0) {
+        state.currentLessonId = course.lessons[index - 1].id;
+        saveState();
+      }
+    });
+
+    document.getElementById('btn-complete-lesson').addEventListener('click', () => {
+      const course = COURSES.find(c => c.id === state.currentCourseId);
+      const index = course.lessons.findIndex(l => l.id === state.currentLessonId);
+      
+      // Mark complete
+      state.progress[state.currentLessonId] = true;
+      
+      // Go to next or back to course
+      if (index < course.lessons.length - 1) {
+        state.currentLessonId = course.lessons[index + 1].id;
+        saveState();
+      } else {
+        saveState();
+        window.location.hash = '#course';
+      }
+    });
+
+    // --- Initialization ---
+    window.addEventListener('hashchange', handleRoute);
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      handleRoute();
+    });
+
+  </script>
+</body>
+</html>
