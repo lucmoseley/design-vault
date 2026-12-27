@@ -2619,6 +2619,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/state/visited-article-links.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/visited-in-sentences.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/state/whole-action-rows.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
