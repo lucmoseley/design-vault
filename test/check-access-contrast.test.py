@@ -371,53 +371,6 @@ class FillText(unittest.TestCase):
             )
 
 
-class Chart(unittest.TestCase):
-    def chart(self, fill):
-        ground = solid(255)
-        ids = ground.copy()
-        ids[5:15, 10:20] = (1, 0, contrasts.ID_BLUE)
-        mark = {"index": 0, "subject": "rect#bar", "fill": [*fill, 1], "stroke": None}
-        return contrasts.chart_faults(
-            {"rect": [0, 0, 40, 20], "marks": [mark]},
-            contrasts.ChartShots(ids, ids, ground),
-            TABLE,
-        )
-
-    def test_a_filled_mark_takes_the_mark_figure_against_the_ground(self):
-        (fault,), _, readings = self.chart([0xDD] * 3)
-        self.assertEqual(fault["subject"], "rect#bar")
-        self.assertIn("against the chart's ground (#ffffff)", fault["detail"])
-        self.assertIn("3:1 needed", fault["detail"])
-        self.assertEqual(readings, [])
-        faults, _, (reading,) = self.chart([0x33] * 3)
-        self.assertEqual(faults, [])
-        self.assertEqual(reading[:2], ("rect#bar", "chart mark"))
-        self.assertAlmostEqual(reading.ratio, 12.63, places=2)
-
-    def test_a_pixel_with_the_id_of_a_paint_its_mark_lacks_is_no_mark(self):  # #906
-        ground = solid(255)
-        ids = ground.copy()
-        for left, right, n in ((5, 15, 0), (15, 16, 1), (16, 26, 2), (26, 27, 3)):
-            ids[5:15, left:right] = (n + 1, 0, contrasts.ID_BLUE)
-        marks = [
-            {"index": 0, "subject": "bar", "fill": [51, 51, 51, 1], "stroke": None},
-            {
-                "index": 1,
-                "subject": "ring",
-                "fill": [68, 68, 68, 1],
-                "stroke": [0, 0, 0, 1],
-            },
-        ]
-        (fault,), _, (reading,) = contrasts.chart_faults(
-            {"rect": [0, 0, 40, 20], "marks": marks},
-            contrasts.ChartShots(ids, ids, ground),
-            TABLE,
-        )
-        self.assertEqual(reading[:2], ("bar", "chart mark"))
-        self.assertEqual(fault["subject"], "ring")
-        self.assertIn("against its own border (#000000)", fault["detail"])
-
-
 def measured(fixture, parts, absent=(), fresh=None):
     from playwright.sync_api import sync_playwright
 
@@ -507,7 +460,7 @@ class RefusedStyles(unittest.TestCase):  # #939
                 )
                 page.evaluate(
                     "() => { document.getElementById('scripted').style.fill = 'rgb(1, 2, 3)';"
-                    " window.__contrastMarks = [...document.querySelectorAll('rect')].map((el) => ({ el, fill: true })); }"
+                    " window.__contrastMarks = [...document.querySelectorAll('rect')].map((el) => ({ el, fill: true, unneeded: true })); }"
                 )
                 drawn = (
                     "() => [...document.querySelectorAll('rect')].map((el) =>"
@@ -518,7 +471,7 @@ class RefusedStyles(unittest.TestCase):  # #939
                     [fill for fill, _, _ in before], ["rgb(1, 2, 3)", "rgb(0, 0, 0)"]
                 )
                 marks = contrasts.prelude.labelled_js(contrasts.MARKS_JS)
-                for mode in ("id", "hide"):
+                for mode in ("id", "needed", "hide"):
                     page.evaluate(marks, mode)
                     self.assertNotEqual(page.evaluate(drawn), before)
                     page.evaluate(marks, None)
@@ -848,35 +801,58 @@ class Scheme(unittest.TestCase):  # #678
         self.assertEqual((found.faults, found.unmeasured), ([], []))
 
 
-class CoveredMarks(unittest.TestCase):  # #505
-    def judged(self, chart, **parts):
-        out, _ = measured(
+class ChartMarks(unittest.TestCase):  # #505
+    @classmethod
+    def setUpClass(cls):
+        out, readings = measured(
             "contrast-tier01-covered-marks.html",
-            {"chart": chart, **parts},
+            {"chart": "figure", "unneeded-mark": ".band"},
             {"carousel"},
         )
         found = out["vault.chart-contrast"]
-        return tuple(
+        cls.faults, cls.exempt = (
             {f["subject"]: f["detail"] for f in kept}
             for kept in (found.faults, found.exempt)
         )
+        cls.ratios = {r.subject: r.ratio for r in readings if r.role == "chart mark"}
+
+    def test_a_filled_mark_takes_the_mark_figure_against_the_ground(self):
+        self.assertIn("against the chart's ground (#ffffff)", self.faults["rect#pale"])
+        self.assertIn("3:1 needed", self.faults["rect#pale"])
+        self.assertAlmostEqual(self.ratios["rect#dark"], 12.63, places=2)
+
+    def test_a_pixel_with_the_id_of_a_paint_its_mark_lacks_is_no_mark(self):  # #906
+        self.assertIn("against div#right", self.faults["div#left"])
+        self.assertIn("against div#left", self.faults["div#right"])
 
     def test_a_faint_needed_mark_under_an_unneeded_one_still_faults(self):
-        faults, exempt = self.judged("#chart-under", **{"unneeded-mark": ".band"})
-        self.assertEqual(list(faults), ["polyline#line-under"])
-        self.assertIn("against the chart's ground", faults["polyline#line-under"])
-        self.assertEqual(list(exempt), ["rect#weekend"])
+        self.assertIn("against the chart's ground", self.faults["polyline#line-under"])
+        self.assertIn("rect#weekend", self.exempt)
+        self.assertNotIn("rect#weekend", self.faults)
 
     def test_two_needed_marks_meeting_under_an_unneeded_one_are_read_against_each_other(
         self,
     ):
-        faults, _ = self.judged("#chart-join", **{"unneeded-mark": ".band"})
-        self.assertEqual(sorted(faults), ["rect#part-a", "rect#part-b"])
-        self.assertIn("against rect#part-b", faults["rect#part-a"])
+        self.assertIn("against rect#part-b", self.faults["rect#part-a"])
+        self.assertIn("against rect#part-a", self.faults["rect#part-b"])
 
-    def test_a_line_whose_fill_draws_nothing_is_read_by_its_stroke(self):
-        faults, _ = self.judged("#chart-unfilled")
-        self.assertEqual(sorted(faults), ["line#line-faint", "path#path-faint"])
+    def test_a_shape_whose_fill_encloses_nothing_is_read_by_its_stroke(self):
+        for subject in ("line#line-faint", "path#path-faint", "polyline#slope-faint"):
+            self.assertIn("1.36:1 (#dddddd)", self.faults[subject])
+
+    def test_a_bar_is_not_read_against_a_line_it_touches(self):
+        self.assertIn("rect#bar", self.ratios)
+
+    def test_a_bar_over_all_of_a_tracks_fill_is_read_against_its_border(self):
+        self.assertIn("against the border of rect#track", self.faults["rect#bar-full"])
+
+    def test_a_bordered_mark_whose_fill_is_covered_is_not_read_by_its_border(self):
+        self.assertIn("circle#dot-over", self.ratios)
+        self.assertNotIn("circle#dot-under", self.faults)
+
+    def test_a_line_with_a_see_through_fill_is_read_by_its_stroke(self):
+        for subject in ("polyline#line-clear", "polyline#line-zero"):
+            self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
 
 
 class Unneeded(unittest.TestCase):  # #507

@@ -28,7 +28,30 @@
     <rect width="300" height="120" fill="#fff"/>
     <line id="line-faint" x1="0" y1="20" x2="300" y2="20" stroke="#ddd" stroke-width="2"/>
     <path id="path-faint" d="M0 40H300" stroke="#ddd" stroke-width="2"/>
+    <polyline id="slope-faint" points="10,100 90,70" stroke="#ddd" stroke-width="2"/>
     <line id="line-target" x1="0" y1="59" x2="300" y2="59" stroke="#555" stroke-width="2"/>
     <rect id="bar" x="100" y="60" width="40" height="50" fill="#767676"/>
   </svg>
+</figure>
+<figure id="chart-covered">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <rect width="300" height="120" fill="#fff"/>
+    <circle id="dot-under" cx="60" cy="60" r="6" fill="#1a5fb4" stroke="#fff" stroke-width="4"/>
+    <circle id="dot-over" cx="60" cy="60" r="5" fill="#333"/>
+    <rect id="track" x="120" y="20" width="100" height="20" fill="#fff" stroke="#767676" stroke-width="2"/>
+    <rect id="bar-full" x="121" y="21" width="98" height="18" fill="#999"/>
+  </svg>
+</figure>
+<figure id="chart-clear">
+  <svg width="300" height="120" viewBox="0 0 300 120">
+    <rect width="300" height="120" fill="#fff"/>
+    <polyline id="line-clear" points="10,20 100,60 190,20" fill="transparent" stroke="#333" stroke-width="2"/>
+    <polyline id="line-zero" points="10,60 100,100 190,60" fill-opacity="0" stroke="#333" stroke-width="2"/>
+    <rect id="pale" x="220" y="20" width="20" height="60" fill="#ddd"/>
+    <rect id="dark" x="260" y="20" width="20" height="60" fill="#333"/>
+  </svg>
+</figure>
+<figure id="chart-blend" style="position: relative; height: 80px">
+  <div id="left" style="position: absolute; left: 20px; top: 20px; width: 60px; height: 40px; background: #333"></div>
+  <div id="right" style="position: absolute; left: 70px; top: 20px; width: 60px; height: 40px; background: #444; transform: rotate(3deg)"></div>
 </figure>
