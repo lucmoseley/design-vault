@@ -52,14 +52,14 @@ Record: `vault.title-match`.
 Record: `vault.heading-numbering`.
 
 - **Why.** Each tiered number is unique, so "see 2.3" points to one place. A lone "d" or "iv" does not say which section it belongs to.
-- **Trade-off.** Tiers grow long: past three parts the number is wider than some headings.
+- **Trade-off.** Letters suit an appendix, which stands apart from the numbered sections. Tiers grow long: past three parts the number is wider than some headings.
 - **Clash.** `vault.ai-look` bans section numbers as decoration. Numbers belong only on a page whose sections are cited.
 
 ### Automatic numbers
 
 Records: `vault.auto-numbering`, `vault.number-in-html`.
 
-- **Why.** Typed numbers go wrong at the first insertion. A number drawn by `::before` is not in the page's text, so a reader cannot search for it or copy it.
+- **Why.** Typed numbers go wrong at the first insertion. A number drawn by `::before` or by a list marker is not in the page's text, so a reader cannot search for it or copy it.
 - **Trade-off.** A build step is more to set up than a CSS counter, which suits a number that only decorates.
 - **Clash.** `vault.list-markup` bars typed bullets and numbers. A number a build step writes is not typed.
 
