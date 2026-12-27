@@ -344,7 +344,7 @@ def _fault(kind, subject, detail):
 def pinned_faults(page, load, js, *, under, edge):
     found, seen = {}, False
     across = conditions.PHONE_ACROSS[0]
-    for view in ((across, round(under) - 1), ZOOMED_IN):
+    for view in ((across, round(under) - 1), ZOOMED_IN):  # ruling:R795-1
         size = f"{view[0]} by {view[1]} px"
         load(page, view)
         bars = page.evaluate(js["pinned"], [edge, HIDING_WORDS])
