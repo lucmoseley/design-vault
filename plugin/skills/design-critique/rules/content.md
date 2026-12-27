@@ -305,8 +305,8 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - status: live
 
 ### vault.heading-describes
-- applies-when: web-surface; every heading, and each jump link or tab that names the same section
-- question: Reading the headings alone, can a visitor predict what each section holds, with none implying a condition, audience or scope its section does not have, and each using the project glossary's term where the page's readers use or are taught it, or those readers' own plain word where they do not, and never a word the glossary lists to avoid for that thing unless it is the outside reader's own, a short heading passing where it is clear in its place, and a page with no headings or a project with no glossary passing on that point?
+- applies-when: web-surface; every heading, new or kept from existing content, and each jump link or tab that names the same section
+- question: Reading the headings alone, can a visitor predict what each section holds, with none implying a condition, audience or scope its section does not have, and each using the project glossary's term where the page's readers use or are taught it, or those readers' own plain word where they do not, and never a word the glossary lists to avoid for that thing unless it is the outside reader's own, a heading that meets all this passing however short it is or however much better it could be worded, and a page with no headings or a project with no glossary passing on that point?
 - answered-by: whole-page
 - writes: heading wording
 - yields-to: none
@@ -314,7 +314,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - era: timeless
 - owner: vault
 - stage: function
-- target: Name each section by what is in it, so the headings alone tell a visitor where to go. A section everyone needs never sounds meant for some days or some people. Take the term from the project's glossary where this page's readers know it or are being taught it, and the plain word they would say themselves where they are outsiders; keep off the words the glossary avoids. Give a jump link or tab the same name as its section, and reword an inherited heading that fails this.
+- target: Name each section by what is in it, so the headings alone tell a visitor where to go. A section everyone needs never sounds meant for some days or some people. Take the term from the project's glossary where this page's readers know it or are being taught it, and the plain word they would say themselves where they are outsiders; keep off the words the glossary avoids, unless one is what those outsiders say. Hold each jump link and tab to the same, and reword a kept heading that fails, or report it where the page's words may not change.
 - reasons: design-critique/references/lists-and-headings.md#what-a-heading-says
 - ledger: OTH-50
 - status: live
