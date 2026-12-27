@@ -1,10 +1,9 @@
 <!doctype html>
 <html lang="en">
   <title>Links that leave</title>
-  <div role="dialog" aria-label="Cookies">We use cookies.</div>
+  <div role="dialog">We use cookies.</div>
   <ul>
     <li><a id="tab" href="http://example.org/tab" target="_blank" rel="noopener">New tab</a></li>
-    <li><a id="other-tab" href="http://example.net/tab" target="_blank" rel="noopener">Another new tab</a></li>
     <li><a id="here" href="http://example.org/here">Same tab</a></li>
     <li><a id="thanks" href="http://example.org/thanks" target="_blank">New tab, and a dialog here</a></li>
     <li><a id="modal" href="http://example.org/modal">Drawn dialog</a></li>
@@ -16,7 +15,7 @@
     <li><a id="sheet" href="http://example.org/sheet">Dialog that slides in</a></li>
     <li><a id="dead" href="http://example.org/dead">Goes nowhere</a></li>
   </ul>
-  <div id="slide" role="dialog" aria-label="Leaving" style="position: fixed; top: 0; right: 0; transform: translateX(100%)">Leaving.</div>
+  <div id="slide" role="dialog" style="position: fixed; top: 0; right: 0; transform: translateX(100%)">Leaving.</div>
   <dialog>You are leaving this site.</dialog>
   <script>
     history.replaceState(null, "", "?tidied");
