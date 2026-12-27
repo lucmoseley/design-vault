@@ -89,7 +89,10 @@ READS, one value per element:
                        selection, exactly, or in each group `within` names:
                        grouping near values, as designlang buckets shadows,
                        is the calling rule's. A miss lists the values, and
-                       the width each later one first shows at
+                       the width each later one first shows at. A column is
+                       the table's grid column, colspan and rowspan counted; a
+                       cell across several is in the one its text is set
+                       against, the last where it is end-aligned, else the first
 A read may start parent, prev, next, body or root to read that element
 instead, prev and next the element siblings either side, and two
 reads may be joined by per, minus or times: style:line-height per
@@ -821,12 +824,40 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
     }
     return { value: null };
   };
+  const grids = new Map();
+  // Slots are taken as the HTML table model forms them, over the rows and cells that are drawn:
+  // https://html.spec.whatwg.org/multipage/tables.html#forming-a-table
+  const gridOf = (table) => {
+    const laidOut = (part) => getComputedStyle(part).display !== 'none';
+    const columns = new Map();
+    let section = null, rowsLeft = [];
+    for (const row of [...table.rows].filter(laidOut)) {
+      if (row.parentElement !== section) { section = row.parentElement; rowsLeft = []; }
+      let at = 0;
+      for (const cell of [...row.cells].filter(laidOut)) {
+        while (rowsLeft[at] > 0) at++;
+        const first = at;
+        for (; at < first + cell.colSpan; at++) rowsLeft[at] = Math.max(rowsLeft[at] ?? 0, cell.rowSpan || Infinity);
+        columns.set(cell, { first, last: at - 1 });
+      }
+      rowsLeft = rowsLeft.map((n) => n - 1);
+    }
+    return columns;
+  };
+  const columnOf = (cell, table) => {
+    if (!grids.has(table)) grids.set(table, gridOf(table));
+    const across = grids.get(table).get(cell);
+    if (!across) return null;
+    const { textAlign, direction } = getComputedStyle(cell);
+    return textAlign === 'end' || textAlign === (direction === 'rtl' ? 'left' : 'right') ? across.last : across.first;
+  };
   const groupOf = (el, within) => {
     if (within === 'parent') return el.parentElement ? [uid(el.parentElement), label(el.parentElement)] : [null, '(none)'];
     if (within === 'column') {
       const cell = el.closest('td, th');
-      const table = el.closest('table');
-      return cell && table ? [`${uid(table)}:${cell.cellIndex}`, `${label(table)} column ${cell.cellIndex + 1}`] : [null, '(none)'];
+      const table = cell?.closest('table');
+      const column = table ? columnOf(cell, table) : null;
+      return column === null ? [null, '(none)'] : [`${uid(table)}:${column}`, `${label(table)} column ${column + 1}`];
     }
     if (within === 'ground') { const c = ground(el); return [shown(c), `ground ${shown(c)}`]; }
     const at = el.closest(within.slice(4));

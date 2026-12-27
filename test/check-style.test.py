@@ -1205,6 +1205,95 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(got, want)
 
+    def test_a_table_column_is_the_grid_column_its_cells_are_drawn_in_904(self):
+        head = '<tr><th>Room</th><th>Bed</th><th class="n">Nights</th><th class="n">Price</th></tr>'
+        two = '<td class="n">3</td><td class="n">£40</td>'
+        row = f"<tr><td>Garden</td><td>Twin</td>{two}</tr>"
+        for name, body, want in (
+            (
+                "a cell across two columns, and an empty number cell",
+                f'{head}{row}<tr><td colspan="2">Whole house</td><td class="n">3</td><td class="n"></td></tr>',
+                [],
+            ),
+            (
+                "an empty cell in a text column",
+                f'{head}{row}<tr><td>Attic</td><td class="n"> &nbsp; </td>{two}</tr>',
+                [],
+            ),
+            (
+                "a cell down two rows",
+                f'{head}<tr><td rowspan="2">Garden</td><td>Twin</td>{two}</tr><tr><td>Double</td>{two}</tr>',
+                [],
+            ),
+            (
+                "a cell down the rest of its section, then another section",
+                f'<tbody>{head}<tr><td rowspan="0">Garden</td><td>Twin</td>{two}</tr>'
+                f"<tr><td>Double</td>{two}</tr></tbody><tbody>{row}</tbody>",
+                [],
+            ),
+            (
+                "a cell across two columns, and a column that is not drawn",
+                f"<tr><td>Garden</td><td hidden>Sea</td><td>Twin</td>{two}</tr>"
+                f'<tr><td colspan="2">Attic</td>{two}</tr>',
+                [],
+            ),
+            (
+                "a cell down two rows, the row between them not drawn",
+                f'{head}<tr><td rowspan="2">Garden</td><td>Twin</td>{two}</tr>'
+                f"<tr hidden><td>Sea</td>{two}</tr><tr><td>Double</td>{two}</tr>",
+                [],
+            ),
+            (
+                "a mixed column after a cell across two",
+                f'{head}{row}<tr><td colspan="2">Attic</td><td>None</td><td class="n">£40</td></tr>',
+                ["table#t column 3"],
+            ),
+            (
+                "a mixed column beside a cell down two rows",
+                f'{head}<tr><td rowspan="2">Garden</td><td>Twin</td>{two}</tr>'
+                '<tr><td>Double</td><td>None</td><td class="n">£40</td></tr>',
+                ["table#t column 3"],
+            ),
+            (
+                "a total across a text and a number column",
+                f'{head}{row}<tr><td>Total</td><td class="n" colspan="2">£120</td><td class="n">£40</td></tr>',
+                [],
+            ),
+            (
+                "a text heading across two number columns",
+                f'<tr><th>Room</th><th>Bed</th><th colspan="2">Stay</th></tr>{row}',
+                ["table#t column 3"],
+            ),
+        ):
+            with self.subTest(name):
+                _, misses = self.missed(
+                    "vault.table-align",
+                    f'<table id="t">{body}</table>',
+                    css="th, td { text-align: start } .n { text-align: end }",
+                )
+                self.assertEqual(misses, want)
+
+    def test_a_number_across_columns_sits_at_its_right_edge_in_either_direction_904(
+        self,
+    ):
+        for way, body in (
+            (
+                "ltr",
+                '<tr><td>Twin</td><td class="n">3</td></tr><tr><td class="n" colspan="2">£120</td></tr>',
+            ),
+            (
+                "rtl",
+                '<tr><td class="n">3</td><td>Twin</td></tr><tr><td class="n" colspan="2">£120</td></tr>',
+            ),
+        ):
+            with self.subTest(way):
+                _, misses = self.missed(
+                    "vault.table-align",
+                    f'<table id="t" dir="{way}">{body}</table>',
+                    css="td { text-align: left } .n { text-align: right }",
+                )
+                self.assertEqual(misses, [])
+
     def missed_figures(self, numeric, body):
         css = f"body {{ font-variant-numeric: {numeric} }}"
         return set(self.missed("vault.figures", body, css=css)[1])
