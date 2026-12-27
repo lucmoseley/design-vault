@@ -1843,6 +1843,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/nav-bar-then-row.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/nav-beside-header.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
