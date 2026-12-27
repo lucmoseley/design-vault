@@ -629,7 +629,7 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
   }
   if (lookOnly) return;
   console.log(`\nScript and code questions, for the building session:\n\n${section(answered, true)}`);
-  console.log("\nClashes, to show the founder:\n");
+  console.log("\nClashes, for the reveal or the look request:\n");
   if (!found.length) return console.log("None.");
   for (const { a, b, yielding, reason, winner } of found) {
     const pair = `${a.n}. ${a.id} and ${b.n}. ${b.id} both write ${a.fields.writes.value} and ${YIELDING[yielding]}`;
@@ -756,7 +756,7 @@ function printTally(results, critics, clashesNamed) {
       for (const line of lines) console.log(line);
     }
   }
-  console.log("\nClashes the critics named, to show the founder:\n");
+  console.log("\nClashes the critics named, for the reveal or the look request:\n");
   if (!clashesNamed.length) return console.log("None.");
   for (const { name, candidate, quotes } of clashesNamed) console.log(`- ${name}, on ${candidate ?? "the whole round"}: "${quotes[0]}" against "${quotes[1]}"`);
 }
@@ -798,7 +798,7 @@ function printRecheck(results, critics, answered) {
     if (newDead?.parts.length) console.log(`  ${newDead.q.n}. ${newDead.q.id} (re-run parts map): a link going nowhere since the fix`);
     for (const p of newDead?.parts ?? []) console.log(`     ${p.id} "${p.text}": ${deadLine(p)}`);
     for (const { q, stops, unsettled } of faults) {
-      if (stops.length) console.log(`  ${q.id}: stop, to show the founder: ${stops.map((n) => `${STOPS[n]} (stop signal ${n})`).join("; ")}`);
+      if (stops.length) console.log(`  ${q.id}: stop, for the reveal or the look request: ${stops.map((n) => `${STOPS[n]} (stop signal ${n})`).join("; ")}`);
       else if (unsettled) console.log(`  ${q.id}: split, for a settle critic`);
       else console.log(`  ${q.id}: cleared`);
     }

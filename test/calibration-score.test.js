@@ -184,6 +184,13 @@ test("a one-candidate round adds nothing to the pick figure, while his correctio
   assert.deepEqual(row().entries[4], { agree: 0, of: 3, unsure: 0 });
 });
 
+test("a round packed with one candidate still counts the first pick its row logs (#777)", () => {
+  const { score, row } = setUp({ roundRows: 2, rounds: ["hero-r1", "hero-r2"] });
+  const result = score();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(row().pick, { agree: 5, of: 6 });
+});
+
 test("a several-candidate round he named no leader in still counts each critic's leader as a disagreement (#777)", () => {
   const { score, row } = setUp({ noPickOn: 0 });
   const result = score();
