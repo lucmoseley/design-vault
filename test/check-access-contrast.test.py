@@ -370,7 +370,7 @@ class Chart(unittest.TestCase):
         ids[5:15, 10:20] = (1, 0, contrasts.ID_BLUE)
         mark = {"index": 0, "subject": "rect#bar", "fill": [*fill, 1], "stroke": None}
         return contrasts.chart_faults(
-            {"rect": [0, 0, 40, 20], "marks": [mark]}, ids, ground, TABLE
+            {"rect": [0, 0, 40, 20], "marks": [mark]}, ids, ids, ground, TABLE
         )
 
     def test_a_filled_mark_takes_the_mark_figure_against_the_ground(self):
@@ -399,7 +399,7 @@ class Chart(unittest.TestCase):
             },
         ]
         (fault,), _, (reading,) = contrasts.chart_faults(
-            {"rect": [0, 0, 40, 20], "marks": marks}, ids, ground, TABLE
+            {"rect": [0, 0, 40, 20], "marks": marks}, ids, ids, ground, TABLE
         )
         self.assertEqual(reading[:2], ("bar", "chart mark"))
         self.assertEqual(fault["subject"], "ring")
@@ -797,6 +797,37 @@ class Scheme(unittest.TestCase):  # #678
         self.assertEqual((found.faults, found.unmeasured), ([], []))
 
 
+class CoveredMarks(unittest.TestCase):  # #505
+    def judged(self, chart, **parts):
+        out, _ = measured(
+            "contrast-tier01-covered-marks.html",
+            {"chart": chart, **parts},
+            {"carousel"},
+        )
+        found = out["vault.chart-contrast"]
+        return tuple(
+            {f["subject"]: f["detail"] for f in kept}
+            for kept in (found.faults, found.exempt)
+        )
+
+    def test_a_faint_needed_mark_under_an_unneeded_one_still_faults(self):
+        faults, exempt = self.judged("#chart-under", **{"unneeded-mark": ".band"})
+        self.assertEqual(list(faults), ["polyline#line-under"])
+        self.assertIn("against the chart's ground", faults["polyline#line-under"])
+        self.assertEqual(list(exempt), ["rect#weekend"])
+
+    def test_two_needed_marks_meeting_under_an_unneeded_one_are_read_against_each_other(
+        self,
+    ):
+        faults, _ = self.judged("#chart-join", **{"unneeded-mark": ".band"})
+        self.assertEqual(sorted(faults), ["rect#part-a", "rect#part-b"])
+        self.assertIn("against rect#part-b", faults["rect#part-a"])
+
+    def test_a_line_whose_fill_draws_nothing_is_read_by_its_stroke(self):
+        faults, _ = self.judged("#chart-unfilled")
+        self.assertEqual(sorted(faults), ["line#line-faint", "path#path-faint"])
+
+
 class Unneeded(unittest.TestCase):  # #507
     def chart(self, key):
         code, out, err, found = DONE[key]
@@ -857,8 +888,9 @@ class Unneeded(unittest.TestCase):  # #507
     def test_a_mark_beside_an_unneeded_one_is_read_against_the_ground_behind(self):
         _, _, _, faults = self.chart("unneeded")
         self.assertNotIn("rect#bar-c", faults)
-        _, _, _, undeclared = self.chart("unneeded-undeclared")
-        self.assertIn("rect#bar-c", undeclared)
+        _, _, undeclared, _ = self.chart("unneeded-undeclared")
+        details = {f["subject"]: f["detail"] for f in undeclared["faults"]}
+        self.assertIn("is 2.83:1 (#767676) against rect#grid-c", details["rect#bar-c"])
 
     def test_a_faint_mark_left_undeclared_still_faults(self):
         code, said, answer, faults = self.chart("unneeded-undeclared")
