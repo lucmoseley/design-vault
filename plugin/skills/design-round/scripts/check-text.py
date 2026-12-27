@@ -17,7 +17,9 @@ text-checks.py's.
 Text inside code, pre, kbd and samp is code: only vault.code-quotes reads it.
 Text in script, style, svg and hidden elements is read by none. Alt, title,
 aria-label and placeholder text, and an input button's value, are read as
-text of their element; a title as a tooltip.
+text of their element; a title as a tooltip. The labels of the page's
+headings and controls, those not drawn included, are what vault.label-case
+reads as names where a text names one.
 
 THE TABLE, by default check-text.table beside this script, gives each line
 as `<record id> | <key> | <value>`; blank lines and lines starting with #
@@ -80,6 +82,10 @@ PRELUDE = r"""
 const SKIP = 'script, style, noscript, template, svg, math, textarea, select';
 const CODE = 'code, pre, kbd, samp';
 const CONTROL = 'button, [role=button], input[type=submit], input[type=button], input[type=reset]';
+const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
+const MENU_ITEM = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]';
+const LABELLED = `${HEADING}, ${CONTROL}, ${MENU_ITEM}, a[href], [role=link], [role=tab], [role=switch], [role=checkbox],
+  [role=radio], input[type=checkbox], input[type=radio], summary, label, legend`;
 const drawn = (el) => {
   if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
   const r = el.getBoundingClientRect();
@@ -128,19 +134,19 @@ READ_JS = (
   const blockOf = (el) => {
     for (let e = el; e && e !== document.body; e = e.parentElement) {
       const d = getComputedStyle(e).display;
-      if (d !== 'inline' && d !== 'contents') return e;
+      if (!['inline', 'contents', 'none'].includes(d)) return e;
     }
     return document.body;
   };
   const kindsOf = (el, text) => {
     const kinds = [];
-    if (/^H[1-6]$/.test(el.tagName) || el.getAttribute('role') === 'heading') kinds.push('heading');
+    if (el.matches(HEADING)) kinds.push('heading');
     const holds = (sel) => !!el.closest(sel)
       || [...el.querySelectorAll(sel)].some((e) => e.textContent.trim() === text);
     if (holds(CONTROL)) kinds.push('button');
     if (holds('a[href]')) kinds.push('link');
     if (el.matches('li')) kinds.push('list-item');
-    if (holds('[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]')) kinds.push('menu-item');
+    if (holds(MENU_ITEM)) kinds.push('menu-item');
     if (el.closest('[role=tooltip]')) kinds.push('tooltip');
     return kinds;
   };
@@ -213,6 +219,28 @@ READ_JS = (
       });
     }
   }
+  const textOf = (el) => {
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    let text = '', last = null;
+    for (let n; (n = walk.nextNode()); ) {
+      if (n.nodeName === 'BR') text += ' ';
+      if (n.nodeType !== Node.TEXT_NODE || n.parentElement.closest(SKIP)) continue;
+      const block = blockOf(n.parentElement);
+      if (last && block !== last) text += ' ';
+      text += n.data;
+      last = block;
+    }
+    return text;
+  };
+  const labels = [];
+  for (const el of document.body.querySelectorAll(LABELLED)) {
+    if (el.closest(SKIP)) continue;
+    const value = el.matches('input') && el.matches(CONTROL) ? el.getAttribute('value') : null;
+    const transform = getComputedStyle(el).textTransform;
+    for (const [text, drawnAs] of [[textOf(el), transform], [el.getAttribute('aria-label'), 'none'], [value, transform]]) {
+      if (text && text.trim()) labels.push({ text, transform: drawnAs, place: place(blockOf(el)) });
+    }
+  }
   const caps = [...capsUnits]
     .filter((el) => { for (let e = el.parentElement; e; e = e.parentElement) if (capsUnits.has(e)) return false; return true; })
     .map((el) => ({
@@ -260,7 +288,7 @@ READ_JS = (
   for (const lang of new Set([...blocks.map((b) => b.lang), ...calendars.map((c) => c.lang)])) {
     locales[lang] = lang ? safe(lang) : browser;
   }
-  return { blocks, caps, fractions, rtl, calendars, locales, browser };
+  return { blocks, labels, caps, fractions, rtl, calendars, locales, browser };
 }
 """
 )

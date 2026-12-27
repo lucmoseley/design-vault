@@ -503,6 +503,45 @@ def caps_extent(load, v, words):
 
 ADDRESS = re.compile(r"@|://|^www\.", re.IGNORECASE)
 INNER_CAPITAL = re.compile(r"^\w*[a-z]\w*[A-Z]")
+LABEL_WORD = re.compile(r"\w+(?:['’]\w+)*")
+
+
+def straightened(matches):
+    return [w[0].replace("’", "'") for w in matches]
+
+
+def named_word_count(said, label, nouns, running):
+    if running and said[: len(label)] == label:
+        return len(label)
+    size = 0
+    for n, (one, other) in enumerate(zip(said, label, strict=False), 1):
+        if one != other:
+            break
+        if said[n : n + 1] and said[n] in nouns:
+            size = n
+    return size
+
+
+def named_spans(text, block, labels_by_first, words):
+    verbs, nouns = set(words["instruction-verbs"]), set(words["element-nouns"])
+    running = set(block["kinds"]) & set(CASE_KINDS) == {"list-item"}
+    found = list(LABEL_WORD.finditer(text))
+    said = straightened(found)
+    spans = []
+    for i, before in enumerate(said[:-1], 1):
+        if not (before.islower() or (i == 1 and before.lower() in verbs)):
+            continue
+        size = max(
+            (
+                named_word_count(said[i:], label, nouns, running)
+                for home, label in labels_by_first.get(said[i], ())
+                if home != block["place"]
+            ),
+            default=0,
+        )
+        if size:
+            spans.append((found[i].start(), found[i + size - 1].end()))
+    return spans
 
 
 def label_case(load, v, words):
@@ -512,6 +551,12 @@ def label_case(load, v, words):
     common = set(words["common-words"])
     for b in load.data["blocks"]:
         common |= {w for w in WORD.findall(prose(b)) if w.islower()}
+    labels = collections.defaultdict(list)
+    for la in load.data["labels"]:
+        for shown in {la["text"], rendered(la)}:
+            label = straightened(LABEL_WORD.finditer(shown))
+            if label:
+                labels[label[0]].append((la["place"], label))
     for b in load.data["blocks"]:
         if not set(b["kinds"]) & set(CASE_KINDS):
             continue
@@ -539,9 +584,12 @@ def label_case(load, v, words):
                 )
             )
             continue
+        named = named_spans(text, b, labels, words)
         capital, title = [], []
         for i, w in enumerate(found[1:], 1):
             word = w[0]
+            if any(start <= w.start() < end for start, end in named):
+                continue
             starts = re.search(r"[.!?:]\s*$", text[found[i - 1].end() : w.start()])
             if starts or word.isupper() or word in names or not word[0].isupper():
                 continue
@@ -875,6 +923,8 @@ LISTS = (
     "currencies",
     "proper-nouns",
     "common-words",
+    "instruction-verbs",
+    "element-nouns",
     "elisions",
     "units",
     "reference-labels",
