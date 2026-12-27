@@ -617,7 +617,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: value
-- inputs: the contrast ratio of each neutral level against the page ground; the gap between neighbouring levels. On a dark page, its ground's luminance under 0.179, a tinted dark ground, such as a status wash, is no neutral level: one itself under 0.179 whose OKLCH chroma and whose distance from the page ground in OKLab a and b are both 0.025 or more, a cut measured on two published dark palettes (R893-2)
+- inputs: the contrast ratio of each neutral level against the page ground; the gap between neighbouring levels. On a page whose ground's luminance is under 0.179, a dark tinted ground, such as a status wash, is no neutral level. It is tinted where its own luminance is under 0.179 too, and its OKLCH chroma and its distance from the page ground in OKLab a and b are each 0.025 or more; the cut is measured on two published dark palettes (R893-2)
 - output: each neighbouring gap at vault.colour-distance's floor for large greys (near white, about 1.14:1); the set within about 1.3:1 of the page ground, so near white two steps reach the span and a third level alternates back toward the ground
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#the-step-between-neighbouring-grounds
