@@ -65,16 +65,16 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.spacing-step
 - applies-when: web-surface; every space, padding and gap
-- question: Does every space, padding and gap come from the project's spacing scale, built on a 4 px step?
+- question: Does every space, padding and gap over 8 px come from the project's spacing scale, built on a 4 px step, and every smaller one from a 2 px step?
 - answered-by: script
 - writes: spacing step
 - yields-to: level 2
-- source: Material, Carbon and Atlassian spacing scales; strength: design-system guidance
-- era: timeless
+- source: Atlassian Design System, "Spacing", Material 3, "Spacing", Carbon, "Spacing", and USWDS, "Spacing units" (each as read Dec 2026): an 8 px base with a 4 px step, and 2 px or 6 px for the smallest spaces; strength: design-system guidance
+- era: dated 2027-12-01
 - owner: vault
 - stage: value
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
-- reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
+- reasons: design-critique/references/spacing-and-grid.md#the-spacing-scale
 - ledger: LAY-1, OTH-11
 - status: live
 
@@ -266,7 +266,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Lay the main content on one column grid: each text block, card, image, table and form starts and ends on its column lines, and the main text edge, or the edge of the card that holds the text, stays on one line through every section of a column.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#alignment-lines-between-sections
-- ledger: LAY-24
+- ledger: LAY-24, LAY-32
 - status: live
 
 ### vault.alignment-lines-look
@@ -281,7 +281,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - stage: treatment
 - target: Where the page's columns come from flex, widths or margins rather than a CSS grid, start and end each top-level container on one of those shared column lines.
 - reasons: design-critique/references/alignment-and-width.md#alignment-lines-between-sections
-- ledger: LAY-24
+- ledger: LAY-24, LAY-32
 - status: live
 
 ### vault.alignment-break
@@ -574,7 +574,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - question: Do type sizes and spacing grow smoothly between a smallest and a largest viewport, each a `clamp()` of `rem` bounds, while the page's structure (panes, columns, navigation form) changes only at breakpoints?
 - answered-by: builder
 - writes: sizing between breakpoints
-- yields-to: vault.fluid-type, vault.fluid-zoom, vault.body-width-size, vault.heading-narrow, level 2
+- yields-to: vault.fluid-type, vault.fluid-zoom, vault.body-width-size, vault.heading-narrow, vault.padding-unit, level 2
 - source: Utopia (Gilyead, "Designing with fluid type scales", 1 Feb 2020; utopia.fyi as read Dec 2026): "Elegantly scale type and space without breakpoints", a scale at a small and a large viewport interpolated between; web.dev Learn Design, Intro (as read Dec 2026): a liquid layout "worsens at the extremes", and media queries supply structure; Comeau, "Container Queries Unleashed" (27 Jan 2025): "Fluid design is wonderful, but it really only works in a narrow set of circumstances", media queries for the top-level layout; strength: expert guidance
 - era: dated 2027-12-01
 - owner: vault
@@ -757,4 +757,413 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/responsive-viewport.md#full-height-sections
 - ledger: LAY-122
+- status: staged
+
+### vault.spacing-scale
+- applies-when: web-surface; the project's spacing scale, before any space is set
+- question: Is the spacing scale a short, named set built on 8 px, with 4 px between for detail and 2 and 6 px inside small components alone, its steps growing further apart as they grow, and does a space leave it only to correct what the eye sees as uneven?
+- answered-by: builder
+- writes: the set of spacing steps
+- yields-to: vault.spacing-step, level 2
+- source: Atlassian Design System, "Spacing" (as read Dec 2026): 8 px base, 2 to 80 px, "Optical adjustments require using the spacing scale units and visual intuition"; Material 3, "Spacing" (as read Dec 2026): "measured on an 8dp scale", with nested 2, 4 and 6dp; USWDS, "Spacing units" (as read Dec 2026): "based on multiples of 8px, with additional tokens for small sizes"; Dannaway, "14 logic-driven UI design tips" (as read Dec 2026): "your spacing options should grow by larger amounts as they get bigger"; GOV.UK steps by 5 px instead; strength: design-system guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- inputs: the project's own scale, where its rules file gives one
+- output: the project's own scale; else 2, 4, 6, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80 px, and 96 px or more for page sections
+- target: Take every space from the scale in `output`; keep 2 and 6 px inside small components; nudge off it only to correct a visible imbalance, by the smallest amount that does.
+- reasons: design-critique/references/spacing-and-grid.md#the-spacing-scale
+- ledger: LAY-1
+- status: staged
+
+### vault.spacing-by-width
+- applies-when: web-surface; each vertical space of 40 px or more between or inside page blocks at desktop width, compared with the same space at phone width; not a page margin or a grid gutter
+- question: At phone width, is each vertical space that measures 40 px or more at desktop width set smaller, at about half to four fifths of its desktop size?
+- answered-by: script
+- writes: large spaces by viewport width
+- yields-to: vault.block-space, vault.full-height, level 2
+- source: GOV.UK Design System, "Spacing" (as read Dec 2026): steps to 15 px "stays the same for all screen sizes" and the larger shrink on small screens, 40 to 25, 50 to 30 and 60 to 40 px; Material 3, "Grids & spacing", Spacing (as read Dec 2026): "Desktop layouts can use more generous spacing than mobile layouts"; strength: design-system guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- inputs: the space at desktop width
+- output: 16 px and under: the same at every width; 20 to 32 px: the same or one or two steps smaller on a phone; 40 px and over: 0.5 to 0.8 of the desktop size on a phone, on the scale
+- target: Shrink large vertical spaces on a phone and keep small ones, by `output`.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#spacing-by-screen-width
+- ledger: LAY-2
+- status: staged
+
+### vault.density-setting
+- applies-when: web-surface; an app or tool that offers more than one density
+- question: Does the app open at its default density, turn compact only when the person chooses it, never by screen width alone, apply the choice everywhere it is used, and leave menus, alerts, dialogs and the density control itself at default size?
+- answered-by: builder
+- writes: density setting
+- yields-to: vault.busy-density, vault.target-size, vault.coarse-target, level 2
+- source: Material 3, "Grids & spacing", Density (as read Dec 2026): "Density shouldn't automatically change across breakpoints or orientation unless a person changes it", "People should be able to opt in to dense layouts and components", no added density in menus, snackbars or dialogs; Cloudscape, "Content density" (as read Dec 2026): "Always provide comfortable mode", and compact not applied "to individual pages or standalone components" save one that offers it, such as a table; strength: design-system guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- target: Where an app offers a compact density, make it the person's choice, saved and applied across the app or to the table that offers it, and keep menus, alerts, dialogs and the control that switches it at default size.
+- reasons: design-critique/references/spacing-and-grid.md#density-as-a-choice
+- ledger: LAY-3
+- status: staged
+
+### vault.block-space
+- applies-when: web-surface; the vertical space between page-level blocks stacked down a page (header and main content, one section and the next), a filled band's own padding counted as its space; not cards or panes in a grid, which `vault.gutter-width` spaces
+- question: Is the vertical space above the main content and between stacked page-level blocks at least the floor `output` gives, and larger than the usual space between groups inside those blocks?
+- answered-by: script
+- writes: vertical space between page blocks
+- yields-to: vault.tone-space, vault.space-emphasis, level 2
+- source: Atlassian Design System, "Spacing" (as read Dec 2026): 32 to 80 px for "layout elements", such as "spacing between top of page and header"; GOV.UK Frontend, main wrapper (as read Dec 2026): 40 px above and below the main content, 20 px on a phone; Dannaway, "14 logic-driven UI design tips" (as read Dec 2026): small spacing innermost, and "gradually increase the spacing between rectangles as you move outwards"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: viewport width; the view's density; the usual space between groups inside the blocks
+- output: floor 32 px at 1024 px wide and over, 24 px there in a dense working view, 20 px on a phone, and in every case more than the space between groups inside; no ceiling, since vault.tone-space sets how open the page is
+- target: Separate stacked page-level blocks by at least the floor in `output`, and by more than the groups inside them.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#space-between-page-blocks
+- ledger: LAY-7
+- status: staged
+
+### vault.space-rhythm
+- applies-when: web-surface; a page longer than one screen made of more than one kind of block; not one long list, table or form
+- question: Down the page, do like parts repeat one spacing while the space changes where the content does, wider at a new section or around a key part, so the page reads neither as one even interval from top to bottom nor as spaces with no pattern?
+- answered-by: whole-page
+- writes: spacing variation down the page
+- yields-to: vault.grouping, vault.space-emphasis, vault.tone-space, level 2
+- source: Atlassian Design System, "Spacing", "Introduce visual rhythm" (as read Dec 2026): similar spacing "creates a predictable rhythm", and "Variation creates points of attention and contrast between objects on the page and improves scannability"; NN/g, "The Layer-Cake Pattern of Scanning Content on the Web" (2019), chunks and spaced subheadings found by scanning; impeccable 4.5.0, layout.md: "Create rhythm through deliberate contrast between tight and generous intervals"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Repeat one spacing for like parts, and widen it where a section starts or a key part needs notice.
+- reasons: design-critique/references/spacing-and-grid.md#rhythm-down-the-page
+- ledger: LAY-8
+- status: staged
+
+### vault.vertical-rhythm
+- applies-when: web-surface; the spaces between blocks of running text on a reading page
+- question: Do the spaces between blocks of running text start from the body text's line height, as `output` gives, and then round to the spacing scale?
+- answered-by: builder
+- writes: base of vertical text spacing
+- yields-to: vault.spacing-step, vault.heading-space, vault.list-item-space, level 2
+- source: Rutter after Bringhurst, webtypography.net 2.2.2 (as read Dec 2026): "Add and delete vertical space in measured intervals"; Pickering and Bell, Every Layout, "The Stack" (as read Dec 2026): "The vertical spacing of your design should be based on your standard line-height"; The Typography Handbook (as read Dec 2026): "vertical rhythm is a guideline, not a rule. It does not need to be pixel perfect"; MDN, `lh` and `rlh` units, Baseline since Nov 2023; strength: expert guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- inputs: body font size; body line height
+- output: one line = body font size × body line height; each space between text blocks = 0.5, 1, 1.5 or 2 lines, rounded to the nearest step of the scale
+- target: Derive the spaces between blocks of running text from one body line, by `output`, and let the scale round them.
+- reasons: design-critique/references/spacing-and-grid.md#vertical-rhythm-and-the-baseline-grid
+- ledger: LAY-10
+- status: staged
+
+### vault.baseline-grid
+- applies-when: web-surface; every page's text
+- question: Is the text free of a page-wide baseline grid, with no offset, height or padding added only to land its baselines on fixed lines?
+- answered-by: builder
+- writes: baseline grid
+- yields-to: vault.column-baselines, level 2
+- source: Butterick, Practical Typography, "Grids" (as read Dec 2026): in book or website layouts "baseline grids impose too much rigidity (and too much work) for too little benefit"; Cloudscape, "Spacing" (as read Dec 2026): a soft grid "is more closely aligned to how websites are built"; Material 3, "Applying type" (as read Dec 2026): web text is placed by its line box, "The vertical position of the text isn't controlled directly"; strength: expert guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- target: Space text by its line boxes and the spacing scale; add nothing only to land baselines on a page-wide grid.
+- reasons: design-critique/references/spacing-and-grid.md#vertical-rhythm-and-the-baseline-grid
+- ledger: LAY-11
+- status: staged
+
+### vault.column-baselines
+- applies-when: web-surface; running text of one size set in CSS columns side by side
+- question: Do the lines of text sit level across the columns, with every space between paragraphs either none or a whole number of lines?
+- answered-by: script
+- writes: text lines across columns
+- yields-to: vault.text-columns, level 2
+- source: Butterick, Practical Typography, "Columns" (as read Dec 2026): "columns look neatest when the rows of text are aligned vertically between columns", so "any space between paragraphs works out to a whole multiple of the line spacing"; strength: expert guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: In running text set in columns, make every space between paragraphs none or a whole number of lines, so lines sit level across.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#lines-level-across-columns
+- ledger: LAY-12
+- status: staged
+
+### vault.margin-direction
+- applies-when: web-surface; blocks stacked in normal flow or in a flex or grid column
+- question: Is the space between stacked blocks set once, by the parent's `gap` or by a margin on one side of each block, the same side throughout, with none left over at the container's first or last edge?
+- answered-by: builder
+- writes: which side carries the space between blocks
+- yields-to: level 2
+- source: Pickering and Bell, Every Layout, "The Stack" (as read Dec 2026): "margin is really a property of the relationship between two proximate elements", and a last child's margin "combines with the parent's padding to produce double the intended space"; Material 3, "Spacing" (as read Dec 2026): "Define padding and gaps on the parent container", "Avoid defining margins on child elements"; Carbon, "Spacing" (as read Dec 2026), its Stack lets components "not use margin"; The Typography Handbook (as read Dec 2026): "Apply margins in a single direction"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Let the parent set the space between stacked blocks, by `gap` or `> * + *`; where blocks carry margins, use one side throughout and clear the one at the container's edge.
+- reasons: design-critique/references/spacing-and-grid.md#which-side-carries-the-space
+- ledger: LAY-13
+- status: staged
+
+### vault.sibling-gap
+- applies-when: web-surface; three or more like items in one row or stack (buttons, tags, chips, nav links, media rows); not a text list, a grid of cards, joined items such as a segmented control, or a set split on purpose into groups
+- question: Do like items in one row or stack sit at one equal gap?
+- answered-by: script
+- writes: gap between like items
+- yields-to: vault.list-item-space, vault.grouping, vault.target-size, level 2
+- source: Atlassian Design System, "Spacing" (as read Dec 2026): "a table or list of items should be spaced consistently to create the sense of a cohesive unit", 0 to 8 px between repeating small elements and 12 to 24 px "between items in less densely packed or larger components"; Material 3, "Grids & spacing", Spacing (as read Dec 2026): "Similar elements should have the same spacing and sizing in a layout to show they're related"; MDN, "Handling whitespace" (as read Dec 2026), a line break between inline-blocks adds a space no one set; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: what the items are
+- output: small controls, tags and chips: 4 to 16 px; larger items with their own media or two lines of text: 12 to 32 px; text links in a row with no box: 16 to 40 px, since only the space parts them
+- target: Set one gap for like items in a row or stack with the parent's `gap`, sized by `output`, never by the white space between inline blocks.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#gaps-between-like-items
+- ledger: LAY-17
+- status: staged
+
+### vault.control-padding
+- applies-when: web-surface; the inside of each small component that shows a fill or a border: badge, tag, chip, icon button, text field, table cell; not a text button
+- question: Does each small component keep the padding and inner gap `output` gives for its kind, measured from its content to its visible edge?
+- answered-by: script
+- writes: padding and inner gap of a small component
+- yields-to: vault.target-size, vault.coarse-target, level 2
+- source: Atlassian Design System, "Spacing" (as read Dec 2026): 0 to 8 px for "small and compact pieces of UI", badges, icon buttons, table cells and inputs among them; Carbon, Tag and Data table styles (as read Dec 2026): a tag's sides 8 or 12 px and its icon gap 4 px, a cell's sides 16 px; Material 3, "Spacing" (as read Dec 2026): the search field's 8 px gaps; GOV.UK Frontend, table (as read Dec 2026): 10 px above and below a cell; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the component's kind
+- output: badge, tag, chip: sides 4 to 12 px, top and bottom 0 to 8 px; icon button: 4 to 12 px all round; text field: sides 8 to 16 px; table cell: sides 4 to 20 px, top and bottom 4 to 16 px; the gap between an icon and its label inside any of them: 4 to 8 px
+- target: Give each badge, tag, chip, icon button, field and cell the padding and inner gap in `output`.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#padding-inside-a-small-component
+- ledger: LAY-18
+- status: staged
+
+### vault.box-padding
+- applies-when: web-surface; each bordered or filled box larger than a control that holds text (card, panel, callout, dialog, toolbar), measured from its text to its visible edge; not an image, table, list row or divider set flush on purpose, or a full-width band
+- question: Does text in each bordered or filled box keep at least 12 px from the box's edge, or 8 px in a dense working view?
+- answered-by: script
+- writes: padding inside a box
+- yields-to: vault.control-padding, level 2
+- source: impeccable 4.5.0, cramped-padding: "at least 8px (ideally 12–16px) of space inside bordered, outlined, or colored containers"; Carbon, Tile style (as read Dec 2026): 16 px on every side; Material 3, Toolbars (as read Dec 2026): "a minimum of 16dp padding on the leading and trailing edge"; Atlassian Design System, "Spacing" (as read Dec 2026): 12 to 24 px for "larger and less dense pieces of UI"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the box's kind; the view's density
+- output: compact box (callout, popover, toolbar) or any box in a dense working view: 8 to 16 px; card or panel: 16 to 24 px; dialog or page-wide panel: 24 to 48 px; one value for boxes of one kind
+- target: Pad each box by its kind, from `output`, and every box of one kind alike.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#padding-inside-a-box
+- ledger: LAY-19
+- status: staged
+
+### vault.breakout-margin
+- applies-when: web-surface; every negative margin, and every offset that carries content past its container's padding
+- question: Does each negative margin do one of four jobs: carry an image, table, divider or row fill through its container's padding by exactly that padding, cancel a grid's own gutters, overlap parts drawn as a stack, or line a control's visible content up with the text beside it, never moving running text past the container's edge?
+- answered-by: code
+- writes: negative space
+- yields-to: vault.reflow, level 2
+- source: Atlassian Design System, "Spacing", "Negative values" (as read Dec 2026): "useful for breaking out of a container's padding or for overlapping elements", its Bleed primitive first; GOV.UK Frontend, grid row (as read Dec 2026): negative side margins that cancel the columns' gutters; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Use negative space only to bleed media, tables, dividers or fills by the container's exact padding, to cancel gutters, to overlap a stack, or to line a control's content up with text; keep running text inside the padding.
+- reasons: design-critique/references/spacing-and-grid.md#breaking-out-of-the-padding
+- ledger: LAY-20
+- status: staged
+
+### vault.grid-columns
+- applies-when: web-surface; a page whose main content is laid on a column grid
+- question: Does the main content's column grid take the count `output` gives for the viewport, its columns widening between breakpoints while their number changes only at them?
+- answered-by: builder
+- writes: grid column count
+- yields-to: vault.panes-by-width, vault.content-columns, vault.breakpoints, level 2
+- source: Atlassian Design System, "Grid" (as read Dec 2026): 2 columns under 480 px, 6 to 1023 px, 12 from 1024 px; USWDS, "Layout grid" (as read Dec 2026): "based on a 12-column system", stacked at narrow widths; Material 3, "Grids" (as read Dec 2026): "As the size increases, column count, width, and spacing change as well"; GOV.UK Design System, "Layout" (as read Dec 2026): halves, thirds and quarters with no count, "starting with a single-column layout"; strength: design-system guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- inputs: viewport width; how many layouts the site has
+- output: a site of a few page layouts: named fractions alone (halves, thirds, quarters), one column on a phone; a site or app of many layouts: 12 columns from 1024 px, 6 or 8 from 600 px, 2 or 4 under it
+- target: Take the grid's column count from `output`, changing it only at breakpoints, and stack blocks full width on a phone.
+- reasons: design-critique/references/spacing-and-grid.md#how-many-columns
+- ledger: LAY-21
+- status: staged
+
+### vault.gutter-width
+- applies-when: web-surface; the horizontal space between columns of a grid, and between regions set side by side; not items joined on purpose with no gap
+- question: Is the space between columns one width across each grid at each viewport, within the range `output` gives?
+- answered-by: script
+- writes: gutter width
+- yields-to: vault.grouping, level 2
+- source: Atlassian Design System, "Grid" (as read Dec 2026): gutters 12 px, 16 px from 1024 px; USWDS, "Layout grid" (as read Dec 2026): 16 px, 32 px at desktop; Material 3, "Breakpoints" (as read Dec 2026): 24dp between panes; GOV.UK Frontend (as read Dec 2026): 30 px; NN/g, "Why Does a Design Look Good?" (2021, modified Nov 2025): "While there is no ideal gutter size, different gutter sizes are suited to different purposes"; strength: design-system guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- inputs: viewport width; what sits either side
+- output: columns of like items: 8 to 24 px on a phone, 12 to 32 px from 600 px; a grid of pictures alone: from 2 px; page regions or unlike blocks side by side, such as text beside an image: 24 to 80 px
+- target: Set one gutter per grid with `gap`, from `output`, wider where unlike blocks meet than between like items.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#gutters
+- ledger: LAY-22
+- status: staged
+
+### vault.side-margin
+- applies-when: web-surface; the space from the page's text and controls to the viewport's left and right edges; not a full-bleed image, a band's fill or a row that scrolls sideways
+- question: Do the page's text and controls keep at least 16 px from each side of the viewport, and at least 24 px from 1024 px wide?
+- answered-by: script
+- writes: page side margin
+- yields-to: vault.safe-area, vault.content-width, level 2
+- source: Material 3, "Breakpoints" (as read Dec 2026): 16dp under 600dp, 24dp above; Atlassian Design System, "Grid" (as read Dec 2026): 16 px, 32 px from 1024 px; USWDS, "Layout grid" (as read Dec 2026): 16 px, 32 px at desktop; impeccable 4.5.0, body-text-viewport-edge: "at least 16px (ideally 24-32px)"; strength: design-system guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- inputs: viewport width; the container's maximum width
+- output: under 600 px: 16 to 24 px; 600 to 1023 px: 16 to 32 px; from 1024 px: 24 px or more; past the container's maximum width: whatever centring leaves
+- target: Pad the page's container on both sides by `output`, letting only images, band fills and sideways scrollers reach the edge.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#side-margins
+- ledger: LAY-23
+- status: staged
+
+### vault.grid-across-pages
+- applies-when: web-surface; a candidate of two or more pages of one site, seen at the same width
+- question: At one width, do the header, the side margins and the content's left edge sit in the same place on every page, save where a page's role gives it another container width?
+- answered-by: look
+- writes: grid position across pages
+- yields-to: vault.content-width, vault.alignment-break, level 2
+- source: Freiberg, "What will you ship?" (rauno.me, as read Dec 2026): "Having a consistent grid position across all pages as a user navigates through helps the user see what content swaps out"; Material 3, "Grids & spacing", Spacing (as read Dec 2026): "Carousel images, categories, and titles should appear in a consistent location across pages"; NN/g, "Why Does a Design Look Good?" (2021, modified Nov 2025): "keep alignment consistent across your different pages and elements"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Share one container, side margin and header position across the site's pages, changing the container only by a page's role.
+- reasons: design-critique/references/spacing-and-grid.md#one-grid-across-the-site
+- ledger: LAY-25
+- status: staged
+
+### vault.grid-coarseness
+- applies-when: web-surface; the main content of a page at desktop width, laid in columns
+- question: Do the page's side-by-side blocks use at most three different splits of the width, such as halves, thirds, and two thirds with one third, a split and its mirror counting once?
+- answered-by: look
+- writes: number of column splits
+- yields-to: vault.content-columns, vault.pane-split, level 2
+- source: Butterick, Practical Typography, "Grids" (as read Dec 2026): "A coarser, simpler grid encourages more consistency, because there are fewer ways to align items. A complicated grid, by contrast, might as well be no grid at all"; the limit of three is the house's; strength: expert guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Build a page from at most three splits of the width, reusing one before adding another.
+- reasons: design-critique/references/spacing-and-grid.md#a-coarse-grid
+- ledger: LAY-26
+- status: staged
+
+### vault.grid-ratios
+- applies-when: web-surface; column widths, margins and spacing steps whose proportions are being chosen
+- question: Are column and margin proportions set by the content and judged by eye, a mathematical ratio such as the golden section serving at most as a starting point?
+- answered-by: builder
+- writes: basis of the grid's proportions
+- yields-to: level 2
+- source: Butterick, Practical Typography, "Grids" (as read Dec 2026): "if you want to use mathematical ratios to set up your grid, fine. But these ratios don't guarantee a good layout on their own. Rely on your eyes, not your calculator"; strength: expert guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Set proportions from the content and the line length, starting from a ratio if it helps and dropping it wherever the render looks wrong.
+- reasons: design-critique/references/spacing-and-grid.md#ratios
+- ledger: LAY-28
+- status: staged
+
+### vault.nested-grid
+- applies-when: web-surface; the contents of each card, panel or other container placed on the page's grid
+- question: Are a container's contents spaced by its own padding and the spacing scale, with the page's column lines carried inside only where parts must line up across containers?
+- answered-by: code
+- writes: grid inside a container
+- yields-to: vault.card-alignment, level 2
+- source: Atlassian Design System, "Grid" (as read Dec 2026): "Only top-level containers need to align to the grid. Use space tokens for the elements inside them", though "you can also apply an internal grid"; web.dev, "CSS subgrid" (2023), a page's grid shared with its descendants, Baseline since Sep 2023; strength: design-system guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- target: Space a container's contents by its own padding and the scale; use `subgrid` only where parts must line up across containers.
+- reasons: design-critique/references/spacing-and-grid.md#inside-a-container
+- ledger: LAY-30
+- status: staged
+
+### vault.column-span
+- applies-when: web-surface; each top-level block of the main content at 1024 px wide and over
+- question: Does each block span the columns `output` gives for what it holds, running text and forms at most two thirds of a default-width page, as `vault.content-width` names it?
+- answered-by: script
+- writes: columns a block spans
+- yields-to: vault.line-length, vault.content-width, vault.pane-split, vault.content-columns, level 2
+- source: GOV.UK Design System, "Layout" (as read Dec 2026): "Your main content should always be in a two-thirds column even if you're not using a corresponding one-third column", to keep lines to about 75 characters; Atlassian Design System, "Grid" (as read Dec 2026): content aligned "across any number of columns required"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: what the block holds; the container's width
+- output: running text or a form: up to two thirds (8 of 12); a supporting column: a quarter to a third (3 or 4 of 12); one of a set of like items: an equal share; a table, chart, map, image or band: any span to full width
+- target: Span each block by what it holds, from `output`: two thirds at most for running text and forms, as many columns as it needs for a table, chart or image.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#how-many-columns-a-block-spans
+- ledger: LAY-31
+- status: staged
+
+### vault.grid-scope
+- applies-when: web-surface; an app page with side navigation or a side panel beside its main area
+- question: Does the column grid cover the main area alone, the side navigation and panel keeping widths of their own outside it, so that opening or closing one resizes the main area's columns and nothing else?
+- answered-by: code
+- writes: what the column grid covers
+- yields-to: vault.panes-by-width, vault.pane-split, level 2
+- source: Atlassian Design System, "Grid" (as read Dec 2026): "Span only the main content area. Exclude the side nav and panel"; Material 3, "Grids" (as read Dec 2026), bars and rails placed first, then panes in the main region; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Lay the column grid on the main area alone and give side navigation and panels their own widths outside it.
+- reasons: design-critique/references/spacing-and-grid.md#the-grid-beside-side-navigation
+- ledger: LAY-33
+- status: staged
+
+### vault.column-unit
+- applies-when: web-surface; every set of side-by-side columns with a gap between them
+- question: Are columns that share the width sized in `fr` or by flex growth, a column whose content has a natural width in a length or `auto`, and none in percentages that add up to 100% beside a `gap`?
+- answered-by: builder
+- writes: column width unit
+- yields-to: vault.content-columns, level 2
+- source: Comeau, "An Interactive Guide to CSS Grid" (as read Dec 2026): "percentages are calculated using the total grid area", so with a gap "the columns have no choice but to spill beyond the container"; MDN, "CSS grid layout" (as read Dec 2026): "The fr unit distributes available space, not all space"; strength: platform documentation
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Share width between columns in `fr`, as `minmax(0, 1fr)` where long content could widen one, and size a side column in `rem` or `auto`.
+- reasons: design-critique/references/spacing-and-grid.md#column-units
+- ledger: LAY-35
+- status: staged
+
+### vault.translated-column
+- applies-when: web-surface; each text column, card and label box on a page served in more than one language
+- question: In every language the page is served in, does each text column hold its longest word whole, or break it at a hyphen its language allows?
+- answered-by: script
+- writes: narrowest text column across languages
+- yields-to: vault.content-columns, vault.reflow, level 2
+- source: web.dev, Learn Design, "Internationalization" (as read Dec 2026): "Some languages, like German, have long words in common usage. Your interface needs to adapt to these words so avoid designing narrow columns. You can also use CSS to introduce hyphens"; W3C, "Text size in translation" (as read Dec 2026): "avoid small fixed-width containers or tight squeezes", with short labels up to three times as long; strength: standards body guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: the longest word in each language at the column's font size
+- output: narrowest column = the longest word's width in any language served; below that, `hyphens: auto` with the right `lang`, or fewer columns
+- target: Size the narrowest text column to `output`, test it with the longest language, and drop a column before a word breaks without a hyphen.
+- script: owed
+- reasons: design-critique/references/spacing-and-grid.md#columns-in-translation
+- ledger: LAY-52
+- status: staged
+
+### vault.padding-unit
+- applies-when: web-surface; the side padding and borders of every container, and its inner spacing, at a default text size of 100% and 200%
+- question: Do borders and side padding keep their size when the reader's default text size grows, so that larger text is not left with a narrower column?
+- answered-by: builder
+- writes: unit of padding and borders
+- yields-to: vault.text-resize, level 2
+- source: Material 3, "Applying spacing" (as read Dec 2026): "When text is scaled up to 200%, the same spacing should be preserved by default"; Comeau, "The Surprising Truth About Pixels and Accessibility" (as read Dec 2026): `rem` side padding is "reducing the amount of usable space, further restricting how many words can fit on each line", while a margin between paragraphs should scale; Atlassian and USWDS ship their spacing in `rem`; strength: design-system guidance
+- era: dated 2027-12-01
+- owner: vault
+- stage: treatment
+- target: Set borders and side padding in `px`, and the vertical space between blocks of text in `rem` or `em`.
+- reasons: design-critique/references/spacing-and-grid.md#units-for-padding-and-borders
+- ledger: NEW2-43
 - status: staged

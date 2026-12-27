@@ -272,11 +272,16 @@ vault.type-weight | $text where style:font-size < 24px | style:font-weight | sam
 
 across pages
 vault.radius-scale | css:body * where style:border-top-left-radius > 0px $not-pill | distinct style:border-top-left-radius | <= 5
-vault.spacing-step | css:body * where authored:padding-top matches . | style:padding-top | multiple of 4px
-vault.spacing-step | css:body * where authored:padding-left matches . | style:padding-left | multiple of 4px
-vault.spacing-step | css:body * where authored:margin-top matches . | style:margin-top | multiple of 4px
-vault.spacing-step | css:body * where authored:row-gap matches . | style:row-gap | multiple of 4px
-vault.spacing-step | css:body * where authored:column-gap matches . | style:column-gap | multiple of 4px
+vault.spacing-step | css:body * where authored:padding-top matches . where style:padding-top > 8px | style:padding-top | multiple of 4px
+vault.spacing-step | css:body * where authored:padding-top matches . where style:padding-top <= 8px | style:padding-top | multiple of 2px
+vault.spacing-step | css:body * where authored:padding-left matches . where style:padding-left > 8px | style:padding-left | multiple of 4px
+vault.spacing-step | css:body * where authored:padding-left matches . where style:padding-left <= 8px | style:padding-left | multiple of 2px
+vault.spacing-step | css:body * where authored:margin-top matches . where style:margin-top > 8px | style:margin-top | multiple of 4px
+vault.spacing-step | css:body * where authored:margin-top matches . where style:margin-top <= 8px | style:margin-top | multiple of 2px
+vault.spacing-step | css:body * where authored:row-gap matches . where style:row-gap > 8px | style:row-gap | multiple of 4px
+vault.spacing-step | css:body * where authored:row-gap matches . where style:row-gap <= 8px | style:row-gap | multiple of 2px
+vault.spacing-step | css:body * where authored:column-gap matches . where style:column-gap > 8px | style:column-gap | multiple of 4px
+vault.spacing-step | css:body * where authored:column-gap matches . where style:column-gap <= 8px | style:column-gap | multiple of 2px
 vault.face-count | $text where style:font-family not matches (?i)mono | distinct style:font-family | <= 2
 
 when energy=calm

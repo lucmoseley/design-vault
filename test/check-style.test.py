@@ -1421,6 +1421,26 @@ class RecordsOnAPage(unittest.TestCase):
         css = f"body {{ font-variant-numeric: {numeric} }}"
         return set(self.missed("vault.figures", body, css=css)[1])
 
+    def test_a_space_up_to_8px_takes_a_2px_step_and_a_larger_one_4px_791(self):
+        body = "".join(
+            f'<p id="{name}" style="padding-top: {px}px">Text</p>'
+            for name, px in (
+                ("two", 2),
+                ("five", 5),
+                ("six", 6),
+                ("eight", 8),
+                ("ten", 10),
+                ("twelve", 12),
+                ("fourteen", 14),
+            )
+        )
+        answer, missed = self.missed("vault.spacing-step", body)
+        self.assertEqual(answer, "fail")
+        self.assertEqual(
+            {subject.split(" on ")[0] for subject in missed},
+            {"p#five", "p#ten", "p#fourteen"},
+        )
+
     def test_proportional_figures_miss_on_a_value_and_not_in_a_sentence_891(self):
         cells = "".join(f'<td id="{n}">{t}</td>' for n, t in AT_THE_CUT_OFF.items())
         got = self.missed_figures(
