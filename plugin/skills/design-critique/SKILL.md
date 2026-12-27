@@ -13,7 +13,7 @@ Run in a subagent given the brief, the brief delta and this round's candidates o
 
 **Every image seen, before any verdict.** For each candidate, name each render or screenshot you were given and say you saw it, and on a page count its slices at each device against the dispatch's count. Where one is missing, will not open, or was removed from your view ("media removed"), or a count falls short, stop: report which, and judge nothing (design-vault#90 P13).
 
-**Every screen-height, at every device.** On a page, judge each question on every slice at every device the dispatch names, never on the first screen alone and never at a size of your own choosing: opening the page yourself, open it at those windows. A finding names the device and the slice. A test of one place, such as the first screen or the footer, takes the slices that show it, at every device.
+**Every screen-height, at every device.** On a page, judge each question on every slice at every device the dispatch names, never at a size of your own choosing: opening the page yourself, open it at those windows. A finding names the device and the slice. A test of one place, such as the first screen or the footer, takes the slices that show it, at every device.
 
 **Stand-ins are judged for their craft only.** Where the dispatch lists stand-ins, a finding against what one shows is out of scope: leave it out (design-vault#91 S4). The craft done to it is judged: a cut-out's edge, a crop, scaling, a flattened mark (design-vault#169 B10).
 
