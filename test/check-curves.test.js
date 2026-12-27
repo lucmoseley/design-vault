@@ -554,6 +554,14 @@ test("a shape it cannot read is named and exits 6, unless another contact fails"
   }
 });
 
+test("#872: a shape with no fill it cannot read is not named, paired with a shape it cannot read is named and exits 6", () => {
+  for (const shape of ['<path fill="none" stroke="#000" d="M50 10 L90"/>', '<line stroke="#000" x1="50" y1="ten" x2="50" y2="50"/>', '<g fill="none"><path transform="wobble(2)" d="M50 10 V50"/></g>']) {
+    const r = contactsIn(`${A()}\n${shape}`);
+    assert.equal(r.status, 0, r.lines.join("\n"));
+    assert.match(r.lines[0], /^no two filled shapes come/);
+  }
+});
+
 test("an <svg> sized by CSS is read at its user units, with a note saying so", () => {
   const r = contactsIn(`${A()}\n${B(51)}`, 'viewBox="0 0 100 100"');
   assert.match(r.lines[0], /:1 <svg> gives no width and height in px, so its user units are read as CSS px$/);
