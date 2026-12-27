@@ -1181,6 +1181,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/drivers/overlay-redrawn.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/drivers/overlay-touch.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2504,6 +2508,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/sheet/still.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/address.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
