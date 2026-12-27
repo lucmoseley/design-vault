@@ -469,7 +469,7 @@ test("shapes that meet only at a corner, or end to end on one line, are not a co
   const r = contactsIn('<path fill="#c00" d="M10 10 H50 V50 H10 Z"/>\n<path fill="#00c" d="M50 50 H90 V90 H50 Z"/>');
   assert.deepEqual(r.found, []);
   assert.equal(r.status, 0);
-  assert.match(r.lines[0], /^no two shapes come within 2 px of each other along an edge in 1 file\(s\)$/);
+  assert.match(r.lines[0], /^no two filled shapes come within 2 px of each other along an edge in 1 file\(s\)$/);
 });
 
 test("one path's own subpaths are not two shapes, and a shape that is not drawn where it stands is not read", () => {
@@ -491,11 +491,34 @@ test("the fill rule decides a seam: a square in an even-odd ring's hole meets it
   assert.deepEqual(kinds(`${ring("nonzero").replace("<path", '<path style="fill-rule: evenodd"')}\n${plug}`), ["shared edge, no underlap"]);
 });
 
-test("a shape with no fill is read at its line alone: on an edge it is coincident, a unit off it separate", () => {
-  const line = (x) => `<path fill="none" stroke="#000" d="M${x} 10 V50"/>`;
-  assert.deepEqual(classes(contactsIn(`${A()}\n${line(50)}`)), ["coincident"]);
-  assert.deepEqual(classes(contactsIn(`${A()}\n${line(51)}`)), ["separate"]);
-  assert.deepEqual(classes(contactsIn(`<g fill="none"><path d="M10 10 H50 V50 H10 Z"/></g>\n${B()}`)), ["coincident"]);
+const LINE = (x) => `<path fill="none" stroke="#000" d="M${x} 10 V50"/>`;
+
+test("#872: a fill and a second path stroking its outline are not a contact, whichever is painted first, paired with a filled shape with a stroke is still compared", () => {
+  const stroked = '<path fill="none" stroke="#000" d="M10 10 H50 V50 H10 Z"/>';
+  for (const body of [`${A()}\n${stroked}`, `${stroked}\n${A()}`]) {
+    const r = contactsIn(body);
+    assert.deepEqual(r.found, []);
+    assert.equal(r.status, 0);
+    assert.match(r.lines[0], /^no two filled shapes come within 2 px/);
+  }
+});
+
+test("#872: a line with no fill is no contact with another line or with a fill within 2 px of it, paired with a filled shape with a stroke is still compared", () => {
+  for (const body of [`${LINE(50)}\n${LINE(51)}`, `${A()}\n${LINE(51)}`, `${LINE(9)}\n${A()}`, `${A()}\n<line stroke="#000" x1="51" y1="10" x2="51" y2="50"/>`]) {
+    assert.deepEqual(contactsIn(body).found, [], body);
+  }
+});
+
+const SHIFTED = (paint) => `<path ${paint} d="M51 10 H90 V50 H51 Z"/>`;
+
+test("#872: a fill of none counts inherited from a group or set in a style attribute, paired with a filled shape with a stroke is still compared", () => {
+  assert.deepEqual(contactsIn(`${A()}\n<g fill="none">${SHIFTED("")}</g>`).found, []);
+  assert.deepEqual(contactsIn(`${A()}\n${SHIFTED('fill="#00c" style="fill: none"')}`).found, []);
+});
+
+test("a filled shape with a stroke is still compared, in a group with no fill too", () => {
+  assert.deepEqual(classes(contactsIn(`${A()}\n${SHIFTED('fill="#00c" stroke="#000"')}`)), ["separate"]);
+  assert.deepEqual(classes(contactsIn(`${A()}\n<g fill="none">${SHIFTED('fill="#00c"')}</g>`)), ["separate"]);
 });
 
 test("a contact prints as a --contact look-renders.py takes: the upper shape's selector and the meeting point in its user units", () => {
@@ -692,7 +715,7 @@ test("only an SVG-namespace element draws: an XML <PATH> and an HTML <path> unde
   for (const file of [xml, html]) {
     const r = runInProcess(SCRIPT, ["--contacts", file]);
     assert.equal(r.status, 0, r.stdout);
-    assert.match(r.stdout, /^no two shapes come within 2 px/);
+    assert.match(r.stdout, /^no two filled shapes come within 2 px/);
   }
 });
 
@@ -702,7 +725,7 @@ test("shapes in two <svg>s on one page are not compared: the page, not the file,
   fs.writeFileSync(file, `<!doctype html><html><body>${svg(A())}${svg(B(51))}</body></html>`);
   const r = runInProcess(SCRIPT, ["--contacts", file]);
   assert.equal(r.status, 0, r.stdout);
-  assert.match(r.stdout, /^no two shapes come within 2 px/);
+  assert.match(r.stdout, /^no two filled shapes come within 2 px/);
 });
 
 test("fills either side of edges the precision cannot part are judged by what is drawn: 0.4 px over, or 0.4 px apart", () => {
@@ -827,7 +850,7 @@ test("#585: in an HTML page attribute names are read as its parser reads them, f
   assert.deepEqual([...new Set(ring.found.map((c) => c.cls))], ["shared edge, no underlap"]);
   const file = path.join(scratch, "viewbox.html");
   fs.writeFileSync(file, `<!doctype html><html><body><svg width="400" height="400" VIEWBOX="0 0 100 100">${A()}${B(51)}</svg></body></html>`);
-  assert.match(runInProcess(SCRIPT, ["--contacts", file]).stdout, /^no two shapes come within 2 px/);
+  assert.match(runInProcess(SCRIPT, ["--contacts", file]).stdout, /^no two filled shapes come within 2 px/);
 });
 
 test("#585: in an XML SVG attribute names are case-sensitive, so an uppercase one is no presentation attribute", () => {
