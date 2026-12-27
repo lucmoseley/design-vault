@@ -1,6 +1,6 @@
 # Lists and headings
 
-The source checks behind the records are on design-vault#790: https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129418427; those behind `vault.heading-describes` are on design-vault#780.
+The source checks behind the records are on design-vault#790: https://github.com/lucmoseley/design-vault-tracker/issues/790#issuecomment-8129418427
 
 Where a project's rules file and a record here disagree, [source precedence](house-principles.md#source-precedence) decides. How large each heading is belongs to [type-scale.md](type-scale.md#each-heading-levels-size), the space above one to [text-presentation.md](text-presentation.md#space-above-a-heading), and a bullet's shape to [text-presentation.md](text-presentation.md#list-markers).
 
@@ -13,7 +13,7 @@ Record: `vault.heading-describes`.
 - **Why.** People scan the headings to choose where to read, and a screen reader can list them with no text around them. "The bad-day version", over steps meant for every day, tells the reader to skip them on a good one.
 - **Whose word.** On a page the project's own people use, one term for one thing lets them match the heading to the plan, the app and each other. An outsider has never met that term, so their own word tells them more.
 - **Trade-off.** A plain label is duller than a clever line. Wit can go in the text beneath.
-- **Clash.** `vault.top-tasks` decides which tasks a homepage names and in what order, and this record the wording of the headings over them. `vault.trust-plain-words` caps sentence length and explains technical terms; where an outsider would need a heading's term explained, the plain word goes in the heading and the term in the text. `vault.heading-length` gives way where a shorter heading would mislead. design-critique's SEO lens judges the `h1` against the whole page; a fault both find is reported once, under this record.
+- **Clash.** `vault.top-tasks` decides which tasks a homepage names and in what order, and this record the wording of the headings over them. `vault.trust-plain-words` caps sentence length and explains technical terms; where an outsider would need a heading's term explained, the plain word goes in the heading and the term in the text. design-critique's SEO lens judges the `h1` against the whole page; a fault both find is reported once, under this record.
 
 ### One h1 and no skipped level
 

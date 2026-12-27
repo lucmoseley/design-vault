@@ -310,7 +310,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - answered-by: whole-page
 - writes: heading wording
 - yields-to: none
-- source: WCAG 2.2 SC 2.4.6, Headings and Labels, and its Understanding page (as read Dec 2026): headings are descriptive where provided, so that people can "predict what each section contains", and an inaccurate or unclear one fails; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): specific, in the user's language, and making sense out of context; the implied condition, audience or scope is the house's inference from "inaccurate" and the founder's words on health-and-fitness#380, and no source states it; strength: WCAG 2.2 AA for saying what the section holds, published guidance for the reader's words, a house inference for the implied scope
+- source: WCAG 2.2 SC 2.4.6, Headings and Labels, and its Understanding page (as read Dec 2026): headings are descriptive where provided, so that people can "predict what each section contains", and an inaccurate or unclear one fails; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): specific, in the user's language, and making sense out of context; the implied condition, audience or scope is the house's inference from "inaccurate" and the founder's words on health-and-fitness#380; strength: WCAG 2.2 AA for saying what the section holds, published guidance for the reader's words, a house inference for the implied scope
 - era: timeless
 - owner: vault
 - stage: function
