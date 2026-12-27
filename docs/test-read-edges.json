@@ -733,6 +733,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-tier01-labelled.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-tier01-later-parts.json": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2600,6 +2604,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/state/whole-other-rows.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/whole-smooth-scroll.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
