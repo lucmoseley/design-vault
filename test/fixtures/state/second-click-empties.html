@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<title>Panels a second click takes away</title>
+<button type="button" data-toggles="plain">Guides</button>
+<div id="plain" hidden>Every guide</div>
+<nav>
+  <button type="button" aria-current="page" data-toggles="current">Library</button>
+  <div id="current" hidden>Every book</div>
+</nav>
+<div>
+  <button type="button" data-toggles="announced">Opening hours</button>
+  <div id="announced" hidden>Nine to five</div>
+  <p id="said" role="status"></p>
+</div>
+<button type="button" id="make">Contact</button>
+<section id="made"><h2>Office</h2></section>
+<button type="button" id="all">Show all moves</button>
+<ul id="moves"><li>Squat</li></ul>
+<script>
+  const byId = (id) => document.getElementById(id);
+  document.querySelectorAll("[data-toggles]").forEach((button) => {
+    const panel = byId(button.dataset.toggles);
+    button.onclick = () => {
+      panel.hidden = !panel.hidden;
+      if (panel.id === "announced") byId("said").textContent = panel.hidden ? "Hours closed" : "";
+    };
+  });
+  const drawn = (tag, text) => Object.assign(document.createElement(tag), { textContent: text });
+  byId("make").onclick = () => {
+    const panel = byId("made").children[1];
+    if (panel) panel.remove();
+    else byId("made").append(drawn("div", "Write to us"));
+  };
+  let whole = false;
+  byId("all").onclick = () => {
+    whole = !whole;
+    const moves = whole ? ["Squat", "Row"] : ["Squat"];
+    byId("moves").replaceChildren(...moves.map((move) => drawn("li", move)));
+  };
+</script>
+</html>
