@@ -23,11 +23,11 @@ Run in a subagent given the brief, the brief delta and this round's candidates o
 
 A **client asset judged in place** — any photo, logo, live page or text the client already has, judged where it is used now — takes the same fresh critic, given the client's question, the asset and where it is used, in place of a brief. §5 holds the rest of that mode.
 
-**Look first, then coarse to fine** (design-vault#258, design-vault#941). The look (§0a) comes before everything below it. Then walk the page in three steps, and list findings and fixes in the same order: the function walk (§0b); then what stands out, the lenses that need the whole page (§2: hierarchy, grouping, how busy each section is, whether the page hangs together, conversion and trust, and fit with the brief and its tone line); then treatment, how the parts are styled, type among them (§2's house records at `treatment` and `value`, and motion). A verdict on a detail never colours the judgement of the whole. In a design round, a fresh type critic answers the type records (§2a), so you leave those records out, and still judge the type as part of the whole.
+**Look first, then coarse to fine** (design-vault#258, design-vault#941). Then walk the page in three steps, and list findings and fixes in the same order: the function walk (§0b); then what stands out, the lenses that need the whole page (§2: hierarchy, grouping, how busy each section is, whether the page hangs together, conversion and trust, and fit with the brief and its tone line); then treatment, how the parts are styled, type among them (§2's house records at `treatment` and `value`, and motion). A verdict on a detail never colours the judgement of the whole. In a design round, a fresh type critic answers the type records (§2a), so you leave those records out, and still judge the type as part of the whole.
 
 ## 0a. The look, before any rule
 
-Whoever dispatches the critic pastes this section at the head of the dispatch, since a critic that has opened this file has already read rules (design-vault#829).
+Whoever dispatches the critic pastes this section at the head of the dispatch (design-vault#829).
 
 > Work in two passes, in this order.
 >
