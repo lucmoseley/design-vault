@@ -92,7 +92,7 @@ starting with # are skipped.
                   stands N:1 or more on its ground, unless the link's colour
                   stands M:1 or more from the words around it, and is no
                   fainter while the pointer rests on the link; a navigation's
-                  links are left out
+                  links and one with a fill are left out
   timing          a checked field shows no error while a first entry is typed,
                   one on leaving it in a form of several fields and none till
                   submit on a one-question page, and clears on the fixing key
@@ -2022,7 +2022,7 @@ TEXT_LINKS_JS = r"""() => {
     return [a.className, around.localName, around.className, cs.color, cs.textDecoration, cs.borderBottom, __st.background(a), getComputedStyle(around).color].join("|");
   };
   return [...document.querySelectorAll("a[href]:not(nav *, [role=navigation] *, [role=tab])")]
-    .filter((a) => __st.drawn(a) && __st.text(a) && !looks.has(look(a)) && looks.add(look(a)));
+    .filter((a) => __st.drawn(a) && __st.text(a) && /^rgba\(.*, 0\)$/.test(getComputedStyle(a).backgroundColor) && !looks.has(look(a)) && looks.add(look(a)));
 }"""
 UNDERLINED = "data-vault-underlined"
 UNDERLINES = probe.parse(

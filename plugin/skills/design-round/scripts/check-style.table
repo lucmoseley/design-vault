@@ -32,13 +32,12 @@ define $browser-drawn-widget = css:input:is($native-widget):enabled where style:
 # a progress bar with a background of its own is no longer the browser's: https://html.spec.whatwg.org/multipage/rendering.html#widgets
 define $browser-drawn-progress = css:progress where style:appearance != none where authored:background-color matches ^$
 define $hued-line = css:body * where own-text = 1 $on-light where over-image = 0 where style:color as oklch-c >= 0.05 where contrast < 7 where link-in-text = 0
-# a link with a fill or a border of its own is a button
-define $linked = css:a[href]:not(nav *, [role=navigation] *) where link-in-text = 1 where style:background-color as alpha = 0 where style:border-top-width = 0px where style:color as oklch-c >= 0.05
+define $unboxed-link = css:a[href]:not(nav *, [role=navigation] *, [role=tab]) where style:background-color as alpha = 0 where style:border-top-width = 0px
+define $linked = $unboxed-link where link-in-text = 1 where style:color as oklch-c >= 0.05
 # guess, #960: a red's and a green's OKLCH hues, wider than vault.status-hue's bands, as no source gives the hues NN/g means
 define $red-link = $linked where style:color as oklch-h between 10 and 40
 define $green-link = $linked where style:color as oklch-h between 110 and 170
-# a line under an item of a navigation or tab list marks the current one
-define $underlined = css:a[href]:not(nav *, [role=navigation] *, [role=tab]) where underline:drawn = 1
+define $underlined = $unboxed-link where underline:drawn = 1
 define $selected = css:body * where own-text = 1 where selection-set != none
 # guess, #948
 define $strong = as oklch-c >= 0.08
@@ -107,7 +106,7 @@ vault.native-accent | $browser-drawn-progress where style:accent-color != auto |
 under each scheme
 vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-c | >= 0.08
 vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-c | >= 0.08
-# guess, #948: Tailwind 4's red-600 is 0.583, and its 700 steps are 0.555 or darker ruling:R948-1
+# guess, #948 ruling:R948-1
 vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-l | <= 0.59
 vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-l | <= 0.59
 vault.text-colour-strength | $hued-line where style:font-size >= 24px | contrast | >= 3
@@ -286,7 +285,7 @@ vault.link-red-green | $green-link | underline:drawn | = 1
 vault.link-underline-weight | $underlined | underline:line | = solid
 vault.link-underline-weight | $underlined where underline:weight != from-font | underline:weight | >= 1px
 vault.link-underline-weight | $underlined where underline:weight != from-font | underline:weight | <= 0.1em
-vault.link-underline-offset | $underlined where underline:offset = from-font | underline:offset | = from-font
+vault.link-underline-offset | $underlined | underline:offset | present
 vault.link-underline-offset | $underlined where underline:offset != from-font | underline:offset | between 0.1em and 0.25em
 vault.text-stroke | $text where style:-webkit-text-stroke-width > 0px | style:paint-order | matches ^stroke
 vault.ruby-position | css:ruby | style:ruby-position | = over

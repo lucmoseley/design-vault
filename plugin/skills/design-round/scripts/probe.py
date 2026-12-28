@@ -90,13 +90,14 @@ READS, one value per element:
   underline:drawn      1 where a line runs under at least half its letters: an
                        underline of its own or of an element in it, or a bottom
                        border on an inline element with no other, else 0. Not
-                       judged where a gradient, an inset shadow or a ::before
+                       judged where a gradient, a hard shadow or a ::before
                        or ::after draws a line
   underline:weight, underline:offset  that line's thickness, and the gap from the
                        baseline to it, in px; from-font where the font sets it.
                        "auto" is read as Chromium draws it
   underline:line       that line's style: solid, dotted, wavy and the rest
-  underline:contrast   that line's colour over its ground, in WCAG contrast
+  underline:contrast   that line's colour over its ground, faded by its own
+                       and the link's opacity, in WCAG contrast
   around-contrast      its text's colour over that of the words beside it in the
                        same line, or with none, of the body's, in WCAG contrast
   selection-set        which colours ::selection rules set on its own text: both,
@@ -331,6 +332,7 @@ CONTRASTS = (
 PART_CONTRASTS = (("underline", "contrast"),)
 EPS = 1e-6  # guess, #501
 PLACES = 4  # guess, #501
+LINE_SHARE = 0.5  # guess, #960
 LINE_EM = 0.25  # guess, #960: a taller strip is a highlight, not an underline
 BASE_UNIT = {"length": "px", "time": "ms", "percent": "%"}
 # FontFace's attributes by their CSS descriptor names:
@@ -685,7 +687,7 @@ const drawnTest = () => {
   };
 };
 const keptOf = (els, { all }) => (all ? els : els.filter(drawnTest()));
-const rowsOf = (els, kept, { reads, groups, stash, places, lineEm }) => {
+const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) => {
   const drawn = drawnTest();
   if (stash) window[stash] = kept;
   const uid = (el) => {
@@ -804,6 +806,10 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm }) => {
     }
   };
   const ownText = (el) => !el.closest('svg') && [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.data));
+  const inkOn = (colour, under, faded = 1) => {
+    const [r, g, b, a] = rgba(colour) ?? [0, 0, 0, 255];
+    return over([r, g, b, a * faded], under);
+  };
   const wordsAround = (el) => {
     const link = el.closest('a[href]');
     if (!link || !getComputedStyle(link).display.startsWith('inline')) return [];
@@ -821,7 +827,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm }) => {
   const linkInText = (el) => !el.closest('nav, [role=navigation]') && wordsAround(el).length > 0;
   const inkAround = (el) => {
     const near = wordsAround(el).map((t) => t.parentElement).find(drawn) ?? document.body;
-    return over(rgba(getComputedStyle(near).color) ?? [0, 0, 0, 255], ground(near));
+    return inkOn(getComputedStyle(near).color, ground(near));
   };
   const LINE_SIDES = ['Top', 'Left', 'Right'];
   const drawsLine = (el, side) => {
@@ -832,17 +838,17 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm }) => {
       const tall = parseFloat(cs.height) + parseFloat(cs.borderBottomWidth);
       return tall > 0 && tall <= lineEm * parseFloat(cs.fontSize) && m.a * m.d !== 0 && !/^0(\D|$)/.test(cs.scale);
     }
-    return (/gradient/.test(cs.backgroundImage) && !/^0(px|%)/.test(cs.backgroundSize)) || /inset/.test(cs.boxShadow);
+    return (/gradient/.test(cs.backgroundImage) && !/^0(px|%)/.test(cs.backgroundSize)) || /\) 0px -?[1-9][\d.]*px 0px/.test(cs.boxShadow);
   };
   const lineUnder = (text, top) => {
     let within = true;
     for (let at = text.parentElement; ; at = at.parentElement) {
       const cs = getComputedStyle(at);
-      if (within && /underline/.test(cs.textDecorationLine)) return { at, text, by: 'decoration' };
+      if (within && /underline/.test(cs.textDecorationLine) && visible(rgba(cs.textDecorationColor))) return { at, text, by: 'decoration' };
       const alone = LINE_SIDES.every((side) => !(parseFloat(cs[`border${side}Width`]) > 0));
       if (alone && cs.display.startsWith('inline') && parseFloat(cs.borderBottomWidth) > 0 && visible(rgba(cs.borderBottomColor))) return { at, text, by: 'border' };
       if (at === top) return null;
-      // An underline skips a floated, positioned or inline-block child: https://drafts.csswg.org/css-text-decor-4/#line-decoration
+      // An underline skips a floated, absolutely positioned or inline-block child: https://drafts.csswg.org/css-text-decor-4/#line-decoration
       if (flowOf(at, cs) === 'apart' || cs.display.startsWith('inline-')) within = false;
     }
   };
@@ -851,9 +857,16 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm }) => {
     while (walk.nextNode()) if (/[\p{L}\p{N}]/u.test(walk.currentNode.data) && !walk.currentNode.parentElement.closest('svg') && drawn(walk.currentNode.parentElement)) texts.push(walk.currentNode);
     const count = (all) => all.reduce((n, t) => n + t.data.trim().length, 0);
     const lines = texts.map((t) => lineUnder(t, el)).filter(Boolean);
-    if (texts.length && count(lines.map((l) => l.text)) * 2 >= count(texts)) return lines.reduce((a, b) => (b.text.data.trim().length > a.text.data.trim().length ? b : a));
+    if (texts.length && count(lines.map((l) => l.text)) >= lineShare * count(texts)) return lines.reduce((a, b) => (b.text.data.trim().length > a.text.data.trim().length ? b : a));
     const other = [el, ...el.querySelectorAll('*')].some((e) => [null, '::before', '::after'].some((side) => drawsLine(e, side)));
     return texts.length && other ? { why: 'a gradient, a shadow or a pseudo-element may draw its line' } : null;
+  };
+  const fadeOf = (from, to) => {
+    let faded = 1;
+    for (let at = from; ; at = at.parentElement) {
+      faded *= parseFloat(getComputedStyle(at).opacity);
+      if (at === to) return faded;
+    }
   };
   const descentOf = (cs) => {
     const pen = document.createElement('canvas').getContext('2d');
@@ -869,7 +882,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm }) => {
     if (name === 'line') return { value: border ? cs.borderBottomStyle : cs.textDecorationStyle };
     if (name === 'contrast') {
       const under = ground(line.at);
-      return { pair: [over(rgba(border ? cs.borderBottomColor : cs.textDecorationColor) ?? [0, 0, 0, 255], under), under] };
+      return { pair: [inkOn(border ? cs.borderBottomColor : cs.textDecorationColor, under, fadeOf(line.at, el)), under] };
     }
     const lengthOf = (value) => (value.endsWith('%') ? (parseFloat(value) / 100) * size : parseFloat(value));
     // Chromium's auto line is a tenth of the text's size, and clears the baseline by half its thickness: measured, #960
@@ -1175,7 +1188,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm }) => {
       case 'ground': { const c = ground(target); return { value: shown(c), rgba: c }; }
       case 'backdrop': { const c = ground(target.parentElement); return { value: shown(c), rgba: c }; }
       case 'ground-set': return { value: layered(target).set ? 1 : 0 };
-      case 'contrast': { const g = ground(target); return { pair: [over(rgba(tcs.color) ?? [0, 0, 0, 255], g), g] }; }
+      case 'contrast': { const g = ground(target); return { pair: [inkOn(tcs.color, g), g] }; }
       case 'fill-contrast':
       case 'fill-distance': return { pair: [ground(target), ground(target.parentElement)] };
       case 'row-distance': {
@@ -1198,7 +1211,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm }) => {
       case 'own-text': return { value: ownText(target) ? 1 : 0 };
       case 'link-in-text': return { value: linkInText(target) ? 1 : 0 };
       case 'underline': return underlineRead(target, read.name);
-      case 'around-contrast': return { pair: [over(rgba(tcs.color) ?? [0, 0, 0, 255], ground(target)), inkAround(target)] };
+      case 'around-contrast': return { pair: [inkOn(tcs.color, ground(target)), inkAround(target)] };
       case 'selection-set': return { value: selectionSet(target) };
       case 'selection-contrast': {
         const s = selectionOf(target);
@@ -1697,6 +1710,7 @@ def _read_args(wanted, *, stash=None):
         "stash": stash,
         "places": PLACES,
         "lineEm": LINE_EM,
+        "lineShare": LINE_SHARE,
     }
 
 

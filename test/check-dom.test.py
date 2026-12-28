@@ -1928,13 +1928,44 @@ class TheLinks(unittest.TestCase):
         self.assertNotIn("name-leads-to", got["d"])
         self.assertNotIn("new-tab", got["d"])
 
+    def test_a_name_leaves_out_hidden_text_and_keeps_text_whose_wrapper_has_no_box_960(
+        self,
+    ):
+        got = stamped(
+            '<button id="a">Rooms <span style="display: none">help</span></button>'
+            '<button id="b"><span style="display: contents">Help</span></button>'
+            '<a id="c" href="/a" target="_blank">Rules <span style="display: contents">(new tab)</span></a>'
+        )
+        self.assertEqual(
+            (got["a"]["name"], got["b"]["name"], got["c"]["new-tab"]),
+            ("Rooms", "Help", "Rules (new tab)"),
+        )
+        counted = stamped(
+            '<p id="p">See <span style="display: contents">our</span> <a href="/a"><span style="display: contents">bar</span></a></p>'
+        )
+        self.assertEqual(counted["p"]["paragraph-links"], "1")
+
+    def test_a_link_drawn_in_an_svg_leaves_the_page_readable_960(self):
+        got = stamped(
+            '<svg viewBox="0 0 9 9"><a href="/a"><rect width="9" height="9"/><text>Lisbon</text></a><a href="#b"><text>Porto</text></a></svg>'
+            '<nav><svg viewBox="0 0 9 9"><a href="#b"><text>Porto</text></a></svg></nav><h2 id="b">Porto</h2>'
+            '<a id="c" href="/c">Rooms</a><a href="/c">Rooms</a>'
+        )
+        self.assertEqual(got["c"]["name-leads-to"], "file:///c")
+
+    def test_a_link_with_a_buttons_role_is_not_a_link_by_name_960(self):
+        got = stamped(
+            '<a id="a" role="button" href="#1">Next</a><a role="button" href="#2">Next</a><a href="/a">Rooms</a><a href="/b">Bar</a>'
+        )
+        self.assertNotIn("name-leads-to", got["a"])
+
     def test_one_page_written_two_ways_is_one_address_960(self):
         got = stamped(
             '<a id="a" href="/a/">Rooms</a><a href="/a">Rooms</a><a href="/a/index.html">Rooms</a><a href="/a#">Rooms</a>'
         )
         self.assertEqual(got["a"]["name-leads-to"], "file:///a")
         got = stamped(
-            '<a id="a" href="http://x.example/a">Rooms</a><a href="https://x.example/a">Rooms</a>'
+            '<a id="a" href="http://www.x.example/a">Rooms</a><a href="https://x.example/a">Rooms</a>'
         )
         self.assertEqual(got["a"]["name-leads-to"], "https://x.example/a")
 
@@ -1947,6 +1978,10 @@ class TheLinks(unittest.TestCase):
             f'<p id="list">Tags: {link("beach")}, {link("surfing")}, {link("breakfast")}</p>'
             f'<p id="run">See {link("beach")}, {link("surfing")}, {link("breakfast")}.</p>'
             f'<nav><p id="nav">Go to {link("one")} or {link("two")}.</p></nav>'
+            f'<p id="legal">By signing up you agree to the {link("terms")}, {link("privacy-policy")} and {link("cookie-policy")}</p>'
+            f'<p id="more">Read more on this in our guides: {link("beach")}, {link("surfing")}, {link("breakfast-hours")}, {link("late-arrivals")}, {link("lockers")}</p>'
+            f'<p id="foot">© 2026 Sea Hostel. All rights are reserved. {link("terms")} | {link("privacy")} | {link("cookies")}</p>'
+            f'<p id="doctors">We asked <a href="/1">Dr. Smith</a>, <a href="/2">Mr. Jones</a> and <a href="/3">Mrs. Hall</a>.</p>'
             f'<ul><li id="item">Ask at {link("reception")} first.</li></ul>'
         )
         counts = {
@@ -1959,6 +1994,10 @@ class TheLinks(unittest.TestCase):
         self.assertEqual(counts["run"], ("3", "3"))
         self.assertEqual(counts["nav"], (None, None))
         self.assertEqual(counts["item"], ("1", "1"))
+        self.assertEqual(counts["legal"], ("3", "3"))
+        self.assertEqual(counts["more"], (None, None))
+        self.assertEqual(counts["foot"], ("0", "0"))
+        self.assertEqual(counts["doctors"], ("3", "3"))
 
     def test_a_target_opens_a_tab_unless_it_names_the_page_or_a_frame_on_it_960(self):
         got = stamped(
@@ -1970,6 +2009,8 @@ class TheLinks(unittest.TestCase):
         self.assertEqual(got["named"]["new-tab-lang"], "es")
         for el in ("self", "frame"):
             self.assertNotIn("new-tab", got[el])
+        based = stamped('<base target="_blank"><a id="a" href="/a">Rules</a>')
+        self.assertEqual(based["a"]["new-tab"], "Rules")
 
     def test_a_new_tab_warning_counts_in_the_links_own_language_960(self):
         for body, answer in (
@@ -1979,6 +2020,10 @@ class TheLinks(unittest.TestCase):
             ),
             (
                 '<p lang="es"><a href="/a" target="_blank">Normas (se abre en una nueva pestaña)</a></p>',
+                "pass",
+            ),
+            (
+                '<p lang="es"><a href="/a" target="_blank">Normas (ventana nueva)</a></p>',
                 "pass",
             ),
             ('<p lang="es"><a href="/a" target="_blank">Normas</a></p>', "fail"),
@@ -2025,6 +2070,23 @@ class TheLinks(unittest.TestCase):
         )
         self.assertNotIn("external-mark", leading["rail"])
 
+    def test_an_external_mark_is_found_in_an_icon_font_or_a_links_background_960(self):
+        art = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/%3E"
+        got = stamped(
+            '<style>.fa::before { content: "\\f08e" } '
+            f'.ext {{ padding-right: 14px; background: url("{art}") right no-repeat }}</style>'
+            '<p>By <a id="font" href="https://a.example/">A <i class="fa fa-arrow-up-right-from-square" aria-hidden="true"></i></a>,'
+            ' <a id="bare" href="https://c.example/">C</a>.</p>'
+        )
+        self.assertEqual(got["font"]["external-mark"], "drawing 1")
+        self.assertEqual(got["bare"]["external-mark"], "none")
+        got = stamped(
+            f'<style>.ext {{ padding-right: 14px; background: url("{art}") right no-repeat }}</style>'
+            '<p>By <a id="drawn" class="ext" href="https://a.example/">A</a>, <a id="bare" href="https://c.example/">C</a>.</p>'
+        )
+        self.assertEqual(got["drawn"]["external-mark"], "drawing 1")
+        self.assertEqual(got["bare"]["external-mark"], "none")
+
     def test_a_mark_drawn_by_css_counts_and_a_subdomain_is_the_same_site_960(self):
         page = BROWSER.new_page()
         self.addCleanup(page.close)
@@ -2053,6 +2115,7 @@ class TheLinks(unittest.TestCase):
             ('<div><p><a href="/m.pdf">Map</a></p><p>PDF, 2 MB</p></div>', "pass"),
             ('<p><a href="/t.mp3">Tour</a> audio, 4:30</p>', "pass"),
             ('<p><a href="/m.xlsx?v=2">Prices (Excel, 40 KB)</a></p>', "pass"),
+            ('<p><a href="/m.pdf">Map (PDF, 2 megabytes)</a></p>', "pass"),
             ('<p><a href="/m.pdf">Map (PDF)</a></p>', "fail"),
             ('<p><a href="/m.pdf">Map (2 MB)</a></p>', "fail"),
             ('<p><a href="/export" download>Your data</a></p>', "fail"),
@@ -2082,7 +2145,13 @@ class TheLinks(unittest.TestCase):
                 "fail",
             ),
             ("<p>+44 20 7947 6330</p>", "fail"),
+            ('<a href="tel:+44(0)2079476330">+44 (0)20 7947 6330</a>', "fail"),
             ("<p>(415) 555-0132</p>", "fail"),
+            ("<p>Tel. 030/12345678</p>", "fail"),
+            ("<p>+49 30 / 1234567</p>", "fail"),
+            ("<p>01 234 5678</p>", "fail"),
+            ("<p>Questions about your order? 0161 496 0000</p>", "fail"),
+            ("<p>From 05.01.2026 19:30, am 05.01.2026 19 Uhr</p>", "no match"),
             ("<p>Llámanos: 912 345 678</p>", "fail"),
             ("<table><tr><th>Phone</th><td>912 345 678</td></tr></table>", "fail"),
             ('<a href="tel:+442079476330">Call us</a>', "no match"),

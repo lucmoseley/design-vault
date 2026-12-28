@@ -35,8 +35,8 @@ define $copyright = (?i)©[^␤]*$year|$year\s*©|(^|␤\s*)copyright\b[^␤]*$y
 define $legal-word = our|your|the|site|website|data|legal|privacy|terms|imprint|impressum|accessibility|statement|policy|policies|notice|conditions|use|service|services|sale|booking|of|and|cookies?|security|protection|choices|centre|center
 define $legal = (?i)^(?=.*\b(privacy|terms|imprint|impressum|accessibility statement)\b)(\W*\b($legal-word)\b)+(\W*opens in (a )?new (tab|window))?\W*$
 define $home = ^https?://[^/]+/?$
-define $new-tab = (?i)\bnew (browser )?(tab|window)\b|\b(another|separate) (tab|window)\b|\b(nueva|otra) (pestaña|ventana)\b|\b(nouvel onglet|nouvelle fenêtre)\b|\bneue[mnrs]? (tab|fenster|registerkarte)\b|\bnuov[ao] (scheda|finestra)\b|\b(nova|novo) (aba|guia|janela|separador)\b|\bnieuw (tabblad|venster)\b
-define $file-size = (?i)\d\s?(bytes?|[kmg]i?b|[kmg]o|pages?|pp|páginas?|seiten?|pagin[ae]|pagina's|min(ute|uto)?s?|sec(ond)?s?|h(ou)?rs?)\b|\d:\d\d\b
+define $new-tab = (?i)\bnew (browser )?(tab|window)\b|\b(another|separate) (tab|window)\b|\b(nueva|otra) (pestaña|ventana)\b|\b(pestaña|ventana) nueva\b|\b(nouvel onglet|nouvelle fenêtre)\b|\bneue[mnrs]? (tab|fenster|registerkarte)\b|\bnuov[ao] (scheda|finestra)\b|\b(nova|novo) (aba|guia|janela|separador)\b|\bnieuw (tabblad|venster)\b
+define $file-size = (?i)\d\s?((kilo|mega|giga)?(bytes?|octets?)|[kmg]i?b|[kmg]o|pages?|pp|páginas?|seiten?|pagin[ae]|pagina's|min(ute|uto)?s?|sec(ond)?s?|h(ou)?rs?)\b|\d:\d\d\b
 
 # Buttons
 vault.help-button | role:button where attr:data-vault-name matches (?i)\bhelp\b | count | <= 1
