@@ -11,6 +11,10 @@ body { margin: 24px; background: var(--page); color: var(--ink); font: 16px/1.5 
 a { color: var(--link); }
 #status { color: var(--good); }
 #soft { color: var(--soft); }
+[data-row=paid] { color: #0b4f1f; }
+[data-row=failed] { color: #7a1510; }
+@media (prefers-color-scheme: dark) { [data-row=paid] { color: #a5ecb9; } [data-row=failed] { color: #ffb4ab; } }
+@media (forced-colors: active) { #picked { background: Highlight; color: HighlightText; } #solid { background: CanvasText; color: Canvas; } }
 .icon { width: 24px; height: 24px; }
 .card { padding: 12px; margin: 12px 0; }
 #card { position: relative; background: var(--tint); }
@@ -35,6 +39,10 @@ button { font: inherit; width: 48px; height: 48px; border: 1px solid var(--edge)
 <p><a href="#top">A link with a dark value</a></p>
 <p id="status">Paid</p>
 <p id="soft">Secondary text more contrast raises</p>
+<section data-row="paid"><div><div><p><b>Paid</b></p></div></div></section>
+<section data-row="failed"><div><div><p><b>Failed</b></p></div></div></section>
+<p id="picked">Picked</p>
+<p id="solid">Solid</p>
 <div id="card" class="card">A tinted card with a dark tone</div>
 <div id="sample" class="card">A sample of the light theme</div>
 <div id="brand" class="card">A brand fill</div>

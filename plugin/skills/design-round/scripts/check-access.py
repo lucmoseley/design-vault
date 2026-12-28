@@ -267,9 +267,10 @@ prefers-contrast: more, and under forced colours with each:
   the contrast ladder it holds in light, and a text keep its hue within
   HUE_KEPT degrees; each opaque box holding text or an icon that is lighter
   than the middle of the table's two container tones in light must be darker
-  than it in dark. A fill of OKLCH chroma BRAND_CHROMA or more is taken as a
-  brand fill and may stay; a box that sets a light color-scheme of its own is
-  listed as exempt. A filter: invert() on the root, the body or a box over
+  than it in dark, and hold its hue. The declared brand-fill, and a box that
+  sets a light color-scheme of its own, are listed as exempt; where --parts
+  leaves brand-fill unnamed, a fill of OKLCH chroma BRAND_CHROMA or more cannot
+  be measured, nor can a box whose gradient is the same in both themes. A filter: invert() on the root, the body or a box over
   INVERT_SHARE of the page, in dark alone, fails, and nothing else is read;
 - vault.more-contrast: in each theme the page ships, each text, icon, edge,
   state and chart mark vault.contrast-ladder reads on its role's lower rung
@@ -283,10 +284,11 @@ prefers-contrast: more, and under forced colours with each:
   drawn behind text or a smaller icon is a ground, and left out. A state is a
   checkbox or radio the page draws, or a part with aria-checked,
   aria-selected, aria-pressed or aria-current, flipped with the class and data
-  attributes of a neighbour in the other state. The marks of the declared
+  attributes of a neighbour in the other state; one that looks the same turned
+  off, with no such neighbour, cannot be measured. The marks of the declared
   chart are read one by one, its unneeded-mark listed as exempt. Each part
   setting forced-color-adjust: none must be the declared chart, swatch or
-  colour-picker, or lie round or in it; where --parts leaves one of those
+  colour-picker, or lie in it; where --parts leaves one of those
   unnamed, any other cannot be measured. Nor can a part no longer drawn under
   forced colours, as where another takes its place.
 
@@ -299,8 +301,9 @@ exemption and note and the widths it holds at, deleting any an earlier run left 
 
 --parts is the building session's parts declaration, {"declared": {<part>:
 <its CSS selector, or null>}}, naming the declared chart, its unneeded-mark
-(the marks in it a visitor needs no contrast on), the carousel, and the swatch
-and colour-picker, whose colours are their content; null declares the page has none. Its carousel is also the one vault.carousel-focus judges.
+(the marks in it a visitor needs no contrast on), the carousel, the swatch
+and colour-picker, whose colours are their content, and the brand-fill, each
+box filled in a brand colour; null declares the page has none. Its carousel is also the one vault.carousel-focus judges.
 --contrast-table, check-access-contrast.table by default, gives every contrast
 figure.
 
@@ -1741,7 +1744,13 @@ def merge(into, more):
 
 
 def every_reading(page, at):
-    table = contrasts.every_reading(at.table)
+    table = contrasts.reading_table(at.table)
+    bad = page.evaluate(
+        prelude.page_js("(selectors) => badSelectors(selectors)"),
+        list(at.parts.values()),
+    )
+    if bad:
+        raise BadSelectorError("--parts", bad)
     got, shots = read_texts(page, at.logotype)
     _, judged = judge(got, shots, {}, table)
     parts = {p: s for p, s in at.parts.items() if p != "carousel"}
@@ -1881,7 +1890,7 @@ def parse(argv):
         "--parts",
         dest="parts_file",
         metavar="FILE",
-        help="the building session's parts declaration, naming the chart, its unneeded-mark and the carousel, or null where the page has none; its carousel is also the one vault.carousel-focus judges",
+        help="the building session's parts declaration, naming the chart, its unneeded-mark, the carousel, the swatch, the colour-picker and the brand-fill, or null where the page has none; its carousel is also the one vault.carousel-focus judges",
     )
     p.add_argument(
         "--contrast-table",

@@ -13,6 +13,7 @@ nav a { color: #111; }
 #swapped { display: block; width: 20px; height: 20px; background: #111; }
 #stand-in { display: none; }
 @media (forced-colors: active) { #swapped { display: none; } #stand-in { display: block; } }
+.on { background: #1a4fb4; color: #fff; }
 #own { forced-color-adjust: none; color: #757575; }
 </style>
 <main>
@@ -20,6 +21,7 @@ nav a { color: #111; }
 <nav><a id="here" class="here" href="#top" aria-current="page">Home</a> <a href="#top">About</a></nav>
 <input id="check" type="checkbox" aria-label="Agree" checked>
 <button aria-label="Close"><span id="swapped"></span><span id="stand-in">x</span></button>
+<div><button id="mute" class="on" aria-pressed="true">Mute</button></div>
 <p id="own">Text in colours of its own</p>
 <canvas id="drawn" width="100" height="100"></canvas>
 </main>

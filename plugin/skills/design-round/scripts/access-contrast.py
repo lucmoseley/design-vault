@@ -131,7 +131,7 @@ def scheme_table(name, table):
     return table
 
 
-def every_reading(table):
+def reading_table(table):
     nothing = maths.Floors(1, 1, *table.floors[2:])
     return table._replace(floors=nothing, edge=1, icon=1, state=1, photo=1, mark=1)
 

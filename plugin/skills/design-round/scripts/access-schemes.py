@@ -41,6 +41,7 @@ BRAND_CHROMA = 0.13  # guess, #938
 HUE_KEPT = 50  # guess, #938
 MAX_GROUPS = 40  # guess, #938
 NAMED_SHOWN = 6  # guess, #938
+HELD_DP = 1  # guess, #938
 
 PATH_JS = r"""
 const pathOf = (el) => {
@@ -58,6 +59,22 @@ const elementAt = ({ path, tag, name }) => {
 const placeOf = (el) => ({ path: pathOf(el), tag: el.localName, name: label(el) });
 """
 
+STATE_JS = (
+    PATH_JS
+    + r"""
+const STATES = ['aria-checked', 'aria-selected', 'aria-pressed', 'aria-current'];
+const GROUP = '[role=tablist], [role=listbox], [role=radiogroup], [role=toolbar], [role=menubar], [role=menu], nav, ul, ol';
+const isOn = (el, name) => el.hasAttribute(name) && el.getAttribute(name) !== 'false';
+const onStates = (el) => STATES.filter((n) => isOn(el, n));
+const chain = (el, group) => { const out = []; for (let e = el; e && e !== group; e = e.parentElement) out.push(e); return out; };
+const lookPairs = (el) => {
+  const group = el.parentElement.closest(GROUP) || el.parentElement, mine = chain(el, group), names = onStates(el);
+  const peer = [...group.querySelectorAll(el.localName)].find((p) => p !== el && !names.some((n) => isOn(p, n)) && chain(p, group).length === mine.length);
+  return peer ? chain(peer, group).map((p, k) => [mine[k], p]) : null;
+};
+"""
+)
+
 INVERTED_JS = r"""
 (share) => {
   const root = document.documentElement, area = root.scrollWidth * root.scrollHeight;
@@ -73,13 +90,16 @@ INVERTED_JS = r"""
 CONTAINERS_JS = (
     PATH_JS
     + r"""
-([places, FIXED]) => {
+([places, FIXED, BRAND]) => {
   const root = css(document.documentElement).colorScheme;
   const read = (el, place) => {
     if (!el || !shown(el) || empty(box(el.getBoundingClientRect()))) return null;
-    const cs = css(el), fill = rgba(cs.backgroundColor);
-    if (cs.backgroundImage !== 'none' || fill[3] < OPAQUE) return null;
-    return { place, subject: label(el), fill: fill.slice(0, 3), ground: backdrop(el.parentElement).slice(0, 3),
+    const cs = css(el), fill = rgba(cs.backgroundColor), image = cs.backgroundImage;
+    const gradient = /gradient\(/.test(image) && !/url\(/.test(image) ? image : null;
+    const filled = image === 'none' && fill[3] >= OPAQUE;
+    if (!places && !filled && !gradient) return null;
+    return { place, subject: label(el), gradient, fill: filled ? fill.slice(0, 3) : null, ground: backdrop(el.parentElement).slice(0, 3),
+      brand: BRAND.some((s) => el.matches(s)),
       own: cs.colorScheme !== root && !/dark/.test(cs.colorScheme) && /light/.test(cs.colorScheme) };
   };
   if (places) return places.map((place) => read(elementAt(place), place));
@@ -93,7 +113,7 @@ CONTAINERS_JS = (
 
 MARKS_JS = (
     contrasts.PAINT_JS
-    + PATH_JS
+    + STATE_JS
     + r"""
 ({ charts, unneeded, FIXED }) => {
   const FIELD = 'input:not([type=hidden], [type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=image]), textarea, select';
@@ -139,14 +159,13 @@ MARKS_JS = (
       add(el, 'icon', { pseudo, where: where(el, ps) });
     }
   }
-  const isOn = (el, name) => el.hasAttribute(name) && el.getAttribute(name) !== 'false';
-  for (const el of document.body.querySelectorAll('input[type=checkbox], input[type=radio], [aria-checked], [aria-selected], [aria-pressed], [aria-current]')) {
+  for (const el of document.body.querySelectorAll(['input[type=checkbox]', 'input[type=radio]', ...STATES.map((n) => `[${n}]`)].join(', '))) {
     if (disabled(el)) continue;
     if (el.localName === 'input') {
       if (el.type === 'radio' && !el.checked) continue;
       const own = drawn(el);
       if (own ? css(el).appearance === 'none' : [...(el.labels || [])].some(drawn)) add(el, 'state');
-    } else if (drawn(el) && ['aria-checked', 'aria-selected', 'aria-pressed', 'aria-current'].some((n) => isOn(el, n))) add(el, 'state');
+    } else if (drawn(el) && onStates(el).length) add(el, 'state', { lone: !lookPairs(el) });
   }
   const drawnElsewhere = [...document.querySelectorAll(charts.join(', ') || 'not-an-element')].filter(shown)
     .filter((c) => c.matches('canvas, img') || c.querySelector('canvas, img')).map((c) => label(c));
@@ -194,7 +213,7 @@ GROUP_JS = (
 )
 
 FLIP_JS = (
-    PATH_JS
+    STATE_JS
     + r"""
 (places) => {
   if (!places) {
@@ -207,10 +226,6 @@ FLIP_JS = (
     undos.push(() => (had === null ? el.removeAttribute(name) : el.setAttribute(name, had)));
     value === null ? el.removeAttribute(name) : el.setAttribute(name, value);
   };
-  const STATES = ['aria-checked', 'aria-selected', 'aria-pressed', 'aria-current'];
-  const isOn = (el, name) => el.hasAttribute(name) && el.getAttribute(name) !== 'false';
-  const GROUP = '[role=tablist], [role=listbox], [role=radiogroup], [role=toolbar], [role=menubar], [role=menu], nav, ul, ol';
-  const chain = (el, group) => { const out = []; for (let e = el; e && e !== group; e = e.parentElement) out.push(e); return out; };
   const flips = [];
   for (const place of places) {
     const el = elementAt(place);
@@ -221,11 +236,8 @@ FLIP_JS = (
       flips.push(() => { el.checked = !was; });
       continue;
     }
-    const names = STATES.filter((n) => isOn(el, n));
-    const group = el.parentElement.closest(GROUP) || el.parentElement, mine = chain(el, group);
-    const peer = [...group.querySelectorAll(el.localName)].find((p) => p !== el && !names.some((n) => isOn(p, n)) && chain(p, group).length === mine.length);
-    const looks = !peer ? [] : chain(peer, group).map((p, k) => [mine[k], Object.fromEntries([...p.attributes, ...mine[k].attributes]
-      .map((a) => a.name).filter((n) => n === 'class' || (/^data-/.test(n) && !/^data-scheme-/.test(n))).map((n) => [n, p.getAttribute(n)]))]);
+    const names = onStates(el), looks = (lookPairs(el) || []).map(([mine, theirs]) => [mine, Object.fromEntries([...theirs.attributes, ...mine.attributes]
+      .map((a) => a.name).filter((n) => n === 'class' || (/^data-/.test(n) && !/^data-scheme-/.test(n))).map((n) => [n, theirs.getAttribute(n)]))]);
     flips.push(() => {
       for (const n of names) put(el, n, n === 'aria-current' ? null : 'false');
       for (const [e, look] of looks) for (const [n, v] of Object.entries(look)) put(e, n, v);
@@ -237,27 +249,59 @@ FLIP_JS = (
 )
 
 OPTED_OUT_JS = r"""
-({ allowed }) => [...document.querySelectorAll('body, body *')].filter((el) => {
+({ allowed }) => [...document.querySelectorAll('*')].filter((el) => {
   const off = (e) => css(e).forcedColorAdjust === 'none';
   return off(el) && !(el.parentElement && off(el.parentElement)) && shown(el) && !el.matches('input[type=color]');
-}).map((el) => ({ subject: label(el), by: allowed.find(([, s]) => el.closest(s) || el.querySelector(s))?.[0] || null }))
+}).map((el) => ({ subject: label(el), by: allowed.find(([, s]) => el.closest(s))?.[0] || null }))
 """
 
-OWN_COLOURS_JS = r"""
-(on) => {
-  const forced = on && matchMedia('(forced-colors: active)').matches;
-  for (const el of document.querySelectorAll('[data-scheme-own]')) el.removeAttribute('data-scheme-own');
-  if (forced) for (const el of document.querySelectorAll('body, body *')) if (css(el).forcedColorAdjust === 'none') el.setAttribute('data-scheme-own', '');
-  return forced;
+GROUNDS = (
+    "Canvas",
+    "ButtonFace",
+    "Field",
+    "Highlight",
+    "SelectedItem",
+    "Mark",
+    "AccentColor",
+    "CanvasText",
+    "ButtonText",
+    "FieldText",
+    "HighlightText",
+    "SelectedItemText",
+    "MarkText",
+    "AccentColorText",
+    "LinkText",
+    "GrayText",
+)
+
+TEXT_GROUNDS_JS = r"""
+(GROUNDS) => {
+  for (const el of document.querySelectorAll('[data-scheme-ground]')) el.removeAttribute('data-scheme-ground');
+  if (!GROUNDS || !matchMedia('(forced-colors: active)').matches) return false;
+  const probe = document.documentElement.appendChild(document.createElement('i')), keywords = new Map();
+  for (const name of GROUNDS) {
+    probe.style.backgroundColor = name;
+    const drawn = css(probe).backgroundColor;
+    if (!keywords.has(drawn)) keywords.set(drawn, name);
+  }
+  probe.remove();
+  const grounds = new Map();
+  const groundOf = (el) => {
+    if (!el) return 'Canvas';
+    if (!grounds.has(el)) grounds.set(el, keywords.get(css(el).backgroundColor) || groundOf(el.parentElement));
+    return grounds.get(el);
+  };
+  for (const el of document.querySelectorAll('body, body *')) el.setAttribute('data-scheme-ground', css(el).forcedColorAdjust === 'none' ? 'transparent' : groundOf(el));
+  return true;
 }
 """
 
 # Under forced colours the Chromium `playwright` ships repaints a text fill unless it is a system colour, and leaves a
 # part set to forced-color-adjust: none as styled.
-FORCED_TEXT_CSS = (
-    prelude.text_css("Canvas")
-    + "[data-scheme-own], [data-scheme-own]::before, [data-scheme-own]::after, [data-scheme-own]::placeholder "
-    "{ -webkit-text-fill-color: transparent !important; }"
+FORCED_TEXT_CSS = prelude.text_css("Canvas") + "".join(
+    f'[data-scheme-ground="{g}"], [data-scheme-ground="{g}"]::before, [data-scheme-ground="{g}"]::after, '
+    f'[data-scheme-ground="{g}"]::placeholder {{ -webkit-text-fill-color: {g} !important; }}\n'
+    for g in (*GROUNDS, "transparent")
 )
 
 HIDDEN_CSS = """
@@ -273,7 +317,9 @@ NOUNS = {
 }
 Seen = collections.namedtuple("Seen", "ratio colour box")
 UNSEEN = Seen(1.0, None, None)
-Accent = collections.namedtuple("Accent", "ratio colour link")
+Accent = collections.namedtuple(
+    "Accent", "role ratio colour link unread", defaults=(False, False)
+)
 
 
 def seen(on, again, off, rect):
@@ -309,8 +355,11 @@ def marks_seen(page, marks):
     on, again = shoot(held), shoot(held)
 
     def read(which, off):
+        if not on.shape[1] == again.shape[1] == off.shape[1]:
+            return
+        tall = min(shot.shape[0] for shot in (on, again, off))
         for k in which:
-            if on.shape == again.shape == off.shape:
+            if rects[k][3] <= tall:
                 out[k] = seen(on, again, off, rects[k])
 
     texts = [
@@ -318,7 +367,7 @@ def marks_seen(page, marks):
     ]
     states = [k for k in held if marks[k]["kind"] == "state"]
     if texts:
-        forced = page.evaluate(prelude.labelled_js(OWN_COLOURS_JS), True)
+        forced = page.evaluate(prelude.labelled_js(TEXT_GROUNDS_JS), GROUNDS)
         try:
             with sheets.held_css(
                 page,
@@ -326,7 +375,7 @@ def marks_seen(page, marks):
             ):
                 read(texts, shoot(texts))
         finally:
-            page.evaluate(prelude.labelled_js(OWN_COLOURS_JS), False)
+            page.evaluate(prelude.labelled_js(TEXT_GROUNDS_JS), None)
     if states:
         page.evaluate(prelude.labelled_js(FLIP_JS), [marks[k] for k in states])
         try:
@@ -396,21 +445,32 @@ def shown_marks(marks, normal):
 
 
 def text_accents(got, phased, table):
-    found, unread = {}, []
+    found = {}
     for text in got["texts"]:
         if text["logotype"]:
             continue
         *rgb, _ = text["color"]
         _, why, worst = maths.shots_reading(text, phased, table.floors)
-        if why:
-            unread.append(text["subject"])
-        if worst is None:
-            continue
         big = maths.large(text["size"], text["weight"], table.floors)
-        key = text["subject"], "large text" if big else "text"
-        if key not in found or worst < found[key].ratio:
-            found[key] = Accent(worst, rgb, text.get("link", False))
-    return found, unread
+        found.setdefault(text["subject"], []).append(
+            Accent(
+                "large text" if big else "text",
+                worst,
+                rgb,
+                link=text.get("link", False),
+                unread=bool(why),
+            )
+        )
+    return found
+
+
+def text_pairs(light, dark):
+    out = []
+    for subject, was in light.items():
+        now = dark.get(subject, ())
+        matched = now if len(now) == len(was) else [None] * len(was)
+        out.extend((subject, w, n) for w, n in zip(was, matched, strict=True))
+    return out
 
 
 def _hue_turn(a, b, table):
@@ -435,42 +495,80 @@ def _tone(rgb):
     )
 
 
-def accent_faults(light, dark, table):
-    out = []
-    for (subject, role), was in light.items():
-        now = dark.get((subject, role))
-        held = contrasts.rung(was.ratio, role, table)
-        if now is None or held is None or not (was.link or _hued(was.colour, table)):
+def _once(faults):
+    return [f for k, f in enumerate(faults) if f not in faults[:k]]
+
+
+def accents_judged(pairs, table):
+    out = answering.unjudged()
+    for subject, was, now in pairs:
+        if not (was.link or _hued(was.colour, table)):
             continue
-        rung = contrasts.rung(now.ratio, role, table)
-        if rung is None or rung < held:
-            out.append(
-                {
-                    "subject": subject,
-                    "detail": f"shows its {role} at {now.ratio:.2f}:1 in the dark theme ({maths.hexed(now.colour)}), down "
-                    f"from {was.ratio:.2f}:1 in light ({maths.hexed(was.colour)}): off the {held:g}:1 rung it holds "
-                    "there; give it a dark value of its own in the same hue",
-                }
+        if was.ratio is None:
+            if was.unread:
+                out.unmeasured.append(
+                    f"{subject} is an accent in light and its contrast there cannot be read"
+                )
+            continue
+        held = contrasts.rung(was.ratio, was.role, table)
+        if held is None:
+            continue
+        if now is None or (now.ratio is None and not now.unread):
+            out.unmeasured.append(
+                f"{subject} is an accent in light and is not found again in the dark theme"
             )
-        elif role != "icon" and _hue_turn(was.colour, now.colour, table) > HUE_KEPT:
-            out.append(
-                {
-                    "subject": subject,
-                    "detail": f"changes hue in the dark theme, from {maths.hexed(was.colour)} to "
-                    f"{maths.hexed(now.colour)}; keep its hue and move its lightness",
-                }
+            continue
+        if now.ratio is not None:
+            rung = contrasts.rung(now.ratio, now.role, table)
+            detail = None
+            if rung is None or rung < held:
+                drawn = (
+                    f" ({maths.hexed(now.colour)})" if now.colour is not None else ""
+                )
+                detail = (
+                    f"shows its {was.role} at {now.ratio:.2f}:1 in the dark theme{drawn}, down from {was.ratio:.2f}:1 "
+                    f"in light ({maths.hexed(was.colour)}): off the {held:g}:1 rung it holds there; give it a dark "
+                    "value of its own in the same hue"
+                )
+            elif (
+                was.role != "icon"
+                and _hue_turn(was.colour, now.colour, table) > HUE_KEPT
+            ):
+                detail = (
+                    f"changes hue in the dark theme, from {maths.hexed(was.colour)} to {maths.hexed(now.colour)}; "
+                    "keep its hue and move its lightness"
+                )
+            if detail:
+                out.faults.append({"subject": subject, "detail": detail})
+                continue
+        if now.unread:
+            out.unmeasured.append(
+                f"{subject} is an accent in light and cannot be read in the dark theme"
             )
+    out.faults[:] = _once(out.faults)
     return out
 
 
-def container_judged(light, dark, table):
-    faults, exempt = [], []
+def containers_judged(light, dark, *, brand_declared, table):
+    out = answering.unjudged()
     for was, now in zip(light, dark, strict=True):
-        if now is None or now["fill"] == now["ground"]:
+        subject, before = was["subject"], was["fill"]
+        if now is None:
+            out.unmeasured.append(
+                f"{subject} is filled in light and is not found in the dark theme, so what stands in for it was not read"
+            )
             continue
-        subject, before, after = was["subject"], was["fill"], now["fill"]
+        if was["gradient"]:
+            if now["gradient"] == was["gradient"] and not now["brand"]:
+                out.unmeasured.append(
+                    f"{subject} is filled by the same gradient in both themes, and a gradient's tone is not read"
+                )
+            continue
+        after = now["fill"]
+        if after is None or after == now["ground"]:
+            continue
         if _hue_turn(before, after, table) > HUE_KEPT:
-            faults.append(
+            out.faults.append(
                 {
                     "subject": subject,
                     "detail": f"changes its fill's hue in the dark theme, from {maths.hexed(before)} to "
@@ -480,56 +578,78 @@ def container_judged(light, dark, table):
             continue
         if min(_tone(before), _tone(after)) <= table.pale:
             continue
-        if colour_space.oklch(np.array(after, dtype=float))[1] >= BRAND_CHROMA:
-            continue
         detail = (
             f"is still filled at a light tone in the dark theme, {maths.hexed(after)} at L* {_tone(after):.0f}, from "
             f"{maths.hexed(before)} at L* {_tone(before):.0f} in light"
         )
-        if now["own"]:
-            exempt.append(
-                {
-                    "subject": subject,
-                    "detail": f"sets a light color-scheme of its own, and {detail}",
-                }
+        saturated = colour_space.oklch(np.array(after, dtype=float))[1] >= BRAND_CHROMA
+        if now["own"] or now["brand"]:
+            why = (
+                "sets a light color-scheme of its own"
+                if now["own"]
+                else "is the declared brand-fill"
+            )
+            out.exempt.append({"subject": subject, "detail": f"{why}, and {detail}"})
+        elif saturated and not brand_declared:
+            out.unmeasured.append(
+                f"{subject} {detail}, and may be a brand fill; name it as brand-fill in --parts, or null where the "
+                "page has none"
             )
         else:
-            faults.append(
-                {"subject": subject, "detail": f"{detail}; give it a dark one"}
+            out.faults.append(
+                {
+                    "subject": subject,
+                    "detail": f"{detail}; give it a dark one, or name it as brand-fill in --parts where it is one",
+                }
             )
-    return faults, exempt
+    out.faults[:] = _once(out.faults)
+    return out
+
+
+def _ratios(readings):
+    out = {}
+    for r in readings:
+        out.setdefault((r.subject, r.role), []).append(r.ratio)
+    return out
+
+
+def _on_lower_rung(ratio, role, table):
+    return contrasts.rung(ratio, role, table) == contrasts.role_rungs(role, table)[0]
 
 
 def raised_faults(name, normal, more, table):
-    now = contrasts.worst_by_part(more)
+    now = _ratios(more)
     faults, unmeasured = [], []
-    for (subject, role), ratio in lower_rung(normal, table).items():
-        if (subject, role) not in now:
-            unmeasured.append(
-                f"{subject} was not read in the {name} theme under prefers-contrast: more, so whether its {role} rises "
-                "is unknown"
-            )
-        elif round(now[subject, role], 2) <= round(ratio, 2):
-            faults.append(
-                {
-                    "subject": subject,
-                    "detail": f"shows its {role} at {ratio:.2f}:1 in the {name} theme, the lower rung, and at "
-                    f"{now[subject, role]:.2f}:1 under prefers-contrast: more; it must rise",
-                }
-            )
+    for (subject, role), ratios in _ratios(normal).items():
+        later = now.get((subject, role))
+        if later is None:
+            if any(_on_lower_rung(x, role, table) for x in ratios):
+                unmeasured.append(
+                    f"{subject} was not read in the {name} theme under prefers-contrast: more, so whether its {role} "
+                    "rises is unknown"
+                )
+            continue
+        if len(later) != len(ratios):
+            ratios, later = [min(ratios)], [min(later)]
+        for was, then in zip(ratios, later, strict=True):
+            if _on_lower_rung(was, role, table) and round(then, 2) <= round(was, 2):
+                faults.append(
+                    {
+                        "subject": subject,
+                        "detail": f"shows its {role} at {was:.2f}:1 in the {name} theme, the lower rung, and at "
+                        f"{then:.2f}:1 under prefers-contrast: more; it must rise",
+                    }
+                )
+                break
     return faults, unmeasured
 
 
 def lower_rung(readings, table):
-    return {
-        (subject, role): ratio
-        for (subject, role), ratio in contrasts.worst_by_part(readings).items()
-        if contrasts.rung(ratio, role, table) == contrasts.role_rungs(role, table)[0]
-    }
+    return [r.subject for r in readings if _on_lower_rung(r.ratio, r.role, table)]
 
 
 def _forced_fault(name, mark, was, now, *, floor):
-    if now.ratio >= floor or round(now.ratio, 1) >= round(was.ratio, 1):
+    if now.ratio >= floor or round(now.ratio, HELD_DP) >= round(was.ratio, HELD_DP):
         return None
     at = (
         "matches its ground"
@@ -549,8 +669,8 @@ def forced_judged(name, marks, normal, forced, *, table):
         mark, now = marks[k], forced[k]
         if now is None:
             out.unmeasured.append(
-                f"{mark['subject']} shows on the page and is not found under forced colours with a {name} contrast "
-                "theme, so what stands in for it was not read"
+                f"{mark['subject']} shows on the page and is not found, or changes the page's size as it is hidden, under forced "
+                f"colours with a {name} contrast theme, so it was not read there"
             )
             continue
         fault = _forced_fault(name, mark, normal[k], now, floor=table.icon)
@@ -592,14 +712,18 @@ def _listed(names):
     return ", ".join(names[:NAMED_SHOWN]) + (f" and {more} more" if more > 0 else "")
 
 
-def _icon_accents(marks, seen):
-    return {
-        (marks[k]["subject"], "icon"): Accent(seen[k].ratio, seen[k].colour, False)
-        for k in shown_marks(marks, seen)
+def icon_pairs(marks, light, dark):
+    return [
+        (
+            marks[k]["subject"],
+            Accent("icon", light[k].ratio, light[k].colour),
+            dark[k] and Accent("icon", dark[k].ratio, dark[k].colour),
+        )
+        for k in shown_marks(marks, light)
         if marks[k]["kind"] == "icon"
         and not marks[k]["fixed"]
-        and max(_size(seen[k].box)) <= contrasts.STRAY_CHART_PX
-    }
+        and max(_size(light[k].box)) <= contrasts.STRAY_CHART_PX
+    ]
 
 
 Read = collections.namedtuple("Read", "got phased readings")
@@ -614,6 +738,7 @@ class Schemes:
             *at.logotype,
             *(s for p, s in at.parts.items() if p in ("swatch", "colour-picker")),
         ]
+        self.brand = [at.parts["brand-fill"]] if "brand-fill" in at.parts else []
         self.out = {qid: answering.unjudged() for qid in QUESTION_IDS}
         self.looping = 0
 
@@ -636,7 +761,7 @@ class Schemes:
             light = self.read(page)
             inverted = page.evaluate(prelude.labelled_js(INVERTED_JS), INVERT_SHARE)
             containers = self._containers(page, None)
-            marks, normal = self._marks(page)
+            marks, normal = self.marks(page)
         themes = [("light", {"scheme": "light"}, signature, light)]
         with self.loaded(scheme="dark") as page:
             dark_signature = contrasts.signature(page)
@@ -669,10 +794,12 @@ class Schemes:
             judged.unmeasured[:] = dict.fromkeys(judged.unmeasured)
         return self.out, self.looping
 
-    def _containers(self, page, paths):
-        return page.evaluate(prelude.labelled_js(CONTAINERS_JS), [paths, self.fixed])
+    def _containers(self, page, places):
+        return page.evaluate(
+            prelude.labelled_js(CONTAINERS_JS), [places, self.fixed, self.brand]
+        )
 
-    def _marks(self, page):
+    def marks(self, page):
         found = page.evaluate(
             prelude.labelled_js(MARKS_JS),
             {
@@ -702,36 +829,43 @@ class Schemes:
             for m, s in zip(found["marks"], normal, strict=True)
             if s is None and m["kind"] != "text"
         )
+        forced.unmeasured.extend(
+            f"{m['subject']} looks the same with its state turned off, and no neighbour shows how it looks then"
+            for m, s in zip(found["marks"], normal, strict=True)
+            if m["kind"] == "state"
+            and m.get("lone")
+            and s is not None
+            and s.box is None
+        )
         return found["marks"], normal
 
     def _palette(self, page, reads, drawn, containers):
-        out, (marks, normal) = self.out[PALETTE], drawn
-        table = self.at.table
-        (light, _), (dark, unread) = (
-            text_accents(r.got, r.phased, contrasts.every_reading(table)) for r in reads
+        (marks, normal), table = drawn, self.at.table
+        light, dark = (
+            text_accents(r.got, r.phased, contrasts.reading_table(table)) for r in reads
         )
-        icons = _icon_accents(marks, normal)
-        now = marks_seen(page, marks)
-        now_icons = {
-            (m["subject"], "icon"): Accent(s.ratio, s.colour, False)
-            for m, s in zip(marks, now, strict=True)
-            if s is not None and s.colour is not None and m["kind"] == "icon"
-        }
-        out.faults.extend(
-            accent_faults({**light, **icons}, {**dark, **now_icons}, table)
+        pairs = [
+            *text_pairs(light, dark),
+            *icon_pairs(marks, normal, marks_seen(page, marks)),
+        ]
+        later = self._containers(page, [c["place"] for c in containers])
+        self._add(PALETTE, accents_judged(pairs, table))
+        self._add(
+            PALETTE,
+            containers_judged(
+                containers,
+                later,
+                brand_declared=self._declared("brand-fill"),
+                table=table,
+            ),
         )
-        out.unmeasured.extend(
-            f"{subject} is an accent in light and cannot be read in the dark theme"
-            for (subject, _), was in light.items()
-            if subject in unread and (was.link or _hued(was.colour, table))
-        )
-        faults, exempt = container_judged(
-            containers,
-            self._containers(page, [c["place"] for c in containers]),
-            table,
-        )
-        out.faults.extend(faults)
-        out.exempt.extend(exempt)
+
+    def _declared(self, part):
+        return part in self.at.parts or part in self.at.absent
+
+    def _add(self, qid, judged):
+        for mine, theirs in zip(self.out[qid], judged, strict=True):
+            mine.extend(theirs)
 
     def _more(self, name, options, plain, normally):
         out, table = self.out[MORE], self.at.table
@@ -747,7 +881,7 @@ class Schemes:
                     {
                         "subject": f"the {name} theme",
                         "detail": "draws the same colours under prefers-contrast: more, with parts on the lower rung of "
-                        f"their role: {_listed(s for s, _ in low)}; raise each there",
+                        f"their role: {_listed(low)}; raise each there",
                     }
                 )
                 return
@@ -759,18 +893,16 @@ class Schemes:
 
     def _forced(self, name, marks, normal):
         allowed = [[p, s] for p, s in self.at.parts.items() if p in OPT_OUTS]
-        declared = all(p in self.at.parts or p in self.at.absent for p in OPT_OUTS)
+        declared = all(self._declared(p) for p in OPT_OUTS)
         with self.loaded(scheme=name, forced_colours=True) as page:
-            judged = [
+            self._add(
+                FORCED,
                 forced_judged(
                     name, marks, normal, marks_seen(page, marks), table=self.at.table
-                )
-            ]
+                ),
+            )
             if name == conditions.SCHEMES[0]:
                 found = page.evaluate(
                     prelude.labelled_js(OPTED_OUT_JS), {"allowed": allowed}
                 )
-                judged.append(opt_out_judged(found, declared))
-        for more in judged:
-            for mine, theirs in zip(self.out[FORCED], more, strict=True):
-                mine.extend(theirs)
+                self._add(FORCED, opt_out_judged(found, declared))

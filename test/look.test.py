@@ -243,7 +243,7 @@ class Page(unittest.TestCase):
         self.assertNotIn("div#mover", found["default"])
         self.assertIn('"element": "div#mover"', found["after"])
 
-    def test_scheme_dark_loads_the_dark_theme_in_every_page_command(self):  # #938
+    def test_scheme_dark_loads_the_dark_theme_in_every_page_command(self):
         with tempfile.TemporaryDirectory() as d:
             shot = os.path.join(d, "zoom.png")
             for scheme, extra, want in (

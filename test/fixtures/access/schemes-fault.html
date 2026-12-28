@@ -25,6 +25,8 @@ button { font: inherit; width: 48px; height: 48px; border: 1px solid #767676; ba
 #bar-plant { display: block; width: 20px; height: 2px; background: var(--ink); }
 #pseudo-plant::before { content: ''; display: block; width: 20px; height: 20px; background: var(--ink); }
 #dot-plant { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #c5221f; }
+#gone-plant path { fill: #1a4fb4; }
+@media (prefers-color-scheme: dark) { #gone-plant path { fill: var(--page); } }
 #opt-plant { forced-color-adjust: none; color: #111; }
 [role=tab] { width: 100px; }
 .tab-on { background: #1a4fb4; color: #fff; }
@@ -45,6 +47,7 @@ button { font: inherit; width: 48px; height: 48px; border: 1px solid #767676; ba
 <button id="pseudo-plant" aria-label="Pseudo"></button>
 <p><span id="dot-plant"></span> Offline</p>
 <svg id="fill-plant" class="icon" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#000"/></svg>
+<svg id="gone-plant" class="icon" viewBox="0 0 24 24"><path d="M2 2h20v20H2z"/></svg>
 <p id="opt-plant">Text that opts out</p>
 <div role="tablist" aria-label="Views">
 <button id="tab-plant" role="tab" aria-selected="true" class="tab-on">Day</button><button role="tab" aria-selected="false">Week</button>
