@@ -85,8 +85,8 @@ READS, one value per element:
   accent-contrast      its accent-color over its backdrop, in WCAG contrast
   own-text             1 where it holds text of its own outside a drawing, not
                        only a child's, else 0
-  link-in-text         1 where it is in a link with other words beside it in the
-                       same block, else 0
+  link-in-text         1 where it is in a link that runs on in a line with other
+                       words, outside a nav, else 0
   underline:drawn      1 where a line runs under at least half its letters: an
                        underline of its own or of an element in it, or a bottom
                        border on an inline element with no other, else 0. Not
@@ -98,25 +98,33 @@ READS, one value per element:
   underline:line       that line's style: solid, dotted, wavy and the rest
   underline:contrast   that line's colour over its ground, faded by its own
                        and the link's opacity, in WCAG contrast
-  around-contrast      its text's colour over that of the words around it in the
-                       same block, or with none, of the body's, in WCAG contrast
-  selection-set        1 where a ::selection rule fills its own text, else 0
+  around-contrast      its text's colour over that of the words beside it in the
+                       same line, or with none, of the body's, in WCAG contrast
+  selection-set        which colours ::selection rules set on its own text: both,
+                       fill or text, else none
   selection-contrast, selection-distance  its selected text over the
                        selection's fill in WCAG contrast, and that fill against
                        its ground in CIEDE2000
   paint:fill, paint:edge, paint:icon, paint:strongest  a colour it is drawn in:
-                       its background, its most colourful border, the most
-                       colourful paint of the icons in it, a nested link's or
-                       button's aside, and the most colourful of the three
-  shade:least, shade:most, shade:chroma  over every colour its fill shows, its
-                       gradient's stops, its ::before and ::after and its
-                       animation's keyframes included: the least and the most
-                       WCAG contrast with its backdrop, and the highest OKLCH
-                       chroma
-  switch:own           1 where it is a switch in use that the page draws itself,
+                       its background; its most colourful border, outline or
+                       ring; the most colourful paint of the icons in it, drawn
+                       as an SVG, a mask, a glyph or a narrow filled shape, a
+                       nested link's or button's aside, and not judged where
+                       only an image draws them; and the most colourful of the
+                       three
+  image-mark           1 where an image in it may be the only colour it shows,
+                       its other paints pale, grey or none, else 0
+  shade:least, shade:most, shade:chroma, shade:saturation  over every colour its
+                       fill shows, its gradient's stops, its ::before and ::after,
+                       their endless animations' keyframes and its own and its parents'
+                       opacity included, a hidden one's 0 aside: the least and the most WCAG contrast
+                       with its backdrop, the highest OKLCH chroma, and the
+                       highest chroma over what its lightness leaves to white
+  switch-own           1 where it is a switch in use that the page draws itself,
                        else 0: role=switch, input[switch], or a checkbox drawn
-                       as a pill
-  switch:on, switch:off, switch:contrast  the colour of a switch's track in each
+                       as an empty pill
+  switch-track         1 where it is the track of a switch or lies in one, else 0
+  switch:on, switch:off, switch-contrast  the colour of a switch's track in each
                        state, and the on track over its ground in WCAG contrast.
                        The state the page does not show is set for the read and
                        put back; where that changes nothing, another switch on
@@ -160,7 +168,7 @@ MUST, what each value must meet:
   present, absent
 A comparison may take a read in place of V or N: parent style:font-size, or
 `all of (<SELECTS>) <read>`, which must hold against every element of that
-selection but the one judged. `within N% of <read>` holds where the value is
+selection but the one judged, or `one of (<SELECTS>) <read>`, against any. `within N% of <read>` holds where the value is
 that close to it.
 
 A value the rule cannot compare, a length against a unitless number or
@@ -273,6 +281,10 @@ KEYWORD_READS = (
     "selection-set",
     "selection-contrast",
     "selection-distance",
+    "image-mark",
+    "switch-own",
+    "switch-track",
+    "switch-contrast",
     "webfont",
     "synthesised",
     "media",
@@ -285,15 +297,15 @@ READ_FORMS = (
     + ", ".join(KEYWORD_READS)
 )
 COLOUR_READS = ("style", "ground", "backdrop", "decl", "paint", "switch")
-PARTS_OF = {
+NAMES_OF = {
     "paint": ("fill", "edge", "icon", "strongest"),
-    "shade": ("least", "most", "chroma"),
-    "switch": ("own", "on", "off", "contrast"),
+    "shade": ("least", "most", "chroma", "saturation"),
+    "switch": ("on", "off"),
     "underline": ("drawn", "weight", "offset", "line", "contrast"),
 }
-UNCOLOURED = (("switch", "own"), ("switch", "contrast"))
 TEXT_READS = (
     *CASCADE_READS,
+    "selection-set",
     "face",
     "text",
     "tag",
@@ -314,9 +326,10 @@ CONTRASTS = (
     "page-contrast",
     "accent-contrast",
     "selection-contrast",
+    "switch-contrast",
     "around-contrast",
 )
-PART_CONTRASTS = (("switch", "contrast"), ("underline", "contrast"))
+PART_CONTRASTS = (("underline", "contrast"),)
 EPS = 1e-6  # guess, #501
 PLACES = 4  # guess, #501
 LINE_SHARE = 0.5  # guess, #960
@@ -360,7 +373,7 @@ Read = collections.namedtuple(
     "Read", "kind name lens distinct excepts text scope pseudo op other within arg"
 )
 Must = collections.namedtuple("Must", "op values text ref")
-Ref = collections.namedtuple("Ref", "select read text")
+Ref = collections.namedtuple("Ref", "select read text any")
 Rule = collections.namedtuple("Rule", "id select read must line")
 Subject = collections.namedtuple(
     "Subject", "subject value verdict why values", defaults=((),)
@@ -523,13 +536,11 @@ def _simple(text):
             raise TableError(f"pixels:{name} wants a number, e.g. 0.05") from None
     elif kind not in NAMED_READS or not name:
         raise TableError(f"READS wants {READ_FORMS}")
-    if name not in PARTS_OF.get(kind, (name,)):
-        raise TableError(f"{kind}: reads {', '.join(PARTS_OF[kind])}")
+    if name not in NAMES_OF.get(kind, (name,)):
+        raise TableError(f"{kind}: reads {', '.join(NAMES_OF[kind])}")
     if kind == "face" and name not in FACE_DESCRIPTORS:
         raise TableError(f"face: reads {', '.join(FACE_DESCRIPTORS)}")
-    if lens is not None and (
-        kind not in COLOUR_READS or lens not in LENSES or (kind, name) in UNCOLOURED
-    ):
+    if lens is not None and (kind not in COLOUR_READS or lens not in LENSES):
         raise TableError(f"only {', '.join(COLOUR_READS)} take as {' / '.join(LENSES)}")
     if pseudo is not None and (
         kind != "style" or not re.fullmatch(r"::[a-z-]+", pseudo)
@@ -592,26 +603,29 @@ def _must(text):
 
 
 def _ref(text, required=False):
-    if text.startswith("all of ("):
+    if text.startswith(("all of (", "one of (")):
+        which, start = text[: len("all of")], len("all of ")
         depth = 0
-        for i, ch in enumerate(text[len("all of ") :], len("all of ")):
+        for i, ch in enumerate(text[start:], start):
             depth += {"(": 1, ")": -1}.get(ch, 0)
             if depth == 0:
-                select = _select(text[len("all of (") : i])
+                select = _select(text[start + 1 : i])
                 read = _read(text[i + 1 :].strip())
                 _fits(select, read)
                 if read.distinct or read.kind == "count":
-                    raise TableError("all of reads each element, not distinct or count")
-                return Ref(select, read, text)
-        raise TableError("all of ( wants its closing )")
+                    raise TableError(
+                        f"{which} reads each element, not distinct or count"
+                    )
+                return Ref(select, read, text, which == "one of")
+        raise TableError(f"{which} ( wants its closing )")
     if _scope_led(text):
         read = _read(text)
         if read.distinct or read.kind == "count":
             raise TableError("a compared read is one element's, not distinct or count")
-        return Ref(None, read, text)
+        return Ref(None, read, text, False)
     if required:
         raise TableError(
-            "within N% of wants a read: self, parent, prev, next, body, root or all of (…)"
+            "within N% of wants a read: self, parent, prev, next, body, root, all of (…) or one of (…)"
         )
     return None
 
@@ -798,14 +812,19 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
   };
   const wordsAround = (el) => {
     const link = el.closest('a[href]');
-    if (!link) return [];
-    let block = link.parentElement;
-    while (block && block !== document.body && getComputedStyle(block).display.startsWith('inline')) block = block.parentElement;
-    const words = document.createTreeWalker(block ?? link, NodeFilter.SHOW_TEXT), found = [];
-    while (words.nextNode()) if (/\p{L}/u.test(words.currentNode.data) && !words.currentNode.parentElement.closest('a[href]')) found.push(words.currentNode);
-    return found;
+    if (!link || !getComputedStyle(link).display.startsWith('inline')) return [];
+    const found = [];
+    for (let at = link; ; at = at.parentElement) {
+      for (const way of ['previousSibling', 'nextSibling']) {
+        for (let n = at[way]; n && (n.nodeType !== Node.ELEMENT_NODE || getComputedStyle(n).display === 'inline'); n = n[way]) {
+          const words = document.createTreeWalker(n, NodeFilter.SHOW_TEXT);
+          for (let t = n.nodeType === Node.TEXT_NODE ? n : words.nextNode(); t; t = words.nextNode()) if (/\p{L}/u.test(t.data) && !t.parentElement.closest('a[href]')) found.push(t);
+        }
+      }
+      if (!at.parentElement || getComputedStyle(at.parentElement).display !== 'inline') return found;
+    }
   };
-  const linkInText = (el) => wordsAround(el).length > 0;
+  const linkInText = (el) => !el.closest('nav, [role=navigation]') && wordsAround(el).length > 0;
   const inkAround = (el) => {
     const near = wordsAround(el).map((t) => t.parentElement).find(drawn) ?? document.body;
     return inkOn(getComputedStyle(near).color, ground(near));
@@ -886,46 +905,99 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     if (/under/.test(cs.textUnderlinePosition)) return { value: `${fixed(descentOf(cs) + (given ?? 0))}px` };
     return { value: `${fixed(given ?? Math.max(1, Math.ceil((/^[\d.]/.test(thick) ? lengthOf(thick) : auto) / 2)))}px` };
   };
+  const withSheet = (css, draw) => {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(css);
+    document.adoptedStyleSheets.push(sheet);
+    try { return draw(); } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== sheet); }
+  };
+  const STILL = '*, ::before, ::after { transition: none !important; }';
+  const MARKER = 'rgb(1, 2, 3)';
+  let inked = null;
+  const selectionInked = (el) => {
+    inked ??= withSheet(`${STILL} * { color: ${MARKER} !important; } ::selection { text-shadow: none; }`, () => {
+      const all = [...document.querySelectorAll('body, body *')];
+      const unset = new Set(all.map((e) => getComputedStyle(e).color));
+      return new Set(all.filter((e) => ownText(e) && !unset.has(getComputedStyle(e, '::selection').color)));
+    });
+    return inked.has(el);
+  };
   const selectionOf = (el) => {
     if (!ownText(el)) return null;
     const s = getComputedStyle(el, '::selection'), fill = rgba(s.backgroundColor);
     return fill?.[3] ? { ink: rgba(s.color) ?? [0, 0, 0, 255], fill: over(fill, ground(el)) } : null;
   };
-  const pseudosOf = (el) => ['::before', '::after'].map((p) => getComputedStyle(el, p)).filter((s) => !/^(none|normal)$/.test(s.content) && s.display !== 'none');
+  const selectionSet = (el) => {
+    const fill = selectionOf(el), ink = ownText(el) && selectionInked(el);
+    return fill && ink ? 'both' : fill ? 'fill' : ink ? 'text' : 'none';
+  };
+  const BESIDE = ['::before', '::after'];
+  const generated = (s) => !/^(none|normal)$/.test(s.content) && s.display !== 'none';
+  const pseudosOf = (el) => BESIDE.map((p) => getComputedStyle(el, p)).filter(generated);
   const visible = (c) => c !== null && c[3] > 0;
+  const faded = (c, opacity, below) => over([...c.slice(0, 3), c[3] * opacity], below);
   const SHAPES = 'path, circle, ellipse, rect, line, polyline, polygon, use, text';
+  const ICON_FONT = /icon|symbol|awesome|glyph/i;
+  const MARK = { width: 48, pale: 200, grey: 30 }; // guess, #948
+  const COLOUR = String.raw`(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)`;
+  const RING = new RegExp(`(${COLOUR}) (-?[\\d.]+)px (-?[\\d.]+)px 0px (-?[\\d.]+)px`, 'g');
+  const isGlyph = (text, s) => /\S/.test(text) && !text.includes('\uFE0F') && (ICON_FONT.test(s.fontFamily.split(',')[0]) || (/[\p{Co}\p{So}]/u.test(text) && !/[\p{L}\p{N}\p{Emoji_Presentation}]/u.test(text)));
+  const inMark = (el) => [el, ...el.querySelectorAll('*')].filter((e) => {
+    const control = e.closest('a, button, [role=button]');
+    return (!control || control.contains(el)) && !e.closest('defs, clipPath, mask, symbol') && (e === el || drawn(e));
+  });
+  const imagesIn = (el) => inMark(el).some((e) => e.localName === 'img' || [getComputedStyle(e), ...pseudosOf(e)].some((s) => /url\(/.test(s.backgroundImage + s.content)));
+  const imageMark = (el) => imagesIn(el) && paintsOf(el, 'strongest').map((c) => c.slice(0, 3))
+    .every((c) => Math.min(...c) >= MARK.pale || Math.max(...c) - Math.min(...c) <= MARK.grey);
   const paintsOf = (el, name) => {
     const cs = getComputedStyle(el), masked = (s) => s.maskImage !== 'none';
     const fill = () => (masked(cs) || el.closest('svg') ? [] : [rgba(cs.backgroundColor)]).filter(visible).map((c) => over(c, ground(el.parentElement)));
-    const edge = () => ['Top', 'Right', 'Bottom', 'Left'].filter((side) => parseFloat(cs[`border${side}Width`]) > 0 && !/^(none|hidden)$/.test(cs[`border${side}Style`]))
-      .map((side) => rgba(cs[`border${side}Color`])).filter(visible).map((c) => over(c, ground(el.parentElement)));
+    const line = (width, style) => parseFloat(width) > 0 && !/^(none|hidden)$/.test(style);
+    const edge = () => [
+      ...['Top', 'Right', 'Bottom', 'Left'].filter((side) => line(cs[`border${side}Width`], cs[`border${side}Style`])).map((side) => cs[`border${side}Color`]),
+      ...(line(cs.outlineWidth, cs.outlineStyle) ? [cs.outlineColor] : []),
+      ...[...cs.boxShadow.matchAll(RING)].filter(([, , x, y, spread]) => [x, y, spread].some(Number)).map(([, c]) => c),
+    ].map(rgba).filter(visible).map((c) => over(c, ground(el.parentElement)));
     const icon = () => {
-      const inside = [el, ...el.querySelectorAll('*')].filter((e) => {
-        const control = e.closest('a, button, [role=button]');
-        return (!control || control.contains(el)) && !e.closest('defs, clipPath, mask, symbol') && (e === el || drawn(e));
-      });
+      const inside = inMark(el), html = inside.filter((e) => !e.closest('svg'));
       const shapes = inside.filter((e) => e.closest('svg') && e.matches(SHAPES)).flatMap((e) => { const s = getComputedStyle(e); return [s.fill, s.stroke]; });
-      const masks = inside.filter((e) => !e.closest('svg')).flatMap((e) => [getComputedStyle(e), ...pseudosOf(e)]).filter(masked).map((s) => s.backgroundColor);
-      return [...shapes, ...masks].map(rgba).filter(visible).map((c) => over(c, ground(el)));
+      const masks = html.map((e) => getComputedStyle(e)).filter(masked).map((s) => s.backgroundColor);
+      const dots = html.filter((e) => e !== el && !letters(e) && rectOf(e).width <= MARK.width).map((e) => getComputedStyle(e).backgroundColor);
+      const glyphs = html.filter((e) => !e.children.length && isGlyph(e.textContent, getComputedStyle(e))).map((e) => getComputedStyle(e).color);
+      const drawnBeside = html.flatMap(pseudosOf).flatMap((s) => [s.backgroundColor, ...(isGlyph(s.content.replace(/^"|"$/g, ''), s) ? [s.color] : [])]);
+      return [...shapes, ...masks, ...dots, ...glyphs, ...drawnBeside].map(rgba).filter(visible).map((c) => over(c, ground(el)));
     };
     return { fill, edge, icon, strongest: () => [...fill(), ...edge(), ...icon()] }[name]();
   };
   // Computed colours serialise as functions, never as names: https://www.w3.org/TR/css-color-4/#serializing-color-values
-  const stopsOf = (image) => (/gradient\(/.test(image) ? image.match(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)/g) ?? [] : []);
+  const stopsOf = (image) => (/gradient\(/.test(image) ? image.match(new RegExp(COLOUR, 'g')) ?? [] : []);
+  const framesOf = (el, pseudo) => el.getAnimations({ subtree: true }).filter((a) => a.effect?.target === el && (a.effect.pseudoElement ?? null) === pseudo && a.effect.getTiming().iterations === Infinity)
+    .flatMap((a) => a.effect.getKeyframes());
+  const opacitiesOf = (el, pseudo = null) => {
+    const moving = framesOf(el, pseudo).map((f) => parseFloat(f.opacity)).filter((o) => !Number.isNaN(o));
+    return moving.length ? moving : [parseFloat(getComputedStyle(el, pseudo).opacity) || 1];
+  };
+  const holdsGround = (el) => visible(rgba(getComputedStyle(el).backgroundColor) ?? [0, 0, 0, 0]);
+  const opacitiesOver = (el) => {
+    let all = opacitiesOf(el);
+    for (let up = el.parentElement; up && !holdsGround(up); up = up.parentElement) all = opacitiesOf(up).flatMap((o) => all.map((was) => was * o));
+    return [...new Set(all)];
+  };
+  const layersOf = (el, pseudo, below) => {
+    const s = getComputedStyle(el, pseudo);
+    const layer = (colours, under) => colours.map(rgba).filter(visible).flatMap((c) => under.map((b) => over(c, b)));
+    const fills = layer([s.backgroundColor, ...framesOf(el, pseudo).map((f) => f.backgroundColor)], below);
+    const stops = stopsOf(s.backgroundImage), solid = stops.length > 0 && stops.every((c) => rgba(c)?.[3] === 255);
+    return [...(solid ? [] : fills), ...layer(stops, fills.length ? fills : below)];
+  };
   const shadesOf = (el) => {
-    const cs = getComputedStyle(el), under = ground(el.parentElement);
-    const frames = el.getAnimations().flatMap((a) => a.effect?.pseudoElement ? [] : a.effect?.getKeyframes() ?? []);
-    const layer = (colours, below) => colours.map(rgba).filter(visible).flatMap((c) => below.map((b) => over(c, b)));
-    const fills = layer([cs.backgroundColor, ...frames.map((f) => f.backgroundColor)], [under]);
-    const stops = stopsOf(cs.backgroundImage), solid = stops.length > 0 && stops.every((c) => rgba(c)?.[3] === 255);
-    const own = [...(solid ? [] : fills), ...layer(stops, fills.length ? fills : [under])];
-    const all = [...own];
-    for (const s of pseudosOf(el)) all.push(...layer([s.backgroundColor, ...stopsOf(s.backgroundImage)], own.length ? own : [under]));
-    const faded = frames.map((f) => parseFloat(f.opacity)).filter((o) => o < 1);
-    return all.flatMap((c) => [c, ...faded.map((o) => over([...c.slice(0, 3), 255 * o], under))]);
+    const under = ground(el.parentElement), own = layersOf(el, null, [under]), below = own.length ? own : [under];
+    const above = BESIDE.filter((p) => generated(getComputedStyle(el, p)))
+      .flatMap((p) => below.flatMap((b) => layersOf(el, p, [b]).flatMap((c) => opacitiesOf(el, p).map((o) => faded(c, o, b)))));
+    return [...own, ...above].flatMap((c) => opacitiesOver(el).map((o) => faded(c, o, under)));
   };
   const SWITCHES = '[role=switch], input[type=checkbox]';
-  const TRACK = { shape: [1.2, 3.5], tall: [8, 60], round: 0.4, climb: 3, letters: 3 }; // guess, #948
+  const TRACK = { shape: [1.2, 3.5], named: [1.2, 6], tall: [8, 60], round: 0.4, climb: 3, letters: 3 }; // guess, #948
   const between = (n, [low, high]) => n >= low && n <= high;
   const switches = new Map();
   const isOn = (el) => (el.matches('input') ? el.checked : el.getAttribute('aria-checked') === 'true');
@@ -951,26 +1023,36 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       getComputedStyle(el).color;
     }
   };
-  const trackOf = (el) => {
+  const rootOf = (el) => {
     let root = el;
     if (el.matches('input')) for (let n = 0; n < TRACK.climb && root.parentElement && root.parentElement !== document.body
       && root.parentElement.querySelectorAll('input, button, select, textarea, a, [role=switch]').length === 1; n++) root = root.parentElement;
-    const named = el.matches('[role=switch], [switch]');
+    return root;
+  };
+  const isNamed = (el) => el.matches('[role=switch], [switch]');
+  const byBrowser = (el) => el.matches('input') && drawn(el) && getComputedStyle(el).appearance !== 'none';
+  const trackOf = (el) => {
+    const root = rootOf(el), named = isNamed(el);
     const pills = [];
-    for (const host of [root, ...root.querySelectorAll('*')]) {
+    for (const host of new Set([root, ...el.labels ?? []].flatMap((e) => [e, ...e.querySelectorAll('*')]))) {
       if (host.closest('svg') || !drawn(host)) continue;
       const box = host.getBoundingClientRect();
       for (const pseudo of [null, '::before', '::after']) {
         const s = getComputedStyle(host, pseudo);
-        if (pseudo && (/^(none|normal)$/.test(s.content) || s.display === 'none')) continue;
+        if (pseudo && !generated(s)) continue;
         const [w, h] = pseudo ? [parseFloat(s.width), parseFloat(s.height)] : [box.width, box.height];
         const radius = parseFloat(s.borderTopLeftRadius) * (s.borderTopLeftRadius.endsWith('%') ? h / 100 : 1);
-        if (!visible(rgba(s.backgroundColor)) || !between(h, TRACK.tall) || !between(w / h, TRACK.shape)) continue;
-        if ((!pseudo && letters(host).length > TRACK.letters) || (!named && !(radius >= TRACK.round * h))) continue;
+        if (!visible(rgba(s.backgroundColor)) || !between(h, TRACK.tall) || !between(w / h, named ? TRACK.named : TRACK.shape)) continue;
+        if ((!pseudo && letters(host).length > (named ? TRACK.letters : 0)) || (!named && !(radius >= TRACK.round * h))) continue;
         pills.push({ host, pseudo, area: w * h });
       }
     }
     return pills.sort((a, b) => b.area - a.area)[0] ?? null;
+  };
+  let tracks = null;
+  const inTrack = (el) => {
+    tracks ??= [...document.querySelectorAll(SWITCHES)].filter((s) => !byBrowser(s)).map(trackOf).filter((t) => t && !t.pseudo).map((t) => t.host);
+    return tracks.some((t) => t.contains(el));
   };
   const switchOf = (el) => {
     if (!switches.has(el)) switches.set(el, readSwitch(el));
@@ -979,28 +1061,35 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
   const readSwitch = (el) => {
     const none = { own: 0 };
     if (!el.matches(SWITCHES) || el.matches(':disabled') || el.closest('[aria-disabled=true]')) return none;
-    if (el.matches('input') && drawn(el) && getComputedStyle(el).appearance !== 'none') return none;
-    const still = new CSSStyleSheet();
-    still.replaceSync('*, ::before, ::after { transition: none !important; }');
-    document.adoptedStyleSheets.push(still);
-    try {
+    if (byBrowser(el)) return none;
+    return withSheet(STILL, () => {
       const track = drawnInState(el, true, () => trackOf(el)) ?? drawnInState(el, false, () => trackOf(el));
-      if (!track) return { own: el.matches('[role=switch], [switch]') && drawn(el) ? 1 : 0 };
-      const under = ground(track.pseudo ? track.host : track.host.parentElement);
-      const fill = () => over(rgba(getComputedStyle(track.host, track.pseudo).backgroundColor) ?? [0, 0, 0, 0], under);
+      if (!track) return { own: isNamed(el) && drawn(rootOf(el)) ? 1 : 0 };
+      const { host, pseudo } = track, under = ground(pseudo ? host : host.parentElement);
+      const fill = () => {
+        const s = getComputedStyle(host, pseudo);
+        return faded(rgba(s.backgroundColor) ?? [0, 0, 0, 0], opacitiesOver(host)[0] * (pseudo ? parseFloat(s.opacity) : 1), under);
+      };
+      const imaged = drawnInState(el, true, () => { const s = getComputedStyle(host, pseudo); return s.backgroundImage !== 'none' && !visible(rgba(s.backgroundColor) ?? [0, 0, 0, 0]); });
+      if (imaged) return { own: 1, why: 'an image or a gradient fills its on track' };
       const on = drawnInState(el, true, fill), off = drawnInState(el, false, fill);
       return { own: 1, under, on, off, now: isOn(el), fixed: String(on) === String(off) };
-    } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== still); }
+    });
   };
-  const switchRead = (el, name) => {
+  const switchShowing = (el, state) => {
     const s = switchOf(el);
-    if (name === 'own') return { value: s.own };
-    if (!s.on) return { value: null, why: 'no filled track was found' };
-    const state = name === 'off' ? 'off' : 'on';
+    if (!s.on) return { why: s.why ?? 'no filled track was found' };
     const shows = (one) => one.on && (!one.fixed || one.now === (state === 'on'));
     const from = [el, ...document.querySelectorAll(SWITCHES)].map(switchOf).find(shows);
-    if (!from) return { value: null, why: `its ${state} look is set by a script, and no switch on the page shows it` };
-    return name === 'contrast' ? { pair: [from.on, s.under] } : { value: shown(from[state]), rgba: from[state] };
+    return from ? { colour: from[state], under: s.under } : { why: `its ${state} look is set by a script, and no switch on the page shows it` };
+  };
+  const switchColour = (el, state) => {
+    const { colour, why } = switchShowing(el, state);
+    return why ? { value: null, why } : { value: shown(colour), rgba: colour };
+  };
+  const switchContrast = (el) => {
+    const { colour, under, why } = switchShowing(el, 'on');
+    return why ? { value: null, why } : { pair: [colour, under] };
   };
   const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
   const textRuns = (el, own) => {
@@ -1123,7 +1212,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       case 'link-in-text': return { value: linkInText(target) ? 1 : 0 };
       case 'underline': return underlineRead(target, read.name);
       case 'around-contrast': return { pair: [inkOn(tcs.color, ground(target)), inkAround(target)] };
-      case 'selection-set': return { value: selectionOf(target) ? 1 : 0 };
+      case 'selection-set': return { value: selectionSet(target) };
       case 'selection-contrast': {
         const s = selectionOf(target);
         return s ? { pair: [over(s.ink, s.fill), s.fill] } : { value: null, why: 'no ::selection rule fills it' };
@@ -1132,9 +1221,16 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
         const s = selectionOf(target);
         return s ? { pair: [s.fill, ground(target)] } : { value: null, why: 'no ::selection rule fills it' };
       }
-      case 'paint': return { paints: paintsOf(target, read.name) };
+      case 'image-mark': return { value: imageMark(target) ? 1 : 0 };
+      case 'paint': {
+        const paints = paintsOf(target, read.name);
+        return read.name === 'icon' && !paints.length && imagesIn(target) ? { value: null, why: 'an image draws its icon' } : { paints };
+      }
       case 'shade': return { shades: shadesOf(target), under: ground(target.parentElement) };
-      case 'switch': return switchRead(target, read.name);
+      case 'switch': return switchColour(target, read.name);
+      case 'switch-contrast': return switchContrast(target);
+      case 'switch-own': return { value: switchOf(target).own };
+      case 'switch-track': return { value: inTrack(target) ? 1 : 0 };
       case 'webfont': return { value: loadedFaces().some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs)) ? 1 : 0 };
       case 'synthesised': {
         if (tcs.fontSynthesisWeight === 'none' && tcs.fontSynthesisStyle === 'none') return { value: 0 };
@@ -2014,6 +2110,11 @@ def _chroma(rgba):
     return colour_space.oklch(_hex(rgba))[1]
 
 
+def _saturation(rgba):
+    lightness, chroma, _ = colour_space.oklch(_hex(rgba))
+    return chroma / max(1 - lightness, EPS)
+
+
 def _strongest(paints):
     if not paints:
         return {"value": None}
@@ -2026,6 +2127,8 @@ def _shade(read, shades, under):
         return None, "it paints no fill"
     if read.name == "chroma":
         return round(max(_chroma(c) for c in shades), PLACES), None
+    if read.name == "saturation":
+        return round(max(_saturation(c) for c in shades), PLACES), None
     pick = min if read.name == "least" else max
     return round(
         pick(colour_space.contrast(_hex(c), _hex(under)) for c in shades), PLACES
@@ -2067,13 +2170,20 @@ def _meet(must, subject, value, row, *, refs=None, read=None):
             wanted = [
                 (v, r) for uid, v, r in refs if uid is None or uid != row.get("uid")
             ]
+        failed = []
         for other, at in wanted:
             got = _against(must, value, row, other, at=at, read=read)
+            if got is True and must.ref.any:
+                return verdict(True)
             if got is not True:
-                if isinstance(got, str):
-                    return Subject(subject, value, "unjudged", got)
-                return verdict(False, f"not {must.op} {other!r} ({must.ref.text})")
-        return verdict(True)
+                failed.append(
+                    Subject(subject, value, "unjudged", got)
+                    if isinstance(got, str)
+                    else verdict(False, f"not {must.op} {other!r} ({must.ref.text})")
+                )
+        if must.ref.any:
+            failed.sort(key=lambda s: s.verdict != "unjudged")
+        return failed[0] if failed else verdict(True)
     if must.op == "multiple":
         got = _actual(read, value, row)
         step = _base(must.values[0], row)
