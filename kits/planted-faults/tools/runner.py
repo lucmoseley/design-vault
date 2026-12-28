@@ -12,7 +12,7 @@
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
 or .claude/tmp/planted-faults/. Each critic runs in its own folder, runs/r<k>/<critic>/<cid>/; a gate critic answers
 for up to 6 candidates at once, in runs/r<k>/<load>/p<pass>-<a|b|c>/g-<ids>/. Finished children are skipped, so a
-rerun resumes. A usage-limit reply stops the run.
+rerun resumes. A usage-limit reply stops the run. --jobs counts dispatches for gate, each of three critics at once.
 """
 
 import argparse
@@ -33,12 +33,11 @@ VAULT = ROOT.parents[1]
 sys.path += [
     str(VAULT / "plugin/skills/design-round/scripts"),
     str(ROOT / "tools"),
+    str(VAULT),
 ]
 from fail_open import expected, fail_open  # noqa: E402
 import look_first  # noqa: E402
 import siblings  # noqa: E402
-
-sys.path.append(str(pathlib.Path(__file__).resolve().parents[3]))
 import gate_needs  # noqa: E402
 
 WORK = pathlib.Path(
@@ -188,6 +187,7 @@ FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
 MOTION_RECORDS = siblings.load(str(GATE_SCRIPTS), "motion-records.py")
 STORE = VAULT / "plugin/skills/design-critique/rules"
 PARTS_QUESTION = "vault.affordance"
+USAGE_LIMIT = "USAGE LIMIT:"
 LOOKED = ("yes", "no", "unsure")
 QUESTION = re.compile(r"^\d+\. (vault\.[\w-]+)(?: \(script owed\))?: (.+)$", re.M)
 EXTRA = {
@@ -295,7 +295,7 @@ def run_child(
         events = list(transcript_events(out))
         final = next((e for e in reversed(events) if e.get("type") == "result"), None)
         if final and final.get("api_error") == "usage_limit_reached":
-            log("USAGE LIMIT:", final.get("result"))
+            log(USAGE_LIMIT, final.get("result"))
             STOP.set()
             return False
         parsed = fence(final.get("result")) if final else None
@@ -782,9 +782,11 @@ def not_made(load, cid, questions):
     lacks = {
         "look/": "no contact or curve sheet was made",
         "parts-declared.json": "its builder declared no parts",
+        "exempt.txt": "no contrast check was run",
+        "hidden-text.txt": "no text spacing check was run",
     }
     if not moves(load, cid):
-        lacks["motion/"] = "the page has no motion"
+        lacks[gate_needs.MOTION] = "the page has no motion"
     return {
         q: why
         for q in questions
@@ -806,8 +808,6 @@ def round_folder(run, load, n, group):
         shutil.copytree(packet / "pm", out / "parts", dirs_exist_ok=True)
         if moves(load, cid):
             shutil.copytree(packet / "sheet", out / "sheet", dirs_exist_ok=True)
-        for f in ("exempt.txt", "hidden-text.txt"):
-            (out / f).write_text("none\n")
     _, brief, rules, stand_ins = brief_parts(NAME[group[0]])
     which = "".join(f"- `{v}`: {brief_parts(NAME[c])[0]}\n" for c, v in called.items())
     (gate / "brief.md").write_text(f"# The candidates\n\n{which}\n{brief}\n")
@@ -844,24 +844,30 @@ def round_folder(run, load, n, group):
     return folder, called
 
 
+def gate_children(load):
+    return WORK / "children" / load
+
+
 def gate_job(run, load, n, *, group):
     folders = {
         c: gate_folder(run, load, n, critic=c, group=group) for c in GATE_CRITICS
     }
     if all((f / "result.json").exists() for f in folders.values()):
         return True
+    if STOP.is_set():
+        return False
     folder, called = round_folder(run, load, n, group)
-    children = WORK / "children" / load
-    children.mkdir(parents=True, exist_ok=True)
-    shutil.copy(WORK / "canary.json", children / "canary.json")
     env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
     p = subprocess.run(
         [sys.executable, str(VAULT / "gate-critics.py"), str(folder), "--pass", str(n)],
         capture_output=True,
         text=True,
         cwd=VAULT,
-        env={**env, "PLAIN_CRITIC_WORK": str(children)},
+        env={**env, "PLAIN_CRITIC_WORK": str(gate_children(load))},
     )
+    (folder / "gate-critics.log").write_text(p.stdout + p.stderr)
+    if USAGE_LIMIT in p.stdout:
+        STOP.set()
     by_hand = (folder / f"gate/hand-{n}.txt").exists()
     ok = p.returncode == 0 and not by_hand
     if ok:
@@ -876,7 +882,9 @@ def gate_job(run, load, n, *, group):
                     indent=1,
                 )
             )
-    why = "a question needs the page driven" if by_hand else p.stderr.strip()
+    why = (
+        "a question needs the page driven" if by_hand else (p.stdout + p.stderr).strip()
+    )
     log(
         "done" if ok else f"FAILED ({why})", f"r{run} {load} pass {n} {'-'.join(group)}"
     )
@@ -1119,6 +1127,9 @@ def main():
                 )
                 for load, mine in suited.items()
             }
+            for load in plan:
+                gate_children(load).mkdir(parents=True, exist_ok=True)
+                shutil.copy(WORK / "canary.json", gate_children(load) / "canary.json")
             jobs = [
                 ex.submit(gate_job, r, load, n, group=group)
                 for r in a.runs

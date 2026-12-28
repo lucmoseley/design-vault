@@ -449,6 +449,21 @@ for c in "abc":
     said = {"answers": {name: {"by": c}}, "clashes": []}
     (gate / f"critic-{c}-{sys.argv[3]}.json").write_text(json.dumps(said))
 """
+FILLING = """
+import importlib.util, pathlib, sys
+sys.path.insert(0, ".")
+spec = importlib.util.spec_from_file_location("gate_critics", "gate-critics.py")
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
+folder = pathlib.Path(sys.argv[1])
+told = g.read_round(folder)
+inputs = g.read_inputs(folder, told)
+asked = g.entries_of((folder / "gate/look-3.txt").read_text())
+assert not g.by_hand(asked, {}, [])
+work = folder / "work"
+g.fill(folder, told, inputs, work, group=list(told["candidates"]), asked=asked, letter="a", end="-3")
+print(*(f.relative_to(work) for f in work.rglob("*")))
+"""
 LEAVING = """
 (gate / f"hand-{sys.argv[3]}.txt").write_text("9. vault.sign-in: driven?")
 """
@@ -490,6 +505,8 @@ class GateFacts(unittest.TestCase):
     def make_packet(self, name):
         packet = pathlib.Path(self.work, "packets", name)
         self.slice_packet(name, 7, 12)
+        for d in self.runner.DEVICES:
+            (packet / f"slices/{d}.png").write_text("x")
         for f in ("pm/key.txt", *(f"sheet/{f}" for f in self.runner.SHEET_FILES)):
             (packet / f).parent.mkdir(parents=True, exist_ok=True)
             (packet / f).write_text("x")
@@ -556,6 +573,29 @@ class GateFacts(unittest.TestCase):
         self.assertFalse(ok)
         self.assertIn("needs the page driven", out)
         self.assertFalse((folders[0] / "result.json").exists())
+
+    def test_a_usage_limit_in_one_dispatch_stops_the_run(self):
+        ok, _, _, out = self.gate("print('USAGE LIMIT: resets 5pm'); exit(1)\n")
+        self.assertFalse(ok)
+        self.assertIn("resets 5pm", out)
+        self.assertTrue(self.runner.STOP.is_set())
+
+    def test_the_rounds_script_takes_the_round_folder_as_written(self):
+        folder, (name,), _ = self.round_of("B1-new", "manta-rank-g", n=3)
+        (folder / name / "facts-3").mkdir()
+        for fact in ("markup.txt", "states-1.png"):
+            (folder / name / "facts-3" / fact).write_text("x")
+        out = subprocess.run(
+            [sys.executable, "-c", FILLING, str(folder)],
+            capture_output=True,
+            text=True,
+            cwd=self.runner.VAULT,
+            env={**os.environ, "PLAIN_CRITIC_WORK": self.work},
+            check=False,
+        )
+        self.assertEqual(out.stderr, "")
+        self.assertIn("project-rules.md", out.stdout)
+        self.assertIn(f"{name}/shots", out.stdout)
 
     def test_a_refused_dispatch_says_why_and_files_nothing(self):
         ok, _, folders, out = self.gate("import sys\nsys.exit('no canary')\n")

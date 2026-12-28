@@ -12,6 +12,7 @@ import child  # noqa: E402
 
 sys.path.insert(0, str(HERE.parent))
 import gate_inputs  # noqa: E402
+import gate_needs  # noqa: E402
 
 SCRIPT = HERE.parent / "plugin/skills/design-round/scripts/critic-facts.py"
 PAGE = """<!doctype html><html lang="en"><title>t</title>
@@ -56,7 +57,7 @@ class CriticFacts(unittest.TestCase):
             "200% browser zoom",
         ):
             self.assertIn(fact, told)
-        by_hand = set(gate_inputs.BY_HAND_WHERE_COUNTED.values())
+        by_hand = set(gate_needs.BY_HAND_WHERE_COUNTED.values())
         self.assertLessEqual(by_hand, set(self.counts))
         self.assertEqual(
             {
