@@ -299,7 +299,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 - era: timeless
 - owner: vault
 - stage: function
-- target: Give the page only the elements its task needs, show rarely used features on demand, and keep everything the task needs however busy it looks. Write each part's text no longer than its job needs, using the brief's listed length as a guide: say a thing once, fold method notes, history and background one level down, and keep in the body only the caveats that change what the reader decides or does, at their shortest, beside what they change. Give text the reader came to read its natural length, and report words you may not change that run long rather than trim them.
+- target: Give the page only the elements its task needs, show rarely used features on demand, and keep everything the task needs however busy it looks. Write each part's text no longer than its job needs, using the brief's listed length as a guide: say a thing once, fold method notes, history and background one level down behind a clear control, never past two, and keep in the body only the caveats that change what the reader decides or does, at their shortest, beside what they change. Give text the reader came to read its natural length, and report words you may not change that run long rather than trim them.
 - reasons: design-critique/references/house-principles.md#every-element-earns-its-place
 - ledger: PAG-67
 - status: live
