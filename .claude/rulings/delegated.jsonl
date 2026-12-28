@@ -81,3 +81,5 @@
 {"id":"R781-1","issue":781,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/781#issuecomment-8129931911","governs":[]}
 {"id":"R951-1","issue":951,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/951#issuecomment-8130601329","governs":["docs/coverage-ledger-method.md#2-extract-blind"]}
 {"id":"R807-1","issue":807,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/807#issuecomment-8130130091","governs":[".out-of-scope/brief-blind-critic.md"]}
+{"id":"R791-1","issue":791,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/791#issuecomment-8132044849","governs":["plugin/skills/design-critique/rules/layout.md","plugin/skills/design-round/scripts/check-style.table"]}
+{"id":"R791-2","issue":791,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/791#issuecomment-8132045501","governs":["plugin/skills/design-critique/rules/layout.md"]}
