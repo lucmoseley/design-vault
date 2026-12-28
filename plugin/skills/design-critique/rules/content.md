@@ -291,15 +291,15 @@ What a page says and in what order: proof and trust among it. The form is [rules
 
 ### vault.element-count
 - applies-when: any; every element on the page
-- question: Does every element on the page carry information or a feeling the visitor needs for the page's task, with nothing irrelevant or rarely needed competing with it, rarely used features shown on demand, and nothing the task needs removed to look minimal?
+- question: Does every element on the page carry information or a feeling the visitor needs for the page's task, with nothing irrelevant or rarely needed competing with it, rarely used features shown on demand, and nothing the task needs removed to look minimal; and is each part's text no longer than its job needs, with nothing restated, no method or background prose above or among what the reader came for, and no caveat in the body that changes nothing for them, text the reader came to read (an article, a guide's steps, terms the law requires) passing at its natural length, and a part over its listed length passing where no words are wasted?
 - answered-by: whole-page
 - writes: element count
 - yields-to: none
-- source: NN/g, Fessenden, "Aesthetic and Minimalist Design" (2021), Nielsen's heuristic 8: "Interfaces should not contain information which is irrelevant or rarely needed", and "Every extra unit of information in an interface competes with the relevant units of information"; a design that meets it is "not obligated to be minimalist" (as read Oct 2026); strength: published usability heuristic
+- source: NN/g, Fessenden, "Aesthetic and Minimalist Design" (2021), Nielsen's heuristic 8: "Interfaces should not contain information which is irrelevant or rarely needed", and "Every extra unit of information in an interface competes with the relevant units of information"; a design that meets it is "not obligated to be minimalist" (as read Oct 2026); NN/g, Morkes and Nielsen, "Concise, SCANNABLE, and Objective" (1997): a site written concisely scored 58% higher in measured usability; NN/g, Nielsen, "Progressive Disclosure" (2006): show up front what users frequently need, and designs past two levels "typically have low usability"; A List Apart, van Nues and Overkamp, "Priority Guides" (2018): ask of each topic whether it "should really be on the page at all" (all three as read Dec 2026); no source sets a length for each part of a page, so a brief's listed length is the session's own judgement; strength: published usability heuristic for the elements, one measured study for shorter text, a house inference for which prose is padding
 - era: timeless
 - owner: vault
 - stage: function
-- target: Give the page only the elements its task needs, show rarely used features on demand, and keep everything the task needs however busy it looks.
+- target: Give the page only the elements its task needs, show rarely used features on demand, and keep everything the task needs however busy it looks. Write each part's text no longer than its job needs, using the brief's listed length as a guide: say a thing once, fold method notes, history and background one level down behind a clear control, never past two, and keep in the body only the caveats that change what the reader decides or does, at their shortest, beside what they change. Give text the reader came to read its natural length, and report words you may not change that run long rather than trim them.
 - reasons: design-critique/references/house-principles.md#every-element-earns-its-place
 - ledger: PAG-67
 - status: live
