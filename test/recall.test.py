@@ -340,7 +340,7 @@ class Order(unittest.TestCase):
         self.addCleanup(shutil.rmtree, kit.tmp)
         kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
         kit.serve({"findings": []}, events=[])
-        for critic in "WHIJ":
+        for critic in "WHIJK":
             with self.subTest(critic):
                 said = kit.run("critics", "--critics", critic, "--jobs", "1", code=1)
                 self.assertIn("never wrote its list", said.stdout)
@@ -354,9 +354,9 @@ class Variants(unittest.TestCase):
         cls.kit = kit = Kit()
         cls.addClassCleanup(shutil.rmtree, kit.tmp)
         kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
-        kit.serve(*[{"findings": []}] * 11)
-        kit.run("critics", "--critics", "W,A,B,C,D,E,F,O,H,I,J", "--jobs", "1")
-        cls.calls = dict(zip("WABCDEFOHIJ", kit.called(), strict=True))
+        kit.serve(*[{"findings": []}] * 12)
+        kit.run("critics", "--critics", "W,A,B,C,D,E,F,O,H,I,J,K", "--jobs", "1")
+        cls.calls = dict(zip("WABCDEFOHIJK", kit.called(), strict=True))
 
     def held(self, critic):
         folder = pathlib.Path(self.calls[critic]["cwd"])
@@ -367,7 +367,7 @@ class Variants(unittest.TestCase):
         whole = {"house-principles.md", "first-visit-trust.md", "tone.md", "lenses.md"}
         every = whole | {"records.md", "sections.md"}
         for critic, rules, parts in (
-            ("W", every, True),
+            ("W", every - {"sections.md"}, True),
             ("A", whole, True),
             ("B", whole, False),
             ("C", {"lenses.md"}, False),
@@ -378,6 +378,7 @@ class Variants(unittest.TestCase):
             ("H", {"records.md"}, True),
             ("I", every - {"sections.md"}, True),
             ("J", set(), True),
+            ("K", every, True),
         ):
             self.assertEqual(self.held(critic), (rules, parts), critic)
             folder = pathlib.Path(self.calls[critic]["cwd"])
@@ -394,15 +395,15 @@ class Variants(unittest.TestCase):
         for words, told in (
             ("No change for the sake of change", "ABCO"),
             ("Out of scope: scripts", "ADO"),
-            ("The `function` records.", "DHIOW"),
-            ("Severity (impeccable's scale)", "ABCDEHIJOW"),
+            ("The `function` records.", "DHIKOW"),
+            ("Severity (impeccable's scale)", "ABCDEHIJKOW"),
             ("finishing each step", "ABDO"),
             ("**Look.**", "F"),
-            ("## The look", "HIJW"),
-            ("rules/", "ABCDEFHIOW"),
-            ("**Tone:**", "ABDIOW"),
+            ("## The look", "HIJKW"),
+            ("rules/", "ABCDEFHIKOW"),
+            ("**Tone:**", "ABDIKOW"),
         ):
-            said = {c for c in "ABCDEFHIJOW" if words in self.calls[c]["prompt"]}
+            said = {c for c in "ABCDEFHIJKOW" if words in self.calls[c]["prompt"]}
             with self.subTest(words):
                 self.assertEqual(said, set(told))
 
