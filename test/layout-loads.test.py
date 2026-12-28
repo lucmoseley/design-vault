@@ -32,6 +32,22 @@ def tearDownModule():
     OPEN.close()
 
 
+def layout_args(url, checks, parts=None):
+    return types.SimpleNamespace(
+        url=url,
+        checks=checks,
+        modes=MODES,
+        text=(),
+        parts=parts or {},
+        brief={},
+        cta=None,
+        focal=(),
+        heights=conditions.HEIGHTS,
+        devices=(conditions.LOW, conditions.HIGH),
+        timeout=layout.runner.LOAD_TIMEOUT_MS,
+    )
+
+
 class Case(unittest.TestCase):
     def judged(self, body, css="", *, widths=(390,), head="", root="", parts=None):
         with tempfile.TemporaryDirectory() as folder:
@@ -43,18 +59,10 @@ class Case(unittest.TestCase):
                 f'{head}"><style>body {{ margin: 0 }} {css}</style><body>{body}',
                 encoding="utf8",
             )
-            at = types.SimpleNamespace(
-                url=page.as_uri(),
-                checks={name: MODES[name] for name in ("phone-width", self.MODE)},
-                modes=MODES,
-                text=(),
-                parts=parts or {},
-                brief={},
-                cta=None,
-                focal=(),
-                heights=conditions.HEIGHTS,
-                devices=(conditions.LOW, conditions.HIGH),
-                timeout=layout.runner.LOAD_TIMEOUT_MS,
+            at = layout_args(
+                page.as_uri(),
+                {name: MODES[name] for name in ("phone-width", self.MODE)},
+                parts,
             )
             rec = layout.Records(at)
             viewer = layout.Viewer(BROWSER, at, rec)
@@ -82,6 +90,78 @@ class Case(unittest.TestCase):
             any(subject in s and says in detail for _, s, detail in got), got
         )
         return got
+
+
+TALLY_CLIPS_JS = """() => {
+  const own = Element.prototype.matches, times = new Map();
+  Element.prototype.matches = function (selector) {
+    if (selector.includes(':popover-open')) times.set(this, (times.get(this) ?? 0) + 1);
+    return own.call(this, selector);
+  };
+  window.clipsMeasured = () => [times.size, Math.max(...times.values())];
+}"""
+
+
+class WorkDone(unittest.TestCase):  # #833
+    BODY = (
+        "<header><nav><a href='/'>Home</a><a href='/b'>Book</a></nav></header><main>"
+        + "<section><h2>Rooms</h2><div><div><p>Quiet <b>rooms</b>.</p></div></div></section>"
+        * 12
+        + "<table border=1><tr><td><svg width='20' height='20'></svg> Open late</table>"
+        + "</main><footer><p>Lisbon</p></footer>"
+    )
+
+    def viewer_on_page(self, *modes, body=BODY):
+        folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        page = folder / "page.html"
+        page.write_text(f'<!doctype html><html lang="en"><title>Page</title>{body}')
+        at = layout_args(page.as_uri(), {name: MODES[name] for name in modes or MODES})
+        rec = layout.Records(at)
+        viewer = layout.Viewer(BROWSER, at, rec)
+        self.addCleanup(lambda: [p.context.close() for p in viewer.pages.values()])
+        return viewer, at, rec
+
+    def test_one_read_measures_each_elements_clip_once(self):
+        viewer, at, rec = self.viewer_on_page()
+        page = viewer.page_at(1440)
+        layout.load_drawn(page, at.url, 1440, at.heights)
+        page.evaluate(TALLY_CLIPS_JS)
+        args = layout.record_args(at, 1440, rec)
+        page.evaluate(rec.read, {**args, "lines": rec.lines()})
+        everything = page.evaluate("document.querySelectorAll('*').length")
+        inside_head = page.evaluate("document.querySelectorAll('head, head *').length")
+        elements, most = page.evaluate("clipsMeasured()")
+        self.assertEqual(elements, everything - inside_head)
+        self.assertEqual(most, 1)
+
+    def test_the_page_at_one_larger_text_is_loaded_once_a_width(self):
+        viewer, _, _ = self.viewer_on_page("phone-width", "text-resize")
+        raised = viewer.record_sizes["text-resize"]
+        page, loaded = viewer.page_as(conditions.device(390), raised), []
+        page.on("load", lambda _: loaded.append(page.viewport_size["width"]))
+        for width in (390, 390, 400, 400):
+            self.assertIs(viewer.page_raised(width, raised), page)
+        self.assertEqual(loaded, [390, 400])
+
+    BODY_RESTARTED = (
+        "<style>*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;"
+        "flex-direction:column;font:1rem/1.5 sans-serif}"
+        "main{flex:1;overflow:auto;padding:16px;min-height:0}"
+        "nav{height:56px;display:flex;gap:16px;background:#eee}"
+        "@keyframes in{from{transform:translateY(150px)}to{transform:none}}"
+        "main>section:first-child{animation:in 700ms both}"
+        ".row{display:flex;gap:24px}</style><main><section><h1>Today</h1>"
+        "<div class=row><span>Weight</span><span>80 kg</span></div>"
+        "<p>Quiet rooms a short walk from the harbour, each set logged.</p></section>"
+        "<section><h2>Earlier</h2><dl><dt>Sets</dt><dd>12</dd></dl>"
+        "<p>Text goes here.</p></section></main>"
+        "<nav aria-label=Main><a href=/>Home</a><a href=/log>Log</a></nav>"
+    )
+
+    def test_a_read_that_moves_the_larger_text_page_is_not_measured_after(self):
+        viewer, at, rec = self.viewer_on_page(body=self.BODY_RESTARTED)
+        _, _, _, _, part, _ = layout.at_width(viewer, at, 390, rec)
+        self.assertEqual([f for f in part.found[390] if f["kind"] == "text-resize"], [])
 
 
 class FluidWidth(Case):

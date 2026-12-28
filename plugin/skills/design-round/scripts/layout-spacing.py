@@ -231,7 +231,7 @@ READ_JS = r"""
     }
   }
 
-  const icons = on('control-padding') ? iconHelpers({ logo: parts.logo, ...args.icons }) : null;
+  const icons = on('control-padding') ? iconHelpers({ logo: parts.logo, clips: layout.clips, ...args.icons }) : null;
   if (icons) {
     const v = lines['control-padding'];
     const drawnIcons = icons.interfaceIcons().filter(drawn);

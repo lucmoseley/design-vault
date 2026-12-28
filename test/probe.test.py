@@ -1475,6 +1475,33 @@ class Sweep(unittest.TestCase):
         self.assertEqual(swept[0][1][0].subjects[0].value, "20px")
 
 
+class Memory(unittest.TestCase):
+    def test_a_sweep_keeps_no_page_it_has_reloaded_833(self):
+        kept = []
+        for _, page, _ in probe.pages(
+            BROWSER,
+            CASCADE,
+            widths=range(1000, 1060, 10),
+            heights=probe.conditions.HEIGHTS,
+            timeout=runner.LOAD_TIMEOUT_MS,
+            given={},
+        ):
+            devtools = page.context.new_cdp_session(page)
+            kept.append(devtools.send("Memory.getDOMCounters")["documents"])
+        self.assertEqual(kept[1:], kept[:1] * 5)
+
+    def test_a_page_reloaded_uncollected_is_kept_833(self):
+        with probe.conditions.open_page(
+            BROWSER, CASCADE, width=1000, timeout=runner.LOAD_TIMEOUT_MS
+        ) as page:
+            devtools = page.context.new_cdp_session(page)
+            kept = []
+            for width in range(1000, 1060, 10):
+                probe.layout.load(page, CASCADE, width, probe.conditions.HEIGHTS)
+                kept.append(devtools.send("Memory.getDOMCounters")["documents"])
+        self.assertGreater(max(kept), kept[0])
+
+
 class Findings(unittest.TestCase):
     def test_a_miss_outranks_a_value_not_judged_in_the_finding(self):
         rules = probe.parse(
