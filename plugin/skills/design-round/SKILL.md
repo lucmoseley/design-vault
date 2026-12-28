@@ -1,6 +1,6 @@
 ---
 name: design-round
-description: Runs a design round; invoke before rendering a candidate. The founder's method for any asset in any project — a web surface, brand art, motion or video, print or social — as rounds of candidates judged by fresh critics, narrowed by the founder, and recorded on the brief's ticket, or as one finished version where he wants no options. Reads references from the design vault's library.
+description: Runs a design round; invoke before rendering a candidate, or before changing a page the founder has said yes to. The founder's method for any asset in any project — a web surface, brand art, motion or video, print or social — as rounds of candidates judged by fresh critics, narrowed by the founder, and recorded on the brief's ticket, or as one finished version where he wants no options. Reads references from the design vault's library.
 ---
 
 # design-round
@@ -13,9 +13,12 @@ A project's own guide carries its values: its Guardrails block, its roster overr
 
 **Where the founder's words or a project ruling ask for one version, or for no options, the job is a round of one**, whatever the asset class: read [references/one-candidate.md](references/one-candidate.md) before the brief. It drops the choosing and nothing else. Never choose it yourself to save work.
 
+**Where the job changes a page he has said yes to, and asks for no new design**, it is no round: make the change, then judge it by [the commit a yes covers](#the-commit-a-yes-covers).
+
 Read every comment on the brief's ticket. A round record is **blind** until its Pick line is filled, and **revealed** after (§3). A record with a **Look** line instead is a round of one: act on [its stages](references/one-candidate.md#stages), not on rules 2 to 7. A record with neither line predates the blind view and counts as revealed. A revealed record, or one whose Look line is filled, whose round has no row in [the round log](#the-round-log) gets one before anything else (§3 step 5). **The reply** is the founder's first comment after the newest round record; once that record is revealed, his first comment after the one carrying his pick, or after the record where he picked in a session. Act on the first rule that matches:
 
 0. **The newest round's folder holds `held.md`** (the held renders, the reason, the error and request id, the date) → held. A model was down, or the batch would pass the spend ceiling (rules 1 and 2 of [the model-selection rule](references/roster.md#the-model-selection-rule-design-vault52)). Retry the held renders first. If they now go through, delete `held.md` and finish the round. If not, tell the founder in this session, with the error and any request id, and render nothing else.
+   **Or it holds `blocked.md` with an empty Answer line** → waiting for his answer on [a constraint that blocks the tone](#a-constraint-that-blocks-the-tone). Put it to him again in this session, and render nothing.
 1. **No round record** → round one. Settle the brief's Intent, run the precedent step where §1b calls for it, then write the rest of the brief if it is missing, then the direction cards, then render the directions (§1–§2).
 2. **The newest round record is blind and has no reply** → waiting for his pick. Tell the founder in this session that the round is ready to review, giving the blind record's three parts in the message itself, after their second link check ([the round record](#the-round-record), part 1), ask for his pick (§3 step 3), and render nothing. Say nothing of the critics' verdicts. Never tell him on the ticket: a session comments under his account, so the next session would read it as his reply.
 3. **The newest round record is blind and has a reply** → the reveal (§3 steps 4–5). Where the reply lacks a leader (or "no leader"), its line of reasons or its confidence figure, ask him in this session for what is missing, and reveal nothing. Where his verdict names no part, run §3 step 3's parts list first, or, once the blind record says it went out, read his card notes. Render nothing.
@@ -177,7 +180,7 @@ Then render **five candidates**, each a distinct direction, one render per direc
 A round of one takes step 1, then [the look request](references/one-candidate.md#the-look-request) in place of steps 2 to 9.
 
 1. **Every candidate goes to fresh critics before the founder sees it** (§4), and the building session lands its fixes until §4's re-checks stop. Run the first link check before dispatching them ([the round record](#the-round-record), part 1). Then name each candidate's [weakest parts](#weakest-parts).
-2. **The blind view.** Post the round record blind, and put the round's candidates on one review page built from the plugin's shared shell ([../../review-page/README.md](../../review-page/README.md)): one card per candidate, its `line` giving its purpose and its trace to the brief (the record's part 3), the page's `intro` giving what to judge and the stand-ins (part 2), the leader pick, and a page note asking for his reason, his confidence and the brief delta. The round keeps that page's link: a fix during the round republishes to it. Nothing he sees before his pick, on the ticket, the page or in this session, carries a score, a finding, a report link or the whole-page critic's leader (lucmoseley/mantahostels#3771 Q5, design-vault#95). The one exception: a candidate that still fails the project's gate or the craft gate after fixes carries the bare tag `can't lead: fails <gate name>`, the card's `tag` (its card also takes `"pickable": false`), with none of the critics' reasoning. It stays in the set, so a later round may borrow its traits (lucmoseley/mantahostels#3080).
+2. **The blind view.** Post the round record blind, and put the round's candidates on one review page built from the plugin's shared shell ([../../review-page/README.md](../../review-page/README.md)): one card per candidate, its `line` giving its purpose and its trace to the brief (the record's part 3), the page's `intro` giving what to judge and the stand-ins (part 2), the leader pick, and a page note asking for his reason, his confidence and the brief delta. The round keeps that page's link: a fix during the round republishes to it. Nothing he sees before his pick, on the ticket, the page or in this session, carries a score, a finding, a report link or the whole-page critic's leader (lucmoseley/mantahostels#3771 Q5, design-vault#95). Two exceptions. A candidate that still fails the project's gate or the craft gate after fixes carries the bare tag `can't lead: fails <gate name>`, the card's `tag` (its card also takes `"pickable": false`), with none of the critics' reasoning. It stays in the set, so a later round may borrow its traits (lucmoseley/mantahostels#3080). And [a constraint that blocks the tone](#a-constraint-that-blocks-the-tone) goes to him before the blind view, naming no candidate.
 3. **His pick.** The founder names one leader (never choose it for him), one line of reasons and a confidence figure. He may name no leader. He gives them, and the brief delta, on the review page: read them back with `ArtifactData` (the page's README, §Reading his answers), never asking for them in chat.
    **A verdict that names no part** ("something's off", "I don't like any of them") gets no guessed fix (design-vault#406). Copy his answers onto the blind round record first, leaving its Pick line empty and noting there that the parts list goes out: the round log's `reason` stays his words from before this step. Then republish the review page, each card's `line` keeping its purpose and trace and adding, beneath them, how that candidate was made: one plain-English line per part (ground, type, layout, image, motion, where the candidate has it), each design term glossed in a few words. The page note asks him to point, in the note of the card whose line is off, at that line and say how. Read his card notes back as above. Each is a [correction](#the-corrections-log): `words` his note verbatim, never the session's parts line, and `candidate` that card. Reveal nothing until he has pointed.
 4. **The reveal.** Edit the round record in place, never as a new comment ([the round record](#the-round-record)).
@@ -272,6 +275,7 @@ With no vault on this machine, put the row in the revealed round record and tell
 
 - **Each motion's kind, brand or interface.** Each motion on each candidate, by its element or cue name, as **brand** where the thing moving is decoration (function code D: an intro, a mark or illustration building, a hero or background moving, a fall, landing or settle) or **interface** (UI motion) where a page part moves: entering or leaving, a hover, press, open or close, a state or view change. A part that moves for both takes one line per move. Below them, paste the project's interface motion tokens, the durations and easings its rules file sets, or "none". Where any motion is brand, the asset has the gate fact `has-brand-motion` (design-vault#183 Q3 (B)).
 - **The project's copy bans.** Every line of the project's rules file, and of any file it sends copy to (a voice guide), that bans or limits what copy may say: banned words and strings, voice "never" lists, and its honesty, urgency, pricing and claims rules, and every line that bans what a House DNA `never` line bans, a look as well as a word (an eyebrow, a gradient), pasted verbatim under their section headings, or "none". Write the same list to the round folder's `gate/copy-bans.md`, which a calibration run gives its critics (design-vault#232).
+- **The binding constraints**, the whole-page critic's alone: each project ruling, rules-file line and brief line that fixes what this asset must show, where, at what size or in what colour, quoted with its id or file, or "none". Mark each one he has already kept against the tone.
 - **For a project that takes the House DNA**, the line "The DNA never relaxes a project's own stricter copy of a DNA ban."
 
 A critic that stops on an image it could not see is no pass: dispatch a fresh one with the image. A subagent reads this plugin's `references/` only if the project's `.claude/settings.local.json` allows `Read` on the plugin cache (`<config dir>/plugins/cache/**`, the config dir being `$CLAUDE_CONFIG_DIR` or `~/.claude`, written as an absolute `//` path).
@@ -290,6 +294,14 @@ Run [references/gate-check.md](references/gate-check.md) on every candidate, aft
 
 **Re-checks stop** (design-vault#91 S3). A candidate is done once a critic pass on it finds nothing serious, no P0 or P1 (design-critique §4), or after two re-checks, whichever comes first. Until then, land the fixes and re-check it: its gate faults by gate-check §5, the whole-page and type critics' findings by a fresh critic of the same kind. A done candidate is not changed again: what is left stays open for the reveal, save unrecommended minors (gate-check §3). The one exception is a shared-fault fix, which earns it one more re-check whatever its count. Every whole-page pass is given every candidate, judges those not yet done, and names the leader across all of them: the last pass's leader is the round's.
 
+### A constraint that blocks the tone
+
+The whole-page critic says whether any one binding constraint puts the brief's tone or intent out of reach ([design-critique §2](../design-critique/SKILL.md#2-the-added-lenses)). **On a yes, stop the re-checks and put the clash to the founder at once**, never at the reveal or the look request, and spend no re-check on a fault the constraint causes:
+
+1. Write `<round folder>/blocked.md`: the constraint and the brief line, both quoted, the critic's measurement or trial render, what narrowing the constraint would free, and an empty **Answer** line. Commit it.
+2. Ask him in this session whether to narrow the constraint, lift it or keep it, with what each costs.
+3. Fill the Answer line with his words, and record the answer in the project's rulings or rules file and on the brief's line for that constraint, a keep included. Where he narrows or lifts it, rebuild, and start §4 again from its first pass. Where he keeps it, list the faults it causes among those found and not fixed, and go on with the re-checks.
+
 **A build matter never goes to the founder as a round question** (design-vault#91 S8): font loading, hosting, or a critic's build note. Write it in the round folder's `build-notes.md`, and carry it to the design record's Build notes.
 
 **The review strip** is three lines beside each candidate:
@@ -304,13 +316,25 @@ Link the whole-page critic's full report, the type critic's findings joined to i
 
 ## 5. Stop, tweak, and the design record
 
-There is no cap on rounds. On a web surface, the final first takes impeccable's finishing rows. Then it goes to the tweak step:
+There is no cap on rounds. The reply that stops the loop is his yes to the final: name [the commit it covers](#the-commit-a-yes-covers). On a web surface, the final then takes impeccable's finishing rows. Then it goes to the tweak step:
 
 - **Rung one:** the browser's DevTools Styles pane and Changes panel. Edit a custom property and copy the CSS diff back.
 - **Rung two:** `impeccable live`, where the founder picks one element in the browser and chooses among three alternatives.
 - **Rung three:** a slider panel (Tweakpane) bound to custom properties, for a favourite that moves several axes at once. Build it the first time it is needed, to [references/polish.md](references/polish.md): Original, Restrained and Expressive presets, export and import, a clean preview.
 
 Then post **the design record** as the brief's closing comment, using the template in [references/prompts.md](references/prompts.md).
+
+### The commit a yes covers
+
+**His yes covers one commit**: the last one to change the page's own files before the render he said yes to. Write its sha beside his yes, in the round record and in the design record. Where a page's records name none, take the last commit to change its files before his yes.
+
+**Any later change to that page's layout, spacing, type, colour, theme or parts is judged before it lands**, in the finishing rows, in the tweak step, or on a later ticket once the page is live. A wording fix that moves nothing is exempt. Changes that land together are judged together:
+
+1. Run the scripts the change can affect: the finish list `--since` the covered commit (§1c step 4).
+2. Slice the page again (§4), and dispatch a fresh whole-page critic and a fresh type critic on it (gate-check §3), at every window on the Devices line and in every theme the change touches: `page-slices.py --scheme dark`, into a folder of its own, or a copy that opens in the theme where only the page's own switch sets it.
+3. Fix and re-check until §4's "Re-checks stop". What he asked for himself stands: list a fault it causes beside the change, and neither mend it nor ask him about it.
+
+Ask him again only where that leaves a fault his yes did not list, unrecommended minors aside, or where the change departs from something he asked for. Otherwise the new commit replaces the covered one in the design record, with what changed and the critics' reports linked. On a later ticket, post that as a comment on the brief's ticket. <!-- ruling:R823-1 -->
 
 Once a web winner lands on `main`, run impeccable's `extract` and, for a new or replaced look, its documenter ([references/impeccable.md](references/impeccable.md)).
 

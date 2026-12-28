@@ -18,7 +18,7 @@ Read design-round and [gate-check](gate-check.md) with two swaps:
 
 Once re-checks stop, he gives one yes or no. **Nothing lands on `main` or goes live before the yes.**
 
-Post the round record on the ticket: [its three parts](../SKILL.md#the-round-record), the five lists below, an empty **Look** line in place of the Pick line, then the brief delta. Then publish [the review page](../../../review-page/README.md) with one card: `image` the whole page at the width of his window on [the Devices line](../SKILL.md#the-devices-line) (or the art itself), `link` the live preview or the motion, `line` the five lists, `marks` a yes and a no, a page note asking what to change, and no `pick`. After the second link check, ask him in this session, giving the page's link and the same five lists in the message.
+Post the round record on the ticket: [its three parts](../SKILL.md#the-round-record), the commit the look shows, the five lists below, an empty **Look** line in place of the Pick line, then the brief delta. Then publish [the review page](../../../review-page/README.md) with one card: `image` the whole page at the width of his window on [the Devices line](../SKILL.md#the-devices-line) (or the art itself), `link` the live preview or the motion, `line` the five lists, `marks` a yes and a no, a page note asking what to change, and no `pick`. After the second link check, ask him in this session, giving the page's link and the same five lists in the message.
 
 Every request carries all five headings, in plain English, each with "none" where it is empty:
 
@@ -36,12 +36,12 @@ His answer is his mark and note on the review page, his words in a session, or h
 
 - **Look line empty, no answer** → waiting for his look. Make the look request again in this session, after a fresh link check, and never on the ticket, where the next session would read it as his answer. Render and land nothing.
 - **Look line empty, an answer** → [record it](#record-the-answer), then act on it as below. A `no` or a change that names no part runs the parts list first ([§3 step 3](../SKILL.md#3-review-choose-and-render-the-next-round)) on the one card, or, where the record says that list went out, reads his card notes. The Look line stays empty until he has pointed.
-- **Look line `yes`** → the stop step: land the candidate and write the design record (§5), unless the ticket already carries it. The tweak step runs only where he asks for it.
+- **Look line `yes`** → the stop step: land the candidate and write the design record (§5), unless the ticket already carries it. The yes covers the commit he saw: a later change to the page takes [the commit a yes covers](../SKILL.md#the-commit-a-yes-covers) first. The tweak step runs only where he asks for it.
 - **Look line `no`, or `yes, with changes`** → another pass. Nothing lands. His words are the brief delta: render one candidate from it, never three variants, in a fresh session (§1c), as the next round of one. A `repair:` delta takes its repair prompt, as rule 6 says.
 
 ## Record the answer
 
-1. Edit the round record in place: the Look line takes `yes`, `no` or `yes, with changes`, then his words and where he gave them. Write the delta below it, and add the weakest parts.
+1. Edit the round record in place: the Look line takes `yes` and the commit it covers, `no`, or `yes, with changes`, then his words and where he gave them. Write the delta below it, and add the weakest parts.
 2. Append the pass's row to [the round log](../SKILL.md#the-round-log), check it and commit it as §3 step 5 says:
 
    ```json

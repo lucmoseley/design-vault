@@ -225,7 +225,7 @@ Round / record comment link / drafts tag / leader / delta:
 ## Asset decisions
 Purpose / tool / input references / exact prompt / output path:
 ## Selection and revision
-Final candidate / tweak rung used / changes after the stop / prior version kept at:
+Final candidate / commit his yes covers ([a later change is judged first](../SKILL.md#the-commit-a-yes-covers)) / tweak rung used / changes after the stop, each with its critics' reports / prior version kept at:
 ## Verification
 Viewport sizes / visual findings / interactions checked / remaining limitations:
 ## Build notes
