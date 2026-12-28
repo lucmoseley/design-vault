@@ -69,7 +69,7 @@ A round also gives its critics the project's rules, the direction, the tone line
 - **`sign-flip p over pages`** takes each page as one item, all its versions together.
 - **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
 
-`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here) and `results-828.json`'s run of `G`. The `h` ids are the private pages'.
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here) and `results-828.json`'s run of `G`. `results-961.json` scores `W` as it stands, against `K` and `P`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here). The `h` ids are the private pages'.
 
 ## Attribution
 
