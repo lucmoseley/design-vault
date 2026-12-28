@@ -1,4 +1,3 @@
-import importlib.util
 import pathlib
 import sys
 import tempfile
@@ -12,11 +11,7 @@ sys.path.insert(0, str(HERE))
 import child  # noqa: E402
 
 sys.path.insert(0, str(HERE.parent))
-spec = importlib.util.spec_from_file_location(
-    "gate_critics", HERE.parent / "gate-critics.py"
-)
-gate_critics = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(gate_critics)
+import gate_inputs  # noqa: E402
 
 SCRIPT = HERE.parent / "plugin/skills/design-round/scripts/critic-facts.py"
 PAGE = """<!doctype html><html lang="en"><title>t</title>
@@ -27,6 +22,7 @@ PAGE = """<!doctype html><html lang="en"><title>t</title>
 <table><tr><th>Day</th><th>Dose</th></tr><tr><td>1</td><td>2</td></tr></table>
 <form><label for="p">Password</label><input id="p" type="password"></form>
 <button aria-haspopup="dialog">Open</button><a href="/help">Help</a>
+<p>Offer ends today</p><img width="50" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
 <div class="edge">edged</div></main></html>"""
 
 
@@ -45,13 +41,22 @@ class CriticFacts(unittest.TestCase):
         cls.out.mkdir(parents=True)
         (cls.out / "states-2.png").write_text("old")
         (folder / "page.html").write_text(PAGE)
-        cls.counts = gate_critics.make_facts(folder, "v1-x", "page.html", "-1")
+        cls.counts = gate_inputs.make_facts(folder, "v1-x", "page.html", "-1")
 
     def test_the_markup_facts_name_what_the_page_has_and_count_it(self):
         told = (self.out / "markup.txt").read_text()
-        for fact in ("Day | Dose", "Password", "New", "fr", "to /help"):
+        for fact in (
+            "Day | Dose",
+            "Password",
+            "New",
+            "fr",
+            "to /help",
+            "Offer ends today",
+            "1 px drawn at 50",
+            "200% browser zoom",
+        ):
             self.assertIn(fact, told)
-        by_hand = set(gate_critics.BY_HAND_WHERE_COUNTED.values())
+        by_hand = set(gate_inputs.BY_HAND_WHERE_COUNTED.values())
         self.assertLessEqual(by_hand, set(self.counts))
         self.assertEqual(
             {

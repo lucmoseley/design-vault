@@ -5,7 +5,7 @@ Runs a design round's three gate critics on gate/look.txt, or gate/look-<n>.txt,
 own folder and the tools that read it. design-round's references/gate-check.md §3 says when.
 
 Before any child starts, it puts in the folder what the pass's questions need, and refuses the run where one is missing:
-NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
+gate_inputs.py's NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
 and state shots itself (critic-facts.py), and copies the rest from <candidate>/: the images gate/plain-round.json lists,
 parts/key*, sheet/, look/*/, exempt.txt and hidden-text.txt.
 
@@ -16,7 +16,8 @@ It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose
     "examples": <critic-examples.js's output, or null>,
     "pages": { <candidate>: <its page: a path, or a url> },
     "not_made": { <candidate>: { <question id>: <why the candidate has nothing for it> } },
-    "by_hand": [<question id>] }
+    "by_hand": [<question id>],
+    "direction_cards": { <candidate>: <its direction card, where it has one> } }
 
 Three kinds of question stay with subagents, listed in gate/hand[-<n>].txt, and the confined critics are not asked them:
 one BY_HAND_WHERE_COUNTED names, where critic-facts.py counts that part on a candidate's page; one "by_hand" names, for
@@ -32,7 +33,6 @@ import argparse
 import pathlib
 import re
 import shutil
-import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
@@ -49,7 +49,17 @@ from critic_round import (
     tokens_of,
 )
 
-SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
+from gate_inputs import (
+    BY_HAND_WHERE_COUNTED,
+    CARD_SETS,
+    FACTS,
+    IMAGES,
+    MOTION,
+    RULES,
+    make_facts,
+    needs_of,
+)
+
 PROMPT = VAULT / "plugin/skills/design-round/references/gate-critic-prompt.md"
 REPLY = "\nReply with only that JSON object in a ```json fence, and nothing after it.\n"
 SHARED = {
@@ -58,113 +68,15 @@ SHARED = {
     "motion_kinds": "motion-kinds.md",
     "copy_bans": "copy-bans.md",
 }
-RULES = "project-rules.md"
-FIELDS = (*SHARED, "project_rules", "examples", "pages", "not_made", "by_hand")
-IMAGES = "shots/*"
-FACTS = "facts/"
-MARKUP = "facts/markup.txt"
-STATES = "facts/states-*.png"
-MOTION = "motion/sheet-*.png"
-NEEDS = {
-    "vault.affordance": ("parts/key.txt", "parts/key-*.png"),
-    "vault.alignment-lines-look": (MARKUP,),
-    "vault.auth-paste-look": (MARKUP,),
-    "vault.chart-carried": ("exempt.txt",),
-    "vault.choice-control": (MARKUP,),
-    "vault.contacts-look": ("look/contacts*/sheet-*.png",),
-    "vault.curves-look": ("look/b*/sheet-*.png",),
-    "vault.dialog-default-look": (MARKUP,),
-    "vault.disabled-legibility": (MARKUP,),
-    "vault.disabled-look": (MARKUP, STATES),
-    "vault.drafts-kept": ("look/settled/*.png",),
-    "vault.drag-alternative": (MARKUP,),
-    "vault.end-frame": ("look/settled/end-*.png", "look/settled/asset-*.png"),
-    "vault.exit-warning-look": (MARKUP,),
-    "vault.flow-look": (MOTION,),
-    "vault.focus-colour": (STATES,),
-    "vault.form-help": (MARKUP,),
-    "vault.generated-content-look": (MARKUP,),
-    "vault.help-button-target": (MARKUP,),
-    "vault.icon-use": (MARKUP,),
-    "vault.keep-answers": (MARKUP,),
-    "vault.kept-breaks": (MARKUP,),
-    "vault.lang-parts-look": (MARKUP,),
-    "vault.motion-frequency-look": (MOTION,),
-    "vault.motion-input": (MARKUP,),
-    "vault.motion-purpose": (MOTION,),
-    "vault.once-only-back": (MARKUP,),
-    "vault.one-thing-per-page": (MARKUP,),
-    "vault.redundant-entry": (MARKUP,),
-    "vault.shadow-meaning": (MARKUP,),
-    "vault.sheet-grabber": (MARKUP,),
-    "vault.sign-in": (MARKUP,),
-    "vault.table-markup-look": (MARKUP,),
-    "vault.text-spacing-reveal": ("hidden-text.txt",),
-    "vault.text-style-count": (MARKUP, RULES),
-    "vault.time-limit-look": (MARKUP,),
-    "vault.whole-target-look": (STATES,),
-}
-IMAGES_ALONE = frozenset(
-    f"vault.{name}"
-    for name in (
-        "alignment-break",
-        "badge-kind",
-        "baked-ui-look",
-        "bar-overflow",
-        "borrowing",
-        "button-icon",
-        "button-place",
-        "card-image-tint",
-        "card-type",
-        "carousel-use",
-        "colour-look",
-        "component-swap",
-        "count-badge",
-        "destructive-action",
-        "filter-bar",
-        "filter-drawer",
-        "filter-panel",
-        "glass-dimming",
-        "gradient-function",
-        "grid-ornament",
-        "headline-plain-look",
-        "high-stakes",
-        "icon-fill",
-        "illustration-detail",
-        "image-earns",
-        "imagery-colour",
-        "inverse-surface-look",
-        "map-list",
-        "offer-deadline",
-        "optical-icon",
-        "pane-split",
-        "pixel-image-kind",
-        "primary-action",
-        "region-ground",
-        "render-palette-look",
-        "rtl-icons",
-        "sibling-emphasis",
-        "stack-order",
-        "surface-layers",
-        "table-narrow-form",
-        "text-case",
-        "type-width",
-        "vibrating-edge",
-        "zebra-rows",
-    )
+FIELDS = (
+    *SHARED,
+    "project_rules",
+    "examples",
+    "pages",
+    "not_made",
+    "by_hand",
+    "direction_cards",
 )
-BY_HAND_WHERE_COUNTED = {
-    "vault.auth-paste-look": "passwords",
-    "vault.dialog-default-look": "dialogs",
-    "vault.form-help": "forms",
-    "vault.keep-answers": "forms",
-    "vault.motion-input": "motion_input",
-    "vault.once-only-back": "forms",
-    "vault.one-thing-per-page": "forms",
-    "vault.redundant-entry": "forms",
-    "vault.sign-in": "passwords",
-    "vault.time-limit-look": "limits",
-}
 QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+)(?: \([^)]*\))?:")
 EXAMPLES = re.compile(r"^## Critic (\w)\n(.*?)(?=^## Critic |\Z)", re.M | re.S)
 # https://github.com/lucmoseley/design-vault/blob/main/plugin/skills/design-round/scripts/gate.js
@@ -187,41 +99,24 @@ def entries_of(text):
 
 
 def read_inputs(folder, told):
-    given = read(folder / "gate/gate-round.json")
-    missing = [f for f in FIELDS if f not in given]
+    inputs = read(folder / "gate/gate-round.json")
+    missing = [f for f in FIELDS if f not in inputs]
     if missing:
         raise RefusedError(f"gate/gate-round.json has no {', '.join(missing)}")
-    if not given["brief"]:
+    if not inputs["brief"]:
         raise RefusedError("gate/gate-round.json gives no brief")
-    named = [given[f] for f in (*SHARED, "examples") if given[f]]
-    gone = [f for f in (*named, *given["project_rules"]) if not (folder / f).is_file()]
+    named = [inputs[f] for f in (*SHARED, "examples") if inputs[f]]
+    gone = [
+        f
+        for f in (*named, *inputs["project_rules"], *inputs["direction_cards"].values())
+        if not (folder / f).is_file()
+    ]
     if gone:
         raise RefusedError(f"gate/gate-round.json: {folder / gone[0]} is missing")
-    unnamed = [c for c in told["candidates"] if c not in given["pages"]]
+    unnamed = [c for c in told["candidates"] if c not in inputs["pages"]]
     if told["asset"] == "web-surface" and unnamed:
         raise RefusedError(f"gate/gate-round.json gives no page for {unnamed[0]}")
-    return given
-
-
-def needs_of(q):
-    if q in NEEDS:
-        return NEEDS[q]
-    if q in IMAGES_ALONE:
-        return ()
-    return None if q.startswith("vault.") else (RULES,)
-
-
-def make_facts(folder, name, page, end):
-    out = folder / name / f"facts{end}"
-    shutil.rmtree(out, ignore_errors=True)
-    at = page if "://" in page else str(folder / page)
-    cmd = [sys.executable, SCRIPTS / "critic-facts.py", at, "--out", out]
-    made = subprocess.run(cmd, capture_output=True, text=True, check=False)
-    if made.returncode:
-        raise RefusedError(
-            f"{name}: critic-facts.py exited {made.returncode}: {(made.stderr or made.stdout).strip()}"
-        )
-    return read(out / "facts.json")["counts"]
+    return inputs
 
 
 def is_shot(folder, name, image):
@@ -308,10 +203,10 @@ def fill_candidate(folder, name, listed, out, *, needs, reasons, end):
 
 def missing_inputs(work, questions, reasons):
     return [
-        f"{name}: {q} needs {need}"
-        for name, given in reasons.items()
+        f"{name}: {q} needs {need.replace('motion/', 'sheet/')}"
+        for name, not_made in reasons.items()
         for q in questions
-        if q not in given
+        if q not in not_made
         for need in needs_of(q)
         if not any((work if need == RULES else work / name).glob(need))
     ] + [
@@ -321,24 +216,24 @@ def missing_inputs(work, questions, reasons):
     ]
 
 
-def fill(folder, told, given, work, *, group, asked, letter, end):
+def fill(folder, told, inputs, work, *, group, asked, letter, end):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     (work / "look.txt").write_text("\n".join(asked.values()) + "\n")
     for field, name in SHARED.items():
-        if given[field]:
-            shutil.copy(folder / given[field], work / name)
-    if given["project_rules"]:
-        rules = [(folder / f).read_text() for f in given["project_rules"]]
+        if inputs[field]:
+            shutil.copy(folder / inputs[field], work / name)
+    if inputs["project_rules"]:
+        rules = [(folder / f).read_text() for f in inputs["project_rules"]]
         (work / RULES).write_text("\n\n".join(rules))
     stand_ins = "".join(f"- {line}\n" for line in told["stand_ins"]) or "none\n"
     (work / "stand-ins.md").write_text(stand_ins)
-    if given["examples"]:
-        dealt = dict(EXAMPLES.findall((folder / given["examples"]).read_text()))
+    if inputs["examples"]:
+        dealt = dict(EXAMPLES.findall((folder / inputs["examples"]).read_text()))
         if letter in dealt:
             (work / "examples.md").write_text(dealt[letter])
     reasons = {
-        name: {q: w for q, w in given["not_made"].get(name, {}).items() if q in asked}
+        name: {q: w for q, w in inputs["not_made"].get(name, {}).items() if q in asked}
         for name in group
     }
     for name in group:
@@ -351,6 +246,9 @@ def fill(folder, told, given, work, *, group, asked, letter, end):
             reasons=reasons[name],
             end=end,
         )
+        if name in inputs["direction_cards"] and CARD_SETS & asked.keys():
+            card = folder / inputs["direction_cards"][name]
+            shutil.copy(card, work / name / "direction-card.md")
     missing = missing_inputs(work, asked, reasons)
     if missing:
         raise RefusedError("no critic was run: " + "; ".join(missing))
@@ -360,11 +258,15 @@ def parts_of(folder, name):
     return [p["id"] for p in read(folder / name / "parts/parts.json")["parts"]]
 
 
+def is_line(text):
+    return isinstance(text, str) and bool(text.strip()) and "\n" not in text.strip()
+
+
 def is_answer(a):
     return (
         isinstance(a, dict)
         and str(a.get("answer", "")).lower() in runner.LOOKED
-        and bool(str(a.get("evidence") or "").strip())
+        and is_line(a.get("evidence"))
     )
 
 
@@ -374,17 +276,18 @@ def is_clash(c, parts):
         isinstance(quotes, list)
         and len(quotes) == CLASH_QUOTES
         and all(isinstance(q, str) and q.strip() for q in quotes)
-        and (c.get("candidate") is None or c["candidate"] in parts)
+        and "candidate" in c
+        and (c["candidate"] is None or c["candidate"] in parts)
     )
 
 
 def unanswered(reply, asked, parts):
-    given = reply.get("answers")
-    if not isinstance(given, dict):
+    answers = reply.get("answers")
+    if not isinstance(answers, dict):
         return ["answers is not an object of candidates"]
-    out = [f"{name}: not in the round" for name in given if name not in parts]
+    out = [f"{name}: not in the round" for name in answers if name not in parts]
     for name, ids in parts.items():
-        mine = given.get(name) if isinstance(given.get(name), dict) else {}
+        mine = answers.get(name) if isinstance(answers.get(name), dict) else {}
         out += [f"{name} {q}: not asked" for q in mine if q not in asked]
         for q in asked:
             a = mine.get(q)
@@ -393,6 +296,9 @@ def unanswered(reply, asked, parts):
                 rows = rows if isinstance(rows, dict) else {}
                 out += [f"{name} {q} {p}" for p in ids if not is_answer(rows.get(p))]
                 out += [f"{name} {q} {p}: not on the key" for p in rows if p not in ids]
+                extra = a.get("unlisted", []) if isinstance(a, dict) else []
+                if not isinstance(extra, list) or not all(map(is_line, extra)):
+                    out.append(f"{name} {q}: unlisted is not a list of lines")
             elif not is_answer(a):
                 out.append(f"{name} {q}")
     clashes = reply.get("clashes")

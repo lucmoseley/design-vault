@@ -7,18 +7,19 @@ USAGE
 
 It loads the page at conditions.py's desktop width and writes:
 
-- DIR/markup.txt: tables, links to other sites, forms and fields, dialogs,
-  time limits, disabled controls, dragged and sideways-scrolled parts,
+- DIR/markup.txt: tables, each button's and link's name and destination, forms
+  and fields, dialogs, time limits, scripts that read the device's motion, disabled controls, dragged and sideways-scrolled parts,
   generated content, languages, kept line breaks, edges drawn by shadow, the
-  outer containers' edges, and each text style with how often it is used. A
+  outer containers' edges, deadlines, enlarged images, each text style with
+  how often it is used, and the page's order at 200% zoom. A
   heading with nothing under it says "none".
 - DIR/states-<n>.png: one row a control, at rest, hovered and focused by the
   keyboard, for each control styled unlike the ones before it, disabled ones
   first, ROWS a sheet and SHEETS sheets at most. markup.txt names any it left out.
 - DIR/facts.json: how many of each kind the page has, for gate-critics.py.
 
-It deletes any an earlier run left there. It reads the page as it loads: what
-a click, a later step or a server would add is not there.
+It reads the page as it loads: what a click, a later step or a server would add
+is not there.
 
 EXITS 0 written / 2 the arguments are wrong / 3 Playwright, its browser or
 Pillow is missing / 4 the page could not be read / 5 the browser hung
@@ -44,6 +45,9 @@ pointer = siblings.load(HERE, "drive-pointer.py")
 ROWS = 8  # guess, #962
 SHEETS = 2  # guess, #962
 SHOT = (420, 120)  # guess, #962: CSS px round a control's centre
+# guess, #962: words an offer's urgency is written in
+URGENT = r"\b(ends? (in|on|at|soon|today|tonight)|expires?|only \d+ (left|remaining)|\d+ (left|remaining)|last chance|hurry|limited time|countdown)\b"
+ZOOM = 2
 TEXT = 14  # guess, #962: px, read at the sheet's own size
 LABEL = 22  # guess, #962: px, one line of TEXT and its padding
 SHOWN = 90  # guess, #962: characters of a part's own text
@@ -64,11 +68,13 @@ SECTIONS = (
     ("forms", "Forms"),
     ("dialogs", "Dialogs and popovers, closed ones included"),
     ("limits", "Time limits in the markup"),
-    ("motion_input", "Scripts on the page that read how the device moves"),
+    ("motion_input", "Scripts written in the page that read how the device moves"),
     ("disabled", "Disabled controls"),
     ("drags", "Dragged parts, sliders and parts that scroll sideways"),
     ("generated", "Generated content (::before, ::after)"),
     ("languages", "Languages"),
+    ("deadlines", "Text that sets a deadline, a countdown or a scarcity"),
+    ("enlarged", "Images drawn larger than their own size"),
     ("breaks", "Text that keeps its typed breaks"),
     ("edges", "Edges drawn by a shadow, no border or outline"),
     ("containers", "The main content's outer containers"),
@@ -76,7 +82,7 @@ SECTIONS = (
 )
 
 FACTS_JS = r"""
-({ KINDS, SHOWN, GRID_ROWS }) => {
+({ KINDS, SHOWN, GRID_ROWS, URGENT }) => {
   const out = Object.fromEntries(KINDS.map((k) => [k, []]));
   const cut = (s) => (s || '').replace(/\s+/g, ' ').trim().slice(0, SHOWN);
   const drawn = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
@@ -86,7 +92,7 @@ FACTS_JS = r"""
   for (const t of all('table, [role=table], [role=grid]')) {
     const rows = t.querySelectorAll('tr, [role=row]');
     const heads = t.querySelectorAll('th, [role=columnheader], [role=rowheader]');
-    out.tables.push(`${name(t)}: ${rows.length} rows, ${rows[0] ? rows[0].children.length : 0} columns, ${heads.length} header cells, first headers "${cut([...heads].slice(0, 5).map((h) => h.textContent).join(' | '))}"${drawn(t) ? '' : ', not drawn'}`);
+    out.tables.push(`${name(t)}: ${rows.length} rows, ${rows[0] ? rows[0].children.length : 0} columns, ${heads.length} header cells, first headers "${cut([...heads].map((h) => h.textContent).join(' | '))}"${drawn(t) ? '' : ', not drawn'}`);
   }
   for (const g of all('body *')) {
     if (!drawn(g) || g.closest('table, [role=table], [role=grid], svg')) continue;
@@ -113,6 +119,7 @@ FACTS_JS = r"""
   for (const m of all('meta[http-equiv=refresh i]')) out.limits.push(`meta refresh: ${m.content}`);
   for (const s of all('script')) if (/devicemotion|deviceorientation/.test(s.textContent)) out.motion_input.push(cut(s.textContent));
   for (const d of all(':disabled, [aria-disabled=true]')) out.disabled.push(`${name(d)}: "${labelOf(d)}", ${d.matches(':disabled') ? 'disabled' : 'aria-disabled, still focusable'}`);
+  for (const i of all('img')) if (i.naturalWidth && i.getBoundingClientRect().width > i.naturalWidth) out.enlarged.push(`${name(i)} ${cut(i.getAttribute('src'))}: ${i.naturalWidth} px drawn at ${Math.round(i.getBoundingClientRect().width)}, image-rendering ${getComputedStyle(i).imageRendering}`);
   for (const d of all('[draggable=true], input[type=range], [role=slider]')) out.drags.push(`${name(d)}: "${labelOf(d)}"`);
   const texts = new Map();
   for (const el of all('body, body *')) {
@@ -142,8 +149,17 @@ FACTS_JS = r"""
 }
 """
 
+ORDER_JS = r"""
+(SHOWN) => [...document.querySelectorAll('h1, h2, h3, h4, header, nav, main, aside, footer, form')]
+  .map((el) => [el, el.getBoundingClientRect()])
+  .filter(([, r]) => r.width && r.height)
+  .map(([el, r]) => [Math.round(r.top + scrollY), Math.round(r.left), `${el.tagName.toLowerCase()} "${(el.innerText || '').replace(/\s+/g, ' ').trim().slice(0, SHOWN)}"`])
+  .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+  .map(([top, left, what]) => `${top} px down, ${left} px across: ${what}`)
+"""
+
 CONTROLS_JS = r"""
-() => {
+(SHOWN) => {
   const seen = new Set(), out = [];
   const off = ':disabled, [aria-disabled=true]';
   const sel = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [tabindex]:not([tabindex="-1"]), [role=button]';
@@ -154,7 +170,7 @@ CONTROLS_JS = r"""
     if (seen.has(look)) continue;
     seen.add(look);
     el.dataset.vaultControl = out.length;
-    out.push((el.getAttribute('aria-label') || el.innerText || (el.labels && el.labels[0] && el.labels[0].innerText) || el.value || el.tagName).replace(/\s+/g, ' ').trim().slice(0, 40));
+    out.push((el.getAttribute('aria-label') || el.innerText || (el.labels && el.labels[0] && el.labels[0].innerText) || el.value || el.tagName).replace(/\s+/g, ' ').trim().slice(0, SHOWN));
   }
   return out;
 }
@@ -222,23 +238,34 @@ def run(at):
                 "KINDS": [k for k, _ in SECTIONS],
                 "SHOWN": SHOWN,
                 "GRID_ROWS": GRID_ROWS,
+                "URGENT": URGENT,
             }
             facts = page.evaluate(FACTS_JS, told)
-            controls = page.evaluate(CONTROLS_JS)
+            controls = page.evaluate(CONTROLS_JS, SHOWN)
             shot = [
                 (label, shots_of(page, n))
                 for n, label in enumerate(controls[: ROWS * SHEETS])
             ]
-            return facts, [r for r in shot if r[1]], controls[ROWS * SHEETS :]
+        width = conditions.DESKTOP_WIDTH // ZOOM
+        opened = conditions.open_page(browser, at.url, width=width, timeout=at.timeout)
+        with opened as page:
+            conditions.settle(page)
+            order = page.evaluate(ORDER_JS, SHOWN)
+    return facts, order, [r for r in shot if r[1]], controls[ROWS * SHEETS :]
 
 
-def markup(facts, left_out):
+def markup(facts, order, left_out):
     lines = [
         "What the page's markup says, read at desktop width as the page loads.",
         "",
     ]
     for kind, title in SECTIONS:
         lines += [f"{title}:", *(f"- {line}" for line in facts[kind] or ["none"]), ""]
+    lines += [
+        f"Headings and landmarks at {ZOOM * 100}% browser zoom, in the order they show:",
+        *(f"- {line}" for line in order or ["none"]),
+        "",
+    ]
     if left_out:
         lines += [
             "Controls the state sheets leave out:",
@@ -275,9 +302,9 @@ def main(argv):
     got, code = runner.run_browser(lambda: run(at), at.timeout, at.url)
     if code:
         return code
-    facts, rows, left_out = got
+    facts, order, rows, left_out = got
     with open(os.path.join(at.out, "markup.txt"), "w", encoding="utf8") as fh:
-        fh.write(markup(facts, left_out))
+        fh.write(markup(facts, order, left_out))
     sheets = [rows[i : i + ROWS] for i in range(0, len(rows), ROWS)]
     for n, some in enumerate(sheets, 1):
         sheet(some).save(os.path.join(at.out, f"states-{n}.png"))

@@ -505,6 +505,7 @@
 		"kits/recall/tools/regression.py": "library",
 		"plain-critic.py": "program",
 		"gate-critics.py": "program",
+		"gate_inputs.py": "library",
 		"critic_round.py": "library"
 	}
 }

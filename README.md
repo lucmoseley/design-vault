@@ -124,6 +124,7 @@ calibration-critic.js # runs a calibration run's three critics, each a headless 
 calibration-score.js # scores the critics against the founder's verdicts and writes the run's calibration-log row
 plain-critic.py     # runs a design round's blind plain critic, has a blind matcher say what only it found, and logs that
 gate-critics.py     # runs a design round's three gate critics as confined children, each given what its questions need
+gate_inputs.py      # what each gate question needs, and which stay with subagents
 critic_round.py     # what plain-critic.py and gate-critics.py share: a round's file, its images, its children's folders
 confined-child.json # the flags every confined child runs under
 plain-critic-log.mts # the plain-critic log's gate: refuses a malformed row, or a committed one rewritten

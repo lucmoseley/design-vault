@@ -24,6 +24,7 @@ with mock.patch.dict(os.environ, {"PLAIN_CRITIC_WORK": str(WORK)}):
     )
     gate_critics = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gate_critics)
+    import gate_inputs
 
 
 def tearDownModule():
@@ -51,6 +52,7 @@ GIVEN = {
     "pages": {NAME: "page.html"},
     "not_made": {},
     "by_hand": [],
+    "direction_cards": {},
 }
 LOOK = """1. vault.colour-look: is colour never the only cue?
    Applies to: every candidate
@@ -69,7 +71,6 @@ STYLES = """5. vault.text-style-count: is every style on the scale?
 MOVES = """6. vault.flow-look: does it flow?
    Applies to: every motion
 """
-REAL_FACTS = gate_critics.make_facts
 YES = {"answer": "Yes", "evidence": "the header, every window"}
 PAIR = {"vault.colour-look": YES, "vault.focus-colour": YES}
 
@@ -84,7 +85,7 @@ class Round(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.folder = pathlib.Path(self.tmp.name) / "r2"
-        self.counts = dict.fromkeys(gate_critics.BY_HAND_WHERE_COUNTED.values(), 0)
+        self.counts = dict.fromkeys(gate_inputs.BY_HAND_WHERE_COUNTED.values(), 0)
         self.states = True
         self.write("gate/plain-round.json", PLAIN)
         self.write("gate/gate-round.json", GIVEN)
@@ -183,11 +184,26 @@ class Refused(Round):
         self.write(f"{NAME}/parts/parts.json", {"parts": [{"id": "p1"}, {"id": "p2"}]})
         one = {"parts": {"p1": YES}, "unlisted": []}
         full = bare | {"vault.affordance": one}
-        lone = [{"candidate": None, "quotes": ["one"]}]
-        told = self.call(said({NAME: full}, lone), code=1)
-        for fault in ("vault.focus-colour'", "vault.affordance p2'", "'clash 1'"):
+        full["vault.affordance"]["unlisted"] = "badge"
+        clashes = [
+            {"candidate": None, "quotes": ["one"]},
+            {"candidate": "v9-gone", "quotes": ["one", "two"]},
+            {"quotes": ["one", "two"]},
+            {"candidate": NAME, "quotes": ["one", "two"]},
+        ]
+        told = self.call(said({NAME: full}), code=1)
+        for fault in (
+            "vault.focus-colour'",
+            "vault.affordance p2'",
+            "unlisted is not a list",
+        ):
             self.assertIn(fault, told)
         self.assertNotIn("vault.affordance p1'", told)
+        self.write("gate/look-1.txt", LOOK)
+        told = self.call(said({NAME: PAIR}, clashes), code=1)
+        self.assertIn("['clash 1', 'clash 2', 'clash 3']", told)
+        two = {"answer": "yes", "evidence": "one\ntwo"}
+        told = self.call(said({NAME: PAIR | {"vault.colour-look": two}}), code=1)
         self.assertIn("critic a, b, c failed", told)
 
     def test_a_projects_own_question_needs_its_rules(self):
@@ -197,7 +213,7 @@ class Refused(Round):
 
     def test_a_page_the_facts_script_cannot_read_stops_the_run(self):
         self.write("gate/gate-round.json", GIVEN | {"pages": {NAME: "gone.html"}})
-        self.facts = REAL_FACTS
+        self.facts = gate_inputs.make_facts
         told = self.call(said({NAME: PAIR}), code=1)
         self.assertIn(f"{NAME}: critic-facts.py exited 2", told)
         self.assertIn("gone.html", told)
@@ -221,6 +237,7 @@ class Run(Round):
                 "examples.md",
                 f"{NAME}/shots/01-art.png",
                 f"{NAME}/facts/states-1.png",
+                f"{NAME}/facts/markup.txt",
             },
         )
         dealt = {(f / "examples.md").read_text().strip() for f in folders}
@@ -278,20 +295,42 @@ class Run(Round):
         self.assertIn("vault.colour-look", hand)
 
     def test_candidates_split_at_six_and_at_thirty_sheets(self):
-        for counts, first in (([1] * 7, 6), ([20, 10, 1], 2)):
+        for counts, sizes in (([1] * 7, [6, 1]), ([20, 10, 1], [2, 1])):
             listed = {
                 f"v{n}-x": [f"v{n}-x/shots/{k}.png" for k in range(count)]
                 for n, count in enumerate(counts, 1)
             }
             for image in sum(listed.values(), []):
                 self.write(image, "art")
-            told = PLAIN | {"candidates": listed, "ticket": f"split {first}"}
+            told = PLAIN | {"candidates": listed, "ticket": f"split {sizes}"}
             self.write("gate/plain-round.json", told)
             pages = dict.fromkeys(listed, "page.html")
             self.write("gate/gate-round.json", GIVEN | {"pages": pages})
-            self.call(said({}), code=1)
-            work = pathlib.Path(self.calls()[0]["cwd"])
-            self.assertEqual(len([d for d in work.iterdir() if d.is_dir()]), first)
+            for c in "ab":
+                self.write(f"gate/critic-{c}-1.json", {})
+            names, first = list(listed), sizes[0]
+            groups = (names[:first], names[first:])
+            self.call(*(said(dict.fromkeys(g, PAIR)) for g in groups))
+            self.assertEqual(len(self.calls()), 2)
+            answers = self.read("gate/critic-c-1.json")["answers"]
+            self.assertEqual(sorted(answers), sorted(names))
+            (self.folder / "gate/critic-c-1.json").unlink()
+
+    def test_a_direction_card_reaches_only_the_questions_that_read_it(self):
+        self.write("card.md", "the card")
+        cards = {"direction_cards": {NAME: "card.md"}}
+        self.write("gate/gate-round.json", GIVEN | cards)
+        case = "8. vault.text-case: is it in sentence case?\n"
+        for asked, answers, given in (
+            (LOOK, PAIR, False),
+            (case, {"vault.text-case": YES}, True),
+        ):
+            self.write("gate/look-1.txt", asked)
+            self.call(said({NAME: answers}))
+            work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
+            self.assertEqual((work / "direction-card.md").exists(), given)
+            for c in "abc":
+                (self.folder / f"gate/critic-{c}-1.json").unlink()
 
 
 class Records(unittest.TestCase):
@@ -303,18 +342,19 @@ class Records(unittest.TestCase):
             if "\n- status: live" in r and "\n- answered-by: look" in r
         ]
         self.assertEqual(
-            [q for q in looks if gate_critics.needs_of(q) is None],
+            [q for q in looks if gate_inputs.needs_of(q) is None],
             [],
-            "give each its input in gate-critics.py's NEEDS or IMAGES_ALONE",
+            "give each its input in gate_inputs.py's NEEDS or IMAGES_ALONE",
         )
 
     def test_every_question_with_a_need_is_a_live_record_of_the_rules(self):
         rules = "\n".join(p.read_text() for p in RULES.glob("*.md"))
         records = {r.split("\n", 1)[0]: r for r in rules.split("\n### ")}
         for q in (
-            *gate_critics.NEEDS,
-            *gate_critics.IMAGES_ALONE,
-            *gate_critics.BY_HAND_WHERE_COUNTED,
+            *gate_inputs.NEEDS,
+            *gate_inputs.IMAGES_ALONE,
+            *gate_inputs.CARD_SETS,
+            *gate_inputs.BY_HAND_WHERE_COUNTED,
         ):
             self.assertIn("\n- status: live", records.get(q, ""), q)
 
