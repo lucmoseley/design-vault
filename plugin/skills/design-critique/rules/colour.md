@@ -632,7 +632,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-access.py <page> --out <dir> --schemes --parts <declaration>
 - reasons: design-critique/references/colour-schemes.md#deriving-the-dark-palette
 - ledger: COL-49
-- status: staged
+- status: live
 
 ### vault.theme-switch
 - applies-when: web-surface; every control that changes the site's theme, colours or contrast
@@ -693,7 +693,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-access.py <page> --out <dir> --schemes
 - reasons: design-critique/references/colour-schemes.md#more-contrast-on-request
 - ledger: COL-57
-- status: staged
+- status: live
 
 ### vault.forced-marks
 - applies-when: web-surface; every text, icon, state and chart mark, under `forced-colors: active` with a light and with a dark contrast theme
@@ -709,7 +709,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-access.py <page> --out <dir> --schemes --parts <declaration>
 - reasons: design-critique/references/colour-schemes.md#forced-colours
 - ledger: COL-58
-- status: staged
+- status: live
 
 ### vault.toolbar-colour
 - applies-when: web-surface; the browser's toolbar and status bar around the page, in each colour scheme the page ships
@@ -784,7 +784,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Use yellow or amber for fills and shapes, with dark text on them, or on a dark ground; on a light ground give text, icons and thin lines another accent, such as orange, or the text colour.
 - reasons: design-critique/references/palette-building.md#yellow-as-an-accent
 - ledger: COL-30
-- status: staged
+- status: live
 
 ### vault.colour-culture
 - applies-when: any; an asset for visitors from more than one country, or from a country other than the designer's
@@ -998,7 +998,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Emphasise words and figures by weight or slant; keep an accent hue for a whole heading, eyebrow or short line, one hue a page, and leave it out where that hue already marks links.
 - reasons: design-critique/references/role-colours.md#colour-as-emphasis-in-text
 - ledger: COL-20
-- status: staged
+- status: live
 
 ### vault.text-colour-strength
 - applies-when: web-surface; every line of text in a hue (OKLCH chroma 0.05 or more) on a light ground, at less than 7:1 against it, links inside running text aside
@@ -1016,7 +1016,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#strength-of-coloured-text
 - ledger: COL-21
-- status: staged
+- status: live
 
 ### vault.category-colour
 - applies-when: web-surface; every view whose items (tags, cards, events, content types) are coloured by category
@@ -1031,7 +1031,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Leave categories neutral unless visitors scan for them; then give each one fixed accent from a set apart from the status and action colours, no larger than `vault.colour-distance` can hold apart, with the name always written.
 - reasons: design-critique/references/role-colours.md#colour-for-categories
 - ledger: COL-36
-- status: staged
+- status: live
 
 ### vault.status-hue
 - applies-when: web-surface; the main fill, icon or edge colour of each status (error, warning, success, information, emergency), its pale tints and its text step aside
@@ -1049,7 +1049,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#a-hue-for-each-status
 - ledger: COL-62
-- status: staged
+- status: live
 
 ### vault.badge-colour
 - applies-when: web-surface; every badge, status label and tag that is not a control
@@ -1065,7 +1065,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - parts: badge, tag
 - reasons: design-critique/references/role-colours.md#the-colour-of-a-badge
 - ledger: COL-63
-- status: staged
+- status: live
 
 ### vault.switch-on
 - applies-when: web-surface; every switch a visitor can use, a disabled one aside
@@ -1082,7 +1082,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#a-switch-that-is-on
 - ledger: COL-68
-- status: staged
+- status: live
 
 ### vault.native-accent
 - applies-when: web-surface; every checkbox, radio button, range slider and progress bar the browser draws
@@ -1098,7 +1098,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#browser-drawn-controls
 - ledger: COL-69
-- status: staged
+- status: live
 
 ### vault.icon-hue
 - applies-when: web-surface; every interface icon, save a logo, a flag, a rating star and a file-type icon with colours of its own
@@ -1114,7 +1114,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - parts: icon
 - reasons: design-critique/references/role-colours.md#the-colour-of-an-icon
 - ledger: COL-71
-- status: staged
+- status: live
 
 ### vault.meter-colour
 - applies-when: web-surface; every meter, gauge and capacity bar, a bar that shows a task's progress aside
@@ -1129,7 +1129,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Fill a meter in one neutral, green or action colour, switch it to the warning or error colour at a level that asks for action, and write the value beside it; keep a spectrum for a scale whose hues mean something, such as temperature.
 - reasons: design-critique/references/role-colours.md#meters-and-gauges
 - ledger: COL-74
-- status: staged
+- status: live
 
 ### vault.nav-colours
 - applies-when: web-surface; every navigation bar, rail and sidebar, a call-to-action button in it aside
@@ -1145,7 +1145,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - parts: nav
 - reasons: design-critique/references/role-colours.md#colours-in-navigation
 - ledger: COL-76
-- status: staged
+- status: live
 
 ### vault.skeleton-colour
 - applies-when: web-surface; every loading skeleton
@@ -1163,7 +1163,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#loading-skeletons
 - ledger: COL-93
-- status: staged
+- status: live
 
 ### vault.scrollbar-colour
 - applies-when: web-surface; the page's scrollbar and that of every part that scrolls on its own
@@ -1194,4 +1194,4 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#selected-text
 - ledger: COL-102
-- status: staged
+- status: live

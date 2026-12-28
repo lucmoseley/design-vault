@@ -324,7 +324,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - script: check-flow.py <page> --out <dir> --records
 - reasons: design-critique/references/motion-access.md#motion-is-added-to-a-still-page
 - ledger: MOT-3
-- status: staged
+- status: live
 
 ### vault.motion-switch
 - applies-when: web-surface and has-motion; a page with two or more motions that start by themselves and run more than 5 s, or with parallax or another scene driven by the scroll
@@ -354,7 +354,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - target: Give everything a motion says a still form too: a word, an icon, a place or a lasting change of look.
 - reasons: design-critique/references/motion-access.md#motion-is-never-the-only-messenger
 - ledger: MOT-9
-- status: staged
+- status: live
 
 ### vault.feedback-first
 - applies-when: web-surface and has-motion; every error, confirmation and focus ring
@@ -430,7 +430,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - script: check-flow.py <page> --out <dir> --records
 - reasons: design-critique/references/motion-access.md#rapid-motion-runs-at-low-contrast
 - ledger: MOT-96
-- status: staged
+- status: live
 
 ### vault.loop-end
 - applies-when: web-surface and has-motion; every repeating animation but a progress indicator
@@ -446,7 +446,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - script: check-flow.py <page> --out <dir> --records [--brief loop=<selector>]
 - reasons: design-critique/references/motion-access.md#loops-end
 - ledger: MOT-99
-- status: staged
+- status: live
 
 ### vault.loop-seam
 - applies-when: web-surface and has-motion; every animation that plays more than once
@@ -476,7 +476,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - target: Set logos, reviews and cards still, in a row, a grid or a scroller the visitor moves; let a strip scroll by itself only where the brief names it and the visitor need not read, compare or click anything in it.
 - reasons: design-critique/references/motion-access.md#no-self-scrolling-strip
 - ledger: NEW2-16
-- status: staged
+- status: live
 
 ### vault.entrance-visible
 - applies-when: web-surface and has-motion; every part that animates in on load or on scroll
@@ -492,4 +492,4 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/motion-access.md#content-shows-without-its-entrance
 - ledger: NEW2-59
-- status: staged
+- status: live

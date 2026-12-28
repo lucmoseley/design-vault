@@ -329,7 +329,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its slider-wheel line
 - reasons: design-critique/references/page-behaviour.md#native-scrolling
 - ledger: NEW1-41
-- status: staged
+- status: live
 
 ### vault.drag-tracking
 - applies-when: web-surface; every custom slider thumb
@@ -602,7 +602,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - parts: editable-value
 - reasons: design-critique/references/page-behaviour.md#nothing-on-hover-alone
 - ledger: FRM-92
-- status: staged
+- status: live
 
 ### vault.hover-content
 - applies-when: web-surface; every tooltip, popover or other content that appears on hover or focus

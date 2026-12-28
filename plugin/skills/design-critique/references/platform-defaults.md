@@ -304,7 +304,7 @@ Record: `vault.skip-ink`.
 
 - **Why.** An underline through descenders blurs the letters; the browser's `auto` default breaks it round them (MDN; Typography Handbook).
 - **Trade-off.** `auto` does not skip in some CJK faces, where `all` (Baseline only since May 2026) is needed.
-- **Clash.** `vault.link-style` sets the underline's offset and thickness; this record only keeps the skip.
+- **Clash.** `vault.link-underline-offset` and `vault.link-underline-weight` set the underline's offset and thickness; this record only keeps the skip.
 
 ### The hyphenation character
 

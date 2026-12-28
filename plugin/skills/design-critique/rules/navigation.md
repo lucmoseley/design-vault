@@ -51,7 +51,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 
 ### vault.exit-warning-look
 - applies-when: web-surface; every link or button that takes the visitor to another site
-- question: Does each link that leaves the site tell its destination by its link text and an external-link indicator?
+- question: Does each link that leaves the site name its destination in its own words?
 - answered-by: look
 - writes: leaving-site link text
 - yields-to: vault.exit-warning
@@ -59,7 +59,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - era: timeless
 - owner: vault
 - stage: function
-- target: Name an external link's destination in its text and mark it with an external-link indicator.
+- target: Name an external link's destination in its text.
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140, TXL-15
 - status: live
@@ -265,7 +265,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Put a section's secondary navigation under the main navigation: a single row under the header for a shallow set, or a left column beside the content for more than five links or nested tiers; below 1024 px move it under the content or behind a labelled menu button.
 - reasons: design-critique/references/layout-and-data.md#navigation-by-window-width
 - ledger: NAV-197
-- status: staged
+- status: live
 
 ### vault.nav-strip
 - applies-when: web-surface; a row of navigation links shown in view at phone width (a secondary nav, subcategory links, or the main links `vault.visible-nav` keeps in view) that does not fit one line

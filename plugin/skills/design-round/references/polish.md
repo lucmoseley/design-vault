@@ -34,7 +34,7 @@ When export/import is useful, include a versioned settings object and validate i
 
 ## Motion behavior
 
-The page should be immediately usable. Do not add a blocking preloader merely to stage an entrance. Prefer bounded, intentional movement and meaningful feedback; continuous motion needs a reason. Keep content readable and controls operable with motion off, reduced-motion preferences, or unavailable enhancement scripts.
+The page should be immediately usable. Do not add a blocking preloader merely to stage an entrance. Prefer bounded, intentional movement and meaningful feedback; a repeating animation is `vault.loop-end`'s. Keep controls operable with motion off, reduced-motion preferences, or unavailable enhancement scripts, and content shown by `vault.entrance-visible`.
 
 Use the available frontend tools. Native CSS, SVG and browser animation APIs can cover many finishing details; do not add a large dependency solely because it is associated with premium sites. Add specialized tools when the requested effect needs them.
 

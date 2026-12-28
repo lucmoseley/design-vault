@@ -168,7 +168,7 @@ Rules for the full site and the round: function codes, one look per function, th
 
 ### vault.ai-look
 - applies-when: web-surface; the whole candidate
-- question: Does the candidate avoid impeccable's dated "AI look" defaults (same-size icon cards as the page's structure, nested cards, the hero-metric template, a decorative eyebrow that names no section, place or category, section numbers, gradient text, glass on content, a coloured side border, hard offset shadows, monospace as a costume, an overused font, a purple or violet gradient, or purple as the default accent), save any the brief, a direction card or the project's rules file earns back?
+- question: Does the candidate avoid impeccable's dated "AI look" defaults (same-size icon cards as the page's structure, nested cards, the hero-metric template, a decorative eyebrow that names no section, place or category, section numbers on a page nobody cites by section, gradient text, glass on content, a coloured side border, hard offset shadows, monospace as a costume, an overused font, a purple or violet gradient, or purple as the default accent), save any the brief, a direction card or the project's rules file earns back?
 - answered-by: whole-page
 - writes: AI-look default
 - yields-to: level 5
