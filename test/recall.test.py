@@ -351,7 +351,7 @@ class Regression(unittest.TestCase):
         kit.write("set/results-1.json", scored)
         small = {"findings": [["0", "Header: Too small."]], "tokens": 10, "cost": 1}
         clean = {"findings": [], "tokens": 10, "cost": 1}
-        kept = {c: {r: {"p01": clean} for r in "12"} for c in "G"}
+        kept = {"G": {r: {"p01": clean} for r in "12"}}
         kept |= {c: {r: {"p01": small} for r in "12"} for c in "PW"}
         kit.write("private/replies-1.json", kept)
         kit.write("private/pages.json", [])

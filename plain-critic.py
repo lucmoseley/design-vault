@@ -92,7 +92,7 @@ SOURCE_MARKS = (
     ),
     (
         re.compile(
-            r"\b(?:(?:plain|whole[ -]page|gate|settle)[ -]critics?|critic-[a-e]\d?)\b",
+            r"\b(?:(?:plain|whole[ -]page|gate|settle)[ -]critics?|critic-[a-d]\d?)\b",
             re.IGNORECASE,
         ),
         "critic",
