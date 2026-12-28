@@ -414,7 +414,7 @@ class Judgements(unittest.TestCase):
         )
 
     def test_an_entering_part_the_page_lacks_is_listed_not_failed_945(self):
-        whole = {"opacity": 1, "placed": ["transform"]}
+        whole = {"opacity": 1, "placed": ["transform"], "pulses": False}
         part = [{"label": "p", "chain": [{"state": whole}]}]
 
         def read(got):
@@ -423,11 +423,15 @@ class Judgements(unittest.TestCase):
         self.assertEqual(read(None), ([], ["p"]))
         self.assertEqual(read({"at": 0, **whole}), ([], []))
         self.assertEqual(
-            read({"at": 0, "opacity": 0.4, "placed": ["transform"]})[0][0]["detail"],
+            read({"at": 0, "opacity": 0.4, "placed": ["transform"], "pulses": False})[
+                0
+            ][0]["detail"],
             "is at opacity 0.4 with script off",
         )
         self.assertEqual(
-            read({"at": 0, "opacity": 1, "placed": []})[0][0]["detail"],
+            read({"at": 0, "opacity": 1, "placed": [], "pulses": False})[0][0][
+                "detail"
+            ],
             "is off its final place (transform) with script off",
         )
 
@@ -1042,6 +1046,7 @@ class Pages(unittest.TestCase):
             ".own",
             ".doubled",
             ".hops",
+            "u",
             ".drawer",
             ".track",
             ".utility",
@@ -1087,6 +1092,7 @@ class Pages(unittest.TestCase):
                 "p.drawn": "is hidden with script off",
                 "p.flown.in": "is hidden with script off",
                 "p.late.in": "is hidden with script off",
+                "b.cell.lost": "is hidden with script off",
                 "p.enter": "is hidden with every animation and transition removed",
             },
             out,
