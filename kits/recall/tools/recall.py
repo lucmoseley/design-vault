@@ -817,7 +817,7 @@ def replies(chosen, runs):
                         [f["src"].split(":", 2)[2], f["fault"]]
                         for f in findings(run, c, p)
                     ],
-                    **dict(zip(("tokens", "cost"), cost_of(run, c, p))),
+                    **dict(zip(("tokens", "cost"), cost_of(run, c, p), strict=True)),
                 }
                 for p in chosen
             }
