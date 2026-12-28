@@ -90,6 +90,8 @@ SHAPES["711 gate, live and the two has-motion look records"] = ["M-new"]
 SHAPES["710 gate, deferring to the brief"] = ["G-710"]
 SHAPES["720 gate, live"] = ["F-old"]
 SHAPES["720 gate, live and the reworded frequency look record"] = ["F-new"]
+SHAPES["793 gate, live"] = ["B1-old"]
+SHAPES["793 gate, live and tier 2 batch 1"] = ["B1-old", "B1-new"]
 GATE_VOTES = 2  # guess, #415
 KEY = json.load(open(ROOT / "fixtures/key.json"))
 B8 = (
@@ -317,7 +319,7 @@ For each known fault, list every finding that names it: the same deficiency in t
 
 Read both files, then reply with only one JSON object in a ```json fence: {"matches": {"<fault id>": ["<finding id>", ...]}}, every fault id present, an empty list where no finding names it."""
 
-JUDGE_PROMPT = """You are scoring a test of design critics. Several critics judged one candidate web page, and you judge their findings. Your working folder holds `brief.md` (the brief and the project's rules), `shots/` (the page rendered: `desktop-NN.png` slices at 1440 px, `phone-NN.png` slices at 390 px), `parts.txt` (what each part of the page does, read from its DOM: trust it over the render for whether a part can be acted on) and `findings.json` (the critics' findings, each with an id, in a shuffled order).
+JUDGE_PROMPT = """You are scoring a test of design critics. Several critics judged one candidate web page, and you judge their findings. Your working folder holds `brief.md` (the brief and the project's rules), `shots/` ({SHOTS}), `parts.txt` (what each part of the page does, read from its DOM: trust it over the render for whether a part can be acted on) and `findings.json` (the critics' findings, each with an id, in a shuffled order).
 
 Read every file and every image first. Then give each finding one verdict:
 - "real": the deficiency is there in the render or the parts map, and a visitor to this page or the client the brief names would plausibly object to it, for the reason the finding gives or another sound one.
@@ -414,7 +416,12 @@ def _judge_job(cand, run, jset, scorer, *, only=None):
                 open(folder / "result.json", "w"),
             )
             return True
-    ok = runner.run_child(folder, JUDGE_PROMPT, runner.READ_ONLY, "verdicts")
+    ok = runner.run_child(
+        folder,
+        JUDGE_PROMPT.replace("{SHOTS}", runner.SHOTS),
+        runner.READ_ONLY,
+        "verdicts",
+    )
     runner.log("judge", "ok" if ok else "FAILED", cand, run, version, scorer)
     return ok
 

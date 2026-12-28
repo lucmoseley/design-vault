@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import pathlib
 import time
@@ -139,7 +140,31 @@ GATE = {
         "flags": ["--staged"],
         "facts": ["has-cta", "has-motion"],
     },
+    "B1-old": {
+        "lists": "gate-793",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,
+    },
+    "B1-new": {
+        "lists": "gate-793",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,
+        "staged_only": True,
+    },
 }
+# the Devices line's defaults, R778-1
+DEVICES = ("1920x945", "390x664")
+SHOTS = (
+    "the page after its scripts ran, as a visitor sees it at two windows, "
+    + " and ".join(DEVICES)
+    + " px, one window at a time from the top down. `slice-<window>-NN-…png` is one window, `01` the first screen;"
+    " `sheet-<window>-NN-…png` sets several side by side at full size, each labelled. Slices can overlap where a fixed"
+    " part hides the page."
+)
 SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
 SHEETS = (
     "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames from load to"
@@ -153,6 +178,8 @@ RENDER_TIMEOUT = 300
 # guess, #720: one check-flow.py --records run of the plants' checks
 SCRIPT_TIMEOUT = 300
 GATE_GROUP = 6
+# gate-check.md §3's bound on one dispatch
+GATE_SHEETS = 30
 GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
 FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
 MOTION_RECORDS = siblings.load(str(GATE_SCRIPTS), "motion-records.py")
@@ -185,6 +212,7 @@ def prompt_for(critic, cand):
         (ROOT / "prompts/common-head.md")
         .read_text()
         .replace("{EXTRA_FILES}\n", EXTRA.get(critic, ""))
+        .replace("{SHOTS}", SHOTS)
     )
     task = (
         (ROOT / f"prompts/{PROMPT.get(critic, critic)}.md")
@@ -347,34 +375,40 @@ def parts_of(html, packet):
     )
 
 
+def tool(script, *args):
+    p = subprocess.run(
+        [sys.executable, str(script), *map(str, args)],
+        capture_output=True,
+        text=True,
+        cwd=VAULT,
+        timeout=RENDER_TIMEOUT,
+    )
+    if p.returncode:
+        said = (p.stderr or p.stdout).strip()
+        raise RuntimeError(f"{pathlib.Path(script).name} exited {p.returncode}: {said}")
+
+
 def render(page_dir, packet, parts=True):
     packet.mkdir(parents=True, exist_ok=True)
     if (packet / "overview.png").exists():
         return
     idx = page_dir / "index.html"
-    shots = packet / "shots"
-    if shots.exists():
-        shutil.rmtree(shots)
-    subprocess.run(
-        [sys.executable, str(ROOT / "tools/snap.py"), "shots", str(idx), str(shots)],
-        check=True,
-        capture_output=True,
-        cwd=ROOT,
-        timeout=RENDER_TIMEOUT,
-    )
+    slices, shots = packet / "slices", packet / "shots"
+    for old in (slices, shots):
+        shutil.rmtree(old, ignore_errors=True)
+    devices = [x for d in DEVICES for x in ("--device", d)]
+    tool(GATE_SCRIPTS / "page-slices.py", idx, *devices, "--out", slices)
+    shots.mkdir()
+    for device in sliced(packet):
+        for f in device["show"]:
+            shutil.copy(slices / f, shots / f)
     if parts:
         parts_of(idx, packet)
-    from PIL import Image
-    import glob
+    tool(ROOT / "tools/snap.py", "overview", idx, packet / "overview.png")
 
-    ims = [Image.open(f) for f in sorted(glob.glob(str(shots / "desktop-*.png")))]
-    full = Image.new("RGB", (1440, sum(i.height for i in ims)), "white")
-    y = 0
-    for i in ims:
-        full.paste(i, (0, y))
-        y += i.height
-    full.thumbnail((1568, 1568))
-    full.save(packet / "overview.png")
+
+def sliced(packet):
+    return json.load(open(packet / "slices/slices.json"))["devices"]
 
 
 def require_canary(*, model=None):
@@ -538,42 +572,74 @@ def page_facts(name):
 
 
 def suits(load, name):
-    return set(GATE[load]["facts"]) <= set(page_facts(name))
+    return GATE[load].get("every_page", False) or set(GATE[load]["facts"]) <= set(
+        page_facts(name)
+    )
 
 
 def has_motion(load):
     return "has-motion" in GATE[load]["facts"]
 
 
+def moves(load, cid):
+    return has_motion(load) and "has-motion" in page_facts(NAME[cid])
+
+
+def unasked(record):
+    """A live record as one no gate critic is asked, so a list cut beside it holds the staged records alone."""
+    if "- status: staged" in record or not re.search(
+        r"^- answered-by: (look|script|code)\b", record, re.M
+    ):
+        return record
+    drop = "script|target" if "- stage: value" in record else "script"
+    record = re.sub(rf"^- ({drop}): .*\n", "", record, flags=re.M)
+    return re.sub(
+        r"^- answered-by: .*$", "- answered-by: whole-page", record, flags=re.M
+    )
+
+
+def staged_store(out):
+    for f in STORE.glob("*.md"):
+        records = re.split(r"^(?=### )", f.read_text(), flags=re.M)
+        (out / f.name).write_text("".join(map(unasked, records)))
+    return out
+
+
 def gate_lists(loads):
     for load in loads:
-        out = lists_dir(load)
-        out.mkdir(parents=True, exist_ok=True)
-        for f in out.glob("look-*.txt"):
-            f.unlink()
-        cmd = ["node", str(GATE_SCRIPTS / "gate.js"), "list", "--asset", "web-surface"]
-        cmd += [x for fact in GATE[load]["facts"] for x in ("--fact", fact)]
-        cmd += GATE[load]["flags"] + ["--look"]
-        whole = subprocess.run(
-            [*cmd, str(STORE)], capture_output=True, text=True, check=True
-        ).stdout
-        m = re.search(r"in (\d+) passes of at most", whole)
-        if not m and len(QUESTION.findall(whole)) > LOOK_LIMIT:
-            sys.exit(
-                f"gate.js printed {load}'s list of over {LOOK_LIMIT} questions with no pass count this reads"
-            )
-        passes = int(m.group(1)) if m else 1
-        for n in range(1, passes + 1):
-            text = whole
-            if passes > 1:
-                text = subprocess.run(
-                    [*cmd, "--pass", str(n), str(STORE)],
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                ).stdout
-            (out / f"look-{n}.txt").write_text(text)
-        log(load, passes, "pass(es),", len(QUESTION.findall(whole)), "questions")
+        with tempfile.TemporaryDirectory() as tmp:
+            staged_only = GATE[load].get("staged_only")
+            cut_lists(load, staged_store(pathlib.Path(tmp)) if staged_only else STORE)
+
+
+def cut_lists(load, store):
+    out = lists_dir(load)
+    out.mkdir(parents=True, exist_ok=True)
+    for f in out.glob("look-*.txt"):
+        f.unlink()
+    cmd = ["node", str(GATE_SCRIPTS / "gate.js"), "list", "--asset", "web-surface"]
+    cmd += [x for fact in GATE[load]["facts"] for x in ("--fact", fact)]
+    cmd += GATE[load]["flags"] + ["--look"]
+    whole = subprocess.run(
+        [*cmd, str(store)], capture_output=True, text=True, check=True
+    ).stdout
+    m = re.search(r"in (\d+) passes of at most", whole)
+    if not m and len(QUESTION.findall(whole)) > LOOK_LIMIT:
+        sys.exit(
+            f"gate.js printed {load}'s list of over {LOOK_LIMIT} questions with no pass count this reads"
+        )
+    passes = int(m.group(1)) if m else 1
+    for n in range(1, passes + 1):
+        text = whole
+        if passes > 1:
+            text = subprocess.run(
+                [*cmd, "--pass", str(n), str(store)],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        (out / f"look-{n}.txt").write_text(text)
+    log(load, passes, "pass(es),", len(QUESTION.findall(whole)), "questions")
 
 
 def gate_passes(load):
@@ -605,29 +671,46 @@ def source(name):
     return META.get("sources", {}).get(name) or re.sub(r"-?p$", "", name)
 
 
-def gate_groups(cids):
+def sheets_of(cid, motion=False):
+    name = NAME[cid]
+    n = sum(d["sheets"] for d in sliced(WORK / "packets" / name))
+    if motion and "has-motion" in page_facts(name):
+        n += sum(f.endswith(".png") for f in SHEET_FILES)
+    return n
+
+
+def gate_groups(cids, sheets):
+    """Dispatches of one project's candidates, no two copies of one page together, within GATE_GROUP and GATE_SHEETS."""
     by = {}
-    for cid in sorted(cids):
-        by.setdefault(META["project"][NAME[cid]], {}).setdefault(
-            source(NAME[cid]), []
-        ).append(cid)
+    for cid in cids:
+        by.setdefault(META["project"][NAME[cid]], []).append(cid)
     groups = []
-    for _, families in sorted(by.items()):
-        size = sum(len(f) for f in families.values())
-        mine = [
-            []
-            for _ in range(
-                max(-(-size // GATE_GROUP), *(len(f) for f in families.values()))
-            )
-        ]
-        for family in sorted(families.values(), key=lambda f: (-len(f), f)):
-            for cid in family:
-                min(mine, key=len).append(cid)
-        groups += [sorted(g) for g in mine]
-    for g in groups:
-        if len({source(NAME[c]) for c in g}) < len(g):
-            sys.exit(f"gate_groups put two copies of one page in {g}")
+    for _, mine in sorted(by.items()):
+        open_groups = []
+        for cid in sorted(mine, key=lambda c: (-sheets[c], c)):
+            for g in open_groups:
+                if (
+                    len(g) < GATE_GROUP
+                    and sum(sheets[c] for c in g) + sheets[cid] <= GATE_SHEETS
+                    and source(NAME[cid]) not in {source(NAME[c]) for c in g}
+                ):
+                    g.append(cid)
+                    break
+            else:
+                open_groups.append([cid])
+        groups += [sorted(g) for g in open_groups]
     return groups
+
+
+def slice_lines(group):
+    lines = []
+    for cid in group:
+        counts = ", ".join(
+            f"{len(d['slices'])} at {d['device']} in {len(d['show'])} image(s)"
+            for d in sliced(WORK / "packets" / NAME[cid])
+        )
+        lines.append(f"- `{cid}`: {counts}")
+    return "\n".join(lines)
 
 
 def parts_key(name):
@@ -715,7 +798,7 @@ def gate_job(run, load, n, *, critic, group):
             )
             for f in (packet / "pm").glob("key*"):
                 shutil.copy(f, folder / cid / f.name)
-            if has_motion(load):
+            if moves(load, cid):
                 (folder / cid / "sheet").mkdir(exist_ok=True)
                 for f in SHEET_FILES:
                     shutil.copy(packet / "sheet" / f, folder / cid / "sheet" / f)
@@ -724,7 +807,9 @@ def gate_job(run, load, n, *, critic, group):
         folder,
         (ROOT / "prompts/gate.md")
         .read_text()
-        .replace("{SHEETS}", SHEETS if has_motion(load) else ""),
+        .replace("{SHOTS}", SHOTS)
+        .replace("{SLICES}", slice_lines(group))
+        .replace("{SHEETS}", SHEETS if any(moves(load, c) for c in group) else ""),
         READ_ONLY,
         "answers",
         valid=lambda parsed: gate_unanswered(parsed, group, qids),
@@ -955,15 +1040,22 @@ def main():
             for cid in cands:
                 parts_key(NAME[cid])
             for load in plan:
-                for cid in suited[load] if has_motion(load) else []:
-                    motion_sheet(NAME[cid])
+                for cid in suited[load]:
+                    if moves(load, cid):
+                        motion_sheet(NAME[cid])
+            groups = {
+                load: gate_groups(
+                    mine, {c: sheets_of(c, has_motion(load)) for c in mine}
+                )
+                for load, mine in suited.items()
+            }
             jobs = [
                 ex.submit(gate_job, r, load, n, critic=critic, group=group)
                 for r in a.runs
                 for load, passes in plan.items()
                 for n in passes
                 for critic in GATE_CRITICS
-                for group in gate_groups(suited[load])
+                for group in groups[load]
             ]
         else:
             jobs = [ex.submit(chain_job, r, cid) for r in a.runs for cid in cands]

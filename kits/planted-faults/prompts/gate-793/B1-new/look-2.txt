@@ -1,0 +1,36 @@
+Gate list for web-surface, has-cta, has-motion: 16 question(s).
+
+Look questions, for the critics, pass 2 of 5, treatment and value, once the function and role passes' fixes land: treatment: colour:
+
+2. vault.dark-palette (script owed): In the dark theme, does each accent, link and status colour hold the contrast rung it has in light, keeping its light value only where that does, and each filled container but a brand fill take its role's dark tone, every changed colour in the same hue, with no page-wide `filter: invert()`?
+   Applies to: every accent, link, status colour and filled container on a page that ships a light and a dark theme
+3. vault.more-contrast (script owed): Does the page answer `prefers-contrast: more` by giving each such part more contrast, in every theme it ships?
+   Applies to: a page where any text, or any icon, edge or mark a visitor needs, sits on the lower rung `vault.contrast-ladder` gives its role
+4. vault.forced-marks (script owed): Under forced colours, does every text, icon, state and chart mark that shows normally still show against its ground, with `forced-color-adjust: none` only on a part whose colours are its content, such as a swatch, a colour picker or a chart and its key?
+   Applies to: every text, icon, state and chart mark, under `forced-colors: active` with a light and with a dark contrast theme
+5. vault.yellow-accent: Does each yellow or amber accent still read as yellow, with none darkened to a brown or olive so it can serve as text, an icon or a thin line on a light ground?
+   Applies to: every yellow or amber used as an accent
+6. vault.text-accent: Is such coloured text kept to one hue across the page, on a whole heading, eyebrow or short line of its own, never on part of a line, and never in the colour the page gives its links or text buttons?
+   Applies to: every piece of coloured text that carries no meaning by its colour, so not a link, a control, a status, a category or a chart label
+7. vault.text-colour-strength (script owed): Does each coloured line take the colour strength the lookup below gives for its size?
+   Applies to: every line of text in a hue (OKLCH chroma 0.05 or more) on a light ground, at less than 7:1 against it, links inside running text aside
+8. vault.category-colour: Does the colour help a visitor find or group items across the view, with each category in one colour everywhere, its name written on or beside it, and no category in a colour the page gives a status or its main action?
+   Applies to: every view whose items (tags, cards, events, content types) are coloured by category
+9. vault.status-hue (script owed): Is each status in the hue the lookup below gives it, the same family in every colour scheme the page ships?
+   Applies to: the main fill, icon or edge colour of each status (error, warning, success, information, emergency), its pale tints and its text step aside
+10. vault.badge-colour: Does each badge or label take its colour from what it says: a status its status colour, a count that needs the visitor now the one bold fill, a "new" or offer label one accent kept for that, and any other label neutral grey?
+   Applies to: every badge, status label and tag that is not a control
+11. vault.switch-on (script owed): Is every switch's on track filled in one colour across the site, its action colour or its success green, at 3:1 or more against the ground, with the off track a neutral?
+   Applies to: every switch a visitor can use, a disabled one aside
+12. vault.native-accent (script owed): Does each take the site's action colour through `accent-color`, at a value that holds 3:1 or more against the ground in every colour scheme the page ships?
+   Applies to: every checkbox, radio button, range slider and progress bar the browser draws
+13. vault.icon-hue: Does each icon beside a label take the label's colour or a lighter step of it, and each icon alone a text colour, any other colour marking its status, its selected state, its category or the page's main action?
+   Applies to: every interface icon, save a logo, a flag, a rating star and a file-type icon with colours of its own
+14. vault.meter-colour: Does each meter's fill suit the value it shows, in one steady colour at an ordinary level and in a warning or error colour only at one that needs the visitor (nearly full, too low), with the value also shown by the fill's length and a figure or word, and a spectrum only on a scale whose hues mean something, such as temperature?
+   Applies to: every meter, gauge and capacity bar, a bar that shows a task's progress aside
+15. vault.nav-colours: Do the navigation's labels and icons use two colours at most, one at rest and one for the current item, any further colour kept to a badge or to a single icon it sets apart for a reason?
+   Applies to: every navigation bar, rail and sidebar, a call-to-action button in it aside
+16. vault.skeleton-colour (script owed): Is each skeleton block a neutral, never a status, action or category colour, at the contrast against its ground the lookup below gives?
+   Applies to: every loading skeleton
+17. vault.selection-colour (script owed): Does each `::selection` rule set both a background and a text colour, the text at 4.5:1 or more on that background, and the background clearly different from every ground it appears on?
+   Applies to: every `::selection` rule the page sets
