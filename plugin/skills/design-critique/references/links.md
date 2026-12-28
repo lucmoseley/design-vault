@@ -20,7 +20,7 @@ Records: `vault.link-hue`, `vault.link-red-green`.
 
 - **Why.** Blue is the colour people most expect of a link, and any other works nearly as well once it stands clear of the text and means only one thing.
 - **Trade-off.** An editorial page may leave links in the text colour and rely on the underline.
-- **Clash.** `vault.status-hue` gives blue to information and red to errors. A brand whose action colour is red keeps it for links, underlined. `vault.link-style` lets a colour at 3:1 replace the underline; for a red or a green, `vault.link-red-green` does not.
+- **Clash.** `vault.status-hue` gives blue to information and red to errors. A brand whose action colour is red keeps it for links, underlined. `vault.link-style` lets a colour at 3:1 replace the underline, save a red or a green, which `vault.link-red-green` keeps underlined.
 
 ### The underline
 
@@ -28,7 +28,7 @@ Records: `vault.link-underline-weight`, `vault.link-underline-offset`, `vault.li
 
 - **Why.** The browser's own line sits tight under the letters. Solid is the form a reader knows: browsers draw dots under an abbreviation and waves under a misspelling.
 - **Trade-off.** A thick, coloured line half behind the words is a known way to give a link character (Refactoring UI). The rules file or direction card can choose it.
-- **Clash.** `vault.link-style` asks for an offset clear of descenders. A "g" hangs about 0.21 em, so near the top of the range the line clears it, and below that the gap `vault.skip-ink` leaves does the work.
+- **Descenders.** A "g" hangs about 0.21 em, so near the top of the range the line clears it, and below that the gap `vault.skip-ink` leaves does the work.
 
 ### A pressed link
 
@@ -68,7 +68,7 @@ Record: `vault.external-mark`.
 
 - **Why.** An icon on some links tells the reader that the bare ones stay on the site.
 - **Trade-off.** GOV.UK uses no icon at all and relies on the words.
-- **Clash.** `vault.exit-warning-look` decides whether outbound links carry an indicator. This record keeps it the same on all of them.
+- **Clash.** `vault.exit-warning-look` puts the destination in the link's words, which an indicator never replaces. A site may still carry one; this record keeps it the same on every outbound link.
 
 ### Links to files
 

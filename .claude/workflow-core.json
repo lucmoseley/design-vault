@@ -506,6 +506,7 @@
 		"plain-critic.py": "program",
 		"gate-critics.py": "program",
 		"gate_inputs.py": "library",
+		"gate_needs.py": "library",
 		"critic_round.py": "library"
 	}
 }

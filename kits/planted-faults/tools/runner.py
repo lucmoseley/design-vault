@@ -12,7 +12,7 @@
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
 or .claude/tmp/planted-faults/. Each critic runs in its own folder, runs/r<k>/<critic>/<cid>/; a gate critic answers
 for up to 6 candidates at once, in runs/r<k>/<load>/p<pass>-<a|b|c>/g-<ids>/. Finished children are skipped, so a
-rerun resumes. A usage-limit reply stops the run.
+rerun resumes. A usage-limit reply stops the run. --jobs counts dispatches for gate, each of three critics at once.
 """
 
 import argparse
@@ -33,15 +33,17 @@ VAULT = ROOT.parents[1]
 sys.path += [
     str(VAULT / "plugin/skills/design-round/scripts"),
     str(ROOT / "tools"),
+    str(VAULT),
 ]
 from fail_open import expected, fail_open  # noqa: E402
 import look_first  # noqa: E402
 import siblings  # noqa: E402
+import gate_needs  # noqa: E402
 
 WORK = pathlib.Path(
     os.environ.get("KIT_WORK") or VAULT / ".claude/tmp/planted-faults"
 ).resolve()
-MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-5")
+MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 CONFINED = json.loads((VAULT / "confined-child.json").read_text())
 TIMEOUT = 40 * 60
 # #238
@@ -150,14 +152,14 @@ GATE = {
         "role": "old",
         "flags": [],
         "facts": ["has-cta", "has-motion"],
-        "every_page": True,
+        "every_page": True,  # ruling:R793-3
     },
     "B1-new": {
         "lists": "gate-793",
         "role": "new",
         "flags": ["--staged"],
         "facts": ["has-cta", "has-motion"],
-        "every_page": True,
+        "every_page": True,  # ruling:R793-3
         "staged_only": True,
     },
 }
@@ -171,11 +173,6 @@ SHOTS = (
     " part hides the page."
 )
 SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
-SHEETS = (
-    "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames from load to"
-    " its last frame, each labelled with its time, the step and window in each sheet's header; `sheet.json` names each"
-    " tile's time.\n"
-)
 GATE_CRITICS = ("a", "b", "c")
 LOOK_LIMIT = 20
 # guess, #415
@@ -190,9 +187,8 @@ FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
 MOTION_RECORDS = siblings.load(str(GATE_SCRIPTS), "motion-records.py")
 STORE = VAULT / "plugin/skills/design-critique/rules"
 PARTS_QUESTION = "vault.affordance"
+USAGE_LIMIT = "USAGE LIMIT:"
 LOOKED = ("yes", "no", "unsure")
-# guess, #712: enough of a bad answer to read what the critic gave
-BAD_ANSWER_SHOWN = 80
 QUESTION = re.compile(r"^\d+\. (vault\.[\w-]+)(?: \(script owed\))?: (.+)$", re.M)
 EXTRA = {
     "W3": "- `overview.png`: the whole desktop page at once, scaled down.\n",
@@ -299,7 +295,7 @@ def run_child(
         events = list(transcript_events(out))
         final = next((e for e in reversed(events) if e.get("type") == "result"), None)
         if final and final.get("api_error") == "usage_limit_reached":
-            log("USAGE LIMIT:", final.get("result"))
+            log(USAGE_LIMIT, final.get("result"))
             STOP.set()
             return False
         parsed = fence(final.get("result")) if final else None
@@ -734,17 +730,6 @@ def gate_groups(cids, sheets):
     return groups
 
 
-def slice_lines(group):
-    lines = []
-    for cid in group:
-        counts = ", ".join(
-            f"{len(d['slices'])} at {d['device']} in {len(d['show'])} image(s)"
-            for d in sliced(WORK / "packets" / NAME[cid])
-        )
-        lines.append(f"- `{cid}`: {counts}")
-    return "\n".join(lines)
-
-
 def parts_key(name):
     pm = WORK / "packets" / name / "pm"
     if not (pm / "key.txt").exists():
@@ -776,72 +761,138 @@ def motion_sheet(name):
     return sheet
 
 
-def part_ids(name):
-    return [
-        p["id"]
-        for p in json.load(open(WORK / "packets" / name / "pm/parts.json"))["parts"]
-    ]
-
-
-def gate_unanswered(parsed, group, qids):
-    answers = parsed.get("answers") if isinstance(parsed.get("answers"), dict) else {}
-    missing = []
-    for cid in group:
-        mine = answers.get(cid) if isinstance(answers.get(cid), dict) else {}
-        for q in qids:
-            a = mine.get(q)
-            if q == PARTS_QUESTION:
-                rows = a.get("parts") if isinstance(a, dict) else None
-                ok = isinstance(rows, dict) and all(
-                    isinstance(rows.get(p), dict)
-                    and str(rows[p].get("answer", "")).lower() in LOOKED
-                    for p in part_ids(NAME[cid])
-                )
-            else:
-                ok = isinstance(a, dict) and str(a.get("answer", "")).lower() in LOOKED
-            if not ok:
-                missing.append(
-                    f"{cid} {q}: {'absent' if a is None else json.dumps(a)[:BAD_ANSWER_SHOWN]}"
-                )
-    return missing
-
-
 def gate_folder(run, load, n, *, critic, group):
     return WORK / f"runs/r{run}/{load}/p{n}-{critic}/g-{'-'.join(group)}"
 
 
-def gate_job(run, load, n, *, critic, group):
-    folder = gate_folder(run, load, n, critic=critic, group=group)
-    if not (folder / "result.json").exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        shutil.copy(lists_dir(load) / f"look-{n}.txt", folder / "look.txt")
-        for cid in group:
-            packet = WORK / "packets" / NAME[cid]
-            (folder / cid).mkdir(exist_ok=True)
-            shutil.copy(packet / "brief.md", folder / cid / "brief.md")
-            shutil.copytree(
-                packet / "shots", folder / cid / "shots", dirs_exist_ok=True
+def brief_parts(name):
+    text = (ROOT / "packets" / name / "brief.md").read_text()
+    dispatch, brief, rules = re.split(
+        r"^# The (?:round's brief|project: .*)\n|^# The project's rules file: .*\n",
+        text,
+        flags=re.M,
+    )
+    which = re.search(r"^This candidate: (.*)$", dispatch, re.M).group(1)
+    line = re.search(r"^Stand-ins: (.*)$", dispatch, re.M).group(1)
+    stand_ins = [] if line == "none." else [line]
+    return which, brief.strip(), rules.strip(), stand_ins
+
+
+def not_made(load, cid, questions):
+    lacks = {
+        "look/": "no contact or curve sheet was made",
+        "parts-declared.json": "its builder declared no parts",
+        "exempt.txt": "no contrast check was run",
+        "hidden-text.txt": "no text spacing check was run",
+    }
+    if not moves(load, cid):
+        lacks[gate_needs.MOTION] = "the page has no motion"
+    return {
+        q: why
+        for q in questions
+        for start, why in lacks.items()
+        if any(need.startswith(start) for need in gate_needs.needs_of(q) or ())
+    }
+
+
+def round_folder(run, load, n, group):
+    folder = WORK / f"rounds/r{run}/{load}/p{n}/{'-'.join(group)}"
+    gate = folder / "gate"
+    gate.mkdir(parents=True, exist_ok=True)
+    look = gate / f"look-{n}.txt"
+    shutil.copy(lists_dir(load) / f"look-{n}.txt", look)
+    called = {cid: f"v{i}-{cid}" for i, cid in enumerate(group, 1)}
+    for cid, name in called.items():
+        packet, out = WORK / "packets" / NAME[cid], folder / name
+        shutil.copytree(packet / "slices", out / "slices", dirs_exist_ok=True)
+        shutil.copytree(packet / "pm", out / "parts", dirs_exist_ok=True)
+        if moves(load, cid):
+            shutil.copytree(packet / "sheet", out / "sheet", dirs_exist_ok=True)
+    _, brief, rules, stand_ins = brief_parts(NAME[group[0]])
+    which = "".join(f"- `{v}`: {brief_parts(NAME[c])[0]}\n" for c, v in called.items())
+    (gate / "brief.md").write_text(f"# The candidates\n\n{which}\n{brief}\n")
+    (gate / "rules.md").write_text(rules + "\n")
+    questions = gate_questions(look)
+    plain = {
+        "project": META["project"][NAME[group[0]]],
+        "ticket": f"{load} {'-'.join(group)}",
+        "round": run,
+        "asset": "web-surface",
+        "model": MODEL,
+        "brief": "gate/brief.md",
+        "stand_ins": stand_ins,
+        "report": None,
+        "candidates": {v: [f"{v}/slices/slices.json"] for v in called.values()},
+    }
+    given = {
+        "brief": "gate/brief.md",
+        "brief_delta": None,
+        "motion_kinds": None,
+        "copy_bans": None,
+        "project_rules": ["gate/rules.md"],
+        "examples": None,
+        "pages": {
+            v: str(ROOT / "fixtures" / NAME[c] / "index.html")
+            for c, v in called.items()
+        },
+        "not_made": {v: not_made(load, c, questions) for c, v in called.items()},
+        "by_hand": [],
+        "direction_cards": {},
+    }
+    (gate / "plain-round.json").write_text(json.dumps(plain, indent=1))
+    (gate / "gate-round.json").write_text(json.dumps(given, indent=1))
+    return folder, called
+
+
+def gate_children(load):
+    return WORK / "children" / load
+
+
+def gate_job(run, load, n, *, group):
+    folders = {
+        c: gate_folder(run, load, n, critic=c, group=group) for c in GATE_CRITICS
+    }
+    if all((f / "result.json").exists() for f in folders.values()):
+        return True
+    if STOP.is_set():
+        return False
+    folder, called = round_folder(run, load, n, group)
+    env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
+    p = subprocess.run(
+        [
+            sys.executable,
+            str(VAULT / "gate-critics.py"),
+            str(folder),
+            "--pass",
+            str(n),
+        ],  # ruling:R793-4
+        capture_output=True,
+        text=True,
+        cwd=VAULT,
+        env={**env, "PLAIN_CRITIC_WORK": str(gate_children(load))},
+    )
+    (folder / "gate-critics.log").write_text(p.stdout + p.stderr)
+    if USAGE_LIMIT in p.stdout:
+        STOP.set()
+    by_hand = (folder / f"gate/hand-{n}.txt").exists()
+    ok = p.returncode == 0 and not by_hand
+    if ok:
+        for c, out in folders.items():
+            said = json.loads((folder / f"gate/critic-{c}-{n}.json").read_text())
+            answers = {cid: said["answers"][v] for cid, v in called.items()}
+            out.mkdir(parents=True, exist_ok=True)
+            shutil.copy(folder / f"gate/look-{n}.txt", out / "look.txt")
+            (out / "result.json").write_text(
+                json.dumps(
+                    {"parsed": {"answers": answers, "clashes": said["clashes"]}},
+                    indent=1,
+                )
             )
-            for f in (packet / "pm").glob("key*"):
-                shutil.copy(f, folder / cid / f.name)
-            if moves(load, cid):
-                (folder / cid / "sheet").mkdir(exist_ok=True)
-                for f in SHEET_FILES:
-                    shutil.copy(packet / "sheet" / f, folder / cid / "sheet" / f)
-    qids = list(gate_questions(folder / "look.txt"))
-    ok = run_child(
-        folder,
-        (ROOT / "prompts/gate.md")
-        .read_text()
-        .replace("{SHOTS}", SHOTS)
-        .replace("{SLICES}", slice_lines(group))
-        .replace("{SHEETS}", SHEETS if any(moves(load, c) for c in group) else ""),
-        "answers",
-        valid=lambda parsed: gate_unanswered(parsed, group, qids),
+    why = (
+        "a question needs the page driven" if by_hand else (p.stdout + p.stderr).strip()
     )
     log(
-        "done" if ok else "FAILED",
-        f"r{run} {load} pass {n} critic {critic} {'-'.join(group)}",
+        "done" if ok else f"FAILED ({why})", f"r{run} {load} pass {n} {'-'.join(group)}"
     )
     return ok
 
@@ -942,10 +993,16 @@ def script_tally(runs, names):
 
 def usage():
     tot = {}
-    for f in WORK.glob("runs/**/result.json"):
+    ran = [(f, f.relative_to(WORK).parts[2]) for f in WORK.glob("runs/**/result.json")]
+    ran += [
+        (f, f.relative_to(WORK).parts[1])
+        for f in WORK.glob("children/*/runs/*/result.json")
+    ]
+    for f, key in ran:
         r = json.load(open(f))
-        u = r.get("usage") or {}
-        key = f.relative_to(WORK / "runs").parts[1]
+        if "usage" not in r:
+            continue
+        u = r["usage"] or {}
         if key == "chain":
             key = "fix"
         t = tot.setdefault(
@@ -966,10 +1023,12 @@ def usage():
         )
 
 
-def add_runs(ap):
-    ap.add_argument(
-        "--runs", type=lambda s: [int(r) for r in s.split(",")], default="1,2,3"
-    )
+def run_ids(text):
+    return [int(r) for r in text.split(",")]
+
+
+def add_runs(ap, runs=run_ids):
+    ap.add_argument("--runs", type=runs, default="1,2,3")
 
 
 def main():
@@ -1074,12 +1133,14 @@ def main():
                 )
                 for load, mine in suited.items()
             }
+            for load in plan:
+                gate_children(load).mkdir(parents=True, exist_ok=True)
+                shutil.copy(WORK / "canary.json", gate_children(load) / "canary.json")
             jobs = [
-                ex.submit(gate_job, r, load, n, critic=critic, group=group)
+                ex.submit(gate_job, r, load, n, group=group)
                 for r in a.runs
                 for load, passes in plan.items()
                 for n in passes
-                for critic in GATE_CRITICS
                 for group in groups[load]
             ]
         else:

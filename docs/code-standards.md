@@ -101,7 +101,8 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `kits/recall/tools/regression.py` | library: which critics changed since the recall set was last scored, and the tickets for a due run and a failed one, for `recall.py` (#944) |
 | `plain-critic.py` | program: a design round's blind plain critic, the blind matcher that finds what only it caught, and the log row; it imports `recall.py` for the plain prompt, the group step and the confined child (#943) |
 | `gate-critics.py` | program: a design round's three gate critics as confined children, each folder filled with what its questions need and refused where an input is missing (#962) |
-| `gate_inputs.py` | library: each gate question's input and the page facts, for `gate-critics.py` (#962) |
+| `gate_inputs.py` | library: the page facts, for `gate-critics.py` (#962) |
+| `gate_needs.py` | library: each gate question's input, for `gate-critics.py` and the planted-fault kit (#962, #793) |
 | `critic_round.py` | library: a round's file, its images and its children's folders, for `plain-critic.py` and `gate-critics.py` (#962) |
 | `confined-child.json` | data: the flags every confined child runs under, for `calibration-critic.js` and `runner.py` (#962) |
 

@@ -206,7 +206,7 @@ Records: `vault.icon-fill`, `vault.current-icon`, `vault.icon-fill-dark`.
 Record: `vault.icon-optical-size`.
 
 - **Why.** An SVG stroke scales with its icon by default, so a 48px icon of a 24px design draws a 4px line; optical size keeps the line looking the same (Material Symbols, Lucide).
-- **Trade-off.** A non-scaling stroke at very small sizes can look heavy; a set with an optical-size axis does it better than one fixed stroke.
+- **Trade-off.** Setting a stroke for each size is one more value to keep; a set with an optical-size axis does it alone. One fixed stroke at every size misses `vault.icon-stroke`, thin at 24px or heavy at 16px.
 - **Clash.** `vault.stroke-weight` matches the stroke to the text beside it; this record keeps it there across sizes.
 
 ### Colour pairs

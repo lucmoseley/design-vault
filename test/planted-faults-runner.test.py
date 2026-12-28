@@ -104,15 +104,24 @@ class StagedOnly(unittest.TestCase):
         )
 
     def test_a_staged_only_cut_holds_the_staged_records_and_no_live_one(self):
-        with mock.patch.object(self.runner, "ROOT", pathlib.Path(self.work)):
+        store = pathlib.Path(self.work, "rules")
+        shutil.copytree(self.runner.STORE, store)
+        motion = store / "motion.md"
+        head, rest = motion.read_text().split("### vault.motion-purpose\n")
+        rest = rest.replace("- status: live", "- status: staged", 1)
+        motion.write_text(f"{head}### vault.motion-purpose\n{rest}")
+        with (
+            mock.patch.object(self.runner, "ROOT", pathlib.Path(self.work)),
+            mock.patch.object(self.runner, "STORE", store),
+        ):
             self.runner.gate_lists(["B1-new"])
             looks = list(self.runner.lists_dir("B1-new").glob("look-*.txt"))
         asked = [q for look in looks for q in self.runner.gate_questions(look)]
-        store = "".join(f.read_text() for f in self.runner.STORE.glob("*.md"))
+        text = "".join(f.read_text() for f in store.glob("*.md"))
         records = dict(
-            re.findall(r"^### (vault\.[\w-]+)\n(.*?)(?=^### |\Z)", store, re.M | re.S)
+            re.findall(r"^### (vault\.[\w-]+)\n(.*?)(?=^### |\Z)", text, re.M | re.S)
         )
-        self.assertTrue(asked)
+        self.assertEqual(asked, ["vault.motion-purpose"])
         for q in asked:
             self.assertIn("- status: staged", records[q])
 
@@ -337,18 +346,6 @@ class GateReplies(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.work)
         self.runner = load_runner(self.work)
 
-    def test_a_left_out_question_is_named_absent_and_a_bad_answer_is_quoted(self):
-        parsed = {"answers": {"c01": {"vault.map-list": {"answer": "n/a"}}}}
-        self.assertEqual(
-            self.runner.gate_unanswered(
-                parsed, ["c01"], ["vault.map-list", "vault.filter-bar"]
-            ),
-            [
-                'c01 vault.map-list: {"answer": "n/a"}',
-                "c01 vault.filter-bar: absent",
-            ],
-        )
-
     def test_each_rejected_attempt_keeps_its_own_transcript(self):
         stub = pathlib.Path(self.work, "claude-stub")
         stub.write_text(
@@ -365,9 +362,7 @@ class GateReplies(unittest.TestCase):
                 folder,
                 "prompt",
                 "answers",
-                valid=lambda parsed: self.runner.gate_unanswered(
-                    parsed, ["c01"], ["vault.map-list", "vault.filter-bar"]
-                ),
+                valid=lambda parsed: ["c01 vault.filter-bar: absent"],
             )
         self.assertFalse(ok)
         for n in (1, 2):
@@ -455,11 +450,32 @@ class ClaudeBin(unittest.TestCase):
 # #711
 PLANTS = os.path.join(HERE, "../kits/planted-faults/tools/gate-plants.py")
 SCORE = os.path.join(HERE, "../kits/planted-faults/tools/score.py")
-PROMPT_STUB = (
-    "#!/usr/bin/env python3\n"
-    "import sys\n"
-    "open('prompt.txt', 'w').write(sys.stdin.read())\n"
-)
+ANSWERING = """
+import json, pathlib, sys
+gate = pathlib.Path(sys.argv[1]) / "gate"
+name, = json.loads((gate / "plain-round.json").read_text())["candidates"]
+for c in "abc":
+    said = {"answers": {name: {"by": c}}, "clashes": []}
+    (gate / f"critic-{c}-{sys.argv[3]}.json").write_text(json.dumps(said))
+"""
+FILLING = """
+import importlib.util, pathlib, sys
+sys.path.insert(0, ".")
+spec = importlib.util.spec_from_file_location("gate_critics", "gate-critics.py")
+g = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(g)
+folder = pathlib.Path(sys.argv[1])
+told = g.read_round(folder)
+inputs = g.read_inputs(folder, told)
+asked = g.entries_of((folder / "gate/look-3.txt").read_text())
+assert not g.by_hand(asked, {}, [])
+work = folder / "work"
+g.fill(folder, told, inputs, work, group=list(told["candidates"]), asked=asked, letter="a", end="-3")
+print(*(f.relative_to(work) for f in work.rglob("*")))
+"""
+LEAVING = """
+(gate / f"hand-{sys.argv[3]}.txt").write_text("9. vault.sign-in: driven?")
+"""
 
 
 def load_plants(work):
@@ -495,40 +511,106 @@ class GateFacts(unittest.TestCase):
         ]
         (folder / "slices.json").write_text(json.dumps({"devices": devices}))
 
-    def dispatch(self, load):
-        packet = pathlib.Path(self.work, "packets/r2-v7g")
-        for f in ("shots/desktop-01.png", "pm/key.txt", "brief.md"):
+    def make_packet(self, name):
+        packet = pathlib.Path(self.work, "packets", name)
+        self.slice_packet(name, 7, 12)
+        for d in self.runner.DEVICES:
+            (packet / f"slices/{d}.png").write_text("x")
+        for f in ("pm/key.txt", *(f"sheet/{f}" for f in self.runner.SHEET_FILES)):
             (packet / f).parent.mkdir(parents=True, exist_ok=True)
             (packet / f).write_text("x")
-        self.slice_packet("r2-v7g", 7, 12)
-        (packet / "sheet").mkdir()
-        for f in self.runner.SHEET_FILES:
-            (packet / "sheet" / f).write_text("x")
-        stub = pathlib.Path(self.work, "claude-stub")
-        stub.write_text(PROMPT_STUB)
-        stub.chmod(0o755)
-        cid = self.runner.CID["r2-v7g"]
+
+    def round_of(self, load, *names, n=3):
+        for name in names:
+            self.make_packet(name)
+        group = [self.runner.CID[name] for name in names]
+        folder, called = self.runner.round_folder(1, load, n, group)
+        given = json.loads((folder / "gate/gate-round.json").read_text())
+        return folder, [called[c] for c in group], given
+
+    def test_a_moving_page_brings_its_motion_sheets_and_a_still_one_a_reason(self):
+        folder, (moving,), given = self.round_of("M-new", "r2-v7g", n=4)
+        self.assertTrue((folder / moving / "sheet/sheet-desktop.png").exists())
+        self.assertNotIn("vault.motion-purpose", given["not_made"][moving])
+        folder, (still,), given = self.round_of("B1-new", "manta-rank-g", n=3)
+        self.assertFalse((folder / still / "sheet").exists())
+        self.assertIn("vault.marquee", given["not_made"][still])
+
+    def test_a_rounds_brief_says_what_each_candidate_is_and_names_no_plant(self):
+        folder, names, _ = self.round_of("B1-new", "manta-rank-g", "manta-home-p")
+        brief = (folder / "gate/brief.md").read_text()
+        self.assertIn(f"`{names[0]}`: MantaHostels, How we rank", brief)
+        self.assertIn(f"`{names[1]}`: MantaHostels, the homepage", brief)
+        self.assertNotIn("rank-g", brief)
+        self.assertNotIn("# Dispatch", brief)
+        self.assertIn("design system", (folder / "gate/rules.md").read_text())
+
+    def test_a_rounds_stand_ins_reach_the_critics_as_their_own_file(self):
+        folder, _, _ = self.round_of("B1-new", "r2-v7g")
+        told = json.loads((folder / "gate/plain-round.json").read_text())
+        self.assertEqual(len(told["stand_ins"]), 1)
+        self.assertIn("Placeholder", told["stand_ins"][0])
+
+    def gate(self, script):
+        self.make_packet("r2-v7g")
+        pathlib.Path(self.work, "canary.json").write_text("{}")
+        vault = pathlib.Path(self.work, "vault")
+        vault.mkdir()
+        (vault / "gate-critics.py").write_text(script)
+        group = [self.runner.CID["r2-v7g"]]
         with (
-            mock.patch.dict(os.environ, {"WFC_CLAUDE_BIN": str(stub)}),
-            contextlib.redirect_stdout(io.StringIO()),
-            contextlib.redirect_stderr(io.StringIO()),
+            mock.patch.object(self.runner, "VAULT", vault),
+            contextlib.redirect_stdout(io.StringIO()) as out,
         ):
-            self.runner.gate_job(1, load, 3, critic="a", group=[cid])
-        folder = self.runner.gate_folder(1, load, 3, critic="a", group=[cid])
-        return folder / cid, (folder / "prompt.txt").read_text()
+            ok = self.runner.gate_job(1, "B1-new", 3, group=group)
+        folders = [
+            self.runner.gate_folder(1, "B1-new", 3, critic=c, group=group)
+            for c in self.runner.GATE_CRITICS
+        ]
+        return ok, group[0], folders, out.getvalue()
 
-    def test_a_moving_load_hands_each_critic_the_contact_sheets_and_names_them(self):
-        cand, prompt = self.dispatch("M-new")
-        self.assertTrue((cand / "sheet/sheet-desktop.png").exists())
-        self.assertIn("`sheet/`", prompt)
-        self.assertNotIn("{SHEETS}", prompt)
+    def test_each_critics_answers_are_filed_under_the_kits_own_ids(self):
+        ok, cid, folders, _ = self.gate(ANSWERING)
+        self.assertTrue(ok)
+        for letter, folder in zip("abc", folders, strict=True):
+            said = json.loads((folder / "result.json").read_text())["parsed"]
+            self.assertEqual(said["answers"], {cid: {"by": letter}})
+            self.assertTrue((folder / "look.txt").exists())
 
-    # #954
-    def test_each_dispatch_names_the_windows_and_each_candidates_slices(self):
-        _, prompt = self.dispatch("G-new")
-        self.assertIn("7 at 1920x945 in 1 image(s), 12 at 390x664", prompt)
-        for slot in ("{SHOTS}", "{SLICES}"):
-            self.assertNotIn(slot, prompt)
+    def test_a_question_left_to_a_subagent_fails_the_dispatch(self):
+        ok, _, folders, out = self.gate(ANSWERING + LEAVING)
+        self.assertFalse(ok)
+        self.assertIn("needs the page driven", out)
+        self.assertFalse((folders[0] / "result.json").exists())
+
+    def test_a_usage_limit_in_one_dispatch_stops_the_run(self):
+        ok, _, _, out = self.gate("print('USAGE LIMIT: resets 5pm'); exit(1)\n")
+        self.assertFalse(ok)
+        self.assertIn("resets 5pm", out)
+        self.assertTrue(self.runner.STOP.is_set())
+
+    def test_the_rounds_script_takes_the_round_folder_as_written(self):
+        folder, (name,), _ = self.round_of("B1-new", "manta-rank-g", n=3)
+        (folder / name / "facts-3").mkdir()
+        for fact in ("markup.txt", "states-1.png"):
+            (folder / name / "facts-3" / fact).write_text("x")
+        out = subprocess.run(
+            [sys.executable, "-c", FILLING, str(folder)],
+            capture_output=True,
+            text=True,
+            cwd=self.runner.VAULT,
+            env={**os.environ, "PLAIN_CRITIC_WORK": self.work},
+            check=False,
+        )
+        self.assertEqual(out.stderr, "")
+        self.assertIn("project-rules.md", out.stdout)
+        self.assertIn(f"{name}/shots", out.stdout)
+
+    def test_a_refused_dispatch_says_why_and_files_nothing(self):
+        ok, _, folders, out = self.gate("import sys\nsys.exit('no canary')\n")
+        self.assertFalse(ok)
+        self.assertIn("no canary", out)
+        self.assertFalse((folders[0] / "result.json").exists())
 
     def test_a_moving_pages_motion_sheets_count_toward_its_dispatch(self):
         self.slice_packet("r2-v7g", 7, 12)
@@ -543,12 +625,6 @@ class GateFacts(unittest.TestCase):
         moving, still = (self.runner.CID[n] for n in ("r2-v7g", "manta-rank-g"))
         self.assertTrue(self.runner.moves("B1-new", moving))
         self.assertFalse(self.runner.moves("B1-new", still))
-
-    def test_a_load_cut_without_has_motion_gets_no_sheets(self):
-        cand, prompt = self.dispatch("G-new")
-        self.assertFalse((cand / "sheet").exists())
-        self.assertNotIn("`sheet/`", prompt)
-        self.assertNotIn("{SHEETS}", prompt)
 
     def run_tool(self, *args):
         return subprocess.run(

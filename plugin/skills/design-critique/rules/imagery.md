@@ -241,7 +241,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: On a page for several markets, draw no hand gesture, body part, flag, religious mark or single-country object as an icon; where a mark like the check reads otherwise in a target market, give that market its own form or a word.
 - reasons: design-critique/references/house-principles.md#icons-earn-their-place
 - ledger: IMG-18
-- status: staged
+- status: live
 
 ### vault.rating-star
 - applies-when: web-surface; every rating shown as a row of symbols
@@ -256,7 +256,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - target: Draw ratings as stars, and mark favourites or saves with another symbol.
 - reasons: design-critique/references/house-principles.md#icons-earn-their-place
 - ledger: IMG-18
-- status: staged
+- status: live
 
 ### vault.current-icon
 - applies-when: web-surface; every nav or tab set whose items carry icons and mark the current or selected one
@@ -305,11 +305,11 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/surface-styling.md#outline-and-filled-icons
 - ledger: NEW2-67
-- status: staged
+- status: live
 
 ### vault.icon-optical-size
 - applies-when: web-surface; every interface icon drawn at more than one size, or at a size other than its design size
-- question: Does each icon drawn at another size keep its intended stroke weight, by the set's optical-size axis, a drawing made for that size or a fixed stroke, rather than a stroke scaled with the icon?
+- question: Does each icon drawn at another size keep its intended stroke weight, by the set's optical-size axis, a drawing made for that size or a stroke set for that size, rather than a stroke scaled with the icon?
 - answered-by: script
 - writes: icon stroke across sizes
 - yields-to: vault.stroke-weight, level 2
@@ -317,7 +317,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Size icons with the set's optical-size axis where it has one; otherwise set the stroke for each size, or use a non-scaling stroke, so a larger icon does not grow heavier than the text beside it.
+- target: Size icons with the set's optical-size axis where it has one; otherwise set the stroke for each size, so a larger icon does not grow heavier than the text beside it.
 - parts: icon
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#icon-stroke-across-sizes
@@ -663,7 +663,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.card-over-image
 - applies-when: web-surface; every card set over a photograph, video or busy ground
-- question: Does each card over an image take an opaque fill, or a blur material thick enough that its text holds full contrast against the worst area behind it, rather than separating from the image by a hairline, a shadow or a thin translucent tint alone?
+- question: Does each card over an image take an opaque fill, rather than separating from the image by a hairline, a shadow, a blur or a translucent tint?
 - answered-by: look
 - writes: card over an image
 - yields-to: vault.text-on-photo, vault.contrast, vault.edge-over-image, level 2
@@ -671,11 +671,11 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Give a card that sits on a photo an opaque fill, or a blur thick enough for its text against the busiest part of the image; don't rely on a hairline or shadow to lift it off the image.
+- target: Give a card that sits on a photo an opaque fill; don't rely on a blur, a hairline or a shadow to lift it off the image.
 - parts: card
 - reasons: design-critique/references/edges-and-contrast.md#edges-and-text-over-images
 - ledger: SUR-43
-- status: staged
+- status: live
 
 ### vault.image-edge
 - applies-when: web-surface; every photo, avatar and thumbnail whose own edge can match the ground it sits on
@@ -709,7 +709,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#icon-sizes
 - ledger: IMG-1
-- status: staged
+- status: live
 
 ### vault.icon-text-scale
 - applies-when: web-surface; every icon that carries meaning, beside text or on a control
@@ -726,7 +726,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#icons-that-grow-with-text
 - ledger: IMG-2
-- status: staged
+- status: live
 
 ### vault.icon-label-size
 - applies-when: web-surface; an icon, or an icon tile, beside a text label
@@ -745,7 +745,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#an-icon-beside-its-label
 - ledger: IMG-3
-- status: staged
+- status: live
 
 ### vault.icon-label-place
 - applies-when: web-surface; an icon, or an icon tile, beside a text label or message
@@ -762,7 +762,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#an-icon-beside-its-label
 - ledger: IMG-3
-- status: staged
+- status: live
 
 ### vault.avatar-gap
 - applies-when: web-surface; an avatar, or an icon or tile taller than one line of its text, leading its content
@@ -779,7 +779,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#the-gap-after-an-avatar
 - ledger: IMG-4
-- status: staged
+- status: live
 
 ### vault.icon-stroke
 - applies-when: web-surface; every line icon
@@ -798,7 +798,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#stroke-width
 - ledger: IMG-5
-- status: staged
+- status: live
 
 ### vault.icon-ends
 - applies-when: web-surface; every line icon
@@ -815,7 +815,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#stroke-ends-and-corners
 - ledger: IMG-6
-- status: staged
+- status: live
 
 ### vault.icon-detail
 - applies-when: web-surface; every interface icon, at the size it is shown
@@ -831,7 +831,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#detail-at-small-sizes
 - ledger: IMG-8
-- status: staged
+- status: live
 
 ### vault.icon-view
 - applies-when: web-surface; every interface icon
@@ -847,7 +847,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#flat-and-facing-front
 - ledger: IMG-9
-- status: staged
+- status: live
 
 ### vault.icon-set
 - applies-when: web-surface; a page with two or more interface icons
@@ -863,7 +863,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#one-set
 - ledger: IMG-10
-- status: staged
+- status: live
 
 ### vault.icon-style
 - applies-when: web-surface; the icon set as a whole, beside the page's type and corners
@@ -879,7 +879,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#a-style-that-fits-the-brand
 - ledger: IMG-11
-- status: staged
+- status: live
 
 ### vault.icon-source
 - applies-when: web-surface; every mark that does an icon's job
@@ -895,7 +895,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#drawn-icons-not-emoji
 - ledger: IMG-12
-- status: staged
+- status: live
 
 ### vault.icon-padding
 - applies-when: any; every icon drawn or redrawn for the asset
@@ -960,7 +960,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#colour-from-the-text
 - ledger: IMG-17
-- status: staged
+- status: live
 
 ### vault.icon-gradient
 - applies-when: web-surface; every interface icon, save a logo, a flag and a file-type icon with colours of its own
@@ -976,7 +976,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#gradients-in-icons
 - ledger: COL-72
-- status: staged
+- status: live
 
 ### vault.icon-level
 - applies-when: web-surface; an icon that shows a level, such as signal, battery or volume
@@ -992,7 +992,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#levels-in-an-icon
 - ledger: COL-73
-- status: staged
+- status: live
 
 ### vault.icon-tile
 - applies-when: web-surface; every icon set in a circle, square or tile
@@ -1008,7 +1008,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#bare-or-in-a-tile
 - ledger: IMG-38
-- status: staged
+- status: live
 
 ### vault.icon-badge-align
 - applies-when: web-surface; a column of icons where some carry a badge
@@ -1024,7 +1024,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#badges-in-a-column
 - ledger: IMG-39
-- status: staged
+- status: live
 
 ### vault.icon-prominence
 - applies-when: web-surface; an icon beside a text label
@@ -1040,7 +1040,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#icon-and-label-in-balance
 - ledger: TYF-69
-- status: staged
+- status: live
 
 ### vault.icon-grade
 - applies-when: web-surface; every icon shown on a dark ground, or made to stand out while active
