@@ -5,7 +5,7 @@
   packets   make each page's packet: its shots, brief and parts map
   confirm   a second reader on each known fault: does the page have it?
   critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass),
-            O the earlier whole-page critic, A to F its variants, K the W of #941, H to J its variants (README.md)
+            O the earlier whole-page critic, A to F its variants, K the W before, H to J its variants (README.md)
   match     three text-only scorers a page: which findings name each known fault
   group     one text-only scorer a page: which findings name the same fault
   real      two readers a page, a third on their splits: is each grouped fault there?
