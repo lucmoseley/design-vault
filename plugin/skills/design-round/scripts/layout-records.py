@@ -118,8 +118,10 @@ CHECKS = {
     ),
     "column-lines": Check(r"none", _none, ()),
     "sibling-gap": Check(
-        rf"small {NUMBER}-{NUMBER}, media {NUMBER}-{NUMBER}, links {NUMBER}-{NUMBER}",
-        _numbers("small_lo", "small_hi", "media_lo", "media_hi", "link_lo", "link_hi"),
+        rf"small {NUMBER}-{NUMBER}, larger {NUMBER}-{NUMBER}, links {NUMBER}-{NUMBER}",
+        _numbers(
+            "small_lo", "small_hi", "larger_lo", "larger_hi", "link_lo", "link_hi"
+        ),
         (),
     ),
     "control-padding": Check(

@@ -37,7 +37,7 @@ READ_JS = r"""
     for (let e = el; e && e !== within; e = e.parentElement) if (/absolute|fixed/.test(css(e).position)) return true;
     return false;
   };
-  const isPicture = (el) => el.matches(IMAGE) && !el.parentElement.closest('svg, picture');
+  const isPicture = (el) => el.matches(`${IMAGE}, iframe, embed, object`) && !el.parentElement.closest('svg, picture');
   const inkOf = once((el) => {
     const rects = textNodes(el).filter((n) => !placedOut(n.parentElement, el)).flatMap(lineRects);
     const bleeds = [];
@@ -50,6 +50,9 @@ READ_JS = r"""
     const u = union(rects);
     return u && { ...u, bleedsTop: bleeds.some((r) => r.top <= u.top + EDGE), bleedsBottom: bleeds.some((r) => r.bottom >= u.bottom - EDGE) };
   });
+  const isShown = (color) => alphaOf(color) > 0;
+  const lineOn = (el, side) => num(css(el)[`border${side}Width`]) > 0 && isShown(css(el)[`border${side}Color`]);
+  const isRuled = (el) => !edged(el) && (lineOn(el, 'Top') || lineOn(el, 'Bottom'));
   const flowKids = (el) => [...el.children].filter((c) => drawn(c) && !isOverlay(c) && !/absolute|fixed/.test(css(c).position) &&
     !/^inline/.test(css(c).display) && !c.matches(RULE));
   const contentKids = (el) => flowKids(el).filter((c) => c !== banner && c !== footer);
@@ -75,6 +78,45 @@ READ_JS = r"""
     for (let e = el; e && e !== document.body; e = e.parentElement) if (css(e).overflowX !== 'visible' && e.scrollWidth > e.clientWidth + EDGE) return true;
     return false;
   };
+
+  if (on('large-spaces')) {
+    const isHeld = (el) => { const least = num(css(el).minHeight); return (least > 0 && box(el).height <= least + EDGE) || Math.abs(box(el).height - innerHeight) <= EDGE; };
+    const paintOf = once((el) => {
+      const rects = textNodes(el).filter((n) => !placedOut(n.parentElement, el)).flatMap(lineRects);
+      for (const e of [el, ...el.querySelectorAll('*')]) {
+        if (!drawn(e) || e.parentElement.closest('svg') || placedOut(e, el)) continue;
+        const b = box(e);
+        if (isPicture(e) || e.matches(`${FIELD}, ${RULE}`) || edged(e)) { rects.push(b); continue; }
+        if (lineOn(e, 'Top')) rects.push({ left: b.left, right: b.right, top: b.top, bottom: b.top + num(css(e).borderTopWidth) });
+        if (lineOn(e, 'Bottom')) rects.push({ left: b.left, right: b.right, top: b.bottom - num(css(e).borderBottomWidth), bottom: b.bottom });
+      }
+      return union(rects);
+    });
+    const hasSlack = once((el) => [el, ...el.querySelectorAll('*')].some((e) => drawn(e) && !e.closest('svg') && !edged(e) && isHeld(e)));
+    const inFlow = (el) => [...el.children].filter((c) => drawn(c) && !isOverlay(c) && !/absolute|fixed/.test(css(c).position) && !/^inline/.test(css(c).display));
+    const spaces = [];
+    [document.body, ...document.body.querySelectorAll('*')].forEach((el, i) => {
+      if (el.closest('svg, table') || !drawn(el)) return;
+      const s = css(el), kids = inFlow(el), at = (k) => `${i} ${kids.indexOf(k)} ${k.localName} ${k.getAttribute('class') || ''}`;
+      const put = (key, subject, said, n) => spaces.push({ key: `${i} ${el.localName} ${key}`, subject, said, n: Math.round(n) });
+      const inks = kids.map(paintOf);
+      if (s.columnCount === 'auto' && s.columnWidth === 'auto' && !/space/.test(s.justifyContent)) {
+        for (let k = 1; k < kids.length; k++) {
+          const a = kids[k - 1], b = kids[k], gap = inks[k - 1] && inks[k] ? stackGap(inks[k - 1], inks[k]) : null;
+          if (gap === null || autoMargin(a, 'bottom') || autoMargin(b, 'top') || hasSlack(a) || hasSlack(b)) continue;
+          put(`${at(a)} ${at(b)}`, `${label(a)} and ${label(b)}`, 'sit {} px apart', gap);
+        }
+      }
+      const held = union(inks.filter(Boolean));
+      if (!held || !edged(el) || hasText(el) || el.matches(`${BUTTON}, ${FIELD}`) || isHeld(el) || kids.some(hasSlack)) return;
+      const inset = spacesIn(el, held), isCentred = /center|end|space/.test(`${s.justifyContent} ${s.alignItems} ${s.alignContent}`);
+      if (isCentred && inset.top > num(s.paddingTop) + EDGE) return;
+      put('above', label(el), 'keeps {} px above its content', inset.top);
+      const isStretched = el.parentElement && /flex|grid/.test(css(el.parentElement).display) && [...el.parentElement.children].some((o) => o !== el && drawn(o) && beside(box(o), box(el)));
+      if (!isStretched) put('below', label(el), 'keeps {} px below its content', inset.bottom);
+    });
+    notes.spaces = spaces;
+  }
 
   if (on('block-space')) {
     const v = lines['block-space'];
@@ -112,9 +154,10 @@ READ_JS = r"""
   }
 
   if (on('column-lines')) {
+    const inBox = (n, within) => { for (let e = n.parentElement; e !== within; e = e.parentElement) if (edged(e)) return true; return false; };
     for (const el of all) {
       const s = css(el);
-      if ((s.columnCount === 'auto' && s.columnWidth === 'auto') || !drawn(el) || mostOf(textNodes(el).filter((n) => n.parentElement.closest(LISTED)), textNodes(el))) continue;
+      if ((s.columnCount === 'auto' && s.columnWidth === 'auto') || !drawn(el) || mostOf(textNodes(el).filter((n) => n.parentElement.closest(LISTED) || inBox(n, el)), textNodes(el))) continue;
       const room = contentWidth(el), gap = s.columnGap === 'normal' ? num(s.fontSize) : num(s.columnGap);
       const fit = s.columnWidth === 'auto' ? Infinity : Math.max(1, Math.floor((room + gap) / (num(s.columnWidth) + gap)));
       const count = Math.min(fit, s.columnCount === 'auto' ? Infinity : +s.columnCount);
@@ -156,9 +199,9 @@ READ_JS = r"""
       const media = [...el.querySelectorAll(IMAGE)].find((e) => isPicture(e) && drawn(e)), text = union(textBoxes(el));
       if (!text || isCard(el, vw)) return null;
       if (media) return beside(box(media), text) ? 'larger' : null;
-      return !el.matches('section') && !el.querySelector('h1, h2') && linesOf(el) === 2 && flowKids(el).filter((k) => linesOf(k) === 1).length === 2 ? 'larger' : null;
+      return !el.matches('section') && !el.querySelector(`h1, h2, ${FIELD}`) && linesOf(el) === 2 && flowKids(el).filter((k) => linesOf(k) === 1).length === 2 ? 'larger' : null;
     };
-    const RANGES = { small: [v.small_lo, v.small_hi], larger: [v.media_lo, v.media_hi], link: [v.link_lo, v.link_hi] };
+    const RANGES = { small: [v.small_lo, v.small_hi], larger: [v.larger_lo, v.larger_hi], link: [v.link_lo, v.link_hi] };
     for (const p of all) {
       if (p.childElementCount < 3 || !drawn(p)) continue;
       const kids = [...p.children].filter((c) => drawn(c) && !/absolute|fixed/.test(css(c).position));
@@ -177,7 +220,7 @@ READ_JS = r"""
         if (!['left', 'right'].some((side) => autoMargin(kids[i], side) || autoMargin(kids[i - 1], side))) across.push(Math.max(b.left - a.right, a.left - b.right));
       }
       const down = rows.slice(1).map((r, i) => union(r).top - union(rows[i]).bottom);
-      for (const gaps of [across, kind === 'link' ? [] : down]) {
+      for (const gaps of [across, kind === 'link' || kids.some(isRuled) ? [] : down]) {
         if (!gaps.length || gaps.every((g) => g <= EDGE)) continue;
         const least = Math.min(...gaps), most = Math.max(...ungrouped(gaps));
         seen.add('sibling-gap');
@@ -252,9 +295,11 @@ READ_JS = r"""
     const SMALL_BOX = `${BUTTON}, ${FIELD}, label, summary, option, mark, kbd, code, table, thead, tbody, tfoot, tr, td, th, [role="tab"], [role="option"], [role="menuitem"], [role="switch"], body, html`;
     const COMPACT = '[role="toolbar"], [role="tooltip"], [role="note"], [role="alert"], [role="status"], [popover]';
     const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"]';
-    const room = contentWidth(holderOf(main));
     const panelOf = (el) => {
-      if (vw >= args.desk && main.contains(el) && el.matches('div, section, form, aside, [role="region"]') && el.querySelector('h1, h2') && box(el).width >= room - EDGE) return 'wide';
+      if (box(el).width >= contentWidth(el.parentElement) - EDGE) {
+        const isBlock = main.contains(el) && el.matches('div, section, form, aside, [role="region"]') && el.querySelector('h1, h2');
+        return isBlock && box(el).width >= lines['content-width'].floor - EDGE ? 'wide' : null;
+      }
       return el.matches('section, aside, form, [role="region"]') && el.querySelector('h1, h2, h3') ? 'panel' : null;
     };
     const kindOf = (el) => (isPart(el, 'dialog') || el.matches(DIALOG) ? 'dialog' : isPart(el, 'card') ? 'card' : el.matches(COMPACT) ? 'compact' : panelOf(el));
@@ -272,8 +317,8 @@ READ_JS = r"""
     for (const [el, nodes] of held) {
       const kind = kindOf(el);
       if (isWide(el) || el.matches(SMALL_BOX) || isPart(el, 'badge', 'tag') || /^inline$/.test(css(el).display) || isFlush(el)) continue;
-      const rects = nodes.flatMap(lineRects), lines = lineCount(rects);
-      if (!kind && (el.matches(`a[href], ${LISTED}`) ? lines < 2 : lines < 2 && box(el).width < contentWidth(el.parentElement) - EDGE)) continue;
+      const rects = nodes.flatMap(lineRects), textLines = lineCount(rects);
+      if (!kind && (el.matches(`a[href], ${LISTED}`) ? textLines < 2 : textLines < 2 && box(el).width < contentWidth(el.parentElement) - EDGE)) continue;
       const s = css(el), b = box(el), t = union(rects);
       const spaces = spacesIn(el, t);
       if (nodes.some((n) => sideways(n.parentElement))) { delete spaces.left; delete spaces.right; }
@@ -306,7 +351,10 @@ READ_JS = r"""
       if (!(grid || (/flex/.test(s.display) && /^row/.test(s.flexDirection))) || !drawn(p) || p.closest('nav, [role="navigation"], [role="toolbar"], table') || (banner && banner.contains(p))) continue;
       const kids = flowKids(p);
       if (kids.length < 2 || !kids.every(isColumn)) continue;
-      const gaps = [], held = new Map(kids.map((k) => [k, edged(k) || isPicture(k) ? box(k) : insetByPadding(k)]));
+      const gaps = [], held = new Map(kids.map((k) => {
+        const b = box(k), t = edged(k) || isPicture(k) ? b : insetByPadding(k);
+        return [k, { left: lineOn(k, 'Left') ? b.left : t.left, right: lineOn(k, 'Right') ? b.right : t.right }];
+      }));
       for (const a of kids) {
         const right = kids.filter((b) => b !== a && vOverlap(box(a), box(b)) && box(b).left >= box(a).right - EDGE).sort((x, y) => box(x).left - box(y).left)[0];
         if (right && !['left', 'right'].some((side) => autoMargin(a, side) || autoMargin(right, side))) gaps.push(held.get(right).left - held.get(a).right);
@@ -328,12 +376,14 @@ READ_JS = r"""
     const rails = [...navs, ...asides].filter((e) => drawn(e) && isRail(box(e)));
     const centred = (el) => {
       for (let e = el; e && e !== document.body; e = e.parentElement) {
+        const sides = ['left', 'right'].map((side) => e.computedStyleMap().get(`padding-${side}`)?.toString() || '');
+        if (sides[0] === sides[1] && /(calc|min|max|clamp)\(.*%/.test(sides[0])) return true;
         const p = e.parentElement, room = insetByPadding(p), group = /flex|grid/.test(css(p).display) ? flowKids(p) : [e];
         const free = (side, margin) => side - (autoMargin(e, margin) ? 0 : num(css(e)[margin === 'left' ? 'marginLeft' : 'marginRight']));
-        const u = union(group.map(box));
-        if (!u) continue;
-        const left = free(u.left - room.left, 'left'), right = free(room.right - u.right, 'right');
-        if (left > EDGE && Math.abs(left - right) <= 2 * EDGE) return true;
+        for (const u of [box(e), union(group.map(box))].filter(Boolean)) {
+          const left = free(u.left - room.left, 'left'), right = free(room.right - u.right, 'right');
+          if (left > EDGE && Math.abs(left - right) <= 2 * EDGE) return true;
+        }
       }
       return false;
     };
@@ -343,7 +393,7 @@ READ_JS = r"""
         !(pinned(e) && region.contains(pinned(e)) && pinned(e) !== region && isOverlay(e)) && !sideways(e);
       const texts = textNodes(region).filter((n) => own(n.parentElement));
       const controls = [...region.querySelectorAll(`${BUTTON}, ${FIELD}, a[href]`)].filter((e) => drawn(e) && own(e) && (e.matches(FIELD) || edged(e)));
-      const inks = [...texts.flatMap((n) => rectsOf(n).map((r) => [n.parentElement, r])), ...controls.map((e) => [e, box(e)])].filter(([, r]) => r.right > 0 && r.left < vw);
+      const inks = [...texts.flatMap((n) => rectsOf(n).map((r) => [n.parentElement, r])), ...controls.map((e) => [e, box(e)])].filter(([, r]) => r.right > 0 && r.left < vw && r.bottom + scrollY > 0);
       if (!inks.length) continue;
       seen.add('side-margin');
       const left = inks.reduce((a, b) => (b[1].left < a[1].left ? b : a)), right = inks.reduce((a, b) => (b[1].right > a[1].right ? b : a));
@@ -394,43 +444,6 @@ READ_JS = r"""
     }
   }
 """
-
-SPACES_JS = (
-    r"(EDGE) => {"
-    + loads.HEAD_JS
-    + r"""
-  const out = {};
-  const all = [...document.body.querySelectorAll('*')];
-  const covered = Math.max(0, ...all.filter((e) => getComputedStyle(e).position === 'fixed' && drawn(e) && Math.abs(box(e).top) <= EDGE && box(e).width >= innerWidth / 2 && box(e).height < innerHeight / 2).map((e) => box(e).bottom));
-  const clear = (n, from) => (n > 0 ? n - Math.max(0, Math.min(n, covered - Math.max(from, 0))) : n);
-  const bare = (s) => s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.backgroundImage === 'none';
-  const flows = (s) => !/^(inline|contents|table)|none/.test(s.display) && !/absolute|fixed/.test(s.position);
-  all.forEach((el, i) => {
-    if (el.closest('svg') || !drawn(el) || pinnedBox(el) || Math.abs(box(el).height - innerHeight) <= EDGE) return;
-    const s = getComputedStyle(el);
-    if (/^(inline|contents|table-row|table-row-group)$/.test(s.display)) return;
-    const auto = (side) => el.computedStyleMap().get(`margin-${side}`)?.toString() === 'auto';
-    const stacks = (/flex/.test(s.display) && /^column/.test(s.flexDirection)) || (/grid/.test(s.display) && s.gridTemplateColumns.split(/\s+/).length === 1);
-    const num = (value) => parseFloat(value) || 0, r = box(el), spaces = {};
-    const above = num(s.paddingTop), below = num(s.paddingBottom);
-    if (el.clientHeight - above - below > EDGE) Object.assign(spaces, { 'padding above': clear(above, r.top), 'padding below': below });
-    if (!auto('top')) spaces['margin above'] = clear(num(s.marginTop), r.top - num(s.marginTop));
-    if (!auto('bottom')) spaces['margin below'] = num(s.marginBottom);
-    if (stacks) spaces.gap = num(s.rowGap);
-    const put = (name, n, most) => { out[[i, el.localName, el.getAttribute('class') || '', name].join(' ')] = [label(el), name, n, most]; };
-    for (const [name, n] of Object.entries(spaces)) put(name, n, 0);
-    let next = el.nextElementSibling;
-    while (next && !drawn(next)) next = next.nextElementSibling;
-    if (!next || !flows(s)) return;
-    const t = getComputedStyle(next), apart = box(next).top - r.bottom;
-    if (!flows(t) || apart < -EDGE || !bare(s) || !bare(t)) return;
-    const parts = [below, apart, num(t.paddingTop)];
-    put('space to the next block', parts.reduce((a, b) => a + b), Math.max(...parts));
-  });
-  return out;
-}
-"""
-)
 
 LANGUAGES_JS = r"""
 () => {
@@ -486,19 +499,20 @@ WORDS_JS = (
 
 
 def space_faults(wide, narrow, v, *, edge):
-    out, seen = [], False
-    for key, (_, name, desk, part) in wide.items():
-        if desk < v["from"] or part >= v["from"] or key not in narrow:
+    out, seen, on_phone = [], False, {s["key"]: s for s in narrow}
+    for space in wide:
+        desk, there = space["n"], on_phone.get(space["key"])
+        if desk < v["from"] or there is None:
             continue
         seen = True
-        subject, _, phone, _ = narrow[key]
+        phone = there["n"]
         if desk * v["least"] - edge <= phone <= desk * v["most"] + edge:
             continue
         out.append(
             {
                 "kind": "large-spaces",
-                "subject": subject,
-                "detail": f"sets its {name} {phone:g} px, {phone / desk * 100:.0f}% of its {desk:g} px at desktop width, not {v['least'] * 100:g}–{v['most'] * 100:g}%",
+                "subject": there["subject"],
+                "detail": f"{space['said'].format(phone)}, {phone / desk * 100:.0f}% of the {desk} px at desktop width, not {v['least'] * 100:g}–{v['most'] * 100:g}%",
             }
         )
     return out, seen

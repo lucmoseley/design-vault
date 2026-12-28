@@ -170,7 +170,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 records = siblings.load(HERE, "layout-records.py")
 loads = siblings.load(HERE, "layout-loads.py")
-spacing = siblings.load(HERE, "layout-spacing.py")
+spacing = siblings.load(HERE, "layout-spacing.py")  # ruling:R957-1
 page_icons = siblings.load(HERE, "page-icons.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -253,6 +253,7 @@ APART = (
 READS_LINE = (
     ("content-width", "line-length"),
     ("column-span", "content-width"),
+    ("box-padding", "content-width"),
 )
 RESIZED = {k.key: k.title for k in TEXT_KINDS if k.fails}
 UNREAD = "a style sheet from another origin cannot be read"
@@ -933,7 +934,6 @@ class Records:
                 ("covered", loads.COVERED_JS),
                 ("edges", loads.EDGES_JS),
                 ("mirror", loads.MIRROR_JS),
-                ("spaces", spacing.SPACES_JS),
                 ("words", spacing.WORDS_JS),
             )
         }
@@ -1001,8 +1001,8 @@ class Records:
         }
 
 
-def read_records(page, at, width, rec, *, page_as, raised, safe):
-    args = {
+def record_args(at, width, rec):
+    return {
         "parts": at.parts,
         "brief": at.brief,
         "phone": rec.phone(width),
@@ -1010,7 +1010,6 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "snap": records.SNAP,
         "phrase": records.PHRASE,
         "barShare": records.BAR_SHARE,
-        "desk": DESK_FROM,
         "split": spacing.SPLIT,
         "icons": page_icons.MEASURES,
         **(
@@ -1019,6 +1018,10 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             else {}
         ),
     }
+
+
+def read_records(page, at, width, rec, *, page_as, raised, safe):
+    args = record_args(at, width, rec)
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     uneven = records.uneven_columns(got["textColumns"])
     rec.add(width, got["faults"], got["seen"])
@@ -1259,7 +1262,8 @@ def _in_views(browser, at, rec, page_as, *, tick):
         for width in (desk, phone):
             page = page_as(conditions.device(width))
             load_drawn(page, at.url, width, at.heights)
-            read.append(page.evaluate(rec.scripts["spaces"], records.EDGE))
+            args = {**record_args(at, width, rec), "lines": {"large-spaces": v}}
+            read.append(page.evaluate(rec.read, args)["notes"]["spaces"])
         faults, seen = spacing.space_faults(*read, v, edge=records.EDGE)
         return {phone: faults}, seen
 
