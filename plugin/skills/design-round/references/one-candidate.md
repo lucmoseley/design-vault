@@ -12,7 +12,8 @@ Read design-round and [gate-check](gate-check.md) with two swaps:
 1. **There is no later round to fix a wrong guess**, so [R1 and R4](../SKILL.md#ask-or-infer) fire on their stricter triggers.
 2. **One direction card**, its Tone the brief's own position on each scale.
 3. **On a web surface, impeccable's Final rows run before the critics**, and `optimize`, which waits on their `audit` score, among their fixes. None runs again at the stop step, so that the page he says yes to is the page that lands. <!-- ruling:R777-1 -->
-4. **A motion asset goes on past its strip.** Once the strip meets the brief, the same session makes [the playable build](../SKILL.md#6-per-asset-class). The critics and his look judge that build.
+4. **The first [by-eye edit](../SKILL.md#1c-the-building-session) (§1c step 5) comes after those rows**, the last change before the critics. A later one follows `optimize` with the other fixes.
+5. **A motion asset goes on past its strip.** Once the strip meets the brief, the same session makes [the playable build](../SKILL.md#6-per-asset-class). The critics and his look judge that build.
 
 ## The look request
 
