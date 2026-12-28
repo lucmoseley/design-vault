@@ -690,6 +690,14 @@ class TheLandmarkElements(unittest.TestCase):
         )
 
 
+def blocks_of(records):
+    return [
+        dom.Block(b.load, b.when, rules)
+        for b in BLOCKS
+        if (rules := [r for r in b.rules if r.id in records])
+    ]
+
+
 def main_of(body, head=""):
     return stamped(
         f"<main>{body}</main>", head=f"<style>body {{ margin: 0 16px }}</style>{head}"
@@ -793,6 +801,16 @@ class TheHeadings(unittest.TestCase):
                 "rtl": "2",
             },
         )
+
+
+MARKER_RECORDS = (
+    "vault.marker-size",
+    "vault.marker-colour",
+    "vault.marker-outside",
+    "vault.list-indent",
+    "vault.list-item-space",
+)
+MARKER_BLOCKS = blocks_of(MARKER_RECORDS)
 
 
 class TheLists(unittest.TestCase):
@@ -968,18 +986,11 @@ class TheLists(unittest.TestCase):
 
     def marker_answers(self, body, head):
         with tempfile.TemporaryDirectory() as d:
-            got = found(local(d, f"<main>{body}</main>", f"<style>{head}</style>"))
-        return [
-            got[f"vault.{k}"]["answer"]
-            for k in (
-                "marker-size",
-                "marker-colour",
-                "marker-outside",
-                "list-indent",
-                "list-item-space",
-            )
-        ]
+            url = local(d, f"<main>{body}</main>", f"<style>{head}</style>")
+            got = found(url, MARKER_BLOCKS)
+        return [got[r]["answer"] for r in MARKER_RECORDS]
 
+    # #958
     def test_a_drawn_dot_is_judged_as_a_bullet(self):
         good = {
             "size": "6px",
@@ -1022,6 +1033,7 @@ class TheLists(unittest.TestCase):
                 )
                 self.assertEqual(self.marker_answers(body, head), answers)
 
+    # #958
     def test_a_bullet_typed_in_an_element_of_its_own_is_judged_as_a_bullet(self):
         head = (
             "a { color: #0044cc } ul { list-style: none; padding: 0 } li { display: flex; gap: 10px } "
@@ -1051,6 +1063,14 @@ class TheLists(unittest.TestCase):
     def test_a_typed_bullets_own_colour_is_no_text_colour(self):
         got = main_of(
             '<p style="color: #222222">Text</p><ul style="list-style: none; color: #222222"><li id="x"><span style="color: #999999">•</span> A</li></ul><p style="color: #666666">Quiet</p>'
+        )
+        self.assertEqual(got["x"]["marker-colour"], "grey")
+
+    def test_a_drawn_dots_own_grey_is_named_beside_two_text_colours(self):
+        head = "<style>ul { list-style: none; color: #222222 } li::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #999999 }</style>"
+        got = main_of(
+            '<p style="color: #222222">Text</p><p style="color: #666666">Quiet</p><ul><li id="x">A</li></ul>',
+            head,
         )
         self.assertEqual(got["x"]["marker-colour"], "grey")
 
@@ -1125,6 +1145,11 @@ class TheLists(unittest.TestCase):
                 False,
             ),
             "a dot below the text": ("li::before { top: 40px }", words, False),
+            "a dot moved below the text": (
+                "li::before { transform: translateY(40px) }",
+                words,
+                False,
+            ),
             "a colour key": (
                 "li + li::before { background: #c0392b }",
                 words,
@@ -1143,11 +1168,159 @@ class TheLists(unittest.TestCase):
                 False,
             ),
         }
+        cases |= {
+            "a line down a wrapper's wrapper": (
+                f"section {{ position: relative }} section::before {{ {line} left: 7px; top: 0; height: 100% }}",
+                f"<section><div>{words}</div></section>",
+                False,
+            ),
+            "a line painted by a clear-ended gradient": (
+                "ul { background: linear-gradient(90deg, transparent 7px, #999 7px, #999 9px, transparent 9px) }",
+                words,
+                False,
+            ),
+            "a line shorter than the text": (
+                f"li::after {{ {line} left: 7px; top: 16px; height: 12px }}",
+                words,
+                False,
+            ),
+            "an accent bar beside the heading above": (
+                "h2 { position: relative } "
+                f"h2::before {{ {line} left: 7px; top: 0; height: 24px }}",
+                f"<h2>Rooms</h2>{words}",
+                True,
+            ),
+            "an accent bar in the markup above": (
+                "i { display: block; margin-left: 7px; width: 2px; height: 24px; background: #999 }",
+                f"<div><i></i>{words}</div>",
+                True,
+            ),
+            "an accent bar drawn in the flow above": (
+                "div::before { content: ''; display: block; margin-left: 7px; width: 2px; height: 24px; background: #999 }",
+                f"<div>{words}</div>",
+                True,
+            ),
+            "cards by a gradient": (
+                "li { background: linear-gradient(#eee, #ddd) }",
+                words,
+                False,
+            ),
+            "cards by an outline": ("li { outline: 1px solid #999 }", words, False),
+            "a tick in a disc": (
+                "li::after { content: ''; position: absolute; left: 6px; top: 7px; width: 2px; height: 4px; border: solid #fff; border-width: 0 1px 1px 0 }",
+                words,
+                False,
+            ),
+            "a clipped shape": (
+                "li::before { clip-path: polygon(0 50%, 50% 100%, 100% 0) }",
+                words,
+                False,
+            ),
+            "a tick box with soft corners": (
+                "li::before { width: 14px; height: 14px; background: #fff; border: 1px solid #000; border-radius: 3px }",
+                words,
+                False,
+            ),
+            "one item with a button": (
+                "",
+                '<ul><li id="x">Kettles</li><li>Irons <button>Hire</button></li></ul>',
+                True,
+            ),
+            "dots in each item's own text colour": (
+                "li::before { background: currentColor } li + li { color: #c0392b }",
+                words,
+                True,
+            ),
+            "an empty box holding a zero-width space": (
+                "li::before { content: '\\200B' }",
+                words,
+                True,
+            ),
+        }
         for name, (more, body, read) in cases.items():
             with self.subTest(name=name):
                 got = main_of(body, f"<style>{dot}{more}</style>")
                 self.assertEqual("marker-place" in got["x"], read)
                 self.assertEqual("dot-size" in got["x"], read)
+
+    def test_a_typed_mark_that_is_no_bullet_gets_no_stamp(self):
+        words = '<ul><li id="x"><span>•</span> Kettles</li><li><span>•</span> Irons</li></ul>'
+        line = "li { position: relative } li::after { content: ''; position: absolute; left: 2px; top: 14px; width: 2px; height: 100%; background: #999 }"
+        for name, more, body, read in (
+            ("a plain bullet", "", words, True),
+            ("a timeline", line, words, False),
+            ("cards", "li { background: #eee }", words, False),
+            ("a colour key", "li + li span { color: #c0392b }", words, False),
+            ("a footnote's star", "", words.replace("•", "*"), False),
+            (
+                "a bullet on one item",
+                "",
+                words.replace("<span>•</span> Irons", "Irons"),
+                False,
+            ),
+        ):
+            with self.subTest(name=name):
+                got = main_of(body, f"<style>ul {{ list-style: none }} {more}</style>")
+                self.assertEqual("marker-size" in got["x"], read)
+
+    def test_a_list_whose_text_or_bullet_has_no_width_gets_no_stamp(self):
+        dot = "li::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #000 }"
+        for name, more, item in (
+            ("a drawn dot", dot, "&#8203;"),
+            (
+                "a typed bullet",
+                "span { display: inline-block; width: 8px; height: 8px; font-size: 0 }",
+                "<span>•</span> A",
+            ),
+        ):
+            with self.subTest(name=name):
+                got = main_of(
+                    f'<ul><li id="x">{item}</li></ul>',
+                    f"<style>ul {{ list-style: none }} {more}</style>",
+                )
+                self.assertNotIn("marker-place", got["x"])
+
+    def test_a_typed_bullet_is_outside_where_its_text_hangs_clear_of_it(self):
+        for name, item, more, place in (
+            ("inline", f"<span>•</span> {WRAPS}", "", "inside"),
+            (
+                "flex",
+                f"<span>•</span><b>{WRAPS}</b>",
+                "li { display: flex }",
+                "outside",
+            ),
+            (
+                "a flex row inside",
+                f"<div><em><span>•</span></em><b>{WRAPS}</b></div>",
+                "div { display: flex }",
+                "outside",
+            ),
+            (
+                "table cells",
+                f"<span>•</span><b>{WRAPS}</b>",
+                "span, b { display: table-cell }",
+                "outside",
+            ),
+            (
+                "right to left",
+                f"<span>•</span><b>{WRAPS}</b>",
+                "ul { direction: rtl } li { display: flex }",
+                "outside",
+            ),
+        ):
+            with self.subTest(name=name):
+                got = main_of(
+                    f'<ul><li id="x">{item}</li></ul>',
+                    f"<style>ul {{ list-style: none }} {more}</style>",
+                )
+                self.assertEqual(got["x"]["marker-place"], place)
+
+    def test_a_centred_lists_indent_is_its_box_and_not_its_lines(self):
+        got = main_of(
+            '<ul id="u"><li>A</li></ul>',
+            "<style>ul { list-style: none; padding: 0 0 0 32px; text-align: center } li::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #000 }</style>",
+        )
+        self.assertEqual(got["u"]["indent"], "2")
 
     def test_a_dot_is_placed_through_a_transform_and_right_to_left(self):
         dot = "ul { list-style: none; padding: 0 } li { position: relative } li::before { content: ''; position: absolute; width: 6px; height: 6px; background: #000 } "
@@ -1166,7 +1339,7 @@ class TheLists(unittest.TestCase):
         ):
             with self.subTest(more=more):
                 got = main_of(
-                    f'<ul><li id="x">Kettles</li></ul>', f"<style>{dot}{more}</style>"
+                    '<ul><li id="x">Kettles</li></ul>', f"<style>{dot}{more}</style>"
                 )
                 self.assertEqual("dot-size" in got["x"], read)
 
@@ -1296,11 +1469,7 @@ ICON_RECORDS = (
     "vault.icon-ends",
     "vault.icon-colour",
 )
-ICON_BLOCKS = [
-    dom.Block(b.load, b.when, rules)
-    for b in BLOCKS
-    if (rules := [r for r in b.rules if r.id in ICON_RECORDS])
-]
+ICON_BLOCKS = blocks_of(ICON_RECORDS)
 
 
 def failing(body):
