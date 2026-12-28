@@ -39,12 +39,13 @@ LINES = {
     ("vault.fill-text", "gap"): 2,
     ("vault.chart-contrast", "mark"): 1,
     ("vault.text-tint", "hued"): 1,
+    ("vault.dark-palette", "container"): 2,
 }
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 Table = collections.namedtuple(
     "Table",
-    "floors edge icon state thin_stem thin_weight aim more photo split gap gap_large mark hued",
+    "floors edge icon state thin_stem thin_weight aim more photo split gap gap_large mark hued pale",
 )
 
 QUESTIONS = (
@@ -117,6 +118,7 @@ def parse_table(text):
         gap_large,
         got["vault.chart-contrast", "mark"][0],
         got["vault.text-tint", "hued"][0],
+        sum(got["vault.dark-palette", "container"]) / 2,
     )
 
 
@@ -129,10 +131,15 @@ def scheme_table(name, table):
     return table
 
 
+def reading_table(table):
+    nothing = maths.Floors(1, 1, *table.floors[2:])
+    return table._replace(floors=nothing, edge=1, icon=1, state=1, photo=1, mark=1)
+
+
 PartReading = collections.namedtuple("PartReading", "subject role ratio")
 
 
-def _role_rungs(role, table):
+def role_rungs(role, table):
     return {
         "text": (table.floors.body, table.aim.body),
         "large text": (table.floors.large, table.aim.large),
@@ -145,13 +152,13 @@ def _role_rungs(role, table):
 
 
 def rung(ratio, role, table):
-    floor, top = _role_rungs(role, table)
+    floor, top = role_rungs(role, table)
     if ratio >= top:
         return top
     return floor if ratio >= floor else None
 
 
-def _worst(readings):
+def worst_by_part(readings):
     out = {}
     for r in readings:
         key = r.subject, r.role
@@ -160,9 +167,9 @@ def _worst(readings):
 
 
 def rung_drops(light, dark, table):
-    dark_worst = _worst(dark)
+    dark_worst = worst_by_part(dark)
     out = []
-    for (subject, role), light_ratio in _worst(light).items():
+    for (subject, role), light_ratio in worst_by_part(light).items():
         if (subject, role) not in dark_worst:
             continue
         dark_ratio = dark_worst[subject, role]
@@ -211,6 +218,7 @@ STRAY_CHART_PX = 48  # guess, #501
 STRAY_CHART_MARKS = 3  # guess, #501
 
 PAINT_JS = r"""
+const CONTROL = 'a[href], button, summary, input[type=button], input[type=submit], input[type=reset], [role=button], [role=link], [role=tab]';
 const SHAPES = 'path, rect, circle, ellipse, line, polyline, polygon';
 const solid = (p) => p !== 'none' && !/url\(/.test(p);
 const rectOf = (el) => visiblePart(el, box(el.getBoundingClientRect()));
@@ -223,7 +231,6 @@ MARK_JS = (
 ({ charts, carousels, unneeded, undeclared, STRAY_CHART_PX, STRAY_CHART_MARKS }) => {
   const bad = [...charts, ...carousels, ...unneeded].filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
   if (bad.length) return { bad };
-  const CONTROL = 'a[href], button, summary, input[type=button], input[type=submit], input[type=reset], [role=button], [role=link], [role=tab]';
   const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
   const drawnSide = (cs, s) => parseFloat(cs[`border${s}Width`]) > 0 && !/none|hidden/.test(cs[`border${s}Style`]);
   const range = document.createRange();
@@ -547,7 +554,7 @@ SIGNATURE_JS = r"""
 """
 
 
-def _shoot(page, rects, pad=0):
+def shoot(page, rects, pad=0):
     return maths.full_page(page, [maths.around(r, pad) for r in rects])
 
 
@@ -555,7 +562,7 @@ def _recoloured(page, css, rects):
     out = []
     for fill, invert in (("rgb(0, 0, 0)", ""), ("rgb(255, 255, 255)", " invert(1)")):
         with sheets.held_css(page, css.format(fill=fill, invert=invert)):
-            out.append(_shoot(page, rects, RING_REACH))
+            out.append(shoot(page, rects, RING_REACH))
     black, white = out
     if black.shape != white.shape:
         return None
@@ -813,7 +820,7 @@ def _fill_faults(page, parts, table):
             yield (
                 phase,
                 entries,
-                (_shoot(page, [e["rect"] for e in entries]) if entries else None),
+                (shoot(page, [e["rect"] for e in entries]) if entries else None),
             )
 
     return fill_faults(held(), table)
@@ -834,7 +841,7 @@ def fill_faults(phased, table):
     return list(faults.values())
 
 
-def _mark(page, parts, absent):
+def mark_parts(page, parts, absent):
     page.evaluate(STRIP_JS)
     return page.evaluate(
         prelude.labelled_js(MARK_JS),
@@ -856,7 +863,7 @@ Shots = collections.namedtuple("Shots", "drawn glyph boxed taken")
 
 def _shots(page, photo, icons=()):
     rects = [c["rect"] for c in [*photo, *icons] if not c.get("why")]
-    drawn = _shoot(page, rects, RING_REACH)
+    drawn = shoot(page, rects, RING_REACH)
     glyph = _recoloured(page, GLYPH_CSS, rects)
     boxed = (
         _recoloured(page, BOX_CSS, rects) if any(c.get("box") for c in photo) else None
@@ -917,7 +924,7 @@ def _slide_pass(fresh, parts, absent):
         deck_page = fresh()
         _slide_sightings(
             deck_page,
-            functools.partial(_mark, deck_page, parts, absent),
+            functools.partial(mark_parts, deck_page, parts, absent),
             sightings=sightings,
             unread=unread,
         )
@@ -1046,7 +1053,7 @@ def _photo_verdict(photo, sightings, table):
 def measure(page, table, *, parts, absent, texts, fresh):
     readings, on_photo = [], []
     out = {qid: answering.unjudged() for qid in (*QUESTIONS, "vault.carousel-focus")}
-    got = _mark(page, parts, absent)
+    got = mark_parts(page, parts, absent)
     if "bad" in got:
         return got, readings
     photo, ladder, fills, chart_q, forced = (
@@ -1108,9 +1115,9 @@ def measure(page, table, *, parts, absent, texts, fresh):
 
     if got["states"]:
         marks = [s["rect"] for s in got["states"]]
-        on = _shoot(page, marks)
+        on = shoot(page, marks)
         page.evaluate(prelude.labelled_js(STATE_JS), False)
-        off = _shoot(page, marks)
+        off = shoot(page, marks)
         page.evaluate(prelude.labelled_js(STATE_JS), True)
         for s in got["states"]:
             ratio = state_figure(on, off, s["rect"]) if on.shape == off.shape else None
@@ -1157,7 +1164,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
 
         def shot(mode):
             page.evaluate(prelude.labelled_js(MARKS_JS), mode)
-            taken = _shoot(page, areas, CHART_EDGE)
+            taken = shoot(page, areas, CHART_EDGE)
             page.evaluate(prelude.labelled_js(MARKS_JS), None)
             return taken
 

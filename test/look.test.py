@@ -28,6 +28,7 @@ LOOK_RENDERS = os.path.join(
 )
 PAGE = os.path.join(HERE, "fixtures", "look", "page.html")
 STAGGERED = os.path.join(HERE, "fixtures", "look", "staggered.html")
+DUSK = os.path.join(HERE, "fixtures", "look", "dusk.html")
 LATE = os.path.join(HERE, "fixtures", "look", "late.html")
 STILL = os.path.join(HERE, "fixtures", "look", "still.html")
 TIMED_CHAIN = os.path.join(HERE, "fixtures", "frames", "timed-chain.html")
@@ -241,6 +242,29 @@ class Page(unittest.TestCase):
             found[name] = proc.stdout
         self.assertNotIn("div#mover", found["default"])
         self.assertIn('"element": "div#mover"', found["after"])
+
+    def test_scheme_dark_loads_the_dark_theme_in_every_page_command(self):
+        with tempfile.TemporaryDirectory() as d:
+            shot = os.path.join(d, "zoom.png")
+            for scheme, extra, want in (
+                ("light", (), 255),
+                ("dark", ("--scheme", "dark"), 0),
+            ):
+                with self.subTest(scheme):
+                    frames = os.path.join(d, scheme)
+                    for args in (
+                        ("zoom", DUSK, "--clip", "0,0,20,20", "--out", shot),
+                        ("scrub", DUSK, "--out", frames, "--until", "0"),
+                    ):
+                        proc = run(*args, *extra)
+                        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                    for png in (shot, os.path.join(frames, "t00000.png")):
+                        grey = np.asarray(Image.open(png).convert("L"))
+                        self.assertEqual(grey[5, 5], want, png)
+                    proc = run("measure", DUSK, "--at", "5,5", *extra)
+                    self.assertIn(
+                        f'"background": "rgb({want}, {want}, {want})"', proc.stdout
+                    )
 
     def test_scrub_stops_the_fade_at_each_frame(self):
         with tempfile.TemporaryDirectory() as d:
