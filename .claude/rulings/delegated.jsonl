@@ -102,3 +102,4 @@
 {"id":"R957-1","issue":957,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/957#issuecomment-8139958807","governs":["plugin/skills/design-round/scripts/check-layout.py","plugin/skills/design-round/scripts/layout-spacing.py"]}
 {"id":"R957-2","issue":957,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/957#issuecomment-8139959621","governs":["plugin/skills/design-round/scripts/layout-records.py"]}
 {"id":"R968-1","issue":968,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/968#issuecomment-8146266229","governs":[]}
+{"id":"R883-1","issue":883,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/883#issuecomment-8145017705","governs":["plugin/skills/design-critique/rules/content.md#vault.element-count"]}
