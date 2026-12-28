@@ -138,7 +138,9 @@ class WorkDone(unittest.TestCase):  # #833
         viewer, _, _ = self.viewer_on_page("phone-width", "text-resize")
         raised = viewer.record_sizes["text-resize"]
         page, loaded = viewer.page_as(conditions.device(390), raised), []
-        page.on("load", lambda _: loaded.append(page.viewport_size["width"]))
+        page.on(
+            "domcontentloaded", lambda _: loaded.append(page.viewport_size["width"])
+        )
         for width in (390, 390, 400, 400):
             self.assertIs(viewer.page_raised(width, raised), page)
         self.assertEqual(loaded, [390, 400])
@@ -152,7 +154,9 @@ class WorkDone(unittest.TestCase):  # #833
         viewer, at, rec = self.viewer_on_page(body=self.BODY_PAIRED)
         raised = viewer.record_sizes["text-resize"]
         page, loaded = viewer.page_as(conditions.device(390), raised), []
-        page.on("load", lambda _: loaded.append(page.viewport_size["width"]))
+        page.on(
+            "domcontentloaded", lambda _: loaded.append(page.viewport_size["width"])
+        )
         _, _, _, _, part, _ = layout.at_width(viewer, at, 390, rec)
         self.assertIn("label-value", part.seen)
         self.assertEqual(loaded, [390])
