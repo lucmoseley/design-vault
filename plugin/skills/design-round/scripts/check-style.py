@@ -135,7 +135,7 @@ def parse(text):
             m = re.fullmatch(r"define\s+\$([\w-]+)\s*=\s*(.+)", line)
             header = None if m else _header(line)
             if m:
-                names[m[1]] = m[2].strip()
+                names[m[1]] = _expand(m[2].strip(), names)
             elif header is None:
                 pending.append((n, _expand(line, names)))
         except TableError as exc:

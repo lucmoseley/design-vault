@@ -1055,10 +1055,15 @@ class TheUnderlinedLinks(unittest.TestCase):
             "fade": "",
             "grow": "color: #222; text-decoration-color: #888",
             "plain": "text-decoration: none",
+            "dims": "",
+            "filled": "background: #eee; text-decoration-color: #ccc",
+            "drawn": "",
         }
         hover = {
             "gone": "text-decoration: none",
             "fade": "text-decoration-color: #999",
+            "dims": "opacity: .4",
+            "drawn": "text-decoration: none; box-shadow: inset 0 -1px 0",
             "grow": "text-decoration-color: #222; transition: text-decoration-color .2s",
         }
         folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
@@ -1081,10 +1086,19 @@ class TheUnderlinedLinks(unittest.TestCase):
                 ('a "near"', "its underline is 1.61:1 on its ground"),
                 ('a "gone"', "hover takes its underline away"),
                 ('a "fade"', "hover fades its underline from 15.91:1 to 2.85:1"),
+                ('a "dims"', "hover fades its underline from 15.91:1 to 2.41:1"),
             ],
             done.stdout + done.stderr,
         )
-        self.assertEqual(found["unjudged"], [])
+        self.assertEqual(
+            [(m["where"], m["what"]) for m in found["unjudged"]],
+            [
+                (
+                    'a "drawn"',
+                    "on hover, a gradient, a shadow or a pseudo-element may draw its line",
+                )
+            ],
+        )
 
 
 class TheTableForm(unittest.TestCase):

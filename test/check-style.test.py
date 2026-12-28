@@ -358,6 +358,18 @@ class RecordsOnAPage(unittest.TestCase):
                     "a { color: #b91c1c; text-decoration: none; background: linear-gradient(red, red) 0 100% / 100% 1px no-repeat }",
                     words,
                 ): "not judged",
+                (
+                    "a { color: #b91c1c; text-decoration: underline transparent }",
+                    words,
+                ): "fail",
+                (
+                    "a { color: #b91c1c; text-decoration: none; box-shadow: 0 1px 0 0 }",
+                    words,
+                ): "not judged",
+                (
+                    "a { color: #b91c1c; text-decoration: none; box-shadow: inset 0 -1px 0 }",
+                    words,
+                ): "not judged",
                 ("a { color: #1d4ed8; text-decoration: none }", words): "no match",
                 (
                     "a { color: #b91c1c; text-decoration: none; border: 1px solid }",
@@ -392,6 +404,10 @@ class RecordsOnAPage(unittest.TestCase):
                     words,
                 ): "fail",
                 (
+                    "a { text-decoration: none; display: inline-block; background: #3498db; border-bottom: 3px solid }",
+                    words,
+                ): "no match",
+                (
                     "a { text-decoration-thickness: 4px }",
                     '<nav><a href="#a">Rooms</a></nav>',
                 ): "no match",
@@ -409,6 +425,15 @@ class RecordsOnAPage(unittest.TestCase):
                 ("a { text-underline-offset: 0.05em }", words): "fail",
                 ("a { text-underline-offset: 0.3em }", words): "fail",
                 ("a { text-underline-position: from-font }", words): "pass",
+                (
+                    "a { text-underline-position: from-font; text-underline-offset: 2px }",
+                    words,
+                ): "not judged",
+                ("a { text-underline-position: under }", words): "pass",
+                (
+                    "a { text-underline-position: under; text-underline-offset: 4px }",
+                    words,
+                ): "fail",
                 (
                     "a { text-decoration: none; border-bottom: 1px solid; padding-bottom: 4px }",
                     words,
@@ -2283,6 +2308,12 @@ class Records(unittest.TestCase):
 
 
 class Table(unittest.TestCase):
+    def test_a_name_may_stand_on_a_longer_one_defined_above_it_960(self):
+        (block,) = style.parse(
+            "define $long-name = css:p\ndefine $mid = $long-name, b\nA | $mid | tag | = p\n"
+        )
+        self.assertEqual(block.rules[0].select.text, "css:p, b")
+
     def test_a_bad_table_names_its_line(self):
         for text, why in (
             ("A | css:p | $gap | = 0", r"line 1: \$gap is not defined above"),

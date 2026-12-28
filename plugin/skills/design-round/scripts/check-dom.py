@@ -319,7 +319,18 @@ ICON_FACTS = {
     "cornerTurn": 40,
 }
 # guess, #960
-LINK_FACTS = {"tail": 40, "cueReach": 30, "sameDigits": 6, "leastDigits": 7}
+LINK_FACTS = {
+    "tail": 40,
+    "cueReach": 30,
+    "leadWords": 4,
+    "sameDigits": 6,
+    "leastDigits": 7,
+    "leastAbroad": 8,
+    "leastTrunk": 9,
+    "mostTrunk": 12,
+    "bareTrunk": [10, 11],
+    "mostDigits": 15,
+}
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 ORIENTED = "under orientation"
 ORIENTATIONS = dict(
@@ -508,11 +519,12 @@ const nameHelpers = () => {
     if (label) return label;
     return el.labels ? squash([...el.labels].map((l) => l.textContent).join(' ')) : '';
   };
+  const boxed = (el) => (el.parentElement && getComputedStyle(el).display === 'contents' ? boxed(el.parentElement) : el);
+  const isRead = (el) => boxed(el).checkVisibility({ visibilityProperty: true });
   const accessible = (el) => {
     const label = labelOf(el);
     if (label) return label;
     const said = [];
-    const isRead = (n) => n.checkVisibility({ visibilityProperty: true });
     const hidden = !isRead(el);
     const walk = (n) => {
       if (n.nodeType === Node.TEXT_NODE) return said.push(n.textContent);
@@ -524,7 +536,7 @@ const nameHelpers = () => {
     walk(el);
     return squash(said.join(' '));
   };
-  return { squash, labelOf, accessible };
+  return { squash, labelOf, accessible, isRead, boxed };
 };
 """
 
@@ -685,7 +697,7 @@ STAMP_JS = (
     return false;
   };
   const inFooters = new Set([...document.querySelectorAll('footer a[href]')].map((a) => a.href));
-  const elsewhere = (a) => a.href.split('#')[0] !== location.href.split('#')[0];
+  const elsewhere = (a) => a instanceof HTMLAnchorElement && a.href.split('#')[0] !== location.href.split('#')[0];
   const range = document.createRange();
   for (const line of lines) {
     const held = line.filter((t) => t.textContent.trim());
@@ -908,7 +920,7 @@ HEADINGS_JS = (
   const top = Math.min(...under.map((h) => h.level));
   const sections = under.filter((h) => h.level === top).map((h) => h.el);
   const targetOf = (a) => {
-    if (a.href.split('#')[0] !== location.href.split('#')[0] || a.hash.length < 2) return null;
+    if (!(a instanceof HTMLAnchorElement) || a.href.split('#')[0] !== location.href.split('#')[0] || a.hash.length < 2) return null;
     try { return document.getElementById(decodeURIComponent(a.hash.slice(1))); } catch (e) { return null; }
   };
   const headed = (target) => sections.find((h) => h.contains(target) || target.nextElementSibling === h) ?? sections.find((h) => target.contains(h));
@@ -1379,36 +1391,37 @@ LINKS_JS = (
     + page_icons.ICONS_JS
     + NAMES_JS
     + r"""
-({ iconMeasures, tail, cueReach, sameDigits, leastDigits, ...options }) => {
-  const { css, box, set, drawn, boxed, NAV } = pageHelpers(options);
-  const { squash, accessible } = nameHelpers();
-  const { all: icons, nameOf, isSvg } = iconHelpers(iconMeasures);
+({ iconMeasures, tail, cueReach, leadWords, sameDigits, leastDigits, leastAbroad, leastTrunk, mostTrunk, bareTrunk, mostDigits, ...options }) => {
+  const { css, box, px, set, drawn, boxed, NAV } = pageHelpers(options);
+  const { squash, accessible, isRead, boxed: boxOf } = nameHelpers();
+  const { all: icons, words, nameOf, isSvg } = iconHelpers(iconMeasures);
   const { logo, iconMost } = iconMeasures;
   const decoded = (text) => {
     try { return decodeURIComponent(text); } catch { return text; }
   };
-  const announced = (a) => a.checkVisibility({ visibilityProperty: true }) && !a.closest('[aria-hidden=true], [inert]');
-  const links = [...document.querySelectorAll('a[href]')];
+  const announced = (a) => isRead(a) && !a.closest('[aria-hidden=true], [inert]');
+  const links = [...document.querySelectorAll('a[href]')].filter((a) => a instanceof HTMLAnchorElement);
   const generated = (el, side) => (/"((?:[^"\\]|\\.)*)"$/.exec(css(el, side).content) || ['', ''])[1];
   const nameOfLink = (a) => {
     if (a.hasAttribute('aria-label') || a.hasAttribute('aria-labelledby')) return accessible(a);
     return squash([generated(a, '::before'), accessible(a), generated(a, '::after')].join(' ')) || squash(a.title);
   };
 
-  const read = links.filter((a) => announced(a) && !/^javascript:/i.test(a.href));
-  const address = (a) => a.href.replace(/^http:/, 'https:').replace(/\/(index\.html?)?(?=$|[?#])/i, '').replace(/#$/, '');
+  const announcedLinks = links.filter((a) => announced(a) && !/^javascript:/i.test(a.href));
+  const address = (a) => a.href.replace(/^https?:\/\/(www\.)?/i, 'https://').replace(/\/(index\.html?)?(?=$|[?#])/i, '').replace(/#$/, '');
   const leadsTo = new Map();
-  for (const a of read) {
+  const named = announcedLinks.filter((a) => !a.matches('[role]:not([role=link])'));
+  for (const a of named) {
     const name = nameOfLink(a).toLowerCase();
     if (name) leadsTo.set(name, (leadsTo.get(name) || new Set()).add(address(a)));
   }
-  if (read.length > 1) for (const a of read) {
+  if (named.length > 1) for (const a of named) {
     const to = leadsTo.get(nameOfLink(a).toLowerCase());
     if (to) set(a, 'name-leads-to', [...to].join(' '));
   }
 
   const base = document.querySelector('base[target]')?.target || '';
-  for (const a of read) {
+  for (const a of announcedLinks) {
     const target = a.target || base;
     if (!target || /^_(self|parent|top|unfencedtop)$/i.test(target) || document.querySelector(`iframe[name="${CSS.escape(target)}"]`)) continue;
     set(a, 'new-tab', nameOfLink(a));
@@ -1426,7 +1439,7 @@ LINKS_JS = (
   let last = null;
   while (walk.nextNode()) {
     const n = walk.currentNode, isBreak = n.nodeName === 'BR';
-    if (!isBreak && (n.nodeType !== Node.TEXT_NODE || n.parentElement.closest(NOT_PROSE) || !drawn(n.parentElement))) continue;
+    if (!isBreak && (n.nodeType !== Node.TEXT_NODE || n.parentElement.closest(NOT_PROSE) || !drawn(boxOf(n.parentElement)))) continue;
     if (!isBreak && !/\S/.test(n.data) && !passages.has(blockOf(n))) continue;
     const block = blockOf(n);
     if (!passages.has(block)) passages.set(block, { block, text: '', nodes: [] });
@@ -1459,13 +1472,23 @@ LINKS_JS = (
     return !!target && (target.matches('dfn, dt, dd, [role=term]') || !!target.querySelector(':scope > dfn, :scope > dt'));
   };
   const SENTENCE_END = /[.!?\u2026\u3002]["'\u201d\u2019)\]]*\s*$/;
+  const TITLE_END = /\b(dr|mr|mrs|ms|prof|st|vs|e\.g|i\.e)\.\s*$/i;
+  const LIST_GAP = /^\s*([|\u00b7\u2022/]\s*)?$/;
   for (const { block, text, links: held } of inOrder) {
     if (!held.length || block.closest(NAV)) continue;
     const linked = held.reduce((n, { start, end }) => n + letters(text.slice(start, end)), 0);
     const around = letters(text) - linked;
-    if (!around || (linked > around && !SENTENCE_END.test(text))) continue;
-    const counted = held.filter((link) => !isReference(link));
-    const sentences = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)];
+    const lead = text.slice(0, held[0].start);
+    const led = (lead.match(/\p{L}+/gu) || []).length >= leadWords && !/:\s*$/.test(lead);
+    if (!around || (linked > around && !led && !SENTENCE_END.test(text))) continue;
+    const listed = (at) => held[at] && held[at + 1] && LIST_GAP.test(text.slice(held[at].end, held[at + 1].start));
+    const counted = held.filter((link, at) => !isReference(link) && !listed(at) && !listed(at - 1));
+    const sentences = [];
+    for (const { index, segment } of new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)) {
+      const last = sentences.at(-1);
+      if (last && TITLE_END.test(last.segment)) last.segment += segment;
+      else sentences.push({ index, segment });
+    }
     set(block, 'paragraph-links', counted.length);
     set(block, 'sentence-links', Math.max(...sentences.map(({ index, segment }) => counted.filter(({ start }) => start >= index && start < index + segment.length).length)));
   }
@@ -1486,7 +1509,7 @@ LINKS_JS = (
   const GEOMETRY = ['d', 'points', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'href'];
   const keyOf = (el) => {
     if (el.tagName === 'IMG') return el.currentSrc || el.src;
-    if (!isSvg(el)) return ['::before', '::after'].map((side) => css(el, side).content).join(' ') + squash(el.textContent) + css(el).maskImage;
+    if (!isSvg(el)) return ['::before', '::after'].map((side) => css(el, side).content).join(' ') + squash(el.textContent) + css(el).maskImage + css(el).backgroundImage;
     return [...el.querySelectorAll('use, path, circle, ellipse, rect, line, polyline, polygon')]
       .map((shape) => shape.localName + GEOMETRY.map((name) => shape.getAttribute(name) ?? '').join(',')).join(';');
   };
@@ -1494,17 +1517,22 @@ LINKS_JS = (
     const { passage, held } = linkOf.get(a);
     const lastWords = passage.nodes.filter(({ link, start, end }) => link === a && /[\p{L}\p{N}]/u.test(passage.text.slice(start, end))).at(-1)?.node ?? a;
     const after = a.nextSibling?.nodeType === Node.TEXT_NODE && !/\S/.test(a.nextSibling.data) ? a.nextSibling.nextSibling : a.nextSibling;
-    const found = icons.filter((el) => a.contains(el) || el === after).map((el) => {
+    const fonts = [...a.querySelectorAll('i, span')].filter((el) => !icons.includes(el) && !el.childNodes.length && drawn(el));
+    const found = [...icons.filter((el) => a.contains(el) || el === after), ...fonts].map((el) => {
       const name = nameOf(el);
       return { key: keyOf(el), external: EXTERNAL.test(name), onward: ONWARD.test(name), trails: !!(lastWords.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) };
     });
+    for (const el of [a, ...a.querySelectorAll('span')]) {
+      const { backgroundImage, paddingLeft, paddingRight } = css(el);
+      if (/url\(/.test(backgroundImage) && el.childNodes.length) found.push({ key: backgroundImage, external: EXTERNAL.test(words(el.className, backgroundImage)), trails: px(paddingRight) > px(paddingLeft) });
+    }
     const glyph = GLYPH.exec(passage.text.slice(held.start, held.end));
     if (glyph) found.push({ key: glyph[0], external: true });
     for (const el of [a, ...a.querySelectorAll('span')]) for (const side of ['::before', '::after']) {
       const cs = css(el, side), text = generated(el, side);
       const art = [cs.content, cs.backgroundImage, cs.maskImage].join(' ');
       if (/^(none|normal)$/.test(cs.content) || cs.display === 'none' || /[\p{L}\p{N}]/u.test(text) || !(/url\(/.test(art) || /\S/.test(text))) continue;
-      found.push({ key: art, external: GLYPH.test(text) || EXTERNAL.test(art.toLowerCase().replace(/[^a-z0-9]+/g, ' ')), onward: ONWARD.test(text), trails: side === '::after' });
+      found.push({ key: art, external: GLYPH.test(text) || EXTERNAL.test(words(art)), onward: ONWARD.test(text), trails: side === '::after' });
     }
     return found;
   };
@@ -1534,7 +1562,7 @@ LINKS_JS = (
     [/^(ics|gpx|kml|kmz|exe|msi|dmg|pkg|apk|deb|rpm|iso)$/, null],
   ];
   const extension = (path) => (/\.([a-z0-9]{2,5})$/i.exec(path) || ['', ''])[1].toLowerCase();
-  for (const a of read) {
+  for (const a of announcedLinks) {
     const saves = a.hasAttribute('download');
     const ext = (saves && extension(a.download)) || (/^(https?|file):$/.test(a.protocol) ? extension(a.pathname) : '');
     const format = FORMATS.find(([exts]) => exts.test(ext));
@@ -1553,24 +1581,26 @@ LINKS_JS = (
     set(a, 'file-format', new RegExp(`(?<![\\p{L}\\d])(${words})(?![\\p{L}\\d])`, 'iu').test(said) ? 1 : 0);
   }
 
-  const cue = (words) => new RegExp(`(?<!\\p{L})(${words})(?!\\p{L})[^\\d\\n]*$`, 'iu');
+  const cue = (words, until = '') => new RegExp(`(?<!\\p{L})(${words})(?!\\p{L})[^\\d\\n${until}]*$`, 'iu');
   const CALL = cue('t|tel|telephone|phone|call|ring|mobile|mob|cell|hotline|helpline|reception|tel\u00e9fono|tfno|m\u00f3vil|ll\u00e1m\\p{L}*|t\u00e9l|t\u00e9l\u00e9phone|appel\\p{L}*|telefon|telefono|chiama\\p{L}*|telefone|ligue|bel');
-  const NOT_CALL = cue('f|fax|telefax|whatsapp|sms|text|isbn|issn|vat|iban|swift|sort code|account|card|ref|reference|order|invoice|registration|registered|company|charity|licen[cs]e|(booking|serial|part|model) (no|number|code|ref)|e\\.?g|example|such as|like|sku|id');
-  const CANDIDATE = /(?:\(?\+)?\(?\d[\d ().\u00a0\u2009\u202f\u2011\u2013-]{4,24}\d/g;
+  const NOT_CALL = cue('f|fax|telefax|whatsapp|sms|text|isbn|issn|vat|iban|swift|sort code|account|card|ref|reference|order|invoice|registration|registered|company|charity|licen[cs]e|(booking|serial|part|model) (no|number|code|ref)|e\\.?g|example|such as|like|sku|id', '?!');
+  const CANDIDATE = /(?:\+\d[\d ]{1,6}|0\d{1,4}) ?\/ ?\d[\d -]{3,12}\d|(?:\(?\+)?\(?\d[\d ().\u00a0\u2009\u202f\u2011\u2013-]{4,24}\d/g;
   const NORTH_AMERICAN = /^(1[ .-]?)?(\([2-9]\d\d\) ?|[2-9]\d\d[ .-])\d{3}[ .-]\d{4}$/;
+  const DATE = /^\d{1,2}([./-])\d{1,2}\1(19|20)\d\d(?!\d)/;
   const isNumber = (said, before, tel) => {
     const digits = said.replace(/\D/g, '');
-    if (digits.length < leastDigits || digits.length > 15) return false;
+    if (digits.length < leastDigits || digits.length > mostDigits || DATE.test(said)) return false;
     if (tel) return true;
     if (NOT_CALL.test(before) && !CALL.test(NOT_CALL.exec(before)[0])) return false;
-    if (/^\(?\+/.test(said) || (/^\(?00/.test(said) && digits.length > 9)) return digits.length > 7;
-    return /^\(?0[1-9]/.test(said) && [10, 11].includes(digits.length) || NORTH_AMERICAN.test(said) || CALL.test(before);
+    if (/^\(?\+/.test(said) || (/^\(?00/.test(said) && digits.length - 2 >= leastAbroad)) return digits.length >= leastAbroad;
+    const trunk = /\D/.test(said) ? digits.length >= leastTrunk && digits.length <= mostTrunk : bareTrunk.includes(digits.length);
+    return (/^\(?0[1-9]/.test(said) && trunk) || NORTH_AMERICAN.test(said) || CALL.test(before);
   };
   const phones = new Map();
   for (const { block, text, nodes } of inOrder) {
     for (const found of text.matchAll(CANDIDATE)) {
       const said = found[0], at = found.index, end = at + said.length;
-      if (/[\p{L}\p{N}\p{Sc}#.,/_=-]$/u.test(text.slice(0, at)) || /^([\p{L}\p{N}%/]|[.,]\d)/u.test(text.slice(end))) continue;
+      if (/[\p{L}\p{N}\p{Sc}#.,/_=-]$/u.test(text.slice(0, at)) || /^([\p{L}\p{N}%/]|[.,:]\d)/u.test(text.slice(end))) continue;
       const { link, holder } = nodes.find((n) => n.end > at + said.search(/\d/));
       const href = link ? link.getAttribute('href').trim() : '';
       if (/^(sms|whatsapp):|wa\.me|whatsapp\.com/i.test(href)) continue;
@@ -1578,7 +1608,7 @@ LINKS_JS = (
       const before = /\p{L}/u.test(line) ? line : squash(block.previousElementSibling?.textContent || '');
       const tel = /^tel:/i.test(href);
       if (!isNumber(said, before.slice(-cueReach), tel)) continue;
-      const to = tel ? `tel:${decoded(href.slice(4)).split(/[;,]/)[0].replace(/[\s().-]/g, '')}` : 'no phone link';
+      const to = tel ? `tel:${decoded(href.slice(4)).split(/[;,]/)[0].replace(/\((?!0\))|(?<!\(0)\)|[\s.-]/g, '')}` : 'no phone link';
       const where = link || holder;
       phones.set(where, [...(phones.get(where) || []), { said: `${squash(said)} \u2192 ${to}`, same: !tel || to.endsWith(said.replace(/\D/g, '').slice(-sameDigits)) }]);
     }
