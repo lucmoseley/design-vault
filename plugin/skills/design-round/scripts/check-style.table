@@ -106,7 +106,7 @@ vault.native-accent | $browser-drawn-progress where style:accent-color != auto |
 under each scheme
 vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-c | >= 0.08
 vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-c | >= 0.08
-# guess, #948: Tailwind 4's red-600 is 0.583, and its 700 steps are 0.555 or darker ruling:R948-1
+# guess, #948 ruling:R948-1
 vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-l | <= 0.59
 vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-l | <= 0.59
 vault.text-colour-strength | $hued-line where style:font-size >= 24px | contrast | >= 3
