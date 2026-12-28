@@ -2,6 +2,7 @@ import base64
 import concurrent.futures
 import contextlib
 import io
+import itertools
 import json
 import os
 import subprocess
@@ -554,13 +555,16 @@ class Flicker(unittest.TestCase):
             "at two rates": ((4, 0), (8, 0)),
             "staggered": ((5, 0), (5, 1 / 3), (5, 2 / 3)),
         }.items():
-            for fps in (60, 30):
+            for fps, ground in itertools.product((60, 30), ("still", "cut", "pulsing")):
                 t = np.arange(0, 2, 1 / fps)
                 rgb = np.ones((len(t), 30, 64, 3))
+                rgb[
+                    {"still": t < 0, "cut": t >= 1, "pulsing": t % 1 >= 0.5}[ground]
+                ] = 0.6
                 for i, (hz, lag) in enumerate(dots):
                     on = (t * hz + lag) % 1 >= 0.5
                     rgb[:, 10:14, 10 + 5 * i : 14 + 5 * i] = on[:, None, None, None]
-                with self.subTest(name=name, fps=fps):
+                with self.subTest(name=name, fps=fps, ground=ground):
                     self.assertEqual(
                         {
                             int(x / flow.CELL_PX - 10) // 5
