@@ -299,6 +299,7 @@ class Score(unittest.TestCase):
 
     def test_the_vault_critics_are_told_of_the_shots_they_get(self):
         for call in self.judged[2:4]:
+            self.assertNotIn("No change for the sake", call["prompt"])
             self.assertIn("shot-01", call["prompt"])
             self.assertNotIn("desktop-", call["prompt"])
             self.assertNotIn("{EXTRA_FILES}", call["prompt"])

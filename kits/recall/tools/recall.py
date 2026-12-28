@@ -5,7 +5,7 @@
   packets   make each page's packet: its shots, brief and parts map
   confirm   a second reader on each known fault: does the page have it?
   critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass),
-            A to F and O variants of W (README.md)
+            O the earlier whole-page critic, A to F its variants (README.md)
   match     three text-only scorers a page: which findings name each known fault
   group     one text-only scorer a page: which findings name the same fault
   real      two readers a page, a third on their splits: is each grouped fault there?
@@ -50,7 +50,7 @@ import siblings  # noqa: E402
 CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-sonnet-5-6")
 STORE = {"W": "whole-page", "T": "type"}
-VAULT_PROMPTS = {"W": "WM", "T": "TT1"}
+VAULT_PROMPTS = {"W": "WM", "T": "TM"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
 LENSES = "lenses.md"
 ALL_BUT_RECORDS = (*WHOLE_FILES, LENSES)
@@ -62,7 +62,6 @@ VARIANT_RULES = {
     "D": None,
     "E": (LENSES,),
     "F": None,
-    # #941
     "O": None,
 }
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")

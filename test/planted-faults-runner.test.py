@@ -126,6 +126,7 @@ class UsageLimit(unittest.TestCase):
         self.assertFalse((folder / "result.json").exists())
 
 
+REAL_LOOK = pathlib.Path(HERE, "fixtures/look-first/transcript.jsonl")
 LIST = "## The look\n\n- Header: too small."
 BRIEF, SHOT, RULE = "brief.md", "shots/shot-01.png", "rules/records.md"
 
@@ -157,14 +158,13 @@ class LookFirst(unittest.TestCase):
         looked = {"events": [*LOOKED, *read(RULE)], "text": answer}
         early = {"events": [*read(RULE), *LOOKED], "text": answer}
         serve_fake(self, [early, looked])
-        self.folder = pathlib.Path(self.runner.WORK, "runs/r1/WM/c01")
-        for name in (BRIEF, SHOT, RULE):
+        self.folder = pathlib.Path(self.runner.WORK, "packet")
+        for name in (BRIEF, "brief-tone.md", "parts.txt", SHOT):
             (self.folder / name).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / name).write_text("x")
-        self.runner.fill = lambda *_: None
 
-    def faults(self, *events):
-        return self.runner.look_first.faults(events, self.folder)
+    def breaches(self, *events):
+        return self.runner.look_first.order_breaches(events, self.folder)
 
     def run_critic(self, critic):
         with contextlib.redirect_stdout(io.StringIO()) as out:
@@ -173,26 +173,35 @@ class LookFirst(unittest.TestCase):
         return out.getvalue(), len(self.calls.read_text().splitlines())
 
     def test_a_list_written_after_the_look_and_before_the_rules_passes(self):
-        self.assertEqual(self.faults(*LOOKED, *read(RULE)), [])
+        self.assertEqual(self.breaches(*LOOKED, *read(RULE)), [])
 
     def test_a_rule_opened_before_the_list_is_named(self):
         early = ["opened records.md before writing its list"]
-        self.assertEqual(self.faults(*read(RULE), *LOOKED), early)
+        self.assertEqual(self.breaches(*read(RULE), *LOOKED), early)
 
     def test_a_search_of_the_folder_before_the_list_is_named(self):
-        self.assertEqual(len(self.faults(*read(".", tool="Grep"), *LOOKED)), 1)
+        self.assertEqual(len(self.breaches(*read(".", tool="Grep"), *LOOKED)), 1)
 
     def test_an_image_not_shown_before_the_list_is_named(self):
         unseen = ["wrote its list before seeing shot-01.png"]
-        self.assertEqual(self.faults(*read(BRIEF), *wrote(), *read(SHOT)), unseen)
+        self.assertEqual(self.breaches(*read(BRIEF), *wrote(), *read(SHOT)), unseen)
         failed = read(SHOT, is_error=True)
-        self.assertEqual(self.faults(*read(BRIEF), *failed, *wrote()), unseen)
+        self.assertEqual(self.breaches(*read(BRIEF), *failed, *wrote()), unseen)
 
     def test_a_list_never_written_is_named(self):
         shown = [*read(BRIEF), *read(SHOT)]
-        for words in ("I have my list.", "## The look\n"):
-            said = self.faults(*shown, *wrote(words))
+        for words in ("I have my list.", "## The look\n\nIt follows the rules."):
+            said = self.breaches(*shown, *wrote(words))
             self.assertEqual(said, ["never wrote its list"])
+
+    def test_a_real_critics_transcript_reads_as_written(self):
+        real = REAL_LOOK.read_text().splitlines()
+        (self.folder / SHOT).rename(self.folder / "shots/shot-01.jpg")
+        events = [json.loads(line) for line in real]
+        self.assertEqual(self.breaches(*events), [])
+        listed = next(i for i, line in enumerate(real) if "## The look" in line)
+        late = events[:listed] + events[listed + 1 :] + [events[listed]]
+        self.assertIn("opened records.md before writing its list", self.breaches(*late))
 
     def test_a_look_first_critic_that_opened_a_rule_early_is_run_again(self):
         out, calls = self.run_critic("WM")
@@ -200,7 +209,6 @@ class LookFirst(unittest.TestCase):
         self.assertEqual(calls, 2)
 
     def test_only_a_look_first_critic_is_held_to_the_order(self):
-        (self.folder.parents[1] / "WB/c01").mkdir(parents=True)
         self.assertEqual(self.run_critic("WB")[1], 1)
 
 
@@ -209,11 +217,11 @@ class WholePrompts(unittest.TestCase):
     def test_a_whole_prompt_takes_no_shared_head(self):
         runner = load_runner(tempfile.gettempdir())
         page = next(iter(runner.CID))
-        for critic in ("WM", "WB", "WV0", "TT1", "TN", "W"):
+        for critic in ("WM", "WB", "WV0", "TT1", "W"):
             prompt = runner.prompt_for(critic, page)
             self.assertEqual(prompt.count("You are a fresh design critic"), 1, critic)
             self.assertIn("reply with only one JSON object", prompt, critic)
-            hides = critic in ("WB", "WV0", "W")
+            hides = critic != "WM"
             for words in ("Out of scope: scripts", "No change for the sake of change"):
                 self.assertEqual(words in prompt, hides, critic)
 

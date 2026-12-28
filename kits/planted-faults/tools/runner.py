@@ -113,7 +113,7 @@ PROMPT = {
     "WV0": "WO",
     "WV1": "WO",
 }
-WHOLE_PROMPTS = ("TT1", "WM", "WO")
+WHOLE_PROMPTS = ("WM", "WO")
 LOOK_FIRST = ("WM",)
 BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1")}
 GATE = {
@@ -283,7 +283,7 @@ def run_child(
         answered = parsed is not None and expect in parsed
         missing = valid(parsed) if valid and answered else []
         if look_first_check and answered:
-            missing = missing + look_first.faults(events, folder)
+            missing = missing + look_first.order_breaches(events, folder)
         if missing:
             (folder / "transcript.jsonl").rename(folder / f"transcript-{attempt}.jsonl")
             log(
@@ -330,7 +330,7 @@ def critic_job(run, critic, cid, *, packet=None, settled=None):
         prompt_for(critic, NAME[cid]),
         READ_ONLY,
         "findings",
-        look_first_check=critic in LOOK_FIRST,
+        look_first_check=PROMPT.get(critic, critic) in LOOK_FIRST,
     )
     log("done" if ok else "FAILED", f"r{run} {critic} {cid}")
     return ok

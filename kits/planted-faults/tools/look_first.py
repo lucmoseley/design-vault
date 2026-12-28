@@ -1,7 +1,7 @@
 import re
 
 HEADING = "The look"
-LIST = re.compile(rf"^#+ {HEADING}\s*\n\s*\S", re.MULTILINE)
+LIST = re.compile(rf"^#+ {HEADING}$.*?^- \S", re.MULTILINE | re.DOTALL)
 
 
 def blocks(events):
@@ -11,7 +11,7 @@ def blocks(events):
             yield from content
 
 
-def faults(events, folder):
+def order_breaches(events, folder):
     folder = folder.resolve()
     look = {folder / "brief.md", *(folder / "shots").iterdir()}
     asked, shown, early = {}, set(), []

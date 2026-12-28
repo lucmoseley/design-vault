@@ -35,9 +35,9 @@ The work folder is swept 24 hours after its last write, so tally before then. Ea
 Each runs in a confined child that holds one page's shots, a two-line brief naming the page and its user, and its own rules. None sees an issue, a commit or a known fault.
 
 - `P`, plain: no vault rule, asked for every fault a good designer would fix.
-- `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map. Their prompts are the planted-fault kit's (`WM.md` and `TT1.md` in `kits/planted-faults/prompts/`), so a change to the critic steps in `design-critique/SKILL.md` moves no score until those carry it.
-- `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
+- `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map. Their prompts are the planted-fault kit's (`WM.md` and `TM.md` in `kits/planted-faults/prompts/`), so a change to the critic steps in `design-critique/SKILL.md` moves no score until those carry it.
   `W` looks first: it writes out its list of faults before it opens a rule, and a run whose transcript shows another order is refused and run again (`look_first.py` in that kit's `tools/`).
+- `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
 - `O`, the whole-page critic that opened the rules first and was told to drop what it could not defend, and `A` to `F`, the variants of it that found which part hid faults (#829). Their prompts are frozen in `prompts/` as they were scored, so an edit to `W`'s moves only `W`:
 
 | Variant | `O`, but |
@@ -61,7 +61,7 @@ A round also gives its critics the project's rules, the direction, the tone line
 - **`sign-flip p over pages`** takes each page as one item, all its versions together.
 - **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
 
-`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. The `h` ids are the private pages'.
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool: 6.71 faults worth fixing a page against 5.93 and 4.98, with 4.29 absent against 1.59 and 1.23. The `h` ids are the private pages'.
 
 ## Attribution
 
