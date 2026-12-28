@@ -18,7 +18,7 @@ MATCHED = (("full", 2), ("full or part", 1))
 VERDICTS = ("fix", "minor", "absent", "unsure")
 REAL = VERDICTS[:2]
 VOTES = 2  # guess, #828
-SURE = 0.05  # #828
+SURE = 0.05  # guess, #828
 
 
 def private_half(body):

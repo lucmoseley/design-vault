@@ -89,7 +89,7 @@ VARIANT_RULES = {
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
 MATCHERS = (1, 2, 3)  # guess, #828
 CRITICS = "P=4,W,T,G"  # guess, #828
-RUNS = 2  # #942
+RUNS = 2  # measured, detects 0.43 a page, #942
 JOBS = 3  # guess, #828
 SETTLE_MS = 2500  # guess, #828
 USAGE = (
@@ -417,6 +417,8 @@ def pin_digests(critics):
             f"{', '.join(moved)}: the prompt, rules or model changed since this work folder's runs began: start again in a new RECALL_WORK"
         )
     dump(WORK / "digests.json", held | given)
+    if not (WORK / "commit.json").exists():
+        dump(WORK / "commit.json", regression.head(VAULT))
     return given
 
 
@@ -841,6 +843,7 @@ def tally(chosen, pooled_runs):
     digests = load_json(WORK / "digests.json", {}) if whole else {}
     out = {
         "scored": now().isoformat(timespec="minutes"),
+        "commit": load_json(WORK / "commit.json"),
         "digests": {c: d for c, d in digests.items() if c in runs},
         "spent": spent(),
         "runs": runs,
@@ -901,8 +904,8 @@ def keep_score(out, result, chosen, runs):
         return
     kept = replies(chosen, scoring.current(runs))
     dump(PRIVATE / regression.replies_name(out.name), kept)
-    failed = result.get("regression", {}).get("failed")
-    if failed:
+    whole = set(scored_critics()) <= set(result["digests"])
+    if whole and result["regression"]["failed"]:
         before = regression.scored(SET, but=out.name)
         print(regression.file_failure(VAULT, out.name, result, before))
 
@@ -990,7 +993,7 @@ def main(argv):
     if args.mode == "due":
         try:
             return due(args.today, file=args.file)
-        except (OSError, ValueError, subprocess.SubprocessError) as e:
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError) as e:
             if not args.file:
                 raise
             said = getattr(e, "stderr", None) or e
@@ -1009,6 +1012,8 @@ def main(argv):
     elif args.mode == "critics":
         current = scoring.current(runs)
         pin_digests(current)
+        for c in current:
+            rule_files(c, WORK / "rules")
         jobs = [
             j
             for run, c in asked_runs(current)

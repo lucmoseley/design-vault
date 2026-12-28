@@ -8,6 +8,10 @@ import tempfile
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+TOOLS = ("kits/recall/tools", "plugin/skills/design-round/scripts")
+sys.path[:0] = [str(ROOT / part) for part in TOOLS]
+import regression  # noqa: E402
+
 HELD = (
     "kits/recall/tools",
     "kits/recall/prompts",
@@ -92,7 +96,10 @@ class Due(unittest.TestCase):
         return run.stdout
 
     def setUp(self):
-        self.write("set/results-1.json", {"scored": SCORED, "digests": self.digests})
+        self.write(
+            "set/results-1.json",
+            {"scored": SCORED, "commit": "a", "digests": self.digests},
+        )
         self.write("open.json", [])
         self.write("map.json", {"labels": []})
         self.write("filed.jsonl", "")
@@ -145,13 +152,17 @@ class Due(unittest.TestCase):
         self.assertIn("recall run due", self.due(day=NEXT_DAY))
 
     def test_only_the_newest_score_of_a_critic_counts(self):
-        older = {"scored": "2026-11-01T12:00+00:00", "digests": {"W": "older"}}
+        older = {
+            "scored": "2026-11-01T12:00+00:00",
+            "commit": "a",
+            "digests": {"W": "older"},
+        }
         self.write("set/results-0.json", older)
         self.addCleanup((self.tmp / "set/results-0.json").unlink)
         self.assertEqual(self.due(), "")
 
     def test_a_due_run_is_filed_once_and_only_from_mains_text(self):
-        old = {"scored": SCORED, "digests": self.digests | {"G": "old"}}
+        old = {"scored": SCORED, "commit": "a", "digests": self.digests | {"G": "old"}}
         self.write("set/results-1.json", old)
         self.assertIn("filed its ticket: #950", self.due("--file"))
         refused, call = self.filed()
@@ -169,10 +180,31 @@ class Due(unittest.TestCase):
         self.assertEqual(self.due("--file"), "")
         self.assertEqual(len(self.filed()), 2)
 
+    def test_a_failure_names_a_commit_older_than_the_score_that_landed_after_it(self):
+        start = self.rev("HEAD")
+        self.addCleanup(self.git, "reset", "-q", "--hard", start)
+        self.edit(WHOLE, "You see it for the first time", "You see it once")
+        self.git("commit", "-qam", "Reword", GIT_COMMITTER_DATE="2026-11-30T12:00Z")
+        self.edit(CHECK, "\n", "\n# reworded\n")
+        self.git("commit", "-qam", "Leave the critics alone")
+        rows = [regression.Scored("results-1.json", None, start, {"W": "old"})]
+        end = {"commit": self.rev("HEAD"), "digests": {"W": "new"}}
+        said = regression.commits_between(self.vault, rows, end)
+        self.assertRegex(said, r"^- \w+ Reword$")
+
+    def rev(self, name):
+        cmd = ["git", "-C", str(self.vault), "rev-parse", name]
+        return subprocess.check_output(cmd, text=True).strip()
+
     def test_a_check_that_cannot_run_says_so_and_stops_no_session(self):
-        self.write("set/results-1.json", {"scored": SCORED, "digests": {"W": "old"}})
-        said = self.due("--file", WFC_GH=str(self.tmp / "absent"))
-        self.assertIn("could not tell whether one is due, or file it", said)
+        self.write(
+            "set/results-1.json",
+            {"scored": SCORED, "commit": "a", "digests": {"W": "old"}},
+        )
+        unknown = "could not tell whether one is due, or file it"
+        self.assertIn(unknown, self.due("--file", WFC_GH=str(self.tmp / "absent")))
+        self.write("set/results-1.json", {"digests": self.digests})
+        self.assertIn(unknown, self.due("--file"))
 
 
 if __name__ == "__main__":

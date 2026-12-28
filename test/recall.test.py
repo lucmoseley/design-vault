@@ -346,7 +346,8 @@ class Regression(unittest.TestCase):
         kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
         kit.run("stored")
         digests = kit.read("work/digests.json") | {"W": "old"}
-        scored = {"scored": "2026-12-01T12:00+00:00", "digests": digests}
+        sha = kit.read("work/commit.json")
+        scored = {"scored": "2026-12-01T12:00+00:00", "commit": sha, "digests": digests}
         kit.write("set/results-1.json", scored)
         small = {"findings": [["0", "Header: Too small."]], "tokens": 10, "cost": 1}
         clean = {"findings": [], "tokens": 10, "cost": 1}
@@ -392,10 +393,13 @@ class Regression(unittest.TestCase):
 
     def test_a_score_without_the_private_pages_counts_as_no_run(self):
         (self.kit.tmp / "private/pages.json").rename(self.kit.tmp / "away.json")
-        out = str(self.kit.tmp / "part.json")
-        self.kit.run("tally", "--critics", self.asked, "--out", out)
+        out = str(self.kit.tmp / "results-part.json")
+        said = self.kit.run("tally", "--critics", self.asked, "--out", out).stdout
         (self.kit.tmp / "away.json").rename(self.kit.tmp / "private/pages.json")
-        self.assertEqual(self.kit.read("part.json")["digests"], {})
+        part = self.kit.read("results-part.json")
+        self.assertEqual(part["digests"], {})
+        self.assertEqual(part["regression"]["failed"], ["one plain run"])
+        self.assertNotIn("ticket", said)
 
     def test_the_replies_are_kept_for_the_next_run(self):
         kept = self.kit.read("private/replies-2.json")
@@ -418,7 +422,11 @@ class Regression(unittest.TestCase):
         kit = Kit()
         self.addCleanup(shutil.rmtree, kit.tmp)
         kit.run("stored")
-        old = {"scored": "2026-12-01T12:00+00:00", "digests": {"W": "old"}}
+        old = {
+            "scored": "2026-12-01T12:00+00:00",
+            "commit": "a",
+            "digests": {"W": "old"},
+        }
         kit.write("set/results-1.json", old)
         said = kit.run("stored", code=1).stderr
         self.assertIn("no replies of W in", said)
@@ -445,6 +453,19 @@ class Order(unittest.TestCase):
                 said = kit.run("critics", "--critics", critic, "--jobs", "1", code=1)
                 self.assertIn("never wrote its list", said.stdout)
         kit.run("critics", "--critics", "O,T", "--jobs", "1")
+
+
+# #944
+class RuleCut(unittest.TestCase):
+    def test_critics_running_side_by_side_each_get_their_rules(self):
+        kit = Kit()
+        self.addCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.serve({"findings": []})
+        kit.run("critics", "--critics", "A,B,D,F,O", "--jobs", "5")
+        for critic, held in (("A", 4), ("B", 4), ("D", 6), ("F", 6), ("O", 6)):
+            rules = list((kit.work / f"runs/r1/{critic}/p01/rules").iterdir())
+            self.assertEqual(len(rules), held, critic)
 
 
 # #829

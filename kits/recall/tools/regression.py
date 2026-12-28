@@ -7,16 +7,22 @@ import re
 import subprocess
 from typing import NamedTuple
 
+from fail_open import fail_open
+
 MAP = "827"
+OPEN_LIMIT = "1000"  # guess, #944
+GH_TIMEOUT_S = 15  # guess, #944
+FILER_TIMEOUT_S = 40  # guess, #944
 SIMILAR = re.compile(r"re-run with --distinct-from ([\d,]+)")
 LABELS = ("wayfinder:task", "takes:implement", "kind:ticket")
 MAIN = "refs/remotes/origin/main"
 READ_BY_CRITICS = ("plugin/skills", "kits/planted-faults", "kits/recall")
 CRITIC_TEXT = (
-    "plugin/skills/design-critique",
+    "plugin/skills/*.md",
     "plugin/skills/design-round/scripts/gate*.js",
     "kits/planted-faults/prompts",
     "kits/planted-faults/tools",
+    "kits/recall/prompts",
     "kits/recall/tools",
 )
 RUN_TITLE = "Run the recall set: what a vault critic reads has changed"
@@ -73,6 +79,7 @@ none open: the test is #942's delegated decision.
 class Scored(NamedTuple):
     name: str
     at: datetime.datetime
+    commit: str
     digests: dict
 
 
@@ -82,7 +89,7 @@ def scored(folder, *, but=None):
         data = json.loads(f.read_text())
         if f.name != but and data.get("digests"):
             at = datetime.datetime.fromisoformat(data["scored"])
-            rows.append(Scored(f.name, at, data["digests"]))
+            rows.append(Scored(f.name, at, data["commit"], data["digests"]))
     return sorted(rows, key=lambda r: r.at)
 
 
@@ -90,9 +97,9 @@ def newest(rows, critic):
     return next((r for r in reversed(rows) if critic in r.digests), None)
 
 
-def changed(rows, now):
-    last = {c: newest(rows, c) for c in now}
-    return [c for c in now if last[c] is None or last[c].digests[c] != now[c]]
+def changed(rows, given):
+    last = {c: newest(rows, c) for c in given}
+    return [c for c in given if last[c] is None or last[c].digests[c] != given[c]]
 
 
 def scored_on(rows, day):
@@ -108,6 +115,10 @@ def git(vault, *args, check=True):
     return subprocess.run(cmd, capture_output=True, text=True, check=check)
 
 
+def head(vault):
+    return git(vault, "rev-parse", "HEAD").stdout.strip()
+
+
 def common_dir(vault):
     return pathlib.Path(
         git(
@@ -117,7 +128,11 @@ def common_dir(vault):
 
 
 def main_checkout(vault):
-    return common_dir(vault).parent
+    try:
+        return common_dir(vault).parent
+    except (OSError, subprocess.SubprocessError) as e:
+        fail_open(e, f"the private half is read from {vault}")
+        return vault
 
 
 def holds_main(vault):
@@ -129,20 +144,33 @@ def holds_main(vault):
 
 def gh_json(vault, *args):
     cmd = [os.environ.get("WFC_GH") or "gh", *args]
-    said = subprocess.run(cmd, cwd=vault, capture_output=True, text=True, check=True)
+    said = subprocess.run(
+        cmd,
+        cwd=vault,
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=GH_TIMEOUT_S,
+    )
     return json.loads(said.stdout)
 
 
 def run_filer(vault, cmd, body):
     return subprocess.run(
-        cmd, cwd=vault, input=body, capture_output=True, text=True, check=False
+        cmd,
+        cwd=vault,
+        input=body,
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=FILER_TIMEOUT_S,
     )
 
 
 def file_once(vault, title, body, *labels):
     with (common_dir(vault) / "recall-ticket.lock").open("w") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        fields = ("--limit", "1000", "--json", "number,title")
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        fields = ("--limit", OPEN_LIMIT, "--json", "number,title")
         for issue in gh_json(vault, "issue", "list", "--state", "open", *fields):
             if issue["title"] == title:
                 return f"its ticket is open: #{issue['number']}"
@@ -163,18 +191,20 @@ def file_run(vault, moved):
     return file_once(vault, RUN_TITLE, RUN_BODY.format(moved=", ".join(moved)))
 
 
-def commits_since(vault, rows):
-    since = [f"--since={rows[-1].at.isoformat()}"] if rows else []
+def commits_between(vault, rows, end):
+    last = [r for r in (newest(rows, c) for c in end["digests"]) if r]
+    since = [f"^{min(last, key=lambda r: r.at).commit}"] if last else []
     log = git(
         vault,
         "log",
         "--no-merges",
         "--format=- %h %s",
+        end["commit"],
         *since,
         "--",
         *CRITIC_TEXT,
     ).stdout
-    return log.strip() or "- none: only the critics' model changed"
+    return log.strip() or "- none touches a file the critics read"
 
 
 def file_failure(vault, name, result, before):
@@ -185,7 +215,7 @@ def file_failure(vault, name, result, before):
         name=name,
         below=below,
         score=json.dumps(result["regression"], indent=1),
-        commits=commits_since(vault, before),
+        commits=commits_between(vault, before, result),
     )
     held = gh_json(vault, "issue", "view", MAP, "--json", "labels")["labels"]
     urgent = [] if any(row["name"] == "urgent" for row in held) else ["urgent"]

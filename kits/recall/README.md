@@ -45,13 +45,13 @@ The vault's critics must find at least what one plain critic finds, so what they
 
 - **When it is due.** `python3 kits/recall/tools/recall.py due` hashes what each vault critic is given: its model, its prompt and the rule files cut for it. It prints `recall run due` where a hash is not the last one a `results-*.json` records under `digests`, and none was scored that day. A script, a log or a gallery entry reaches no critic, so changing one makes nothing due. A score of some of the pages, or without the private half, records no hash.
 - **Where it shows.** Every session start in this repo runs it with `--file`, which also files one ticket for the run where none is open. It speaks only where the checkout holds `main`'s critic text, and blocks nothing.
-- **What it fails on.** Fewer faults worth fixing a page than one plain run, or clearly fewer than the last scored vault: an exact sign-flip test over pages, p < 0.05. `tally` then files an urgent ticket under #827 with the commits that changed what critics read.
+- **What it fails on.** Fewer faults worth fixing a page than one plain run, or clearly fewer than the last scored vault: an exact sign-flip test over pages, p < 0.05. `tally` then files an urgent ticket under #827 with the commits to what critics read since the last scored one. A score of some of the vault's critics files nothing.
 - **What it can see.** Two runs detect a change of about 0.43 faults worth fixing a page. A pass does not show that one record did no harm: taking out every rule record moved the score by only 0.27.
 
 To run it, on `main` as it stands, in a new `RECALL_WORK`:
 
 1. Run `private` and `packets`, then the canary above.
-2. Run `stored`. It lays the last scored replies into the work folder and prints the `--critics` to give every later mode. A critic whose text changed runs twice more, as `W`, beside its last replies, `last-W`. The plain critic runs again only where its own prompt or model changed.
+2. Run `stored`. It lays the last scored replies into the work folder and prints the `--critics` to give every later mode. A critic whose text changed runs twice more, as `W`, beside its last replies, `last-W`. An unchanged critic with fewer than two stored runs is run up to two. The plain critic runs again only where its own prompt or model changed.
 3. Run `critics` to `real` in order, then `tally --out kits/recall/results-<ticket>.json`.
 4. Commit the results file, and post `regression` and `spent` from it on the run's ticket.
 
