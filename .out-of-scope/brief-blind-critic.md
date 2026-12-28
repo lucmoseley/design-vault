@@ -1,0 +1,11 @@
+# A critic that reads a first screen without the brief
+
+A design round has no separate critic that is given only a first screen, says what the page is, who it is for and why they should care, and has its answer compared with the brief. A fresh critic that holds the brief asks this, as design-critique §2's 5-second test (#807). <!-- ruling:R807-1 -->
+
+## Why this is out of scope
+
+Holding the brief does not hide the fault: on six web first screens that never say what the page is, the critic with the brief caught at least as much, at less cost.
+
+## What would reopen it
+
+A page whose first screen people misread, and which the round's critics passed. Test the critic on that page before adding it. The measurement covers no subtler gap, brand art or social images.

@@ -15,12 +15,14 @@
   .box { width: 40px; height: 40px; background: #1d4ed8; }
   .tinted { transition: all 200ms; }
   .tinted:hover { color: #1d4ed8; }
-  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: var(--none, 0s) !important; } }
+  *, ::before, ::after { transition-duration: var(--none, 0s); }
+  @media (prefers-reduced-motion: reduce) { slot::slotted(:is(:not(.x))) { transition-duration: var(--none, 0s); } }
   .pill { position: relative; left: 50%; transform: translateX(-50%); transition: all 200ms; }
   .pill:hover { background: #dbeafe; }
   @media (prefers-reduced-motion: no-preference) { .drifts { transform: translateY(var(--y, 0)); } }
   .read { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: #1d4ed8; }
   .halts.on { animation: dim 1s infinite; }
+  .md\:hover\:slow:hover { transition-duration: var(--none, 0s); }
   .listed { transition: color 200ms, transform 200ms; }
   .listed:hover { color: #1d4ed8; }
   .motion-ok .scripted { transition: transform 200ms; }
@@ -32,6 +34,10 @@
   .bar { width: 200px; height: 8px; background: #ddd; }
   .bar div { height: 8px; width: 40px; background: #1d4ed8; }
   .three { animation: dim 1s 3; }
+  .cell { display: block; width: 20px; height: 20px; background: #1d4ed8; }
+  .dropped { opacity: 0; }
+  .pulse { opacity: 0.5; animation: pulse 1s 3; }
+  @keyframes pulse { 50% { opacity: 1; } }
   .brand { animation: dim 2s infinite; }
   .brand.away { animation-play-state: paused; }
   .busy { animation: dim 1s infinite; }
@@ -69,6 +75,9 @@
   <div class="box three"></div>
   <div class="box brand"></div>
   <div class="box nudged"></div>
+  <i class="cell dropped"></i>
+  <i class="cell rolled"></i>
+  <p class="pulse">Pulse</p>
   <p class="blinks">Blinks</p>
   <div class="slides" aria-roledescription="carousel"><p class="on">One</p><p>Two</p></div>
 </section>
@@ -76,13 +85,13 @@
 <section><p class="rises">Rises</p></section>
 <script>
   if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
-    document.querySelector('.nudged').animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400);
+    document.querySelector('.dropped').remove();
+    for (const el of document.querySelectorAll('.nudged, .rolled, .pulse')) el.animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400);
   }
   setTimeout(() => document.querySelector('.gone').remove(), 900);
   const drifts = document.querySelector('.drifts'), read = document.querySelector('.read');
   addEventListener('scroll', () => {
     if (matchMedia('(prefers-reduced-motion: no-preference)').matches) read.style.width = `${(100 * scrollY) / (document.documentElement.scrollHeight - innerHeight)}%`;
-    drifts.style.setProperty('--y', `${scrollY / 10}px`);
   });
   setTimeout(() => document.querySelector('.halts').classList.remove('on'), 1500);
   let n = 0;
@@ -99,8 +108,13 @@
   const rises = document.querySelector('.rises');
   new IntersectionObserver(([e]) => { if (e.isIntersecting) rises.classList.add('in'); }).observe(rises.parentElement);
   const blinks = document.querySelector('.blinks');
-  blinks.addEventListener('transitionend', () => blinks.classList.toggle('on'));
-  blinks.classList.add('on');
+  let blink = 0;
+  const flip = () => { if ((blink += 1) < 6) blinks.classList.toggle('on'); };
+  blinks.addEventListener('transitionend', flip);
+  requestAnimationFrame(() => requestAnimationFrame(flip));
+  let y = 0;
+  const drift = () => { drifts.style.setProperty('--y', `${y}px`); if ((y += 1) < 20) requestAnimationFrame(drift); };
+  requestAnimationFrame(drift);
   const slides = [...document.querySelectorAll('.slides p')];
   setTimeout(() => slides.forEach((s) => s.classList.toggle('on')), 500);
 </script>

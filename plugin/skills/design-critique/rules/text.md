@@ -234,7 +234,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Go down one heading level at a time; going back up may skip levels.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
 - ledger: TXL-91
 - status: staged
@@ -250,7 +250,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Give the page one `h1` that says what it is for.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
 - ledger: TXL-91
 - status: staged
@@ -266,7 +266,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: role
 - target: Plan the page on a title and two levels under it; where a fourth is wanted, merge sections or split the page, and keep it only on a long reference page with a contents list.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#how-many-heading-levels
 - ledger: TXL-93
 - status: staged
@@ -357,7 +357,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Start every heading on the column's text edge, and show its level by size, weight and space.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#headings-keep-one-edge
 - ledger: TXL-94
 - status: staged
@@ -586,6 +586,324 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - ledger: TXL-5
 - status: live
 
+### vault.link-text
+- applies-when: web-surface; every text link, a "read more" link under a card or teaser included, but not a page number, a footnote mark, a logo or an email address or phone number shown in full
+- question: Does each link's own name, any words hidden for screen readers included, say what the visitor gets by following it, never only "click here", "here", "more", "read more", "learn more" or a bare web address?
+- answered-by: whole-page
+- writes: link wording
+- yields-to: vault.exit-warning-look, vault.label-in-name
+- source: WCAG 2.2 success criterion 2.4.4 and its Understanding page (as read Dec 2026), which lets the sentence, list item, paragraph or table cell complete the link but asks "Whenever possible" for "link text that identifies the purpose of the link without needing additional context"; NN/g, McCloskey, "Writing Hyperlinks" (2014): "people mostly look at the first 2 words of a link"; NN/g, Sherwin, "'Learn More' Links" (2015); GOV.UK, "Write effective links" (as read Dec 2026): "avoid generic text like 'click here' or 'more'"; asking more than WCAG's level A does is the house's; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Name the page, thing or task the link leads to, its telling words first, close to the title of the page it opens; start with a verb only where the link starts a task. Under a card, link the card's heading instead of adding "Read more".
+- reasons: design-critique/references/links.md#what-a-link-says
+- ledger: OTH-51
+- status: staged
+
+### vault.link-text-unique
+- applies-when: web-surface; every page with two or more links
+- question: Does no link name, as a screen reader reads it, appear twice on the page leading to two different addresses?
+- answered-by: script
+- writes: repeated link names
+- yields-to: none
+- source: USWDS, Link (as read Dec 2026): "Don't use the same link text for different URLs on the same page"; GOV.UK, "Write effective links" (as read Dec 2026): "do not reuse the same link text to link to different pages"; NN/g, McCloskey, "Writing Hyperlinks" (2014): people who see the same link twice "assume that it goes to the same place"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Give links to different pages different names; in a table or list of repeated actions add the row's name to each, in hidden text if need be ("Edit" and "billing address").
+- script: owed
+- reasons: design-critique/references/links.md#what-a-link-says
+- ledger: OTH-51
+- status: staged
+
+### vault.link-hue
+- applies-when: web-surface; every text link that takes a colour of its own, but not a visited link or a link inside an error or status message
+- question: Do the page's unvisited text links share one hue, the project's action colour or else blue, in a lighter step or white on a dark ground?
+- answered-by: look
+- writes: link hue
+- yields-to: vault.logo-anchors, level 2
+- source: NN/g, "Beyond Blue Links" (2015): "While blue is still the safest link color, other colors work just as well as long as the links stand out clearly from the body text"; GOV.UK Design System, Links (as read Dec 2026): blue, and white on dark grounds; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Colour text links in the project's action colour, or blue where it has none, with one lighter step for dark grounds.
+- parts: link
+- reasons: design-critique/references/links.md#the-hue-of-a-link
+- ledger: TXL-3
+- status: staged
+
+### vault.link-red-green
+- applies-when: web-surface; every link in running text whose colour is a red or a green
+- question: Is every red or green link in running text underlined at rest, even where its colour stands 3:1 clear of the words around it?
+- answered-by: script
+- writes: underline on red and green links
+- yields-to: none
+- source: NN/g, Nielsen, "Guidelines for Visualizing Links" (2004, editor's note 2026): "underlining is essential if you use link colors such as reds or greens, which cause problems for users with common forms of color-blindness"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Underline red and green links in text at rest, whatever their contrast.
+- script: owed
+- parts: link
+- reasons: design-critique/references/links.md#the-hue-of-a-link
+- ledger: TXL-3
+- status: staged
+
+### vault.link-underline-weight
+- applies-when: web-surface; every underlined text link, at rest
+- question: Is each link's underline, while nothing points at it, one solid line at least 1 px and at most 0.1 em thick, or set to the font's own thickness with `from-font`?
+- answered-by: script
+- writes: link underline thickness and style
+- yields-to: vault.link-style, level 2
+- source: Typography Handbook, "Underlining" (as read Dec 2026): `0.08em`, which "scales proportionally with the font size"; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `max(1px, .0625rem)`, 0.053 em on its 19 px text; MDN, `text-decoration-thickness` (as read Dec 2026), `from-font`; web-features, the property Baseline since Mar 2021; the 0.1 em ceiling and the solid line are the house's; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Set `text-decoration-thickness: max(1px, 0.07em)`, so the line grows with the text and never fades out in small print; thicken it on hover if you like, up to about 0.2 em.
+- script: owed
+- parts: link
+- reasons: design-critique/references/links.md#the-underline
+- ledger: TXL-8
+- status: staged
+
+### vault.link-underline-offset
+- applies-when: web-surface; every underlined text link, at rest
+- question: Does each link's underline sit between 0.1 and 0.25 em below the baseline, or where the font itself puts it with `text-underline-position: from-font`?
+- answered-by: script
+- writes: link underline offset
+- yields-to: vault.link-style, level 2
+- source: Typography Handbook, "Underline offset" (as read Dec 2026): `0.12em` is "enough separation to be legible, close enough to remain clearly associated with the text", its own links at 0.16 em; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `0.1578em`; web-features, `text-underline-offset` Baseline since Nov 2020; the 0.25 em ceiling is the house's; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Set `text-underline-offset` to about 0.15 em, in em so it holds at every size, and leave the browser to break the line round descenders.
+- script: owed
+- parts: link
+- reasons: design-critique/references/links.md#the-underline
+- ledger: TXL-9
+- status: staged
+
+### vault.link-underline-colour
+- applies-when: web-surface; every underlined text link, at rest and on hover
+- question: Is each link's underline 3:1 or more against its ground wherever the underline alone marks the link, and at least as strong on hover as at rest, whatever its colour?
+- answered-by: script
+- writes: link underline colour
+- yields-to: level 2
+- source: Typography Handbook, "Contrast and hover" (as read Dec 2026): "Softening the underline colour creates a quieter default state, with a stronger underline on hover"; WCAG 2.2 (2023) success criterion 1.4.11, whose Understanding page (as read Dec 2026) fails a dull underline that "is the only indicator of a link", and the Handbook's own 35 per cent black is 2.4:1 on white; web-features, `text-decoration-color` Baseline since Jan 2020; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: treatment
+- target: Leave the underline in the link's colour, or give it a softer tint or an accent of no less than 3:1 and bring it to full strength on hover and focus.
+- script: owed
+- parts: link
+- reasons: design-critique/references/links.md#the-underline
+- ledger: TXL-10
+- status: staged
+
+### vault.link-span
+- applies-when: web-surface; every link inside a sentence
+- question: Does each link inside a sentence cover only the words that name where it goes, never the whole of a longer sentence and never the full stop or comma after it?
+- answered-by: look
+- writes: linked words
+- yields-to: vault.link-text, vault.new-tab-mark, vault.file-link, vault.login-link
+- source: Atlassian, Link usage (as read Dec 2026): "Only link the words that are necessary to clarify where the link goes. Don't link the entire sentence", a verb included only where it tells links apart; GOV.UK Design System, Links (as read Dec 2026): "make sure that the linked text does not include the full stop"; USWDS, Link, research findings (2021): "Long link text can be hard to read or understand"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Link the name of the page or task and nothing round it; add the verb where the link starts a task ("sign up for the course").
+- parts: link
+- reasons: design-critique/references/links.md#which-words-and-where
+- ledger: TXL-12
+- status: staged
+
+### vault.link-place
+- applies-when: web-surface; every link inside a sentence
+- question: Does each link in a paragraph come at the end of its sentence, or at its start, wherever the sentence reads as naturally that way?
+- answered-by: builder
+- writes: link position in the sentence
+- yields-to: vault.link-span, level 2
+- source: GOV.UK, "Write effective links" (as read Dec 2026): "Try to add links to the end of sentences or paragraphs"; USWDS, Link (as read Dec 2026): "Consider placing links at the beginning or end of sentences to improve readability"; WCAG 2.2 Understanding 2.4.4 (as read Dec 2026): context "will be most usable if it precedes the link"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Turn the sentence so its link comes last; put it first only where the link's name is the subject.
+- parts: link
+- reasons: design-critique/references/links.md#which-words-and-where
+- ledger: TXL-12
+- status: staged
+
+### vault.link-count
+- applies-when: web-surface; every paragraph of running text, but not a citation or footnote mark, a defined term in legal or reference text, or a list of links
+- question: Does no sentence of running text hold more than two links, and no paragraph more than three?
+- answered-by: script
+- writes: links per passage
+- yields-to: level 2
+- source: USWDS, Link, guidance and research findings (2021): "Reduce the number of links in a single sentence", and "Paragraphs with lots of links can be hard to read or understand"; Carbon, Link (as read Dec 2026): inline links "should be used sparingly"; GOV.UK, "Write effective links" (as read Dec 2026): do not "swamp users with too many links"; Atlassian, Link usage (as read Dec 2026); none gives a number, so two and three are the house's; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Aim for one link a sentence, and only links that help with what the page is for; turn a run of links into a list.
+- script: owed
+- reasons: design-critique/references/links.md#how-many-links
+- ledger: TXL-13
+- status: staged
+
+### vault.page-links
+- applies-when: web-surface; every link in a page's main content, but not a citation or an entry in a closing block of further reading
+- question: Does every link in the main content serve what the page is for, with none that only leads the visitor off it?
+- answered-by: whole-page
+- writes: which links a page carries
+- yields-to: level 2
+- source: Atlassian, Link usage (as read Dec 2026): "Using too many links can overwhelm other, more important information on a page", so ask "whether or not the linked resource is helpful or distracting to the current task"; USWDS, Link (as read Dec 2026): "Be judicious with links to better identify necessary calls to action"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Keep a link only where the visitor may need it to do what they came for.
+- reasons: design-critique/references/links.md#how-many-links
+- ledger: TXL-13
+- status: staged
+
+### vault.new-tab
+- applies-when: web-surface; every link and every button that opens a page
+- question: Does each open in the same tab, save where leaving would lose what the visitor has entered or is playing, or where they need the two side by side, as with a PDF?
+- answered-by: code
+- writes: where a link opens
+- yields-to: none
+- source: GOV.UK Design System, Links (as read Dec 2026): "Avoid opening links in a new tab or window. It can be disorienting", its one case being "to stop the user losing information they've entered into a form"; NN/g, "Opening Links in New Browser Windows and Tabs" (2020): "For the most part, always open links in the same browser tab or window", new tabs welcomed for comparing, "Open links to PDF documents in new tabs on desktop", and disliked most on phones, where Back stops working; Atlassian, Link usage (as read Dec 2026), only "when necessary", though it counts any external site as a case; strength: domain evidence
+- era: timeless
+- owner: vault
+- stage: function
+- target: Leave `target` off. Use `target="_blank"` for help or terms opened from a part-filled form, or a document read beside the page, and never just because a link leaves the site.
+- reasons: design-critique/references/links.md#new-tabs
+- ledger: TXL-14
+- status: staged
+
+### vault.new-tab-mark
+- applies-when: web-surface; every link that opens a new tab or window
+- question: Does the accessible name of each link that opens a new tab warn of it, as "opens in new tab" does?
+- answered-by: script
+- writes: new-tab warning in the name
+- yields-to: none
+- source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a warning spoken in assistive technology" and "a visual warning/indication"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: End the link with "(opens in new tab)"; where many sit together, say it once above them and keep the words in each link as hidden text.
+- script: owed
+- reasons: design-critique/references/links.md#new-tabs
+- ledger: TXL-14
+- status: staged
+
+### vault.new-tab-visible
+- applies-when: web-surface; every link that opens a new tab or window
+- question: Can a sighted visitor tell before following it that such a link opens a new tab, from words in it, an icon beside it, or one line above a run of such links?
+- answered-by: code
+- writes: new-tab warning in sight
+- yields-to: vault.new-tab-mark
+- source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a warning spoken in assistive technology" and "a visual warning/indication"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Show "(opens in new tab)" at the end of the link, or once above a run of them.
+- reasons: design-critique/references/links.md#new-tabs
+- ledger: TXL-14
+- status: staged
+
+### vault.external-mark
+- applies-when: web-surface; every text link to another site, where the site puts an external-link icon on any of them, but not a logo or an icon-only link
+- question: Does every one of the site's text links to other sites carry that icon, the same drawing each time?
+- answered-by: script
+- writes: external-link icon
+- yields-to: level 2
+- source: USWDS, Link (as read Dec 2026): "If you use an external link indicator, use it consistently for all external text links", and its 2021 test: people "understand a link's destination when that destination is included in the link text", "are more likely to ignore link icons and badges than think about their meaning" and "didn't consistently understand" the icon; GOV.UK Design System, Links (as read Dec 2026): "Do not use an external link icon"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Name the other site in the link's words ("Find a counsellor on Counselling Directory"). Where the site also uses an icon, put the same one on every outbound text link.
+- script: owed
+- parts: link
+- reasons: design-critique/references/links.md#links-to-other-sites
+- ledger: TXL-15
+- status: staged
+
+### vault.file-link
+- applies-when: web-surface; every link that opens or downloads a file rather than a page (a PDF, a document, a spreadsheet, an archive, audio or video)
+- question: Does each link to a file give the file's format and its size, in megabytes, kilobytes, pages or running time, at the end of the link or straight after it?
+- answered-by: script
+- writes: file format and size
+- yields-to: level 2
+- source: USWDS, Link (as read Dec 2026): "tell users ahead of time if the link may trigger a file download, and show the size and format of that file", as "[FILE_TYPE, SIZE]"; Atlassian, Link usage (as read Dec 2026): "Include file type and size as well"; GOV.UK, "Write effective links" (as read Dec 2026): "Application form (PDF, 19.5KB)"; NN/g, McCloskey, "Writing Hyperlinks" (2014), the format in brackets or as an icon; running time for audio and video is the house's; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Write the document's name, then its format and size in brackets: "Price list (PDF, 2 pages)". Offer a web page first where you can.
+- script: owed
+- reasons: design-critique/references/links.md#links-to-files
+- ledger: TXL-16
+- status: staged
+
+### vault.login-link
+- applies-when: web-surface; every link shown to signed-out visitors whose page needs a sign-in, a membership or payment to read, but not a link whose words already say so ("Sign in", "Your account")
+- question: Does each link to a page behind a sign-in or a paywall say so before it is followed, in words or by a lock icon that has a text name?
+- answered-by: code
+- writes: access marker
+- yields-to: level 2
+- source: USWDS, Link (as read Dec 2026): "Use text or an indicator like a lock icon to signal any link that is not available publicly. This includes links behind a login or other authentication like a paywall"; GOV.UK, "Write effective links" (as read Dec 2026), which bars such external links altogether: users must reach content "without having to pay or register to see it"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: function
+- target: Add "(members only)", "(sign-in needed)" or a named lock icon to the link; better still, link to a page anyone can open.
+- reasons: design-critique/references/links.md#links-behind-a-sign-in
+- ledger: TXL-17
+- status: staged
+
+### vault.related-links
+- applies-when: web-surface; every long article, guide or reference page with links to further or related reading
+- question: Does optional further reading sit in one block at the end of the article, never in boxes or asides between its paragraphs?
+- answered-by: look
+- writes: related link placement
+- yields-to: level 2
+- source: USWDS, Link, research findings (2021): "Users expect to find reference links at the bottom of the page", and "Links can be a distraction when users read blocks of text"; GOV.UK, "Write effective links" (as read Dec 2026), on the other side: links go "at the point in the content at which they're useful", never all "together at the bottom of the page" or in "unsorted lists like 'Further reading'"; splitting needed links from optional ones is the house's; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Put a link the reader needs beside the words that raise it; gather the rest under one heading after the last paragraph, a few entries, each named so it can be judged unopened.
+- reasons: design-critique/references/links.md#further-reading
+- ledger: TXL-20
+- status: staged
+
+### vault.phone-link
+- applies-when: web-surface; every phone number the page shows for visitors to call, but not an example, a fax number or a short code (999, 111)
+- question: Is each phone number a `tel:` link whose address carries the full international number, plus sign and country code, with the number itself as the words shown?
+- answered-by: script
+- writes: phone number link
+- yields-to: level 2
+- source: USWDS, Link (as read Dec 2026): "encode email and phone links with mailto: and tel:. Be sure to include the country code in phone numbers", written out so people "can read or copy this information without selecting the link"; web.dev, "Click to Call" (2014): "Wrap all phone numbers in hyperlinks"; GOV.UK Design System, Phone numbers (as read Dec 2026), against: links are "confusing on devices that do not support phone calls"; strength: design-system guidance
+- era: dated 2027-12-27
+- owner: vault
+- stage: function
+- target: Write the number as people read it and link it: `<a href="tel:+442079476330">020 7947 6330</a>`. Never hide it behind "Call us" alone.
+- script: owed
+- reasons: design-critique/references/links.md#phone-numbers
+- ledger: TXL-25
+- status: staged
+
+### vault.task-cost
+- applies-when: web-surface; every list of links to tasks or services where at least one has a fee
+- question: Does each task that costs money show its amount straight after the link's words, on the same item, before the visitor follows it?
+- answered-by: code
+- writes: task cost placement
+- yields-to: level 2
+- source: GOV.UK Design System, Step by step navigation, "Costs" (as read Dec 2026): "If there is a cost for completing a task, show it after the link text"; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: role
+- target: Follow each paid task's link with its amount ("Book your theory test £23"), in one place down the list so the costs can be scanned.
+- reasons: design-critique/references/links.md#what-a-task-costs
+- ledger: NEW3-66
+- status: staged
+
 ### vault.prose-emphasis
 - applies-when: web-surface; emphasis inside running text
 - question: Within running text, is emphasis kept to a few key words or phrases rather than long runs, with bold rather than italic in a sans serif and italic kept for titles and quotations there?
@@ -705,7 +1023,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Leave markers at the item's text size, or set `::marker` a little smaller, never larger.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
 - ledger: TXL-67
 - status: staged
@@ -721,7 +1039,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Let markers inherit the text colour, or quieten them to the secondary text colour with `::marker`.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
 - ledger: TXL-67
 - status: staged
@@ -782,7 +1100,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Add `role="list"` to every list whose markers you remove, unless it sits in a `nav` or has a role of its own.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#styled-or-plain
 - ledger: TXL-71
 - status: staged
@@ -798,7 +1116,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Keep `list-style-position: outside`; where a marker is drawn another way, hang it in the item's start padding.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
 - ledger: TXL-72
 - status: staged
@@ -816,7 +1134,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - inputs: the digits and points in the list's widest marker, the item's text size, the page margin
 - output: markers hung in a page margin at least as wide as the marker: nought; otherwise start padding, for a bullet 1 to 2.5 em, and for a number at least 0.55 em a digit plus 0.3 em a point (10. is 1.4 em, 1.2.3 is 2.25 em) and never under 1 em, at most 2.5 em or that figure plus 0.75 em, whichever is more
 - target: Set `padding-inline-start` by the lookup, on the item's own font size.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
 - ledger: TXL-72
 - status: staged
@@ -834,7 +1152,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - inputs: whether any item wraps at that width, the item's text size, the space between paragraphs
 - output: 0.25 to 0.5 em where every item fits one line; 0.5 to 0.8 em where any item wraps; under the paragraph space where paragraphs are spaced, not indented
 - target: Give one-line items a quarter to half an em between them, and items that wrap half to four fifths of an em, less than between spaced paragraphs.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#space-between-items
 - ledger: TXL-74
 - status: staged

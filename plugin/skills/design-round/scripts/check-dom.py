@@ -93,6 +93,54 @@ are written onto it as attributes, for attr: lines to read:
   data-vault-size-ratio  on that element: its font size over its sibling's
   data-vault-next-weight on that element: its sibling's font weight
   data-vault-next-style  on that element: its sibling's font style
+  data-vault-heading     on each heading a screen reader is given, by its element
+                         or role="heading": its level
+  data-vault-headings    on the root: how many of those the page has
+  data-vault-step-down   on a heading of the main content: its level less the
+                         level of the heading before it, a page's h1 set above
+                         the main content, and what follows it there, counted
+                         as before its first
+  data-vault-heading-levels on the root: how many levels the main content's
+                         headings use, that h1 counted. The main content is
+                         main, or with none the page outside its header, footer
+                         and asides; a nav or dialog in it is left out
+  data-vault-contents    on the root: 1 where one nav or list links to most of
+                         the main content's sections, on the same page
+  data-vault-heading-indents on a column with two or more heading levels: how
+                         many different start edges its headings have, its
+                         text's own edge and centred headings aside. A column
+                         ends at an element set beside another, inset evenly
+                         from both sides, or drawn as a box of its own
+  data-vault-marker-size on a list item with a bullet or number, drawn by its
+                         ::marker or typed into its ::before, unless an icon or
+                         a badge: the marker's font size over its text's
+  data-vault-marker-colour on that item: text where the marker's colour is its
+                         item's text's or another grey of the page's plain
+                         text, or a grey on a page with one text colour, its
+                         quotes aside; link, status,
+                         grey or accent by whose else it is; number-accent for
+                         a number's accent
+  data-vault-marker-place on an item with any marker: its list-style-position;
+                         a typed one is inside where the item's second line
+                         starts under it, else outside
+  data-vault-indent      on a list whose markers sit outside: its text's start
+                         edge from the edge around the list, in em of its text
+  data-vault-indent-least, data-vault-indent-most  on that list: the range
+                         vault.list-indent's lookup gives its widest marker, in
+                         em; "letters" for a marker it gives no width
+  data-vault-marker-room on a list with no indent, in place of
+                         data-vault-indent: the space from its text to the
+                         edge of the screen or of the box that holds it, in em
+  data-vault-marker-width  on that list: how wide vault.list-indent's lookup
+                         makes its widest marker, in em, or "letters"
+  data-vault-item-gap-least, data-vault-item-gap-most  on a marked list in the
+                         main content's running text, a list of links alone
+                         aside: the narrowest and widest space between its
+                         items, in em of its text
+  data-vault-items-wrap  on that list: 1 where any item runs to a second line
+                         of its own text, else 0
+  data-vault-paragraph-gap  on that list, where the page spaces its paragraphs:
+                         the space between two of them, in em of the list's text
   data-vault-buttons     on a declared part's element: the drawn buttons it
                          holds
   data-vault-top-control on a declared part's element: 1 where its topmost
@@ -177,6 +225,18 @@ answers_file = siblings.load(HERE, "answers-file.py")
 
 TABLE = os.path.join(HERE, "check-dom.table")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
+EDGE = 1  # guess, #949
+GREY_CHROMA = 0.05  # guess, #949
+SAME_ROW = 0.5  # guess, #949
+BULLET_EM = 0.63  # measured, #790
+LIST_INDENT = {
+    "bullet": BULLET_EM,
+    "least": 1,
+    "most": 2.5,
+    "digit": 0.55,
+    "point": 0.3,
+    "spare": 0.75,
+}
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 ORIENTED = "under orientation"
 ORIENTATIONS = dict(
@@ -664,6 +724,387 @@ INK_LEAD_JS = r"""
 }
 """
 
+MARKER_COLOURS_JS = (
+    probe.RGBA_JS
+    + r"""
+() => {
+  const drawn = [...document.querySelectorAll('li')].flatMap((li) => ['::marker', '::before'].map((side) => getComputedStyle(li, side).color));
+  return Object.fromEntries([...new Set(drawn)].map((colour) => [colour, rgba(colour)]));
+}
+"""
+)
+
+PAGE_JS = (
+    probe.flow.CLIP_JS
+    + r"""
+const pageHelpers = ({ places }) => {
+  const round = (x, to = places) => Math.round(x * 10 ** to) / 10 ** to;
+  const EM_PLACES = 2;
+  const root = document.documentElement;
+  const css = (el, side) => getComputedStyle(el, side);
+  const box = (el) => el.getBoundingClientRect();
+  const px = (value) => parseFloat(value) || 0;
+  const set = (el, name, value) => el.setAttribute(`data-vault-${name}`, String(value));
+  const { clippedAway } = clipTests({ flatHides: false });
+  const drawn = (el) => {
+    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
+    const r = box(el);
+    return r.width > 0 && r.height > 0 && !clippedAway(el);
+  };
+  const isRtl = (el) => css(el).direction === 'rtl';
+  const range = document.createRange();
+  const textNodes = (el, skip) => {
+    const out = [];
+    const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+    for (let t = walk.nextNode(); t; t = walk.nextNode()) {
+      const inner = skip && t.parentElement.closest(skip);
+      if (/\S/.test(t.data) && !(inner && inner !== el && el.contains(inner)) && drawn(t.parentElement)) out.push(t);
+    }
+    return out;
+  };
+  const rectsOf = (nodes) => nodes.flatMap((t) => { range.selectNodeContents(t); return [...range.getClientRects()]; }).filter((r) => r.width > 0);
+  const lettersBy = (nodes, key) => {
+    const sums = new Map();
+    for (const t of nodes) sums.set(key(t), (sums.get(key(t)) || 0) + t.data.trim().length);
+    return sums;
+  };
+  const most = (sums) => [...sums].reduce((a, b) => (b[1] > a[1] ? b : a), [null, 0])[0];
+
+  const NAV = 'nav, [role=navigation]';
+  const DIALOG = 'dialog, [role=dialog], [role=alertdialog]';
+  const ASIDE = 'aside, [role=complementary]';
+  const HEADER_OR_FOOTER = 'header, footer, [role=banner], [role=contentinfo]';
+  const main = document.querySelector('main, [role=main]');
+  const inMain = (el) => {
+    if (el.closest(`${NAV}, ${DIALOG}`)) return false;
+    if (main) return main.contains(el);
+    if (el.closest(ASIDE)) return false;
+    const mark = el.closest(HEADER_OR_FOOTER);
+    return !mark || !!mark.parentElement.closest('article, section');
+  };
+  const transparent = (colour) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(colour) || colour === 'transparent';
+  const boxed = (el) => {
+    const cs = css(el);
+    return !transparent(cs.backgroundColor) || cs.boxShadow !== 'none' || ['Left', 'Right'].some((s) => px(cs[`border${s}Width`]) > 0 && !transparent(cs[`border${s}Color`]));
+  };
+  const contentEdges = (el) => {
+    const r = box(el), cs = css(el);
+    return { left: r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft), right: r.right - px(cs.borderRightWidth) - px(cs.paddingRight) };
+  };
+  return { round, EM_PLACES, root, css, box, px, set, drawn, isRtl, textNodes, rectsOf, lettersBy, most, NAV, DIALOG, ASIDE, main, inMain, transparent, boxed, contentEdges };
+};
+"""
+)
+
+HEADINGS_JS = (
+    PAGE_JS
+    + r"""
+(options) => {
+  const EDGE = options.edge;
+  const { root, css, box, px, set, drawn, isRtl, most, NAV, DIALOG, ASIDE, main, inMain, boxed, contentEdges } = pageHelpers(options);
+  const levelOf = (el) => {
+    const role = (el.getAttribute('role') || '').trim().toLowerCase();
+    const own = /^H([1-6])$/.exec(el.tagName);
+    if (role && role !== 'heading') return null;
+    const given = parseInt(el.getAttribute('aria-level'), 10);
+    if (given > 0) return given;
+    // ARIA gives a heading with no aria-level level 2: https://www.w3.org/TR/wai-aria-1.2/#heading
+    return own ? Number(own[1]) : 2;
+  };
+  const announced = (el) => el.checkVisibility({ visibilityProperty: true }) && !el.closest('[aria-hidden=true], [inert]');
+  const headings = [...document.querySelectorAll('h1, h2, h3, h4, h5, h6, [role=heading]')]
+    .filter(announced).map((el) => ({ el, level: levelOf(el) })).filter((h) => h.level !== null);
+  for (const { el, level } of headings) set(el, 'heading', level);
+  if (headings.length) set(root, 'headings', headings.length);
+  const content = headings.filter((h) => inMain(h.el));
+  const comesBefore = (a, b) => !!(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  const ahead = content.some((h) => h.level === 1) || !content.length ? []
+    : headings.filter((h) => !h.el.closest(`${NAV}, ${DIALOG}, ${ASIDE}`) && comesBefore(h.el, content[0].el));
+  const h1At = ahead.findLastIndex((h) => h.level === 1);
+  const above = h1At < 0 ? [] : ahead.slice(h1At);
+  const outline = [...above, ...content];
+  for (let i = Math.max(above.length, 1); i < outline.length; i++) set(outline[i].el, 'step-down', outline[i].level - outline[i - 1].level);
+  if (content.length) set(root, 'heading-levels', new Set([...above.slice(0, 1), ...content].map((h) => h.level)).size);
+
+  const under = content.filter((h) => h.level > 1);
+  const top = Math.min(...under.map((h) => h.level));
+  const sections = under.filter((h) => h.level === top).map((h) => h.el);
+  const targetOf = (a) => {
+    if (a.href.split('#')[0] !== location.href.split('#')[0] || a.hash.length < 2) return null;
+    try { return document.getElementById(decodeURIComponent(a.hash.slice(1))); } catch (e) { return null; }
+  };
+  const headed = (target) => sections.find((h) => h.contains(target) || target.nextElementSibling === h) ?? sections.find((h) => target.contains(h));
+  const isContents = (holder) => {
+    const linked = new Set([...holder.querySelectorAll('a[href*="#"]')].map(targetOf).filter(Boolean).map(headed).filter(Boolean));
+    return linked.size >= 2 && linked.size * 2 > sections.length;
+  };
+  if ([...document.querySelectorAll(`${NAV}, ul, ol`)].some(isContents)) set(root, 'contents', 1);
+
+  const HOLDER = 'li, dd, td, th, figure, blockquote, details, aside';
+  const beside = (el) => {
+    const a = box(el);
+    return [...el.parentElement.children].some((o) => {
+      if (o === el || !drawn(o)) return false;
+      const b = box(o);
+      return Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > EDGE && (a.right <= b.left + EDGE || b.right <= a.left + EDGE);
+    });
+  };
+  const evenlyInset = (inner, el) => {
+    const around = contentEdges(el.parentElement);
+    const before = inner.left - around.left, after = around.right - inner.right;
+    return before > EDGE && Math.abs(before - after) <= EDGE;
+  };
+  const columnOf = (heading) => {
+    let at = heading.parentElement;
+    while (at !== document.body && at !== main) {
+      const cs = css(at);
+      if (at.matches(HOLDER) || (cs.display !== 'contents'
+        && (boxed(at) || /absolute|fixed/.test(cs.position) || cs.float !== 'none' || evenlyInset(contentEdges(at), at) || beside(at)))) break;
+      at = at.parentElement;
+    }
+    return at;
+  };
+  const centred = (el) => /center/.test(css(el).textAlign) || evenlyInset(box(el), el);
+  const startOf = (el) => {
+    const { left, right } = contentEdges(beside(el) ? el.parentElement : el), indent = px(css(el).textIndent);
+    return isRtl(el) ? -(right - indent) : left + indent;
+  };
+  const columns = new Map();
+  for (const h of headings) {
+    if (!drawn(h.el) || !inMain(h.el)) continue;
+    const column = columnOf(h.el);
+    if (!columns.has(column)) columns.set(column, []);
+    columns.get(column).push(h);
+  }
+  for (const [column, all] of columns) {
+    const held = all.filter((h) => !centred(h.el));
+    if (new Set(held.map((h) => h.level)).size < 2) continue;
+    const texts = [...column.querySelectorAll('p')].filter((p) => drawn(p) && columnOf(p) === column && !centred(p));
+    const lengths = new Map();
+    const near = (edges, at) => edges.find((e) => Math.abs(e - at) <= EDGE);
+    for (const p of texts) {
+      const at = startOf(p) - px(css(p).textIndent);
+      const key = near([...lengths.keys()], at) ?? at;
+      lengths.set(key, (lengths.get(key) || 0) + p.textContent.trim().length);
+    }
+    const starts = held.map((h) => startOf(h.el));
+    const text = lengths.size ? most(lengths) : Math.min(...starts);
+    const others = [];
+    for (const at of starts) if (Math.abs(at - text) > EDGE && near(others, at) === undefined) others.push(at);
+    set(column, 'heading-indents', others.length);
+  }
+}
+"""
+)
+
+LISTS_JS = (
+    PAGE_JS
+    + r"""
+({ greys, sameRow, indents, ...options }) => {
+  const EDGE = options.edge;
+  const { round, EM_PLACES, root, css, box, px, set, drawn, isRtl, textNodes, rectsOf, lettersBy, most, inMain, transparent, boxed, contentEdges } = pageHelpers(options);
+  const BULLET = /^[\s\u2022\u00b7\u25cf\u25e6\u25cb\u25aa\u25ab\u25a0\u25a1\u2023\u2043\u2013\u2014*-]+$/;
+  const NAMED_BULLET = /^(disc|circle|square|disclosure-(open|closed))$/;
+  const quoted = /"((?:[^"\\]|\\.)*)"/g;
+  const stringOf = (content) => [...content.matchAll(quoted)].map((m) => m[1]).join('');
+  const unspoken = (content) => content.replace(/\s\/\s*"(?:[^"\\]|\\.)*"\s*$/, '');
+  const ordinals = new Map();
+  const itemsOf = (list) => [...list.children].filter((c) => c.tagName === 'LI');
+  const ordinalOf = (li) => {
+    const list = li.parentElement;
+    if (!ordinals.has(list)) {
+      const items = itemsOf(list), back = list.tagName === 'OL' && list.reversed;
+      let n = list.tagName === 'OL' ? (list.hasAttribute('start') ? list.start : back ? items.length : 1) : 1;
+      const found = new Map();
+      for (const item of items) {
+        if (item.hasAttribute('value')) n = item.value;
+        found.set(item, n);
+        n += back ? -1 : 1;
+      }
+      ordinals.set(list, found);
+    }
+    return ordinals.get(list).get(li) ?? 1;
+  };
+  const numbered = (content, li) => {
+    if (/counters?\([^)]*,\s*(?!decimal\s*\))[a-z-]+\s*\)/.test(content)) return null;
+    return content.replace(/counters\([\w-]+,\s*"([^"]*)"[^)]*\)|counter\([^)]*\)|"((?:[^"\\]|\\.)*)"/g, (whole, between, said) => {
+      if (said !== undefined) return said;
+      if (between === undefined) return String(ordinalOf(li));
+      const chain = [];
+      for (let at = li; at; at = at.parentElement.closest('li')) chain.unshift(ordinalOf(at));
+      return chain.join(between);
+    }).replace(/\s+/g, '');
+  };
+  const markerIn = (content, li) => {
+    const shown = unspoken(content);
+    if (/url\(|gradient\(|image-set\(/.test(shown)) return { kind: 'icon' };
+    if (/counters?\(/.test(shown)) return { kind: 'number', text: numbered(shown, li) };
+    const said = stringOf(shown).replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
+    if (!said.trim()) return null;
+    if (/^\s*\d[\d.]*\)?\s*$/.test(said)) return { kind: 'number', text: said.trim() };
+    if (/[\p{L}\p{N}]/u.test(said)) return null;
+    return { kind: BULLET.test(said) ? 'bullet' : 'icon' };
+  };
+  const nativeMarker = (li) => {
+    const cs = css(li), content = css(li, '::marker').content;
+    if (cs.display !== 'list-item' || content === 'none') return null;
+    const drawnBy = (found) => found && { ...found, style: css(li, '::marker'), place: cs.listStylePosition, drawn: 'marker' };
+    if (content !== 'normal') return drawnBy(markerIn(content, li));
+    if (cs.listStyleImage !== 'none') return drawnBy({ kind: 'icon' });
+    const type = cs.listStyleType;
+    if (type === 'none') return null;
+    if (NAMED_BULLET.test(type)) return drawnBy({ kind: 'bullet' });
+    if (/^"/.test(type)) return drawnBy(markerIn(type, li));
+    const n = String(ordinalOf(li));
+    if (type === 'decimal') return drawnBy({ kind: 'number', text: `${n}.` });
+    if (type === 'decimal-leading-zero') return drawnBy({ kind: 'number', text: `${n.padStart(2, '0')}.` });
+    return drawnBy({ kind: 'number', text: null });
+  };
+  const typedMarker = (li) => {
+    const cs = css(li, '::before');
+    if (cs.content === 'none' || cs.content === 'normal' || cs.display === 'none') return null;
+    const found = markerIn(cs.content, li);
+    if (!found) return null;
+    const badge = !transparent(cs.backgroundColor) || cs.backgroundImage !== 'none' || px(cs.borderTopWidth) > 0 || cs.maskImage !== 'none';
+    const start = isRtl(li) ? 'Right' : 'Left';
+    const hung = /absolute|fixed/.test(cs.position) || cs.float !== 'none' || px(cs[`margin${start}`]) < 0 || px(css(li).textIndent) < 0;
+    const apart = /flex|grid/.test(css(li).display);
+    return { ...found, kind: badge ? 'icon' : found.kind, style: cs, place: hung || apart || linesIn(li) < 2 ? 'outside' : 'inside', drawn: apart && !hung ? 'cell' : 'before' };
+  };
+
+  const STATUS = '[role=alert], [role=status], [aria-live]:not([aria-live=off])';
+  const linkColours = new Set(), statusColours = new Set(), plain = [];
+  for (const t of textNodes(document.body)) {
+    const at = t.parentElement, colour = css(at).color;
+    if (at.closest('a[href], button, [role=button], [role=link]')) linkColours.add(colour);
+    else if (at.closest(STATUS)) statusColours.add(colour);
+    else if (!at.closest('h1, h2, h3, h4, h5, h6, [role=heading], em, strong, b, i, mark, code')) plain.push(t);
+  }
+  const sizeOf = (t) => {
+    let at = t.parentElement;
+    while (at.tagName !== 'LI' && !isBlock(at)) at = at.parentElement;
+    return px(css(at).fontSize);
+  };
+  const colourOf = (t) => css(t.parentElement).color;
+  const plainColours = new Set(plain.map(colourOf));
+  const mainColours = new Set(plain.filter((t) => inMain(t.parentElement) && !t.parentElement.closest('blockquote')).map(colourOf));
+  const colourKind = (marker, own) => {
+    const colour = marker.style.color, grey = greys.includes(colour);
+    if (colour === own || (grey && plainColours.has(colour))) return 'text';
+    if (linkColours.has(colour)) return 'link';
+    if (statusColours.has(colour)) return 'status';
+    if (grey) return mainColours.size > 1 ? 'grey' : 'text';
+    return marker.kind === 'number' ? 'number-accent' : 'accent';
+  };
+
+  const widthOf = (marker) => {
+    if (marker.kind === 'bullet') return indents.bullet;
+    if (marker.text === null || !/^[\d.):(-]+$/.test(marker.text)) return null;
+    const digits = marker.text.replace(/\D/g, '').length;
+    return digits * indents.digit + (marker.text.length - digits) * indents.point;
+  };
+  const roomBy = (list, start) => {
+    const rtl = isRtl(list);
+    for (let at = list.parentElement; at && at !== document.body; at = at.parentElement) {
+      const cs = css(at);
+      if (!boxed(at) && !/hidden|clip|auto|scroll/.test(cs.overflowX)) continue;
+      const r = box(at);
+      return rtl ? r.right - start : start - r.left;
+    }
+    return rtl ? root.clientWidth - start : start;
+  };
+  const indentOf = (list, li, marker) => {
+    const rtl = isRtl(list), side = rtl ? 'Right' : 'Left', other = rtl ? 'Left' : 'Right';
+    const cs = css(list), own = css(li);
+    const near = px(cs[`margin${side}`]), far = px(cs[`margin${other}`]);
+    const margin = near > 0 && Math.abs(near - far) <= EDGE ? 0 : near;
+    const outer = margin + px(cs[`border${side}Width`]) + px(cs[`padding${side}`]) + px(own[`margin${side}`]);
+    const inner = px(own[`border${side}Width`]) + px(own[`padding${side}`]);
+    if (marker.drawn !== 'cell') return outer + inner;
+    const lines = rectsOf(textNodes(li, 'ul, ol'));
+    if (!lines.length) return outer + inner;
+    const r = box(li);
+    return outer + (rtl ? r.right - Math.max(...lines.map((l) => l.right)) : Math.min(...lines.map((l) => l.left)) - r.left);
+  };
+
+  const isBlock = (el) => !/^(inline|contents|ruby|none)/.test(css(el).display);
+  const inFlow = (n) => (n.nodeType === Node.TEXT_NODE ? /\S/.test(n.data)
+    : n.nodeType === Node.ELEMENT_NODE && drawn(n) && !/absolute|fixed/.test(css(n).position));
+  const edgeOf = (el, way) => {
+    const held = [...el.childNodes].filter(inFlow), at = way === 'Top' ? held[0] : held[held.length - 1];
+    if (at && at.nodeType === Node.ELEMENT_NODE && isBlock(at) && !/flex|grid/.test(css(el).display)) return edgeOf(at, way);
+    const cs = css(el), inset = px(cs[`border${way}Width`]) + px(cs[`padding${way}`]);
+    return way === 'Top' ? box(el).top + inset : box(el).bottom - inset;
+  };
+  const gapBetween = (a, b) => edgeOf(b, 'Top') - edgeOf(a, 'Bottom');
+  const linesIn = (el) => {
+    const rows = [];
+    for (const r of rectsOf(textNodes(el, 'ul, ol')).sort((x, y) => x.top - y.top)) {
+      const last = rows[rows.length - 1];
+      if (last && r.top < last.bottom - Math.min(r.height, last.bottom - last.top) * sameRow) last.bottom = Math.max(last.bottom, r.bottom);
+      else rows.push({ top: r.top, bottom: r.bottom });
+    }
+    return rows.length;
+  };
+  const paragraphs = [...document.querySelectorAll('p + p')].filter((p) => inMain(p) && !p.closest('li, td, th') && drawn(p) && drawn(p.previousElementSibling)
+    && box(p).top >= box(p.previousElementSibling).bottom - EDGE);
+  const paragraphGap = (list) => {
+    const near = paragraphs.filter((p) => p.parentElement === list.parentElement);
+    const gaps = (near.length ? near : paragraphs).map((p) => gapBetween(p.previousElementSibling, p)).sort((a, b) => a - b);
+    return gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
+  };
+  const NOT_TEXT = 'h1, h2, h3, h4, h5, h6, img, picture, video, table, button, input, select, textarea, [role=button]';
+
+  for (const list of document.querySelectorAll('ul, ol')) {
+    const shown = itemsOf(list).filter(drawn);
+    const stacked = shown.every((item, i) => !i || box(item).top >= box(shown[i - 1]).bottom - EDGE);
+    const marked = shown.map((li) => {
+      const marker = nativeMarker(li) || (stacked && typedMarker(li));
+      if (!marker) return null;
+      const texts = textNodes(li, 'ul, ol, button, [role=button]');
+      const size = texts.length ? most(lettersBy(texts, sizeOf)) : px(css(li).fontSize);
+      const own = most(lettersBy(texts.filter((t) => !t.parentElement.closest('a[href]')), colourOf)) ?? css(li).color;
+      return { li, marker, size, own };
+    }).filter(Boolean);
+    if (!marked.length) continue;
+    for (const { li, marker, size, own } of marked) {
+      set(li, 'marker-place', marker.place);
+      if (marker.kind === 'icon') continue;
+      set(li, 'marker-size', round(px(marker.style.fontSize) / size));
+      set(li, 'marker-colour', colourKind(marker, own));
+    }
+
+    const plainMarked = marked.filter((m) => m.marker.kind !== 'icon');
+    if (!plainMarked.length) continue;
+    const { li, marker, size } = plainMarked[0];
+    if (plainMarked.every((m) => m.marker.place === 'outside')) {
+      const widths = plainMarked.map((m) => widthOf(m.marker));
+      const known = !widths.includes(null), widest = known ? Math.max(...widths) : 0;
+      const indent = indentOf(list, li, marker);
+      if (Math.abs(indent) <= EDGE) {
+        const edges = contentEdges(li);
+        set(list, 'marker-width', known ? round(widest, EM_PLACES) : 'letters');
+        set(list, 'marker-room', round(roomBy(list, isRtl(list) ? edges.right : edges.left) / size, EM_PLACES));
+      } else {
+        set(list, 'indent', round(indent / size, EM_PLACES));
+        set(list, 'indent-least', known ? round(Math.max(indents.least, widest), EM_PLACES) : 'letters');
+        set(list, 'indent-most', known ? round(Math.max(indents.most, widest + indents.spare), EM_PLACES) : 'letters');
+      }
+    }
+
+    if (shown.length < 2 || !stacked || !inMain(list) || list.closest('aside, footer, header, table') || list.querySelector(NOT_TEXT)
+      || textNodes(list).every((t) => t.parentElement.closest('a[href]'))) continue;
+    const gaps = shown.slice(1).map((item, i) => round(gapBetween(shown[i], item) / size, EM_PLACES));
+    set(list, 'items-wrap', shown.some((item) => linesIn(item) > 1) ? 1 : 0);
+    set(list, 'item-gap-least', Math.min(...gaps));
+    set(list, 'item-gap-most', Math.max(...gaps));
+    const between = round(paragraphGap(list) / size, EM_PLACES);
+    if (between > 0) set(list, 'paragraph-gap', between);
+  }
+}
+"""
+)
+
 STATUS_JS = "() => performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0"
 
 
@@ -676,6 +1117,17 @@ def stamp(page, parts):
             "places": probe.PLACES,
         },
     )
+    measures = {"edge": EDGE, "places": probe.PLACES}
+    page.evaluate(HEADINGS_JS, measures)
+    page.evaluate(
+        LISTS_JS,
+        {
+            **measures,
+            "greys": greys(page.evaluate(MARKER_COLOURS_JS)),
+            "sameRow": SAME_ROW,
+            "indents": LIST_INDENT,
+        },
+    )
     page.evaluate(ICON_FILES_JS)
     shots = page.locator("[data-vault-ink-want]")
     for i in range(shots.count()):
@@ -685,6 +1137,16 @@ def stamp(page, parts):
             ink(icon.screenshot(animations="disabled")),
         )
     page.evaluate(INK_LEAD_JS, probe.PLACES)
+
+
+def greys(colours):
+    return [
+        css
+        for css, rgba in colours.items()
+        if rgba
+        and probe.colour_space.oklch("#{:02x}{:02x}{:02x}".format(*rgba[:3]))[1]
+        < GREY_CHROMA
+    ]
 
 
 def ink(png):
