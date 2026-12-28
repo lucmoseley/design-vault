@@ -399,9 +399,10 @@ const onPage = (el) => {
   return r.width > 0 && r.height > 0 && r.right > 0 && r.left < innerWidth && el.checkVisibility({ visibilityProperty: true });
 };
 const note = (states, el) => {
-  const st = getComputedStyle(el), s = states.get(el) || { opacity: 0, placed: [] };
+  const st = getComputedStyle(el), s = states.get(el) || { opacity: 0, placed: [], pulses: false };
   const opacity = onPage(el) ? +st.opacity : 0;
   s.opacity = Math.max(s.opacity, opacity);
+  s.pulses ||= el.getAnimations().some((a) => a.effect.getComputedTiming().iterations > 1 && a.effect.getKeyframes().some((f) => 'opacity' in f));
   s.placed = Object.keys(PLACED).filter((p) => s.placed.includes(p) || PLACED[p](st.getPropertyValue(p)));
   states.set(el, s);
 };
@@ -433,7 +434,10 @@ ENTERED_JS = (
     + "LABEL"
     + SHOWN_JS
     + r"""
-  const step = (e) => [e.localName, [...e.parentElement.children].filter((c) => c.localName === e.localName).indexOf(e)];
+  const step = (e) => {
+    const kin = [...e.parentElement.children].filter((c) => c.localName === e.localName);
+    return [e.localName, kin.indexOf(e), kin.length];
+  };
   return window.__entered.map((el) => ({ label: label(el), chain: chainOf(el).map((e) => ({
     path: chainOf(e).map(step).reverse(), id: e.id, classes: [...e.classList], text: e.textContent.trim(), state: window.__states.get(e) })) }));
 }
@@ -445,17 +449,21 @@ MATCHED_JS = (
     + SHOWN_JS
     + r"""
   const find = ({ path, id, classes, text }) => {
-    let at = document.body, kin = [];
-    for (const [name, n] of path) {
+    let at = document.body, kin = [], shifted = false;
+    for (const [name, n, count] of path) {
+      if (!at) return null;
       kin = [...at.children].filter((c) => c.localName === name);
       at = kin[n];
-      if (!at) return null;
+      shifted = kin.length !== count;
     }
-    const carriesAll = (c) => classes.every((k) => c.classList.contains(k));
-    const another = !carriesAll(at) && [...at.classList].some((k) => !classes.includes(k));
-    if (another && !id && !(text && at.textContent.trim() === text)) at = kin.find(carriesAll) || at;
-    const same = id ? at.id === id : at.textContent.trim() === text || classes.some((c) => at.classList.contains(c));
-    return same ? at : null;
+    if (id) return kin.find((el) => el.id === id) || null;
+    const same = (el) => {
+      const own = [...el.classList];
+      return (text && el.textContent.trim() === text) || own.every((c) => classes.includes(c)) || (classes.length > 0 && classes.every((c) => own.includes(c)));
+    };
+    if (at && same(at)) return at;
+    const moved = shifted && kin.find((el) => (el.classList.length || text) && same(el));
+    return moved || (at && classes.some((c) => at.classList.contains(c)) ? at : null);
   };
   window.__matches = window.__matches || new Map();
   window.__states = window.__states || new Map();
@@ -477,11 +485,10 @@ MATCHED_JS = (
 
 def shortfall(final, got):
     if final["opacity"] - got["opacity"] > FULL_SLACK:
-        return (
-            "is hidden"
-            if got["opacity"] <= FULL_SLACK
-            else f"is at opacity {got['opacity']:.2g}"
-        )
+        if got["opacity"] <= FULL_SLACK:
+            return "is hidden"
+        if not (final["pulses"] or got["pulses"]):
+            return f"is at opacity {got['opacity']:.2g}"
     off = [p for p in final["placed"] if p not in got["placed"]]
     return f"is off its final place ({', '.join(off)})" if off else None
 

@@ -2,6 +2,7 @@ import base64
 import concurrent.futures
 import contextlib
 import io
+import itertools
 import json
 import os
 import subprocess
@@ -416,7 +417,7 @@ class Judgements(unittest.TestCase):
         )
 
     def test_an_entering_part_the_page_lacks_is_listed_not_failed_945(self):
-        whole = {"opacity": 1, "placed": ["transform"]}
+        whole = {"opacity": 1, "placed": ["transform"], "pulses": False}
         part = [{"label": "p", "chain": [{"state": whole}]}]
 
         def read(got):
@@ -425,11 +426,15 @@ class Judgements(unittest.TestCase):
         self.assertEqual(read(None), ([], ["p"]))
         self.assertEqual(read({"at": 0, **whole}), ([], []))
         self.assertEqual(
-            read({"at": 0, "opacity": 0.4, "placed": ["transform"]})[0][0]["detail"],
+            read({"at": 0, "opacity": 0.4, "placed": ["transform"], "pulses": False})[
+                0
+            ][0]["detail"],
             "is at opacity 0.4 with script off",
         )
         self.assertEqual(
-            read({"at": 0, "opacity": 1, "placed": []})[0][0]["detail"],
+            read({"at": 0, "opacity": 1, "placed": [], "pulses": False})[0][0][
+                "detail"
+            ],
             "is off its final place (transform) with script off",
         )
 
@@ -554,13 +559,16 @@ class Flicker(unittest.TestCase):
             "at two rates": ((4, 0), (8, 0)),
             "staggered": ((5, 0), (5, 1 / 3), (5, 2 / 3)),
         }.items():
-            for fps in (60, 30):
+            for fps, ground in itertools.product((60, 30), ("still", "cut", "pulsing")):
                 t = np.arange(0, 2, 1 / fps)
                 rgb = np.ones((len(t), 30, 64, 3))
+                rgb[
+                    {"still": t < 0, "cut": t >= 1, "pulsing": t % 1 >= 0.5}[ground]
+                ] = 0.6
                 for i, (hz, lag) in enumerate(dots):
                     on = (t * hz + lag) % 1 >= 0.5
                     rgb[:, 10:14, 10 + 5 * i : 14 + 5 * i] = on[:, None, None, None]
-                with self.subTest(name=name, fps=fps):
+                with self.subTest(name=name, fps=fps, ground=ground):
                     self.assertEqual(
                         {
                             int(x / flow.CELL_PX - 10) // 5
@@ -1112,6 +1120,7 @@ class Pages(unittest.TestCase):
             ".own",
             ".doubled",
             ".hops",
+            "u",
             ".drawer",
             ".track",
             ".utility",
@@ -1157,6 +1166,7 @@ class Pages(unittest.TestCase):
                 "p.drawn": "is hidden with script off",
                 "p.flown.in": "is hidden with script off",
                 "p.late.in": "is hidden with script off",
+                "b.cell.lost": "is hidden with script off",
                 "p.enter": "is hidden with every animation and transition removed",
             },
             out,
@@ -1189,6 +1199,31 @@ class Pages(unittest.TestCase):
         )
         self.assertEqual(code, 0, out + err)
         self.assertIn("vault.entrance-visible: pass", out)
+
+    def test_a_part_hidden_without_script_is_named_beside_a_shown_sibling_955(self):
+        style = (
+            "<style>div { width: 40px; height: 40px; background: #000; } .moved, .wait { opacity: 0; }"
+            " .shown { opacity: 1; transition: opacity 300ms; }</style>"
+        )
+        for name, body, reveal in (
+            (
+                "a sibling removed",
+                "<div class='box gone'></div><div class='box faint'></div><div class='box moved'></div>",
+                "document.querySelector('.gone').remove();"
+                "setTimeout(() => document.querySelector('.moved').classList.add('shown'), 100)",
+            ),
+            (
+                "no sibling removed",
+                "<div class='box shown'></div><div class='box wait'></div>",
+                "setTimeout(() => document.querySelector('.wait').classList.replace('wait', 'shown'), 100)",
+            ),
+        ):
+            with self.subTest(name=name):
+                code, out, err = self.run_page(
+                    "entrance", f"{style}{body}<script>{reveal}</script>"
+                )
+                self.assertEqual(code, 1, out + err)
+                self.assertIn("is hidden with script off", out)
 
     def test_a_named_loop_past_the_cap_is_not_judged_945(self):
         with unittest.mock.patch.object(motion_access, "LOOPS_CAP", 0):

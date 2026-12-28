@@ -10,9 +10,9 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 Records: `vault.spacing-step`, `vault.spacing-scale`.
 
-- **Why.** A short set of steps makes spaces that mean the same thing the same size, and turns each choice into picking a step. The large design systems share an 8 px base with a 4 px step. Steps grow further apart as they grow, because 4 px shows between 4 and 8 and is lost between 60 and 64.
-- **Trade-off.** Inside a badge or beside a small icon 4 px is too coarse, so 2 and 6 px serve there. GOV.UK steps by 5 px: the step is a convention, and a project with its own scale keeps it.
-- **Leaving the scale.** The eye judges weight, not boxes, so a measured space can look uneven. Move the part with `transform` or `position` where that shows, and the space stays on the scale.
+- **Why.** A short set of steps makes spaces that mean the same thing the same size, and turns each choice into picking a step. Steps grow further apart as they grow, because 4 px shows between 4 and 8 and is lost between 60 and 64.
+- **Trade-off.** Inside a badge or beside a small icon 4 px is too coarse, so 2 and 6 px serve there.
+- **Leaving the scale.** The eye judges weight, not boxes, so a measured space can look uneven.
 - **Clash.** `vault.optical-alignment` and `vault.optical-icon` say when a correction is owed.
 
 ### Spacing by screen width
@@ -108,7 +108,7 @@ Record: `vault.breakout-margin`.
 Record: `vault.grid-columns`.
 
 - **Why.** Twelve divides into halves, thirds, quarters and sixths, so one grid serves many layouts. A site with a few layouts needs only the fractions it uses, as GOV.UK does.
-- **Trade-off.** Counts at middle widths differ between systems (6 in Atlassian, 12 in USWDS), so take what the blocks need.
+- **Trade-off.** Counts at middle widths differ between systems, so take what the blocks need.
 - **Clash.** `vault.content-columns` sets how many cards sit in a row.
 
 ### Gutters
@@ -196,5 +196,5 @@ Record: `vault.translated-column`.
 Record: `vault.padding-unit`.
 
 - **Why.** A reader who enlarges text needs room for it, and side padding that grows as well takes that room away.
-- **Trade-off.** Some systems ship every space in `rem`, and Material keeps all spacing fixed as text grows. The house holds side padding, because it is what narrows the column, and grows the parts sized to text, such as an icon beside its label. <!-- ruling:R791-2 -->
+- **Trade-off.** The house holds side padding, because it is what narrows the column, and grows the parts sized to text, such as an icon beside its label. <!-- ruling:R791-2 -->
 - **Clash.** `vault.fluid-sizing` sets clamps in `rem`; side padding takes the same clamp with `px` bounds.
