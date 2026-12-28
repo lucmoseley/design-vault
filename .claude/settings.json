@@ -73,7 +73,7 @@
     }
   },
   "outputStyle": "workflow-core:Core voice",
-  "autoCompactWindow": 320000,
+  "autoCompactWindow": 250000,
   "autoMemoryEnabled": false,
   "bashOutputMaxChars": 10000
 }
