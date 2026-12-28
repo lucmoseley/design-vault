@@ -1475,8 +1475,8 @@ class Refusals(unittest.TestCase):
                 "A | css:p | attr:href as alpha | = 1",
                 "only style, ground, backdrop, decl, paint, switch take as",
             ),
-            ("A | css:p | switch:own as hex | = 1", "take as"),
-            ("A | css:p | switch:contrast as hex | = 1", "take as"),
+            ("A | css:p | switch-own as hex | = 1", "take as"),
+            ("A | css:p | switch:contrast | > 1", "switch: reads on, off"),
             ("A | css:p | paint:glow | present", "paint: reads fill, edge"),
             ("A | css:p | shade:mean | > 1", "shade: reads least, most"),
             ("A | css:p | style:color as hex | > 1", "compares numbers"),
@@ -1689,6 +1689,19 @@ class Grammar(unittest.TestCase):
             self.judge(line, [{"value": "53px"}], [*others, (3, "53px", {})])[0], "miss"
         )
 
+    def test_one_of_holds_against_any_other_element_948(self):
+        line = "A | part:cta | height | = one of (role:button) height"
+        near, far, unread = (2, "53px", {}), (3, "45px", {}), (4, "5s", {})
+        for others, verdict in (
+            ([far, near], "pass"),
+            ([unread, near], "pass"),
+            ([far], "miss"),
+            ([], "pass"),
+        ):
+            with self.subTest(others):
+                got = self.judge(line, [{"value": "53px"}], others)
+                self.assertEqual(got[0], verdict)
+
     def test_not_matches_and_a_lens(self):
         self.assertEqual(
             self.judge(
@@ -1755,7 +1768,8 @@ class Grammar(unittest.TestCase):
                 "A | css:p where text = all of (css:a) text | text | present",
                 "where compares within",
             ),
-            ("A | css:p | text | > all of (css:a text", "closing"),
+            ("A | css:p | text | > all of (css:a text", "all of ( wants its closing"),
+            ("A | css:p | text | = one of (css:a text", "one of ( wants its closing"),
             ("A | css:p | decl:color | present", "select sheet"),
             ("A | sheet | style:color | present", "sheet takes only"),
             (
