@@ -17,8 +17,8 @@ colour_space = siblings.load(
 
 FLICKER_POINTS = 400  # guess, #945
 FLICKER_REACH = 6  # guess, #945: cells, 24 px
-FLICKER_TOGETHER = 0.85  # measured, #955: filmed 120 px sliding text reaches 0.73
-FLICKER_BLUR = 2  # measured, #955: unaveraged, that text reaches 0.89
+FLICKER_TOGETHER = 0.85  # measured, #955: text at 15 fps or more reaches 0.73
+FLICKER_BLUR = 2  # measured, #955: unaveraged, text at 15 fps or more reaches 0.89
 FLICKER_BODY = 2  # guess, #945: cells each way, 20 px
 NUMBER = r"(\d+(?:\.\d+)?)"
 Check = collections.namedtuple("Check", "pattern parse needs")
@@ -547,25 +547,25 @@ def fastest(hits, times, v):
     return most
 
 
-def in_step(hits, cells):
+def in_step(hits, cells, joined):
     import numpy as np
     from scipy import ndimage
 
     r = FLICKER_REACH
     rows, cols = (np.flatnonzero(cells.any(axis)) for axis in (1, 0))
     box = np.s_[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
-    body, _ = ndimage.label((hits != 0).any(0))
-    body = np.where(cells, body, 0)[box]
-    signs = np.where(body, hits[(slice(None), *box)], 0).astype(np.int16)
+    part, _ = ndimage.label(joined)
+    part = np.where(cells, part, 0)[box]
+    signs = np.where(part, hits[(slice(None), *box)], 0).astype(np.int16)
     signs = signs[signs.any((1, 2))]
-    h, w = body.shape
-    wide, bodied = np.pad(signs, ((0, 0), (r, r), (r, r))), np.pad(body, r)
+    h, w = part.shape
+    signs_wide, part_wide = np.pad(signs, ((0, 0), (r, r), (r, r))), np.pad(part, r)
     agree, near = np.zeros((h, w)), np.zeros((h, w))
     for dy in range(2 * r + 1):
         for dx in range(2 * r + 1):
             there = np.s_[dy : dy + h, dx : dx + w]
-            same = (body > 0) & (bodied[there] == body)
-            agree += same * abs((signs * wide[(slice(None), *there)]).sum(0))
+            same = (part > 0) & (part_wide[there] == part)
+            agree += same * abs((signs * signs_wide[(slice(None), *there)]).sum(0))
             near += same
     share = agree / np.maximum(1, abs(signs).sum(0) * near)
     out = np.zeros(cells.shape)
@@ -582,7 +582,8 @@ def flickers(kinds, times, px, v):
         if not most.any():
             continue
         fast = most > 0
-        together = around(in_step(hits, fast), FLICKER_BLUR) / np.maximum(
+        half_rate = fastest(hits, times, {"flashes": v["flashes"] / 2}) > 0
+        together = around(in_step(hits, fast, half_rate), FLICKER_BLUR) / np.maximum(
             1, around(fast, FLICKER_BLUR)
         )
         steady = fast & (together >= FLICKER_TOGETHER)
