@@ -12,7 +12,10 @@ body { font: 16px/1.5 sans-serif; margin: 0 16px; }
 nav a { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; color: #123; }
 svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; }
 svg.icon.filled { fill: currentColor; stroke: none; }
-button { display: inline-flex; align-items: center; gap: 6px; }
+button { display: inline-flex; align-items: center; gap: 6px; font: inherit; }
+.host { display: flex; align-items: center; gap: 16px; margin: 0; }
+.host .avatar { border-radius: 50%; }
+.tile { display: flex; padding: 12px; border-radius: 8px; background: #e6eef5; }
 form.long { min-height: 130vh; }
 label, input, select, textarea { display: block; }
 .sheet button.grabber { width: 36px; height: 5px; padding: 0; border: 0; background: #999; }
@@ -96,6 +99,12 @@ li + li { margin-top: 4px; }
 <p><a href="tel:+441632960000">Call us for help with booking</a></p>
 <button>Pay now</button>
 </form>
+<div class="hosts">
+<div class="host"><img class="avatar" src="dom-icons/touch-120.png" alt="" width="40" height="40"><span>Ana runs the front desk</span></div>
+<div class="host"><img class="avatar" src="dom-icons/touch-120.png" alt="" width="40" height="40"><span>Ben runs the kitchen</span></div>
+</div>
+<div class="host"><span class="tile"><svg class="icon walk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span><span>Five minutes on foot<br>from the station</span></div>
+<p><a href="/late"><svg class="icon moon filled" viewBox="0 0 24 24" aria-hidden="true" style="fill: var(--ink, #123); vertical-align: -7px"><path d="M12 3a9 9 0 1 0 9 9z"/></svg> Late arrival</a></p>
 </main>
 <footer><p>Sea Hostel, 1 Beach Road</p></footer>
 <script>

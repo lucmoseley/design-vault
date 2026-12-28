@@ -706,7 +706,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Pick two or three of the set's own sizes and use only those: 16, 20 or 24 px for most icons, 12 px for chevrons, icons in tags or field messages and icons meant to recede, 32 to 48 px only beside display type or in a large space.
 - parts: icon
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#icon-sizes
 - ledger: IMG-1
 - status: staged
@@ -723,7 +723,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Size icons in em or rem, never px.
 - parts: icon
-- script: owed
+- script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#icons-that-grow-with-text
 - ledger: IMG-2
 - status: staged
@@ -742,7 +742,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - inputs: the label's text size and line height, whether the icon sits in a tile, the sizes the icon set is drawn at
 - output: icon size: the set's size nearest 1.2 times the text size (14 px text → 16 px, 16 px → 20 px), at least the text size, at most the line height; a tile: the height of the text block beside it; 12 px where `vault.icon-size` allows it
 - parts: icon
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#an-icon-beside-its-label
 - ledger: IMG-3
 - status: staged
@@ -759,7 +759,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Centre the icon on the label's line, never on its baseline; in a wrapping list item or paragraph centre it on the first line, in a banner on the whole message, and centre a tile on the text block beside it.
 - parts: icon
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#an-icon-beside-its-label
 - ledger: IMG-3
 - status: staged
@@ -776,7 +776,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Leave 16 px between an avatar or large icon and its content, 12 px in a dense list and up to 24 px in a roomy one.
 - parts: icon, image
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#the-gap-after-an-avatar
 - ledger: IMG-4
 - status: staged
@@ -795,7 +795,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - inputs: the icon's drawn size, the weight of the text beside it, the focus ring's width
 - output: beside regular text: 1 to 1.25 px at 12 px where the set's 12 px drawing is thinner, else its 16 px stroke, 1.5 px at 16 px, 1.5 to 1.75 px at 18 to 20 px, 1.75 to 2 px at 24 px, and above that the width `vault.icon-optical-size` keeps; lighter or heavier text moves it by `vault.stroke-weight`; always under the focus ring's width, never under 1 px
 - parts: icon
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#stroke-width
 - ledger: IMG-5
 - status: staged
@@ -812,7 +812,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Keep the base set's caps and joins, give every icon you add the same ones, and end each closed outline with Z.
 - parts: icon
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#stroke-ends-and-corners
 - ledger: IMG-6
 - status: staged
@@ -957,7 +957,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Colour each icon from its parent through `currentColor`, or from a token, such as a status icon's, and leave no literal colour in the drawing.
 - parts: icon
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#colour-from-the-text
 - ledger: IMG-17
 - status: staged

@@ -58,6 +58,7 @@ else if (reply.fail) {
   process.exitCode = 1;
 } else {
   if (stream) emit({ type: "system", subtype: "init", cwd: process.cwd(), model });
+  if (stream) for (const event of reply.events ?? []) emit(event);
   if (reply.hang) setTimeout(() => {}, reply.hang * 1000);
   else if (reply.reads) {
     const mode = reply.reads;

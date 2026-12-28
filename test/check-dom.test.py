@@ -1068,6 +1068,344 @@ class TheLists(unittest.TestCase):
                     )
 
 
+ARROW = '<path d="M5 12h14M12 5l7 7-7 7"/>'
+BEACH = "font: 16px/1.5 sans-serif"
+
+
+def icon(name, size=24, drawing=ARROW, *, css="", attrs=""):
+    return (
+        f'<svg id="{name}" viewBox="0 0 24 24" width="{size}" height="{size}" fill="none"'
+        f' stroke="currentColor" stroke-width="2" style="{css}" {attrs}>{drawing}</svg>'
+    )
+
+
+def row(lead, text, css=""):
+    return f'<div style="display: flex; align-items: center; gap: 16px; {BEACH}; {css}">{lead}<span>{text}</span></div>'
+
+
+ICON_RECORDS = (
+    "vault.icon-size",
+    "vault.icon-label-size",
+    "vault.icon-label-place",
+    "vault.avatar-gap",
+    "vault.icon-stroke",
+    "vault.icon-ends",
+    "vault.icon-colour",
+)
+ICON_BLOCKS = [
+    dom.Block(b.load, b.when, rules)
+    for b in BLOCKS
+    if (rules := [r for r in b.rules if r.id in ICON_RECORDS])
+]
+
+
+def failing(body):
+    with tempfile.TemporaryDirectory() as d:
+        got = found(local(d, body), ICON_BLOCKS, {})
+    return {r for r, f in got.items() if f["answer"] == "fail"}
+
+
+class TheIcons(unittest.TestCase):
+    def test_each_figure_is_held_at_its_edge_947(self):
+        def sized(size, text=16, stroke=0):
+            fixed = icon(
+                "i",
+                size,
+                '<path d="M4 4h16v16z" fill="currentColor" stroke="none"/>'
+                if not stroke
+                else f'<circle cx="12" cy="12" r="8" stroke-width="{stroke * 24 / size}"/>',
+            )
+            return row(fixed, "Lockers", f"font-size: {text}px")
+
+        def tile(lines):
+            box = f'<span style="display: flex; padding: 8px; background: #eee">{sized(24)}</span>'
+            box = box.replace("<span>Lockers</span>", "")
+            return row(box, "<br>".join(["Room"] * lines), "line-height: 22px")
+
+        def face(gap, css=""):
+            return row(
+                '<span class="avatar" style="width: 40px; height: 40px"></span>',
+                "Ana",
+                f"gap: {gap}px; {css}",
+            )
+
+        def nudged(px):
+            return row(
+                icon(
+                    "i",
+                    20,
+                    css=f"position: relative; top: {px}px",
+                    drawing='<path d="M4 4h16v16z" fill="currentColor" stroke="none"/>',
+                ),
+                "Lockers",
+            )
+
+        for passes, fails, record in (
+            (sized(20), sized(18), "vault.icon-size"),
+            (
+                "".join(sized(n, n) for n in (16, 20, 24)),
+                "".join(sized(n, n) for n in (16, 20, 24, 32)),
+                "vault.icon-size",
+            ),
+            (sized(24), sized(24, 15), "vault.icon-label-size"),
+            (
+                sized(24).replace("1.5 sans", "2 sans"),
+                sized(24, 15).replace("1.5 sans", "2 sans"),
+                "vault.icon-label-size",
+            ),
+            (
+                sized(20).replace("1.5 sans", "1.25 sans"),
+                sized(20).replace("1.5 sans", "1.2 sans"),
+                "vault.icon-label-size",
+            ),
+            (sized(16), sized(16, 17), "vault.icon-label-size"),
+            (sized(12), sized(16, 20), "vault.icon-label-size"),
+            (tile(2), tile(1), "vault.icon-label-size"),
+            (nudged(1), nudged(3), "vault.icon-label-place"),
+            (face(12), face(11), "vault.avatar-gap"),
+            (face(24), face(25), "vault.avatar-gap"),
+            (sized(16, stroke=1.5), sized(16, stroke=1.3), "vault.icon-stroke"),
+            (sized(24, stroke=2), sized(24, stroke=2.2), "vault.icon-stroke"),
+            (
+                row(
+                    icon("i", 48, '<circle cx="12" cy="12" r="8" stroke-width=".5"/>'),
+                    "Lockers",
+                    "font-size: 40px",
+                ),
+                row(
+                    icon("i", 48, '<circle cx="12" cy="12" r="8" stroke-width=".45"/>'),
+                    "Lockers",
+                    "font-size: 40px",
+                ),
+                "vault.icon-stroke",
+            ),
+        ):
+            with self.subTest(record, fails=fails):
+                self.assertEqual(failing(passes), set())
+                self.assertEqual(failing(fails), {record})
+
+    def test_a_token_or_an_inherited_text_colour_passes_947(self):
+        bare = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M0 0h9v9z"/></svg>'
+        for css, want in (
+            ("fill: currentColor", set()),
+            ("fill: var(--ink, #c00)", set()),
+            ("fill: #c00", {"vault.icon-colour"}),
+        ):
+            with self.subTest(css):
+                body = f'<div style="{css}"><a href="/" style="color: #00c">{bare}</a></div>'
+                self.assertEqual(failing(body), want)
+
+    def test_an_interface_icon_is_sized_by_its_drawing_as_drawn_947(self):
+        got = stamped(
+            icon("plain", 20)
+            + icon("padded", 40, css="box-sizing: border-box; padding: 8px")
+            + icon("wide", 40, css="width: 90px; height: 24px")
+            + f'<span style="display: inline-block; transform: scale(.5)">{icon("half", 40)}</span>'
+            + '<button><i id="glyph" class="icon" style="font: 20px/1 sans-serif">\u2605</i></button>'
+        )
+        self.assertEqual(
+            {k: got[k].get("icon-size") for k in ("plain", "padded", "wide", "half")},
+            {"plain": "20", "padded": "24", "wide": "24", "half": "20"},
+        )
+        self.assertEqual(got["glyph"]["icon-size"], "20")
+
+    def test_a_picture_a_logo_a_flag_and_words_are_no_interface_icon_947(self):
+        got = stamped(
+            icon("large", 64)
+            + '<svg id="spark" viewBox="0 0 96 24" width="40" height="10"><path d="M0 0h9v9z"/></svg>'
+            + f'<a class="mark" href="/">{icon("mark")}</a>'
+            + icon("logo", attrs='class="logo-small"')
+            + icon("flag", attrs='class="flag-gb"')
+            + '<button><span id="words" class="icon-label">Save</span></button>'
+            + '<a href="/"><img id="photo" alt="" width="24" height="24" src="room.png"></a>',
+            parts={"logo": ".mark"},
+        )
+        for name in ("large", "spark", "mark", "logo", "flag", "words", "photo"):
+            with self.subTest(name):
+                self.assertNotIn("icon-size", got[name])
+
+    def test_an_icon_is_set_against_the_text_beside_it_947(self):
+        got = stamped(
+            row(icon("beside", 20), "Lockers")
+            + f'<div style="{BEACH}; display: grid; justify-items: start">{icon("above", 20)}<span>Lockers</span></div>'
+            + row(icon("far", 12), "Lockers", "justify-content: space-between")
+            + f'<a href="/" style="{BEACH}">{icon("counted", 20)}<span>4</span></a>'
+        )
+        self.assertEqual(
+            (got["beside"]["label-share"], got["beside"]["line-share"]),
+            ("1.25", "0.83"),
+        )
+        for name in ("above", "far", "counted"):
+            with self.subTest(name):
+                self.assertNotIn("label-share", got[name])
+
+    def test_a_tile_is_set_against_the_whole_text_block_947(self):
+        tile = '<span id="NAME" style="display: flex; padding: 12px; background: #eee">{}</span>'
+        got = stamped(
+            row(tile.replace("NAME", "even").format(icon("in", 24)), "Quiet<br>rooms")
+            + row(tile.replace("NAME", "short").format(icon("in2", 24)), "A<br>b<br>c")
+        )
+        self.assertEqual(
+            (got["even"]["tile-off"], got["short"]["tile-off"]), ("0", "24")
+        )
+        for name in ("even", "short"):
+            self.assertLessEqual(float(got[name]["label-off"]), 0.125)
+        self.assertNotIn("label-share", got["in"])
+
+    def test_where_an_icon_sits_depends_on_what_holds_its_label_947(self):
+        text = "Bring<br>a towel"
+        top, mid = "align-items: flex-start", ""
+        got = stamped(
+            f"<ul><li>{row(icon('first'), text, top)}</li><li>{row(icon('centred'), text, mid)}</li></ul>"
+            f'<div role="alert">{row(icon("high"), text, top)}{row(icon("whole"), text, mid)}</div>'
+            + row(icon("either"), text, top)
+            + row(icon("or"), text, mid)
+            + f'<p style="{BEACH}">{icon("base", 16)} Lockers</p>'
+            f'<p style="{BEACH}">{icon("middle", 20, css="vertical-align: middle")} Lockers</p>'
+        )
+        off = {k: float(v["label-off"]) for k, v in got.items() if "label-off" in v}
+        for name in ("first", "whole", "either", "or", "middle"):
+            with self.subTest(name):
+                self.assertLessEqual(off[name], 0.125)
+        for name in ("centred", "high", "base"):
+            with self.subTest(name):
+                self.assertGreater(off[name], 0.125)
+
+    def test_a_leading_avatars_gap_and_its_like_rows_are_read_947(self):
+        face = (
+            '<span id="NAME" class="avatar" style="width: 40px; height: 40px">AB</span>'
+        )
+        rows = "".join(
+            f"<li>{row(face.replace('NAME', n), 'Ana', f'gap: {gap}px')}</li>"
+            for n, gap in (("a", 12), ("b", 12), ("c", 20))
+        )
+        got = stamped(
+            f'<ul id="uneven">{rows}</ul>'
+            + f'<div dir="rtl">{row(face.replace("NAME", "rtl"), "Ana")}</div>'
+            + f'<div style="display: flex; {BEACH}"><span>Ana</span>{face.replace("NAME", "after")}</div>'
+            + row(icon("small", 24), "Ana")
+        )
+        self.assertEqual(
+            [got[n].get("lead-gap") for n in ("a", "c", "rtl", "after", "small")],
+            ["12", "20", "16", None, None],
+        )
+        self.assertEqual(got["uneven"]["lead-gaps"], "2")
+
+    def test_a_stroke_is_read_as_drawn_against_its_size_947(self):
+        got = stamped(
+            icon("lucide", 16)
+            + icon("twelve", 12)
+            + icon("between", 21)
+            + icon("big", 48, attrs='vector-effect="non-scaling-stroke"')
+            + row(icon("bold"), "Lockers", "font-weight: 700")
+            + icon("on-dark", css="color: #fff")
+            + icon("solid", drawing='<path d="M0 0h9v9z" fill="currentColor"/>')
+        )
+        self.assertEqual(
+            [
+                got["lucide"][k]
+                for k in ("stroke", "stroke-thinnest", "stroke-least", "stroke-most")
+            ],
+            ["1.33", "1.33", "1.4", "1.6"],
+        )
+        self.assertEqual(got["twelve"]["stroke-least"], "0.9")
+        self.assertEqual(
+            (got["between"]["stroke-least"], got["between"]["stroke-most"]),
+            ("1.46", "1.91"),
+        )
+        for name in ("big", "bold", "on-dark"):
+            with self.subTest(name):
+                self.assertNotIn("stroke", got[name])
+                self.assertIn("stroke-thinnest", got[name])
+        self.assertNotIn("stroke-thinnest", got["solid"])
+
+    def test_ends_and_corners_are_read_only_where_a_line_has_them_947(self):
+        cap = 'stroke-linecap="round" stroke-linejoin="round"'
+        got = stamped(
+            icon("arrow", attrs=cap)
+            + icon("line", drawing='<path d="M5 12h14"/><path d="M6 6l12 12"/>')
+            + icon("ring", drawing='<circle cx="12" cy="12" r="8"/>')
+            + icon("shut", drawing='<path d="M4 4h16v16z"/>')
+            + icon(
+                "cut",
+                drawing='<path d="M5 12h14" stroke-linecap="square"/><path d="M5 9h14"/>',
+            )
+        )
+        self.assertEqual(
+            (got["arrow"]["caps"], got["arrow"]["joins"]), ("round", "round")
+        )
+        self.assertEqual(
+            (got["line"]["caps"], got["line"].get("joins")), ("square", None)
+        )
+        self.assertEqual(
+            (got["ring"].get("caps"), got["ring"].get("joins")), (None, None)
+        )
+        self.assertEqual(
+            (got["shut"].get("caps"), got["shut"]["joins"]), (None, "mitre")
+        )
+        self.assertEqual(got["cut"]["caps"], "square")
+
+    def test_a_colour_that_does_not_follow_the_texts_is_named_where_it_is_set_947(self):
+        solid = '<path id="NAME" d="M0 0h9v9z" stroke="none" FILL/>'
+
+        def shape(name, fill):
+            return solid.replace("NAME", name).replace("FILL", fill)
+
+        masked = "<mask>" + shape("p5", 'fill="#fff"') + "</mask>"
+        got = stamped(
+            icon("follows", drawing=shape("p1", 'fill="currentColor"'))
+            + icon("fixed", drawing=shape("p2", 'fill="#c00"'))
+            + icon("token", drawing=shape("p3", 'fill="var(--ink, #c00)"'))
+            + icon("same", css="color: #c00", drawing=shape("p4", 'fill="#c00"'))
+            + '<svg id="unset" viewBox="0 0 24 24" width="24" height="24"><path d="M0 0h9v9z"/></svg>'
+            + icon("masked", drawing=masked)
+            + icon(
+                "brand",
+                attrs='aria-label="WhatsApp"',
+                drawing=shape("p6", 'fill="#0a0"'),
+            )
+        )
+        self.assertEqual(
+            {k: v["fixed-fill"] for k, v in got.items() if "fixed-fill" in v},
+            {"p2": "rgb(204, 0, 0)", "p4": "rgb(204, 0, 0)", "unset": "rgb(0, 0, 0)"},
+        )
+        self.assertFalse(any("fixed-stroke" in v for v in got.values()))
+
+    def test_a_sprites_drawing_is_read_through_its_use_947(self):
+        got = stamped(
+            '<svg style="display: none"><symbol id="s" viewBox="0 0 24 24">'
+            '<path id="red" d="M0 0h9v9z" fill="#c00"/>'
+            '<path id="line" d="M5 12h14" fill="none" stroke="currentColor" stroke-width="2"/></symbol></svg>'
+            '<svg id="used" width="16" height="16"><use href="#s"/></svg>'
+        )
+        self.assertEqual(got["used"]["stroke-thinnest"], "1.33")
+        self.assertEqual(got["used"]["stroke-scale"], "0.6667")
+        self.assertEqual(got["red"]["fixed-fill"], "rgb(204, 0, 0)")
+        self.assertNotIn("fixed-fill", got["used"])
+        self.assertNotIn("fixed-stroke", got["line"])
+
+    def test_the_stroke_figures_are_the_records_947(self):
+        text = pathlib.Path(RULES, "imagery.md").read_text()
+        said = re.search(r"### vault\.icon-stroke\n(?:- .*\n)*?- output: (.*)", text)[1]
+        for words in (
+            "1.5 px at 16 px",
+            "1.5 to 1.75 px at 18 to 20 px",
+            "1.75 to 2 px at 24 px",
+            "1 to 1.25 px at 12 px where the set's 12 px drawing is thinner, else its 16 px stroke",
+        ):
+            self.assertIn(words, said)
+        self.assertEqual(
+            dom.ICON_STROKES,
+            [
+                [12, 1, 1.5],
+                [16, 1.5, 1.5],
+                [18, 1.5, 1.75],
+                [20, 1.5, 1.75],
+                [24, 1.75, 2],
+            ],
+        )
+
+
 class TheStamps(unittest.TestCase):
     def test_listeners_by_add_event_listener_and_by_handler_property(self):
         got = stamped(

@@ -103,6 +103,7 @@ CHECKS = {
     "logo-version": Check(r"none", _none, ("part:logo",)),
     "fluid-width": Check(r"none", _none, ()),
     "text-resize": Check(rf"size {NUMBER}", _numbers("size"), ()),
+    "icon-grow": Check(rf"size {NUMBER}", _numbers("size"), ()),
     "short-viewport": Check(rf"under {NUMBER}", _numbers("under"), ()),
     "safe-area": Check(r"none", _none, ()),
     "rtl-layout": Check(r"none", _none, ()),

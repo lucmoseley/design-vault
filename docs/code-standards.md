@@ -23,6 +23,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/access-answers.py` | library: check-access.py's questions, and how each width's findings merge into one answer per question (#214) |
 | `plugin/skills/design-round/scripts/access-keys.py` | library: check-access.py's keyboard and focus questions read from its Tab walk and from keys and mouse presses on a page of their own (#315) |
 | `plugin/skills/design-round/scripts/access-pointer.py` | library: check-access.py's --pointer question, read from pages it opens under each pointer in the browser it is handed (#317) |
+| `plugin/skills/design-round/scripts/access-schemes.py` | library: check-access.py's --schemes questions: the dark palette, the answer to more contrast, and what still shows under forced colours (#938) |
 | `plugin/skills/design-round/scripts/access-page.py` | library: the page-side prelude the access checks send before their own page code — the constants declared to the page and the helpers in CUE_JS, and the hold that stills every endless loop at each phase (#641, #772) |
 | `plugin/skills/design-round/scripts/access-boxes.py` | library: the boxes of generated `::before` and `::after` text, read from Chromium's DevTools for check-access.py's contrast question (#189) |
 | `plugin/skills/design-round/scripts/access-contrast.py` | library: check-access.py's contrast questions past text and field edges, with their table's parser (#316) |
@@ -38,6 +39,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/probe.py` | program: runs one table, reading a page's DOM and computed style against it at check-layout.py's widths, one finding per record id; also a library that reads a table for the family scripts (#300) |
 | `plugin/skills/design-round/scripts/layout-records.py` | library: the record checks check-layout.py --records runs at each width and on its own loads, and how the sweep's widths give each record one answer, its values read from `check-layout.table` (#311) |
 | `plugin/skills/design-round/scripts/layout-loads.py` | library: the --records checks check-layout.py runs in views of their own (a short window, a notched phone, right to left) or across the sweep's widths (the main container's width) (#795) |
+| `plugin/skills/design-round/scripts/page-icons.py` | library: which of a page's elements are interface icons, how large and with what shapes each is drawn, and the text beside it, for check-dom.py, and for check-layout.py's check that icons grow with their labels (#947) |
 | `plugin/skills/design-round/scripts/motion-access.py` | library: the probes and faults of check-flow.py's still-base, loop and entrance records, and the scroll through a page they share (#945) |
 | `plugin/skills/design-round/scripts/motion-records.py` | library: the record checks check-flow.py --records runs, the probes it injects and how each record's checks give it one answer, its values read from `check-flow.table` (#318) |
 | `plugin/skills/design-round/scripts/type-sizes.py` | library: reads the size, weight and place of the text a page draws, and judges the `type sizes` lines of check-style.py's table; gives check-cross.py each page's and slide's body size (#795) |
@@ -90,6 +92,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/fall.js` | program: prints a fall, a settle or a check of a motion table against real gravity (#68) |
 | `plugin/skills/design-round/scripts/higgsfield.js` | program, risk path: renders brand-art and video candidates (#18) |
 | `plugin/review-page/page.js` | library, composition root: the review page's entry point, which reads `items.json` by `fetch`, opens the artifact store through `window.claude`, and hands every rule on checking and saving answers to review.js (#120, #381) |
+| `kits/planted-faults/tools/look_first.py` | library: reads from a critic's transcript what it did before writing its list of faults, for `runner.py` (#941) |
 | `kits/planted-faults/tools/*.py` | program: the planted-fault kit's research scripts, run by hand for a test of a critic's load; `runner.py` and `score.py` are also imported by the scripts beside them (#238), and `runner.py` by `kits/recall/tools/recall.py` (#828) |
 | `kits/recall/tools/recall.py` | program: the recall kit's script, run by hand to score the vault's critics against a blind plain critic on known faults (#828) |
 | `kits/recall/tools/scoring.py` | library: the recall kit's sums and reply checks, which `recall.py` calls and its tests import (#828) |

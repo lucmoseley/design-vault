@@ -220,6 +220,58 @@ class TextResize(Case):
         )
 
 
+def icon(css, name=""):
+    return (
+        f'<svg {name} viewBox="0 0 24 24" style="{css}" fill="none" stroke="currentColor">'
+        '<path d="M5 12h14"/></svg>'
+    )
+
+
+class IconGrow(Case):
+    MODE = "icon-grow"
+
+    def test_an_icon_sized_in_em_or_rem_grows_with_its_label_947(self):
+        for size in ("width: 1.25em; height: 1.25em", "width: 1.5rem; height: 1.5rem"):
+            with self.subTest(size):
+                self.passes(f"<p>{icon(size)} Lockers</p>")
+                self.passes(f'<button aria-label="Menu">{icon(size)}</button>')
+
+    def test_an_icon_that_grows_less_than_its_label_fails_947(self):
+        self.fails(
+            "svg#i",
+            "grows to 100% (20 to 20 px) where its label grows to 200%",
+            f"<p>{icon('width: 20px; height: 20px', 'id=i')} Lockers</p>",
+        )
+        self.fails(
+            "svg#i",
+            "grows to 150%",
+            f"<p>{icon('width: calc(10px + .625rem); height: calc(10px + .625rem)', 'id=i')} Lockers</p>",
+        )
+
+    def test_an_icon_alone_on_a_control_is_set_against_the_pages_text_947(self):
+        self.fails(
+            "svg#i",
+            "where the page's text grows to 200%",
+            f'<button aria-label="Menu">{icon("width: 20px; height: 20px", "id=i")}</button>',
+        )
+
+    def test_an_icon_whose_label_stays_put_need_not_grow_947(self):
+        self.passes(
+            f"<p>{icon('width: 20px; height: 20px')} Lockers</p>",
+            "p { font-size: 16px }",
+        )
+
+    def test_a_logo_and_an_icon_beside_no_text_are_not_judged_947(self):
+        lone = icon("width: 20px; height: 20px")
+        for body, parts in (
+            (f"<div>{lone}</div>", None),
+            (f'<a class="mark" href="/">{lone} Hostel</a>', {"logo": ".mark"}),
+        ):
+            with self.subTest(body[:20]):
+                self.assertEqual(self.judged(body, parts=parts), [])
+                self.assertFalse(self.seen)
+
+
 class ShortViewport(Case):
     MODE = "short-viewport"
     TOP = "#bar { position: sticky; top: 0; background: #fff }"

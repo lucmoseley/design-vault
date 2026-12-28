@@ -13,3 +13,4 @@ vault.fill-text | split | 0.179
 vault.fill-text | gap | 0.5, 0.4
 vault.chart-contrast | mark | 3
 vault.text-tint | hued | 0.05
+vault.dark-palette | container | 90, 30

@@ -150,6 +150,22 @@ test("a job marked done by anything but an issue number is refused", () => {
   refuses(done({ done: true }), /job done-job is marked done by true, not an issue number like #275/);
 });
 
+test("a tier 3 or 4 job, open or done, that names no roadmap card is refused; a tier 2 job owes none (#417)", () => {
+  for (const tier of [3, 4]) {
+    for (const cards of [undefined, [], "search-core"]) {
+      refuses({ jobs: [{ ...OPEN_JOB, tier, cards }] }, new RegExp(`job open-job is tier ${tier}, but names no Manta roadmap card`));
+    }
+    const named = check({ jobs: [{ ...OPEN_JOB, tier, cards: ["search-core"] }] });
+    assert.equal(named.status, 0, named.stderr);
+  }
+  refuses({ jobs: [OPEN_JOB, { id: "done-job", tier: 3, rank: 2, rows: 0, done: "#275" }] }, /job done-job is tier 3, but names no Manta roadmap card/);
+  assert.equal(check({ jobs: [{ ...OPEN_JOB, tier: 2 }] }).status, 0);
+});
+
+test("a job whose tier is missing or not 0 to 4 is refused, so none escapes the card check", () => {
+  for (const tier of [undefined, "3", 5]) refuses({ jobs: [{ ...OPEN_JOB, tier }] }, /job open-job has a tier that is not one of 0, 1, 2, 3, 4/);
+});
+
 test("a rule store or library it cannot read is a usage error", () => {
   const result = check({ library: path.join(scratch, "absent.json") });
   assert.equal(result.status, 2);
