@@ -119,6 +119,9 @@
 		"gate-critics.py": [
 			"test/select-suites.test.js"
 		],
+		"gate_inputs.py": [
+			"test/select-suites.test.js"
+		],
 		"git-read.js": [
 			"test/bundle.test.js",
 			"test/calibration-log.test.js",
