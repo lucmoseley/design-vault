@@ -61,7 +61,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - stage: function
 - target: Name an external link's destination in its text and mark it with an external-link indicator.
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
-- ledger: NAV-140
+- ledger: NAV-140, TXL-15
 - status: live
 
 ### vault.nav-by-width
