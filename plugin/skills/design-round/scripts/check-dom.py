@@ -143,8 +143,9 @@ are written onto it as attributes, for attr: lines to read:
                          the space between two of them, in em of the list's text
   data-vault-icon-size   on an interface icon: its drawing's longer side, in
                          px. An interface icon is an svg, an svg file in a
-                         control or a font icon, at most 48 px, no logo, flag
-                         or avatar
+                         control, label or list item, a glyph of an icon font
+                         or a masked element of an icon class, at most 48 px,
+                         no logo, many-coloured flag or avatar
   data-vault-label-share, data-vault-line-share  on an interface icon in no
                          tile with a label beside it: its size over the
                          label's text size, and over its line height
@@ -276,6 +277,7 @@ ICON_STROKES = [
     [20, 1.5, 1.75],
     [24, 1.75, 2],
 ]
+STROKE_SLACK = 0.1  # ruling:R947-1
 # guess, #947
 ICON_FACTS = {
     "leadMost": 96,
@@ -283,8 +285,8 @@ ICON_FACTS = {
     "rowDeep": 4,
     "weights": {"regular": 400, "slack": 50},
     "lightInk": 0.5,
-    "strokeSlack": 0.1,
-    "strokes": ICON_STROKES,
+    "darkGround": 0.18,
+    "cornerTurn": 40,
 }
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 ORIENTED = "under orientation"
@@ -556,7 +558,7 @@ STAMP_JS = (
   }
   set(root, 'questions', questions);
 
-  const pageIcons = iconHelpers({ logo, ...iconMeasures });
+  const pageIcons = iconHelpers(iconMeasures);
   const icons = pageIcons.all;
   for (const el of icons) {
     set(el, 'icon-name', pageIcons.nameOf(el));
@@ -1141,14 +1143,16 @@ LISTS_JS = (
 
 ICON_FACTS_JS = (
     probe.RGBA_JS
+    + probe.flow.LUM_JS
     + PAGE_JS
     + page_icons.ICONS_JS
     + r"""
-({ logo, iconMeasures, leadMost, tileDeep, rowDeep, weights, lightInk, strokes, strokeSlack, ...options }) => {
+({ iconMeasures, leadMost, tileDeep, rowDeep, weights, lightInk, darkGround, cornerTurn, strokes, strokeSlack, ...options }) => {
   const EDGE = options.edge;
   const { round, EM_PLACES, root, css, box, px, set, drawn, textNodes, transparent, boxed } = pageHelpers(options);
-  const icons = iconHelpers({ logo, ...iconMeasures });
-  const { isSvg, sizeOf, shapesOf, strokesOf, setter, attribute, labelOf, scaleOf, CONTROL } = icons;
+  const { logo } = iconMeasures;
+  const icons = iconHelpers(iconMeasures);
+  const { words, isSvg, sizeOf, shapesOf, strokesOf, setter, attribute, labelOf, scaleOf, CONTROL } = icons;
   const squarish = (el) => { const r = box(el); return Math.max(r.width, r.height) <= iconMeasures.aspectMost * Math.min(r.width, r.height); };
   const leadSized = (el) => { const r = box(el); return Math.max(r.width, r.height) <= leadMost && squarish(el); };
 
@@ -1161,12 +1165,19 @@ ICON_FACTS_JS = (
     return null;
   };
 
-  const BANNER = '[role=alert], [role=status], [class*=banner i], [class*=alert i], [class*=notice i], [class*=toast i]';
+  const MESSAGE = /(^|[\s_-])(banner|alert|notice|toast)($|[\s_-])/i;
+  const messageBox = ({ holder, near }) => {
+    let at = holder;
+    while (at && !(at.matches('[role=alert], [role=status]') || MESSAGE.test(at.getAttribute('class') || ''))) at = at.parentElement;
+    const item = near.el.closest('li');
+    if (!at || (item && at.contains(item))) return false;
+    return textNodes(at).every((t) => holder.contains(t) || t.parentElement.closest(CONTROL));
+  };
   const middle = (l) => (l.top + l.bottom) / 2;
   const offLine = (lead, label, tile) => {
     const at = middle(box(lead)), whole = middle(label);
     let targets = [middle(label.near), whole];
-    if (tile || label.holder.closest(BANNER)) targets = [whole];
+    if (tile || messageBox(label)) targets = [whole];
     else if (label.leads && label.near.el.closest('li, p')) targets = [middle(label.first)];
     return Math.min(...targets.map((y) => Math.abs(at - y))) / px(css(label.near.el).fontSize);
   };
@@ -1191,17 +1202,35 @@ ICON_FACTS_JS = (
   const light = (colour) => {
     const of = rgba(colour);
     if (!of) return false;
-    const [r, g, b] = of.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > lightInk;
+    return lum(of) > lightInk;
+  };
+  const onDark = (icon, ink) => {
+    for (let at = icon; at; at = at.parentElement) {
+      const { backgroundImage, backgroundColor } = css(at);
+      if (backgroundImage !== 'none') return light(ink);
+      if (!transparent(backgroundColor)) return lum(rgba(backgroundColor)) < darkGround;
+    }
+    return light(ink);
+  };
+  const cornered = (path) => {
+    const steps = 400, step = path.getTotalLength() / steps;
+    const at = Array.from({ length: steps + 1 }, (_, i) => path.getPointAtLength(i * step));
+    const chords = at.slice(1).map((p, i) => ({ way: Math.atan2(p.y - at[i].y, p.x - at[i].x), far: Math.hypot(p.x - at[i].x, p.y - at[i].y) }));
+    return chords.slice(2).some((b, i) => {
+      const [a, mid] = [chords[i], chords[i + 1]];
+      if ([a, mid, b].some(({ far }) => far > step * 1.5 || far < step / 100)) return false;
+      const turned = Math.abs(a.way - b.way) * 180 / Math.PI;
+      return Math.min(turned, 360 - turned) > cornerTurn;
+    });
   };
   const strokeFacts = (icon, label) => {
-    const drawnAs = strokesOf(icon).filter(({ get }) => get('fill') !== get('stroke'));
+    const drawnAs = strokesOf(icon).filter(({ el, use, get }) => el !== use && get('fill') !== get('stroke'));
     if (!drawnAs.length) return;
     const by = scaleOf(icon), size = sizeOf(icon);
     const widths = drawnAs.map(({ get, scale }) => px(get('strokeWidth')) * scale * by).sort((x, y) => x - y);
     set(icon, 'stroke-thinnest', round(widths[0], EM_PLACES));
     const weight = label ? px(css(label.near.el).fontWeight) : weights.regular;
-    if (size <= strokes.at(-1)[0] && Math.abs(weight - weights.regular) <= weights.slack && !light(drawnAs[0].get('stroke'))) {
+    if (size <= strokes.at(-1)[0] && Math.abs(weight - weights.regular) <= weights.slack && !onDark(icon, drawnAs[0].get('stroke'))) {
       const [least, most] = strokeRange(size);
       set(icon, 'stroke', round(widths[Math.floor(widths.length / 2)], EM_PLACES));
       set(icon, 'stroke-least', round(least - strokeSlack, EM_PLACES));
@@ -1210,9 +1239,8 @@ ICON_FACTS_JS = (
     const caps = new Set(), joins = new Set();
     for (const { el, get } of drawnAs) {
       const parts = (el.getAttribute('d') || '').split(/(?=m)/i).filter((d) => d.trim());
-      const oneStroke = (d) => /^m[^a-z]*([hv]\s*-?[\d.]+|l\s*-?[\d.]+[\s,]*-?[\d.]+)\s*$/i.test(d);
-      const capped = el.matches('line, polyline, use') || parts.some((d) => !/z\s*$/i.test(d));
-      const joined = el.matches('polyline, polygon, use') || (el.localName === 'rect' && !el.rx.baseVal.value) || parts.some((d) => !oneStroke(d));
+      const capped = el.matches('line, polyline') || parts.some((d) => !/z\s*$/i.test(d));
+      const joined = el.matches('polyline, polygon') || (el.localName === 'rect' && !el.rx.baseVal.value) || (el.localName === 'path' && cornered(el));
       if (capped) caps.add(get('strokeLinecap') === 'round' ? 'round' : 'square');
       if (joined) joins.add(/^(round|bevel)$/.test(get('strokeLinejoin')) ? get('strokeLinejoin') : 'mitre');
     }
@@ -1220,12 +1248,12 @@ ICON_FACTS_JS = (
     if (joins.size) set(icon, 'joins', [...joins].sort().join(' '));
   };
 
-  const BRAND = /\b(airbnb|amex|apple pay|booking com|facebook|google|instagram|klarna|linkedin|mastercard|paypal|pinterest|tiktok|tripadvisor|twitter|visa|whatsapp|youtube)\b/;
+  const BRAND = /\b(airbnb|discord|expedia|fa brands|github|gitlab|hostelworld|messenger|reddit|skype|snapchat|spotify|strava|telegram|trustpilot|twitch|tumblr|viber|vimeo|wechat|amex|apple pay|booking com|facebook|google|instagram|klarna|linkedin|mastercard|paypal|pinterest|tiktok|tripadvisor|twitter|visa|whatsapp|youtube)\b/;
   const FILE_TYPE = /\b(csv|docx?|file type|jpe?g|mp3|mp4|pdf|png|pptx?|xlsx?|zip)\b/;
   const ownColours = (icon) => {
     const control = icon.closest(CONTROL);
-    const said = control ? [control.textContent, control.getAttribute('aria-label')].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ') : '';
-    const name = icon.getAttribute('data-vault-icon-name') || '';
+    const said = control ? words(control.textContent, control.getAttribute('aria-label')) : '';
+    const name = icons.nameOf(icon);
     return FILE_TYPE.test(name) || BRAND.test(`${name} ${said}`);
   };
   const paints = (get, el, kind) => {
@@ -1275,14 +1303,16 @@ ICON_FACTS_JS = (
 
   const avatars = [...document.querySelectorAll('img, [class*=avatar i]')].filter((el) => {
     if (!drawn(el) || !leadSized(el) || (logo && el.closest(logo))) return false;
-    if (/avatar/i.test(el.getAttribute('class') || '')) return true;
+    if (/avatar(\s|$)/i.test(el.getAttribute('class') || '')) return true;
+    if (el.tagName !== 'IMG') return false;
     const radius = css(el).borderTopLeftRadius, half = Math.min(box(el).width, box(el).height) / 2;
     return radius.endsWith('%') ? parseFloat(radius) >= 50 : px(radius) >= half;
   });
-  for (const avatar of avatars) {
-    if (avatars.some((other) => other !== avatar && other.contains(avatar))) continue;
-    const label = labelOf(avatar);
-    if (label && label.leads) leadGap(avatar, label);
+  const led = avatars.filter((el) => !avatars.some((other) => other !== el && other.contains(el)))
+    .map((avatar) => ({ avatar, label: labelOf(avatar) })).filter(({ label }) => label && label.leads);
+  const sameLine = (a, b) => a.near.el === b.near.el && a.near.top === b.near.top && a.near.left === b.near.left;
+  for (const { avatar, label } of led) {
+    if (!led.some((other) => sameLine(other.label, label) && other.label.gap < label.gap)) leadGap(avatar, label);
   }
 
   const kindOf = (el) => `${el.localName}.${[...el.classList].sort().join('.')}`;
@@ -1312,7 +1342,7 @@ def stamp(page, parts):
             "parts": list(parts.values()),
             "logo": parts.get("logo"),
             "places": probe.PLACES,
-            "iconMeasures": page_icons.MEASURES,
+            "iconMeasures": page_icons.measures(parts),
         },
     )
     measures = {"edge": EDGE, "places": probe.PLACES}
@@ -1331,8 +1361,9 @@ def stamp(page, parts):
         {
             **measures,
             **ICON_FACTS,
-            "logo": parts.get("logo"),
-            "iconMeasures": page_icons.MEASURES,
+            "strokes": ICON_STROKES,
+            "strokeSlack": STROKE_SLACK,
+            "iconMeasures": page_icons.measures(parts),
         },
     )
     page.evaluate(ICON_FILES_JS)

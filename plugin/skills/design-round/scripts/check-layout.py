@@ -888,6 +888,14 @@ def resize_faults(base, sized, size):
     ]
 
 
+RECORD_SIZES = {
+    "fluid-zoom": "grow",
+    "label-value": "size",
+    "text-resize": "size",
+    "icon-grow": "size",
+}
+
+
 class Records:
     def __init__(self, at):
         self.checks = at.checks
@@ -929,10 +937,6 @@ class Records:
 
     def phone(self, width):
         return width < self.phone_under
-
-    @staticmethod
-    def growth_args(at, asked=None):
-        return {"logo": at.parts.get("logo"), "asked": asked, **page_icons.MEASURES}
 
     def fresh(self):
         part = copy.copy(self)
@@ -1239,12 +1243,7 @@ class Viewer:
         self.browser, self.at, self.pages = browser, at, {}
         defaults = (
             self.page_at(conditions.LOW).evaluate(DEFAULT_SIZES_JS)
-            if "size" in at.text
-            or (
-                rec
-                and {"fluid-zoom", "label-value", "text-resize", "icon-grow"}
-                & set(at.checks)
-            )
+            if "size" in at.text or (rec and RECORD_SIZES.keys() & set(at.checks))
             else None
         )
         self.raised = None
@@ -1253,12 +1252,7 @@ class Viewer:
             self.raised = tuple(round(px * factor) for px in defaults)
         self.safe, self.record_sizes = None, {}
         if rec:
-            for name, key in (
-                ("fluid-zoom", "grow"),
-                ("label-value", "size"),
-                ("text-resize", "size"),
-                ("icon-grow", "size"),
-            ):
+            for name, key in RECORD_SIZES.items():
                 if name in at.checks:
                     factor = at.checks[name].value[key]
                     self.record_sizes[name] = tuple(
@@ -1303,7 +1297,7 @@ def at_width(viewer, at, width, rec):
         faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
     part = rec.fresh() if rec else None
     icons = (
-        page.evaluate(rec.growth, rec.growth_args(at))
+        page.evaluate(rec.growth, {"asked": None, **page_icons.measures(at.parts)})
         if part and "icon-grow" in rec.checks
         else []
     )
@@ -1331,7 +1325,8 @@ def at_width(viewer, at, width, rec):
         raised = viewer.record_sizes["icon-grow"]
         sized(raised)
         grown = viewer.page_as(conditions.device(width), raised).evaluate(
-            rec.growth, rec.growth_args(at, [i["at"] for i in icons])
+            rec.growth,
+            {"asked": [i["at"] for i in icons], **page_icons.measures(at.parts)},
         )
         size = rec.checks["icon-grow"].value["size"]
         part.add(
