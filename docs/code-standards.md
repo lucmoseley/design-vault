@@ -91,6 +91,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/fall.js` | program: prints a fall, a settle or a check of a motion table against real gravity (#68) |
 | `plugin/skills/design-round/scripts/higgsfield.js` | program, risk path: renders brand-art and video candidates (#18) |
 | `plugin/review-page/page.js` | library, composition root: the review page's entry point, which reads `items.json` by `fetch`, opens the artifact store through `window.claude`, and hands every rule on checking and saving answers to review.js (#120, #381) |
+| `kits/planted-faults/tools/look_first.py` | library: reads from a critic's transcript what it did before writing its list of faults, for `runner.py` (#941) |
 | `kits/planted-faults/tools/*.py` | program: the planted-fault kit's research scripts, run by hand for a test of a critic's load; `runner.py` and `score.py` are also imported by the scripts beside them (#238), and `runner.py` by `kits/recall/tools/recall.py` (#828) |
 | `kits/recall/tools/recall.py` | program: the recall kit's script, run by hand to score the vault's critics against a blind plain critic on known faults (#828) |
 | `kits/recall/tools/scoring.py` | library: the recall kit's sums and reply checks, which `recall.py` calls and its tests import (#828) |

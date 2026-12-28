@@ -29,8 +29,12 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VAULT = ROOT.parents[1]
-sys.path.append(str(VAULT / "plugin/skills/design-round/scripts"))
+sys.path += [
+    str(VAULT / "plugin/skills/design-round/scripts"),
+    str(ROOT / "tools"),
+]
 from fail_open import expected, fail_open  # noqa: E402
+import look_first  # noqa: E402
 import siblings  # noqa: E402
 
 WORK = pathlib.Path(
@@ -77,6 +81,8 @@ RULES = {
     "WT": None,
     "WN": None,
     "TN": None,
+    "WO": None,
+    "WB": None,
     "WM": None,
     "WV0": None,
     "WV1": None,
@@ -91,7 +97,9 @@ REFS = {
     "WT": "refs-293/new-w",
     "WN": "refs-294/new-w",
     "TN": "refs-292/new-t",
-    "WM": "refs-294/new-w",
+    "WO": "refs-294/new-w",
+    "WB": "refs-941/w",
+    "WM": "refs-941/w",
     "WV0": "refs-502/old-w",
     "WV1": "refs-502/new-w",
 }
@@ -101,10 +109,13 @@ PROMPT = {
     "TS": "TT1",
     "WT": "W1",
     "TN": "TT1",
-    "WV0": "WM",
-    "WV1": "WM",
+    "WB": "WO",
+    "WV0": "WO",
+    "WV1": "WO",
 }
-BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WM", "WV0", "WV1")}
+WHOLE_PROMPTS = ("WM", "WO")
+LOOK_FIRST = ("WM",)
+BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1")}
 GATE = {
     "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
     "G-new": {
@@ -181,17 +192,21 @@ def log(*a):
 
 
 def prompt_for(critic, cand):
+    name = PROMPT.get(critic, critic)
+    tail = (ROOT / "prompts/common-tail.md").read_text()
+    if name in WHOLE_PROMPTS:
+        return (ROOT / f"prompts/{name}.md").read_text() + tail
     head = (
         (ROOT / "prompts/common-head.md")
         .read_text()
         .replace("{EXTRA_FILES}\n", EXTRA.get(critic, ""))
     )
     task = (
-        (ROOT / f"prompts/{PROMPT.get(critic, critic)}.md")
+        (ROOT / f"prompts/{name}.md")
         .read_text()
         .replace("{PERSONA}", META["persona"][META["project"][cand]])
     )
-    return head + task + (ROOT / "prompts/common-tail.md").read_text()
+    return head + task + tail
 
 
 def fill(folder, critic, packet):
@@ -221,7 +236,17 @@ def fence(text):
     return None
 
 
-def run_child(folder, prompt, flags, expect, *, valid=None, model=None):
+def transcript_events(text):
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError as e:
+            expected(e, "the line is skipped")
+
+
+def run_child(
+    folder, prompt, flags, expect, *, valid=None, model=None, look_first_check=False
+):
     model = model or MODEL
     done = folder / "result.json"
     if done.exists() and json.load(open(done)).get("parsed") is not None:
@@ -248,34 +273,28 @@ def run_child(folder, prompt, flags, expect, *, valid=None, model=None):
                 else (e.stdout or "")
             )
         (folder / "transcript.jsonl").write_text(out)
-        final = None
-        for line in out.splitlines():
-            try:
-                ev = json.loads(line)
-            except json.JSONDecodeError as e:
-                expected(e, "the line is skipped")
-                continue
-            if ev.get("type") == "result":
-                final = ev
+        events = list(transcript_events(out))
+        final = next((e for e in reversed(events) if e.get("type") == "result"), None)
         if final and final.get("api_error") == "usage_limit_reached":
             log("USAGE LIMIT:", final.get("result"))
             STOP.set()
             return False
         parsed = fence(final.get("result")) if final else None
-        missing = (
-            valid(parsed) if valid and parsed is not None and expect in parsed else []
-        )
+        answered = parsed is not None and expect in parsed
+        missing = valid(parsed) if valid and answered else []
+        if look_first_check and answered:
+            missing = missing + look_first.order_breaches(events, folder)
         if missing:
             (folder / "transcript.jsonl").rename(folder / f"transcript-{attempt}.jsonl")
             log(
-                "incomplete reply",
+                "refused reply",
                 folder.relative_to(WORK),
                 "attempt",
                 attempt,
                 missing[:5],
             )
             continue
-        if parsed is not None and expect in parsed:
+        if answered:
             json.dump(
                 {
                     "parsed": parsed,
@@ -306,7 +325,13 @@ def critic_job(run, critic, cid, *, packet=None, settled=None):
         fill(folder, critic, packet or WORK / "packets" / NAME[cid])
         if settled is not None:
             (folder / "settled.md").write_text(settled)
-    ok = run_child(folder, prompt_for(critic, NAME[cid]), READ_ONLY, "findings")
+    ok = run_child(
+        folder,
+        prompt_for(critic, NAME[cid]),
+        READ_ONLY,
+        "findings",
+        look_first_check=PROMPT.get(critic, critic) in LOOK_FIRST,
+    )
     log("done" if ok else "FAILED", f"r{run} {critic} {cid}")
     return ok
 
