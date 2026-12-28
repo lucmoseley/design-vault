@@ -53,7 +53,7 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 
 | Variant | `K`, but |
 |---|---|
-| `I` | no `sections.md`, the records' reasons |
+| `I` | no `sections.md`, the records' reasons: `W`'s prompt and load today |
 | `H` | `records.md` its only rule file, and no tone lens |
 | `J` | no rule file and no tone lens: after the look, a second walk by the same three steps |
 

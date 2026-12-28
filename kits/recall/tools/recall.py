@@ -55,8 +55,7 @@ VAULT_PROMPTS = {"W": "WM", "T": "TM"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
 LENSES = "lenses.md"
 ALL_BUT_RECORDS = (*WHOLE_FILES, LENSES)
-ALL_BUT_SECTIONS = (*ALL_BUT_RECORDS, "records.md")
-VAULT_RULES = {"W": ALL_BUT_SECTIONS, "T": None}
+VAULT_RULES = {"W": runner.RULES["WM"], "T": None}
 # #829
 VARIANT_RULES = {
     "A": ALL_BUT_RECORDS,
@@ -68,9 +67,8 @@ VARIANT_RULES = {
     "O": None,
     # #826
     "H": ("records.md",),
-    "I": ALL_BUT_SECTIONS,
+    "I": (*ALL_BUT_RECORDS, "records.md"),
     "J": (),
-    # #961
     "K": None,
 }
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
