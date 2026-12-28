@@ -5,7 +5,7 @@ Runs a design round's three gate critics on gate/look.txt, or gate/look-<n>.txt,
 own folder and the tools that read it. design-round's references/gate-check.md §3 says when.
 
 Before any child starts, it puts in the folder what the pass's questions need, and refuses the run where one is missing:
-gate_inputs.py's NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
+gate_needs.py's NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
 and state shots itself (critic-facts.py), and copies the rest from <candidate>/: the images gate/plain-round.json lists,
 parts/key*, sheet/, look/*/, exempt.txt and hidden-text.txt.
 
@@ -49,14 +49,14 @@ from critic_round import (
     tokens_of,
 )
 
-from gate_inputs import (
+from gate_inputs import make_facts
+from gate_needs import (
     BY_HAND_WHERE_COUNTED,
     CARD_SETS,
     FACTS,
     IMAGES,
     MOTION,
     RULES,
-    make_facts,
     needs_of,
 )
 

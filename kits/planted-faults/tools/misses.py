@@ -11,7 +11,7 @@ import runner
 import score
 
 ap = argparse.ArgumentParser()
-runner.add_runs(ap)
+runner.add_runs(ap, score.scored_runs)
 score.use_runs(ap.parse_args().runs)
 WORK = score.WORK
 hit = {}
