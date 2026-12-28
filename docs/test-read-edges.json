@@ -87,7 +87,8 @@
 			"test/gate-wording.test.js"
 		],
 		"docs/coverage-ledger.json": [
-			"test/ledger-check.test.js"
+			"test/ledger-check.test.js",
+			"test/ledger-upkeep.test.js"
 		],
 		"docs/research/adopt-or-build.md": [
 			"test/select-suites.test.js"
