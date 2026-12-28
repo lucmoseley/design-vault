@@ -3,16 +3,18 @@
  * Usage:
  *   node ledger-upkeep.js                      warns once the re-scan is due, and prints nothing before
  *   node ledger-upkeep.js --check              refuses a malformed method miss, a scan date the warning cannot read,
- *                                              a row its criteria or records do not support, or a job marked done with
- *                                              a row unfilled or a research line with no destination
+ *                                              a row its criteria or records do not support, a tier 3 or 4 job with no
+ *                                              `cards`, or a job marked done with a row unfilled or a research line with
+ *                                              no destination
+ *   node ledger-upkeep.js --jobs-for-card <id> prints the open jobs that serve that Manta roadmap card, in rank order
  *   node ledger-upkeep.js --ledger <file>      reads that ledger instead of docs/coverage-ledger.json
  *   node ledger-upkeep.js --store <dir>        reads that rule store instead of design-critique's rules/
  *   node ledger-upkeep.js --library <file>     reads the library's projects from that file instead of data/gallery.json
  *   node ledger-upkeep.js --today <YYYY-MM-DD> judges the warning on that day instead of today
  *
  * When the re-scan is due: docs/coverage-ledger-method.md §7. The warning exits 0 whatever the ledger holds.
- * --check exits 1 on any fault. Either mode exits 2 on a usage error, and --check also on a ledger, store or library
- * it cannot read.
+ * --check exits 1 on any fault. --jobs-for-card exits 0 whether or not a job serves the card. Every mode exits 2 on a
+ * usage error, --check also on a ledger, store or library it cannot read, and --jobs-for-card on a ledger it cannot read.
  */
 "use strict";
 
@@ -26,7 +28,7 @@ const LEDGER = path.join(__dirname, "docs", "coverage-ledger.json");
 const STORE = path.join(__dirname, "plugin", "skills", "design-critique", "rules");
 const LIBRARY = path.join(__dirname, "data", "gallery.json");
 const MISS_FIELDS = ["date", "lead", "family", "issue"];
-const FLAGS = new Set(["--check", "--ledger", "--store", "--library", "--today"]);
+const FLAGS = new Set(["--check", "--jobs-for-card", "--ledger", "--store", "--library", "--today"]);
 const CRITERIA = ["sourced", "conditioned", "era_labelled", "carried", "disposed"];
 const CARRIED_BY_VERDICT = { covered: true, partial: true, researched: false, "impeccable-only": false, gap: false };
 const VERDICTS = Object.keys(CARRIED_BY_VERDICT);
@@ -34,6 +36,7 @@ const ERAS = ["T", "E", "mixed"];
 const RECORD_NEEDS = { source: "source", "applies-when": "conditions (applies-when)", era: "era" };
 // #210
 const RECENT_YEAR = /(?<![#\d])20(2[3-9]|[3-9]\d)(?!\d)/;
+const CARD_ID = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const NOT_CARRIED = /^not carried: \S/;
 
 const report = (line) => console.log(`design-vault re-scan check: ${line}`);
@@ -150,6 +153,23 @@ function rowFaults(row, records) {
   return out;
 }
 
+// #417
+function cardFaults(job) {
+  if (!isObject(job) || !(job.tier >= 3)) return [];
+  const at = `job ${job.id}`;
+  if (!Array.isArray(job.cards) || !job.cards.length) return [`${at} is tier ${job.tier}, but names no Manta roadmap card in cards`];
+  const bad = job.cards.filter((card) => typeof card !== "string" || !CARD_ID.test(card));
+  return bad.length ? [`${at} has cards that are not roadmap card ids like search-core: ${listed(bad.map((card) => JSON.stringify(card)))}`] : [];
+}
+
+function jobsForCard(jobs, card) {
+  const open = jobs.filter((job) => isObject(job) && job.done === undefined && Array.isArray(job.cards));
+  return {
+    serving: open.filter((job) => job.cards.includes(card)).sort((a, b) => a.rank - b.rank),
+    cards: [...new Set(open.flatMap((job) => job.cards))].sort(),
+  };
+}
+
 function jobFaults(job, rows, records, projects) {
   if (!isObject(job) || job.done === undefined) return [];
   const at = `job ${job.id}`;
@@ -180,6 +200,7 @@ function parse(argv) {
     else if (i + 1 >= argv.length || argv[i + 1].startsWith("--")) return { error: `${flag} takes a value` };
     else opts[flag.slice(2)] = argv[++i];
   }
+  if (opts.check && opts["jobs-for-card"] !== undefined) return { error: "--check and --jobs-for-card are separate modes" };
   if (opts.today !== undefined && !isDay(opts.today)) return { error: `--today takes a YYYY-MM-DD date, not ${JSON.stringify(opts.today)}` };
   return { opts };
 }
@@ -195,12 +216,20 @@ function main(argv) {
   try {
     ledger = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch (err) {
-    if (opts.check) {
+    if (opts.check || opts["jobs-for-card"] !== undefined) {
       console.error(`ledger-upkeep: cannot read ${file}: ${err.message}`);
       return 2;
     }
     // #267
     report(`could not read ${file} (${err.message.split("\n")[0]}); whether the re-scan is due is unknown`);
+    return 0;
+  }
+  const jobs = Array.isArray(ledger?.jobs) ? ledger.jobs : [];
+  const card = opts["jobs-for-card"];
+  if (card !== undefined) {
+    const { serving, cards } = jobsForCard(jobs, card);
+    for (const job of serving) console.log(`${job.id} (tier ${job.tier}, rank ${job.rank}, ${job.rows} rows): ${job.question}`);
+    if (!serving.length) console.error(`ledger-upkeep: no open job serves ${card}. Cards an open job serves: ${listed(cards) || "none"}`);
     return 0;
   }
   const { dates, misses } = faults(ledger);
@@ -214,8 +243,7 @@ function main(argv) {
       return 2;
     }
     const rows = Array.isArray(ledger?.rows) ? ledger.rows.filter(isObject) : [];
-    const jobs = Array.isArray(ledger?.jobs) ? ledger.jobs : [];
-    const supportFaults = [...rows.flatMap((row) => rowFaults(row, records)), ...jobs.flatMap((job) => jobFaults(job, rows, records, projects))];
+    const supportFaults = [...rows.flatMap((row) => rowFaults(row, records)), ...jobs.flatMap(cardFaults), ...jobs.flatMap((job) => jobFaults(job, rows, records, projects))];
     const found = [...dates, ...misses, ...supportFaults];
     for (const fault of found) console.error(`ledger-upkeep: ${fault}`);
     if (found.length) console.error("ledger-upkeep: the fields are docs/coverage-ledger-method.md §4 (verdicts), §6 (jobs), §7 (scan dates) and §8 (method misses)");

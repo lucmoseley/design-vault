@@ -96,6 +96,8 @@ test("a --today that is not a date, a flag with no value, or an unknown argument
     [["--today", "tomorrow"], /--today takes a YYYY-MM-DD date/],
     [["--check", "--ledger"], /--ledger takes a value/],
     [["--ledger", "--check"], /--ledger takes a value/],
+    [["--jobs-for-card"], /--jobs-for-card takes a value/],
+    [["--check", "--jobs-for-card", "search-core"], /separate modes/],
     [["--chek"], /unknown argument "--chek"/],
   ]) {
     const result = runInProcess(SCRIPT, args);
@@ -107,6 +109,39 @@ test("a --today that is not a date, a flag with no value, or an unknown argument
 test("the real ledger, rule store and library pass the check", () => {
   const result = runInProcess(SCRIPT, ["--check"]);
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("the real ledger's jobs for search-core include its filters and its search field (#417)", () => {
+  const result = runInProcess(SCRIPT, ["--jobs-for-card", "search-core"]);
+  assert.equal(result.status, 0, result.stderr);
+  for (const id of ["data-listings-filter", "navigation-search"]) assert.match(result.stdout, new RegExp(`^${id} \\(tier 3, `, "m"));
+});
+
+test("--jobs-for-card prints a card's open jobs alone, in rank order, and names the cards where none serves it", () => {
+  const file = path.join(scratch, "jobs.json");
+  const job = (id, rank, cards, more = {}) => ({ id, tier: 3, rank, rows: 5, question: `${id}?`, cards, ...more });
+  const jobs = [
+    job("late", 9, ["search-core", "map-view"]),
+    job("early", 8, ["search-core"]),
+    job("filled", 7, ["search-core", "old-card"], { done: "#275" }),
+    job("other", 6, ["member-account"]),
+    { id: "cardless", tier: 2, rank: 1 },
+  ];
+  fs.writeFileSync(file, JSON.stringify({ jobs }));
+  const ask = (card) => runInProcess(SCRIPT, ["--jobs-for-card", card, "--ledger", file]);
+  const served = ask("search-core");
+  assert.equal(served.status, 0, served.stderr);
+  assert.equal(served.stdout.trim(), "early (tier 3, rank 8, 5 rows): early?\nlate (tier 3, rank 9, 5 rows): late?");
+  const none = ask("search");
+  assert.equal(none.status, 0);
+  assert.equal(none.stdout, "");
+  assert.match(none.stderr, /no open job serves search\. Cards an open job serves: map-view, member-account, search-core$/m);
+});
+
+test("--jobs-for-card on a ledger it cannot read exits 2, never as a card with no job", () => {
+  const result = runInProcess(SCRIPT, ["--jobs-for-card", "search-core", "--ledger", path.join(scratch, "absent.json")]);
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /cannot read .*absent\.json/);
 });
 
 test("the session start runs the warning", () => {
