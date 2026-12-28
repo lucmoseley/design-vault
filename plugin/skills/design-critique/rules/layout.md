@@ -820,7 +820,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: treatment
 - inputs: viewport width; the view's density; the usual space between groups inside the blocks
-- output: floor 32 px at 1024 px wide and over, 24 px from 600 to 1023 px and at any wider width in a dense working view, 20 px on a phone, and in every case more than the space between groups inside; no ceiling, since vault.tone-space sets how open the page is
+- output: floor 32 px at 1024 px wide and over, 24 px from 600 to 1023 px and at any wider width in a dense working view, 20 px on a phone, and in every case more than the space between groups inside; no ceiling
 - target: Separate stacked page-level blocks by at least the floor in `output`, and by more than the groups inside them.
 - script: owed
 - reasons: design-critique/references/spacing-and-grid.md#space-between-page-blocks
@@ -884,7 +884,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: In running text set in columns, make every space between paragraphs none, or a whole number of lines where that lands on the spacing scale, so lines sit level across.
+- target: In running text set in columns, make every space between paragraphs none, or a whole number of lines where that lands on the spacing scale.
 - script: owed
 - reasons: design-critique/references/spacing-and-grid.md#lines-level-across-columns
 - ledger: LAY-12
@@ -916,7 +916,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: treatment
 - inputs: what the items are
-- output: small controls, tags and chips: 4 to 16 px; larger items with their own media or two lines of text: 12 to 32 px; text links in a row with no box: 16 to 40 px, since only the space parts them
+- output: small controls, tags and chips: 4 to 16 px; larger items with their own media or two lines of text: 12 to 32 px; text links in a row with no box: 16 to 40 px
 - target: Set one gap for like items in a row or stack with the parent's `gap`, sized by `output`, never by the white space between inline blocks.
 - script: owed
 - reasons: design-critique/references/spacing-and-grid.md#gaps-between-like-items
@@ -965,7 +965,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: code
 - writes: negative space
 - yields-to: vault.reflow, level 2
-- source: Atlassian Design System, "Spacing", "Negative values" (as read Dec 2026): "useful for breaking out of a container's padding or for overlapping elements", its Bleed primitive first; GOV.UK Frontend, grid row (as read Dec 2026): negative side margins that cancel the columns' gutters; strength: design-system guidance
+- source: Atlassian Design System, "Spacing", "Negative values" (as read Dec 2026): "useful for breaking out of a container's padding or for overlapping elements"; GOV.UK Frontend, grid row (as read Dec 2026): negative side margins that cancel the columns' gutters; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -997,7 +997,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: script
 - writes: gutter width
 - yields-to: vault.grouping, level 2
-- source: Atlassian Design System, "Grid" (as read Dec 2026): gutters 12 px, 16 px from 1024 px; USWDS, "Layout grid" (as read Dec 2026): 16 px, 32 px at desktop; Material 3, "Breakpoints" (as read Dec 2026): 24dp between panes; GOV.UK Frontend (as read Dec 2026): 30 px; NN/g, "Why Does a Design Look Good?" (2021, modified Nov 2025): "While there is no ideal gutter size, different gutter sizes are suited to different purposes"; strength: design-system guidance
+- source: Atlassian Design System, "Grid" (as read Dec 2026): gutters 12 px, 16 px from 1024 px; USWDS, "Layout grid" (as read Dec 2026): 16 px, 32 px at desktop; Material 3, "Breakpoints" (as read Dec 2026): 24dp between panes; GOV.UK Frontend (as read Dec 2026): 30 px; strength: design-system guidance
 - era: dated 2027-12-01
 - owner: vault
 - stage: treatment
@@ -1093,13 +1093,13 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: script
 - writes: columns a block spans
 - yields-to: vault.line-length, vault.content-width, vault.pane-split, vault.content-columns, level 2
-- source: GOV.UK Design System, "Layout" (as read Dec 2026): "Your main content should always be in a two-thirds column even if you're not using a corresponding one-third column", to keep lines to about 75 characters; Atlassian Design System, "Grid" (as read Dec 2026): content aligned "across any number of columns required"; strength: design-system guidance
+- source: GOV.UK Design System, "Layout" (as read Dec 2026): "Your main content should always be in a two-thirds column even if you're not using a corresponding one-third column"; Atlassian Design System, "Grid" (as read Dec 2026): content aligned "across any number of columns required"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: role
 - inputs: what the block holds; the container's width
 - output: running text or a form: up to two thirds (8 of 12); a supporting column: a quarter to a third (3 or 4 of 12); one of a set of like items: an equal share; a table, chart, map, image or band: any span to full width
-- target: Span each block by what it holds, from `output`: two thirds at most for running text and forms, as many columns as it needs for a table, chart or image.
+- target: Span each block by what it holds, from `output`.
 - script: owed
 - reasons: design-critique/references/spacing-and-grid.md#how-many-columns-a-block-spans
 - ledger: LAY-31
@@ -1107,7 +1107,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.grid-scope
 - applies-when: web-surface; an app page with side navigation or a side panel beside its main area
-- question: Does the column grid cover the main area alone, the side navigation and panel keeping widths of their own outside it, so that opening or closing one resizes the main area's columns and nothing else?
+- question: Does the column grid cover the main area alone, the side navigation and panel keeping widths of their own outside it?
 - answered-by: code
 - writes: what the column grid covers
 - yields-to: vault.panes-by-width, vault.pane-split, level 2
@@ -1141,7 +1141,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: script
 - writes: narrowest text column across languages
 - yields-to: vault.content-columns, vault.reflow, vault.heading-hyphens, vault.hyphens-body, level 2
-- source: web.dev, Learn Design, "Internationalization" (as read Dec 2026): "Some languages, like German, have long words in common usage. Your interface needs to adapt to these words so avoid designing narrow columns. You can also use CSS to introduce hyphens"; W3C, "Text size in translation" (as read Dec 2026): "avoid small fixed-width containers or tight squeezes", with short labels up to three times as long; strength: standards body guidance
+- source: web.dev, Learn Design, "Internationalization" (as read Dec 2026): "Some languages, like German, have long words in common usage. Your interface needs to adapt to these words so avoid designing narrow columns. You can also use CSS to introduce hyphens"; W3C, "Text size in translation" (as read Dec 2026): "avoid small fixed-width containers or tight squeezes"; strength: standards body guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -1155,11 +1155,11 @@ Where things sit on the page: reflow across widths and the first screen. The for
 
 ### vault.padding-unit
 - applies-when: web-surface; the borders, side padding and parts sized to text (an icon beside a label, a control's height) of every container, at a default text size of 100% and 200%
-- question: When the reader's default text size grows, do borders and side padding keep their size, so that larger text is not left with a narrower column, while parts sized to the text grow with it?
+- question: When the reader's default text size grows, do borders and side padding keep their size while parts sized to the text grow with it?
 - answered-by: builder
 - writes: unit of padding and borders
 - yields-to: vault.text-resize, vault.list-indent, level 2
-- source: Material 3, "Applying spacing" (as read Dec 2026): "When text is scaled up to 200%, the same spacing should be preserved by default"; Comeau, "The Surprising Truth About Pixels and Accessibility" (as read Dec 2026): `rem` side padding is "reducing the amount of usable space, further restricting how many words can fit on each line", while a margin between paragraphs should scale; Atlassian and USWDS ship their spacing in `rem`; strength: design-system guidance
+- source: Material 3, "Applying spacing" (as read Dec 2026): "When text is scaled up to 200%, the same spacing should be preserved by default"; Comeau, "The Surprising Truth About Pixels and Accessibility" (as read Dec 2026): `rem` side padding is "reducing the amount of usable space, further restricting how many words can fit on each line"; Atlassian and USWDS ship their spacing in `rem`; strength: design-system guidance
 - era: dated 2027-12-01
 - owner: vault
 - stage: treatment
