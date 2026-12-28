@@ -117,9 +117,9 @@ class Rates(unittest.TestCase):
         self.assertEqual(scoring.rate("vault", ["r1:A:0"], runs), 0)
 
     def test_each_side_meets_its_rivals(self):
-        runs = {"P": 2, "W": 1, "A": 1}
-        want = {("vault", "P"), ("vault", "P x2"), ("A", "P"), ("A", "W")}
-        beside = {("P+W", "P x2"), ("P+A", "P x2")}
+        runs = {"P": 2, "W": 1, "T": 1, "A": 1}
+        want = {("vault", "P"), ("vault", "P x2"), ("A", "P"), ("A", "W"), ("T", "W")}
+        beside = {("P+W", "P x2"), ("P+T", "P x2"), ("P+A", "P x2")}
         self.assertEqual(set(scoring.rivals(runs)), want | beside)
 
     def test_a_partial_match_is_no_full_one(self):
