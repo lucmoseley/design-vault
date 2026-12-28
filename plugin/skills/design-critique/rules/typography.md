@@ -782,7 +782,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#how-many-sizes
 - ledger: TYS-16
-- status: staged
+- status: live
 
 ### vault.heading-sizes
 - applies-when: web-surface; every heading but a hero's or banner's display line
@@ -800,7 +800,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#each-heading-levels-size
 - ledger: TYS-19, TYS-21
-- status: staged
+- status: live
 
 ### vault.heading-role-size
 - applies-when: web-surface; every `h1`–`h6`
@@ -845,7 +845,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Spend a size above the page title's on one text in a hero, page header or full-width banner, with open space round it, and nowhere else.
 - reasons: design-critique/references/type-scale.md#display-size-and-where-it-belongs
 - ledger: TYS-23
-- status: staged
+- status: live
 
 ### vault.size-ceiling
 - applies-when: web-surface; the largest text on each page, logos and text inside images aside
@@ -860,7 +860,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#the-largest-size-and-the-span
 - ledger: TYS-24
-- status: staged
+- status: live
 
 ### vault.size-span
 - applies-when: web-surface; the largest and smallest text on each page, logos and text inside images aside
@@ -875,7 +875,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#the-largest-size-and-the-span
 - ledger: TYS-18
-- status: staged
+- status: live
 
 ### vault.font-unit
 - applies-when: web-surface; every font size that does not change with the viewport or a container
@@ -890,7 +890,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#font-sizes-in-relative-units
 - ledger: TYS-1
-- status: staged
+- status: live
 
 ### vault.root-size
 - applies-when: web-surface; the `html` element's font size
@@ -905,7 +905,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#the-root-size
 - ledger: TYS-2
-- status: staged
+- status: live
 
 ### vault.body-width-size
 - applies-when: web-surface; running body text at phone and at desktop width
@@ -922,7 +922,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#body-size-across-widths
 - ledger: TYS-3
-- status: staged
+- status: live
 
 ### vault.heading-narrow
 - applies-when: web-surface; every heading over 1.25 times the body size at desktop width, a tool that keeps one fixed scale at every width aside
@@ -940,7 +940,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-style.py <page> --out <dir> [--brief kind=<app or site>]
 - reasons: design-critique/references/type-scale.md#headings-on-a-phone
 - ledger: TYS-4
-- status: staged
+- status: live
 
 ### vault.container-type
 - applies-when: web-surface; every text inside a component used in containers of different widths
@@ -985,7 +985,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-cross.py <home page>
 - reasons: design-critique/references/type-scale.md#one-body-size-throughout
 - ledger: TYS-32
-- status: staged
+- status: live
 
 ### vault.body-face
 - applies-when: web-surface; the face running body text is set in
@@ -1167,7 +1167,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: A script or decorative wordmark is fine if a stranger can spell the name from it at its smallest size; otherwise simplify the letters, or set the name in plain type beside the mark.
 - reasons: design-critique/references/typeface-choice.md#a-wordmark-people-can-read
 - ledger: TYF-25
-- status: staged
+- status: live
 
 ### vault.font-loading
 - applies-when: web-surface; every web font the page loads for text
@@ -1199,4 +1199,4 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - script: check-load.py <page> --files --out <dir>
 - reasons: design-critique/references/typeface-choice.md#preloading
 - ledger: TYF-48
-- status: staged
+- status: live

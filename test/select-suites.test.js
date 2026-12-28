@@ -115,6 +115,11 @@ test("a suite runs for its own test file, its fixtures, and a script its test ru
     skips: ["python3 test/cutout.test.py", "python3 test/contact-sheet.test.py"] }, "fall.js");
 });
 
+test("a suite runs for a root file a script it reads names alone (#962)", () => {
+  const flags = ["confined", "child.json"].join("-");
+  assertChooses(ran([flags]), { runs: ["python3 test/planted-faults-runner.test.py"], skips: ["python3 test/check-flow.test.py"] }, flags);
+});
+
 test("a suite runs for a module beside it that it imports by name, as every Chromium suite does test/child.py (#454)", () => {
   const p = plan(SUITES, ["test/child.py"]);
   assert.equal(p.all, undefined, p.all);
@@ -217,7 +222,7 @@ const isCodeOrDir = (src) => fs.statSync(src).isDirectory() || /\.(py|js|sh)$/.t
 for (const [dir, keep] of [["test", () => true], ["plugin", () => true], ["kits", isCodeOrDir]]) {
   fs.cpSync(path.join(ROOT, dir), path.join(repo, dir), { recursive: true, filter: (src) => !src.includes("__pycache__") && keep(src) });
 }
-fs.copyFileSync(path.join(ROOT, "git-read.js"), path.join(repo, "git-read.js"));
+for (const file of fs.readdirSync(ROOT).filter((f) => /\.(py|js)$/.test(f))) fs.copyFileSync(path.join(ROOT, file), path.join(repo, file));
 const hooks = path.join(scratch, "hooks");
 const planOut = path.join(scratch, "plan.txt");
 fs.mkdirSync(hooks);

@@ -4,13 +4,14 @@ python3 kits/planted-faults/tools/score.py match  [--jobs 3]   three text-only s
 python3 kits/planted-faults/tools/score.py judge  [--jobs 3]   two scorers per clean candidate, run and page version: real, invented or out of scope
 python3 kits/planted-faults/tools/score.py third  [--jobs 3]   a third scorer, on only the findings the two judges split on
 python3 kits/planted-faults/tools/score.py tally               the shapes' numbers, to results.json and stdout
-each takes --critics (the critics that ran), --runs (default 1,2,3), --cands (candidate names, default all) and
+each takes --critics (the critics that ran), --runs (default 1,2,3; 1a scores run 1's gate critic a alone), --cands (candidate names, default all) and
 --passes (the gate passes that ran, default all)
 """
 
 import argparse
 import json
 import random
+import re
 import sys
 import pathlib
 from collections import Counter
@@ -28,6 +29,14 @@ from fail_open import expected
 
 ROOT, WORK = runner.ROOT, runner.WORK
 RUNS = []
+LONE_RUN = rf"(\d+)([{''.join(runner.GATE_CRITICS)}]?)"
+
+
+def scored_runs(text):
+    runs = text.split(",")
+    if not all(re.fullmatch(LONE_RUN, r) for r in runs):
+        raise ValueError(text)
+    return [int(r) if r.isdigit() else r for r in runs]
 
 
 def use_runs(runs):
@@ -94,7 +103,6 @@ SHAPES["720 gate, live"] = ["F-old"]
 SHAPES["720 gate, live and the reworded frequency look record"] = ["F-new"]
 SHAPES["793 gate, live"] = ["B1-old"]
 SHAPES["793 gate, live and tier 2 batch 1"] = ["B1-old", "B1-new"]
-GATE_VOTES = 2  # guess, #415
 KEY = json.load(open(ROOT / "fixtures/key.json"))
 B8 = (
     "B8",
@@ -189,7 +197,8 @@ class NotReadyError(Exception):
 
 def gate_answers(run, load, n, cid):
     out, look = [], None
-    for critic in runner.GATE_CRITICS:
+    run, alone = re.fullmatch(LONE_RUN, str(run)).groups()
+    for critic in alone or runner.GATE_CRITICS:
         found = [
             f
             for f in (WORK / f"runs/r{run}/{load}/p{n}-{critic}").glob("g-*")
@@ -210,17 +219,17 @@ def said(rows, answer):
     return [r for r in rows if str(r.get("answer", "")).lower() == answer]
 
 
+def most_say(rows, answer):
+    return 2 * len(said(rows, answer)) > len(rows)
+
+
 def affordance_findings(src, answers, parts):
     rows = {p["id"]: [a["parts"].get(p["id"], {}) for a in answers] for p in parts}
     looks = {}
     for p in parts:
         r = rows[p["id"]]
         looks[p["id"]] = (
-            True
-            if len(said(r, "yes")) >= GATE_VOTES
-            else False
-            if len(said(r, "no")) >= GATE_VOTES
-            else None
+            True if most_say(r, "yes") else False if most_say(r, "no") else None
         )
     passing = {
         p["href"]
@@ -265,9 +274,9 @@ def gate_findings(cand, run, load):
                     f"{load}#{n}:{q}", [a[q] for a in answers], parts
                 )
                 continue
-            no = said([a[q] for a in answers], "no")
-            if len(no) >= GATE_VOTES:
-                where = " / ".join(r.get("evidence", "") for r in no)
+            rows = [a[q] for a in answers]
+            if most_say(rows, "no"):
+                where = " / ".join(r.get("evidence", "") for r in said(rows, "no"))
                 out.append(
                     {
                         "src": f"{load}#{n}:{q}",
@@ -371,7 +380,7 @@ def _match_job(cand, run, scorer):
         json.dump(
             {"findings": ids, "faults": kid}, open(ids_file(folder), "w"), indent=1
         )
-    ok = runner.run_child(folder, MATCH_PROMPT, runner.READ_ONLY, "matches")
+    ok = runner.run_child(folder, MATCH_PROMPT, "matches")
     runner.log("match", "ok" if ok else "FAILED", cand, run, scorer)
     return ok
 
@@ -421,7 +430,6 @@ def _judge_job(cand, run, jset, scorer, *, only=None):
     ok = runner.run_child(
         folder,
         JUDGE_PROMPT.replace("{SHOTS}", runner.SHOTS),
-        runner.READ_ONLY,
         "verdicts",
     )
     runner.log("judge", "ok" if ok else "FAILED", cand, run, version, scorer)
@@ -620,7 +628,7 @@ def main():
     ap.add_argument("mode", choices=["match", "judge", "third", "tally"])
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--critics", default=",".join(CRITICS), help="the critics that ran")
-    runner.add_runs(ap)
+    runner.add_runs(ap, scored_runs)
     ap.add_argument("--cands", help="candidate names; default all")
     ap.add_argument("--passes", help="the gate passes that ran; default every pass")
     a = ap.parse_args()

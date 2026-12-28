@@ -5,7 +5,7 @@
  *   node calibration-critic.js --round <packet>/<round folder> --model <id> --out <answers file>
  *   node calibration-critic.js --canary --model <id> --out <canary file>
  *
- * The child is `claude`, or WFC_CLAUDE_BIN where set, with CONFINED's flags, its working folder the round's folder: no shell, no web, no MCP
+ * The child is `claude`, or WFC_CLAUDE_BIN where set, with confined-child.json's flags, its working folder the round's folder: no shell, no web, no MCP
  * server, no settings, CLAUDE.md, skills, hooks or plugins, and the file tools Read, Glob and Grep held to the working
  * folder, anything that would ask permission denied. It is given the prompt on its standard input.
  *
@@ -36,18 +36,7 @@ const path = require("path");
 const { CRITIC_LETTERS } = require("./calibration-log.js");
 const { isObject, parseFlags } = require("./log-gate.js");
 
-const CONFINED = [
-  "--print",
-  "--restricted",
-  "--safe-mode",
-  "--strict-mcp-config",
-  "--tools", "Read,Glob,Grep",
-  "--permission-mode", "dontAsk",
-  "--permission-prompts", "none",
-  "--no-session-persistence",
-  "--output-format", "stream-json",
-  "--verbose",
-];
+const CONFINED = require("./confined-child.json");
 const ANSWERS = ["yes", "no", "unsure"];
 const CRITIC_TIMEOUT = 30 * 60 * 1000; // guess, #168
 const CANARY_TIMEOUT = 10 * 60 * 1000; // guess, #168

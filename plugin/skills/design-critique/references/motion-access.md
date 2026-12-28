@@ -68,7 +68,7 @@ Record: `vault.loop-end`.
 
 - **Why.** A loop beside text goes on pulling the eye after it has made its point, most of all for people with attention disorders. Ending within 5 s also keeps it clear of WCAG 2.2.2.
 - **Trade-off.** An ambient brand loop needs the brief's word.
-- **Clash.** `vault.pause` gives an endless loop its control.
+- **Clash.** `vault.pause` gives an endless loop its control. `vault.carousel-timing` times a carousel that advances by itself, so the script leaves every loop inside the declared carousel to it and says so.
 
 ### How a loop repeats
 

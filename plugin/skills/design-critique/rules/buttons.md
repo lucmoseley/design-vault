@@ -241,7 +241,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - target: Put every button but the main action below the filled rung: an alternative tonal or outlined, Cancel or Back outlined (Cancel as text where Back is already outlined), a same-page sub-task outlined or text, a card's, row's or toolbar's action text; give a dialog or side panel one filled button only for its own main action.
 - reasons: design-critique/references/house-principles.md#rungs-by-action-kind
 - ledger: BTN-16
-- status: staged
+- status: live
 
 ### vault.destructive-fill
 - applies-when: web-surface; every button that deletes data or does what a visitor cannot easily undo

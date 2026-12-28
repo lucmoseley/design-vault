@@ -467,6 +467,7 @@
 		"plugin/skills/design-round/scripts/spend-log.py": "library",
 		"plugin/skills/design-round/scripts/check-markup.py": "program",
 		"plugin/skills/design-round/scripts/look-renders.py": "program",
+		"plugin/skills/design-round/scripts/critic-facts.py": "program",
 		"plugin/skills/design-round/scripts/check-state.py": "program",
 		"plugin/skills/design-round/scripts/runner.py": "library",
 		"plugin/skills/design-round/scripts/proc_tree.py": "library",
@@ -502,6 +503,10 @@
 		"kits/recall/tools/recall.py": "program",
 		"kits/recall/tools/scoring.py": "library",
 		"kits/recall/tools/regression.py": "library",
-		"plain-critic.py": "program"
+		"plain-critic.py": "program",
+		"gate-critics.py": "program",
+		"gate_inputs.py": "library",
+		"gate_needs.py": "library",
+		"critic_round.py": "library"
 	}
 }

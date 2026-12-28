@@ -43,7 +43,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - era: timeless
 - owner: vault
 - stage: function
-- target: Let external links leave directly, named by their text and an external-link indicator; add a handover notice only where the project's rules file keeps one.
+- target: Let external links leave directly, each named by its own text; add a handover notice only where the project's rules file keeps one.
 - script: check-state.py, its exit line
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140
@@ -51,15 +51,15 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 
 ### vault.exit-warning-look
 - applies-when: web-surface; every link or button that takes the visitor to another site
-- question: Does each link that leaves the site tell its destination by its link text and an external-link indicator?
+- question: Does each link that leaves the site name its destination in its own words?
 - answered-by: look
 - writes: leaving-site link text
 - yields-to: vault.exit-warning
-- source: USWDS, Link, "What you shouldn't do" (as read Oct 2026): "Don't block external links with disruptive notifications", "Roadblock notices, such as modals and dialog boxes, result in a poor user experience", and "communicate about a link's destination through descriptive link text and external link indicators"; strength: design-system guidance
+- source: USWDS, Link (as read Dec 2026), its 2021 test: people "understand a link's destination when that destination is included in the link text"; GOV.UK Design System, Links (as read Dec 2026): "Do not use an external link icon"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
-- target: Name an external link's destination in its text and mark it with an external-link indicator.
+- target: Name an external link's destination in its text.
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140, TXL-15
 - status: live
@@ -265,7 +265,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Put a section's secondary navigation under the main navigation: a single row under the header for a shallow set, or a left column beside the content for more than five links or nested tiers; below 1024 px move it under the content or behind a labelled menu button.
 - reasons: design-critique/references/layout-and-data.md#navigation-by-window-width
 - ledger: NAV-197
-- status: staged
+- status: live
 
 ### vault.nav-strip
 - applies-when: web-surface; a row of navigation links shown in view at phone width (a secondary nav, subcategory links, or the main links `vault.visible-nav` keeps in view) that does not fit one line

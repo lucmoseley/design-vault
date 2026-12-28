@@ -46,6 +46,7 @@
 		"plugin/skills/design-round/scripts/check-text.py": {},
 		"plugin/skills/design-round/scripts/client.js": {},
 		"plugin/skills/design-round/scripts/contact-sheet.py": {},
+		"plugin/skills/design-round/scripts/critic-facts.py": {},
 		"plugin/skills/design-round/scripts/cutout.py": {},
 		"plugin/skills/design-round/scripts/face-profile.py": {},
 		"plugin/skills/design-round/scripts/fall.js": {},
@@ -71,6 +72,7 @@
 		"test/run-lanes.sh": {},
 		"validate.js": {},
 		"plain-critic.py": {},
+		"gate-critics.py": {},
 		"plain-critic-log.mts": {},
 		"plugin/hooks/round-record-guard.sh": {},
 		"plugin/hooks/round-record-guard.mts": {}

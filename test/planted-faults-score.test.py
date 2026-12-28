@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import pathlib
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCORE = os.path.join(HERE, "..", "kits/planted-faults/tools/score.py")
@@ -85,6 +87,44 @@ class Tally(unittest.TestCase):
         self.assertNotIn("no clean page in this run", p.stdout)
         res = json.loads((self.work / "results.json").read_text())
         self.assertEqual(res["judged"]["415 gate, live"]["invented"], [1.0])
+
+
+class LoneCritics(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        with mock.patch.dict(os.environ, {"KIT_WORK": self.work}):
+            sys.modules.pop("runner", None)
+            spec = importlib.util.spec_from_file_location("lone_score", SCORE)
+            self.score = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(self.score)
+        self.addCleanup(sys.modules.pop, "runner", None)
+        parts = pathlib.Path(self.work, "packets/r2-v7g/pm/parts.json")
+        parts.parent.mkdir(parents=True)
+        parts.write_text('{"parts": []}')
+        self.score.PASSES = {"B1-new": [2]}
+        cid = self.score.runner.CID["r2-v7g"]
+        for critic, answer in zip("abc", ("no", "yes", "yes"), strict=True):
+            folder = pathlib.Path(self.work, f"runs/r1/B1-new/p2-{critic}/g-{cid}")
+            folder.mkdir(parents=True)
+            (folder / "look.txt").write_text("1. vault.icon-set: one set?\n")
+            answers = {"vault.icon-set": {"answer": answer, "evidence": critic}}
+            (folder / "result.json").write_text(
+                json.dumps({"parsed": {"answers": {cid: answers}}})
+            )
+
+    def found(self, run):
+        return [f["where"] for f in self.score.gate_findings("r2-v7g", run, "B1-new")]
+
+    def test_one_critics_no_is_a_finding_only_where_it_is_scored_alone(self):
+        self.assertEqual(self.found(1), [])
+        self.assertEqual(self.found("1a"), ["a"])
+        self.assertEqual(self.found("1b"), [])
+
+    def test_runs_name_a_run_or_one_critic_of_it(self):
+        self.assertEqual(self.score.scored_runs("1,2c"), [1, "2c"])
+        with self.assertRaises(ValueError):
+            self.score.scored_runs("1d")
 
 
 if __name__ == "__main__":

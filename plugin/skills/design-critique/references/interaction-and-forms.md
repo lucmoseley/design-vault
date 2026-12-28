@@ -110,7 +110,7 @@ Records: `vault.offer-deadline`, `vault.offer-end-date`.
 
 Records: `vault.exit-warning`, `vault.exit-warning-look`.
 
-- **Why.** A modal before every external link is a roadblock visitors learn to dismiss unread (USWDS, Link). The link text and an external-link indicator say where it goes before the click.
+- **Why.** A modal before every external link is a roadblock visitors learn to dismiss unread (USWDS, Link). The link text says where it goes before the click.
 - **Trade-off.** A booking handed to another business's site is a real change of who serves the visitor; a project may keep one short notice there, as Manta's rules file does.
 
 ### Data has three more states

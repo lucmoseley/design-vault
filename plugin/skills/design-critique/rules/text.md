@@ -20,7 +20,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.link-style
 - applies-when: web-surface; every link
-- question: Is a link in running text underlined, thinly and with an offset clear of descenders, unless a colour at 3:1 against its text marks it instead, and does hover change something besides colour, such as the underline's offset or thickness?
+- question: Is a link in running text underlined, unless a colour at 3:1 against its text, neither red nor green, marks it instead, and does hover change something besides colour, such as the underline's offset or thickness?
 - answered-by: builder
 - writes: link style
 - yields-to: vault.colour-script
@@ -237,7 +237,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
 - ledger: TXL-91
-- status: staged
+- status: live
 
 ### vault.one-h1
 - applies-when: web-surface; every page with headings
@@ -253,7 +253,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
 - ledger: TXL-91
-- status: staged
+- status: live
 
 ### vault.heading-levels
 - applies-when: web-surface; every page's main content
@@ -269,7 +269,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#how-many-heading-levels
 - ledger: TXL-93
-- status: staged
+- status: live
 
 ### vault.heading-length
 - applies-when: web-surface; every heading but a question (a form's, an FAQ's), a quotation, or a published work's own title
@@ -284,7 +284,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Write each heading as one short phrase of at most 65 characters, its telling words first; go over only where cutting would lose the meaning.
 - reasons: design-critique/references/lists-and-headings.md#how-long-a-heading-runs
 - ledger: OTH-1
-- status: staged
+- status: live
 
 ### vault.title-match
 - applies-when: web-surface; every page but the home page
@@ -314,7 +314,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Number cited sections 1, 1.1, 1.1.1; leave headings unnumbered on a page nobody cites by section.
 - reasons: design-critique/references/lists-and-headings.md#numbered-headings
 - ledger: OTH-36
-- status: staged
+- status: live
 
 ### vault.auto-numbering
 - applies-when: web-surface; every page with numbered headings, sections, figures or footnotes
@@ -360,7 +360,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#headings-keep-one-edge
 - ledger: TXL-94
-- status: staged
+- status: live
 
 ### vault.list-markup
 - applies-when: web-surface; every run of items set one under another with bullets, numbers, icons or rules between them
@@ -615,7 +615,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#what-a-link-says
 - ledger: OTH-51
-- status: staged
+- status: live
 
 ### vault.link-hue
 - applies-when: web-surface; every text link that takes a colour of its own, but not a visited link or a link inside an error or status message
@@ -631,7 +631,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/links.md#the-hue-of-a-link
 - ledger: TXL-3
-- status: staged
+- status: live
 
 ### vault.link-red-green
 - applies-when: web-surface; every link in running text whose colour is a red or a green
@@ -648,14 +648,14 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/links.md#the-hue-of-a-link
 - ledger: TXL-3
-- status: staged
+- status: live
 
 ### vault.link-underline-weight
 - applies-when: web-surface; every underlined text link, at rest
 - question: Is each link's underline, while nothing points at it, one solid line at least 1 px and at most 0.1 em thick, or set to the font's own thickness with `from-font`?
 - answered-by: script
 - writes: link underline thickness and style
-- yields-to: vault.link-style, level 2
+- yields-to: level 2
 - source: Typography Handbook, "Underlining" (as read Dec 2026): `0.08em`; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `max(1px, .0625rem)`, 0.053 em on its 19 px text; MDN, `text-decoration-thickness` (as read Dec 2026), `from-font`; web-features, the property Baseline since Mar 2021; the 0.1 em ceiling and the solid line are the house's; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
@@ -665,14 +665,14 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
 - ledger: TXL-8
-- status: staged
+- status: live
 
 ### vault.link-underline-offset
 - applies-when: web-surface; every underlined text link, at rest
 - question: Does each link's underline sit between 0.1 and 0.25 em below the baseline, or where the font itself puts it with `text-underline-position: from-font`?
 - answered-by: script
 - writes: link underline offset
-- yields-to: vault.link-style, level 2
+- yields-to: level 2
 - source: Typography Handbook, "Underline offset" (as read Dec 2026): `0.12em`; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `0.1578em`; web-features, `text-underline-offset` Baseline since Nov 2020; the 0.25 em ceiling is the house's; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
@@ -682,7 +682,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
 - ledger: TXL-9
-- status: staged
+- status: live
 
 ### vault.link-underline-colour
 - applies-when: web-surface; every underlined text link, at rest and on hover
@@ -699,7 +699,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
 - ledger: TXL-10
-- status: staged
+- status: live
 
 ### vault.link-span
 - applies-when: web-surface; every link inside a sentence
@@ -715,7 +715,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/links.md#which-words-and-where
 - ledger: TXL-12
-- status: staged
+- status: live
 
 ### vault.link-place
 - applies-when: web-surface; every link inside a sentence
@@ -747,7 +747,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#how-many-links
 - ledger: TXL-13
-- status: staged
+- status: live
 
 ### vault.page-links
 - applies-when: web-surface; every link in a page's main content, but not a citation or an entry in a closing block of further reading
@@ -793,7 +793,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#new-tabs
 - ledger: TXL-14
-- status: staged
+- status: live
 
 ### vault.new-tab-visible
 - applies-when: web-surface; every link that opens a new tab or window
@@ -825,7 +825,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/links.md#links-to-other-sites
 - ledger: TXL-15
-- status: staged
+- status: live
 
 ### vault.file-link
 - applies-when: web-surface; every link that opens or downloads a file rather than a page (a PDF, a document, a spreadsheet, an archive, audio or video)
@@ -841,7 +841,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#links-to-files
 - ledger: TXL-16
-- status: staged
+- status: live
 
 ### vault.login-link
 - applies-when: web-surface; every link shown to signed-out visitors whose page needs a sign-in, a membership or payment to read, but not a link whose words already say so ("Sign in", "Your account")
@@ -871,7 +871,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Put a link the reader needs beside the words that raise it; gather the rest under one heading after the last paragraph, a few entries, each named so it can be judged unopened.
 - reasons: design-critique/references/links.md#further-reading
 - ledger: TXL-20
-- status: staged
+- status: live
 
 ### vault.phone-link
 - applies-when: web-surface; every phone number the page shows for visitors to call, but not an example, a fax number or a short code (999, 111)
@@ -887,7 +887,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#phone-numbers
 - ledger: TXL-25
-- status: staged
+- status: live
 
 ### vault.task-cost
 - applies-when: web-surface; every list of links to tasks or services where at least one has a fee
@@ -983,7 +983,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.list-marker
 - applies-when: web-surface; every bulleted list
-- question: Does each bulleted list mark its items with a plain geometric marker (a disc, a circle, a dash, or the face's own bullet), no larger than it needs to be noticed, with an icon in its place only where each icon repeats its item's meaning and is hidden from screen readers, and never an emoji?
+- question: Does each bulleted list mark its items with a plain geometric marker (a disc, a circle, a dash, or the face's own bullet), with an icon in its place only where each icon repeats its item's meaning and is hidden from screen readers, and never an emoji?
 - answered-by: script
 - writes: list marker
 - yields-to: vault.list-markup, level 2
@@ -991,7 +991,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Mark a bulleted list with a plain geometric marker, no larger than it needs to be seen; use icons in its place only where each repeats its item, `aria-hidden`; never emoji.
+- target: Mark a bulleted list with a plain geometric marker; use icons in its place only where each repeats its item, `aria-hidden`; never emoji.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#list-markers
 - ledger: TXL-66
@@ -1010,7 +1010,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Number steps, rankings and items the text refers to by number; bullet the rest.
 - reasons: design-critique/references/lists-and-headings.md#bullets-or-numbers
 - ledger: TXL-65
-- status: staged
+- status: live
 
 ### vault.marker-size
 - applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place nor a step number drawn as a badge, nor the dot of a timeline, card or colour key
@@ -1026,7 +1026,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
 - ledger: TXL-67
-- status: staged
+- status: live
 
 ### vault.marker-colour
 - applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place nor a step number drawn as a badge, nor the dot of a timeline, card or colour key
@@ -1042,7 +1042,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
 - ledger: TXL-67
-- status: staged
+- status: live
 
 ### vault.list-numbering
 - applies-when: web-surface; every numbered list
@@ -1087,7 +1087,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Restore bullets, numbers and their indent, or hang them in the margin, on lists in prose after a CSS reset; strip them only where space, rules or boxes already part the items.
 - reasons: design-critique/references/lists-and-headings.md#styled-or-plain
 - ledger: TXL-71
-- status: staged
+- status: live
 
 ### vault.unstyled-list-role
 - applies-when: web-surface; every `ul` or `ol` outside `nav` whose markers are removed with `list-style: none` and which has no other role, such as `menu` or `listbox`
@@ -1103,7 +1103,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#styled-or-plain
 - ledger: TXL-71
-- status: staged
+- status: live
 
 ### vault.marker-outside
 - applies-when: web-surface; every list with bullets or numbers
@@ -1119,7 +1119,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
 - ledger: TXL-72
-- status: staged
+- status: live
 
 ### vault.list-indent
 - applies-when: web-surface; every list with bullets or numbers
@@ -1137,7 +1137,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
 - ledger: TXL-72
-- status: staged
+- status: live
 
 ### vault.list-item-space
 - applies-when: web-surface; every bulleted or numbered list in running text
@@ -1155,7 +1155,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#space-between-items
 - ledger: TXL-74
-- status: staged
+- status: live
 
 ### vault.entry-gap
 - applies-when: web-surface; every contents list, price list or other run of entries each ending in a number
@@ -1202,7 +1202,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Indent children by the parent's leading checkbox and its gap, or by one constant step in a tree or where nothing leads the parent's label, and keep siblings on one edge.
 - reasons: design-critique/references/lists-and-headings.md#items-under-a-parent
 - ledger: TXL-83
-- status: staged
+- status: live
 
 ### vault.text-align
 - applies-when: web-surface; every block of running text, a table's text cells included
