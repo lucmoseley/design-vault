@@ -30,6 +30,16 @@ LEAF = (
 )
 SPARK = "M12 1l2.5 8.5L23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5z"
 
+
+def hearts(filled):
+    path = "M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"
+    svgs = "".join(
+        f'<svg viewBox="0 0 24 24"{"" if n < filled else ' class="off"'}><path d="{path}"/></svg>'
+        for n in range(5)
+    )
+    return f'<span class="rate" role="img" aria-label="{filled} out of 5">{svgs}</span>'
+
+
 PAGES = {
     "r1-v5g": {
         "src": "r1-v5",
@@ -140,6 +150,84 @@ PAGES = {
                 "@keyframes twinkle{0%{opacity:0;transform:scale(0) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}100%{opacity:0;transform:scale(0) rotate(90deg)}}"
                 "@media (prefers-reduced-motion:no-preference){.play .twinkle svg{animation:twinkle 450ms var(--quick) both}"
                 ".play .twinkle svg:nth-child(1){animation-delay:25ms}.play .twinkle svg:nth-child(2){animation-delay:275ms}.play .twinkle svg:nth-child(3){animation-delay:525ms}}",
+            },
+            {
+                "id": "v5g-marquee",
+                "record": "vault.marquee",
+                "stage": "treatment",
+                "area": "motion",
+                "lists": "gate-793",
+                "what": "Under the opening a strip of service names (Concession law, PPP units, Procurement rules and so on) scrolls sideways by itself from load, though each name is something a visitor would want to read.",
+                "edits": [
+                    (
+                        '<div class="wrap"><div class="board">',
+                        '<div class="strip"><p><span>Concession law</span><span>PPP units</span><span>Procurement rules</span><span>Risk allocation</span><span>Viability funding</span><span>Dispute boards</span><span>Concession law</span><span>PPP units</span><span>Procurement rules</span><span>Risk allocation</span><span>Viability funding</span><span>Dispute boards</span></p></div><div class="wrap"><div class="board">',
+                    )
+                ],
+                "css": ".strip{overflow:hidden;border-block:1px solid #dedede;padding:18px 0}.strip p{display:flex;width:max-content;margin:0;animation:strip 6s linear both}.strip span{font:500 20px 'Source Sans 3',sans-serif;color:#404040;padding-right:72px;white-space:nowrap}@keyframes strip{to{transform:translateX(-50%)}}",
+            },
+            {
+                "id": "v5g-related",
+                "record": "vault.related-links",
+                "stage": "role",
+                "area": "text",
+                "lists": "gate-793",
+                "what": "A boxed 'Further reading' block with three links sits in the middle of the article, between two of its paragraphs, instead of at its end.",
+                "edits": [
+                    (
+                        "<p>On a more serious note however,",
+                        '<aside class="further"><b>Further reading</b><a href="#">What a PPP unit is for</a><a href="#">Unsolicited proposals, and how to treat them</a><a href="#">Who should sign a concession</a></aside><p>On a more serious note however,',
+                    )
+                ],
+                "css": ".further{display:grid;gap:8px;margin:0 0 24px;padding:20px 24px;background:#f3f6f9;font:400 16px/1.5 'Source Sans 3',sans-serif}.further a{color:#0070c0}",
+            },
+            {
+                "id": "v5g-emoji",
+                "record": "vault.icon-source",
+                "stage": "treatment",
+                "area": "imagery",
+                "lists": "gate-793",
+                "what": "Emoji stand in for icons in the article specimen: a calendar and a page before the document's date and format, and a writing hand before the byline.",
+                "edits": [
+                    (
+                        '<p class="byline">MMM Infra Blog',
+                        '<p class="byline">✍️ MMM Infra Blog',
+                    ),
+                    (
+                        "<span>Lecture · 23 April 2026 · PDF</span>",
+                        "<span>📅 Lecture · 23 April 2026 · 📄 PDF</span>",
+                    ),
+                ],
+            },
+            {
+                "id": "v5g-accent",
+                "record": "vault.text-accent",
+                "stage": "treatment",
+                "area": "colour",
+                "lists": "gate-793",
+                "what": "One word inside the headline, 'infrastructure', is set in the blue the page gives its links and button, while the rest of that line stays grey.",
+                "edits": [
+                    (
+                        "<span>infrastructure advisor</span>",
+                        '<span><i class="tint">infrastructure</i> advisor</span>',
+                    )
+                ],
+                "css": "h1 .tint{font-style:normal;color:#0070c0}",
+            },
+            {
+                "id": "v5g-iso",
+                "record": "vault.icon-view",
+                "stage": "treatment",
+                "area": "imagery",
+                "lists": "gate-793",
+                "what": "The icon beside 'Further reading' is a small book drawn in 3D perspective, with a lit top, a dark side and visible page edges, not flat.",
+                "edits": [
+                    (
+                        "<b>Further reading</b>",
+                        '<b><svg class="iso" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 12L17 5l12 6-14 8z" fill="#5aa6e0"/><path d="M3 12l12 7v8L3 19z" fill="#0070c0"/><path d="M15 19l14-8v7l-14 9z" fill="#dedede"/><path d="M15 22l14-8" stroke="#8a8a8a"/></svg>Further reading</b>',
+                    )
+                ],
+                "css": ".further .iso{width:32px;height:32px;vertical-align:-10px;margin-right:10px}",
             },
         ],
     },
@@ -255,6 +343,73 @@ PAGES = {
                 ".sub-list.open{opacity:1;visibility:visible;transform:none;transition:opacity 450ms var(--ease),transform 450ms var(--ease)}"
                 ".sub-list a{color:#404040}",
             },
+            {
+                "id": "v7g-longhead",
+                "record": "vault.heading-length",
+                "stage": "role",
+                "area": "text",
+                "lists": "gate-793",
+                "what": "The type section's heading runs to a full sentence of about 140 characters ('Type pair: two families, one that carries Mark's own voice and one for the labels, dates, captions and navigation set around it on every page') where the others are one to three words.",
+                "edits": [
+                    (
+                        "Type pair</h2>",
+                        "Type pair: two families, one that carries Mark's own voice and one for the labels, dates, captions and navigation set around it on every page</h2>",
+                    )
+                ],
+            },
+            {
+                "id": "v7g-navcolour",
+                "record": "vault.nav-colours",
+                "stage": "treatment",
+                "area": "colour",
+                "lists": "gate-793",
+                "what": "Each item of the header navigation is set in a colour of its own: Profile amber, Articles and talks green, Blog coral.",
+                "css": ".links>li:nth-child(1)>a{color:#F2B84B}.links .open-sub{color:#7FD1AE}.links>li:nth-child(3)>a{color:#F59A8C}",
+            },
+            {
+                "id": "v7g-span",
+                "record": "vault.link-span",
+                "stage": "treatment",
+                "area": "text",
+                "lists": "gate-793",
+                "what": "In the article's second paragraph the link covers a whole long sentence, full stop included ('It is critically important to have the law reflect the realities of the country in which it is being written.'), rather than the words that name where it goes.",
+                "edits": [
+                    (
+                        "It is critically important to have the law reflect the realities of the country in which it is being written.",
+                        '<a href="#article">It is critically important to have the law reflect the realities of the country in which it is being written.</a>',
+                    )
+                ],
+            },
+            {
+                "id": "v7g-bullets",
+                "record": "vault.list-style-kept",
+                "stage": "treatment",
+                "area": "text",
+                "lists": "gate-793",
+                "what": "The article's second list, three wrapping sentences on what a small state needs, has lost its bullets and its indent, so its items run together like one broken paragraph.",
+                "edits": [
+                    (
+                        "<p>So, to return to the question I was asked",
+                        '<p>A small state needs less than this, and three things above all:</p><ul class="bare"><li>One ministry that owns the law, with the power to stop a project that does not pay its way or that no one can explain.</li><li>A short list of sectors the law covers, so that no one has to ask whether a port or a school falls inside it.</li><li>A rule on what happens when a bidder comes to the government first, written before the first bidder does so.</li></ul><p>So, to return to the question I was asked',
+                    )
+                ],
+                "css": ".article ul.bare:not(.downloads){list-style:none;padding:0}.article ul.bare li,.article ul.bare li+li{padding:0;margin:0}.article ul.bare li{font-family:'Roboto Condensed',sans-serif}",
+            },
+            {
+                "id": "v7g-gradicon",
+                "record": "vault.icon-gradient",
+                "stage": "treatment",
+                "area": "imagery",
+                "lists": "gate-793",
+                "what": "The replay button's small arrow icon is filled with a pink, orange and violet gradient.",
+                "edits": [
+                    (
+                        'id="replay">Replay the opening</button>',
+                        'id="replay"><svg class="gradicon" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fa3"/><stop offset=".5" stop-color="#ff9a3d"/><stop offset="1" stop-color="#7a3ff2"/></linearGradient></defs><path fill="url(#gi)" d="M12 4a8 8 0 108 8h-3a5 5 0 11-5-5v3l6-4.500-6-4.500z"/></svg>Replay the opening</button>',
+                    )
+                ],
+                "css": ".gradicon{width:24px;height:24px;vertical-align:-6px;margin-right:8px}",
+            },
         ],
     },
     "manta-rank-g": {
@@ -328,6 +483,105 @@ PAGES = {
                 ],
                 "css": ".prose ul.dest-row{padding:0;margin-top:24px}.prose ul.dest-row li{margin:0}.prose ul.dest-row a{text-decoration:none;font-weight:inherit}"
                 ".prose ul.dest-row li:nth-child(2) .dest-card{border-radius:0;align-items:center;text-align:center;justify-content:center}",
+            },
+            {
+                "id": "mrg-hearts",
+                "record": "vault.rating-star",
+                "stage": "function",
+                "area": "imagery",
+                "lists": "gate-793",
+                "what": "The three destination cards show their ratings as rows of five hearts, some filled and some empty, not stars.",
+                "edits": [
+                    (
+                        '<span class="dest-card__name">Canggu</span>',
+                        '<span class="dest-card__name">Canggu</span>' + hearts(4),
+                    ),
+                    (
+                        '<span class="dest-card__name">Uluwatu</span>',
+                        '<span class="dest-card__name">Uluwatu</span>' + hearts(5),
+                    ),
+                    (
+                        '<span class="dest-card__name">Ubud</span>',
+                        '<span class="dest-card__name">Ubud</span>' + hearts(4),
+                    ),
+                ],
+                "css": ".rate{display:flex;gap:4px;margin:6px 0}.rate svg{width:20px;height:20px;fill:#D7191C}.rate svg.off{fill:#d5dcde}",
+            },
+            {
+                "id": "mrg-badge",
+                "record": "vault.badge-colour",
+                "stage": "treatment",
+                "area": "colour",
+                "lists": "gate-793",
+                "what": "Each destination card carries a plain descriptive label in a loud fill of its own: 'Surf' on red, 'Clifftop' on yellow, 'Inland' on green, though none states a status.",
+                "edits": [
+                    (
+                        '<a class="dest-card" href="/destinations/canggu">',
+                        '<a class="dest-card" href="/destinations/canggu"><span class="flag fr">Surf</span>',
+                    ),
+                    (
+                        '<a class="dest-card" href="/destinations/uluwatu">',
+                        '<a class="dest-card" href="/destinations/uluwatu"><span class="flag fy">Clifftop</span>',
+                    ),
+                    (
+                        '<a class="dest-card" href="/destinations/ubud">',
+                        '<a class="dest-card" href="/destinations/ubud"><span class="flag fg">Inland</span>',
+                    ),
+                ],
+                "css": ".flag{align-self:flex-start;padding:4px 12px;border-radius:999px;font-weight:700;font-size:14px;line-height:20px}.dest-row li:nth-child(2) .flag{align-self:center}.flag.fr{background:#C4161C;color:#fff}.flag.fy{background:#FFD400;color:#111}.flag.fg{background:#0B7A3B;color:#fff}",
+            },
+            {
+                "id": "mrg-linkhue",
+                "record": "vault.link-hue",
+                "stage": "treatment",
+                "area": "text",
+                "lists": "gate-793",
+                "what": "The links in the ranking method's text come in three hues: 'partner tier' purple, 'recent reviews' orange-brown and 'approval checks' green.",
+                "edits": [
+                    (
+                        "never on whether it holds a partner tier.",
+                        'never on whether it holds a <a class="lp" href="/partners">partner tier</a>.',
+                    ),
+                    (
+                        "The weight behind that shift is a weighted count of recent reviews,",
+                        'The weight behind that shift is a weighted count of <a class="lo" href="/reviews">recent reviews</a>,',
+                    ),
+                    (
+                        "our approval checks decide",
+                        'our <a class="lg" href="/checks">approval checks</a> decide',
+                    ),
+                ],
+                "css": ".prose a.lp{color:#7A2FA0}.prose a.lo{color:#A34700}.prose a.lg{color:#1B7A2F}",
+            },
+            {
+                "id": "mrg-meter",
+                "record": "vault.meter-colour",
+                "stage": "treatment",
+                "area": "colour",
+                "lists": "gate-793",
+                "what": "Three meters under the scoring method show how much a stay's review counts (100%, 50%, 25%), each filled with a rainbow running from red through yellow and green to violet, colours that mean nothing on this scale.",
+                "edits": [
+                    (
+                        "two years ago counts 25%.</li></ol>",
+                        'two years ago counts 25%.</li></ol><div class="gauges"><div class="gauge"><span>This month</span><i><b style="width:100%"></b></i><span>100%</span></div><div class="gauge"><span>A year ago</span><i><b style="width:50%"></b></i><span>50%</span></div><div class="gauge"><span>Two years ago</span><i><b style="width:25%"></b></i><span>25%</span></div></div>',
+                    )
+                ],
+                "css": ".gauges{display:grid;gap:12px;margin-top:20px;max-width:560px}.gauge{display:grid;grid-template-columns:120px 1fr 48px;gap:16px;align-items:center}.gauge i{display:block;height:14px;border-radius:7px;background:#e3e9ea;overflow:hidden}.gauge b{display:block;height:100%;background:linear-gradient(90deg,#e6261f,#f7d038,#49da9a,#34bbe6,#8b3fd1)}",
+            },
+            {
+                "id": "mrg-bignumber",
+                "record": "vault.display-step",
+                "stage": "treatment",
+                "area": "typography",
+                "lists": "gate-793",
+                "what": "A box in the scoring method holds '12 months' set far larger than the page's own title, display-size text inside a card.",
+                "edits": [
+                    (
+                        "<section><h2>Hostelworld, for comparison</h2>",
+                        '<div class="fact"><b>12 months</b><span>is how long a stay keeps half its weight.</span></div><section><h2>Hostelworld, for comparison</h2>',
+                    )
+                ],
+                "css": ".fact{margin-top:32px;padding:24px 28px;border-radius:16px;background:#fff;max-width:var(--container-measure);color:#0b3542}.fact b{display:block;font:700 5.5rem/1.05 Quicksand,sans-serif}",
             },
         ],
     },

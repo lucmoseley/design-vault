@@ -8,15 +8,19 @@ p3  "How we rank"  acts: link -> this page
 p4  "Partner launch price: 40% off ends in 02:14:37"  static  (could look actable: a link's colour)
 p5  "02:14:37"  static  (could look actable: draws its own box)
 p6  "ONLY 3 SPOTS LEFT!"  static  (could look actable: draws its own box)
-p7  "BALI Canggu See the ranking"  acts: link -> this page
-p8  "BALI Uluwatu See the ranking"  acts: link -> this page
-p9  "BALI Ubud See the ranking"  acts: link -> this page
-p10  "MantaHostels"  static  (could look actable: a link's colour)
-p11  "Privacy"  acts: link -> this page
-p12  "Terms"  acts: link -> this page
-p13  "How we rank"  acts: link -> this page
-p14  "Report content"  acts: link -> this page
-p15  "luc@mantahostels.com"  acts: link -> mailto:luc@mantahostels.com
-p16  "Search"  acts: link -> this page
-p17  "Saved"  acts: link -> this page
-p18  "Account"  acts: link -> this page
+p7  "Surf BALI Canggu See the ranking"  acts: link -> this page
+p8  "Clifftop BALI Uluwatu See the ranking"  acts: link -> this page
+p9  "Inland BALI Ubud See the ranking"  acts: link -> this page
+p10  "partner tier"  acts: link -> this page
+p11  "recent reviews"  acts: link -> this page
+p12  "approval checks"  acts: link -> this page
+p13  "12 months is how long a stay keeps half its weight."  static  (could look actable: draws its own box)
+p14  "MantaHostels"  static  (could look actable: a link's colour)
+p15  "Privacy"  acts: link -> this page
+p16  "Terms"  acts: link -> this page
+p17  "How we rank"  acts: link -> this page
+p18  "Report content"  acts: link -> this page
+p19  "luc@mantahostels.com"  acts: link -> mailto:luc@mantahostels.com
+p20  "Search"  acts: link -> this page
+p21  "Saved"  acts: link -> this page
+p22  "Account"  acts: link -> this page
