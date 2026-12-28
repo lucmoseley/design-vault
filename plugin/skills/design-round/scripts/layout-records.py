@@ -240,7 +240,7 @@ READ_JS = (
     const r = box(el);
     return r.width > 0 && r.height > 0;
   };
-  const freshLayout = () => ({ clips: clipTests({ flatHides: false }), drawn: new Map() });
+  const freshLayout = () => ({ clips: clipTests({ flatHides: false }), drawn: new Map(), pinned: new Map() });
   let layout = freshLayout();
   const drawn = (el) => {
     if (!layout.drawn.has(el)) layout.drawn.set(el, laidOut(el) && !layout.clips.clippedAway(el)); // ruling:R896-1
@@ -255,11 +255,9 @@ READ_JS = (
   const on = (mode) => mode in lines;
   const px = (n) => `${Math.round(n)} px`;
   const pinned = (el) => {
-    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
-      const p = css(e).position;
-      if (p === 'fixed' || p === 'sticky') return e;
-    }
-    return null;
+    if (!el || el === document.documentElement) return null;
+    if (!layout.pinned.has(el)) layout.pinned.set(el, /^(fixed|sticky)$/.test(css(el).position) ? el : pinned(el.parentElement));
+    return layout.pinned.get(el);
   };
   const range = document.createRange();
   const textNodes = (el) => {
@@ -319,7 +317,9 @@ READ_JS = (
     return !!near && near.matches('footer, main, [role="contentinfo"], [role="main"]'); // ruling:R890-1
   };
   const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n) && !readerOnly(n));
+  let pageGrown = false;
   const staysAsItGrows = (el, scroller) => {
+    pageGrown = true;
     const was = box(el).bottom, grown = document.createElement('div');
     grown.style.cssText = 'flex:none;height:100vh';
     scroller.prepend(grown);
@@ -1041,7 +1041,7 @@ READ_JS = (
 """
     + spacing.READ_JS
     + r"""
-  return { faults, seen: [...seen], textColumns, notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel) };
+  return { faults, seen: [...seen], textColumns, notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel), pageGrown };
 }
 """
 )

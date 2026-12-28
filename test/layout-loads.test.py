@@ -143,6 +143,20 @@ class WorkDone(unittest.TestCase):  # #833
             self.assertIs(viewer.page_raised(width, raised), page)
         self.assertEqual(loaded, [390, 400])
 
+    BODY_PAIRED = (
+        "<main><h1>Today</h1><div style='display:flex;gap:24px'>"
+        "<span>Weight</span><span>80 kg</span></div></main>"
+    )
+
+    def test_the_larger_text_page_no_read_moved_is_not_loaded_again(self):
+        viewer, at, rec = self.viewer_on_page(body=self.BODY_PAIRED)
+        raised = viewer.record_sizes["text-resize"]
+        page, loaded = viewer.page_as(conditions.device(390), raised), []
+        page.on("load", lambda _: loaded.append(page.viewport_size["width"]))
+        _, _, _, _, part, _ = layout.at_width(viewer, at, 390, rec)
+        self.assertIn("label-value", part.seen)
+        self.assertEqual(loaded, [390])
+
     BODY_RESTARTED = (
         "<style>*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;"
         "flex-direction:column;font:1rem/1.5 sans-serif}"

@@ -61,8 +61,8 @@ def _rows(tiles):
             yield np.asarray(tile.convert("RGB"))
 
 
-def tile_rows(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
-    return _rows(_opened(tiles(page, clip, tile_pixels=tile_pixels, **options)))
+def tile_rgb(png):
+    return next(_rows(_opened([png])))
 
 
 def rgb(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):

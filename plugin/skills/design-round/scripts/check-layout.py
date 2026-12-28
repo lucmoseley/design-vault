@@ -1076,7 +1076,8 @@ def read_records(viewer, page, width, rec):
     if "label-value" in checks and "label-value" in got["seen"]:
         sized = viewer.page_raised(width, raised["label-value"])
         more = sized.evaluate(rec.read, {**args, "lines": rec.lines(("label-value",))})
-        viewer.reload_next(sized)
+        if more["pageGrown"]:
+            viewer.reload_next(sized)
         size = checks["label-value"].value["size"]
         rec.add(
             width,

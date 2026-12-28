@@ -204,6 +204,7 @@ stderr.
 
 import argparse
 import collections
+import concurrent.futures
 import contextlib
 import itertools
 import json
@@ -686,7 +687,8 @@ const drawnTest = () => {
     return !clippedAway(el);
   };
 };
-const keptOf = (els, { all }) => (all ? els : els.filter(drawnTest()));
+const keptOf = (els, { all }, drawn = drawnTest()) => (all ? els : els.filter(drawn));
+const imaged = new Map();
 const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) => {
   const drawn = drawnTest();
   if (stash) window[stash] = kept;
@@ -1184,7 +1186,9 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       case 'hyphen-run': return { value: lines().run };
       case 'screens': return { value: fixed(target.getBoundingClientRect().height / innerHeight) };
       case 'height': return { value: `${fixed(target.getBoundingClientRect().height)}px` };
-      case 'over-image': return { value: overImage(target) };
+      case 'over-image':
+        if (!imaged.has(target)) imaged.set(target, overImage(target));
+        return { value: imaged.get(target) };
       case 'ground': { const c = ground(target); return { value: shown(c), rgba: c }; }
       case 'backdrop': { const c = ground(target.parentElement); return { value: shown(c), rgba: c }; }
       case 'ground-set': return { value: layered(target).set ? 1 : 0 };
@@ -1311,7 +1315,8 @@ SELECTIONS_JS = (
 (wants) => {
   if ([...document.querySelectorAll('*')].some((el) => el.shadowRoot)) return null;
   const found = wants.map((want) => [...document.querySelectorAll(want.selector)]);
-  const kept = wants.map((want, n) => keptOf(found[n], want));
+  const drawn = drawnTest();
+  const kept = wants.map((want, n) => keptOf(found[n], want, drawn));
   return JSON.stringify(wants.map((want, n) => rowsOf(found[n], kept[n], want)));
 }
 """
@@ -1834,14 +1839,21 @@ def _shot(page, rect):
     x, y, w, h = rect
     if w < 1 or h < 1:
         return None
-    return _histogram(
-        page_shot.tile_rows(page, {"x": x, "y": y, "width": w, "height": h})
-    )
+    clip = {"x": x, "y": y, "width": w, "height": h}
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        counted = [
+            pool.submit(lambda png: _counted(page_shot.tile_rgb(png)), png)
+            for png in page_shot.tiles(page, clip)
+        ]
+    return _histogram(each.result() for each in counted)
 
 
-def _histogram(bands):
-    counted = [_summed(*_runs(rows)) for rows in bands]
+def _histogram(counted):
     return _summed(*map(np.concatenate, zip(*counted)))
+
+
+def _counted(rows):
+    return _summed(*_runs(rows))
 
 
 def _runs(rows):

@@ -1298,6 +1298,37 @@ class Sweep(unittest.TestCase):
         self.assertEqual([s.value for s in first.subjects], ["300px"])
         self.assertEqual(scrolled, [0, 0, 0])
 
+    def test_a_batch_measures_each_link_once_however_many_records_ask_833(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><p>Two <a>rooms</a> and <a>beds</a></p>",
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                at.evaluate("""() => {
+                  const own = { hit: document.elementsFromPoint, matches: Element.prototype.matches };
+                  window.asked = { hits: 0, clips: 0 };
+                  document.elementsFromPoint = function (...at) {
+                    asked.hits += 1;
+                    return own.hit.apply(this, at);
+                  };
+                  Element.prototype.matches = function (selector) {
+                    if (selector.includes(':popover-open') && this.tagName === 'A') asked.clips += 1;
+                    return own.matches.call(this, selector);
+                  };
+                }""")
+                one = "A | css:a | over-image | = 0"
+                once = self.work_done(at, one)
+                more = self.work_done(at, f"{one}\nB | css:p a | over-image | = 0")
+        self.assertEqual(once, {"hits": 2, "clips": 2})
+        self.assertEqual(more, once)
+
+    def work_done(self, at, rules):
+        at.evaluate("Object.assign(asked, { hits: 0, clips: 0 })")
+        probe.read(at, probe.parse(rules))
+        return at.evaluate("asked")
+
     PHOTO = (
         "background-image: url(data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=)"
     )
@@ -1824,7 +1855,8 @@ class Grammar(unittest.TestCase):
         ]
         read = probe.parse("A | css:p | pixels:chroma-share 0.05 | present")[0].read
         self.assertEqual(
-            probe._pixels(read, probe._histogram(iter(tiles))), (0.6667, None)
+            probe._pixels(read, probe._histogram(map(probe._counted, tiles))),
+            (0.6667, None),
         )
 
     def test_a_frame_the_page_drops_mid_read_is_skipped_and_any_other_error_is_not_894(
