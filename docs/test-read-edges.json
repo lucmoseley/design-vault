@@ -73,6 +73,9 @@
 			"test/select-suites.test.js",
 			"test/validate.test.js"
 		],
+		"data/plain-critic-log.jsonl": [
+			"test/bundle.test.js"
+		],
 		"data/round-log.jsonl": [
 			"test/bundle.test.js",
 			"test/round-log.test.js"
@@ -146,6 +149,13 @@
 			"test/plugin-deps.test.js",
 			"test/select-suites.test.js"
 		],
+		"plain-critic-log.mts": [
+			"test/bundle.test.js",
+			"test/plain-critic-log.test.js"
+		],
+		"plain-critic.py": [
+			"test/round-record-guard.test.js"
+		],
 		"plugin-deps.js": [
 			"test/chromium-suites.test.js",
 			"test/failed-files.test.js",
@@ -159,6 +169,12 @@
 		],
 		"plugin/.claude-plugin/plugin.json": [
 			"test/plugin-manifest.test.js"
+		],
+		"plugin/hooks/round-record-guard.mts": [
+			"test/round-record-guard.test.js"
+		],
+		"plugin/hooks/round-record-guard.sh": [
+			"test/round-record-guard.test.js"
 		],
 		"plugin/package.json": [
 			"test/chromium-suites.test.js",
@@ -3346,6 +3362,15 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/plain-critic-log.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/plain-critic.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/planted-faults-runner.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3417,6 +3442,11 @@
 			"test/select-suites.test.js"
 		],
 		"test/round-log.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/round-record-guard.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
