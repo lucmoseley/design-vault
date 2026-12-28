@@ -434,7 +434,10 @@ ENTERED_JS = (
     + "LABEL"
     + SHOWN_JS
     + r"""
-  const step = (e) => [e.localName, [...e.parentElement.children].filter((c) => c.localName === e.localName).indexOf(e)];
+  const step = (e) => {
+    const kin = [...e.parentElement.children].filter((c) => c.localName === e.localName);
+    return [e.localName, kin.indexOf(e), kin.length];
+  };
   return window.__entered.map((el) => ({ label: label(el), chain: chainOf(el).map((e) => ({
     path: chainOf(e).map(step).reverse(), id: e.id, classes: [...e.classList], text: e.textContent.trim(), state: window.__states.get(e) })) }));
 }
@@ -446,11 +449,12 @@ MATCHED_JS = (
     + SHOWN_JS
     + r"""
   const find = ({ path, id, classes, text }) => {
-    let at = document.body, kin = [];
-    for (const [name, n] of path) {
+    let at = document.body, kin = [], shifted = false;
+    for (const [name, n, count] of path) {
       if (!at) return null;
       kin = [...at.children].filter((c) => c.localName === name);
       at = kin[n];
+      shifted = kin.length !== count;
     }
     if (id) return kin.find((el) => el.id === id) || null;
     const same = (el) => {
@@ -458,7 +462,7 @@ MATCHED_JS = (
       return (text && el.textContent.trim() === text) || own.every((c) => classes.includes(c)) || (classes.length > 0 && classes.every((c) => own.includes(c)));
     };
     if (at && same(at)) return at;
-    const moved = kin.find((el) => (el.classList.length || text) && same(el));
+    const moved = shifted && kin.find((el) => (el.classList.length || text) && same(el));
     return moved || (at && classes.some((c) => at.classList.contains(c)) ? at : null);
   };
   window.__matches = window.__matches || new Map();

@@ -1200,6 +1200,31 @@ class Pages(unittest.TestCase):
         self.assertEqual(code, 0, out + err)
         self.assertIn("vault.entrance-visible: pass", out)
 
+    def test_a_part_hidden_without_script_is_named_beside_a_shown_sibling_955(self):
+        style = (
+            "<style>div { width: 40px; height: 40px; background: #000; } .moved, .wait { opacity: 0; }"
+            " .shown { opacity: 1; transition: opacity 300ms; }</style>"
+        )
+        for name, body, reveal in (
+            (
+                "a sibling removed",
+                "<div class='box gone'></div><div class='box faint'></div><div class='box moved'></div>",
+                "document.querySelector('.gone').remove();"
+                "setTimeout(() => document.querySelector('.moved').classList.add('shown'), 100)",
+            ),
+            (
+                "no sibling removed",
+                "<div class='box shown'></div><div class='box wait'></div>",
+                "setTimeout(() => document.querySelector('.wait').classList.replace('wait', 'shown'), 100)",
+            ),
+        ):
+            with self.subTest(name=name):
+                code, out, err = self.run_page(
+                    "entrance", f"{style}{body}<script>{reveal}</script>"
+                )
+                self.assertEqual(code, 1, out + err)
+                self.assertIn("is hidden with script off", out)
+
     def test_a_named_loop_past_the_cap_is_not_judged_945(self):
         with unittest.mock.patch.object(motion_access, "LOOPS_CAP", 0):
             code, out, err = self.run_page("loop-end", self.LOOP, "--brief", "loop=.on")
