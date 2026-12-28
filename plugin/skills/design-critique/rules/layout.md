@@ -789,7 +789,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: the space at desktop width
 - output: 0.5 to 0.8 of the desktop size on a phone, on the scale
 - target: Shrink large vertical spaces on a phone, by `output`.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#spacing-by-screen-width
 - ledger: LAY-2
 - status: staged
@@ -822,7 +822,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: viewport width; the view's density; the usual space between groups inside the blocks
 - output: floor 32 px at 1024 px wide and over, 24 px from 600 to 1023 px and at any wider width in a dense working view, 20 px on a phone, and in every case more than the space between groups inside; no ceiling
 - target: Separate stacked page-level blocks by at least the floor in `output`, and by more than the groups inside them.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records [--brief density=<dense or open>]
 - reasons: design-critique/references/spacing-and-grid.md#space-between-page-blocks
 - ledger: LAY-7
 - status: staged
@@ -885,7 +885,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: treatment
 - target: In running text set in columns, make every space between paragraphs none, or a whole number of lines where that lands on the spacing scale.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#lines-level-across-columns
 - ledger: LAY-12
 - status: staged
@@ -918,7 +918,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: what the items are
 - output: small controls, tags and chips: 4 to 16 px; larger items with their own media or two lines of text: 12 to 32 px; text links in a row with no box: 16 to 40 px
 - target: Set one gap for like items in a row or stack with the parent's `gap`, sized by `output`, never by the white space between inline blocks.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#gaps-between-like-items
 - ledger: LAY-17
 - status: staged
@@ -936,7 +936,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: the component's kind
 - output: badge, tag, chip: sides 4 to 12 px, top and bottom 0 to 8 px; icon button: 4 to 12 px all round; text field: sides 4 to 16 px; table cell: sides 4 to 20 px, or 0 at the outer edge of a table with no outer border, top and bottom 4 to 16 px; the gap between an icon and its label inside any of them: 4 to 8 px
 - target: Give each badge, tag, chip, icon button, field and cell the padding and inner gap in `output`.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#padding-inside-a-small-component
 - ledger: LAY-18
 - status: staged
@@ -954,7 +954,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: the box's kind; the view's density
 - output: any box in a dense working view: 8 to 16 px; elsewhere, compact box (callout, popover, toolbar): 12 to 16 px; card or panel: 16 to 24 px; dialog or page-wide panel: 24 to 48 px; one value for boxes of one kind
 - target: Pad each box by its kind, from `output`, and every box of one kind alike.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records [--parts <declaration>] [--brief density=<dense or open>]
 - reasons: design-critique/references/spacing-and-grid.md#padding-inside-a-box
 - ledger: LAY-19
 - status: staged
@@ -1004,7 +1004,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: viewport width; what sits either side
 - output: columns of like items: 8 to 24 px on a phone, 12 to 32 px from 600 px; a grid of pictures alone: from 2 px; page regions or unlike blocks side by side, such as text beside an image: 12 to 80 px
 - target: Set one gutter per grid with `gap`, from `output`, wider where unlike blocks meet than between like items.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#gutters
 - ledger: LAY-22
 - status: staged
@@ -1022,7 +1022,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: viewport width; the container's maximum width
 - output: under 600 px: 15 to 24 px; 600 to 1023 px: 16 to 32 px; from 1024 px: 24 px or more; past the container's maximum width: whatever centring leaves
 - target: Pad the page's container on both sides by `output`, letting only images, band fills and sideways scrollers reach the edge.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#side-margins
 - ledger: LAY-23
 - status: staged
@@ -1100,7 +1100,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: what the block holds; the container's width
 - output: running text or a form: up to two thirds (8 of 12); a supporting column: a quarter to a third (3 or 4 of 12); one of a set of like items: an equal share; a table, chart, map, image or band: any span to full width
 - target: Span each block by what it holds, from `output`.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#how-many-columns-a-block-spans
 - ledger: LAY-31
 - status: staged
@@ -1148,7 +1148,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - inputs: the longest word in each language at the column's font size
 - output: narrowest column = the longest word's width in any language served; below that, `hyphens: auto` with the right `lang`, or fewer columns
 - target: Size the narrowest text column to `output`, test it with the longest language, and drop a column before a word breaks without a hyphen.
-- script: owed
+- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#columns-in-translation
 - ledger: LAY-52
 - status: staged

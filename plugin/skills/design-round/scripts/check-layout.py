@@ -3,7 +3,8 @@
   python3 check-layout.py <url or file> --out DIR [--cta SELECTOR] [--step PX]
         [--devices LOW-HIGH] [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N]
         [--timeout MS] [--text spacing|zoom|size]… [--table FILE]
-        [--records [--parts FILE] [--brief kind=app|site] [--brief page=reading|default|canvas]]
+        [--records [--parts FILE] [--brief kind=app|site] [--brief page=reading|default|canvas]
+        [--brief density=dense|open]]
         [--focal SELECTOR=X,Y,W,H]…
 
 It loads the page afresh at each width, every --step px (5) from 320 to 1920
@@ -97,9 +98,12 @@ for size the default text sizes set, proportional and monospace, in px.
 --records runs each table line whose mode is a check of layout-records.py
 (its CHECKS), at every width and on loads of its own: zoomed and with a larger
 default text size, script off, emulated safe-area insets, windows under 480 px
-tall, right to left beside left to right (layout-loads.py), and each popover
-or menu opened. --parts is the round's parts declaration, which names the
-card, the logo, the empty state and the category tile; --brief gives the brief's facts a check reads. A record
+tall, right to left beside left to right (layout-loads.py), each popover
+or menu opened, at phone width beside desktop width, and in each language the
+page links with hreflang (layout-spacing.py). --parts is the round's parts
+declaration, which names the card, the logo, the empty state, the category
+tile, the badge, the tag and the dialog; --brief gives the brief's facts a
+check reads: density=dense says the view is a dense working one. A record
 answers fail where any of its checks found a fault at any width, not judged
 where a check lacks a part or fact, pass where a check found something it
 applies to, else no match; layout.json's "records" holds the answers, what
@@ -166,6 +170,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 records = siblings.load(HERE, "layout-records.py")
 loads = siblings.load(HERE, "layout-loads.py")
+spacing = siblings.load(HERE, "layout-spacing.py")  # ruling:R957-1
 page_icons = siblings.load(HERE, "page-icons.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -184,6 +189,8 @@ SHOT_WIDTHS = (
 )  # guess, #501
 # Zoom must reach 200%: https://www.w3.org/WAI/standards-guidelines/act/rules/b4f0c3/
 ZOOM = 2
+DESK_FROM = conditions.BANDS[2][1]
+NO_PAGE = 400
 SCALE_SLACK = 0.01  # guess, #501
 SCALABLE_WORDS = ("yes", "device-width", "device-height")
 MAX_SCALE_WORDS = ("device-width", "device-height")
@@ -240,6 +247,13 @@ APART = (
     "short-viewport",
     "safe-area",
     "rtl-layout",
+    "large-spaces",
+    "translated-column",
+)
+READS_LINE = (
+    ("content-width", "line-length"),
+    ("column-span", "content-width"),
+    ("box-padding", "content-width"),
 )
 RESIZED = {k.key: k.title for k in TEXT_KINDS if k.fails}
 UNREAD = "a style sheet from another origin cannot be read"
@@ -899,7 +913,11 @@ RECORD_SIZES = {
 class Records:
     def __init__(self, at):
         self.checks = at.checks
-        self.read = flow.CLIP_JS + records.with_label(records.READ_JS, flow.LABEL_JS)
+        self.read = (
+            flow.CLIP_JS
+            + page_icons.ICONS_JS
+            + records.with_label(records.READ_JS, flow.LABEL_JS)
+        )
         self.fluid = records.with_label(records.FLUID_JS, flow.LABEL_JS)
         self.growth = (
             flow.CLIP_JS
@@ -916,6 +934,7 @@ class Records:
                 ("covered", loads.COVERED_JS),
                 ("edges", loads.EDGES_JS),
                 ("mirror", loads.MIRROR_JS),
+                ("words", spacing.WORDS_JS),
             )
         }
         self.measure = (
@@ -982,8 +1001,8 @@ class Records:
         }
 
 
-def read_records(page, at, width, rec, *, page_as, raised, safe):
-    args = {
+def record_args(at, width, rec):
+    return {
         "parts": at.parts,
         "brief": at.brief,
         "phone": rec.phone(width),
@@ -991,12 +1010,18 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "snap": records.SNAP,
         "phrase": records.PHRASE,
         "barShare": records.BAR_SHARE,
+        "split": spacing.SPLIT,
+        "icons": page_icons.MEASURES,
         **(
             {"shortLines": rec.checks["line-length"].value["short_lines"]}
-            if "content-width" in rec.checks
+            if "line-length" in rec.checks
             else {}
         ),
     }
+
+
+def read_records(page, at, width, rec, *, page_as, raised, safe):
+    args = record_args(at, width, rec)
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     uneven = records.uneven_columns(got["textColumns"])
     rec.add(width, got["faults"], got["seen"])
@@ -1221,12 +1246,38 @@ def _in_views(browser, at, rec, page_as, *, tick):
             seen = seen or loads.mirrored(read[0])
         return found, seen
 
+    def spaces():
+        low, high = at.devices
+        v = checks["large-spaces"].value
+        phone, desk = (
+            max(conditions.PHONE_WIDTH, low),
+            min(conditions.DESKTOP_WIDTH, high),
+        )
+        if not (rec.phone(phone) and desk >= DESK_FROM):
+            rec.unmet["large-spaces"] = (
+                "the device range holds no phone width beside a desktop one"
+            )
+            return {}, False
+        read = []
+        for width in (desk, phone):
+            page = page_as(conditions.device(width))
+            load_drawn(page, at.url, width, at.heights)
+            args = {**record_args(at, width, rec), "lines": {"large-spaces": v}}
+            read.append(page.evaluate(rec.read, args)["notes"]["spaces"])
+        faults, seen = spacing.space_faults(*read, v, edge=records.EDGE)
+        return {phone: faults}, seen
+
+    def languages():
+        return translations(at, rec, page_as)
+
     asked = [
         (name, judge)
         for name, judge in (
             ("short-viewport", short),
             ("safe-area", safe),
             ("rtl-layout", mirror),
+            ("large-spaces", spaces),
+            ("translated-column", languages),
         )
         if name in checks
     ]
@@ -1236,6 +1287,46 @@ def _in_views(browser, at, rec, page_as, *, tick):
         if seen:
             rec.seen.add(name)
         tick(view=(n, len(asked)))
+
+
+def translations(at, rec, page_as):
+    from playwright.sync_api import Error as PlaywrightError
+
+    low, high = at.span
+    widths = [w for w in SHOT_WIDTHS if low <= w <= high] or [low]
+    first = page_as(conditions.device(widths[0]))
+    load_drawn(first, at.url, widths[0], at.heights)
+    served = first.evaluate(spacing.LANGUAGES_JS)
+    if not served["others"]:
+        return {}, False
+    found, seen = collections.defaultdict(list), False
+    own = {"lang": served["own"] or "its own language", "url": at.url, "far": False}
+    for page_in in (own, *served["others"]):
+        if page_in["far"]:
+            rec.unmet["translated-column"] = (
+                f"its {page_in['lang']} page is on another site, {page_in['url']}"
+            )
+            continue
+        for width in widths:
+            page = page_as(conditions.device(width))
+            try:
+                load_drawn(page, page_in["url"], width, at.heights)
+            except PlaywrightError as exc:
+                if "net::ERR_" not in str(exc):
+                    raise
+                expected(exc, "said as not judged")
+                status = "nothing"
+            else:
+                status = page.evaluate(spacing.STATUS_JS)
+            if status == "nothing" or status >= NO_PAGE:
+                rec.unmet["translated-column"] = (
+                    f"its {page_in['lang']} page, {page_in['url']}, answers {status}"
+                )
+                break
+            words = page.evaluate(rec.scripts["words"], records.EDGE)
+            seen = seen or words["held"]
+            found[width] += spacing.word_faults(words, page_in["lang"])
+    return found, seen
 
 
 class Viewer:
@@ -1704,8 +1795,9 @@ def parse(argv):
                     at.checks[name] = mode
         if "phone-width" not in at.checks:
             p.error(f"{at.table} has no phone-width line, which --records needs")
-        if "content-width" in at.checks and "line-length" not in at.checks:
-            p.error(f"{at.table} has no line-length line, which content-width needs")
+        for name, needed in READS_LINE:
+            if name in at.checks and needed not in at.checks:
+                p.error(f"{at.table} has no {needed} line, which {name} needs")
     if at.step < 1:
         p.error("--step wants 1 or more")
     wants = f"--heights wants three heights in px, e.g. {','.join(map(str, conditions.HEIGHTS))}"

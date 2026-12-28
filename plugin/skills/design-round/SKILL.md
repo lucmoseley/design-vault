@@ -69,7 +69,7 @@ How much text the page holds and what it is called ("guide", "reference", "hando
 
 **The page role follows from the mode and the content**: `canvas` for a board, map or editor that needs the whole window; `reading` for a Read page of continuous prose; `default` for every other page. An Operate page is never `reading`.
 
-Write one line per page in Intent: the mode, the role in that one word, and the reader's act that decided them. A zone whose mode differs gets its own line, with its mode and act. Pass the role to `check-layout.py` as `--brief page=<role>`. Where no file or ruling states the mode or what the reader does there, write the mode in the page's Assumptions line as inferred, and check R4's trigger below.
+Write one line per page in Intent: the mode, the role in that one word, and the reader's act that decided them. A zone whose mode differs gets its own line, with its mode and act. Pass the role to `check-layout.py` as `--brief page=<role>`, and `--brief density=dense` where the page is a dense working view, such as a data table or an editor. Where no file or ruling states the mode or what the reader does there, write the mode in the page's Assumptions line as inferred, and check R4's trigger below.
 
 ### The Devices line
 
