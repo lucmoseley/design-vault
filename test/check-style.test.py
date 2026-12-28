@@ -1488,6 +1488,24 @@ class RecordsOnAPage(unittest.TestCase):
                     "fail",
                     {chroma},
                 ),
+                "a link after a paragraph": (
+                    f'<div><p>Two beds.</p><a href="#" style="color: {weak}">Read more</a></div>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link after a field": (
+                    f'<div>Password <input> <a href="#" style="color: {weak}">Forgot it?</a></div>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link in bold in running text": (
+                    f'<p>See <b><a href="#" style="color: {weak}">the rooms</a></b>.</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
                 "a link in a menu": (
                     f'<nav><a href="#" style="color: {weak}">Rooms</a> <a href="#" style="color: #000">Book</a></nav>',
                     "",
@@ -1565,6 +1583,64 @@ class RecordsOnAPage(unittest.TestCase):
                     f".error::before {{ content: '\\2713'; color: {green} }}",
                     "fail",
                     {icon},
+                ),
+                "words in a font stack that names a symbol font": (
+                    mark(
+                        "warning",
+                        "color: #854d0e; font-family: system-ui, 'Segoe UI Symbol'",
+                        "Late",
+                    ),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a glyph of an icon font": (
+                    mark(
+                        "error",
+                        "",
+                        f"<i style=\"color: {green}; font-family: 'Material Icons'\">error</i> Late",
+                    ),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "an arrow in its words": (
+                    mark("error", f"color: {blue}", "<b>\u2192</b>"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "an emoji": (
+                    mark("error", "", "<i>&#x26a0;&#xfe0f;</i> Late"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a tall green bar": (
+                    mark(
+                        "error",
+                        "",
+                        f'<i style="display: block; width: 4px; height: 90px; background: {green}"></i>',
+                    ),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "a divider between its words": (
+                    mark(
+                        "error",
+                        "",
+                        '<i style="display: block; height: 1px; background: #999"></i>',
+                    ),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "an icon in an image file and a grey border": (
+                    mark("error", "border: 1px solid #9ca3af", picture),
+                    "",
+                    "not judged",
+                    {"paint:icon"},
                 ),
                 "a green ring": (
                     mark("error", f"box-shadow: 0 0 0 2px {green}", "Late"),
@@ -1804,6 +1880,20 @@ class RecordsOnAPage(unittest.TestCase):
                     "fail",
                     {contrast},
                 ),
+                "drawn before its label": (
+                    '<input type="checkbox" id="late" class="gone"><label for="late" class="l">Late</label>',
+                    ".gone { display: none } .l::before { content: ''; display: inline-block; width: 44px;"
+                    " height: 24px; border-radius: 12px; background: #767676 }"
+                    " .gone:checked + .l::before { background: #86efac }",
+                    "fail",
+                    {contrast},
+                ),
+                "after the page fades in": (
+                    f'<main style="animation: f 0.1s both">{hidden()}</main>{action}',
+                    tracks() + "@keyframes f { from { opacity: 0 } to { opacity: 1 } }",
+                    "pass",
+                    set(),
+                ),
                 "filled by a gradient": (
                     hidden(),
                     tracks(on="linear-gradient(#15803d, #166534)"),
@@ -2013,7 +2103,7 @@ class RecordsOnAPage(unittest.TestCase):
 
     def test_a_skeleton_is_a_faint_grey_in_every_colour_it_shows_948(self):
         least, most = "shade:least", "shade:most"
-        tint, chroma = "shade:tint", "shade:chroma"
+        tint, chroma = "shade:saturation", "shade:chroma"
 
         def block(css):
             return f'<div class="k" style="{css}"></div>'
@@ -2024,7 +2114,26 @@ class RecordsOnAPage(unittest.TestCase):
                 "a grey": (block("background: #e5e5e5"), "", "pass", set()),
                 "a strong grey": (block("background: #aaa"), "", "fail", {most}),
                 "a grey too faint": (block("background: #fcfcfc"), "", "fail", {least}),
-                "a status tint": (block("background: #fecaca"), "", "fail", {tint}),
+                "a status tint": (
+                    block("background: #fecaca"),
+                    "",
+                    "fail",
+                    {tint, chroma},
+                ),
+                "a pale violet": (block("background: #d8d0e8"), "", "fail", {chroma}),
+                "a cream": (block("background: #f7f1e6"), "", "pass", set()),
+                "after the page fades in": (
+                    f'<main style="animation: f 0.1s both">{block("background: #e5e5e5")}</main>',
+                    "@keyframes f { from { opacity: 0 } to { opacity: 1 } }",
+                    "pass",
+                    set(),
+                ),
+                "in a group hidden after loading": (
+                    f'<div style="opacity: 0">{block("background: #e5e5e5")}</div>',
+                    "",
+                    "pass",
+                    set(),
+                ),
                 "a pale status tint": (
                     block("background: #fef2f2"),
                     "",
@@ -2098,7 +2207,7 @@ class RecordsOnAPage(unittest.TestCase):
                     block("background: #e5e5e5; animation: p 1s infinite"),
                     "@keyframes p { 50% { background-color: #fecaca } }",
                     "fail",
-                    {tint},
+                    {tint, chroma},
                 ),
                 "a tinted grey in the dark scheme": (
                     '<div class="k"></div>',
@@ -2118,7 +2227,7 @@ class RecordsOnAPage(unittest.TestCase):
                     block("border: 1px solid #ccc"),
                     "",
                     "not judged",
-                    {least, most, tint},
+                    {least, most, tint, chroma},
                 ),
             },
             parts={"skeleton": ".k"},
@@ -2163,6 +2272,30 @@ class RecordsOnAPage(unittest.TestCase):
                     {"selection-set"},
                 ),
                 "none": (words, "p { color: #333 }", "no match", set()),
+                "none, on words whose colour is forced": (
+                    '<p class="forced">Quiet rooms</p><p>by the sea</p>',
+                    ".forced { color: #333 !important }",
+                    "no match",
+                    set(),
+                ),
+                "none, beside words forced inline before them": (
+                    '<p style="color: #333 !important">Quiet rooms</p><p>by the sea</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "none, beside words forced inline after them": (
+                    '<p>Quiet rooms</p><p style="color: #333 !important">by the sea</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a fill alone, on words whose colour is forced": (
+                    words,
+                    "p { color: #111 !important } ::selection { background: #bfdbfe }",
+                    "fail",
+                    {"selection-set"},
+                ),
                 "a fill alone": (
                     words,
                     "::selection { background: #bfdbfe }",

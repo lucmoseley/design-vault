@@ -1768,8 +1768,8 @@ class Grammar(unittest.TestCase):
                 "A | css:p where text = all of (css:a) text | text | present",
                 "where compares within",
             ),
-            ("A | css:p | text | > all of (css:a text", "all of ( wants its closing"),
-            ("A | css:p | text | = one of (css:a text", "one of ( wants its closing"),
+            ("A | css:p | text | > all of (css:a text", r"all of \( wants its closing"),
+            ("A | css:p | text | = one of (css:a text", r"one of \( wants its closing"),
             ("A | css:p | decl:color | present", "select sheet"),
             ("A | sheet | style:color | present", "sheet takes only"),
             (
