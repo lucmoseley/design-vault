@@ -31,6 +31,8 @@ vault.pinch-anchor | pinch | part zoomable; zoom ratio >= 1.05; drift px <= 8
 # vault.ground-step's whole neutral span, 1.3:1.
 vault.target-highlight | target | fill contrast <= 1.3
 vault.visited-links | visited | contrast >= 4.5
+# 3:1 apart is where vault.link-style lets a colour mark a link by itself.
+vault.link-underline-colour | underline | contrast >= 3; words apart >= 3
 vault.validation-timing | timing
 vault.field-paste | paste
 vault.auth-paste | auth-paste

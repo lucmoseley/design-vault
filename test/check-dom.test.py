@@ -124,6 +124,16 @@ def own_tokens():
 
 
 LINES = own_tokens()
+LINK_RECORDS = {
+    "vault.new-tab-mark",
+    "vault.file-link",
+    "vault.phone-link",
+}
+LINK_BLOCKS = [
+    b._replace(rules=[r for r in b.rules if r.id in LINK_RECORDS])
+    for b in BLOCKS
+    if any(r.id in LINK_RECORDS for r in b.rules)
+]
 
 
 def tokens(*pages):
@@ -1525,6 +1535,198 @@ class TheIcons(unittest.TestCase):
             {"boxed": "2.25", "grouped": "0.75", "nested": "2.25", "elsewhere": None},
         )
         self.assertNotIn("caps", got["elsewhere"])
+
+
+class TheLinks(unittest.TestCase):
+    def answers(self, body, record):
+        with tempfile.TemporaryDirectory() as d:
+            return found(local(d, body), LINK_BLOCKS, {})[record]["answer"]
+
+    def test_a_link_name_is_the_one_a_screen_reader_reads_960(self):
+        got = stamped(
+            '<a id="a" href="/a">Edit <span style="display: none">address</span></a>'
+            '<a id="b" href="/b" aria-label="Edit">Change</a>'
+            '<a id="c" href="/c">Edit <span style="position: absolute; clip-path: inset(50%)">name</span></a>'
+            '<a id="d" href="/d" target="_blank" aria-hidden="true">Edit</a>'
+        )
+        self.assertEqual(got["a"]["name-leads-to"], "file:///a file:///b")
+        self.assertEqual(got["b"]["name-leads-to"], "file:///a file:///b")
+        self.assertEqual(got["c"]["name-leads-to"], "file:///c")
+        self.assertNotIn("name-leads-to", got["d"])
+        self.assertNotIn("new-tab", got["d"])
+
+    def test_one_page_written_two_ways_is_one_address_960(self):
+        got = stamped(
+            '<a id="a" href="/a/">Rooms</a><a href="/a">Rooms</a><a href="/a/index.html">Rooms</a><a href="/a#">Rooms</a>'
+        )
+        self.assertEqual(got["a"]["name-leads-to"], "file:///a")
+        got = stamped(
+            '<a id="a" href="http://x.example/a">Rooms</a><a href="https://x.example/a">Rooms</a>'
+        )
+        self.assertEqual(got["a"]["name-leads-to"], "https://x.example/a")
+
+    def test_links_are_counted_by_sentence_and_paragraph_960(self):
+        link = '<a href="/{0}">{0}</a>'.format
+        got = stamped(
+            f'<p id="two">See {link("bar")} and {link("roof")}. Then {link("yard")}.</p>'
+            f'<p id="notes">Prices rose<sup><a href="#n1">1</a></sup> in May <a href="#n2">[2]</a>, and <a href="#deposit">deposit</a> too.</p>'
+            '<dl><dt id="deposit">Deposit</dt><dd id="n1">One</dd></dl>'
+            f'<p id="list">Tags: {link("beach")}, {link("surfing")}, {link("breakfast")}</p>'
+            f'<p id="run">See {link("beach")}, {link("surfing")}, {link("breakfast")}.</p>'
+            f'<nav><p id="nav">Go to {link("one")} or {link("two")}.</p></nav>'
+            f'<ul><li id="item">Ask at {link("reception")} first.</li></ul>'
+        )
+        counts = {
+            k: (v.get("sentence-links"), v.get("paragraph-links"))
+            for k, v in got.items()
+        }
+        self.assertEqual(counts["two"], ("2", "3"))
+        self.assertEqual(counts["notes"], ("0", "0"))
+        self.assertEqual(counts["list"], (None, None))
+        self.assertEqual(counts["run"], ("3", "3"))
+        self.assertEqual(counts["nav"], (None, None))
+        self.assertEqual(counts["item"], ("1", "1"))
+
+    def test_a_target_opens_a_tab_unless_it_names_the_page_or_a_frame_on_it_960(self):
+        got = stamped(
+            '<iframe name="map"></iframe><a id="blank" href="/a" target="_blank">Rules</a><a id="self" href="/b" target="_self">B</a>'
+            '<a id="frame" href="/c" target="map">C</a><a id="named" href="/d" target="shop" lang="es-MX">D</a>'
+        )
+        self.assertEqual(got["blank"]["new-tab"], "Rules")
+        self.assertEqual(got["blank"]["new-tab-lang"], "en")
+        self.assertEqual(got["named"]["new-tab-lang"], "es")
+        for el in ("self", "frame"):
+            self.assertNotIn("new-tab", got[el])
+
+    def test_a_new_tab_warning_counts_in_the_links_own_language_960(self):
+        for body, answer in (
+            (
+                '<a href="/a" target="_blank">Rules <img alt="opens in a new window" src="x.png"></a>',
+                "pass",
+            ),
+            (
+                '<p lang="es"><a href="/a" target="_blank">Normas (se abre en una nueva pestaña)</a></p>',
+                "pass",
+            ),
+            ('<p lang="es"><a href="/a" target="_blank">Normas</a></p>', "fail"),
+            (
+                '<p lang="ja"><a href="/a" target="_blank">\u898f\u5247</a></p>',
+                "no match",
+            ),
+            ('<a href="/a" target="_blank">New tabs we like</a>', "fail"),
+        ):
+            with self.subTest(body):
+                self.assertEqual(self.answers(body, "vault.new-tab-mark"), answer)
+
+    def test_the_external_mark_is_found_by_name_or_as_the_drawing_only_outbound_links_have_960(
+        self,
+    ):
+        svg = '<svg {0} width="12" height="12" viewBox="0 0 12 12"><path d="{1}"/></svg>'.format
+        out, home = "M1 11L11 1M4 1h7v7", "M1 6h10"
+        one = '<p>By <a id="{0}" href="https://{0}.example/">{0} {1}</a> daily.</p>'.format
+        got = stamped(
+            one("rail", svg('class="icon-external"', out))
+            + one("bus", svg("", out))
+            + one("ferry", "")
+            + '<a id="button" href="https://x.example/" style="background: #111; color: #fff">Book there</a>'
+            + '<a id="card" href="https://y.example/"><h3>Card</h3></a>'
+        )
+        self.assertEqual(
+            [got[k].get("external-mark") for k in ("rail", "bus", "ferry")],
+            ["drawing 1", "drawing 1", "none"],
+        )
+        for el in ("button", "card"):
+            self.assertNotIn("external-mark", got[el])
+        unnamed = stamped(one("rail", svg("", out)) + one("ferry", ""))
+        self.assertEqual(unnamed["ferry"]["external-mark"], "none")
+        shared = stamped(
+            one("rail", svg("", home))
+            + one("ferry", "")
+            + f'<a href="/a">Rooms {svg("", home)}</a>'
+        )
+        self.assertNotIn("external-mark", shared["ferry"])
+        brands = stamped(one("insta", svg("", out)) + one("tube", svg("", home)))
+        self.assertNotIn("external-mark", brands["insta"])
+        leading = stamped(
+            f'<p>By <a id="rail" href="https://rail.example/">{svg("", out)} rail</a> daily.</p>'
+        )
+        self.assertNotIn("external-mark", leading["rail"])
+
+    def test_a_mark_drawn_by_css_counts_and_a_subdomain_is_the_same_site_960(self):
+        page = BROWSER.new_page()
+        self.addCleanup(page.close)
+        page.route(
+            "**/*",
+            lambda route: route.fulfill(
+                content_type="text/html",
+                body='<!doctype html><html lang="en"><style>.out::after { content: "\\2197"; }</style>'
+                '<p>By <a id="rail" class="out" href="https://rail.example/">Rail</a>, <a id="blog" href="https://blog.hostel.example/">our blog</a>'
+                ' and <a id="ferry" href="https://ferry.example/">Ferry</a>.</p>',
+            ),
+        )
+        page.goto("https://www.hostel.example/")
+        dom.stamp(page, {})
+        self.assertEqual(
+            page.evaluate(
+                "() => ['rail', 'blog', 'ferry'].map((id) => document.getElementById(id).getAttribute('data-vault-external-mark'))"
+            ),
+            ["drawing 1", None, "none"],
+        )
+
+    def test_a_file_link_gives_its_format_and_size_in_or_after_it_960(self):
+        for body, answer in (
+            ('<p><a href="/m.pdf">Map (PDF, 19.5KB)</a></p>', "pass"),
+            ('<p><a href="/m.pdf">Map</a> (PDF, 2 pages)</p>', "pass"),
+            ('<div><p><a href="/m.pdf">Map</a></p><p>PDF, 2 MB</p></div>', "pass"),
+            ('<p><a href="/t.mp3">Tour</a> audio, 4:30</p>', "pass"),
+            ('<p><a href="/m.xlsx?v=2">Prices (Excel, 40 KB)</a></p>', "pass"),
+            ('<p><a href="/m.pdf">Map (PDF)</a></p>', "fail"),
+            ('<p><a href="/m.pdf">Map (2 MB)</a></p>', "fail"),
+            ('<p><a href="/export" download>Your data</a></p>', "fail"),
+            (
+                '<p><a href="/export" download="stay.csv">Your data (CSV, 3 KB)</a></p>',
+                "pass",
+            ),
+            (
+                '<p><a href="/m.pdf">Map</a> and <a href="/p.pdf">Prices (PDF, 1 MB)</a></p>',
+                "fail",
+            ),
+            (
+                '<p><a href="/photo.jpg">Photo</a> <a href="/about.html">About</a></p>',
+                "no match",
+            ),
+        ):
+            with self.subTest(body):
+                self.assertEqual(self.answers(body, "vault.file-link"), answer)
+
+    def test_a_phone_number_is_a_tel_link_with_its_country_code_960(self):
+        for body, answer in (
+            ('<a href="tel:+442079476330">020 7947 6330</a>', "pass"),
+            ('<a href="tel:+44-20-7947-6330">+44 (0)20 7947 6330</a>', "pass"),
+            ('<a href="tel:02079476330">020 7947 6330</a>', "fail"),
+            (
+                '<p>Or <a href="#%">call</a> <a href="tel:%">020 7947 6330</a></p>',
+                "fail",
+            ),
+            ("<p>+44 20 7947 6330</p>", "fail"),
+            ("<p>(415) 555-0132</p>", "fail"),
+            ("<p>Llámanos: 912 345 678</p>", "fail"),
+            ("<table><tr><th>Phone</th><td>912 345 678</td></tr></table>", "fail"),
+            ('<a href="tel:+442079476330">Call us</a>', "no match"),
+            ("<p>Fax: 020 7947 6330</p>", "no match"),
+            ("<p>Tel or fax: see below<br>Fax 020 7947 6330</p>", "no match"),
+            ("<table><tr><th>Fax</th><td>020 7947 6330</td></tr></table>", "no match"),
+            ("<p>Write it in full, for example 020 7947 6330.</p>", "no match"),
+            ('<a href="https://wa.me/447700900123">+44 7700 900123</a>', "no match"),
+            ("<p>In an emergency call 999 or 112.</p>", "no match"),
+            ("<p>Order 0123456789, ISBN 0-306-40615-2</p>", "no match"),
+            (
+                "<p>Open 01.02.2026 – 03.04.2026, £1 000 000 raised, 978 0 306 40615 7</p>",
+                "no match",
+            ),
+        ):
+            with self.subTest(body):
+                self.assertEqual(self.answers(body, "vault.phone-link"), answer)
 
 
 class TheStamps(unittest.TestCase):

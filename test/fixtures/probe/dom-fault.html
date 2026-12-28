@@ -254,6 +254,25 @@ Twin    £45</pre>
 <div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" ><path d="M5 12h14" style="stroke: #c00" data-fault="vault.icon-colour:2"/></svg><span>First aid</span></div>
 <!-- fault: vault.icon-colour: an icon loaded from an image file -->
 <p><a href="/news"><img src="dom-icons/favicon.svg" alt="" width="24" height="24" data-fault="vault.icon-colour:3"> News</a></p>
+<!-- fault: vault.link-text-unique: one name for two pages -->
+<p>Our <a href="/porto" data-fault="vault.link-text-unique:1">city guide</a> covers the harbour, the other <a href="/lisbon">city guide</a> the hills.</p>
+<!-- fault: vault.link-count: three links in a sentence -->
+<!-- fault: vault.link-count: four links in a paragraph -->
+<p data-fault="vault.link-count:1 vault.link-count:2">Guests like the <a href="/bar">bar</a>, the <a href="/roof">roof</a> and the <a href="/yard">yard</a>. Dinner is in the <a href="/kitchen">kitchen</a>.</p>
+<!-- fault: vault.new-tab-mark: a new tab with no warning -->
+<p>Read the <a href="/terms" target="_blank" data-fault="vault.new-tab-mark:1">house rules</a> before you arrive.</p>
+<!-- fault: vault.external-mark: a link to another site with no icon beside two that have one -->
+<p>Ferries run by <a href="https://ferry.example/" data-fault="vault.external-mark:1">Bay Ferries</a> stop here.</p>
+<!-- fault: vault.external-mark: two different external icons -->
+<p>Trains run by <a href="https://rail.example/" data-fault="vault.external-mark:2">Coast Rail ↗</a> stop near.</p>
+<p>Buses run by <a href="https://bus.example/">Hill Buses ⧉</a> stop outside.</p>
+<!-- fault: vault.file-link: a file with no format -->
+<!-- fault: vault.file-link: a file with no size -->
+<p>Print the <a href="/map.pdf" data-fault="vault.file-link:1 vault.file-link:2">walking map</a> at home.</p>
+<!-- fault: vault.phone-link: a phone number with no link -->
+<p data-fault="vault.phone-link:1">Call 020 7946 0018 after ten.</p>
+<!-- fault: vault.phone-link: a link that calls another number -->
+<p>The bar is on <a href="tel:+442079460999" data-fault="vault.phone-link:2">020 7946 0123</a> until late.</p>
 </main>
 <footer><p>Sea Hostel, 1 Beach Road</p></footer>
 <script>
