@@ -10,16 +10,15 @@ Read design-round and [gate-check](gate-check.md) with two swaps:
 ## Before rendering
 
 1. **There is no later round to fix a wrong guess**, so [R1 and R4](../SKILL.md#ask-or-infer) fire on their stricter triggers.
-2. **The reader's screens.** Where no file, no ruling and no library `projects.<key>.desktop` settles them, ask with R1 and R4: "Which screens will <the reader> open <page> on?", defaulting to a 1920x1080 desktop and a 390 px phone. Write the answer in Intent, and render and judge at those sizes.
-3. **One direction card**, its Tone the brief's own position on each scale.
-4. **On a web surface, impeccable's Final rows run before the critics**, and `optimize`, which waits on their `audit` score, among their fixes. None runs again at the stop step, so that the page he says yes to is the page that lands. <!-- ruling:R777-1 -->
-5. **A motion asset goes on past its strip.** Once the strip meets the brief, the same session makes [the playable build](../SKILL.md#6-per-asset-class). The critics and his look judge that build.
+2. **One direction card**, its Tone the brief's own position on each scale.
+3. **On a web surface, impeccable's Final rows run before the critics**, and `optimize`, which waits on their `audit` score, among their fixes. None runs again at the stop step, so that the page he says yes to is the page that lands. <!-- ruling:R777-1 -->
+4. **A motion asset goes on past its strip.** Once the strip meets the brief, the same session makes [the playable build](../SKILL.md#6-per-asset-class). The critics and his look judge that build.
 
 ## The look request
 
 Once re-checks stop, he gives one yes or no. **Nothing lands on `main` or goes live before the yes.**
 
-Post the round record on the ticket: [its three parts](../SKILL.md#the-round-record), the five lists below, an empty **Look** line in place of the Pick line, then the brief delta. Then publish [the review page](../../../review-page/README.md) with one card: `image` the whole page at his screen's width (or the art itself), `link` the live preview or the motion, `line` the five lists, `marks` a yes and a no, a page note asking what to change, and no `pick`. After the second link check, ask him in this session, giving the page's link and the same five lists in the message.
+Post the round record on the ticket: [its three parts](../SKILL.md#the-round-record), the five lists below, an empty **Look** line in place of the Pick line, then the brief delta. Then publish [the review page](../../../review-page/README.md) with one card: `image` the whole page at the width of his window on [the Devices line](../SKILL.md#the-devices-line) (or the art itself), `link` the live preview or the motion, `line` the five lists, `marks` a yes and a no, a page note asking what to change, and no `pick`. After the second link check, ask him in this session, giving the page's link and the same five lists in the message.
 
 Every request carries all five headings, in plain English, each with "none" where it is empty:
 

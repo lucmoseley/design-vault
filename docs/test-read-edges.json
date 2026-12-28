@@ -3288,6 +3288,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/page-slices.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/page_clock.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"

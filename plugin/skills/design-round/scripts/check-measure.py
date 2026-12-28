@@ -68,10 +68,6 @@ runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 sheets = siblings.load(HERE, "sheets.py")
 
-DEFAULT_UA = (
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
-)
 NARROWEST, WIDEST = conditions.LOW, conditions.HIGH
 SHOWN = 3  # guess, #501
 
@@ -376,7 +372,7 @@ def run(at):
                         width=width,
                         timeout=at.timeout,
                         viewport=viewport,
-                        user_agent=DEFAULT_UA,
+                        user_agent=conditions.PLAIN_UA,
                         date=at.date,
                     )
                 )

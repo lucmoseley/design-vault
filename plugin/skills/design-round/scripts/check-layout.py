@@ -783,10 +783,6 @@ def span(held):
     )
 
 
-def stamp(when):
-    return when.strftime("%Y%m%dT%H%M%SZ")
-
-
 def load(page, url, width, heights, *, view=None):
     w, h = view or (width, conditions.height_at(width, heights))
     page.set_viewport_size({"width": w, "height": h})
@@ -1359,7 +1355,7 @@ def run(at, when):
         for n, width in enumerate(shooting, 1):
             page = viewer.page_at(width)
             load_drawn(page, at.url, width, at.heights)
-            path = os.path.join(at.out, f"layout-{width}-{stamp(when)}.png")
+            path = os.path.join(at.out, f"layout-{width}-{conditions.stamp(when)}.png")
             page_shot.save(page, path)
             shots.append(path)
             tick(screenshot=(n, len(shooting)))
