@@ -36,7 +36,7 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 
 - `P`, plain: no vault rule, asked for every fault a good designer would fix.
 - `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map. Their prompts are the planted-fault kit's (`WM.md` and `TM.md` in `kits/planted-faults/prompts/`), so a change to the critic steps in `design-critique/SKILL.md` moves no score until those carry it.
-  `W` looks first: it writes out its list of faults before it opens a rule, and a run whose transcript shows another order is refused and run again (`look_first.py` in that kit's `tools/`).
+  `W` looks first: it writes out its list of faults before it opens a rule, and a run whose transcript shows another order is refused and run again (`look_first.py` in that kit's `tools/`), as with every prompt that asks for that list.
 - `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
 - `O`, the whole-page critic that opened the rules first and was told to drop what it could not defend, and `A` to `F`, the variants of it that found which part hid faults (#829). Their prompts are frozen in `prompts/` as they were scored, so an edit to `W`'s moves only `W`:
 
@@ -48,6 +48,14 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 | `D` | no "No change for the sake of change" paragraph |
 | `E` | `C` without that paragraph |
 | `F` | the plain critic's task first, then the rules to add what the look missed; none of `O`'s three steps, severity scale, scripts paragraph or "No change" paragraph |
+
+- `H` to `J`, `W` with a smaller rule load, which priced its rule files (#826). Their prompts are frozen too, so score them again only beside a `W` of the same wording:
+
+| Variant | `W`, but |
+|---|---|
+| `I` | no `sections.md`, the records' reasons |
+| `H` | `records.md` its only rule file, and no tone lens |
+| `J` | no rule file and no tone lens: after the look, a second walk by the same three steps |
 
 A round also gives its critics the project's rules, the direction, the tone line, phone renders, critic examples, impeccable's assessments, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
 
@@ -61,7 +69,7 @@ A round also gives its critics the project's rules, the direction, the tone line
 - **`sign-flip p over pages`** takes each page as one item, all its versions together.
 - **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
 
-`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. The `h` ids are the private pages'.
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` and `results-828.json`'s run of `G`. The `h` ids are the private pages'.
 
 ## Attribution
 
