@@ -195,8 +195,9 @@ are written onto it as attributes, for attr: lines to read:
                          text outside a nav that holds a link: the most links
                          one sentence of it holds, and how many it holds, a
                          footnote or citation mark and a link to a definition
-                         aside. A block mostly links that ends in no full stop
-                         is a list of them
+                         aside, and links parted by bars, dots or space alone.
+                         A block mostly links is a list of them, unless it ends
+                         in a full stop or opens on a few words and no colon
   data-vault-external-mark on a text link to another site, a subdomain aside,
                          where the page marks any with an external-link icon:
                          "drawing" and a number for each different one, or
