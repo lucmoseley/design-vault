@@ -167,7 +167,7 @@ GATE = {
         "staged_only": True,
     },
 }
-# ruled, #778
+# #778
 DEVICES = ("1920x945", "390x664")
 SHOTS = (
     "the page after its scripts ran, as a visitor sees it at two windows, "
