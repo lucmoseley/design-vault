@@ -4,31 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Motion and access records, each met</title>
-<script>document.documentElement.classList.add('js');</script>
+<script>
+  document.documentElement.classList.add('js');
+  if (matchMedia('(prefers-reduced-motion: no-preference)').matches) document.documentElement.classList.add('motion-ok');
+</script>
 <style>
   body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
   section { padding: 40px; }
   .spacer { height: 1400px; }
   .box { width: 40px; height: 40px; background: #1d4ed8; }
-  /* vault.motion-base: colour and opacity move nothing, and a rule under reduce holds only where it matches. */
   .tinted { transition: all 200ms; }
   .tinted:hover { color: #1d4ed8; }
+  @media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition-duration: var(--none, 0s) !important; } }
+  .pill { position: relative; left: 50%; transform: translateX(-50%); transition: all 200ms; }
+  .pill:hover { background: #dbeafe; }
+  @media (prefers-reduced-motion: no-preference) { .drifts { transform: translateY(var(--y, 0)); } }
+  .read { position: fixed; top: 0; left: 0; height: 4px; width: 0; background: #1d4ed8; }
+  .halts.on { animation: dim 1s infinite; }
+  .listed { transition: color 200ms, transform 200ms; }
+  .listed:hover { color: #1d4ed8; }
+  .motion-ok .scripted { transition: transform 200ms; }
+  .plate { background: #eee; animation: plate 300ms; }
+  @keyframes plate { from { background: #fff; } }
   .fades { transition: opacity 200ms; }
   @media (prefers-reduced-motion: reduce) { .reduced { transition: transform 1ms; } }
   @media (update: fast) and (prefers-reduced-motion: no-preference) { .joined { transition: transform 200ms; } }
   .bar { width: 200px; height: 8px; background: #ddd; }
   .bar div { height: 8px; width: 40px; background: #1d4ed8; }
-  /* vault.loop-end: three seconds of repeats, and a loop the brief names. */
   .three { animation: dim 1s 3; }
   .brand { animation: dim 2s infinite; }
   .brand.away { animation-play-state: paused; }
   .busy { animation: dim 1s infinite; }
   @keyframes dim { 50% { opacity: 0.6; } }
-  /* vault.entrance-visible: script alone sets the hidden start. */
   .js .rises { opacity: 0; transform: translateY(20px); transition: opacity 300ms; }
   .js .rises.in { opacity: 1; transform: none; }
-  .blinks { transition: opacity 100ms; }
-  .blinks.off { opacity: 0.2; }
+  .blinks { opacity: 0.2; transition: opacity 100ms; }
+  .blinks.on { opacity: 1; }
   .slides { position: relative; height: 40px; }
   .slides p { position: absolute; margin: 0; opacity: 0; transition: opacity 200ms; }
   .slides .on { opacity: 1; }
@@ -42,10 +53,19 @@
 <section>
   <h1>Motion and access</h1>
   <p class="tinted">Tinted</p>
+  <div class="read"></div>
+  <p class="pill">Pill</p>
+  <p class="drifts">Drifts</p>
+  <p class="halts on">Halts</p>
+  <p class="listed">Listed</p>
+  <p class="scripted">Scripted</p>
+  <p class="plate">Plate</p>
   <p class="fades">Fades</p>
   <p class="reduced">Reduced</p>
   <p class="joined">Joined</p>
   <div class="bar busy" role="progressbar" aria-label="Loading" aria-valuenow="20"><div class="fill"></div></div>
+  <div class="box busy" role="status">Loading</div>
+  <div class="box busy gone"></div>
   <div class="box three"></div>
   <div class="box brand"></div>
   <div class="box nudged"></div>
@@ -58,6 +78,13 @@
   if (matchMedia('(prefers-reduced-motion: no-preference)').matches) {
     document.querySelector('.nudged').animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400);
   }
+  setTimeout(() => document.querySelector('.gone').remove(), 900);
+  const drifts = document.querySelector('.drifts'), read = document.querySelector('.read');
+  addEventListener('scroll', () => {
+    if (matchMedia('(prefers-reduced-motion: no-preference)').matches) read.style.width = `${(100 * scrollY) / (document.documentElement.scrollHeight - innerHeight)}%`;
+    drifts.style.setProperty('--y', `${scrollY / 10}px`);
+  });
+  setTimeout(() => document.querySelector('.halts').classList.remove('on'), 1500);
   let n = 0;
   const fill = document.querySelector('.fill');
   const step = () => { fill.style.width = `${40 + n++}px`; if (n < 30) requestAnimationFrame(step); };
@@ -72,7 +99,8 @@
   const rises = document.querySelector('.rises');
   new IntersectionObserver(([e]) => { if (e.isIntersecting) rises.classList.add('in'); }).observe(rises.parentElement);
   const blinks = document.querySelector('.blinks');
-  setInterval(() => blinks.classList.toggle('off'), 300);
+  blinks.addEventListener('transitionend', () => blinks.classList.toggle('on'));
+  blinks.classList.add('on');
   const slides = [...document.querySelectorAll('.slides p')];
   setTimeout(() => slides.forEach((s) => s.classList.toggle('on')), 500);
 </script>

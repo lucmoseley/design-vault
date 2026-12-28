@@ -17,8 +17,9 @@ colour_space = siblings.load(
 
 FLICKER_POINTS = 400  # guess, #945
 FLICKER_REACH = 6  # guess, #945: cells, 24 px
-FLICKER_TOGETHER = 0.7  # guess, #945
-FLICKER_BODY = 2  # guess, #945: cells each way, 20 px, taller than a line of body text
+FLICKER_TOGETHER = 0.85  # measured, #955: filmed 120 px sliding text reaches 0.73
+FLICKER_BLUR = 2  # measured, #955: unaveraged, that text reaches 0.89
+FLICKER_BODY = 2  # guess, #945: cells each way, 20 px
 NUMBER = r"(\d+(?:\.\d+)?)"
 Check = collections.namedtuple("Check", "pattern parse needs")
 Line = collections.namedtuple("Line", "id mode value raw")
@@ -451,13 +452,13 @@ def red_transitions(uv, share, v):
     import numpy as np
 
     n = uv.shape[0]
-    out = np.zeros(uv.shape[:-1], dtype=bool)
+    out = np.zeros(uv.shape[:-1], dtype=np.int8)
     anchor_uv, anchor_red = uv[0].copy(), share[0] >= v["red"]
     for t in range(1, n):
         dist = np.sqrt(((uv[t] - anchor_uv) ** 2).sum(axis=-1))
         red = share[t] >= v["red"]
         hit = (dist > v["chroma"]) & (red | anchor_red)
-        out[t] = hit
+        out[t] = np.where(hit, np.where(red, 1, -1), 0)
         anchor_uv = np.where(hit[..., None], uv[t], anchor_uv)
         anchor_red = np.where(hit, red, anchor_red)
     return out
@@ -527,7 +528,10 @@ def around(cells, reach):
 
     h, w = cells.shape[-2:]
     lead = [(0, 0)] * (cells.ndim - 2)
-    s = np.pad(cells.astype(np.int32).cumsum(-2).cumsum(-1), (*lead, (1, 0), (1, 0)))
+    s = np.pad(
+        cells.astype(np.result_type(cells, np.int32)).cumsum(-2).cumsum(-1),
+        (*lead, (1, 0), (1, 0)),
+    )
     top, bottom = (np.clip(np.arange(h) + d, 0, h) for d in (-reach, reach + 1))
     left, right = (np.clip(np.arange(w) + d, 0, w) for d in (-reach, reach + 1))
     rows = s[..., bottom, :] - s[..., top, :]
@@ -543,6 +547,32 @@ def fastest(hits, times, v):
     return most
 
 
+def in_step(hits, cells):
+    import numpy as np
+    from scipy import ndimage
+
+    r = FLICKER_REACH
+    rows, cols = (np.flatnonzero(cells.any(axis)) for axis in (1, 0))
+    box = np.s_[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
+    body, _ = ndimage.label((hits != 0).any(0))
+    body = np.where(cells, body, 0)[box]
+    signs = np.where(body, hits[(slice(None), *box)], 0).astype(np.int16)
+    signs = signs[signs.any((1, 2))]
+    h, w = body.shape
+    wide, bodied = np.pad(signs, ((0, 0), (r, r), (r, r))), np.pad(body, r)
+    agree, near = np.zeros((h, w)), np.zeros((h, w))
+    for dy in range(2 * r + 1):
+        for dx in range(2 * r + 1):
+            there = np.s_[dy : dy + h, dx : dx + w]
+            same = (body > 0) & (bodied[there] == body)
+            agree += same * abs((signs * wide[(slice(None), *there)]).sum(0))
+            near += same
+    share = agree / np.maximum(1, abs(signs).sum(0) * near)
+    out = np.zeros(cells.shape)
+    out[box] = share
+    return out
+
+
 def flickers(kinds, times, px, v):
     import numpy as np
 
@@ -551,12 +581,11 @@ def flickers(kinds, times, px, v):
         most = fastest(hits, times, v)
         if not most.any():
             continue
-        hit = (hits != 0) & (most > 0)
-        near = around(hit, FLICKER_REACH)
-        together = (hit * near).sum(0) / np.maximum(
-            1, hit.sum(0) * around(most > 0, FLICKER_REACH)
+        fast = most > 0
+        together = around(in_step(hits, fast), FLICKER_BLUR) / np.maximum(
+            1, around(fast, FLICKER_BLUR)
         )
-        steady = (most > 0) & (together >= FLICKER_TOGETHER)
+        steady = fast & (together >= FLICKER_TOGETHER)
 
         def points(mask):
             ys, xs = np.nonzero(mask)
@@ -574,22 +603,20 @@ def flickers(kinds, times, px, v):
                     "points": points(steady),
                 }
             )
-        whole = around(most > 0, FLICKER_BODY) == (2 * FLICKER_BODY + 1) ** 2
+        whole = around(fast, FLICKER_BODY) == (2 * FLICKER_BODY + 1) ** 2
         passing += points(whole & ~steady)
     return out, passing
 
 
-FLICKER_WORDS = {
-    "general": (
-        "its luminance swings by 10% or more, its darker state below 0.80",
-        "under 10% of the luminance range",
-    ),
-    "red": ("it turns to or from saturated red", "free of saturated red"),
-}
-
-
 def flicker_faults(flicker, names, screen, v):
-    swing, keep = FLICKER_WORDS[flicker["kind"]]
+    if flicker["kind"] == "red":
+        swing, keep = "it turns to or from saturated red", "free of saturated red"
+    else:
+        swing = (
+            f"its luminance swings by {v['luminance']:.0%} or more, "
+            f"its darker state below {v['darker']:.2f}"
+        )
+        keep = f"under {v['luminance']:.0%} of the luminance range"
     return [
         fault(
             "flicker",
@@ -883,20 +910,38 @@ async () => {
 }
 """
 
+VAR_DEPTH = 9  # guess, #945
 RULES_JS = r"""
-const rootStyle = getComputedStyle(document.documentElement);
-const plain = (v) => v.replace(/var\(\s*(--[\w-]+)\s*(?:,([^()]*))?\)/g, (_, name, other) => rootStyle.getPropertyValue(name) || other || '');
+const DYNAMIC = /(?<!\\):(hover|active|focus-visible|focus-within|focus|checked|target|open)(?![\w-])/g;
+const oddSelectors = new Set();
+const elementsOf = (selector) => {
+  const still = selector.replace(/(^|[\s,>+~(])?(?<!\\)::[\w-]+(\([^()]*\))?/g, (_, before) => (before === undefined ? '' : before + '*'))
+    .replace(/:not\((?:[^()]|\([^()]*\))*\)/g, (not) => (not.search(DYNAMIC) < 0 ? not : ':is(*)'))
+    .replace(DYNAMIC, ':is(*)');
+  try { return [...document.querySelectorAll(still)]; } catch (e) { oddSelectors.add(selector); return []; }
+};
+const VAR = /var\(\s*(--[\w-]+)\s*(?:,((?:[^()]|\([^()]*\))*))?\)/g;
+const plain = (v, el) => {
+  const st = getComputedStyle(el || document.documentElement);
+  for (let n = 0; n < VAR_DEPTH && v.includes('var('); n++) v = v.replace(VAR, (_, name, other) => st.getPropertyValue(name) || other || '');
+  return v;
+};
 const scratch = document.createElement('i').style;
-const valueOf = (st, prop) => {
-  const own = st.getPropertyValue(prop);
-  if (own) return plain(own);
-  const short = prop.split('-')[0], set = st.getPropertyValue(short);
-  if (!set) return '';
+const valueOf = (st, prop, selector) => {
+  const short = prop.split('-')[0], own = st.getPropertyValue(prop), set = own || st.getPropertyValue(short);
+  if (!/(var|calc)\(/.test(set)) return own;
   scratch.cssText = '';
-  scratch.setProperty(short, plain(set));
+  scratch.setProperty(own ? prop : short, plain(set, selector && elementsOf(selector)[0]));
   return scratch.getPropertyValue(prop);
 };
-const selectorOf = (r) => { while (r && !r.selectorText) r = r.parentRule; return r ? r.selectorText : ''; };
+const lasts = (d) => +(d.match(/[\d.]+/) || [0])[0] > 0;
+const selectorOf = (r) => {
+  if (!r) return '';
+  const outer = selectorOf(r.parentRule);
+  if (!r.selectorText) return outer;
+  if (!outer) return r.selectorText;
+  return r.selectorText.includes('&') ? r.selectorText.replaceAll('&', `:is(${outer})`) : `:is(${outer}) ${r.selectorText}`;
+};
 const readRules = (holds) => {
   const rules = [], keyframes = [], unread = [];
   const walk = (list, held, where) => {
@@ -915,7 +960,7 @@ const readRules = (holds) => {
   for (const sh of [...document.styleSheets, ...document.adoptedStyleSheets]) readSheet(sh, false);
   return { rules, keyframes, unread };
 };
-"""
+""".replace("VAR_DEPTH", str(VAR_DEPTH))
 
 SLOW_JS = (
     "() => {"
@@ -923,19 +968,19 @@ SLOW_JS = (
     + RULES_JS
     + r"""
   const FAST = /\(\s*update\s*:\s*fast\s*\)/;
-  const moves = (st) => {
+  const moves = (st, selector) => {
     const sets = [];
-    const names = valueOf(st, 'animation-name');
+    const names = valueOf(st, 'animation-name', selector);
     if (names && names.split(',').some((n) => n.trim() && n.trim() !== 'none')) sets.push('animation ' + names.trim());
-    const ds = valueOf(st, 'transition-duration');
-    if (ds && ds.split(',').some((d) => parseFloat(d) > 0)) sets.push('transition ' + (valueOf(st, 'transition-property') || 'all').trim());
+    const ds = valueOf(st, 'transition-duration', selector);
+    if (ds && ds.split(',').some(lasts)) sets.push('transition ' + (valueOf(st, 'transition-property', selector) || 'all').trim());
     return sets;
   };
   const read = readRules((media) => FAST.test(media) && !/^\s*not\b/.test(media));
   const { unread } = read, rules = [];
   let any = false;
   for (const r of read.rules) {
-    const sets = moves(r.style);
+    const sets = moves(r.style, r.selector);
     if (!sets.length) continue;
     any = true;
     if (!r.held) rules.push({ where: `${r.where}: ${r.selector}`, sets: sets.join(', ') });
@@ -972,7 +1017,6 @@ POINT_JS = (
 """
 )
 
-# #945
 UNDER_JS = (
     "(points) => {"
     + "LABEL"

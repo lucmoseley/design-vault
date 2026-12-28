@@ -234,7 +234,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Go down one heading level at a time; going back up may skip levels.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
 - ledger: TXL-91
 - status: staged
@@ -250,7 +250,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Give the page one `h1` that says what it is for.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#one-h1-and-no-skipped-level
 - ledger: TXL-91
 - status: staged
@@ -266,7 +266,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: role
 - target: Plan the page on a title and two levels under it; where a fourth is wanted, merge sections or split the page, and keep it only on a long reference page with a contents list.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#how-many-heading-levels
 - ledger: TXL-93
 - status: staged
@@ -357,7 +357,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Start every heading on the column's text edge, and show its level by size, weight and space.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#headings-keep-one-edge
 - ledger: TXL-94
 - status: staged
@@ -1023,7 +1023,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Leave markers at the item's text size, or set `::marker` a little smaller, never larger.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
 - ledger: TXL-67
 - status: staged
@@ -1039,7 +1039,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Let markers inherit the text colour, or quieten them to the secondary text colour with `::marker`.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
 - ledger: TXL-67
 - status: staged
@@ -1100,7 +1100,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Add `role="list"` to every list whose markers you remove, unless it sits in a `nav` or has a role of its own.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#styled-or-plain
 - ledger: TXL-71
 - status: staged
@@ -1116,7 +1116,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Keep `list-style-position: outside`; where a marker is drawn another way, hang it in the item's start padding.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
 - ledger: TXL-72
 - status: staged
@@ -1134,7 +1134,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - inputs: the digits and points in the list's widest marker, the item's text size, the page margin
 - output: markers hung in a page margin at least as wide as the marker: nought; otherwise start padding, for a bullet 1 to 2.5 em, and for a number at least 0.55 em a digit plus 0.3 em a point (10. is 1.4 em, 1.2.3 is 2.25 em) and never under 1 em, at most 2.5 em or that figure plus 0.75 em, whichever is more
 - target: Set `padding-inline-start` by the lookup, on the item's own font size.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#where-the-marker-sits
 - ledger: TXL-72
 - status: staged
@@ -1152,7 +1152,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - inputs: whether any item wraps at that width, the item's text size, the space between paragraphs
 - output: 0.25 to 0.5 em where every item fits one line; 0.5 to 0.8 em where any item wraps; under the paragraph space where paragraphs are spaced, not indented
 - target: Give one-line items a quarter to half an em between them, and items that wrap half to four fifths of an em, less than between spaced paragraphs.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#space-between-items
 - ledger: TXL-74
 - status: staged
