@@ -469,7 +469,7 @@ class GateFacts(unittest.TestCase):
                 "show": [f"{d}.png"],
                 "sheets": n,
             }
-            for d, n in zip(self.runner.DEVICES, (desktop, phone))
+            for d, n in zip(self.runner.DEVICES, (desktop, phone), strict=True)
         ]
         (folder / "slices.json").write_text(json.dumps({"devices": devices}))
 
