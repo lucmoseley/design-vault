@@ -61,7 +61,7 @@ A round also gives its critics the project's rules, the direction, the tone line
 - **`sign-flip p over pages`** takes each page as one item, all its versions together.
 - **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
 
-`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool: 6.71 faults worth fixing a page against 5.93 and 4.98, with 4.29 absent against 1.59 and 1.23. The `h` ids are the private pages'.
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. The `h` ids are the private pages'.
 
 ## Attribution
 
