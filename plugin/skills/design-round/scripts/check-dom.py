@@ -118,15 +118,16 @@ are written onto it as attributes, for attr: lines to read:
   data-vault-dot-size    on a list item with a drawn dot for its bullet, in place
                          of data-vault-marker-size: the dot's width over its
                          text's size. A drawn dot is an empty element, or an
-                         empty ::before of the item or of an element inside
-                         it, as wide as it is tall, filled or a round ring, at
-                         most 1.5 times its text's size and set before its
-                         first line, with nothing drawn on it and no box around
-                         it. A drawn dot, or a bullet typed in an element of
-                         its own, is a list bullet only where every item has
-                         one, in one colour or its text's; no line joins them
-                         (a timeline); no item is a card; and not every item
-                         opens on a time or holds a heading, picture or control
+                         empty ::before of the item or of an element inside it,
+                         as wide as it is tall, filled or a round ring, at most
+                         1.5 times its text's size and set before its text and
+                         level with a line of it, with nothing drawn on it and
+                         no box around it. A drawn dot, or a bullet typed in an
+                         element of its own, is a list bullet only where every
+                         item has one, in one colour or its text's; no line
+                         joins them (a timeline); no item is a card; and not
+                         every item opens on a time or holds a heading, picture
+                         or control
   data-vault-marker-colour on either item: text where the marker's colour, a
                          drawn dot's being its fill's or its ring's, is its
                          item's text's or another grey of the page's plain
@@ -1016,7 +1017,8 @@ LISTS_JS = (
   const BULLET = /^[\s\u2022\u00b7\u25cf\u25e6\u25cb\u25aa\u25ab\u25a0\u25a1\u2023\u2043\u2013\u2014*-]+$/;
   const NAMED_BULLET = /^(disc|circle|square|disclosure-(open|closed))$/;
   const quoted = /"((?:[^"\\]|\\.)*)"/g;
-  const stringOf = (content) => [...content.matchAll(quoted)].map((m) => m[1]).join('').replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
+  const seen = (text) => text.replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
+  const stringOf = (content) => seen([...content.matchAll(quoted)].map((m) => m[1]).join(''));
   const unspoken = (content) => content.replace(/\s\/\s*"(?:[^"\\]|\\.)*"\s*$/, '');
   const ordinals = new Map();
   const itemsOf = (list) => [...list.children].filter((c) => c.tagName === 'LI');
@@ -1071,12 +1073,12 @@ LISTS_JS = (
     return drawnBy({ kind: 'number', text: null });
   };
   const shows = (cs) => !/^(none|normal)$/.test(cs.content) && cs.display !== 'none' && cs.visibility === 'visible' && cs.opacity !== '0';
-  const madeMarker = (li, cs) => {
+  const madeMarker = (holder, cs) => {
     const badge = !transparent(cs.backgroundColor) || cs.backgroundImage !== 'none' || px(cs.borderTopWidth) > 0 || cs.maskImage !== 'none';
-    const start = isRtl(li) ? 'Right' : 'Left';
-    const hung = /absolute|fixed/.test(cs.position) || cs.float !== 'none' || px(cs[`margin${start}`]) < 0 || px(css(li).textIndent) < 0;
-    const apart = /flex|grid/.test(css(li).display);
-    return { kind: badge ? 'icon' : 'bullet', style: cs, place: hung || apart || linesIn(li) < 2 ? 'outside' : 'inside', indentByText: apart && !hung };
+    const start = isRtl(holder) ? 'Right' : 'Left';
+    const hung = /absolute|fixed/.test(cs.position) || cs.float !== 'none' || px(cs[`margin${start}`]) < 0 || px(css(holder).textIndent) < 0;
+    const apart = /flex|grid/.test(css(holder).display);
+    return { kind: badge ? 'icon' : 'bullet', style: cs, place: hung || apart || linesIn(holder) < 2 ? 'outside' : 'inside', indentByText: apart && !hung };
   };
   const typedMarker = (li) => {
     const cs = css(li, '::before');
@@ -1118,10 +1120,14 @@ LISTS_JS = (
     const { width, height, left, right, top, bottom } = box(el);
     return { cs: css(el), width, height, left, right, top, bottom, lifted: true };
   };
-  const isHollow = (el) => el instanceof HTMLElement && !el.childElementCount && !el.textContent.trim() && drawn(el);
-  const partsOf = (li) => [li, ...[...li.querySelectorAll('*')].filter((el) => el.closest('ul, ol') === li.parentElement)];
+  const isHollow = (el) => el instanceof HTMLElement && !el.tagName.includes('-') && !el.childElementCount && !seen(el.textContent).trim() && drawn(el);
+  const partsOf = (li) => [li, ...[...li.querySelectorAll('*')].filter((el) => el.closest('ul, ol') === li.parentElement
+    && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))];
   const saidBy = (cs) => (/^"/.test(cs.content) ? stringOf(unspoken(cs.content)).trim() : null);
-  const isPainted = ({ cs }) => filled(cs) || cs.backgroundImage !== 'none' || cs.maskImage !== 'none' || (!/^(none|normal)$/.test(cs.content) && saidBy(cs) !== '');
+  const isPainted = ({ cs }) => {
+    const { m11, m22 } = new DOMMatrix(cs.transform);
+    return m11 !== 0 && m22 !== 0 && (filled(cs) || cs.backgroundImage !== 'none' || cs.maskImage !== 'none' || (!/^(none|normal)$/.test(cs.content) && saidBy(cs) !== ''));
+  };
   const marksIn = (li) => partsOf(li).flatMap((el) => [
     { el, side: '::before', at: pseudoBox(el, '::before') },
     { el, side: '::after', at: pseudoBox(el, '::after') },
@@ -1138,25 +1144,30 @@ LISTS_JS = (
     return width > 0 && Math.abs(width - height) <= EDGE && width <= size * dotMost
       && (side || ['::before', '::after'].every((s) => { const own = pseudoBox(el, s); return !own || (saidBy(own.cs) === '' && !(own.width && own.height)); }));
   };
-  const inBox = (li, { el, side }) => {
-    for (let at = side ? el : el.parentElement; at !== li; at = at.parentElement) if (boxed(at) || css(at).backgroundImage !== 'none') return true;
+  const hasGround = (el) => boxed(el) || css(el).backgroundImage !== 'none';
+  const isInBox = (li, { el, side }) => {
+    for (let around = side ? el : el.parentElement; around !== li; around = around.parentElement) if (hasGround(around)) return true;
     return false;
   };
+  const linesOf = (li, nodes) => {
+    const { left, right } = box(li);
+    return rectsOf(nodes).filter((r) => r.right > left && r.left < right);
+  };
   const drawnDot = (li) => {
-    const texts = textNodes(li, 'ul, ol'), words = texts[0], lines = rectsOf(texts), line = words && rectsOf([words])[0];
+    const texts = textNodes(li, 'ul, ol').filter((t) => seen(t.data).trim()), words = texts[0], lines = linesOf(li, texts), line = words && rectsOf([words])[0];
     if (!line) return null;
     const size = sizeOf(words), marks = marksIn(li);
-    const beforeLine = ({ side, at }) => {
+    const middleOf = (at) => (at.lifted ? (at.top + at.bottom) / 2 : (line.top + line.bottom) / 2);
+    const isBeforeLine = ({ el, at }) => {
+      const leads = !!(el.compareDocumentPosition(words) & Node.DOCUMENT_POSITION_FOLLOWING);
+      if (!leads && !/absolute|fixed/.test(at.cs.position)) return false;
       if (isRtl(li) ? at.left < line.right - EDGE : at.right > line.left + EDGE) return false;
-      const middle = (at.top + at.bottom) / 2, foot = side ? line.bottom : Math.max(...lines.map((l) => l.bottom));
-      return !at.lifted || (middle >= line.top && middle <= foot);
+      const foot = leads ? Math.max(...lines.map((l) => l.bottom)) : line.bottom;
+      return middleOf(at) >= line.top && middleOf(at) <= foot;
     };
-    const isCovered = (dot) => {
-      const middle = dot.at.lifted ? (dot.at.top + dot.at.bottom) / 2 : (line.top + line.bottom) / 2;
-      return marks.some((other) => other !== dot && other.at.lifted && isPainted(other.at)
-        && other.at.left < dot.at.right && other.at.right > dot.at.left && other.at.top < middle && other.at.bottom > middle);
-    };
-    const dot = marks.find((mark) => isPlainDot(mark, size) && beforeLine(mark) && !inBox(li, mark) && !isCovered(mark));
+    const isCovered = (dot) => marks.some((other) => other !== dot && other.at.lifted && isPainted(other.at)
+      && other.at.left < dot.at.right && other.at.right > dot.at.left && other.at.top < middleOf(dot.at) && other.at.bottom > middleOf(dot.at));
+    const dot = marks.find((mark) => isPlainDot(mark, size) && isBeforeLine(mark) && !isInBox(li, mark) && !isCovered(mark));
     if (!dot) return null;
     const { cs, width, left, right } = dot.at, colour = dotColour(cs);
     const made = madeMarker(dot.el, cs), place = isClear(li, lines, dot.at) ? made.place : 'inside';
@@ -1174,11 +1185,11 @@ LISTS_JS = (
   const inCard = ({ li, words }) => {
     for (let at = words.parentElement; ; at = at.parentElement) {
       const cs = css(at);
-      if (isBlock(at) && (boxed(at) || cs.backgroundImage !== 'none' || (cs.outlineStyle !== 'none' && px(cs.outlineWidth) > 0))) return true;
+      if (isBlock(at) && (hasGround(at) || (cs.outlineStyle !== 'none' && px(cs.outlineWidth) > 0))) return true;
       if (at === li) return false;
     }
   };
-  const isEntry = ({ li, words }) => li.querySelector(NOT_TEXT) || words.parentElement.closest('time');
+  const isEntry = ({ li, words }) => li.matches(NOT_TEXT) || li.querySelector(NOT_TEXT) || words.parentElement.closest('time');
   const onLine = (list, marks) => {
     const [mark] = marks;
     const around = [list], held = box(list);
@@ -1197,7 +1208,7 @@ LISTS_JS = (
     const pseudos = (el, sides) => sides.map((s) => pseudoBox(el, s)).filter((b) => b && thin(b.cs, b.width, b.height));
     return around.some((el) => edged(el) || pseudos(el, ['::before', '::after']).some(crosses))
       || [list, list.parentElement].some(striped)
-      || marks.some(({ li }) => partsOf(li).some((el) => pseudos(el, ['::before', '::after']).some(crosses)))
+      || marks.some(({ li }) => partsOf(li).some((el) => pseudos(el, ['::before', '::after']).some((line) => el === li || crosses(line))))
       || [...list.parentElement.querySelectorAll('*')].some((el) => !el.textContent.trim() && drawn(el) && thin(css(el), box(el).width, box(el).height) && crosses(box(el)));
   };
   const madeBullets = (list, items, read) => {
@@ -1259,7 +1270,7 @@ LISTS_JS = (
     const outer = margin + px(cs[`border${side}Width`]) + px(cs[`padding${side}`]) + px(own[`margin${side}`]);
     const inner = px(own[`border${side}Width`]) + px(own[`padding${side}`]);
     if (!marker.indentByText || own.textAlign === 'center') return outer + inner;
-    const lines = rectsOf(textNodes(li, 'ul, ol').filter((t) => t !== marker.node));
+    const lines = linesOf(li, textNodes(li, 'ul, ol').filter((t) => t !== marker.node));
     if (!lines.length) return outer + inner;
     const r = box(li);
     return outer + (rtl ? r.right - Math.max(...lines.map((l) => l.right)) : Math.min(...lines.map((l) => l.left)) - r.left);
@@ -1291,7 +1302,7 @@ LISTS_JS = (
     const gaps = (near.length ? near : paragraphs).map((p) => gapBetween(p.previousElementSibling, p)).sort((a, b) => a - b);
     return gaps.length ? gaps[Math.floor(gaps.length / 2)] : 0;
   };
-  const NOT_TEXT = 'h1, h2, h3, h4, h5, h6, img, picture, video, table, button, input, select, textarea, [role=button]';
+  const NOT_TEXT = 'h1, h2, h3, h4, h5, h6, img, picture, video, table, button, input, select, textarea, [role=button], [role=radio], [role=checkbox], [role=switch], [role=option], [role=menuitemradio], [role=menuitemcheckbox]';
 
   for (const list of document.querySelectorAll('ul, ol')) {
     const shown = itemsOf(list).filter(drawn);
