@@ -296,7 +296,7 @@ Run [references/gate-check.md](references/gate-check.md) on every candidate, aft
 
 ### A constraint that blocks the tone
 
-The whole-page critic says whether any one binding constraint puts the brief's tone or intent out of reach ([design-critique §2](../design-critique/SKILL.md#2-the-added-lenses)). **On a yes, stop the re-checks and put the clash to the founder at once**, never at the reveal or the look request, and spend no re-check on a fault the constraint causes:
+The whole-page critic says whether any one binding constraint puts the brief's tone or intent out of reach ([design-critique §2](../design-critique/SKILL.md#2-the-added-lenses)). **On a yes, stop the re-checks and put the clash to the founder at once**, and spend no re-check on a fault the constraint causes:
 
 1. Write `<round folder>/blocked.md`: the constraint and the brief line, both quoted, the critic's measurement or trial render, what narrowing the constraint would free, and an empty **Answer** line. Commit it.
 2. Ask him in this session whether to narrow the constraint, lift it or keep it, with what each costs.
@@ -334,7 +334,7 @@ Then post **the design record** as the brief's closing comment, using the templa
 2. Slice the page again (§4), and dispatch a fresh whole-page critic and a fresh type critic on it (gate-check §3), at every window on the Devices line and in every theme the change touches: `page-slices.py --scheme dark`, into a folder of its own, or a copy that opens in the theme where only the page's own switch sets it.
 3. Fix and re-check until §4's "Re-checks stop". What he asked for himself stands: list a fault it causes beside the change, and neither mend it nor ask him about it.
 
-Ask him again only where that leaves a fault his yes did not list, unrecommended minors aside, or where the change departs from something he asked for. Otherwise the new commit replaces the covered one in the design record, with what changed and the critics' reports linked. On a later ticket, post that as a comment on the brief's ticket. <!-- ruling:R823-1 -->
+Ask him again only where that leaves a fault that neither his yes listed nor his own request causes, unrecommended minors aside, or where the change departs from something he asked for. Otherwise the new commit replaces the covered one in the design record, with what changed and the critics' reports linked. On a later ticket, post that as a comment on the brief's ticket. <!-- ruling:R823-1 -->
 
 Once a web winner lands on `main`, run impeccable's `extract` and, for a new or replaced look, its documenter ([references/impeccable.md](references/impeccable.md)).
 
@@ -374,13 +374,3 @@ A build, a fall, a landing, a heavy settle and a named hold take this section, n
 - **A build** is made of these moves, piece by piece.
 
 "Never ease-in" and the UI duration caps stay with UI motion.
-
-## References
-
-- [references/prompts.md](references/prompts.md) — the art-direction template, the per-tool dialects with a placeholder palette, the repair prompts, the finishing-studio prompt, and the design record template.
-- [references/roster.md](references/roster.md) — every tool with its house disposition, and the rule that picks each direction's image model.
-- [references/impeccable.md](references/impeccable.md) — the pinned version, every impeccable command at its stage, what takes precedence, what stays out, and the house overrides of its rules.
-- [references/polish.md](references/polish.md) — the finishing studio (tweak rung three).
-- [references/comparison.md](references/comparison.md) — the one-off two-tool calibration.
-- [references/one-candidate.md](references/one-candidate.md) — the round of one: what drops out, the look request, its stages and its log row.
-- [references/calibration.md](references/calibration.md) — the calibration run: the rounds it re-judges, its confined critics, the score and the log.
