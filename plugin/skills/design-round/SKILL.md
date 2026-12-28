@@ -253,10 +253,10 @@ With no vault on this machine, put the row in the revealed round record and tell
 
 ### The corrections log
 
-`data/corrections-log.jsonl` in the design vault: one JSON object per line, one line per correction, across every project (design-vault#166). A correction is any time he rejects or keeps a candidate's trait, gives his pick's reason, rewords a brief or overrules a critic. In the turn you read it, append its row, run `node corrections-log.js` in the vault, commit `data/corrections-log.jsonl` there, and ask him whether its principle should become a rule, one plain question per row. Nothing becomes a rule without his yes.
+`data/corrections-log.jsonl` in the design vault: one JSON object per line, one line per correction, across every project (design-vault#166). A correction is any time he rejects or keeps a candidate's trait, gives his pick's reason, rewords a brief or overrules a critic. In the turn you read it, append its row, run `node corrections-log.js` in the vault, commit `data/corrections-log.jsonl` there, and ask him whether its principle should become a rule, one plain question per row. Nothing becomes a rule without his yes. **In the same turn, a `rejected` row on a web surface also becomes a test case**, asking him nothing: add the page's version and his words to the vault's recall set by `kits/recall/README.md` §Adding a case there, and commit it with the row.
 
 ```json
-{"date":"2026-10-13","project":"mmm-infra","asset":"web-surface","where":"https://github.com/lucmoseley/mmm-infra/issues/9#issuecomment-1","candidate":"rounds/hero-r2 v3-water-runs","words":"the gold is too yellow, it looks cheap","stance":"rejected","principle":"the accent gold stays muted against the navy","missed_by":"critic","ruling":"pending"}
+{"date":"2026-10-13","project":"mmm-infra","asset":"web-surface","where":"https://github.com/lucmoseley/mmm-infra/issues/9#issuecomment-1","candidate":"rounds/hero-r2 v3-water-runs","words":"the gold is too yellow, it looks cheap","stance":"rejected","principle":"the accent gold stays muted against the navy","missed_by":"critic","ruling":"pending","case":["h19.1"]}
 ```
 
 - `project` is as in the round log. `where` is the comment's link, or the session and date he said it in. `candidate` is the round tag and candidate name, or null where the correction was about no one candidate.
@@ -265,7 +265,8 @@ With no vault on this machine, put the row in the revealed round record and tell
 - `stance` is `kept` where his words ask to keep a trait, `rejected` where they ask it gone; a reworded brief line or an overruled verdict takes whichever its words ask for.
 - `principle` is the narrowest principle his words support.
 - `missed_by` is the step that let it reach him: `lint`, `gate`, `critic`, `building session`, or `no rule` where no written rule covers it. A `kept` row's is `critic` where he kept what a critic called a fault, else `no rule`.
-- `ruling` is `pending` until he answers, then `no rule`, or `rule: <gate id or rules-file line>` once the rule is written there. Answering a pending ruling is the only change a committed row takes.
+- `ruling` is `pending` until he answers, then `no rule`, or `rule: <gate id or rules-file line>` once the rule is written there. Answering a pending ruling and adding a missing `case` are the only changes a committed row takes.
+- `case`, on a `rejected` web-surface row only, lists the recall set's fault ids for his words, or is `none: ` and why the page cannot be rendered.
 
 With no vault on this machine, put the row in the revealed round record and tell the founder it is not logged.
 
