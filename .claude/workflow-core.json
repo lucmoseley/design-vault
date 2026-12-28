@@ -502,6 +502,9 @@
 		"kits/recall/tools/recall.py": "program",
 		"kits/recall/tools/scoring.py": "library",
 		"kits/recall/tools/regression.py": "library",
-		"plain-critic.py": "program"
+		"plain-critic.py": "program",
+		"gate-critics.py": "program",
+		"critic_round.py": "library",
+		"plugin/skills/design-round/scripts/critic-facts.py": "program"
 	}
 }

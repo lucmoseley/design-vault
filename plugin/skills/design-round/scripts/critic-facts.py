@@ -173,7 +173,7 @@ def shots_of(page, n):
     pointer.settle(page)
     shots.append(page.screenshot(clip=clip))
     page.mouse.move(0, 0)
-    # a key press first, so the browser draws the keyboard's focus ring
+    # https://html.spec.whatwg.org/#dom-focusoptions-focusvisible
     page.keyboard.press("Shift")
     control.evaluate("(el) => el.focus({ preventScroll: true, focusVisible: true })")
     pointer.settle(page)

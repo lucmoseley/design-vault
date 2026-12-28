@@ -1,7 +1,3 @@
-"""What plain-critic.py and gate-critics.py share: a design round's gate/plain-round.json, its images, and the
-confined children that judge it. Each child works in .claude/tmp/plain-critic/, or $PLAIN_CRITIC_WORK, where a canary
-must hold first."""
-
 import hashlib
 import json
 import os

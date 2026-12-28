@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Usage: python3 kits/recall/tools/recall.py <mode> [--pages p01,...] [--critics P=4,W,T,G] [--jobs 3]
+"""Usage: python3 kits/recall/tools/recall.py <mode> [--pages p01,...] [--critics P=4,W,G] [--jobs 3]
 
   private   fetch the private half (the founder's projects' pages and their faults) into private/recall/
   packets   make each page's packet: its shots, brief and parts map
   confirm   a second reader on each known fault: does the page have it?
-  critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass),
+  critics   run each critic the times --critics gives: P plain, W whole-page, G gate (one child a pass),
             O the earlier whole-page critic, A to F its variants, K the W before, H to J its variants (README.md)
   match     three text-only scorers a page: which findings name each known fault
   group     one text-only scorer a page: which findings name the same fault
@@ -66,14 +66,12 @@ PRIVATE = pathlib.Path(
 )
 CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-sonnet-5-6")
-STORE = {"W": "whole-page", "T": "type"}
-VAULT_PROMPTS = {"W": "WM", "T": "TM"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
 LENSES = "lenses.md"
 ALL_BUT_RECORDS = (*WHOLE_FILES, LENSES)
-VAULT_RULES = {"W": runner.RULES["WM"], "T": None}
-# #829
-VARIANT_RULES = {
+RULES = {
+    "W": runner.RULES["WM"],
+    # #829
     "A": ALL_BUT_RECORDS,
     "B": ALL_BUT_RECORDS,
     "C": (LENSES,),
@@ -89,7 +87,7 @@ VARIANT_RULES = {
 }
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
 MATCHERS = (1, 2, 3)  # guess, #828
-CRITICS = "P=4,W,T,G"  # guess, #828
+CRITICS = "P=4,W,G"  # guess, #828
 RUNS = 2  # measured, detects 0.43 a page, #942
 JOBS = 3  # guess, #828
 SETTLE_MS = 2500  # guess, #828
@@ -305,27 +303,24 @@ def make_packet(page):
 CUTTING = threading.Lock()
 
 
-def rules_folder(critic, root):
-    out = root / critic
+def rules_folder(root):
+    out = root / "W"
     if not (out / "sections.md").exists():
         subprocess.run(
             [
                 sys.executable,
                 str(KIT / "tools/store-refs.py"),
                 str(VAULT / "plugin/skills"),
-                STORE[critic],
+                "whole-page",
                 str(out),
             ],
             check=True,
             capture_output=True,
             cwd=VAULT,
         )
-        if critic == "W":
-            for f in WHOLE_FILES:
-                shutil.copy(
-                    VAULT / "plugin/skills/design-critique/references" / f, out / f
-                )
-            shutil.copy(KIT / "prompts/refs/lenses.md", out / LENSES)
+        for f in WHOLE_FILES:
+            shutil.copy(VAULT / "plugin/skills/design-critique/references" / f, out / f)
+        shutil.copy(KIT / "prompts/refs/lenses.md", out / LENSES)
     return out
 
 
@@ -372,11 +367,10 @@ def questions(look):
     }
 
 
-def vault_prompt(critic):
-    name = f"{VAULT_PROMPTS[critic]}.md"
-    prompt, swapped = SHOTS_LINE.subn(SHOTS, (KIT / "prompts" / name).read_text())
+def vault_prompt():
+    prompt, swapped = SHOTS_LINE.subn(SHOTS, (KIT / "prompts/WM.md").read_text())
     if swapped != 1:
-        raise ValueError(f"{name} names shots/ on no one line")
+        raise ValueError("WM.md names shots/ on no one line")
     return prompt
 
 
@@ -385,8 +379,8 @@ def prompt_of(critic):
         return GATE_PROMPT.replace("{GATE_SHOTS}", GATE_SHOTS)
     if critic == "P":
         return plain_prompt(SHOTS)
-    if critic in STORE:
-        prompt = vault_prompt(critic)
+    if critic == "W":
+        prompt = vault_prompt()
     else:
         prompt = (HERE.parent / f"prompts/{critic}.md").read_text()
     return prompt + TAIL.read_text()
@@ -397,9 +391,9 @@ def rule_files(critic, root):
         return []
     if critic == "G":
         return look_lists(root)
-    kept = VAULT_RULES[critic] if critic in STORE else VARIANT_RULES[critic]
+    kept = RULES[critic]
     with CUTTING:
-        source = rules_folder(critic if critic in STORE else "W", root)
+        source = rules_folder(root)
     return sorted(f for f in source.iterdir() if kept is None or f.name in kept)
 
 

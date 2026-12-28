@@ -15,7 +15,7 @@ design-round's references/gate-check.md §3 and §4a say when each runs. All thr
     "report": <link to the critics' report in the round folder>,
     "candidates": { "v1-arches": [<image, or a slices.json for every image it shows, from the round folder>] } }
 
-match reads gate/plain-critic.json; gate/whole-page-findings.json and gate/type-findings.json, each { "findings":
+match reads gate/plain-critic.json; gate/whole-page-findings.json, { "findings":
 { <candidate>: [{ "where", "fault", "severity" }] } }; every critic-*.json and settle-*.json; answered.json and
 before-*.json, each `fail` there giving its `fault`; and, for vault.affordance, <candidate>/parts/parts.json.
 
@@ -77,7 +77,7 @@ SOURCE_MARKS = (
     ),
     (
         re.compile(
-            r"\b(?:(?:plain|whole[ -]page|type|gate|settle)[ -]critics?|critic-[a-e]\d?)\b",
+            r"\b(?:(?:plain|whole[ -]page|gate|settle)[ -]critics?|critic-[a-d]\d?)\b",
             re.IGNORECASE,
         ),
         "critic",
@@ -221,7 +221,6 @@ def findings_of(folder, name, plain):
     rows = [
         *(row(f"plain:{i}", f["where"], f["fault"]) for i, f in enumerate(plain)),
         *critic_rows(gate, "whole-page", name),
-        *critic_rows(gate, "type", name),
         *gate_rows(folder, name),
         *script_rows(gate, name),
     ]

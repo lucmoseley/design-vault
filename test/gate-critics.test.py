@@ -44,6 +44,7 @@ PLAIN = {
 GIVEN = {
     "brief": "brief.md",
     "brief_delta": None,
+    "motion_kinds": None,
     "copy_bans": None,
     "project_rules": [],
     "examples": "examples.txt",
@@ -249,7 +250,7 @@ class Split(unittest.TestCase):
     def test_every_question_with_a_need_is_a_live_record_of_the_rules(self):
         rules = "\n".join(p.read_text() for p in RULES.glob("*.md"))
         records = {r.split("\n", 1)[0]: r for r in rules.split("\n### ")}
-        for q in (*gate_critics.NEEDS, *gate_critics.BY_HAND):
+        for q in (*gate_critics.NEEDS, *gate_critics.BY_HAND_WHERE_COUNTED):
             self.assertIn("\n- status: live", records.get(q, ""), q)
 
 

@@ -18,7 +18,7 @@ const MINOR = /^minor:/i;
 const OTHERS = "others";
 // The most look questions one pass asks, as #225 measured recall.
 const LOOK_LIMIT = 20;
-const READERS = ["gate", "builder", "whole-page", "type", "script"];
+const READERS = ["gate", "builder", "whole-page", "script"];
 const BUILDER_STAGES = ["direction", "build", "finish"];
 const SETTLE_VERDICT = { yes: "pass", no: "fault", unsure: "founder" };
 const OFF_KEY_VERDICT = { yes: "fault", no: "pass", unsure: "founder" };
@@ -473,7 +473,7 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
                          [--rules <rules file>] [--devices <low>-<high>] [--phone] <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage build --parts <file> [--parts <file> ...]
                          <vault gate> [<project gate>]
-       node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader whole-page|type|script <vault gate> [<project gate>]
+       node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader whole-page|script <vault gate> [<project gate>]
        node gate.js tally --asset <class> [--fact <fact> ...] [--staged] --answered <file> --critic <file> --critic <file>
                           --critic <file> [--pass <n>] [--parts <candidate>=<parts.json> ...] [--settle <file> ...] <vault gate> [<project gate>]
        node gate.js recheck --asset <class> [--fact <fact> ...] [--staged] --before <file> --answered <file> --fault <candidate>:<id> [--fault ...]
@@ -685,7 +685,7 @@ function printScripts(records, given, changed, { range, from }) {
   if (owed.length) console.log(`\nScript owed, so the gate critics look instead: ${owed.map((q) => q.id).join(", ")}.`);
 }
 
-const READER_NAMES = { "whole-page": "the whole-page critic", type: "the type critic", script: "the scripts" };
+const READER_NAMES = { "whole-page": "the whole-page critic", script: "the scripts" };
 
 function printRecords(records, given, reader) {
   console.log(`Records for ${READER_NAMES[reader]}, ${assetLine(given)}, coarse to fine: ${records.length} record(s).\n`);

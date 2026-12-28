@@ -31,7 +31,7 @@ Rulings: R825-1
 
 ## Problem
 
-What the vault's critics read ({moved}) is not what was last scored on the recall set, so nothing shows that they still find more than a plain critic. `W` is the whole-page critic, `T` the type critic, `G` the gate questions.
+What the vault's critics read ({moved}) is not what was last scored on the recall set, so nothing shows that they still find more than a plain critic. `W` is the whole-page critic, `G` the gate questions.
 
 ## Do
 

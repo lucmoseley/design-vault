@@ -7,7 +7,7 @@ from fractions import Fraction
 
 PLAIN, VAULT, VARIANT, LAST = "plain", "vault", "variant", "last"
 PLAIN_CRITIC = "P"
-NOW = {PLAIN_CRITIC: PLAIN, "W": VAULT, "T": VAULT, "G": VAULT}
+NOW = {PLAIN_CRITIC: PLAIN, "W": VAULT, "G": VAULT}
 ARM = (
     NOW
     | dict.fromkeys("ABCDEFHIJKO", VARIANT)

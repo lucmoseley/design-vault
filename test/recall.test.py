@@ -15,7 +15,7 @@ SET = VAULT / "kits/recall"
 CLAUDE = VAULT / "test/claude-fake.js"
 VERSION = "2.1.358 (Claude Code)"
 CHILD_MODES = ("confirm", "critics", "match", "group", "real")
-CRITICS = ("--critics", "P=2,W,T,G", "--jobs", "1")
+CRITICS = ("--critics", "P=2,W,G", "--jobs", "1")
 
 
 def event(role, **block):
@@ -166,7 +166,7 @@ class Refusals(unittest.TestCase):
         self.assertIn("no page p99", self.refused("packets", "--pages", "p99"))
         for bad in ("X", "P=0", "P=x"):
             said = self.refused("critics", "--critics", bad, code=2)
-            self.assertIn(f"{bad}: a critic of P, W, T, G, A, B", said)
+            self.assertIn(f"{bad}: a critic of P, W, G, A, B", said)
 
     def test_a_score_before_the_second_reader_has_run_is_refused(self):
         self.assertIn("no second reader on p01", self.refused("tally"))
@@ -258,7 +258,7 @@ def judge(kit):
     found = {"findings": [{"where": "Header", "fault": "Too small."}]}
     none = {"findings": []}
     gate_replies = [{"answers": {}}] + [{"answers": answers}] * passes
-    return passes, kit.step("critics", found, none, none, none, *gate_replies)
+    return passes, kit.step("critics", found, none, none, *gate_replies)
 
 
 class Score(unittest.TestCase):
@@ -297,7 +297,7 @@ class Score(unittest.TestCase):
             self.assertEqual(got["found"][side]["fix a page"], share, side)
         self.assertEqual(got["found"]["P x2"]["tokens a page"], 4)
         self.assertEqual(got["found"]["G"]["tokens a page"], 2 * self.passes)
-        alone = {"P": [], "W": [], "T": [], "G": []}
+        alone = {"P": [], "W": [], "G": []}
         self.assertEqual(hcb["full match by one critic alone"], alone)
         self.assertEqual(hcb["full match by no critic"], [])
 
@@ -329,12 +329,12 @@ class Score(unittest.TestCase):
             self.assertEqual({tuple(r) for r in rows}, {("id", "fault")})
             self.assertNotIn("p01.", (folder / "faults.json").read_text())
 
-    def test_the_vault_critics_are_told_of_the_shots_they_get(self):
-        for call in self.judged[2:4]:
-            self.assertNotIn("No change for the sake", call["prompt"])
-            self.assertIn("shot-01", call["prompt"])
-            self.assertNotIn("desktop-", call["prompt"])
-            self.assertNotIn("{EXTRA_FILES}", call["prompt"])
+    def test_the_whole_page_critic_is_told_of_the_shots_it_gets(self):
+        prompt = self.judged[2]["prompt"]
+        self.assertNotIn("No change for the sake", prompt)
+        self.assertIn("shot-01", prompt)
+        self.assertNotIn("desktop-", prompt)
+        self.assertNotIn("{EXTRA_FILES}", prompt)
 
 
 # #944
@@ -351,7 +351,7 @@ class Regression(unittest.TestCase):
         kit.write("set/results-1.json", scored)
         small = {"findings": [["0", "Header: Too small."]], "tokens": 10, "cost": 1}
         clean = {"findings": [], "tokens": 10, "cost": 1}
-        kept = {c: {r: {"p01": clean} for r in "12"} for c in "TG"}
+        kept = {"G": {r: {"p01": clean} for r in "12"}}
         kept |= {c: {r: {"p01": small} for r in "12"} for c in "PW"}
         kit.write("private/replies-1.json", kept)
         kit.write("private/pages.json", [])
@@ -379,7 +379,7 @@ class Regression(unittest.TestCase):
         cls.said = kit.run("tally", *run, "--out", out).stdout
 
     def test_only_the_changed_critic_runs_again_beside_its_last_replies(self):
-        self.assertEqual(self.asked, "P=2,W=2,last-W=2,T=2,G=2")
+        self.assertEqual(self.asked, "P=2,W=2,last-W=2,G=2")
         folders = [pathlib.Path(c["cwd"]).parent.name for c in self.judged]
         self.assertEqual(folders, ["W", "W"])
 
@@ -388,7 +388,7 @@ class Regression(unittest.TestCase):
         self.assertEqual(got["digests"], self.kit.read("work/digests.json"))
         self.assertEqual(got["spent"]["critics"]["children"], 2)
         self.assertEqual(got["spent"]["scoring"]["children"], 3)
-        self.assertEqual(got["runs"], {"P": 2, "W": 2, "T": 2, "G": 2})
+        self.assertEqual(got["runs"], {"P": 2, "W": 2, "G": 2})
         self.assertEqual(self.kit.run("due", "--today", "2027-01-01").stdout, "")
 
     def test_a_score_without_the_private_pages_counts_as_no_run(self):
@@ -403,7 +403,7 @@ class Regression(unittest.TestCase):
 
     def test_the_replies_are_kept_for_the_next_run(self):
         kept = self.kit.read("private/replies-2.json")
-        self.assertEqual(set(kept), {"P", "W", "T", "G"})
+        self.assertEqual(set(kept), {"P", "W", "G"})
         self.assertEqual(kept["W"]["1"]["p01"]["findings"], [])
         said = [["0", "Header: Too small."]]
         self.assertEqual(kept["P"]["2"]["p01"]["findings"], said)
@@ -452,7 +452,7 @@ class Order(unittest.TestCase):
             with self.subTest(critic):
                 said = kit.run("critics", "--critics", critic, "--jobs", "1", code=1)
                 self.assertIn("never wrote its list", said.stdout)
-        kit.run("critics", "--critics", "O,T", "--jobs", "1")
+        kit.run("critics", "--critics", "O", "--jobs", "1")
 
 
 # #944

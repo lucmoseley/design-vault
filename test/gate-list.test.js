@@ -188,7 +188,7 @@ test("the vault's own gate holds no clash for any asset", () => {
   }
 });
 
-test("list leaves out a staged record and every record the whole-page critic, the type critic or the builder answers", () => {
+test("list leaves out a staged record and every record the whole-page critic or the builder answers", () => {
   const { out } = list(["--asset", "web-surface"], [path.join(FIXTURES, "record-clean.md")]);
   assert.deepEqual(ids(out), ["vault.edge-look", "vault.edge-script"]);
 });

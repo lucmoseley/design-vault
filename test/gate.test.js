@@ -21,15 +21,10 @@ test("the vault's store of rule records passes", () => {
   assert.match(out, /pass/);
 });
 
-test("a live record outside the pinned gate map and the pinned type-critic list that is not the builder's or the whole-page critic's fails, and so does a pinned record gone missing or moved to another answerer", () => {
+test("a live record outside the pinned gate map that is not the builder's or the whole-page critic's fails, and so does a pinned record gone missing or moved to another answerer", () => {
   const records = storeRecords().filter((q) => q.fields.status.value === "live").map((q) => [q.id, q.fields["answered-by"].value]);
   const others = records.filter(([, a]) => !["script", "code", "look"].includes(a));
-  assert.deepEqual(others.filter(([, a]) => !["builder", "whole-page", "type"].includes(a)), []);
-  const typed = [
-    "vault.heading-step", "vault.paragraph-break", "vault.dna-caps-label",
-    "vault.dashes", "vault.prose-emphasis", "vault.emphasis-cues", "vault.zero-distinct", "vault.face-roles",
-  ];
-  assert.deepEqual(others.filter(([, a]) => a === "type").map(([id]) => id).sort(), typed.sort());
+  assert.deepEqual(others.filter(([, a]) => !["builder", "whole-page"].includes(a)), []);
   assert.deepEqual(Object.fromEntries(records.filter((r) => !others.includes(r))), {
     "vault.curves-script": "script",
     "vault.curves-look": "look",
@@ -435,7 +430,7 @@ test("a clean gate file passes: and- and or-joined conditions, a dated era, an i
 
 const refusals = [
   ["missing-field.md", /:2: demo\.no-writes is missing its writes$/m],
-  ["bad-answered-by.md", /:5: demo\.critic is answered by critic, not one of script, code, look, whole-page, type, builder$/m],
+  ["bad-answered-by.md", /:5: demo\.critic is answered by critic, not one of script, code, look, whole-page, builder$/m],
   ["bad-era.md", /:9: demo\.era has an era that is neither `timeless` nor `dated <YYYY-MM-DD>`: E \(2026\)$/m],
   ["bad-date.md", /:9: demo\.date has an era .*: dated 2026-02-30$/m],
   ["duplicate-id.md", /:12: demo\.twice is already the id of a question at .*duplicate-id\.md:2$/m],
@@ -476,7 +471,7 @@ for (const [fixture, why] of refusals) {
 test("clean rule records pass: every answerer and stage, a staged record, a script owed, and inputs with their output", () => {
   const { status, out } = check("record-clean.md");
   assert.equal(status, 0, out);
-  assert.match(out, /^6 gate question\(s\) in 1 file\(s\) pass$/m);
+  assert.match(out, /^5 gate question\(s\) in 1 file\(s\) pass$/m);
 });
 
 test("a project's questions with the eight fields alone pass beside the store, the client-fit template's among them", () => {

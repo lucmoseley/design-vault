@@ -276,9 +276,9 @@ test("only a change to a record a gate list carries makes calibration due, not o
   assert.deepEqual(run(), [], "a staged record added");
   commit(vault, "2026-10-04T10:00:00Z", `${store}/content.md`, live + kept + record("vault.staged", { status: "staged", question: "Reworded?" }));
   assert.deepEqual(run(), [], "a staged record edited");
-  const others = ["builder", "whole-page", "type"].map((by) => record(`vault.${by}`, { "answered-by": by })).join("");
+  const others = ["builder", "whole-page"].map((by) => record(`vault.${by}`, { "answered-by": by })).join("");
   commit(vault, "2026-10-05T10:00:00Z", `${store}/system.md`, others);
-  assert.deepEqual(run(), [], "live builder, whole-page and type records added");
+  assert.deepEqual(run(), [], "live builder and whole-page records added");
   fs.writeFileSync(path.join(vault, store, "layout.md"), live);
   commit(vault, "2026-10-06T10:00:00Z", `${store}/content.md`, staged + kept);
   assert.deepEqual(run(), [], "a live record moved to another file");

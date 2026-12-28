@@ -11,12 +11,12 @@ parts/key*, sheet/, look/*/, exempt.txt and hidden-text.txt.
 
 It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose paths are from the round folder:
 
-  { "brief": <file>, "brief_delta": <file or null>, "copy_bans": <file or null>, "project_rules": [<file>],
+  { "brief": <file>, "brief_delta": <file or null>, "motion_kinds": <file or null>, "copy_bans": <file or null>, "project_rules": [<file>],
     "examples": <critic-examples.js's output, or null>,
     "pages": { <candidate>: <its page: a path, or a url> },
     "not_made": { <candidate>: { <question id>: <why the candidate has nothing for it> } } }
 
-A question of BY_HAND, on a round where a candidate's page has that part, needs the page driven, so it stays with
+A question of BY_HAND_WHERE_COUNTED, each by the critic-facts.py count that says a page has its part, on a round where a candidate's page has that part, needs the page driven, so it stays with
 subagents: those go to gate/hand[-<n>].txt with their prompt, and the confined critics are not asked them.
 
 It writes gate/critic-a[-<n>].json, -b and -c, for gate.js tally. A critic already written is skipped, so a rerun
@@ -52,6 +52,7 @@ REPLY = "\nReply with only that JSON object in a ```json fence, and nothing afte
 SHARED = {
     "brief": "brief.md",
     "brief_delta": "brief-delta.md",
+    "motion_kinds": "motion-kinds.md",
     "copy_bans": "copy-bans.md",
 }
 RULES = "project-rules.md"
@@ -85,8 +86,7 @@ NEEDS = {
     "vault.text-style-count": (MARKUP, RULES),
     "vault.whole-target-look": (STATES,),
 }
-# each by the facts.json count that says the page has the part
-BY_HAND = {
+BY_HAND_WHERE_COUNTED = {
     "vault.auth-paste-look": "passwords",
     "vault.dialog-default-look": "dialogs",
     "vault.form-help": "forms",
@@ -104,7 +104,6 @@ SHEETS = runner.SHEETS_PER_DISPATCH
 
 
 def entries_of(text):
-    """The list's questions, each id with its lines."""
     out, at = {}, None
     for line in text.splitlines():
         asked = QUESTION.match(line)
@@ -156,7 +155,8 @@ def by_hand(questions, counts):
     return [
         q
         for q in questions
-        if q in BY_HAND and any(c.get(BY_HAND[q]) for c in counts.values())
+        if q in BY_HAND_WHERE_COUNTED
+        and any(c.get(BY_HAND_WHERE_COUNTED[q]) for c in counts.values())
     ]
 
 
@@ -215,7 +215,6 @@ def fill_candidate(folder, name, listed, out, *, needs, reasons):
 
 
 def missing_inputs(work, questions, reasons):
-    """Each question's input that is not in the child's folder, by candidate."""
     return [
         f"{name}: {q} needs {need}"
         for name, given in reasons.items()
@@ -275,7 +274,6 @@ def is_answer(a):
 
 
 def unanswered(reply, asked, parts):
-    """The reply's faults; `parts` is each candidate's part ids."""
     given = reply.get("answers")
     if not isinstance(given, dict):
         return ["answers is not an object of candidates"]
