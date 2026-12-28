@@ -82,6 +82,32 @@ READS, one value per element:
                        where no row follows
   edge-contrast        the higher contrast of its fill or its top border
                        against its backdrop
+  accent-contrast      its accent-color over its backdrop, in WCAG contrast
+  own-text             1 where it holds text of its own outside a drawing, not
+                       only a child's, else 0
+  link-in-text         1 where it is in a link with other words beside it in the
+                       same block, else 0
+  selection-set        1 where a ::selection rule fills its own text, else 0
+  selection-contrast, selection-distance  its selected text over the
+                       selection's fill in WCAG contrast, and that fill against
+                       its ground in CIEDE2000
+  paint:fill, paint:edge, paint:icon, paint:strongest  a colour it is drawn in:
+                       its background, its most colourful border, the most
+                       colourful paint of the icons in it, a nested link's or
+                       button's aside, and the most colourful of the three
+  shade:least, shade:most, shade:chroma  over every colour its fill shows, its
+                       gradient's stops, its ::before and ::after and its
+                       animation's keyframes included: the least and the most
+                       WCAG contrast with its backdrop, and the highest OKLCH
+                       chroma
+  switch:own           1 where it is a switch in use that the page draws itself,
+                       else 0: role=switch, input[switch], or a checkbox drawn
+                       as a pill
+  switch:on, switch:off, switch:contrast  the colour of a switch's track in each
+                       state, and the on track over its ground in WCAG contrast.
+                       The state the page does not show is set for the read and
+                       put back; where that changes nothing, another switch on
+                       the page showing it stands in, else it is not judged
   webfont, synthesised 1 where its first family is a loaded web face, and
                        where that face lacks its weight or style
   pixels:chroma-share C  the share of its drawn pixels of OKLCH chroma C or more.
@@ -104,9 +130,10 @@ reads may be joined by per, minus or times: style:line-height per
 style:font-size. Two decl: colours may be joined by on, the first's WCAG
 contrast over the second; a translucent second is composited onto both black
 and white, and the lower ratio kept: decl:color on decl:background-color. A
-style, ground, backdrop or decl read may end "as oklch-l", "as
-oklch-c", "as oklch-h", "as alpha" or "as luminance", read off the colour by
-colour_space.py.
+style, ground, backdrop, decl, paint, switch:on or switch:off read may end "as
+oklch-l", "as oklch-c", "as oklch-h", "as alpha" or "as luminance", read off the
+colour by colour_space.py, or "as hex", which writes it one way whatever colour
+space it was set in.
 
 MUST, what each value must meet:
   = V, != V                 equal as text, or as numbers where V is one
@@ -188,7 +215,18 @@ colour_space = siblings.load(
 
 SEP = " | "
 SOURCES = ("css", "role", "part")
-NAMED_READS = ("style", "authored", "resolved", "attr", "face", "decl", "pixels")
+NAMED_READS = (
+    "style",
+    "authored",
+    "resolved",
+    "attr",
+    "face",
+    "decl",
+    "pixels",
+    "paint",
+    "shade",
+    "switch",
+)
 CASCADE_READS = ("authored", "resolved")
 KEYWORD_READS = (
     "count",
@@ -214,6 +252,12 @@ KEYWORD_READS = (
     "page-contrast",
     "page-tint",
     "edge-contrast",
+    "accent-contrast",
+    "own-text",
+    "link-in-text",
+    "selection-set",
+    "selection-contrast",
+    "selection-distance",
     "webfont",
     "synthesised",
     "media",
@@ -225,7 +269,13 @@ READ_FORMS = (
     + " or one of "
     + ", ".join(KEYWORD_READS)
 )
-COLOUR_READS = ("style", "ground", "backdrop", "decl")
+COLOUR_READS = ("style", "ground", "backdrop", "decl", "paint", "switch")
+PARTS_OF = {
+    "paint": ("fill", "edge", "icon", "strongest"),
+    "shade": ("least", "most", "chroma"),
+    "switch": ("own", "on", "off", "contrast"),
+}
+UNCOLOURED = (("switch", "own"), ("switch", "contrast"))
 TEXT_READS = (
     *CASCADE_READS,
     "face",
@@ -242,6 +292,13 @@ COMBINE = ("per", "minus", "times", "on")
 WITHIN = ("parent", "column", "ground")
 PIXEL_STATS = ("chroma-share",)
 MUST_FORMS = "=, !=, in, not in, matches, not matches, >=, <=, >, <, between, within N% of, multiple of, present or absent"
+CONTRASTS = (
+    "contrast",
+    "fill-contrast",
+    "page-contrast",
+    "accent-contrast",
+    "selection-contrast",
+)
 EPS = 1e-6  # guess, #501
 PLACES = 4  # guess, #501
 BASE_UNIT = {"length": "px", "time": "ms", "percent": "%"}
@@ -260,7 +317,7 @@ FACE_DESCRIPTORS = (
     "descent-override",
     "line-gap-override",
 )
-LENSES = ("oklch-l", "oklch-c", "oklch-h", "alpha", "luminance")
+LENSES = ("oklch-l", "oklch-c", "oklch-h", "alpha", "luminance", "hex")
 COMPARE = (">=", "<=", "!=", ">", "<", "=")
 NUMERIC = (">=", "<=", ">", "<", "between")
 # Computed "normal" letter- and word-spacing is no added space:
@@ -346,7 +403,7 @@ def _fits(select, read):
 
 def _textual(read):
     if read.op or read.lens:
-        return False
+        return read.lens == "hex"
     return read.kind in TEXT_READS or (read.kind == "style" and "+" in read.name)
 
 
@@ -446,9 +503,13 @@ def _simple(text):
             raise TableError(f"pixels:{name} wants a number, e.g. 0.05") from None
     elif kind not in NAMED_READS or not name:
         raise TableError(f"READS wants {READ_FORMS}")
+    if name not in PARTS_OF.get(kind, (name,)):
+        raise TableError(f"{kind}: reads {', '.join(PARTS_OF[kind])}")
     if kind == "face" and name not in FACE_DESCRIPTORS:
         raise TableError(f"face: reads {', '.join(FACE_DESCRIPTORS)}")
-    if lens is not None and (kind not in COLOUR_READS or lens not in LENSES):
+    if lens is not None and (
+        kind not in COLOUR_READS or lens not in LENSES or (kind, name) in UNCOLOURED
+    ):
         raise TableError(f"only {', '.join(COLOUR_READS)} take as {' / '.join(LENSES)}")
     if pseudo is not None and (
         kind != "style" or not re.fullmatch(r"::[a-z-]+", pseudo)
@@ -710,6 +771,132 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
       for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
     }
   };
+  const ownText = (el) => !el.closest('svg') && [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.data));
+  const linkInText = (el) => {
+    const link = el.closest('a[href]');
+    if (!link) return false;
+    let block = link.parentElement;
+    while (block && block !== document.body && getComputedStyle(block).display.startsWith('inline')) block = block.parentElement;
+    const words = document.createTreeWalker(block ?? link, NodeFilter.SHOW_TEXT);
+    while (words.nextNode()) if (/\p{L}/u.test(words.currentNode.data) && !words.currentNode.parentElement.closest('a[href]')) return true;
+    return false;
+  };
+  const selectionOf = (el) => {
+    if (!ownText(el)) return null;
+    const s = getComputedStyle(el, '::selection'), fill = rgba(s.backgroundColor);
+    return fill?.[3] ? { ink: rgba(s.color) ?? [0, 0, 0, 255], fill: over(fill, ground(el)) } : null;
+  };
+  const pseudosOf = (el) => ['::before', '::after'].map((p) => getComputedStyle(el, p)).filter((s) => !/^(none|normal)$/.test(s.content) && s.display !== 'none');
+  const visible = (c) => c !== null && c[3] > 0;
+  const SHAPES = 'path, circle, ellipse, rect, line, polyline, polygon, use, text';
+  const paintsOf = (el, name) => {
+    const cs = getComputedStyle(el), masked = (s) => s.maskImage !== 'none';
+    const fill = () => (masked(cs) || el.closest('svg') ? [] : [rgba(cs.backgroundColor)]).filter(visible).map((c) => over(c, ground(el.parentElement)));
+    const edge = () => ['Top', 'Right', 'Bottom', 'Left'].filter((side) => parseFloat(cs[`border${side}Width`]) > 0 && !/^(none|hidden)$/.test(cs[`border${side}Style`]))
+      .map((side) => rgba(cs[`border${side}Color`])).filter(visible).map((c) => over(c, ground(el.parentElement)));
+    const icon = () => {
+      const inside = [el, ...el.querySelectorAll('*')].filter((e) => {
+        const control = e.closest('a, button, [role=button]');
+        return (!control || control.contains(el)) && !e.closest('defs, clipPath, mask, symbol') && (e === el || drawn(e));
+      });
+      const shapes = inside.filter((e) => e.closest('svg') && e.matches(SHAPES)).flatMap((e) => { const s = getComputedStyle(e); return [s.fill, s.stroke]; });
+      const masks = inside.filter((e) => !e.closest('svg')).flatMap((e) => [getComputedStyle(e), ...pseudosOf(e)]).filter(masked).map((s) => s.backgroundColor);
+      return [...shapes, ...masks].map(rgba).filter(visible).map((c) => over(c, ground(el)));
+    };
+    return { fill, edge, icon, strongest: () => [...fill(), ...edge(), ...icon()] }[name]();
+  };
+  // Computed colours serialise as functions, never as names: https://www.w3.org/TR/css-color-4/#serializing-color-values
+  const stopsOf = (image) => (/gradient\(/.test(image) ? image.match(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color)\([^()]*\)/g) ?? [] : []);
+  const shadesOf = (el) => {
+    const cs = getComputedStyle(el), under = ground(el.parentElement);
+    const frames = el.getAnimations().flatMap((a) => a.effect?.pseudoElement ? [] : a.effect?.getKeyframes() ?? []);
+    const layer = (colours, below) => colours.map(rgba).filter(visible).flatMap((c) => below.map((b) => over(c, b)));
+    const fills = layer([cs.backgroundColor, ...frames.map((f) => f.backgroundColor)], [under]);
+    const stops = stopsOf(cs.backgroundImage), solid = stops.length > 0 && stops.every((c) => rgba(c)?.[3] === 255);
+    const own = [...(solid ? [] : fills), ...layer(stops, fills.length ? fills : [under])];
+    const all = [...own];
+    for (const s of pseudosOf(el)) all.push(...layer([s.backgroundColor, ...stopsOf(s.backgroundImage)], own.length ? own : [under]));
+    const faded = frames.map((f) => parseFloat(f.opacity)).filter((o) => o < 1);
+    return all.flatMap((c) => [c, ...faded.map((o) => over([...c.slice(0, 3), 255 * o], under))]);
+  };
+  const SWITCHES = '[role=switch], input[type=checkbox]';
+  const TRACK = { shape: [1.2, 3.5], tall: [8, 60], round: 0.4, climb: 3, letters: 3 }; // guess, #948
+  const between = (n, [low, high]) => n >= low && n <= high;
+  const switches = new Map();
+  const isOn = (el) => (el.matches('input') ? el.checked : el.getAttribute('aria-checked') === 'true');
+  const drawnInState = (el, on, draw) => {
+    const undo = [];
+    if (el.matches('input')) {
+      const was = el.checked;
+      el.checked = on;
+      undo.push(() => { el.checked = was; });
+    }
+    const put = (e, name, value) => {
+      const was = e.getAttribute(name);
+      if (value === null) e.removeAttribute(name); else e.setAttribute(name, value);
+      undo.push(() => { if (was === null) e.removeAttribute(name); else e.setAttribute(name, was); });
+    };
+    if (el.hasAttribute('aria-checked')) put(el, 'aria-checked', String(on));
+    for (const e of [el, ...el.querySelectorAll('*')]) {
+      if (/^(un)?checked$/.test(e.getAttribute('data-state') ?? '')) put(e, 'data-state', on ? 'checked' : 'unchecked');
+      if (e.hasAttribute('data-checked') || e.hasAttribute('data-unchecked')) { put(e, 'data-checked', on ? '' : null); put(e, 'data-unchecked', on ? null : ''); }
+    }
+    try { return draw(); } finally {
+      undo.reverse().forEach((back) => back());
+      getComputedStyle(el).color;
+    }
+  };
+  const trackOf = (el) => {
+    let root = el;
+    if (el.matches('input')) for (let n = 0; n < TRACK.climb && root.parentElement && root.parentElement !== document.body
+      && root.parentElement.querySelectorAll('input, button, select, textarea, a, [role=switch]').length === 1; n++) root = root.parentElement;
+    const named = el.matches('[role=switch], [switch]');
+    const pills = [];
+    for (const host of [root, ...root.querySelectorAll('*')]) {
+      if (host.closest('svg') || !drawn(host)) continue;
+      const box = host.getBoundingClientRect();
+      for (const pseudo of [null, '::before', '::after']) {
+        const s = getComputedStyle(host, pseudo);
+        if (pseudo && (/^(none|normal)$/.test(s.content) || s.display === 'none')) continue;
+        const [w, h] = pseudo ? [parseFloat(s.width), parseFloat(s.height)] : [box.width, box.height];
+        const radius = parseFloat(s.borderTopLeftRadius) * (s.borderTopLeftRadius.endsWith('%') ? h / 100 : 1);
+        if (!visible(rgba(s.backgroundColor)) || !between(h, TRACK.tall) || !between(w / h, TRACK.shape)) continue;
+        if ((!pseudo && letters(host).length > TRACK.letters) || (!named && !(radius >= TRACK.round * h))) continue;
+        pills.push({ host, pseudo, area: w * h });
+      }
+    }
+    return pills.sort((a, b) => b.area - a.area)[0] ?? null;
+  };
+  const switchOf = (el) => {
+    if (!switches.has(el)) switches.set(el, readSwitch(el));
+    return switches.get(el);
+  };
+  const readSwitch = (el) => {
+    const none = { own: 0 };
+    if (!el.matches(SWITCHES) || el.matches(':disabled') || el.closest('[aria-disabled=true]')) return none;
+    if (el.matches('input') && drawn(el) && getComputedStyle(el).appearance !== 'none') return none;
+    const still = new CSSStyleSheet();
+    still.replaceSync('*, ::before, ::after { transition: none !important; }');
+    document.adoptedStyleSheets.push(still);
+    try {
+      const track = drawnInState(el, true, () => trackOf(el)) ?? drawnInState(el, false, () => trackOf(el));
+      if (!track) return { own: el.matches('[role=switch], [switch]') && drawn(el) ? 1 : 0 };
+      const under = ground(track.pseudo ? track.host : track.host.parentElement);
+      const fill = () => over(rgba(getComputedStyle(track.host, track.pseudo).backgroundColor) ?? [0, 0, 0, 0], under);
+      const on = drawnInState(el, true, fill), off = drawnInState(el, false, fill);
+      return { own: 1, under, on, off, now: isOn(el), fixed: String(on) === String(off) };
+    } finally { document.adoptedStyleSheets = document.adoptedStyleSheets.filter((s) => s !== still); }
+  };
+  const switchRead = (el, name) => {
+    const s = switchOf(el);
+    if (name === 'own') return { value: s.own };
+    if (!s.on) return { value: null, why: 'no filled track was found' };
+    const state = name === 'off' ? 'off' : 'on';
+    const shows = (one) => one.on && (!one.fixed || one.now === (state === 'on'));
+    const from = [el, ...document.querySelectorAll(SWITCHES)].map(switchOf).find(shows);
+    if (!from) return { value: null, why: `its ${state} look is set by a script, and no switch on the page shows it` };
+    return name === 'contrast' ? { pair: [from.on, s.under] } : { value: shown(from[state]), rgba: from[state] };
+  };
   const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
   const textRuns = (el, own) => {
     const runs = [];
@@ -823,6 +1010,24 @@ const rowsOf = (els, kept, { reads, groups, stash, places }) => {
         if (edge && parseFloat(tcs.borderTopWidth) > 0 && tcs.borderTopStyle !== 'none') pairs.push([over(edge, back), back]);
         return { pairs };
       }
+      case 'accent-contrast': {
+        const accent = rgba(tcs.accentColor), back = ground(target.parentElement);
+        return accent ? { pair: [over(accent, back), back] } : { value: null, why: `not a colour: '${tcs.accentColor}'` };
+      }
+      case 'own-text': return { value: ownText(target) ? 1 : 0 };
+      case 'link-in-text': return { value: linkInText(target) ? 1 : 0 };
+      case 'selection-set': return { value: selectionOf(target) ? 1 : 0 };
+      case 'selection-contrast': {
+        const s = selectionOf(target);
+        return s ? { pair: [over(s.ink, s.fill), s.fill] } : { value: null, why: 'no ::selection rule fills it' };
+      }
+      case 'selection-distance': {
+        const s = selectionOf(target);
+        return s ? { pair: [s.fill, ground(target)] } : { value: null, why: 'no ::selection rule fills it' };
+      }
+      case 'paint': return { paints: paintsOf(target, read.name) };
+      case 'shade': return { shades: shadesOf(target), under: ground(target.parentElement) };
+      case 'switch': return switchRead(target, read.name);
       case 'webfont': return { value: loadedFaces().some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs)) ? 1 : 0 };
       case 'synthesised': {
         if (tcs.fontSynthesisWeight === 'none' && tcs.fontSynthesisStyle === 'none') return { value: 0 };
@@ -1653,13 +1858,13 @@ def _one(read, row):
     got = row["by"][_spec(read)]
     if got.get("why"):
         return got["value"], got["why"]
-    if read.kind in ("contrast", "fill-contrast", "page-contrast"):
+    if read.kind in CONTRASTS or (read.kind, read.name) == ("switch", "contrast"):
         a, b = got["pair"]
         return round(colour_space.contrast(_hex(a), _hex(b)), PLACES), None
     if read.kind == "page-tint":
         a, b = got["pair"]
         return round(colour_space.tint(_hex(a), _hex(b)), PLACES), None
-    if read.kind in ("fill-distance", "row-distance"):
+    if read.kind in ("fill-distance", "row-distance", "selection-distance"):
         a, b = got["pair"]
         return round(
             colour_space.de2000(colour_space.lab(_hex(a)), colour_space.lab(_hex(b))), 4
@@ -1669,6 +1874,10 @@ def _one(read, row):
             max(colour_space.contrast(_hex(a), _hex(b)) for a, b in got["pairs"]),
             PLACES,
         ), None
+    if read.kind == "shade":
+        return _shade(read, got["shades"], got["under"])
+    if read.kind == "paint":
+        got = _strongest(got["paints"])
     if read.kind == "pixels":
         return _pixels(read, got["histogram"])
     value = got["value"]
@@ -1678,6 +1887,8 @@ def _one(read, row):
         return None, f"not a colour: {value!r}"
     r, g, b, a = got["rgba"]
     hex_ = f"#{r:02x}{g:02x}{b:02x}"
+    if read.lens == "hex":
+        return hex_, None
     if read.lens == "alpha":
         return round(a / 255, PLACES), None
     if read.lens == "luminance":
@@ -1688,6 +1899,28 @@ def _one(read, row):
 
 def _hex(rgba):
     return "#{:02x}{:02x}{:02x}".format(*rgba[:3])
+
+
+def _chroma(rgba):
+    return colour_space.oklch(_hex(rgba))[1]
+
+
+def _strongest(paints):
+    if not paints:
+        return {"value": None}
+    rgba = max(paints, key=_chroma)
+    return {"value": _hex(rgba), "rgba": rgba}
+
+
+def _shade(read, shades, under):
+    if not shades:
+        return None, "it paints no fill"
+    if read.name == "chroma":
+        return round(max(_chroma(c) for c in shades), PLACES), None
+    pick = min if read.name == "least" else max
+    return round(
+        pick(colour_space.contrast(_hex(c), _hex(under)) for c in shades), PLACES
+    ), None
 
 
 def _pixels(read, histogram):

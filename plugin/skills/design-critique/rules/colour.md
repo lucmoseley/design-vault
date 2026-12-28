@@ -1013,7 +1013,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - inputs: the text's size and weight
 - output: under 24 px (18.66 px bold), OKLCH chroma 0.08 or more, from a dark step of the hue, lightness about 0.5; at or above it, a lighter or softer step is free down to the 3:1 floor
 - target: Give small coloured text a dark, saturated step of its hue; keep lighter and softer steps for large text.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#strength-of-coloured-text
 - ledger: COL-21
 - status: staged
@@ -1046,7 +1046,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - inputs: the status; the ground's lightness
 - output: OKLCH hue: error 20 to 40; warning 50 to 95, and for an icon or edge on a light ground its orange end, about 50; success 125 to 165; information 215 to 265, or a neutral grey; emergency 20 to 45, as a solid fill darker than the error colour, with white text
 - target: Give each status its hue from the lookup, a lightness for each scheme, and where the brand hue falls in a status's band, shift the status within its band until `vault.colour-distance` passes.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#a-hue-for-each-status
 - ledger: COL-62
 - status: staged
@@ -1079,7 +1079,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - stage: treatment
 - target: Fill the on track with the action colour, or green where the action colour is red or orange or fails 3:1 on the ground; keep the off track grey, and let the handle's place show the state too.
 - parts: switch
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#a-switch-that-is-on
 - ledger: COL-68
 - status: staged
@@ -1095,7 +1095,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: treatment
 - target: Set `accent-color` on the root from the action colour token, with a lighter value in the dark scheme where the light one falls under 3:1 there.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#browser-drawn-controls
 - ledger: COL-69
 - status: staged
@@ -1160,7 +1160,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - inputs: the ground under the skeleton
 - output: contrast with the ground 1.05 to 1.75:1, about 1.2:1 by default; a shimmer moves between two values inside that range
 - target: Fill skeleton blocks with the neutral one or two steps from the ground, tinted as the page's greys are, with a value for each colour scheme.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#loading-skeletons
 - ledger: COL-93
 - status: staged
@@ -1191,7 +1191,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: treatment
 - target: Set selected text to a pale tint of the main hue with the page's text colour on it, and to a dark tint with light text on dark grounds.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/role-colours.md#selected-text
 - ledger: COL-102
 - status: staged
