@@ -91,3 +91,4 @@
 {"id":"R941-1","issue":941,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/941#issuecomment-8135865696","governs":["plugin/skills/design-round/references/gate-check.md"]}
 {"id":"R938-1","issue":938,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/938#issuecomment-8136070552","governs":["plugin/skills/design-round/scripts/check-access.py"]}
 {"id":"R938-2","issue":938,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/938#issuecomment-8136071218","governs":["plugin/skills/design-round/scripts/access-schemes.py","plugin/skills/design-round/scripts/gate-form.js"]}
+{"id":"R823-1","issue":823,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/823#issuecomment-8130246567","governs":[]}
