@@ -1,0 +1,919 @@
+import contextlib
+import json
+import os
+import pathlib
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(__file__)
+sys.path.insert(0, HERE)
+import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+import localhost  # noqa: E402
+
+SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
+SCRIPT = os.path.join(SCRIPTS, "check-layout.py")
+sys.path.insert(0, SCRIPTS)
+import siblings  # noqa: E402
+
+layout = siblings.load(SCRIPTS, "check-layout.py")
+records = siblings.load(SCRIPTS, "layout-records.py")
+
+ALWAYS = ("phone-width", "line-length", "content-width")
+TEXT = "Weight, sets and reps, written down after each set so none is lost. "
+PARTS = {"badge": ".badge", "tag": ".tag", "card": ".card", "dialog": ".dialog"}
+SWEEP_S = 300  # guess, #957
+
+
+def page_of(body, css="", *, lang="en", head=""):
+    return (
+        f'<!doctype html><html lang="{lang}"><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width, initial-scale=1">'
+        f"{head}<style>*{{box-sizing:border-box}}"
+        "body,ul,ol,h1,h2,h3,p,form,table{margin:0;padding:0}ul{list-style:none}"
+        f"body{{font:16px/24px sans-serif}}{css}</style></head><body>{body}</body></html>\n"
+    )
+
+
+def line_of(mode):
+    for line in pathlib.Path(layout.TABLE).read_text().splitlines():
+        if f"| {mode} |" in line:
+            return line
+    raise KeyError(mode)
+
+
+class Spacing(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        stack = contextlib.ExitStack()
+        cls.addClassCleanup(stack.close)
+        cls.browser = stack.enter_context(layout.runner.chromium())
+        cls.folder = pathlib.Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        (cls.folder / "parts.json").write_text(json.dumps({"declared": PARTS}))
+
+    def judged(self, mode, body, css="", *, widths=(1280,), head="", more=(), url=None):
+        (self.folder / "page.html").write_text(page_of(body, css, head=head))
+        table = self.folder / "one.table"
+        table.write_text("\n".join(map(line_of, dict.fromkeys((*ALWAYS, mode)))) + "\n")
+        _, at = layout.parse(
+            [
+                *(url or str(self.folder / "page.html"), "--out", str(self.folder)),
+                *("--records", "--table", str(table)),
+                *("--parts", str(self.folder / "parts.json"), *more),
+            ]
+        )
+        rec = layout.Records(at)
+        viewer = layout.Viewer(self.browser, at, rec)
+        for width in widths:
+            rec.take(layout.at_width(viewer, at, width, rec)[4])
+        layout.records_after(self.browser, at, rec, viewer.page_as, tick=lambda **_: 0)
+        for opened in viewer.pages.values():
+            opened.context.close()
+        faults = [
+            (w, f["subject"], f["detail"])
+            for w, found in [*rec.found.items(), *rec.in_views]
+            for f in found
+            if f["kind"] == mode
+        ]
+        line = at.checks[mode]
+        got = records.answers({mode: line}, {mode: faults}, rec.seen, rec.unmet)
+        return got[line.id], faults or rec.unmet.get(mode)
+
+    def assert_answer(self, answer, mode, body, css="", **how):
+        got, faults = self.judged(mode, body, css, **how)
+        self.assertEqual(got, answer, faults)
+        return faults
+
+    def assert_fault(self, says, mode, body, css="", **how):
+        faults = self.assert_answer("fail", mode, body, css, **how)
+        self.assertRegex(" / ".join(f"{s} {d}" for _, s, d in faults), says)
+        return faults
+
+
+BLOCKS = (
+    "<header><a href='/'>Log</a></header><main>"
+    "<section id=a><h2>Gym</h2><p>Log each set.</p></section>"
+    "<section id=b><h2>Food</h2><p>Log each meal.</p></section></main>"
+    "<footer><p>Made in Lisbon</p></footer>"
+)
+
+
+class LargeSpaces(Spacing):
+    PHONE = "@media(max-width:599px){{{}}}"
+
+    def assert_spaces(self, answer, desk, phone, body=BLOCKS, **how):
+        css = desk + self.PHONE.format(phone)
+        return self.assert_answer(answer, "large-spaces", body, css, **how)
+
+    def test_a_large_space_between_half_and_four_fifths_on_a_phone_passes(self):
+        for phone in (40, 56, 64):
+            with self.subTest(phone):
+                self.assert_spaces(
+                    "pass", "#a{padding:80px 0 0}", f"#a{{padding:{phone}px 0 0}}"
+                )
+
+    def test_one_kept_whole_or_cut_past_half_fails(self):
+        for phone, share in ((80, 100), (72, 90), (32, 40), (0, 0)):
+            with self.subTest(phone):
+                faults = self.assert_spaces(
+                    "fail", "#a{padding:80px 0 0}", f"#a{{padding:{phone}px 0 0}}"
+                )
+                self.assertEqual([w for w, *_ in faults], [390])
+                self.assertRegex(
+                    " ".join(faults[0][1:]),
+                    f"^header and main sit {phone} px apart, {share}% of the 80 px",
+                )
+
+    def test_a_space_under_40_px_stays_as_it_is(self):
+        self.assert_spaces("no match", "#a{padding:39px 0 0}", "")
+
+    def test_the_space_drawn_counts_however_it_is_made(self):
+        desk = "#a{padding-bottom:30px}#b{padding-top:30px}"
+        for phone in (
+            "#b{padding-top:6px}",
+            "section#a{padding:0;margin-bottom:36px}section#b{padding:0}",
+        ):
+            with self.subTest(phone):
+                self.assert_spaces("pass", desk, phone)
+        self.assert_spaces("fail", desk, "")
+
+    def test_a_stacks_gap_is_a_space(self):
+        self.assert_spaces(
+            "fail",
+            "main{display:flex;flex-direction:column;gap:48px}",
+            "",
+            "<main><p>1</p><p>2</p></main>",
+        )
+
+    def test_a_space_no_rule_sets_is_left_out(self):
+        body = "<main><div class=f><p>Log</p><p class=end>Later</p></div></main>"
+        column = ".f{display:flex;flex-direction:column;height:300px}"
+        for css in (
+            column + ".end{margin-top:auto}",
+            column + ".f{justify-content:space-between}",
+        ):
+            with self.subTest(css):
+                self.assert_spaces("no match", css, "", body)
+        self.assert_spaces("fail", column + ".end{margin-top:90px}", "", body)
+        body = "<main><div class=f><p>Log</p></div><p>Later</p></main>"
+        self.assert_spaces("no match", ".f{min-height:300px}", "", body)
+
+    def test_a_grids_gutter_is_no_space_between_blocks(self):
+        body = f"<main><div class=g>{'<p>Gym</p>' * 6}</div></main>"
+        css = ".g{display:grid;grid-template-columns:1fr 1fr;gap:48px}"
+        self.assert_spaces("no match", css, css, body)
+
+    def test_a_rule_between_rows_ends_the_space(self):
+        body = "<main><div class=r>Gym</div><div class=r>Food</div></main>"
+        css = ".r{{padding:{}px 0;border-bottom:1px solid}}"
+        self.assert_spaces("no match", css.format(20), "", body)
+        self.assert_spaces("fail", ".r{padding:20px 0}", "", body)
+
+    def test_a_filled_box_keeps_its_own_spaces(self):
+        body = f"<main><div class=b><p>{TEXT * 9}</p></div></main>"
+        css = ".b{background:#dde;padding:48px 0 32px}"
+        faults = self.assert_spaces("fail", css, "", body)
+        self.assertRegex(faults[0][2], "^keeps 48 px above its content, 100%")
+        self.assertEqual(len(faults), 1)
+        faults = self.assert_spaces(
+            "fail", ".b{background:#dde;padding:32px 0 48px}", "", body
+        )
+        self.assertRegex(faults[0][2], "^keeps 4[89] px below its content, 100%")
+        self.assert_spaces(
+            "no match", ".b{background:#dde;min-height:900px;padding:48px 0}", "", body
+        )
+
+    def test_an_embedded_frame_is_content(self):
+        body = "<main><div class=b><p>Log</p><iframe srcdoc=Gym></iframe></div></main>"
+        css = ".b{background:#dde;padding:12px}iframe{display:block;height:300px;border:0}"
+        self.assert_spaces("no match", css, "", body)
+
+    def test_a_filled_box_centring_or_stretched_past_its_text_is_left_out(self):
+        body = "<main><div class=b><p>Log</p></div><div class=c><p>Gym</p></div></main>"
+        fill = ".b{background:#dde;height:300px;display:grid;align-content:center}"
+        self.assert_spaces("no match", fill, "", body)
+        row = "main{display:flex}.b{background:#dde}.c{height:300px}"
+        self.assert_spaces("no match", row, "", body)
+
+    def test_room_for_a_ratio_or_a_fixed_bar_is_no_space_between_blocks(self):
+        body = "<header>Log</header><main><div class=v></div><p>Log</p></main><nav class=t>Gym</nav>"
+        css = (
+            "header{position:fixed;top:0;left:0;right:0;height:64px}main{padding:80px 0}"
+            ".v{height:0;padding-bottom:56.25%;background:#dde}.t{position:fixed;bottom:0}"
+        )
+        self.assert_spaces("no match", css, "", body)
+        self.assert_spaces("fail", css.replace("fixed;top", "relative;top"), "", body)
+
+    def test_blocks_side_by_side_on_one_of_the_two_are_not_compared(self):
+        body = "<main><p>Log</p><p id=t>Later</p></main>"
+        css = "main{display:flex;gap:24px}#t{margin-top:64px}"
+        self.assert_spaces("no match", css, "main{display:block}", body)
+
+    def test_a_device_range_with_no_phone_is_not_judged(self):
+        self.assert_spaces(
+            "not judged",
+            "#a{padding:80px 0 0}",
+            "",
+            more=("--devices", "1024-1920"),
+        )
+
+
+class BlockSpace(Spacing):
+    def gap(self, gap, inside=12, **how):
+        css = (
+            f"section h2{{margin-bottom:{inside}px}}main{{padding:{gap}px 0}}"
+            f"#a{{margin-bottom:{gap}px}}"
+        )
+        return ("block-space", BLOCKS, css), how
+
+    def test_each_width_holds_its_own_floor(self):
+        for width, floor in ((1280, 32), (800, 24), (390, 20)):
+            with self.subTest(width):
+                at, how = self.gap(floor, widths=(width,))
+                self.assert_answer("pass", *at, **how)
+                at, how = self.gap(floor - 4, widths=(width,))
+                faults = self.assert_fault(f"under the {floor} px floor", *at, **how)
+                self.assertEqual(len(faults), 3, faults)
+
+    def test_a_dense_view_takes_24_px_at_any_width_from_600(self):
+        at, how = self.gap(24, more=("--brief", "density=dense"))
+        self.assert_answer("pass", *at, **how)
+        self.assert_answer("fail", *at)
+
+    def test_blocks_no_further_apart_than_the_groups_inside_fail(self):
+        at, how = self.gap(48, inside=48)
+        self.assert_fault("no more than the 48 px usual between groups", *at, **how)
+        at, how = self.gap(48, inside=40)
+        self.assert_answer("pass", *at, **how)
+
+    def test_a_filled_bands_own_padding_is_its_space(self):
+        self.assert_answer(
+            "pass",
+            "block-space",
+            BLOCKS,
+            "section,header,footer{padding:16px}section{background:#eef}",
+        )
+
+    def test_a_list_of_cards_and_an_article_of_paragraphs_are_no_page_blocks(self):
+        for body in (
+            "<main><article class=card><h2>1</h2></article><article class=card><h2>2</h2></article></main>",
+            f"<main><h1>Log</h1><p>{TEXT}</p><p>{TEXT}</p></main>",
+        ):
+            with self.subTest(body):
+                self.assert_answer(
+                    "no match", "block-space", body, "main>*{margin-bottom:12px}"
+                )
+
+    def test_sections_inside_a_wrapper_are_the_page_blocks(self):
+        body = BLOCKS.replace("<section id=a>", "<h1>Log</h1><div><section id=a>")
+        body = body.replace("</main>", "</div></main>")
+        css = "#a{margin-bottom:%dpx}main{padding:40px 0}h1{margin-bottom:40px}"
+        self.assert_answer("pass", "block-space", body, css % 40)
+        self.assert_fault("#a and .*#b sit 16 px", "block-space", body, css % 16)
+
+    def test_a_one_line_breadcrumb_is_no_block(self):
+        body = BLOCKS.replace("<main>", "<main><nav><a href=/>Home</a></nav>")
+        css = "main{padding:40px 0}#a{margin:17px 0 40px}"
+        self.assert_answer("pass", "block-space", body, css)
+        body = body.replace("Home</a>", "Home</a><br><a href=/1>Gym</a>")
+        self.assert_answer("fail", "block-space", body, css)
+
+    def test_a_picture_across_the_screen_parts_the_blocks_itself(self):
+        body = "<header><a href='/'>Log</a></header><main><svg width=100% height=200></svg></main>"
+        self.assert_answer("no match", "block-space", body, "svg{display:block}")
+
+
+class ColumnLines(Spacing):
+    BODY = f"<main><div id=c><p>{TEXT * 3}</p><p>{TEXT * 8}</p><p>{TEXT * 4}</p></div></main>"
+
+    def test_paragraphs_a_whole_line_or_nothing_apart_pass(self):
+        for space in (0, 24):
+            with self.subTest(space):
+                self.assert_answer(
+                    "pass",
+                    "column-lines",
+                    self.BODY,
+                    f"#c{{columns:3}}p{{margin-bottom:{space}px}}",
+                )
+
+    def test_half_a_line_between_paragraphs_fails(self):
+        self.assert_fault(
+            r"div#c.*off level across its 3 columns.*by 12\.0 px",
+            "column-lines",
+            self.BODY,
+            "#c{columns:3}p{margin-bottom:12px}",
+        )
+
+    def test_columns_set_by_width_are_read_too(self):
+        self.assert_answer(
+            "fail", "column-lines", self.BODY, "#c{columns:400px}p{margin-bottom:12px}"
+        )
+
+    def test_text_in_one_column_is_not_judged(self):
+        self.assert_answer(
+            "no match", "column-lines", self.BODY, "#c{columns:900px}p{margin:12px}"
+        )
+
+    def test_a_list_of_links_in_columns_is_no_running_text(self):
+        body = f"<main><ul id=c>{'<li><a href=/1>Gym</a></li>' * 9}</ul></main>"
+        self.assert_answer(
+            "no match", "column-lines", body, "#c{columns:2}li{margin-bottom:9px}"
+        )
+
+    def test_cards_in_columns_are_no_running_text(self):
+        body = f"<main><div id=c>{f'<div class=card><p>{TEXT * 2}</p></div>' * 5}</div></main>"
+        css = "#c{columns:3}.card{border:1px solid;margin-bottom:9px}"
+        self.assert_answer("no match", "column-lines", body, css)
+
+    def test_a_heading_across_every_column_starts_the_lines_afresh(self):
+        body = f"<main><div id=c><p>{TEXT * 6}</p><h2>Rest</h2><p>{TEXT * 6}</p></div></main>"
+        self.assert_answer(
+            "pass", "column-lines", body, "#c{columns:2}h2{column-span:all;margin:7px}"
+        )
+
+
+class SiblingGap(Spacing):
+    BUTTONS = "<main><div id=r><button>Gym</button><button>Food</button><button>Sleep</button></div></main>"
+    LINKS = "<main><ul id=r><li><a href=/1>Gym</a></li><li><a href=/2>Food</a></li><li><a href=/3>Sleep</a></li></ul></main>"
+    ROWS = (
+        "<main><ul id=r>"
+        + "<li><svg width=60 height=60></svg><p>Bench press</p></li>" * 3
+        + "</ul></main>"
+    )
+
+    def row(self, gap):
+        return f"#r{{display:flex;gap:{gap}px}}"
+
+    def test_small_controls_sit_4_to_16_px_apart(self):
+        for gap in (4, 16):
+            self.assert_answer("pass", "sibling-gap", self.BUTTONS, self.row(gap))
+        for gap in (2, 20):
+            with self.subTest(gap):
+                self.assert_fault(
+                    f"3 small items {gap} px apart, outside 4–16 px",
+                    "sibling-gap",
+                    self.BUTTONS,
+                    self.row(gap),
+                )
+
+    def test_text_links_in_a_row_sit_16_to_40_px_apart(self):
+        self.assert_answer("pass", "sibling-gap", self.LINKS, self.row(24))
+        self.assert_fault("text links 8 px", "sibling-gap", self.LINKS, self.row(8))
+        self.assert_answer("no match", "sibling-gap", self.LINKS, "li{margin:3px}")
+
+    def test_rows_with_media_sit_12_to_32_px_apart(self):
+        css = "#r{{display:grid;gap:{}px}}li{{display:flex;gap:12px}}"
+        self.assert_answer("pass", "sibling-gap", self.ROWS, css.format(24))
+        self.assert_fault(
+            "3 larger items 40 px", "sibling-gap", self.ROWS, css.format(40)
+        )
+
+    def test_two_line_items_sit_12_to_32_px_apart(self):
+        body = f"<main><ul id=r>{'<li><h3>Gym</h3><p>Monday</p></li>' * 3}</ul></main>"
+        css = "li{{margin-bottom:{}px}}"
+        self.assert_answer("pass", "sibling-gap", body, css.format(16))
+        for gap in (4, 60):
+            self.assert_fault(
+                f"3 larger items {gap} px", "sibling-gap", body, css.format(gap)
+            )
+
+        field = body.replace("<p>Monday</p>", "<p>kg</p><input aria-label=kg>")
+        self.assert_answer(
+            "no match",
+            "sibling-gap",
+            field,
+            css.format(24) + "input{display:block;height:44px}",
+        )
+        ruled = css.format(0) + "li{padding:20px 0;border-bottom:1px solid}"
+        self.assert_answer("no match", "sibling-gap", body, ruled)
+
+    def test_uneven_gaps_fail(self):
+        css = self.row(8) + "button:last-child{margin-left:4px}"
+        self.assert_fault(
+            "8 px to 12 px apart, not one gap", "sibling-gap", self.BUTTONS, css
+        )
+
+    def test_joined_split_and_evenly_shared_sets_are_left_out(self):
+        for css in (
+            self.row(0),
+            self.row(8) + "button:last-child{margin-left:auto}",
+            self.row(8) + "button:last-child{margin-left:24px}",
+            self.row(8)
+            + "#r{width:200px}button{width:60px}button:last-child{margin-left:auto}",
+        ):
+            with self.subTest(css):
+                got, faults = self.judged("sibling-gap", self.BUTTONS, css)
+                self.assertNotEqual(got, "fail", faults)
+        self.assert_answer(
+            "no match",
+            "sibling-gap",
+            self.LINKS,
+            "#r{display:flex}li{flex:1;text-align:center}",
+        )
+
+
+class ControlPadding(Spacing):
+    ICON = "<svg width={0} height={0}><path d='M0 0h9'/></svg>"
+
+    def test_a_badge_keeps_its_sides_and_ends(self):
+        body = "<main><span class=badge>New</span></main>"
+        css = ".badge{{display:inline-block;background:#dde;padding:{}}}"
+        self.assert_answer("pass", "control-padding", body, css.format("2px 8px"))
+        self.assert_fault(
+            "2 px on the left", "control-padding", body, css.format("2px")
+        )
+        self.assert_fault(
+            "12 px on the top", "control-padding", body, css.format("12px 8px")
+        )
+        self.assert_answer("no match", "control-padding", body)
+
+    def test_an_icon_sits_4_to_8_px_from_its_label_in_a_badge(self):
+        body = f"<main><span class=badge>{self.ICON.format(12)}<b>New</b></span></main>"
+        css = ".badge{{display:inline-flex;align-items:center;background:#dde;padding:2px 8px;gap:{}px}}"
+        self.assert_answer("pass", "control-padding", body, css.format(4))
+        self.assert_fault(
+            "icon 12 px from its label", "control-padding", body, css.format(12)
+        )
+
+    def test_a_text_button_in_a_cell_keeps_its_own_gap(self):
+        body = f"<main><table><tr><td><button>{self.ICON.format(12)}<b>Edit</b></button></table></main>"
+        css = "td{border:1px solid;padding:8px}button{display:flex;gap:12px}"
+        self.assert_answer("pass", "control-padding", body, css)
+        self.assert_fault(
+            "icon 12 px from its label",
+            "control-padding",
+            body.replace("button", "span"),
+            css.replace("button", "span"),
+        )
+
+    def test_an_icon_button_pads_its_icon_4_to_12_px_all_round(self):
+        body = f"<main><button aria-label=Close>{self.ICON.format(20)}</button></main>"
+        css = "svg{{display:block}}button{{border:0;background:#dde;padding:{}px}}"
+        self.assert_answer("pass", "control-padding", body, css.format(12))
+        self.assert_fault(
+            "20 px on the left.*icon button", "control-padding", body, css.format(20)
+        )
+
+    def test_a_field_pads_its_sides_4_to_16_px(self):
+        body = "<main><input aria-label=Name></main>"
+        css = "input{{border:1px solid #777;padding:8px {}px}}"
+        self.assert_answer("pass", "control-padding", body, css.format(12))
+        for sides in (2, 24):
+            with self.subTest(sides):
+                self.assert_fault(
+                    f"{sides} px on the left.*as a field",
+                    "control-padding",
+                    body,
+                    css.format(sides),
+                )
+
+    def test_a_fields_side_holding_an_icon_is_left_out(self):
+        body = f"<main><div>{self.ICON.format(20)}<input aria-label=Find></div></main>"
+        css = "div{position:relative;width:200px}svg{position:absolute;left:12px;top:8px}input{border:1px solid #777;padding:8px 12px 8px 40px;width:100%}"
+        self.assert_answer("pass", "control-padding", body, css)
+
+    def test_a_table_cell_keeps_its_sides_and_ends(self):
+        body = "<main><table id=t><tr><td>Bench</td><td>80</td></tr><tr><td>Row</td><td>60</td></tr></table></main>"
+        css = "table{{border-collapse:collapse}}tr{{border-bottom:1px solid #777}}td{{padding:{}}}"
+        self.assert_answer("pass", "control-padding", body, css.format("8px 12px"))
+        self.assert_fault(
+            "2 px on the top.*with 3 more",
+            "control-padding",
+            body,
+            css.format("2px 12px"),
+        )
+        flush = css.format("8px 12px") + "td:first-child{padding-left:0}"
+        self.assert_answer("pass", "control-padding", body, flush)
+        self.assert_fault(
+            "0 px on the left",
+            "control-padding",
+            body,
+            flush + "table{border:1px solid}",
+        )
+
+
+class BoxPadding(Spacing):
+    def box(self, css, name="note", **how):
+        body = f"<main><div class={name}><p>{TEXT * 4}</p></div></main>"
+        return ("box-padding", body, f".{name}{{width:400px;{css}}}"), how
+
+    def test_text_keeps_12_px_from_a_boxs_edge(self):
+        at, _ = self.box("background:#eef;padding:12px")
+        self.assert_answer("pass", *at)
+        at, _ = self.box("background:#eef;padding:8px 12px")
+        self.assert_fault("8 px from its top edge.*under 12 px", *at)
+
+    def test_a_dense_view_takes_8_px(self):
+        dense = {"more": ("--brief", "density=dense")}
+        at, how = self.box("border:1px solid;padding:8px", **dense)
+        self.assert_answer("pass", *at, **how)
+        at, how = self.box("border:1px solid;padding:4px", **dense)
+        self.assert_fault("under 8 px, as a box in a dense view", *at, **how)
+
+    def test_a_card_and_a_dialog_take_their_own_ranges(self):
+        for name, good, small, large in (
+            ("card", 20, 12, 40),
+            ("dialog", 32, 16, 64),
+        ):
+            with self.subTest(name):
+                at, _ = self.box(f"border:1px solid;padding:{good}px", name)
+                self.assert_answer("pass", *at)
+                at, _ = self.box(f"border:1px solid;padding:{small}px", name)
+                self.assert_fault(f"{small} px from its left edge", *at)
+                at, _ = self.box(f"border:1px solid;padding:{large}px", name)
+                self.assert_fault("from its nearest edge, over", *at)
+
+    def test_a_panel_takes_the_cards_range_and_a_page_wide_one_the_dialogs(self):
+        body = f"<main><section><h2>Week</h2><p>{TEXT * 2}</p></section></main>"
+        css = "main{{padding:24px}}section{{border:1px solid;padding:{}px;{}}}"
+        self.assert_answer(
+            "pass", "box-padding", body, css.format(20, "") + "main{max-width:408px}"
+        )
+        for width in (390, 800):
+            at = {"widths": (width,)}
+            self.assert_answer("pass", "box-padding", body, css.format(32, ""), **at)
+        for width, good, bad in (("width:400px", 20, 12), ("", 32, 16)):
+            with self.subTest(width):
+                self.assert_answer("pass", "box-padding", body, css.format(good, width))
+                self.assert_fault(
+                    f"{bad} px from its left edge.*panel",
+                    "box-padding",
+                    body,
+                    css.format(bad, width),
+                )
+
+    def test_a_side_rule_or_a_painted_word_makes_no_box(self):
+        for css in (
+            "border-left:4px solid;padding-left:16px",
+            "background:linear-gradient(red,blue) text;color:transparent",
+        ):
+            with self.subTest(css):
+                at, _ = self.box(css)
+                self.assert_answer("no match", *at)
+
+    def test_a_legend_on_its_fieldsets_border_is_left_out(self):
+        body = (
+            f"<main><fieldset><legend>Set</legend><p>{TEXT * 4}</p></fieldset></main>"
+        )
+        css = "fieldset{{width:400px;border:1px solid;padding:{}px}}"
+        self.assert_answer("pass", "box-padding", body, css.format(16))
+        self.assert_answer("fail", "box-padding", body, css.format(4))
+
+    def test_cards_padded_unlike_each_other_fail(self):
+        body = f"<main>{f'<div class=card><p>{TEXT * 3}</p></div>' * 3}</main>"
+        css = ".card{border:1px solid;width:400px;padding:16px}"
+        self.assert_answer("pass", "box-padding", body, css)
+        self.assert_fault(
+            "pads its side 24 px, where the page's other boxes of its kind take 16 px",
+            "box-padding",
+            body,
+            css + ".card:last-child{padding:16px 24px}",
+        )
+
+    def test_a_band_across_the_page_and_an_unpainted_box_are_no_box(self):
+        for css in ("width:auto;background:#eef", "padding:2px"):
+            with self.subTest(css):
+                at, _ = self.box(css)
+                self.assert_answer("no match", *at)
+
+    def test_a_one_line_list_row_with_a_fill_is_no_box(self):
+        body = "<main><ul><li>Gym</li><li id=on>Food</li></ul></main>"
+        css = "main{width:600px}li{margin-bottom:4px}#on{background:#dde;padding:4px}"
+        self.assert_answer("no match", "box-padding", body, css)
+
+
+class GutterWidth(Spacing):
+    CARDS = f"<main><div id=g>{f'<div class=card><h3>Day</h3><p>{TEXT}</p></div>' * 3}</div></main>"
+    GRID = "#g{{display:grid;grid-template-columns:repeat(3,1fr);gap:{}px}}.card{{border:1px solid}}"
+    SPLIT = f"<main><div id=g><p>{TEXT * 4}</p><svg></svg></div></main>"
+
+    def test_like_columns_take_a_gutter_by_width(self):
+        for width, good, bad in ((1280, 32, 40), (390, 24, 28)):
+            with self.subTest(width):
+                at = {"widths": (width,)}
+                self.assert_answer(
+                    "pass", "gutter-width", self.CARDS, self.GRID.format(good), **at
+                )
+                self.assert_fault(
+                    f"3 like columns {bad} px apart, outside",
+                    "gutter-width",
+                    self.CARDS,
+                    self.GRID.format(bad),
+                    **at,
+                )
+
+    def test_unlike_blocks_take_up_to_80_px(self):
+        css = "#g{{display:flex;gap:{}px}}#g>*{{flex:1}}"
+        self.assert_answer("pass", "gutter-width", self.SPLIT, css.format(64))
+        self.assert_fault(
+            "2 unlike columns 96 px", "gutter-width", self.SPLIT, css.format(96)
+        )
+
+    def test_text_and_an_image_of_one_class_are_unlike(self):
+        body = f"<main><div id=g><div class=c><p>{TEXT * 4}</p></div><div class=c><svg width=300></svg></div></div></main>"
+        css = "#g{{display:flex;gap:{}px}}.c{{flex:1}}"
+        self.assert_answer("pass", "gutter-width", body, css.format(64))
+        self.assert_answer("fail", "gutter-width", body, css.format(96))
+
+    def test_columns_parted_by_their_own_padding_are_read(self):
+        body = f"<main><div id=g>{f'<div class=c><p>{TEXT * 3}</p></div>' * 3}</div></main>"
+        css = "#g{{display:flex}}.c{{flex:1;padding:0 {}px}}"
+        self.assert_answer("pass", "gutter-width", body, css.format(12))
+        self.assert_fault("3 like columns 100 px", "gutter-width", body, css.format(50))
+
+    def test_a_rule_between_columns_ends_the_gutter(self):
+        body = f"<main><div id=g>{f'<div class=c><p>{TEXT * 3}</p></div>' * 3}</div></main>"
+        css = "#g{display:flex}.c{flex:1;padding:0 24px}"
+        self.assert_answer(
+            "pass", "gutter-width", body, css + ".c+.c{border-left:1px solid}"
+        )
+        self.assert_answer(
+            "pass",
+            "gutter-width",
+            body,
+            css + ".c:not(:last-child){border-right:1px solid}",
+        )
+        self.assert_answer("fail", "gutter-width", body, css)
+
+    def test_a_column_set_off_from_the_rest_shares_no_gutter(self):
+        css = "#g{display:flex;gap:24px}.card{border:1px solid;flex:1}.card:last-child{margin-left:100px}"
+        self.assert_answer("pass", "gutter-width", self.CARDS, css)
+
+    def test_pictures_alone_take_a_gutter_from_2_px(self):
+        body = f"<main><div id=g>{'<svg></svg>' * 3}</div></main>"
+        self.assert_answer("pass", "gutter-width", body, self.GRID.format(2))
+
+    def test_a_flex_row_of_columns_unevenly_apart_fails(self):
+        css = "#g{display:flex;gap:16px}.card{border:1px solid;flex:1}.card:last-child{margin-left:8px}"
+        self.assert_fault(
+            "16 px to 24 px apart, not one gutter", "gutter-width", self.CARDS, css
+        )
+
+    def test_a_row_of_chips_or_words_is_no_grid(self):
+        css = "#g{display:flex;gap:6px}#g>*{border:1px solid;width:60px}"
+        for tag in ("button", "span"):
+            with self.subTest(tag):
+                body = (
+                    f"<main><div id=g>{f'<{tag}>Bench press</{tag}>' * 3}</div></main>"
+                )
+                self.assert_answer("no match", "gutter-width", body, css)
+
+    def test_columns_joined_with_no_gap_are_left_out(self):
+        self.assert_answer("no match", "gutter-width", self.CARDS, self.GRID.format(0))
+
+
+class SideMargin(Spacing):
+    def margin(self, side, width):
+        return (
+            self.assert_answer,
+            (
+                "side-margin",
+                f"<main><p>{TEXT * 8}</p></main>",
+                f"main{{padding:0 {side}px}}",
+            ),
+            {"widths": (width,)},
+        )
+
+    def test_text_keeps_its_margin_at_each_width(self):
+        for width, good, bad in (
+            (390, (16, 24), (8, 32)),
+            (800, (16, 32), (8, 40)),
+            (1280, (24, 80), (16,)),
+        ):
+            for side in good:
+                with self.subTest(width=width, side=side):
+                    check, at, how = self.margin(side, width)
+                    check("pass", *at, **how)
+            for side in bad:
+                with self.subTest(width=width, side=side):
+                    check, at, how = self.margin(side, width)
+                    check("fail", *at, **how)
+
+    def test_a_control_at_the_screens_right_edge_fails(self):
+        body = "<header><button>Menu</button></header><main><p>Log</p></main>"
+        css = "main{padding:24px}header{display:flex;justify-content:end}"
+        self.assert_fault(
+            "button sits 0 px from the viewport's right edge",
+            "side-margin",
+            body,
+            css,
+        )
+
+    def test_a_skip_link_kept_above_the_page_is_left_out(self):
+        body = f"<header><a class=s href=#m>Skip</a></header><main id=m><p>{TEXT * 9}</p></main>"
+        css = (
+            "header{height:40px}main{padding:16px}.s{position:absolute;left:4px;top:0}"
+        )
+        at = {"widths": (390,)}
+        self.assert_answer("fail", "side-margin", body, css, **at)
+        css += ".s{transform:translateY(-100%)}"
+        self.assert_answer("pass", "side-margin", body, css, **at)
+
+    def test_a_card_or_a_capped_container_starts_the_content(self):
+        for css in (
+            "main{padding:16px}div{border:1px solid;padding:24px}",
+            "main{padding:16px}div{max-width:280px;margin:auto}",
+        ):
+            with self.subTest(css):
+                self.assert_answer(
+                    "pass",
+                    "side-margin",
+                    f"<main><div><p>{TEXT * 4}</p></div></main>",
+                    css,
+                    widths=(390,),
+                )
+
+    def test_centred_content_owes_no_top_of_the_range(self):
+        body = "<main><p>Log each set.</p></main>"
+        for css in (
+            "main{display:flex;justify-content:center}",
+            "main{display:grid;justify-items:center}",
+            "p{width:min(200px,100% - 32px);margin:auto}",
+        ):
+            with self.subTest(css):
+                self.assert_answer("pass", "side-margin", body, css, widths=(390,))
+        body += "<footer><p>Terms</p><p>Privacy</p></footer>"
+        css = "main{padding:16px}footer{display:flex;gap:16px;justify-content:center}"
+        self.assert_answer("pass", "side-margin", body, css, widths=(390,))
+        body = f"<main><svg></svg><div><p>{TEXT * 9}</p></div></main>"
+        for css in (
+            "main{display:grid;justify-items:center}svg{width:100%}div{width:600px}",
+            "svg{width:100%}div{padding:0 max(24px,50% - 300px)}",
+        ):
+            with self.subTest(css):
+                self.assert_answer("pass", "side-margin", body, css, widths=(800,))
+        body = "<main><p>Log each set.</p></main>"
+        for css in ("p{margin:0 40px}", "p{margin-left:40px}"):
+            with self.subTest(css):
+                self.assert_answer("fail", "side-margin", body, css, widths=(390,))
+
+    def test_content_beside_a_menu_owes_no_top_of_the_range(self):
+        body = f"<div class=w><nav><a href=/1>Gym</a></nav><main><p>{TEXT * 4}</p></main></div>"
+        css = ".w{display:grid;grid-template-columns:200px 1fr;gap:24px;padding:24px}"
+        self.assert_answer("pass", "side-margin", body, css, widths=(800,))
+
+    def test_a_row_that_scrolls_sideways_and_a_side_rail_are_left_out(self):
+        body = f"<nav><a href=/1>Gym</a></nav><main><div class=s><p>{TEXT * 9}</p></div><p>Log</p></main>"
+        css = "body{display:flex}nav{height:600px;width:80px;padding:4px}main{flex:1;min-width:0;padding-right:24px}.s{overflow-x:auto;margin-right:-24px}.s p{white-space:nowrap}"
+        self.assert_answer("pass", "side-margin", body, css)
+
+
+class ColumnSpan(Spacing):
+    MAIN = "main{max-width:1200px;margin:auto}"
+
+    def test_running_text_spans_two_thirds_at_most(self):
+        body = f"<main><section><p>{TEXT * 20}</p></section></main>"
+        self.assert_answer(
+            "pass", "column-span", body, self.MAIN + "p{max-width:800px}"
+        )
+        self.assert_fault("with running text", "column-span", body, self.MAIN)
+        self.assert_answer("no match", "column-span", body, self.MAIN, widths=(1010,))
+
+    def test_a_reading_page_takes_the_width_its_role_gives(self):
+        body = f"<main><p>{TEXT * 20}</p></main>"
+        reading = {"more": ("--brief", "page=reading")}
+        css = "main{{max-width:{}px;margin:auto}}"
+        self.assert_answer("fail", "column-span", body, css.format(800))
+        self.assert_answer("pass", "column-span", body, css.format(800), **reading)
+        self.assert_answer("fail", "column-span", body, css.format(1000), **reading)
+
+    def test_a_menu_beside_the_main_content_counts_in_the_pages_width(self):
+        body = f"<div class=w><nav><a href=/1>Gym</a></nav><main><p>{TEXT * 20}</p></main></div>"
+        css = ".w{display:grid;grid-template-columns:200px 1fr;gap:24px}p{max-width:850px}"
+        self.assert_answer("pass", "column-span", body, css, widths=(1400,))
+        css += "main{max-width:900px}"
+        self.assert_answer("fail", "column-span", body.replace("nav", "div"), css)
+
+    def test_a_forms_fields_span_two_thirds_at_most(self):
+        body = (
+            "<main><form><input aria-label=Name><input aria-label=Mail></form></main>"
+        )
+        css = self.MAIN + "input{display:block;width:100%}"
+        self.assert_answer("pass", "column-span", body, css + "form{max-width:480px}")
+        self.assert_fault("form.*a form's fields", "column-span", body, css)
+
+    def test_a_supporting_column_takes_a_quarter_to_a_third(self):
+        body = "<div id=p><main><h1>Log</h1></main><aside><p>Next</p></aside></div>"
+        css = "#p{{display:grid;gap:24px;grid-template-columns:{}}}"
+        self.assert_answer("pass", "column-span", body, css.format("2fr 1fr"))
+        self.assert_answer("pass", "column-span", body, css.format("3fr 1fr"))
+        for tracks in ("1fr 1fr", "6fr 1fr"):
+            with self.subTest(tracks):
+                self.assert_fault(
+                    "aside takes", "column-span", body, css.format(tracks)
+                )
+
+    def test_like_items_take_equal_shares(self):
+        body = GutterWidth.CARDS
+        css = ".card{{border:1px solid}}#g{{display:grid;gap:16px;grid-template-columns:{}}}"
+        self.assert_answer("pass", "column-span", body, css.format("1fr 1fr 1fr"))
+        self.assert_fault(
+            "not an equal share", "column-span", body, css.format("2fr 1fr 1fr")
+        )
+
+
+class TranslatedColumn(Spacing):
+    WORD = "Trainingsfortschrittsaufzeichnung"
+    HEAD = '<link rel=alternate hreflang=de href="de.html">'
+    GONE = '<link rel=alternate hreflang=fr href="gone.html">'
+
+    def served(self, css, *, word=WORD, lang="de"):
+        css += "h2{font-size:16px}"
+        (self.folder / "de.html").write_text(
+            page_of(f"<main><h2>{word}</h2></main>", css, lang=lang)
+        )
+        return "translated-column", "<main><h2>Log</h2></main>", css
+
+    def test_a_column_holding_its_longest_word_in_each_language_passes(self):
+        at = self.served("h2{width:320px}")
+        self.assert_answer("pass", *at, head=self.HEAD)
+
+    def test_a_word_broken_with_no_hyphen_fails_in_its_language(self):
+        at = self.served("h2{width:120px;overflow-wrap:anywhere}")
+        faults = self.assert_fault(
+            f"h2 breaks '{self.WORD}' across lines with no hyphen, in de",
+            *at,
+            head=self.HEAD,
+        )
+        self.assertIn(390, {w for w, *_ in faults})
+
+    def test_a_word_past_its_columns_side_fails(self):
+        self.assert_fault(
+            "narrower than its longest word",
+            *self.served("h2{width:120px}"),
+            head=self.HEAD,
+        )
+
+    def test_a_break_its_language_allows_passes(self):
+        css = "h2{width:120px;overflow-wrap:anywhere;"
+        for word, more in (
+            (self.WORD, "hyphens:auto}"),
+            ("Trainings&shy;fort&shy;schritts&shy;auf&shy;zeich&shy;nung", "}"),
+            ("筋力トレーニングの記録を毎日つける", "}"),
+        ):
+            with self.subTest(word):
+                self.assert_answer(
+                    "pass", *self.served(css + more, word=word), head=self.HEAD
+                )
+
+    def test_a_raised_first_letter_is_no_break(self):
+        at = self.served("h2{width:320px}h2::first-letter{font-size:64px}")
+        self.assert_answer("pass", *at, head=self.HEAD)
+
+    def test_a_language_page_that_answers_an_error_is_not_judged(self):
+        at = self.served("h2{width:320px}")
+        with localhost.served(directory=self.folder) as origin:
+            said = self.assert_answer(
+                "not judged", *at, head=self.GONE, url=f"{origin}/page.html"
+            )
+        self.assertIn("answers 404", said)
+
+    def test_a_page_in_one_language_has_no_match(self):
+        at = self.served("h2{width:120px}")
+        self.assert_answer("no match", *at)
+
+    def test_a_language_it_cannot_open_is_not_judged(self):
+        at = self.served("h2{width:320px}")
+        for href, why in (
+            ("https://example.com/de/", "on another site"),
+            ("gone.html", "answers nothing"),
+        ):
+            with self.subTest(href):
+                head = f'<link rel=alternate hreflang=de href="{href}">'
+                said = self.assert_answer("not judged", *at, head=head)
+                self.assertIn(why, said)
+
+
+class Program(unittest.TestCase):
+    def test_a_run_on_the_live_table_answers_the_spacing_records(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "page.html")
+            page.write_text(page_of(BLOCKS, "main{padding:8px 0}"))
+            r = child.run(
+                [
+                    *(sys.executable, SCRIPT, str(page), "--out", f"{folder}/out"),
+                    *("--widths", "1280-1280", "--records", "--brief", "density=open"),
+                ],
+                timeout=SWEEP_S,
+            )
+            self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+            got = json.loads(pathlib.Path(folder, "out", "layout.json").read_text())
+        self.assertEqual(got["records"]["answers"]["vault.block-space"], "fail")
+        self.assertEqual(got["records"]["answers"]["vault.side-margin"], "fail")
+        self.assertRegex(r.stdout, r"\nvault\.block-space: fail\n")
+
+    def test_column_span_without_the_line_it_reads_is_refused(self):
+        with tempfile.TemporaryDirectory() as folder:
+            table = pathlib.Path(folder, "t.table")
+            table.write_text(f"{line_of('phone-width')}\n{line_of('column-span')}\n")
+            r = child.run(
+                [sys.executable, SCRIPT, "x.html", "--out", folder, "--records"]
+                + ["--table", str(table)],
+                timeout=SWEEP_S,
+            )
+        self.assertEqual(r.returncode, 2)
+        self.assertRegex(r.stderr, "no content-width line, which column-span needs")
+
+
+if __name__ == "__main__":
+    child.main()

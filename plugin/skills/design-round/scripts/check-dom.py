@@ -117,15 +117,16 @@ are written onto it as attributes, for attr: lines to read:
                          or a badge: the marker's font size over its text's
   data-vault-dot-size    on a list item with a drawn dot for its bullet, in place
                          of data-vault-marker-size: the dot's width over its
-                         text's size. A drawn dot is an empty ::before as wide
-                         as it is tall, filled or a round ring, at most 1.5
-                         times its text's size and set before its first line,
-                         with nothing drawn on it. A drawn dot, or a bullet
-                         typed in an element of its own, is a list bullet only
-                         where every item has one, in one colour or its text's;
-                         no line joins them (a timeline); no item is a card;
-                         and not every item opens on a time or holds a heading,
-                         picture or control
+                         text's size. A drawn dot is an empty element, or an
+                         empty ::before of the item or of an element inside
+                         it, as wide as it is tall, filled or a round ring, at
+                         most 1.5 times its text's size and set before its
+                         first line, with nothing drawn on it and no box around
+                         it. A drawn dot, or a bullet typed in an element of
+                         its own, is a list bullet only where every item has
+                         one, in one colour or its text's; no line joins them
+                         (a timeline); no item is a card; and not every item
+                         opens on a time or holds a heading, picture or control
   data-vault-marker-colour on either item: text where the marker's colour, a
                          drawn dot's being its fill's or its ring's, is its
                          item's text's or another grey of the page's plain
@@ -837,7 +838,8 @@ MARKER_COLOURS_JS = (
   const drawn = [...document.querySelectorAll('li')].flatMap((li) => {
     const before = getComputedStyle(li, '::before');
     return [getComputedStyle(li, '::marker').color, before.color, before.backgroundColor, before.borderTopColor,
-      ...[...li.querySelectorAll('*')].map((el) => getComputedStyle(el).color)];
+      ...[...li.querySelectorAll('*')].flatMap((el) => [getComputedStyle(el), getComputedStyle(el, '::before')]
+        .flatMap((cs) => [cs.color, cs.backgroundColor, cs.borderTopColor]))];
   });
   return Object.fromEntries([...new Set(drawn)].map((colour) => [colour, rgba(colour)]));
 }
@@ -1085,6 +1087,7 @@ LISTS_JS = (
     return { ...found, ...made, kind: made.kind === 'icon' ? 'icon' : found.kind };
   };
 
+  const isClear = (li, lines, { left, right }) => lines.every((r) => (isRtl(li) ? r.right <= left + EDGE : r.left >= right - EDGE));
   const spanBullet = (li) => {
     const [first, ...rest] = textNodes(li, 'ul, ol'), el = first?.parentElement;
     return rest.length && el !== li && BULLET.test(first.data) && !/\*/.test(first.data) && el.textContent.trim() === first.data.trim() ? first : null;
@@ -1111,23 +1114,53 @@ LISTS_JS = (
     const top = side === '::before' ? box(el).top + inset('Top') : box(el).bottom - inset('Bottom') - height;
     return { cs, width, height, left, right: left + width, top, bottom: top + height, lifted: false };
   };
-  const drawnDot = (li) => {
-    const dot = pseudoBox(li, '::before'), words = textNodes(li, 'ul, ol')[0];
-    if (!dot || !words || !/^"/.test(dot.cs.content) || stringOf(unspoken(dot.cs.content)).trim()) return null;
-    const { cs, width, height } = dot, size = sizeOf(words), corner = cs.borderTopLeftRadius;
-    const ringed = px(cs.borderTopWidth) > 0 && !transparent(cs.borderTopColor);
+  const elementBox = (el) => {
+    const { width, height, left, right, top, bottom } = box(el);
+    return { cs: css(el), width, height, left, right, top, bottom, lifted: true };
+  };
+  const isHollow = (el) => el instanceof HTMLElement && !el.childElementCount && !el.textContent.trim() && drawn(el);
+  const partsOf = (li) => [li, ...[...li.querySelectorAll('*')].filter((el) => el.closest('ul, ol') === li.parentElement)];
+  const saidBy = (cs) => (/^"/.test(cs.content) ? stringOf(unspoken(cs.content)).trim() : null);
+  const isPainted = ({ cs }) => filled(cs) || cs.backgroundImage !== 'none' || cs.maskImage !== 'none' || (!/^(none|normal)$/.test(cs.content) && saidBy(cs) !== '');
+  const marksIn = (li) => partsOf(li).flatMap((el) => [
+    { el, side: '::before', at: pseudoBox(el, '::before') },
+    { el, side: '::after', at: pseudoBox(el, '::after') },
+    ...(isHollow(el) ? [{ el, side: null, at: elementBox(el) }] : []),
+  ]).filter((mark) => mark.at);
+  const isRinged = (cs) => px(cs.borderTopWidth) > 0 && !transparent(cs.borderTopColor);
+  const dotColour = (cs) => (isRinged(cs) ? cs.borderTopColor : cs.backgroundColor);
+  const isPlainDot = ({ el, side, at: { cs, width, height } }, size) => {
+    if (side === '::after' || (side && saidBy(cs) !== '')) return false;
+    const corner = cs.borderTopLeftRadius;
     const round = /%/.test(corner) ? px(corner) >= 50 : px(corner) >= width / 2 - EDGE;
-    const colour = ringed ? cs.borderTopColor : cs.backgroundColor;
-    if (transparent(colour) || (ringed && !round) || [cs.backgroundImage, cs.maskImage, cs.clipPath].some((v) => v !== 'none')) return null;
-    if (!width || Math.abs(width - height) > EDGE || width > size * dotMost) return null;
-    const line = rectsOf([words])[0];
+    if (transparent(dotColour(cs)) || (isRinged(cs) && !round)) return false;
+    if ([cs.backgroundImage, cs.maskImage, cs.clipPath].some((v) => v !== 'none')) return false;
+    return width > 0 && Math.abs(width - height) <= EDGE && width <= size * dotMost
+      && (side || ['::before', '::after'].every((s) => { const own = pseudoBox(el, s); return !own || (saidBy(own.cs) === '' && !(own.width && own.height)); }));
+  };
+  const inBox = (li, { el, side }) => {
+    for (let at = side ? el : el.parentElement; at !== li; at = at.parentElement) if (boxed(at) || css(at).backgroundImage !== 'none') return true;
+    return false;
+  };
+  const drawnDot = (li) => {
+    const texts = textNodes(li, 'ul, ol'), words = texts[0], lines = rectsOf(texts), line = words && rectsOf([words])[0];
     if (!line) return null;
-    const middle = dot.lifted ? (dot.top + dot.bottom) / 2 : (line.top + line.bottom) / 2;
-    if (isRtl(li) ? dot.left < line.right - EDGE : dot.right > line.left + EDGE) return null;
-    if (middle < line.top || middle > line.bottom) return null;
-    const over = pseudoBox(li, '::after');
-    if (over?.lifted && over.left < dot.right && over.right > dot.left && over.top < middle && over.bottom > middle) return null;
-    return { li, words, size, colour, width, left: dot.left, right: dot.right, marker: { ...madeMarker(li, cs), kind: 'bullet', indentByText: true, colour, width } };
+    const size = sizeOf(words), marks = marksIn(li);
+    const beforeLine = ({ side, at }) => {
+      if (isRtl(li) ? at.left < line.right - EDGE : at.right > line.left + EDGE) return false;
+      const middle = (at.top + at.bottom) / 2, foot = side ? line.bottom : Math.max(...lines.map((l) => l.bottom));
+      return !at.lifted || (middle >= line.top && middle <= foot);
+    };
+    const isCovered = (dot) => {
+      const middle = dot.at.lifted ? (dot.at.top + dot.at.bottom) / 2 : (line.top + line.bottom) / 2;
+      return marks.some((other) => other !== dot && other.at.lifted && isPainted(other.at)
+        && other.at.left < dot.at.right && other.at.right > dot.at.left && other.at.top < middle && other.at.bottom > middle);
+    };
+    const dot = marks.find((mark) => isPlainDot(mark, size) && beforeLine(mark) && !inBox(li, mark) && !isCovered(mark));
+    if (!dot) return null;
+    const { cs, width, left, right } = dot.at, colour = dotColour(cs);
+    const made = madeMarker(dot.el, cs), place = isClear(li, lines, dot.at) ? made.place : 'inside';
+    return { li, words, size, colour, width, left, right, marker: { ...made, place, kind: 'bullet', indentByText: true, colour, width } };
   };
   const typedBullet = (li) => {
     const node = spanBullet(li);
@@ -1135,9 +1168,8 @@ LISTS_JS = (
     const [, ...rest] = textNodes(li, 'ul, ol'), cs = css(node.parentElement), at = rectsOf([node])[0];
     if (!at) return null;
     const { left, right, width } = at;
-    const clear = rectsOf(rest).every((r) => (isRtl(li) ? r.right <= left + EDGE : r.left >= right - EDGE));
     return { li, words: rest[0], size: sizeOf(rest[0]), colour: cs.color, width, left, right,
-      marker: { ...madeMarker(li, cs), place: clear ? 'outside' : 'inside', indentByText: true, node } };
+      marker: { ...madeMarker(li, cs), place: isClear(li, rectsOf(rest), at) ? 'outside' : 'inside', indentByText: true, node } };
   };
   const inCard = ({ li, words }) => {
     for (let at = words.parentElement; ; at = at.parentElement) {
@@ -1147,7 +1179,8 @@ LISTS_JS = (
     }
   };
   const isEntry = ({ li, words }) => li.querySelector(NOT_TEXT) || words.parentElement.closest('time');
-  const onLine = (list, items, mark) => {
+  const onLine = (list, marks) => {
+    const [mark] = marks;
     const around = [list], held = box(list);
     for (let at = list.parentElement; at && at !== root; at = at.parentElement) around.push(at);
     const crosses = (line) => line.left < mark.right + EDGE && line.right > mark.left - EDGE && line.top < held.bottom - EDGE && line.bottom > held.top + EDGE;
@@ -1164,14 +1197,14 @@ LISTS_JS = (
     const pseudos = (el, sides) => sides.map((s) => pseudoBox(el, s)).filter((b) => b && thin(b.cs, b.width, b.height));
     return around.some((el) => edged(el) || pseudos(el, ['::before', '::after']).some(crosses))
       || [list, list.parentElement].some(striped)
-      || items.some((li) => pseudos(li, ['::after']).length)
+      || marks.some(({ li }) => partsOf(li).some((el) => pseudos(el, ['::before', '::after']).some(crosses)))
       || [...list.parentElement.querySelectorAll('*')].some((el) => !el.textContent.trim() && drawn(el) && thin(css(el), box(el).width, box(el).height) && crosses(box(el)));
   };
   const madeBullets = (list, items, read) => {
     const marks = items.map(read);
     if (!marks.length || marks.includes(null)) return [];
     const colours = new Set(marks.map((m) => (m.colour === colourOf(m.words) ? 'text' : m.colour)));
-    if (colours.size > 1 || marks.every(isEntry) || marks.some(inCard) || onLine(list, items, marks[0])) return [];
+    if (colours.size > 1 || marks.every(isEntry) || marks.some(inCard) || onLine(list, marks)) return [];
     return marks.map((m) => m.marker);
   };
 

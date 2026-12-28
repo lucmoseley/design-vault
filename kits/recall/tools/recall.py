@@ -94,7 +94,10 @@ PANES = """() => [...document.querySelectorAll("body *")]
 SCROLL_PANE = """(e) => { e.scrollIntoView({ behavior: "instant", block: "nearest" });
   e.scrollBy({ top: e.clientHeight, behavior: "instant" }); }"""
 
-CLICK = """<script>addEventListener("load", () => document.querySelector({selector}).click());</script>"""
+CLICK = """<script>addEventListener("load", () => {{
+  document.querySelector({selector}).click();
+  document.documentElement.dataset.clicked = "";
+}});</script>"""
 
 SHOTS_LINE = re.compile(r"^- `shots/`: .*$", re.MULTILINE)
 SHOTS = (
@@ -195,7 +198,7 @@ def fetch_private():
         held = [r["id"] for r in got["key"] if r["source"] != "plain13"]
         if sorted(held) != sorted(listed):
             sys.exit(
-                f"comment {comment} holds {', '.join(held)}: pages.json lists {', '.join(listed)}"
+                f"comment {comment} holds {', '.join(held)}: pages.json lists {', '.join(listed)}; make its ids under private.comments match"
             )
         half = {k: half[k] + got[k] for k in half}
     dump(PRIVATE / "pages.json", half["pages"])
@@ -240,6 +243,10 @@ def shoot(page, html, out):
             tab.clock.set_fixed_time(page["clock"])
         tab.goto(html.resolve().as_uri(), wait_until="load")
         tab.wait_for_timeout(SETTLE_MS)
+        if page.get("click") and not tab.query_selector("html[data-clicked]"):
+            sys.exit(
+                f"{page['id']}: click {page['click']} finds nothing on the page; correct it in its comment"
+            )
         full = out / "full.png"
         page_shot.save(tab, str(full))
         scrolled = []
