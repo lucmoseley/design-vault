@@ -24,7 +24,7 @@ Every request carries all five headings, in plain English, each with "none" wher
 
 1. **Rules that clash** — every clash a critic or `gate/list.txt` named: both rules quoted, and what the page does now.
 2. **What we guessed** — every brief line marked inferred.
-3. **Found and not fixed** — every critic finding, gate fault and minor case left, save the whole-page critic's unrecommended minors (gate-check §3), with its severity in words, why it was left, and the research its rule record's `source:` cites, or "the critic's own judgement". Never say what a professional would think (R907-4).
+3. **Found and not fixed** — every critic finding, gate fault and minor case left, save unrecommended minors (gate-check §3), with its severity in words, why it was left, and the research its rule record's `source:` cites, or "the critic's own judgement". Never say what a professional would think (R907-4).
 4. **Questions for you** — every gate question left for the founder, with the critics' answers and the settle critic's.
 5. **Steps skipped** — every vault step skipped, stopped or not able to run, a script included, each with why. The steps the choosing drops are not skips.
 

@@ -1,7 +1,7 @@
 import re
 
 HEADING = "The look"
-LIST = re.compile(rf"^#+ {HEADING}$.*?^- \S", re.MULTILINE | re.DOTALL)
+LIST = re.compile(rf"^#+ {HEADING}[ \t]*$(?:\n(?!#).*)*?\n- \S", re.MULTILINE)
 
 
 def blocks(events):

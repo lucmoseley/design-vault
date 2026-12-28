@@ -127,7 +127,7 @@ class UsageLimit(unittest.TestCase):
 
 
 REAL_LOOK = pathlib.Path(HERE, "fixtures/look-first/transcript.jsonl")
-LIST = "## The look\n\n- Header: too small."
+LIST = "## The look \n\n- Header: too small."
 BRIEF, SHOT, RULE = "brief.md", "shots/shot-01.png", "rules/records.md"
 
 
@@ -190,7 +190,7 @@ class LookFirst(unittest.TestCase):
 
     def test_a_list_never_written_is_named(self):
         shown = [*read(BRIEF), *read(SHOT)]
-        for words in ("I have my list.", "## The look\n\nIt follows the rules."):
+        for words in ("I have my list.", "## The look\n\nLater.\n\n## Rules\n- a"):
             said = self.breaches(*shown, *wrote(words))
             self.assertEqual(said, ["never wrote its list"])
 
