@@ -137,6 +137,8 @@ vault.heading-levels | css:html:not([data-vault-contents]) where attr:data-vault
 vault.heading-levels | css:html[data-vault-contents] where attr:data-vault-heading-levels present | attr:data-vault-heading-levels | <= 4
 vault.heading-indent | css:[data-vault-heading-indents] | attr:data-vault-heading-indents | <= 1
 vault.marker-size | css:[data-vault-marker-size] | attr:data-vault-marker-size | between 0.75 and 1
+# measured: a bullet character is 0.2 to 0.37em across, #958 ruling:R958-1
+vault.marker-size | css:[data-vault-dot-size] | attr:data-vault-dot-size | between 0.15 and 0.4
 vault.marker-colour | css:[data-vault-marker-colour] | attr:data-vault-marker-colour | in text or accent
 vault.unstyled-list-role | css:$unmarked-list where style:list-style-type = none where style:list-style-image = none | parent attr:role | = list
 vault.marker-outside | css:[data-vault-marker-place] | attr:data-vault-marker-place | = outside

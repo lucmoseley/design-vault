@@ -966,6 +966,210 @@ class TheLists(unittest.TestCase):
         )
         self.assertEqual(got["u"]["indent"], "1.5")
 
+    def marker_answers(self, body, head):
+        with tempfile.TemporaryDirectory() as d:
+            got = found(local(d, f"<main>{body}</main>", f"<style>{head}</style>"))
+        return [
+            got[f"vault.{k}"]["answer"]
+            for k in (
+                "marker-size",
+                "marker-colour",
+                "marker-outside",
+                "list-indent",
+                "list-item-space",
+            )
+        ]
+
+    def test_a_drawn_dot_is_judged_as_a_bullet(self):
+        good = {
+            "size": "6px",
+            "left": "4px",
+            "pad": "24px",
+            "gap": "6px",
+            "more": "",
+        }
+        words = "<ul><li>Kettles</li><li>Irons</li></ul>"
+        cases = (
+            ({}, words, ["pass"] * 5),
+            ({"size": "18px"}, words, ["fail", "pass", "pass", "pass", "pass"]),
+            ({"size": "2px"}, words, ["fail", "pass", "pass", "pass", "pass"]),
+            (
+                {"more": "background: #0044cc;"},
+                f'{words}<a href="/x">l</a>',
+                ["pass", "fail", "pass", "pass", "pass"],
+            ),
+            (
+                {"more": "background: none; border: 1px solid #0044cc;"},
+                f'{words}<a href="/x">l</a>',
+                ["pass", "fail", "pass", "pass", "pass"],
+            ),
+            (
+                {"more": "position: static; display: inline-block;", "pad": "0"},
+                f'<ul style="width: 300px"><li>{WRAPS}</li></ul>',
+                ["pass", "pass", "fail", "no match", "no match"],
+            ),
+            ({"pad": "64px"}, words, ["pass", "pass", "pass", "fail", "pass"]),
+            ({"gap": "0"}, words, ["pass", "pass", "pass", "pass", "fail"]),
+        )
+        for change, body, answers in cases:
+            with self.subTest(change=change):
+                v = {**good, **change}
+                head = (
+                    "a { color: #0044cc } ul { list-style: none; padding: 0 } "
+                    f"li {{ position: relative; padding-left: {v['pad']} }} li + li {{ margin-top: {v['gap']} }} "
+                    f"li::before {{ content: ''; position: absolute; box-sizing: border-box; left: {v['left']}; top: 6px; "
+                    f"width: {v['size']}; height: {v['size']}; border-radius: 50%; background: #000; {v['more']} }}"
+                )
+                self.assertEqual(self.marker_answers(body, head), answers)
+
+    def test_a_bullet_typed_in_an_element_of_its_own_is_judged_as_a_bullet(self):
+        head = (
+            "a { color: #0044cc } ul { list-style: none; padding: 0 } li { display: flex; gap: 10px } "
+            "li + li { margin-top: 6px } li span { width: 8px; line-height: 1 } "
+        )
+        words = "<ul><li><span>•</span> <b>Kettles</b></li><li><span>•</span> <b>Irons</b></li></ul>"
+        cases = (
+            ("", words, ["pass"] * 5),
+            ("li span { font-size: 30px }", words, ["fail"] + ["pass"] * 4),
+            (
+                "li span { color: #0044cc }",
+                f'{words}<a href="/x">l</a>',
+                ["pass", "fail", "pass", "pass", "pass"],
+            ),
+            (
+                "li { display: block }",
+                f'<ul style="width: 300px"><li><span>•</span> {WRAPS}</li></ul>',
+                ["pass", "pass", "fail", "no match", "no match"],
+            ),
+            ("li { gap: 60px }", words, ["pass", "pass", "pass", "fail", "pass"]),
+            ("li + li { margin: 0 }", words, ["pass", "pass", "pass", "pass", "fail"]),
+        )
+        for more, body, answers in cases:
+            with self.subTest(more=more):
+                self.assertEqual(self.marker_answers(body, head + more), answers)
+
+    def test_a_typed_bullets_own_colour_is_no_text_colour(self):
+        got = main_of(
+            '<p style="color: #222222">Text</p><ul style="list-style: none; color: #222222"><li id="x"><span style="color: #999999">•</span> A</li></ul><p style="color: #666666">Quiet</p>'
+        )
+        self.assertEqual(got["x"]["marker-colour"], "grey")
+
+    def test_a_drawn_mark_that_is_no_bullet_gets_no_stamp(self):
+        dot = (
+            "ul { list-style: none; margin: 0; padding: 0 } li { position: relative; padding: 0 0 8px 24px } "
+            "li::before { content: ''; position: absolute; left: 4px; top: 6px; width: 8px; height: 8px; background: #000 } "
+        )
+        words = '<ul><li id="x">Kettles</li><li>Irons</li></ul>'
+        line = "content: ''; position: absolute; width: 2px; background: #999;"
+        cases = {
+            "a plain dot": ("", words, True),
+            "a line down each item": (
+                f"li::after {{ {line} left: 7px; top: 14px; height: 100% }}",
+                words,
+                False,
+            ),
+            "a line down the list": (
+                f"ul {{ position: relative }} ul::before {{ {line} left: 7px; top: 0; height: 100% }}",
+                words,
+                False,
+            ),
+            "a line down the list's wrapper": (
+                f"div {{ position: relative }} div::before {{ {line} left: 7px; top: 0; height: 100% }}",
+                f"<div>{words}</div>",
+                False,
+            ),
+            "a line away from the dots": (
+                f"ul {{ position: relative }} ul::before {{ {line} left: -12px; top: 0; height: 100% }}",
+                words,
+                True,
+            ),
+            "a line in the markup": (
+                "div { position: relative } i { position: absolute; left: 7px; top: 0; width: 2px; height: 100%; background: #999 }",
+                f"<div><i></i>{words}</div>",
+                False,
+            ),
+            "dots on the list's border": (
+                "ul { border-left: 2px solid #999 } li::before { left: -5px }",
+                words,
+                False,
+            ),
+            "a quote bar beside a bulleted list": (
+                "ul { border-left: 2px solid #999; padding-left: 16px }",
+                words,
+                True,
+            ),
+            "a line painted as a background": (
+                "ul { background: linear-gradient(#999, #999) 7px 0 / 2px 100% no-repeat }",
+                words,
+                False,
+            ),
+            "entries that open on a time": (
+                "",
+                '<ul><li id="x"><time>9:00</time> Tour</li><li><time>10:00</time> Lunch</li></ul>',
+                False,
+            ),
+            "entries under headings": (
+                "",
+                '<ul><li id="x"><h3>Tour</h3></li><li><h3>Lunch</h3></li></ul>',
+                False,
+            ),
+            "cards": ("li { background: #eee }", words, False),
+            "cards inside the items": (
+                "li div { box-shadow: 0 1px 2px #000 }",
+                '<ul><li id="x"><div>Dorm</div></li><li><div>Twin</div></li></ul>',
+                False,
+            ),
+            "a dot in the far corner": (
+                "li::before { left: auto; right: 4px }",
+                words,
+                False,
+            ),
+            "a dot below the text": ("li::before { top: 40px }", words, False),
+            "a colour key": (
+                "li + li::before { background: #c0392b }",
+                words,
+                False,
+            ),
+            "a dot on one item": ("li + li::before { content: none }", words, False),
+            "a bar": ("li::before { height: 20px }", words, False),
+            "an empty tick box": (
+                "li::before { background: none; border: 1px solid #000 }",
+                words,
+                False,
+            ),
+            "a disc for a picture": (
+                "li { padding-left: 60px } li::before { width: 40px; height: 40px; top: -8px }",
+                words,
+                False,
+            ),
+        }
+        for name, (more, body, read) in cases.items():
+            with self.subTest(name=name):
+                got = main_of(body, f"<style>{dot}{more}</style>")
+                self.assertEqual("marker-place" in got["x"], read)
+                self.assertEqual("dot-size" in got["x"], read)
+
+    def test_a_dot_is_placed_through_a_transform_and_right_to_left(self):
+        dot = "ul { list-style: none; padding: 0 } li { position: relative } li::before { content: ''; position: absolute; width: 6px; height: 6px; background: #000 } "
+        for more, read in (
+            (
+                "li { padding-left: 24px } li::before { left: 4px; top: 50%; transform: translateY(-50%) }",
+                True,
+            ),
+            ("li::before { left: 0; top: 6px; transform: translateX(-20px) }", True),
+            ("li::before { left: 0; top: 6px }", False),
+            (
+                "ul { direction: rtl } li { padding-right: 24px } li::before { right: 4px; top: 6px }",
+                True,
+            ),
+            ("ul { direction: rtl } li::before { left: 4px; top: 6px }", False),
+        ):
+            with self.subTest(more=more):
+                got = main_of(
+                    f'<ul><li id="x">Kettles</li></ul>', f"<style>{dot}{more}</style>"
+                )
+                self.assertEqual("dot-size" in got["x"], read)
+
     def test_a_marker_with_no_known_width_leaves_the_indent_unjudged(self):
         with tempfile.TemporaryDirectory() as d:
             url = local(d, '<ol type="i"><li>A</li></ol>')

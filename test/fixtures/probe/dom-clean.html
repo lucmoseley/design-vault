@@ -25,6 +25,10 @@ li + li { margin-top: 4px; }
 .long-items li + li { margin-top: 8px; }
 .hung { padding-left: 0; }
 .plain-list { list-style: none; padding: 0; }
+.dots { list-style: none; padding: 0; }
+.dots li { position: relative; padding-left: 1.5em; }
+.dots li + li { margin-top: 6px; }
+.dots li::before { content: ""; position: absolute; left: 4px; top: 0.5em; width: 0.35em; height: 0.35em; border-radius: 50%; background: currentColor; }
 .code { counter-reset: line; }
 .code .ln { display: block; }
 .code .ln::before { counter-increment: line; content: counter(line) / ""; margin-right: 8px; }
@@ -54,6 +58,7 @@ li + li { margin-top: 4px; }
 <ol class="long-items"><li>Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave. Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave.</li><li>A towel.</li></ol>
 <h3>What we lend</h3>
 <ul class="hung"><li>Hair dryers</li><li>Adaptors</li></ul>
+<ul class="dots" role="list"><li>Kettles</li><li>Irons</li></ul>
 <ul class="plain-list" role="list"><li>Beach</li><li>Harbour</li></ul>
 </section>
 <table class="rates"><caption>Prices per night</caption><thead><tr><th scope="col">Room</th><th scope="col">Price</th></tr></thead><tbody><tr><th scope="row">Dorm</th><td>£20</td></tr><tr><th scope="row">Twin</th><td>£45</td></tr></tbody></table>

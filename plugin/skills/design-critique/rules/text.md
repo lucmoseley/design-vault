@@ -1013,23 +1013,23 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - status: staged
 
 ### vault.marker-size
-- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place nor a step number drawn as a badge
-- question: Is each marker set at 0.75 to 1 times its item's text size?
+- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place nor a step number drawn as a badge, nor the dot of a timeline, card or colour key
+- question: Is each marker set at 0.75 to 1 times its item's text size, or, for a bullet drawn as a dot, is the dot 0.15 to 0.4 em across?
 - answered-by: script
 - writes: marker size
 - yields-to: level 2
-- source: Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026): "You can also make the list index a smaller point size", and "Look out for overlarge bullets"; the 0.75 floor is the house's; strength: expert craft range
+- source: Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026): "You can also make the list index a smaller point size", and "Look out for overlarge bullets"; the 0.75 floor is the house's; the dot's range is that rule on the bullet characters of 33 fonts, about 0.2 to 0.37 em across in regular weights, measured Dec 2026 on design-vault#958, and Tailwind Typography 0.4.1 draws its bullets at 0.33 to 0.375 em; strength: expert craft range
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Leave markers at the item's text size, or set `::marker` a little smaller, never larger.
+- target: Leave markers at the item's text size, or set `::marker` a little smaller, never larger; draw a dot at about a third of an em.
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/lists-and-headings.md#the-size-and-colour-of-a-marker
 - ledger: TXL-67
 - status: staged
 
 ### vault.marker-colour
-- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place nor a step number drawn as a badge
+- applies-when: web-surface; every bullet or list number, but not an icon in a bullet's place nor a step number drawn as a badge, nor the dot of a timeline, card or colour key
 - question: Does each marker take its item's text colour or the page's secondary text colour, or, for a bullet alone, an accent that marks no link or status?
 - answered-by: script
 - writes: marker colour
