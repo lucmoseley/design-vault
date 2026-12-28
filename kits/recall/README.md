@@ -6,8 +6,8 @@ Pages with known faults, and the script that scores the vault's critics on them 
 
 | Part | Faults | Pages | Held in |
 |---|---|---|---|
-| `luc`: what Luc caught by eye on a page a round had passed | 17 | 9 versions of the health app's pages | the private tracker |
-| `luc-unreviewed`: what he caught on a page with no earlier round on record | 6 | 5 versions | the private tracker |
+| `luc`: what Luc caught by eye on a page a round had passed | 17 on 28 Dec 2026 | 9 versions of the health app's pages | the private tracker |
+| `luc-unreviewed`: what he caught on a page with no earlier round on record | 6 on 28 Dec 2026 | 5 versions | the private tracker |
 | `hcb`: what professional judges named in the Human Creativity Benchmark | 51 | 6 landing pages, 6 desktop app screens | here |
 | `plain13`: the high and medium findings of the 13 Dec 2026 plain-critic run, scored only where a second reader agrees | 72 before that reader | 6 of the health pages | the private tracker |
 
@@ -24,9 +24,9 @@ The HCB sample was drawn at random (seed 828) from the mockup-stage landing page
 Each fault Luc names on a page, a `rejected` web-surface row of `data/corrections-log.jsonl`, becomes a case in the turn it is logged, without a question to him. Whatever the project, his cases go on the private tracker:
 
 1. Find the version he judged: its commit, on `main` or a pushed tag, the window he saw it in and the day it showed. Where the set already holds that version, reuse its page id. Where it also holds the fault, go to step 4.
-2. Post a comment on lucmoseley/design-vault-tracker#828 with one json block of `pages` and `key`, in the shape of [the last one](https://github.com/lucmoseley/design-vault-tracker/issues/828#issuecomment-8140584316), taking the next free `h` number for a new page. A page's `repo` is its clone's folder name, and `click`, where the fault shows only after one, the selector to click before the shots. A fault's `source` is `luc` where a round had passed the page, else `luc-unreviewed`; `what` says no more than his words do, and `words` quotes them.
+2. Post a comment on lucmoseley/design-vault-tracker#828 with one json block of `pages` and `key`, in the shape of [the last one](https://github.com/lucmoseley/design-vault-tracker/issues/828#issuecomment-8140584316), taking the next free `h` number for a new page. A page's `repo` is its clone's folder name, and `click`, where the fault shows only after one, the selector to click before the shots. A fault's `source` is `luc` where a round had passed the page, else `luc-unreviewed`; `what` and `where` say no more than his words do, `words` quotes them, and `ticket` is null where he spoke in session.
 3. Add the comment's id and its fault ids to `private.comments` in `pages.json`. Run `recall.py private`, then `recall.py packets --pages <id>`, and check that the shots show the fault.
-4. List the fault ids in the row's `case`. Where the page cannot be rendered, `case` is `none: ` and why.
+4. List the fault ids in the row's `case`. Where no page can be rendered, such as a brief line he reworded, `case` is `none: ` and why.
 
 `node corrections-log.js` refuses such a row with no `case`, or with an id `pages.json` does not list.
 
