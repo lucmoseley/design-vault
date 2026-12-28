@@ -352,6 +352,8 @@ class Variants(unittest.TestCase):
             ("J", set(), True),
         ):
             self.assertEqual(self.held(critic), (rules, parts), critic)
+            folder = pathlib.Path(self.calls[critic]["cwd"])
+            self.assertEqual((folder / "rules").exists(), bool(rules), critic)
             prompt = self.calls[critic]["prompt"]
             self.assertEqual("records.md" in prompt, "records.md" in rules, critic)
             if "sections.md" not in rules:
