@@ -24,7 +24,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { isText, isDate, parseRows, runGate } = require("./log-gate.js");
+const { TICKET, isText, isDate, parseRows, runGate } = require("./log-gate.js");
 const { gitIn } = require("./git-read.js");
 const { parseGate, isGateQuestion } = require("./plugin/skills/design-round/scripts/gate-form.js");
 
@@ -37,7 +37,6 @@ const FIELDS = ["date", "project", "ticket", "round", "first_pick", "reason", "c
 const ADDED_LATER = ["final_pick", "rejections", "on_weakest"];
 // #170
 const SETTLES_FROM = "2026-10-16";
-const TICKET = /^[\w.-]+\/[\w.-]+#[1-9]\d*$/;
 
 const isPick = (value) => value === null || isText(value);
 const isCount = (value) => Number.isInteger(value) && value >= 0;

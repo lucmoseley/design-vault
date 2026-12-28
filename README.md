@@ -110,6 +110,7 @@ data/styles.json    # reference aesthetic families of the modern web
 data/vault-data.js  # derived by bundle.js — never edit by hand
 data/round-log.jsonl # one row per design round: the founder's pick before the critic's, and the critic's
 data/corrections-log.jsonl # one row per correction the founder makes in a round, in his words, and his ruling on it
+data/plain-critic-log.jsonl # one row per candidate per design round: how many faults only a blind plain critic found, and how each ended
 data/calibration-log.jsonl # one row per calibration run: how far three fresh critics agreed with the founder, and each disagreement
 images/             # screenshots, site stills and site recordings (.webm)
 ingest.js           # claude -p vision extraction pipeline
@@ -121,6 +122,8 @@ critic-examples.js  # deals each design-round critic its own examples from the c
 calibration-packet.js # writes the folder a calibration run's critics read, refusing one that holds a verdict
 calibration-critic.js # runs a calibration run's three critics, each a headless claude held to one round's folder, after a canary proves the hold
 calibration-score.js # scores the critics against the founder's verdicts and writes the run's calibration-log row
+plain-critic.py     # runs a design round's blind plain critic, has a blind matcher say what only it found, and logs that
+plain-critic-log.js # the plain-critic log's gate: refuses a malformed row, or a committed one rewritten
 calibration-log.js  # the calibration log's gate: refuses a malformed row, or a committed one rewritten
 log-gate.js         # what the logs' gates share: reading a log from git, and their command line
 release-check.js    # counts the plugin/ commits the marketplace pin has not released
@@ -128,7 +131,7 @@ ledger-upkeep.js    # warns at session start when the coverage ledger's re-scan 
 ledger-stop-numbers.py # the coverage ledger's stop numbers per area, recomputed at each re-scan
 test/               # node --test suites and their fixtures
 serve.bat           # Windows one-click server
-plugin/             # the design-vault Claude Code plugin: skills design-round, design-critique, design-project and client-assets, the design-round pointer hook, design-round's Higgsfield render script and colour-key cut-out
+plugin/             # the design-vault Claude Code plugin: skills design-round, design-critique, design-project and client-assets, the design-round pointer hook, the hook that refuses a round record with no plain-critic rows, design-round's Higgsfield render script and colour-key cut-out
 skills/reference-to-design/ # installable workflow + prompt pack
 examples/vantage.md # portable product brief and video sequence
 docs/reference-to-design.md # skill installation and usage
@@ -156,6 +159,8 @@ The same check runs before every commit that stages `data/gallery.json`, `data/s
 `node calibration-packet.js --manifest <file> --out <dir>` writes the packet a calibration run's critics read: each logged round's brief, gate list and candidates, and the principles of the corrections entries naming one. It refuses a packet holding a verdict field, a line of either log, a packed round's reason or entry's words, or a symbolic link; its header gives the manifest's shape.
 
 `node corrections-log.js` checks `data/corrections-log.jsonl`, the founder's corrections in his own words (design-round §3), and refuses any change to a row HEAD holds except answering its `pending` ruling. Each row names its asset class and its `stance`, `kept` or `rejected`, by which `node critic-examples.js` deals each critic its own examples. A commit that stages the log runs `node corrections-log.js --staged` from `.husky/pre-commit.local`.
+
+`node plain-critic-log.js` checks `data/plain-critic-log.jsonl`, one row per candidate per design round (#943), and refuses a malformed row and any change to a row HEAD holds. `python3 plain-critic.py log` writes the rows (design-round's `references/gate-check.md` §4a), and a commit that stages the log runs `node plain-critic-log.js --staged` from `.husky/pre-commit.local`.
 
 `node calibration-log.js` checks `data/calibration-log.jsonl`, one row per calibration run (#168), and refuses a malformed row, a run's figures that disagree with the disagreements listed under them, and any change to a row HEAD holds. A commit that stages the log runs `node calibration-log.js --staged` from `.husky/pre-commit.local`. The run itself is design-round's `references/calibration.md`.
 

@@ -99,14 +99,8 @@ SHOTS = (
 )
 GATE_SHOTS = "one page: `brief.md`, `shots/` (`shot-NN`, one screen each, top to bottom) and `look.txt`, the questions."
 
-PLAIN_PROMPT = """You are a fresh design critic, judging one web page. You see it for the first time.
-
-Your working folder holds:
-- `brief.md`: what the page is, who uses it and on what screen.
-{SHOTS}
-
-Read `brief.md` and every image before you judge. Then list every design fault you see on the page, over its full height: anything a good designer would want fixed for the people who use it.
-"""
+TAIL = KIT / "prompts/common-tail.md"
+PLAIN_PROMPT = HERE.parent / "prompts/P.md"
 
 GATE_PROMPT = """You are a fresh design critic. Your working folder holds {GATE_SHOTS} Read every image before you judge.
 
@@ -385,15 +379,20 @@ def critic_jobs(run, critic, page):
         yield Job(run, critic, page)
 
 
+def plain_prompt(shots, kind="web page", it="page"):
+    text = PLAIN_PROMPT.read_text()
+    for slot, words in (("{SHOTS}", shots), ("{KIND}", kind), ("{IT}", it)):
+        text = text.replace(slot, words)
+    return text + TAIL.read_text()
+
+
 def run_critic(job):
     critic, page, folder = job.critic, job.page, job.folder
     if (folder / "result.json").exists():
         return True
-    tail = (KIT / "prompts/common-tail.md").read_text()
     if critic == "P":
         fill(folder, page)
-        prompt = PLAIN_PROMPT.replace("{SHOTS}", SHOTS) + tail
-        return child(folder, prompt, "findings", model=CRITIC_MODEL)
+        return child(folder, plain_prompt(SHOTS), "findings", model=CRITIC_MODEL)
     if critic == "G":
         fill(folder, page)
         shutil.copy(job.look, folder / "look.txt")
@@ -418,7 +417,7 @@ def run_critic(job):
             shutil.copy(f, folder / "rules" / f.name)
     return child(
         folder,
-        prompt + tail,
+        prompt + TAIL.read_text(),
         "findings",
         model=CRITIC_MODEL,
         look_first_check=f"## {look_first.HEADING}" in prompt,

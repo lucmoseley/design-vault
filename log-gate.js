@@ -9,6 +9,8 @@ const TAG_BODY = String.raw`rounds\/([\w.-]+-r([1-9]\d*))`;
 const ROUND_TAG = new RegExp(`^${TAG_BODY}$`);
 const ROUND_CANDIDATE = new RegExp(`^${TAG_BODY} [\\w.-]+$`);
 
+const TICKET = /^[\w.-]+\/[\w.-]+#[1-9]\d*$/;
+
 const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
 const isText = (value) => typeof value === "string" && value.trim() !== "";
 const isDate = (value) => {
@@ -97,4 +99,4 @@ function runGate(argv, { log, name, noun, check, report, extra }) {
   return 0;
 }
 
-module.exports = { ROUND_TAG, ROUND_CANDIDATE, isObject, isText, isDate, parseRows, parseFlags, runGate };
+module.exports = { ROUND_TAG, ROUND_CANDIDATE, TICKET, isObject, isText, isDate, parseRows, parseFlags, runGate };
