@@ -431,7 +431,6 @@
 	],
 	"pythonRoutes": {
 		"server.py": "program",
-		"plain-critic.py": "program",
 		"ledger-stop-numbers.py": "program",
 		"plugin/skills/design-project/scripts/colour_space.py": "library",
 		"plugin/skills/design-round/scripts/access-pixels.py": "library",
@@ -500,6 +499,7 @@
 		"kits/planted-faults/tools/look_first.py": "library",
 		"kits/planted-faults/tools/*.py": "program",
 		"kits/recall/tools/recall.py": "program",
-		"kits/recall/tools/scoring.py": "library"
+		"kits/recall/tools/scoring.py": "library",
+		"plain-critic.py": "program"
 	}
 }
