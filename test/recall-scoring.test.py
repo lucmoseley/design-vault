@@ -150,8 +150,9 @@ class Comparisons(unittest.TestCase):
         self.assertEqual(scoring.page_test(items, ("vault", "P"), RUNS), 0.25)
 
     def test_the_versions_of_one_page_share_its_path(self):
-        pages = [{"id": "h01", "path": "a"}, {"id": "h02", "path": "a"}, {"id": "p01"}]
-        want = {"h01": "a", "h02": "a", "p01": "p01"}
+        a, b = {"repo": "r", "path": "a"}, {"repo": "s", "path": "a"}
+        pages = [{"id": "h01"} | a, {"id": "h02"} | a, {"id": "h03"} | b, {"id": "p01"}]
+        want = {"h01": "r/a", "h02": "r/a", "h03": "s/a", "p01": "p01"}
         self.assertEqual(scoring.subjects(pages), want)
 
     def test_judge_agreement_weighs_a_fault_by_the_judges_who_named_it(self):

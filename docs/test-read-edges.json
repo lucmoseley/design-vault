@@ -63,7 +63,8 @@
 			"test/round-log.test.js"
 		],
 		"data/corrections-log.jsonl": [
-			"test/bundle.test.js"
+			"test/bundle.test.js",
+			"test/corrections-log.test.js"
 		],
 		"data/gallery.json": [
 			"test/bundle.test.js",
@@ -118,6 +119,9 @@
 			"test/ingest.test.js",
 			"test/rule-store-pointers.test.js",
 			"test/rule-triggers.test.js"
+		],
+		"kits/recall/pages.json": [
+			"test/corrections-log.test.js"
 		],
 		"ledger-upkeep.js": [
 			"test/ledger-check.test.js",
