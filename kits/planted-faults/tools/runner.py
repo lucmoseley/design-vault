@@ -156,7 +156,7 @@ GATE = {
         "staged_only": True,
     },
 }
-# the Devices line's defaults, R778-1
+# #778
 DEVICES = ("1920x945", "390x664")
 SHOTS = (
     "the page after its scripts ran, as a visitor sees it at two windows, "
@@ -178,7 +178,7 @@ RENDER_TIMEOUT = 300
 # guess, #720: one check-flow.py --records run of the plants' checks
 SCRIPT_TIMEOUT = 300
 GATE_GROUP = 6
-# gate-check.md §3's bound on one dispatch
+# #228
 GATE_SHEETS = 30
 GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
 FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
@@ -586,10 +586,8 @@ def moves(load, cid):
 
 
 def unasked(record):
-    """A live record as one no gate critic is asked, so a list cut beside it holds the staged records alone."""
-    if "- status: staged" in record or not re.search(
-        r"^- answered-by: (look|script|code)\b", record, re.M
-    ):
+    ready = "- status: staged" in record and "- script: owed" not in record
+    if ready or not re.search(r"^- answered-by: (look|script|code)\b", record, re.M):
         return record
     drop = "script|target" if "- stage: value" in record else "script"
     record = re.sub(rf"^- ({drop}): .*\n", "", record, flags=re.M)
@@ -680,7 +678,6 @@ def sheets_of(cid, motion=False):
 
 
 def gate_groups(cids, sheets):
-    """Dispatches of one project's candidates, no two copies of one page together, within GATE_GROUP and GATE_SHEETS."""
     by = {}
     for cid in cids:
         by.setdefault(META["project"][NAME[cid]], []).append(cid)

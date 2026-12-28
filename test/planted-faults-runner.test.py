@@ -96,6 +96,8 @@ class StagedOnly(unittest.TestCase):
         live = "### vault.a\n- answered-by: script\n- script: x.py\n- status: live\n"
         staged = live.replace("live", "staged")
         self.assertEqual(self.runner.unasked(staged), staged)
+        owed = staged.replace("x.py", "owed")
+        self.assertIn("answered-by: whole-page", self.runner.unasked(owed))
         self.assertEqual(
             self.runner.unasked(live),
             "### vault.a\n- answered-by: whole-page\n- status: live\n",
@@ -111,7 +113,7 @@ class StagedOnly(unittest.TestCase):
             for load in ("B1-old", "B1-new")
         }
         self.assertEqual(
-            {k: len(v) for k, v in asked.items()}, {"B1-old": 74, "B1-new": 77}
+            {k: len(v) for k, v in asked.items()}, {"B1-old": 74, "B1-new": 40}
         )
         self.assertFalse(set(asked["B1-old"]) & set(asked["B1-new"]))
 

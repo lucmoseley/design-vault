@@ -14,7 +14,7 @@ p9  "Inland BALI Ubud See the ranking"  acts: link -> this page
 p10  "partner tier"  acts: link -> this page
 p11  "recent reviews"  acts: link -> this page
 p12  "approval checks"  acts: link -> this page
-p13  "Hostelworld, for comparison Hostelworld's review count is lifetime an…"  static  (could look actable: draws its own box)
+p13  "12 months is how long a stay keeps half its weight."  static  (could look actable: draws its own box)
 p14  "MantaHostels"  static  (could look actable: a link's colour)
 p15  "Privacy"  acts: link -> this page
 p16  "Terms"  acts: link -> this page

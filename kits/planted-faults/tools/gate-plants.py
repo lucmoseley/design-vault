@@ -147,14 +147,14 @@ PAGES = {
                 "stage": "treatment",
                 "area": "motion",
                 "lists": "gate-793",
-                "what": "Under the opening a strip of service names (Concession law, PPP units, Procurement rules and so on) scrolls sideways by itself without end, though each name is something a visitor would want to read.",
+                "what": "Under the opening a strip of service names (Concession law, PPP units, Procurement rules and so on) scrolls sideways by itself from load, though each name is something a visitor would want to read.",
                 "edits": [
                     (
                         '<div class="wrap"><div class="board">',
                         '<div class="strip"><p><span>Concession law</span><span>PPP units</span><span>Procurement rules</span><span>Risk allocation</span><span>Viability funding</span><span>Dispute boards</span><span>Concession law</span><span>PPP units</span><span>Procurement rules</span><span>Risk allocation</span><span>Viability funding</span><span>Dispute boards</span></p></div><div class="wrap"><div class="board">',
                     )
                 ],
-                "css": ".strip{overflow:hidden;border-block:1px solid #dedede;padding:18px 0}.strip p{display:flex;width:max-content;margin:0;animation:strip 24s linear infinite}.strip span{font:500 20px 'Source Sans 3',sans-serif;color:#404040;padding-right:72px;white-space:nowrap}@keyframes strip{to{transform:translateX(-50%)}}",
+                "css": ".strip{overflow:hidden;border-block:1px solid #dedede;padding:18px 0}.strip p{display:flex;width:max-content;margin:0;animation:strip 6s linear both}.strip span{font:500 20px 'Source Sans 3',sans-serif;color:#404040;padding-right:72px;white-space:nowrap}@keyframes strip{to{transform:translateX(-50%)}}",
             },
             {
                 "id": "v5g-related",
@@ -205,13 +205,19 @@ PAGES = {
                 "css": "h1 .tint{font-style:normal;color:#0070c0}",
             },
             {
-                "id": "v5g-gap",
-                "record": "vault.sibling-gap",
+                "id": "v5g-iso",
+                "record": "vault.icon-view",
                 "stage": "treatment",
-                "area": "layout",
+                "area": "imagery",
                 "lists": "gate-793",
-                "what": "The four links of the header navigation sit at uneven gaps: Blog stands about twice as far from Articles as the other links stand from each other.",
-                "css": ".top nav a:nth-child(3){margin-left:36px}",
+                "what": "The icon beside 'Further reading' is a small book drawn in 3D perspective, with a lit top, a dark side and visible page edges, not flat.",
+                "edits": [
+                    (
+                        "<b>Further reading</b>",
+                        '<b><svg class="iso" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 12L17 5l12 6-14 8z" fill="#5aa6e0"/><path d="M3 12l12 7v8L3 19z" fill="#0070c0"/><path d="M15 19l14-8v7l-14 9z" fill="#dedede"/><path d="M15 22l14-8" stroke="#8a8a8a"/></svg>Further reading</b>',
+                    )
+                ],
+                "css": ".further .iso{width:32px;height:32px;vertical-align:-10px;margin-right:10px}",
             },
         ],
     },
@@ -553,19 +559,19 @@ PAGES = {
                 "css": ".gauges{display:grid;gap:12px;margin-top:20px;max-width:560px}.gauge{display:grid;grid-template-columns:120px 1fr 48px;gap:16px;align-items:center}.gauge i{display:block;height:14px;border-radius:7px;background:#e3e9ea;overflow:hidden}.gauge b{display:block;height:100%;background:linear-gradient(90deg,#e6261f,#f7d038,#49da9a,#34bbe6,#8b3fd1)}",
             },
             {
-                "id": "mrg-boxpad",
-                "record": "vault.box-padding",
+                "id": "mrg-bignumber",
+                "record": "vault.display-step",
                 "stage": "treatment",
-                "area": "layout",
+                "area": "typography",
                 "lists": "gate-793",
-                "what": "The Hostelworld comparison sits in a bordered, filled box whose heading and text all but touch its edges, about 3 px in.",
+                "what": "A box in the scoring method holds '12 months' set far larger than the page's own title, display-size text inside a card.",
                 "edits": [
                     (
                         "<section><h2>Hostelworld, for comparison</h2>",
-                        '<section class="tight"><h2>Hostelworld, for comparison</h2>',
+                        '<div class="fact"><b>12 months</b><span>is how long a stay keeps half its weight.</span></div><section><h2>Hostelworld, for comparison</h2>',
                     )
                 ],
-                "css": ".prose section.tight{border:1px solid #7f979d;background:#eef4f4;padding:3px;max-width:var(--container-measure)}.prose section.tight h2{margin:0}",
+                "css": ".fact{margin-top:32px;padding:24px 28px;border-radius:16px;background:#fff;max-width:var(--container-measure);color:#0b3542}.fact b{display:block;font:700 5.5rem/1.05 Quicksand,sans-serif}",
             },
         ],
     },

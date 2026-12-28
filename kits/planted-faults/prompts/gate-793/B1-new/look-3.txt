@@ -1,44 +1,26 @@
-Gate list for web-surface, has-cta, has-motion: 20 question(s).
+Gate list for web-surface, has-cta, has-motion: 11 question(s).
 
-Look questions, for the critics, pass 3 of 5, treatment and value, once the function and role passes' fixes land: treatment: imagery:
+Look questions, for the critics, pass 3 of 3, treatment and value, once the function and role passes' fixes land: treatment: interaction, layout, motion, surfaces, text, typography:
 
-20. vault.icon-fill-dark: On the dark appearance, does each icon keep the outline or filled form its role gives it on the light one, with any change for the dark ground made by colour or a lighter stroke rather than by switching outline icons to filled?
-   Applies to: every interface icon with an outline and a filled form on a page with a dark appearance or dark ground
-21. vault.card-over-image: Does each card over an image take an opaque fill, or a blur material thick enough that its text holds full contrast against the worst area behind it, rather than separating from the image by a hairline, a shadow or a thin translucent tint alone?
-   Applies to: every card set over a photograph, video or busy ground
-22. vault.icon-size (script owed): Is each interface icon drawn at a size its set was drawn for, on a short list the page keeps to (16, 20 or 24 px for most icons, 12 px only for a chevron, a secondary icon or one inside a tag, badge or field message, and more than 24 px only beside display type or in a large space), rather than scaled to a size in between?
-   Applies to: every interface icon on the page
-23. vault.icon-text-scale (script owed): With the browser's text size raised to 200%, does each icon that carries meaning grow with the text it belongs to?
-   Applies to: every icon that carries meaning, beside text or on a control
-24. vault.icon-label-size (script owed): Is each icon beside a label between the label's text size and 1.5 times it, and no taller than the label's line, save a 12 px icon `vault.icon-size` allows and a tile, which matches the height of the text block beside it?
-   Applies to: an icon, or an icon tile, beside a text label
-25. vault.icon-label-place (script owed): Is each icon centred on its label's line, on the first line where a list item or paragraph wraps, on the whole message in a banner, and on the whole text block for a tile?
-   Applies to: an icon, or an icon tile, beside a text label or message
-26. vault.avatar-gap (script owed): Is the gap between each leading avatar, large icon or tile and its content 12 to 24 px, the same in every like row?
-   Applies to: an avatar, or an icon or tile taller than one line of its text, leading its content
-27. vault.icon-stroke (script owed): Is each line icon's stroke, as drawn on the page, about 1.5 px at 16 px and 2 px at 24 px, in proportion between them, and never under 1 px, save where the weight of the text beside it, a dark ground or the focus ring calls for another width?
-   Applies to: every line icon
-28. vault.icon-ends (script owed): Do all the line icons share one stroke finish, the ends all round or all square-cut and the corners all joined the same way?
-   Applies to: every line icon
-29. vault.icon-detail: At the size it is shown, does each icon read at a glance from a few simple shapes, with no inner gap closing up and no fine part blurring into a dark patch?
-   Applies to: every interface icon, at the size it is shown
-30. vault.icon-view: Is each interface icon drawn flat, its object seen straight on or in full profile, with no 3D perspective or depth?
-   Applies to: every interface icon
-31. vault.icon-set: Do all the page's interface icons match in stroke, corners, detail, viewpoint and visual size, none borrowed from a second set that shows?
-   Applies to: a page with two or more interface icons
-32. vault.icon-style: Does the icon set's style fit the page's type and corners, rounded icons with round corners or curved letterforms, sharp-cornered ones with square corners?
-   Applies to: the icon set as a whole, beside the page's type and corners
-33. vault.icon-source: Is each icon a drawing, with no emoji, arrow character or other text symbol standing in for one?
-   Applies to: every mark that does an icon's job
-34. vault.icon-colour (script owed): Does each interface icon take its colour from the text around it or from a colour token (`currentColor` or a custom property), with no colour fixed inside the drawing?
-   Applies to: every interface icon, save a logo, a flag and a file-type icon with colours of its own
-35. vault.icon-gradient: Is each interface icon free of gradients, save one shown large as a picture in its own right?
-   Applies to: every interface icon, save a logo, a flag and a file-type icon with colours of its own
-36. vault.icon-level: Does each level icon show its value by how many of its steps are filled, lowest first, with the unfilled steps still visible, the parts that do not change left alone, and filled told from unfilled by more than hue?
-   Applies to: an icon that shows a level, such as signal, battery or volume
-37. vault.icon-tile: Is each enclosed icon enclosed for a reason (a small icon filling a large space, legibility at a tiny size or over a picture, or a control's own shape), rather than a tile repeated above every heading?
-   Applies to: every icon set in a circle, square or tile
-38. vault.icon-badge-align: In a column of icons, do the icons themselves line up, with each badge hanging outside that line?
-   Applies to: a column of icons where some carry a badge
-39. vault.icon-prominence: Do each icon and its label look equally strong, neither drawing the eye first by size, weight or contrast, save where one is meant to lead?
-   Applies to: an icon beside a text label
+23. vault.editable-shown: Does each editable value in a read view carry an edit cue that shows without hover — a pencil icon or an "Edit" link beside the value, its label or its column header, or one "Edit" link for a section whose values are all editable — and does no value the visitor cannot edit carry one?
+   Applies to: every value the visitor edits in place, declared as the editable-value part
+25. vault.grid-across-pages: At one width, do the header, the side margins and the content's left edge sit in the same place on every page, save where a page's role gives it another container width?
+   Applies to: a candidate of two or more pages of one site, seen at the same width
+26. vault.grid-coarseness: Do the page's side-by-side blocks use at most three different splits of the width, such as halves, thirds, and two thirds with one third, a split and its mirror counting once?
+   Applies to: the main content of a page at desktop width, laid in columns
+28. vault.marquee: Is there no strip that scrolls by itself, its items set still in a row, a grid or a scroller the visitor moves, save one the brief names that holds nothing the visitor must read, compare or click?
+   Applies to: every strip of text, logos, reviews or cards that scrolls by itself
+30. vault.tooltip-radius: Does a plain text tooltip, like a text badge or status label, take the radius scale's low step with tags, below the controls, and a tooltip with a title, an image or actions the card step?
+   Applies to: every tooltip, and every text badge or status label
+32. vault.heading-numbering: Are nested headings numbered in tiers of plain numerals (1, 1.1, 1.1.1), never in roman numerals or letters, save an appendix lettered to stand apart (A, A.1)?
+   Applies to: a page whose headings are numbered because readers cite its sections by number (terms, a policy, a standard, a manual)
+33. vault.link-hue: Do the page's unvisited text links share one hue, the project's action colour or else blue, in a lighter step or white on a dark ground?
+   Applies to: every text link that takes a colour of its own, but not a visited link or a link inside an error or status message
+34. vault.link-span: Does each link inside a sentence cover only the words that name where it goes, never the whole of a longer sentence and never the full stop or comma after it?
+   Applies to: every link inside a sentence
+37. vault.list-style-kept: Does every list inside running text keep its bullets or numbers, indented or hung in the margin, with plain lists kept for items the layout already sets apart (navigation, cards, rows with rules or clear gaps, tags)?
+   Applies to: every list of text items
+38. vault.child-indent: Is each subordinate item indented one step under its parent, every step the same and siblings sharing one edge, the step reaching the parent's label where the parent is a checkbox or a setting with its control in front?
+   Applies to: every item that belongs to the one above it (a nested checkbox, a setting another setting governs, a sub-item in a tree)
+39. vault.display-step: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool?
+   Applies to: all text larger than the page title's heading size

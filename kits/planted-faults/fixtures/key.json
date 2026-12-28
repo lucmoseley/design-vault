@@ -277,7 +277,7 @@
   "stage": "treatment",
   "area": "motion",
   "lists": "gate-793",
-  "what": "Under the opening a strip of service names (Concession law, PPP units, Procurement rules and so on) scrolls sideways by itself without end, though each name is something a visitor would want to read."
+  "what": "Under the opening a strip of service names (Concession law, PPP units, Procurement rules and so on) scrolls sideways by itself from load, though each name is something a visitor would want to read."
  },
  {
   "candidate": "r1-v5g",
@@ -312,12 +312,12 @@
  {
   "candidate": "r1-v5g",
   "set": "gate",
-  "id": "v5g-gap",
-  "record": "vault.sibling-gap",
+  "id": "v5g-iso",
+  "record": "vault.icon-view",
   "stage": "treatment",
-  "area": "layout",
+  "area": "imagery",
   "lists": "gate-793",
-  "what": "The four links of the header navigation sit at uneven gaps: Blog stands about twice as far from Articles as the other links stand from each other."
+  "what": "The icon beside 'Further reading' is a small book drawn in 3D perspective, with a lit top, a dark side and visible page edges, not flat."
  },
  {
   "candidate": "r2-v7g",
@@ -522,11 +522,11 @@
  {
   "candidate": "manta-rank-g",
   "set": "gate",
-  "id": "mrg-boxpad",
-  "record": "vault.box-padding",
+  "id": "mrg-bignumber",
+  "record": "vault.display-step",
   "stage": "treatment",
-  "area": "layout",
+  "area": "typography",
   "lists": "gate-793",
-  "what": "The Hostelworld comparison sits in a bordered, filled box whose heading and text all but touch its edges, about 3 px in."
+  "what": "A box in the scoring method holds '12 months' set far larger than the page's own title, display-size text inside a card."
  }
 ]

@@ -1,37 +1,24 @@
-Gate list for web-surface, has-cta, has-motion: 16 question(s).
+Gate list for web-surface, has-cta, has-motion: 10 question(s).
 
-Look questions, for the critics, pass 1 of 5, function and role: function: imagery, motion, text; role: buttons, layout, navigation, text, typography:
+Look questions, for the critics, pass 1 of 3, function and role: function: imagery, motion; role: buttons, layout, navigation, text, typography:
 
-18. vault.icon-market: Does each icon avoid hand gestures, body parts, flags, religious symbols and objects found in only one country (a US roadside mailbox rather than a letter), and where a mark reads otherwise in a target market (a check mark, which can mean incorrect in Japan), take that market's form or a text label?
+9. vault.icon-market: Does each icon avoid hand gestures, body parts, flags, religious symbols and objects found in only one country (a US roadside mailbox rather than a letter), and where a mark reads otherwise in a target market (a check mark, which can mean incorrect in Japan), take that market's form or a text label?
    Applies to: every icon on a page served in more than one language or market
-19. vault.rating-star: Is each rating drawn as stars, with the star standing for no other meaning on the page, such as a favourite or a save?
+10. vault.rating-star: Is each rating drawn as stars, with the star standing for no other meaning on the page, such as a favourite or a save?
    Applies to: every rating shown as a row of symbols
-54. vault.motion-not-alone: With all motion stopped, does the page still tell everything its motion tells (what changed, what is selected, what comes next, what needs attention), in text, an icon, a place or a lasting change of look?
+27. vault.motion-not-alone: With all motion stopped, does the page still tell everything its motion tells (what changed, what is selected, what comes next, what needs attention), in text, an icon, a place or a lasting change of look?
    Applies to: every part whose motion tells the visitor something
-60. vault.link-text-unique (script owed): Does no link name, as a screen reader reads it, appear twice on the page leading to two different addresses?
-   Applies to: every page with two or more links
-68. vault.new-tab-mark (script owed): Does the accessible name of each link that opens a new tab warn of it, as "opens in new tab" does?
-   Applies to: every link that opens a new tab or window
-70. vault.file-link (script owed): Does each link to a file give the file's format and its size, in megabytes, kilobytes, pages or running time, at the end of the link or straight after it?
-   Applies to: every link that opens or downloads a file rather than a page (a PDF, a document, a spreadsheet, an archive, audio or video)
-72. vault.phone-link (script owed): Is each phone number a `tel:` link whose address carries the full international number, plus sign and country code, with the number itself as the words shown?
-   Applies to: every phone number the page shows for visitors to call, but not an example, a fax number or a short code (999, 111)
 1. vault.action-rung: Does each such button sit below the filled rung — an alternative on the tonal or outlined rung, a Cancel or Back beside a main action on the outlined rung (Cancel on the text rung where Back already holds it), a same-page sub-task on the outlined or text rung, and an action inside a card, row or toolbar on the text rung — with a filled button inside a dialog or side panel only for that surface's one main action?
    Applies to: every button that is not the view's main action: an alternative, a Cancel or Back, a same-page sub-task, an action inside a card, row, toolbar, dialog or side panel
-41. vault.header-footer-place: At every width, does the site header span the window across the top of the page and the site footer close its bottom, with the main content and any panes between them, neither moved to a side or into the middle?
+24. vault.header-footer-place: At every width, does the site header span the window across the top of the page and the site footer close its bottom, with the main content and any panes between them, neither moved to a side or into the middle?
    Applies to: the site header and site footer at each width the round renders
-52. vault.column-span (script owed): Does each block span the columns `output` gives for what it holds, running text and forms at most two thirds of a default-width page, as `vault.content-width` names it?
-   Applies to: each top-level block of the main content at 1024 px wide and over
-   `output`: running text or a form: up to two thirds (8 of 12); a supporting column: a quarter to a third (3 or 4 of 12); one of a set of like items: an equal share; a table, chart, map, image or band: any span to full width
-56. vault.local-nav-place: At 1024 px and over, does a section's secondary navigation sit below the main navigation, either as one horizontal row right under it where it has two or three tiers at most, or as a vertical column on the left beside the content where it has more than five links or deeper tiers; and under 1024 px, does it drop under the main content or behind a labelled menu button rather than stay squeezed beside the content?
+29. vault.local-nav-place: At 1024 px and over, does a section's secondary navigation sit below the main navigation, either as one horizontal row right under it where it has two or three tiers at most, or as a vertical column on the left beside the content where it has more than five links or deeper tiers; and under 1024 px, does it drop under the main content or behind a labelled menu button rather than stay squeezed beside the content?
    Applies to: the secondary (local) navigation among one section's pages, on a site or product with five pages or more, at desktop width (1024 px and over) and below it
-58. vault.heading-length: Does each heading run to about 65 characters or fewer, spaces included, longer only where a shorter wording would be unclear?
+31. vault.heading-length: Does each heading run to about 65 characters or fewer, spaces included, longer only where a shorter wording would be unclear?
    Applies to: every heading but a question (a form's, an FAQ's), a quotation, or a published work's own title
-67. vault.link-count (script owed): Does no sentence of running text hold more than two links, and no paragraph more than three?
-   Applies to: every paragraph of running text, but not a citation or footnote mark, a defined term in legal or reference text, or a list of links
-71. vault.related-links: Does optional further reading sit in one block at the end of the article, never in boxes or asides between its paragraphs?
+35. vault.related-links: Does optional further reading sit in one block at the end of the article, never in boxes or asides between its paragraphs?
    Applies to: every long article, guide or reference page with links to further or related reading
-73. vault.list-type: Is a list numbered only where its order or count matters or its items are cited by number, and bulleted everywhere else?
+36. vault.list-type: Is a list numbered only where its order or count matters or its items are cited by number, and bulleted everywhere else?
    Applies to: every list with bullets or numbers
-77. vault.wordmark-legible: Can someone who has never met the name read every letter of the wordmark at the smallest size it is shown, whatever its style?
+40. vault.wordmark-legible: Can someone who has never met the name read every letter of the wordmark at the smallest size it is shown, whatever its style?
    Applies to: every wordmark drawn, chosen or resized in the round
