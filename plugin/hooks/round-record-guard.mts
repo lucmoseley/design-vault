@@ -3,7 +3,8 @@
  * Usage: printf '%s' "$hook_payload_json" | node round-record-guard.mts
  *
  * Prints why a `gh` command may not post its body, or nothing where it may. It refuses a round record, blind or a round
- * of one's, while a candidate in it has no row in ~/design-vault/data/plain-critic-log.jsonl. A round record is a body
+ * of one's, while a candidate in it has no row in data/plain-critic-log.jsonl, in ~/design-vault or in a worktree under
+ * its .claude/worktrees/, where a row waits to land. A round record is a body
  * with an empty **Pick** or **Look** line, or with the line plain-critic.py log prints,
  * `<!-- round-record: <owner>/<repo>#<n> r<n>: <candidate>, … -->`; without that line it is refused too. Its candidates
  * are those the line names and those that open a row of a table whose first column is Candidate or Name, save one marked
@@ -63,10 +64,12 @@ function tableNames(body: string, round: number): string[] {
   return names;
 }
 
-function loggedRows(): Row[] {
-  const log = path.join(VAULT, "data", "plain-critic-log.jsonl");
-  if (!fs.existsSync(log)) return [];
-  return fs.readFileSync(log, "utf8").split("\n").filter((line) => line.trim()).map((line) => JSON.parse(line));
+function loggedRows(ticket: string): Row[] {
+  const trees = path.join(VAULT, ".claude", "worktrees");
+  const vaults = [VAULT, ...(fs.existsSync(trees) ? fs.readdirSync(trees).map((name) => path.join(trees, name)) : [])];
+  const logs = vaults.map((vault) => path.join(vault, "data", "plain-critic-log.jsonl")).filter((log) => fs.existsSync(log));
+  const lines = logs.flatMap((log) => fs.readFileSync(log, "utf8").split("\n"));
+  return lines.filter((line) => line.includes(JSON.stringify(ticket))).map((line) => JSON.parse(line));
 }
 
 function fault(body: string): string | null {
@@ -76,14 +79,14 @@ function fault(body: string): string | null {
   const round = Number(tag);
   const names = new Set([...listed.split(",").map((name) => name.trim()).filter(Boolean), ...tableNames(body, round)]);
   if (!names.size) return "its round-record line names no candidate";
-  const rows = loggedRows();
+  const rows = loggedRows(ticket);
   const owed = [...names].filter((name) => !rows.some((row) => row.ticket === ticket && row.round === round && row.candidate === name));
   return owed.length ? `${ticket} round ${round} has no plain-critic row for ${owed.join(", ")}` : null;
 }
 
 function vaultStep(): string {
   if (!fs.existsSync(VAULT)) return " This machine has no ~/design-vault: clone lucmoseley/design-vault there first.";
-  if (!fs.existsSync(path.join(VAULT, "plain-critic.py"))) return " ~/design-vault is behind and has no plain-critic.py: run git -C ~/design-vault pull --ff-only first.";
+  if (!fs.existsSync(path.join(VAULT, "plain-critic.py"))) return " ~/design-vault is behind and has no plain-critic.py: bring it up to origin/main first.";
   return "";
 }
 
@@ -91,4 +94,4 @@ const payload = JSON.parse(fs.readFileSync(0, "utf8"));
 const command: string = payload.tool_input?.command ?? "";
 const why = POSTS.test(command) ? fault(bodyOf(command, payload.cwd ?? process.cwd())) : null;
 if (why)
-  console.log(`This round record cannot post: ${why}. Every candidate gets one blind plain critic a round, matched and logged first (design-round references/gate-check.md §4a): python3 ~/design-vault/plain-critic.py run, then match, then log, each on the round folder. log prints the round-record line to paste.${vaultStep()}`);
+  console.log(`This round record cannot post: ${why}. Every candidate gets one blind plain critic a round, matched and logged first (design-round references/gate-check.md §4a): python3 ~/design-vault/plain-critic.py run, then match, on the round folder, then log from a worktree of the vault. log prints the round-record line to paste.${vaultStep()}`);

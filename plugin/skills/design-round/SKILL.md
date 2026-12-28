@@ -234,6 +234,10 @@ At the reveal, edit that comment (`gh api -X PATCH repos/<owner>/<repo>/issues/c
 
 For each candidate, once its re-checks stop and before the blind record posts, name the two or three parts you are least sure of, each with why, in plain English with any design term glossed: a part, such as the headline's scale or the water's landing, never the whole direction. Write them to `weakest.md` in the round folder, under one heading per candidate, committed with the round. No critic and nothing in the blind view sees them (design-vault#100 Q6 (B)).
 
+### The vault's logs
+
+The round, corrections and plain-critic logs are written in a worktree of the vault, never in `~/design-vault` itself, which takes no commits: `git -C ~/design-vault worktree add --detach .claude/worktrees/<slug> origin/main`. Add the rows there, commit, and land with `node scripts/lib/resolve-core.js scripts/session-checkout.js land`.
+
 ### The round log
 
 `data/round-log.jsonl` in the design vault, `~/design-vault`: one JSON object per line, one line per round, across every project. A round where he names a leader:

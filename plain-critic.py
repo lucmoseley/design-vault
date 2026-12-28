@@ -5,7 +5,8 @@
           on the recall kit's plain prompt; into gate/plain-critic.json
   match   a fresh matcher a candidate, a confined child on another model, groups every critic's findings shuffled with
           their sources taken off; what only the plain critic found goes into gate/plain-only.json
-  log     once every plain-only fault has its outcome, one row a candidate into data/plain-critic-log.jsonl
+  log     once every plain-only fault has its outcome, one row a candidate into data/plain-critic-log.jsonl; run from a
+          worktree of the vault, and refused in its main checkout, which takes no commits
 
 design-round's references/gate-check.md §3 and §4a say when each runs. All three read <round folder>/gate/plain-round.json:
 
@@ -405,6 +406,11 @@ def log_row(told, name, faults):
 
 
 def do_log(folder, told, log):
+    vault = log.resolve().parent.parent
+    if (vault / ".git").is_dir():
+        raise RefusedError(
+            f"{vault} is the vault's main checkout, which takes no commits: run log from a worktree of it"
+        )
     matched = read(folder / "gate/plain-only.json")
     for name in told["candidates"]:
         if name not in matched:
