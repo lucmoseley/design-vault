@@ -1351,13 +1351,14 @@ class TheIcons(unittest.TestCase):
         def shape(name, fill):
             return solid.replace("NAME", name).replace("FILL", fill)
 
+        masked = "<mask>" + shape("p5", 'fill="#fff"') + "</mask>"
         got = stamped(
             icon("follows", drawing=shape("p1", 'fill="currentColor"'))
             + icon("fixed", drawing=shape("p2", 'fill="#c00"'))
             + icon("token", drawing=shape("p3", 'fill="var(--ink, #c00)"'))
             + icon("same", css="color: #c00", drawing=shape("p4", 'fill="#c00"'))
             + '<svg id="unset" viewBox="0 0 24 24" width="24" height="24"><path d="M0 0h9v9z"/></svg>'
-            + icon("masked", drawing=f"<mask>{shape('p5', 'fill="#fff"')}</mask>")
+            + icon("masked", drawing=masked)
             + icon(
                 "brand",
                 attrs='aria-label="WhatsApp"',
