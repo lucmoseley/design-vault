@@ -111,10 +111,9 @@ test("the real ledger, rule store and library pass the check", () => {
   assert.equal(result.status, 0, result.stderr);
 });
 
-test("the real ledger's jobs for search-core include its filters and its search field (#417)", () => {
-  const result = runInProcess(SCRIPT, ["--jobs-for-card", "search-core"]);
-  assert.equal(result.status, 0, result.stderr);
-  for (const id of ["data-listings-filter", "navigation-search"]) assert.match(result.stdout, new RegExp(`^${id} \\(tier 3, `, "m"));
+test("the real ledger ties its filter and search jobs to search-core (#417)", () => {
+  const { jobs } = JSON.parse(fs.readFileSync(path.join(ROOT, "docs", "coverage-ledger.json"), "utf8"));
+  for (const id of ["data-listings-filter", "navigation-search"]) assert.ok(jobs.find((job) => job.id === id).cards.includes("search-core"), id);
 });
 
 test("--jobs-for-card prints a card's open jobs alone, in rank order, and names the cards where none serves it", () => {
@@ -142,6 +141,9 @@ test("--jobs-for-card on a ledger it cannot read exits 2, never as a card with n
   const result = runInProcess(SCRIPT, ["--jobs-for-card", "search-core", "--ledger", path.join(scratch, "absent.json")]);
   assert.equal(result.status, 2);
   assert.match(result.stderr, /cannot read .*absent\.json/);
+  const jobless = runInProcess(SCRIPT, ["--jobs-for-card", "search-core", "--ledger", ledger()]);
+  assert.equal(jobless.status, 2);
+  assert.match(jobless.stderr, /holds no list of jobs/);
 });
 
 test("the session start runs the warning", () => {

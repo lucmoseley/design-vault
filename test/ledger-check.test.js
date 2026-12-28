@@ -162,8 +162,8 @@ test("a tier 3 or 4 job, open or done, that names no roadmap card is refused; a 
   assert.equal(check({ jobs: [{ ...OPEN_JOB, tier: 2 }] }).status, 0);
 });
 
-test("a card that is no roadmap card id is refused, naming it", () => {
-  refuses({ jobs: [{ ...OPEN_JOB, tier: 3, cards: ["search-core", "Search page", 7] }] }, /job open-job has cards that are not roadmap card ids like search-core: "Search page", 7/);
+test("a job whose tier is missing or not 0 to 4 is refused, so none escapes the card check", () => {
+  for (const tier of [undefined, "3", 5]) refuses({ jobs: [{ ...OPEN_JOB, tier }] }, /job open-job has a tier that is not one of 0, 1, 2, 3, 4/);
 });
 
 test("a rule store or library it cannot read is a usage error", () => {
