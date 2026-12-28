@@ -28,7 +28,7 @@ A rule checked both by a script or the code and by the look is two questions, ea
 
 ## How the records are answered
 
-design-critique §1a says how each craft, function and proof question is run.
+[The craft gate](references/craft-gate.md) says how each craft, function and proof question is run.
 
 **The function walk's records** (`vault.affordance`, `vault.borrowing`, `vault.primary-action`, `vault.one-target`, `vault.high-stakes`). `python3 ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/parts-map.py <page> --out <dir>` maps each part of a page at desktop and phone width: from the DOM, whether a visitor can act on it, and the parts that could look as if they can. Its output answers `vault.one-target`, and `gate.js tally` compares the critics' part-by-part answers to `vault.affordance` with the map, and fails it on any link the map marks as going nowhere: to `#` alone, or to a part of the page that is not there, where following it changes nothing the page shows. Each asks one or two questions of the house's [function walk](references/house-principles.md#the-function-walk). A minor case is reported and does not fail: the critic answers Yes, with evidence beginning `Minor:`.
 

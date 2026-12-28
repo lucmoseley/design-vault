@@ -81,6 +81,26 @@ test("the command line reads the cases kits/recall/pages.json lists (#910)", () 
   fs.writeFileSync(file, log({ ...trait, case: ["h99.1"] }));
   assert.equal(gate().status, 1);
   assert.match(gate().stderr, /case: line 1: h99\.1 not under/);
+  fs.rmSync(path.join(repo, "kits/recall/pages.json"));
+  assert.equal(gate().status, 2);
+  assert.match(gate().stderr, /could not read the log — .*pages\.json/);
+});
+
+test("the vault's own log passes, each case it names in the recall set (#910)", () => {
+  const real = runInProcess(path.join(ROOT, "corrections-log.js"), ["--log", path.join(ROOT, "data/corrections-log.jsonl")]);
+  assert.equal(real.status, 0, real.stderr);
+});
+
+test("--staged reads the index's recall cases, not the working tree's (#910)", () => {
+  const { repo, git, file } = scratchRepo("corrections-log-staged-case-");
+  fs.writeFileSync(file, log({ ...trait, case: ["h99.1"] }));
+  git("add", "data");
+  fs.writeFileSync(path.join(repo, "kits/recall/pages.json"), JSON.stringify({ private: { comments: { 1: ["h99.1"] } } }));
+  const staged = () => runInProcess(path.join(repo, "corrections-log.js"), ["--staged"], { cwd: repo });
+  assert.equal(staged().status, 1);
+  assert.match(staged().stderr, /h99\.1 not under/);
+  git("add", "kits");
+  assert.equal(staged().status, 0, staged().stderr);
 });
 
 test("a line that is not one JSON object is refused, and so are the same words from the same place twice", () => {
@@ -91,7 +111,7 @@ test("a line that is not one JSON object is refused, and so are the same words f
   assert.deepEqual(checkCorrectionsLog(log(trait, { ...trait, candidate: "rounds/hero-r2 v1-arches" })), [], "the same words about another candidate");
 });
 
-test("the log only grows: HEAD's rows stand, his words never change, and only a pending ruling may be answered (#166)", () => {
+test("the log only grows: HEAD's rows stand, his words never change, and only a pending ruling may be answered or a missing case added (#166)", () => {
   const head = log(trait, brief);
   assert.deepEqual(checkCorrectionsLog(log(trait, brief, ruled), head), [], "appending a row");
   assert.deepEqual(checkCorrectionsLog(log({ ...trait, ruling: "no rule" }, brief), head), [], "answering pending with no rule");
@@ -127,6 +147,7 @@ function scratchRepo(prefix) {
   const git = (...args) =>
     execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, stdio: "pipe" });
   git("init", "-q");
+  git("add", "kits");
   return { repo, git, file: path.join(repo, "data", "corrections-log.jsonl") };
 }
 

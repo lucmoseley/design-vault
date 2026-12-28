@@ -7,7 +7,7 @@
  *
  * Refuses a malformed row of data/corrections-log.jsonl, a rejected web-surface row with no case in the recall set
  * (kits/recall/README.md §Adding a case), and a row that rewrites one HEAD holds, save a pending ruling answered or a
- * missing case added. case lists the recall set's fault ids for his words, or is "none: " and why the page cannot be
+ * missing case added. case lists the recall set's fault ids for his words, or is "none: " and why no page can be
  * rendered. candidate is null where the correction was not about one candidate. asset is the brief's asset
  * class, from gate-form.js's vocabulary, and stance whether his words keep a trait or reject one. ruling is "pending"
  * until he answers, then "no rule" or "rule: <gate id or rules-file line>".
@@ -15,8 +15,6 @@
  * The command line, its exit codes and the reading of the log from git are log-gate.js's.
  */
 "use strict";
-const fs = require("fs");
-const path = require("path");
 const { ROUND_CANDIDATE, isText, isDate, parseRows, runGate } = require("./log-gate.js");
 const { ASSET_CLASSES } = require("./plugin/skills/design-round/scripts/gate-form.js");
 
@@ -24,20 +22,20 @@ const LOG = "data/corrections-log.jsonl";
 const FIELDS = ["date", "project", "asset", "where", "candidate", "words", "stance", "principle", "missed_by", "ruling", "case"];
 const MISSED_BY = ["lint", "gate", "critic", "building session", "no rule"];
 const STANCES = ["kept", "rejected"];
-const RECALL_PAGES = path.join(__dirname, "kits/recall/pages.json");
+const RECALL_PAGES = "kits/recall/pages.json";
 const NO_CASE = /^none: \S/;
 
 const LANDED = /^rule: \S/;
 const isRuling = (value) => value === "pending" || value === "no rule" || (typeof value === "string" && LANDED.test(value));
 
-const recallCases = () => Object.values(JSON.parse(fs.readFileSync(RECALL_PAGES, "utf8")).private.comments).flat();
+const recallCases = (pages) => Object.values(JSON.parse(pages).private.comments).flat();
 
 function caseFault(row, cases) {
   if (!STANCES.includes(row.stance) || !ASSET_CLASSES.includes(row.asset)) return null;
   if (row.stance !== "rejected" || row.asset !== "web-surface") return row.case === undefined ? null : "only a rejected web-surface row takes a case";
   if (typeof row.case === "string" && NO_CASE.test(row.case)) return null;
   if (!Array.isArray(row.case) || !row.case.length || !row.case.every(isText))
-    return `case ${JSON.stringify(row.case)} is not a list of recall fault ids, or "none: <why the page cannot be rendered>" — add his words to the recall set (kits/recall/README.md §Adding a case)`;
+    return `case ${JSON.stringify(row.case)} is not a list of recall fault ids, or "none: <why no page can be rendered>" — add his words to the recall set (kits/recall/README.md §Adding a case)`;
   const missing = cases ? row.case.filter((id) => !cases.includes(id)) : [];
   return missing.length ? `${missing.join(", ")} not under private.comments in kits/recall/pages.json` : null;
 }
@@ -81,7 +79,7 @@ function checkCorrectionsLog(text, previousText = "", cases = null) {
   return faults;
 }
 
-const main = (argv) => runGate(argv, { log: LOG, name: "corrections-log.js", noun: "corrections log", check: (text, previous) => checkCorrectionsLog(text, previous, recallCases()) });
+const main = (argv) => runGate(argv, { log: LOG, name: "corrections-log.js", noun: "corrections log", beside: RECALL_PAGES, check: (text, previous, pages) => checkCorrectionsLog(text, previous, recallCases(pages)) });
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 

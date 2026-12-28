@@ -3,6 +3,7 @@ import contextlib
 import io
 import glob
 import hashlib
+import itertools
 import json
 import os
 import pathlib
@@ -716,6 +717,20 @@ def main_of(body, head=""):
 
 WRAPS = "A long item that runs on past the end of its first line. " * 3
 
+DOT_WAYS = {
+    "the item's ::before": ("li::before", r"\2"),
+    "an empty element": ("li s", r"<s></s>\2"),
+    "its first child's ::before": ("li article::before", r"<article>\2</article>"),
+}
+
+
+def dot_drawn_by(way, css, body):
+    selector, inside = DOT_WAYS[way]
+    return (
+        css.replace("li::before", selector),
+        re.sub(r"(<li[^>]*>)(.*?)</li>", rf"\1{inside}</li>", body),
+    )
+
 
 class TheHeadings(unittest.TestCase):
     def test_an_outline_starts_at_the_h1_above_main_and_leaves_out_navs_and_hidden_headings(
@@ -1000,7 +1015,7 @@ class TheLists(unittest.TestCase):
             got = found(url, MARKER_BLOCKS)
         return [got[r]["answer"] for r in MARKER_RECORDS]
 
-    # #958
+    # #958, #966
     def test_a_drawn_dot_is_judged_as_a_bullet(self):
         good = {
             "size": "6px",
@@ -1032,8 +1047,8 @@ class TheLists(unittest.TestCase):
             ({"pad": "64px"}, words, ["pass", "pass", "pass", "fail", "pass"]),
             ({"gap": "0"}, words, ["pass", "pass", "pass", "pass", "fail"]),
         )
-        for change, body, answers in cases:
-            with self.subTest(change=change):
+        for way, (change, body, answers) in itertools.product(DOT_WAYS, cases):
+            with self.subTest(way=way, change=change):
                 v = {**good, **change}
                 head = (
                     "a { color: #0044cc } ul { list-style: none; padding: 0 } "
@@ -1041,6 +1056,7 @@ class TheLists(unittest.TestCase):
                     f"li::before {{ content: ''; position: absolute; box-sizing: border-box; left: {v['left']}; top: 6px; "
                     f"width: {v['size']}; height: {v['size']}; border-radius: 50%; background: #000; {v['more']} }}"
                 )
+                head, body = dot_drawn_by(way, head, body)
                 self.assertEqual(self.marker_answers(body, head), answers)
 
     # #958
@@ -1078,11 +1094,11 @@ class TheLists(unittest.TestCase):
 
     def test_a_drawn_dots_own_grey_is_named_beside_two_text_colours(self):
         head = "<style>ul { list-style: none; color: #222222 } li::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #999999 }</style>"
-        got = main_of(
-            '<p style="color: #222222">Text</p><p style="color: #666666">Quiet</p><ul><li id="x">A</li></ul>',
-            head,
-        )
-        self.assertEqual(got["x"]["marker-colour"], "grey")
+        words = '<p style="color: #222222">Text</p><p style="color: #666666">Quiet</p><ul><li id="x">A</li></ul>'
+        for way in DOT_WAYS:
+            with self.subTest(way=way):
+                css, body = dot_drawn_by(way, head, words)
+                self.assertEqual(main_of(body, css)["x"]["marker-colour"], "grey")
 
     def test_a_drawn_mark_that_is_no_bullet_gets_no_stamp(self):
         dot = (
@@ -1165,7 +1181,7 @@ class TheLists(unittest.TestCase):
                 words,
                 False,
             ),
-            "a dot on one item": ("li + li::before { content: none }", words, False),
+            "a dot on one item": ("li + li::before { display: none }", words, False),
             "a bar": ("li::before { height: 20px }", words, False),
             "an empty tick box": (
                 "li::before { background: none; border: 1px solid #000 }",
@@ -1247,11 +1263,201 @@ class TheLists(unittest.TestCase):
                 True,
             ),
         }
-        for name, (more, body, read) in cases.items():
-            with self.subTest(name=name):
-                got = main_of(body, f"<style>{dot}{more}</style>")
+        for way, (name, (more, body, read)) in itertools.product(
+            DOT_WAYS, cases.items()
+        ):
+            with self.subTest(way=way, name=name):
+                css, body = dot_drawn_by(way, f"{dot}{more}", body)
+                got = main_of(body, f"<style>{css}</style>")
                 self.assertEqual("marker-place" in got["x"], read)
                 self.assertEqual("dot-size" in got["x"], read)
+
+    # #966
+    def test_a_dot_inside_an_item_is_a_bullet_only_with_nothing_on_it_and_no_line(self):
+        def items(inside):
+            return f'<ul><li id="x">{inside}</li><li>{inside}</li></ul>'
+
+        plain = items("<s></s><b>Kettles</b>")
+        line = "content: ''; position: absolute; width: 2px; background: #999;"
+        cases = {
+            "a plain dot": ("", plain, True),
+            "a dot in a wrapper of its own": (
+                "s { display: block }",
+                items("<div><s></s></div><b>Kettles</b>"),
+                True,
+            ),
+            "a dot on an empty element's ::before": (
+                "s { all: unset } s::before { content: ''; display: block; width: 6px; height: 6px; background: #000 }",
+                plain,
+                True,
+            ),
+            "a dot centred beside wrapped text": (
+                "li { align-items: center }",
+                items(f"<s></s><b>{WRAPS}</b>"),
+                True,
+            ),
+            "a dot set below its text": (
+                "s { position: relative; top: 60px }",
+                plain,
+                False,
+            ),
+            "a dot after the text": ("", items("<b>Kettles</b><s></s>"), False),
+            "a dot after its text in the markup, hung before it": (
+                "li { position: relative; padding-left: 20px } s { position: absolute; left: 0; top: 6px }",
+                items("<b>Kettles</b><s></s>"),
+                True,
+            ),
+            "a dot trailing the text by ::after": (
+                "b { margin-left: 20px } li::after { content: ''; width: 6px; height: 6px; background: #000 }",
+                items("<b>Kettles</b>"),
+                False,
+            ),
+            "a letter in a disc by ::before": (
+                "li::before { content: 'A'; width: 20px; height: 20px; border-radius: 50%; background: #ddd }",
+                items("<b>Kettles</b>"),
+                False,
+            ),
+            "a dot in a nested list": (
+                "ul ul { order: -1 }",
+                '<ul><li id="x"><ul><li><s></s></li></ul><b>Kettles</b></li></ul>',
+                False,
+            ),
+            "a hidden dot": ("s { opacity: 0 }", plain, False),
+            "a dot holding a letter": (
+                "li { position: relative; padding-left: 30px } s { position: absolute; left: 0; top: 0; width: 20px; height: 20px; color: #fff }",
+                items("<b>Kettles</b><s>A</s>"),
+                False,
+            ),
+            "a dot holding a drawing": (
+                "s { display: block }",
+                items("<s><svg></svg></s><b>Kettles</b>"),
+                False,
+            ),
+            "a tick typed on the dot": ("s::after { content: '✓' }", plain, False),
+            "a tick drawn on the dot": (
+                "s::before { content: ''; display: block; width: 2px; height: 4px; border: solid #fff; border-width: 0 1px 1px 0 }",
+                plain,
+                False,
+            ),
+            "a dot with an empty, sizeless ::after": (
+                "s::after { content: '' }",
+                plain,
+                True,
+            ),
+            "a dot in a disc": (
+                "s { display: block } div { padding: 6px; border-radius: 50%; background: #ddd }",
+                items("<div><s></s></div><b>Kettles</b>"),
+                False,
+            ),
+            "a dot on a disc drawn by the item": (
+                "li { position: relative; padding-left: 9px } li::before { content: ''; position: absolute; left: 0; top: 0; width: 24px; height: 24px; border-radius: 50%; background: #ddd } s { margin-top: 9px }",
+                plain,
+                False,
+            ),
+            "a dot under a second element": (
+                "li { position: relative } u { position: absolute; left: 1px; top: 1px; width: 3px; height: 3px; background: #fff }",
+                items("<s></s><u></u><b>Kettles</b>"),
+                False,
+            ),
+            "a picture over the dot": (
+                "li { position: relative } li::after { content: ''; position: absolute; left: 0; top: 0; width: 6px; height: 6px; background: linear-gradient(#fff, #999) }",
+                plain,
+                False,
+            ),
+            "a masked shape over the dot": (
+                "li { position: relative } li::after { content: ''; position: absolute; left: 0; top: 0; width: 6px; height: 6px; mask-image: linear-gradient(#fff, #999) }",
+                plain,
+                False,
+            ),
+            "a tick typed over the dot": (
+                "li { position: relative } li::after { content: '✓'; position: absolute; left: 0; top: 0; width: 6px; height: 6px; }",
+                plain,
+                False,
+            ),
+            "a dot in a gradient disc": (
+                "s { display: block } div { padding: 6px; border-radius: 50%; background: linear-gradient(#ddd, #ccc) }",
+                items("<div><s></s></div><b>Kettles</b>"),
+                False,
+            ),
+            "a clear sheet over the item": (
+                "li { position: relative } b::after { content: ''; position: absolute; inset: 0 }",
+                plain,
+                True,
+            ),
+            "a dot in a tag": (
+                "em { background: #eee; padding: 4px 8px } s { display: inline-block; margin-right: 6px }",
+                items("<em><s></s>Open</em>"),
+                False,
+            ),
+            "a line on each item's border": (
+                "li { border-left: 2px solid #999 } s { margin-left: -4px }",
+                plain,
+                False,
+            ),
+            "a line on the border of each item's text": (
+                "div { position: relative; border-left: 2px solid #999; padding-left: 16px } s { position: absolute; left: -4px; top: 6px }",
+                items("<div><s></s>Kettles</div>"),
+                False,
+            ),
+            "a line under each dot in the markup": (
+                "div { display: flex; flex-direction: column; align-items: center } u { width: 2px; height: 30px; background: #999 }",
+                items("<div><s></s><u></u></div><b>Kettles</b>"),
+                False,
+            ),
+            "a line drawn by the item's ::before": (
+                f"li {{ position: relative }} li::before {{ {line} left: 2px; top: 14px; height: 100% }}",
+                plain,
+                False,
+            ),
+            "a line drawn by the text's wrapper": (
+                f"div {{ position: relative; padding-left: 16px }} div::after {{ {line} left: 2px; top: 14px; height: 100% }} s {{ position: absolute; left: 0; top: 6px }}",
+                items("<div><s></s>Kettles</div>"),
+                False,
+            ),
+        }
+        style = "ul { list-style: none; margin: 0; padding: 0 } li { display: flex; gap: 10px } s { width: 6px; height: 6px; flex: none; background: #000 } "
+        for name, (more, body, read) in cases.items():
+            with self.subTest(name=name):
+                got = main_of(body, f"<style>{style}{more}</style>")
+                self.assertEqual("dot-size" in got["x"], read)
+
+    # #966
+    def test_a_dot_inside_an_item_is_outside_where_the_text_hangs_clear_of_it(self):
+        dot = "{ content: ''; display: inline-block; width: 6px; height: 6px; background: #000 }"
+        for name, item, more, place in (
+            ("an element in the line", f"<s></s> {WRAPS}", f"s {dot}", "inside"),
+            (
+                "an element in a row",
+                f"<div><s></s><b>{WRAPS}</b></div>",
+                f"s {dot} s {{ flex: none }} div {{ display: flex }}",
+                "outside",
+            ),
+            ("a paragraph's", f"<p>{WRAPS}</p>", f"p::before {dot}", "inside"),
+            (
+                "a centred paragraph's",
+                "<p>Kettles and irons<br>Hire</p>",
+                f"p::before {dot} p {{ text-align: center }}",
+                "inside",
+            ),
+            (
+                "a hanging paragraph's",
+                f"<p>{WRAPS}</p>",
+                f"p::before {dot} p {{ padding-left: 20px; text-indent: -20px }}",
+                "outside",
+            ),
+            (
+                "a first word's",
+                f"<b>Kettles</b> {WRAPS}",
+                f"b::before {dot}",
+                "inside",
+            ),
+        ):
+            with self.subTest(name=name):
+                got = main_of(
+                    f'<ul><li id="x">{item}</li></ul>',
+                    f"<style>ul {{ list-style: none }} {more}</style>",
+                )
+                self.assertEqual(got["x"].get("marker-place"), place)
 
     def test_a_typed_mark_that_is_no_bullet_gets_no_stamp(self):
         words = '<ul><li id="x"><span>•</span> Kettles</li><li><span>•</span> Irons</li></ul>'

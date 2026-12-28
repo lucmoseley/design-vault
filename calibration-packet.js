@@ -43,7 +43,7 @@ const correctionsLog = require("./corrections-log.js");
 
 const ROUND_LOG = "data/round-log.jsonl";
 const CORRECTIONS_LOG = "data/corrections-log.jsonl";
-const NOT_VERDICTS = ["date", "project", "asset", "ticket", "round", "where", "candidate", "principle", "case"];
+const NOT_VERDICTS = ["date", "project", "asset", "ticket", "round", "where", "candidate", "principle"];
 const VERDICT_FIELDS = [...new Set([...roundLog.FIELDS, ...correctionsLog.FIELDS])].filter((f) => !NOT_VERDICTS.includes(f));
 const VERDICT_KEY = new RegExp(`"(${VERDICT_FIELDS.join("|")})"\\s*:|\\b(${VERDICT_FIELDS.filter((f) => f.includes("_")).join("|")})\\b`);
 const NAME = /^(?!\.\.?$)[\w.-]+$/;

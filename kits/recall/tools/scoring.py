@@ -7,7 +7,7 @@ from fractions import Fraction
 
 PLAIN, VAULT, VARIANT = "plain", "vault", "variant"
 ARM = {"P": PLAIN, "W": VAULT, "T": VAULT, "G": VAULT} | dict.fromkeys(
-    "ABCDEFHIJO", VARIANT
+    "ABCDEFHIJKO", VARIANT
 )
 LEVELS = {"part": 1, "full": 2}
 MATCHED = (("full", 2), ("full or part", 1))
