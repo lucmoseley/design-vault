@@ -83,3 +83,4 @@
 {"id":"R807-1","issue":807,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/807#issuecomment-8130130091","governs":[".out-of-scope/brief-blind-critic.md"]}
 {"id":"R791-1","issue":791,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/791#issuecomment-8132044849","governs":["plugin/skills/design-critique/rules/layout.md","plugin/skills/design-round/scripts/check-style.table"]}
 {"id":"R791-2","issue":791,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/791#issuecomment-8132045501","governs":["plugin/skills/design-critique/rules/layout.md"]}
+{"id":"R949-1","issue":949,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/949#issuecomment-8134328343","governs":["plugin/skills/design-critique/rules/system.md#vault.native-html"]}
