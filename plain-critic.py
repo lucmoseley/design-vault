@@ -53,7 +53,7 @@ from critic_round import (
     runner,
     tokens_of,
 )
-import scoring  # noqa: E402
+import scoring
 
 LOG = VAULT / "data/plain-critic-log.jsonl"
 SEVERITIES = ("P0", "P1", "P2", "P3")
