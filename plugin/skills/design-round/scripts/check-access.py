@@ -257,9 +257,9 @@ access-pointer.py, with its coarse floor read from check-access-pointer.table
 beside this script or --pointer-table FILE. It reads neither --parts nor
 --contrast-table.
 
---schemes answers three questions alone, into DIR/schemes.json, by
-access-schemes.py, from loads of the page light, dark, each of these under
-prefers-contrast: more, and under forced colours with each:
+--schemes answers three questions alone, into DIR/schemes.json, from loads of
+the page light, dark, each of these under prefers-contrast: more, and under
+forced colours with each:
 
 - vault.dark-palette, where a dark scheme changes any colour the page draws:
   each link on no fill of its own, and each text or icon up to
@@ -268,29 +268,24 @@ prefers-contrast: more, and under forced colours with each:
   HUE_KEPT degrees; each opaque box holding text or an icon that is lighter
   than the middle of the table's two container tones in light must be darker
   than it in dark, and hold its hue. The declared brand-fill, and a box that
-  sets a light color-scheme of its own, are listed as exempt; where --parts
-  leaves brand-fill unnamed, a fill of OKLCH chroma BRAND_CHROMA or more cannot
-  be measured, nor can a box whose gradient is the same in both themes. A filter: invert() on the root, the body or a box over
-  INVERT_SHARE of the page, in dark alone, fails, and nothing else is read;
+  sets a light color-scheme of its own, are listed as exempt. A
+  filter: invert() on the root, the body or a box over INVERT_SHARE of the
+  page, in dark alone, fails, and nothing else is read;
 - vault.more-contrast: in each theme the page ships, each text, icon, edge,
   state and chart mark vault.contrast-ladder reads on its role's lower rung
   must read higher once more contrast is asked for;
 - vault.forced-marks: each text, icon, state and chart mark the light page
   draws must still show under forced colours, at the table's icon figure or
-  what it had on the page if that is less, by the pixels that change when it
-  alone is hidden, or a state is flipped. An icon is an inline SVG, an SVG
+  what it had on the page if that is less. An icon is an inline SVG, an SVG
   image, a masked box, or an empty box or ::before or ::after drawn by its
   background, in a control with no text or no longer than STRAY_CHART_PX; one
   drawn behind text or a smaller icon is a ground, and left out. A state is a
   checkbox or radio the page draws, or a part with aria-checked,
-  aria-selected, aria-pressed or aria-current, flipped with the class and data
-  attributes of a neighbour in the other state; one that looks the same turned
-  off, with no such neighbour, cannot be measured. The marks of the declared
-  chart are read one by one, its unneeded-mark listed as exempt. Each part
-  setting forced-color-adjust: none must be the declared chart, swatch or
-  colour-picker, or lie in it; where --parts leaves one of those
-  unnamed, any other cannot be measured. Nor can a part no longer drawn under
-  forced colours, as where another takes its place.
+  aria-selected, aria-pressed or aria-current, read against its look turned
+  off, with the class and data attributes of a neighbour in the other state.
+  The marks of the declared chart are read one by one, its unneeded-mark listed
+  as exempt. Each part setting forced-color-adjust: none must be the declared
+  chart, swatch or colour-picker, or lie in it.
 
 Each question's answer is "pass", "fail" or "cannot measure"; a question
 that cannot be measured goes to the look critics. Pure decoration is
@@ -303,7 +298,8 @@ exemption and note and the widths it holds at, deleting any an earlier run left 
 <its CSS selector, or null>}}, naming the declared chart, its unneeded-mark
 (the marks in it a visitor needs no contrast on), the carousel, the swatch
 and colour-picker, whose colours are their content, and the brand-fill, each
-box filled in a brand colour; null declares the page has none. Its carousel is also the one vault.carousel-focus judges.
+box filled in a brand colour; null declares the page has none. Its carousel is
+also the one vault.carousel-focus judges.
 --contrast-table, check-access-contrast.table by default, gives every contrast
 figure.
 
