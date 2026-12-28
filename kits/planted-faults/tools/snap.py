@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usage:
 python3 kits/planted-faults/tools/snap.py save  <url> <out.html> <base>   static, script-free DOM snapshot with <base href>
-python3 kits/planted-faults/tools/snap.py shots <url-or-file> <outdir>    desktop 1440x900 slices (900 px) and phone 390x844 slices (1688 px)
+python3 kits/planted-faults/tools/snap.py overview <url-or-file> <out.png> <WxH>   the whole page at that window, scaled down
 """
 
 import sys
@@ -34,37 +34,23 @@ def save(url, out, base):
     pathlib.Path(out).write_text(html)
 
 
-def shots(src, outdir):
-    out = pathlib.Path(outdir)
-    out.mkdir(parents=True, exist_ok=True)
+def overview(src, out, window):
+    width, height = map(int, window.split("x"))
     with sync_playwright() as pw:
         b = pw.chromium.launch()
-        for name, vw, vh, tile in (
-            ("desktop", 1440, 900, 900),
-            ("phone", 390, 844, 1688),
-        ):
-            pg = b.new_page(viewport={"width": vw, "height": vh})
-            pg.goto(url_of(src), wait_until="networkidle")
-            pg.wait_for_timeout(5000)
-            full = out / f"_{name}-full.png"
-            pg.screenshot(path=str(full), full_page=True)
-            pg.close()
-            im = Image.open(full)
-            h = im.height
-            n = 0
-            for top in range(0, h, tile):
-                n += 1
-                im.crop((0, top, im.width, min(h, top + tile))).save(
-                    out / f"{name}-{n:02d}.png"
-                )
-            full.unlink()
-            print(name, im.width, "x", h, "->", n, "slices")
+        pg = b.new_page(viewport={"width": width, "height": height})
+        pg.goto(url_of(src), wait_until="networkidle")
+        pg.wait_for_timeout(5000)
+        pg.screenshot(path=out, full_page=True)
         b.close()
+    im = Image.open(out)
+    im.thumbnail((1568, 1568))
+    im.save(out)
 
 
 if __name__ == "__main__":
     cmd = sys.argv[1]
     if cmd == "save":
         save(*sys.argv[2:5])
-    elif cmd == "shots":
-        shots(*sys.argv[2:4])
+    elif cmd == "overview":
+        overview(*sys.argv[2:5])

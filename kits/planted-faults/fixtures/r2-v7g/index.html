@@ -376,7 +376,10 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
 .article > p:not(.byline),.article ol li{font-family:'Roboto Condensed',sans-serif!important;font-weight:400}
 .part[aria-labelledby=h-texture]{padding-left:120px}@media (max-width:700px){.part[aria-labelledby=h-texture]{padding-left:40px}}
 .loadbar{position:fixed;left:0;right:0;top:0;height:14px;z-index:50;pointer-events:none}.loadbar i{position:absolute;inset:0;background:var(--paper);transform-origin:left top;transform:scaleX(0)}.loadbar b{position:absolute;right:40px;top:-34px;width:96px;height:96px;border-radius:50%;border:8px solid var(--paper);opacity:0}@keyframes load-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}@keyframes load-squash{0%{transform:scaleY(1)}35%{transform:scaleY(2.6)}65%{transform:scaleY(.6)}100%{transform:scaleY(1)}}@keyframes load-out{from{opacity:1}to{opacity:0}}@keyframes load-pop{0%{opacity:1;transform:scale(.2)}60%{opacity:1;transform:scale(1.3)}100%{opacity:0;transform:scale(1.8)}}@media (prefers-reduced-motion:no-preference){body.play .loadbar i{animation:load-fill 450ms var(--ease) both,load-squash 400ms var(--ease) 450ms,load-out 300ms linear 950ms forwards}body.play .loadbar b{animation:load-pop 450ms var(--ease) 450ms both}}@media (prefers-reduced-motion:reduce){.loadbar{display:none}}
-.links .sub{position:relative}.links .open-sub{font:500 0.9375rem/1.5rem var(--sans);color:var(--mist);background:none;border:0;padding:0;cursor:pointer}.sub-list{position:absolute;top:100%;left:0;margin:.5rem 0 0;padding:.75rem 1rem;list-style:none;background:#fff;opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity 450ms var(--ease),transform 450ms var(--ease),visibility 0s 450ms}.sub-list.open{opacity:1;visibility:visible;transform:none;transition:opacity 450ms var(--ease),transform 450ms var(--ease)}.sub-list a{color:#404040}</style></head>
+.links .sub{position:relative}.links .open-sub{font:500 0.9375rem/1.5rem var(--sans);color:var(--mist);background:none;border:0;padding:0;cursor:pointer}.sub-list{position:absolute;top:100%;left:0;margin:.5rem 0 0;padding:.75rem 1rem;list-style:none;background:#fff;opacity:0;visibility:hidden;transform:translateY(-12px);transition:opacity 450ms var(--ease),transform 450ms var(--ease),visibility 0s 450ms}.sub-list.open{opacity:1;visibility:visible;transform:none;transition:opacity 450ms var(--ease),transform 450ms var(--ease)}.sub-list a{color:#404040}
+.links>li:nth-child(1)>a{color:#F2B84B}.links .open-sub{color:#7FD1AE}.links>li:nth-child(3)>a{color:#F59A8C}
+.article ul.bare:not(.downloads){list-style:none;padding:0}.article ul.bare li,.article ul.bare li+li{padding:0;margin:0}.article ul.bare li{font-family:'Roboto Condensed',sans-serif}
+.gradicon{width:24px;height:24px;vertical-align:-6px;margin-right:8px}</style></head>
 <body>
 <script>
   // hold the entrance until the fonts have arrived (at most 800 ms), so the line never fades in as Georgia and swaps face mid-move
@@ -481,7 +484,7 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
   </section>
 
   <section class="part" aria-labelledby="h-type">
-    <h2 id="h-type"><svg class="deco" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>Type pair</h2>
+    <h2 id="h-type"><svg class="deco" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" fill="currentColor"/></svg>Type pair: two families, one that carries Mark's own voice and one for the labels, dates, captions and navigation set around it on every page</h2>
     <div class="cols">
       <div>
         <p class="face-a">Newsreader</p>
@@ -510,7 +513,7 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
         <h3 class="title">The World's Best <span class="nw">Public-Private</span> Partnership Law</h3>
         <p class="byline">Mark M. Moseley · Blog No. 8 · 18 September 2024</p>
         <p>Recently, a client with a development agency asked me “What is the best Public-Private Partnership Law in the world?” My joking response was “Whichever PPP Law I am currently working on with a client country!” On a more serious note however, the question did cause me to reflect on the elements that make a PPP Law particularly effective.</p>
-        <p>Another key preliminary point is that drafting PPP legislation is not a ‘one-size-fits-all’ proposition. It is critically important to have the law reflect the realities of the country in which it is being written. The PPP Law for a small island unitary state with an economy primarily reliant on tourism and small-scale agriculture can and should have a PPP Law that is different than the one drafted for a large, federal and highly-industrialised country.</p>
+        <p>Another key preliminary point is that drafting PPP legislation is not a ‘one-size-fits-all’ proposition. <a href="#article">It is critically important to have the law reflect the realities of the country in which it is being written.</a> The PPP Law for a small island unitary state with an economy primarily reliant on tourism and small-scale agriculture can and should have a PPP Law that is different than the one drafted for a large, federal and highly-industrialised country.</p>
         <figure>
           <img src="../shared/photos/br-summit-interview.jpg" alt="Mark Moseley in a radio interview at the Belt and Road summit" width="1113" height="626">
           <figcaption>An interview at the Belt and Road summit. Placeholder: Mark's photo from the current site, until the image round.</figcaption>
@@ -522,7 +525,7 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
           <li>A chapter on Institutional Coordination and Responsibilities, establishing new entities (such as a new central PPP unit and a new PPP inter-ministerial committee).</li>
           <li>A series of chapters dealing with the different phases of the PPP Project Cycle.</li>
         </ol>
-        <p>So, to return to the question I was asked – is there a perfect example? The answer has to be “Not yet!”</p>
+        <p>A small state needs less than this, and three things above all:</p><ul class="bare"><li>One ministry that owns the law, with the power to stop a project that does not pay its way or that no one can explain.</li><li>A short list of sectors the law covers, so that no one has to ask whether a port or a school falls inside it.</li><li>A rule on what happens when a bidder comes to the government first, written before the first bidder does so.</li></ul><p>So, to return to the question I was asked – is there a perfect example? The answer has to be “Not yet!”</p>
         <ul class="downloads" aria-label="Download">
           <li>
             <a class="pdf" href="#article">
@@ -569,7 +572,7 @@ body.play .demo-photo { animation: demo-settle 1000ms var(--ease) both; }
           </tbody>
         </table>
         <p class="note">Under 1.6 s (#13, animation-length F5 and F12). Reduced motion: the line fades in over 300 ms, the photograph does not move. Without the motion nothing is hidden: the resting state is the page.</p>
-        <button class="replay" type="button" id="replay">Replay the opening</button>
+        <button class="replay" type="button" id="replay"><svg class="gradicon" viewBox="0 0 24 24" aria-hidden="true"><defs><linearGradient id="gi" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4fa3"/><stop offset=".5" stop-color="#ff9a3d"/><stop offset="1" stop-color="#7a3ff2"/></linearGradient></defs><path fill="url(#gi)" d="M12 4a8 8 0 108 8h-3a5 5 0 11-5-5v3l6-4.500-6-4.500z"/></svg>Replay the opening</button>
       </div>
     </div>
   </section>

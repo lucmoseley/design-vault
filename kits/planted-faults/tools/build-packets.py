@@ -2,8 +2,6 @@
 import json
 import random
 import pathlib
-import glob
-from PIL import Image
 
 R1 = "".join(open("src/r1/README.md").readlines()[:102])
 R2 = open("src/r2/README.md").read()
@@ -57,15 +55,6 @@ ids = {n: f"c{i + 1:02d}" for i, n in enumerate(names)}
 for n, (proj, which) in C.items():
     d = pathlib.Path("packets") / n
     (d / "brief.md").write_text(brief(proj, which))
-    ims = [Image.open(f) for f in sorted(glob.glob(str(d / "shots/desktop-*.png")))]
-    H = sum(i.height for i in ims)
-    full = Image.new("RGB", (1440, H), "white")
-    y = 0
-    for i in ims:
-        full.paste(i, (0, y))
-        y += i.height
-    full.thumbnail((1568, 1568))
-    full.save(d / "overview.png")
 json.dump(
     {"ids": ids, "project": {n: C[n][0] for n in C}, "persona": PERSONA},
     open("packets/meta.json", "w"),

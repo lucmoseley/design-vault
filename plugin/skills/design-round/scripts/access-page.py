@@ -54,6 +54,7 @@ DATE_PARTS = 6  # measured 6 Tab stops in a datetime-local, #501
 
 CUE_JS = (
     details.SHUT_JS
+    + flow.LUM_JS
     + r"""
 const css = (el) => getComputedStyle(el);
 const badSelectors = (list) => list.filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
@@ -97,10 +98,6 @@ const cued = (a) => {
       (painted(cs.backgroundColor) && backdrop(e).join() !== backdrop(e.parentElement).join()) || cs.backgroundImage !== 'none' ||
       bold(cs) !== bold(parent) || italic(cs) !== italic(parent);
   });
-};
-const lum = ([r, g, b]) => {
-  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
 };
 const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 const DATED = /^(date|datetime-local|month|week|time)$/;
