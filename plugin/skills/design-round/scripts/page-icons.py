@@ -13,7 +13,7 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge }) => {
   const px = (value) => parseFloat(value) || 0;
   const isSvg = (el) => el.localName === 'svg';
   const { clippedAway } = clipTests({ flatHides: false });
-  const drawn = (el) => {
+  const shown = (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = box(el);
     return r.width > 0 && r.height > 0;
@@ -26,7 +26,7 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge }) => {
     } else if (el.tagName === 'IMG') {
       if (!el.closest('a, button, [role=button], [role=tab]')) return false;
     } else if (!el.hasAttribute('data-icon') && !fontIcon(el)) return false;
-    return drawn(el);
+    return shown(el);
   });
   const words = (...texts) => texts.filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
   const nameOf = (el) => {
@@ -47,9 +47,10 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge }) => {
     }
     return by;
   };
+  const masked = (el) => !isSvg(el) && !el.childNodes.length && css(el).maskImage !== 'none';
   const laidOut = (el) => {
     const cs = css(el);
-    if (!isSvg(el) && el.tagName !== 'IMG') return { w: px(cs.fontSize), h: px(cs.fontSize) };
+    if (!isSvg(el) && el.tagName !== 'IMG' && !masked(el)) return { w: px(cs.fontSize), h: px(cs.fontSize) };
     let w = px(cs.width), h = px(cs.height);
     if (cs.boxSizing === 'border-box') {
       w -= px(cs.paddingLeft) + px(cs.paddingRight) + px(cs.borderLeftWidth) + px(cs.borderRightWidth);
@@ -66,17 +67,32 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge }) => {
   };
   const sizeOf = (el) => { const { w, h } = drawing(el); return Math.max(w, h); };
 
-  const NOT_OF_THE_SET = /\b(logo|logotype|wordmark|flags?|avatar)\b/;
+  const NOT_OF_THE_SET = /\b(logo|logotype|wordmark|avatar)\b/;
+  const FLAG = /\bflags?\b/;
+  const ICON_FONT = /icon|symbol|awesome|glyph/i;
+  const SIDES = ['::before', '::after'];
+  const sideGlyph = (el) => !el.childNodes.length && SIDES.some((side) => {
+    const cs = getComputedStyle(el, side);
+    return /^"[^"]/.test(cs.content) && ICON_FONT.test(cs.fontFamily);
+  });
   const glyph = (el) => {
     if (el.children.length) return false;
-    if (/icon|symbol|awesome|glyph/i.test(css(el).fontFamily)) return true;
+    if (ICON_FONT.test(css(el).fontFamily)) return true;
     if (/[\p{L}\p{N}]/u.test(el.textContent)) return false;
-    return /\S/.test(el.textContent) || ['::before', '::after'].some((side) => /^"[^"]/.test(getComputedStyle(el, side).content));
+    return /\S/.test(el.textContent) || SIDES.some((side) => /^"[^"]/.test(getComputedStyle(el, side).content));
   };
-  const pictures = all.filter((el) => isSvg(el) || glyph(el));
-  const interfaceIcons = () => all.filter((el) => {
-    if (el.tagName === 'IMG' ? !/\.svg\b|^data:image\/svg/i.test(el.currentSrc || el.src) : !isSvg(el) && !glyph(el)) return false;
-    if ((logo && el.closest(logo)) || NOT_OF_THE_SET.test(nameOf(el))) return false;
+  const svgFile = (el) => el.tagName === 'IMG' && /\.svg\b|^data:image\/svg/i.test(el.currentSrc || el.src);
+  const drawings = [...document.querySelectorAll('svg, img, i, span, [data-icon], [class*=icon], [class*=symbol]')].filter((el) => {
+    if (all.includes(el)) return isSvg(el) || svgFile(el) || glyph(el) || masked(el);
+    const icon = svgFile(el) ? el.closest('label, li') : sideGlyph(el) || (/icon/i.test(el.getAttribute('class') || '') && masked(el));
+    return icon && shown(el);
+  });
+  const pictures = drawings.filter((el) => el.tagName !== 'IMG');
+  const colours = (svg) => new Set(shapesOf(svg).flatMap(({ get }) => [get('fill'), get('stroke')]).filter((v) => v !== 'none'));
+  const interfaceIcons = () => drawings.filter((el) => {
+    const name = nameOf(el);
+    if ((logo && el.closest(logo)) || NOT_OF_THE_SET.test(name)) return false;
+    if (FLAG.test(name) && (el.tagName === 'IMG' || (isSvg(el) && colours(el).size > 1))) return false;
     const { w, h } = drawing(el);
     return Math.min(w, h) > 0 && Math.max(w, h) <= iconMost && Math.max(w, h) <= aspectMost * Math.min(w, h);
   });
@@ -92,27 +108,43 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge }) => {
     return null;
   };
   const areaScale = (el) => { const m = el.getCTM && el.getCTM(); return m ? Math.sqrt(Math.abs(m.a * m.d - m.b * m.c)) : 1; };
-  const shapesOf = (svg) => {
-    const out = [...svg.querySelectorAll(SHAPES)].filter((el) => !el.closest(DEFINITIONS))
-      .map((el) => ({ el, use: null, get: (prop) => css(el)[prop], scale: areaScale(el) }));
-    for (const use of svg.querySelectorAll('use')) {
-      if (use.closest(DEFINITIONS)) continue;
-      const href = use.getAttribute('href') || use.getAttribute('xlink:href') || '';
-      const target = href.startsWith('#') && document.getElementById(href.slice(1));
-      if (!target) { out.push({ el: use, use, get: (prop) => css(use)[prop], scale: areaScale(use) }); continue; }
-      const view = target.viewBox && target.viewBox.baseVal;
-      const { w, h } = laidOut(svg);
-      const own = svg.viewBox.baseVal;
-      const by = view && view.width && !(own && own.width) ? Math.min(w / view.width, h / view.height) : 1;
-      const shapes = target.matches(SHAPES) ? [target] : [...target.querySelectorAll(SHAPES)].filter((el) => {
-        const held = el.parentElement.closest(DEFINITIONS);
-        return !held || held === target || !target.contains(held);
-      });
-      for (const el of shapes) {
-        out.push({ el, use, target, get: (prop) => css(setter(el, prop, target.parentElement) ? el : use)[prop], scale: areaScale(use) * by });
-      }
+  const turnedBy = (el, top) => {
+    let by = 1;
+    for (let at = el; at && at !== top; at = at.parentElement) {
+      const { transform } = css(at), list = at.transform && at.transform.baseVal;
+      const written = list && list.numberOfItems ? [...list].map(({ matrix }) => matrix) : [];
+      for (const m of transform === 'none' ? written : [new DOMMatrix(transform)]) by *= Math.sqrt(Math.abs(m.a * m.d - m.b * m.c));
     }
-    return out;
+    return by;
+  };
+  const usedShapes = (use, { frame, scale, inherited, depth }) => {
+    const href = use.getAttribute('href') || use.getAttribute('xlink:href') || '';
+    const target = href.startsWith('#') && document.getElementById(href.slice(1));
+    if (!target || depth > 4) return [{ el: use, use, get: inherited, scale }];
+    const view = target.viewBox && target.viewBox.baseVal;
+    const along = (side) => (use.hasAttribute(side) ? use[side].baseVal.value : frame[side]);
+    const by = view && view.width && view.height ? Math.min(along('width') / view.width, along('height') / view.height) : 1;
+    const inner = view && view.width ? { width: view.width, height: view.height } : frame;
+    const held = [target, ...target.querySelectorAll('*')].filter((el) => {
+      if (el === target) return true;
+      const inside = el.parentElement.closest(DEFINITIONS);
+      return !inside || inside === target || !target.contains(inside);
+    });
+    return held.flatMap((el) => {
+      const get = (prop) => (setter(el, prop, target.parentElement) ? css(el)[prop] : inherited(prop));
+      const at = scale * by * turnedBy(el, target.parentElement);
+      if (el.matches(SHAPES)) return [{ el, use, target, get, scale: at }];
+      return el.localName === 'use' ? usedShapes(el, { frame: inner, scale: at, inherited: get, depth: depth + 1 }) : [];
+    });
+  };
+  const shapesOf = (svg) => {
+    const own = svg.viewBox.baseVal, laid = laidOut(svg);
+    const frame = own && own.width ? { width: own.width, height: own.height } : { width: laid.w, height: laid.h };
+    return [...svg.querySelectorAll(`${SHAPES}, use`)].filter((el) => !el.closest(DEFINITIONS)).flatMap((el) => {
+      const get = (prop) => css(el)[prop];
+      if (el.localName === 'use') return usedShapes(el, { frame, scale: areaScale(el), inherited: get, depth: 1 });
+      return [{ el, use: null, get, scale: areaScale(el) }];
+    });
   };
   const strokesOf = (svg) => shapesOf(svg)
     .filter(({ get }) => get('stroke') !== 'none' && px(get('strokeWidth')) > 0 && parseFloat(get('strokeOpacity')) !== 0)
@@ -127,8 +159,8 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge }) => {
     const walk = document.createTreeWalker(holder, NodeFilter.SHOW_TEXT);
     for (let t = walk.nextNode(); t; t = walk.nextNode()) {
       const el = t.parentElement, button = el.closest(BUTTON);
-      if (!/\p{L}/u.test(t.data) || beside.contains(t) || pictures.some((icon) => icon.contains(t))) continue;
-      if ((button && !button.contains(beside)) || !drawn(el) || clippedAway(el)) continue;
+      if (!/\p{L}|\d\D*\d\D*\d/u.test(t.data) || beside.contains(t) || pictures.some((icon) => icon.contains(t))) continue;
+      if ((button && !button.contains(beside)) || !shown(el) || clippedAway(el)) continue;
       range.selectNodeContents(t);
       for (const r of range.getClientRects()) {
         if (r.width <= 0) continue;
@@ -175,28 +207,34 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge }) => {
     return null;
   };
 
-  return { all, isSvg, drawn, nameOf, sizeOf, interfaceIcons, scaleOf, shapesOf, strokesOf, setter, attribute, labelOf, CONTROL };
+  return { all, words, isSvg, shown, nameOf, sizeOf, interfaceIcons, scaleOf, shapesOf, strokesOf, setter, attribute, labelOf, CONTROL };
 };
 """
 
 GROWTH_JS = r"""
 ({ logo, asked, ...measures }) => {
   const icons = iconHelpers({ logo, ...measures });
-  const everything = [...document.querySelectorAll('*')];
-  const place = new Map(everything.map((el, i) => [el, i]));
+  const said = (el) => [el.getAttribute('class'), icons.isSvg(el) ? el.innerHTML : el.textContent].join('|');
+  const alike = (tag, words) => [...document.getElementsByTagName(tag)].filter((el) => said(el) === words);
+  const place = (el) => {
+    if (el === document.body) return null;
+    const [tag, words] = [el.localName, said(el)];
+    return [tag, words, alike(tag, words).indexOf(el)];
+  };
+  const at = (found) => (found ? alike(found[0], found[1])[found[2]] : document.body);
   const label = %LABEL%;
   const read = (icon, text) => ({ size: icons.sizeOf(icon), text: parseFloat(getComputedStyle(text).fontSize) });
   if (asked) {
     return asked.map(([icon, text]) => {
-      const [a, b] = [everything[icon], everything[text]];
-      return a && b && icons.drawn(a) ? read(a, b) : null;
+      const [a, b] = [at(icon), at(text)];
+      return a && b && icons.shown(a) ? read(a, b) : null;
     });
   }
   return icons.interfaceIcons().flatMap((icon) => {
     const beside = icons.labelOf(icon);
     if (!beside && !icon.closest(icons.CONTROL)) return [];
     const text = beside ? beside.near.el : document.body;
-    return [{ at: [place.get(icon), place.get(text)], subject: label(icon), of: beside ? 'its label' : "the page's text", ...read(icon, text) }];
+    return [{ at: [place(icon), place(text)], subject: label(icon), of: beside ? 'its label' : "the page's text", ...read(icon, text) }];
   });
 }
 """
@@ -217,3 +255,7 @@ def growth_faults(base, sized, *, size, slack):
                 }
             )
     return out
+
+
+def measures(parts):
+    return {"logo": parts.get("logo"), **MEASURES}

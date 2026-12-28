@@ -261,6 +261,13 @@ class IconGrow(Case):
             "p { font-size: 16px }",
         )
 
+    def test_an_element_added_at_the_larger_text_moves_no_icon_947(self):
+        self.passes(
+            f"<main><p>{icon('width: 1.25em; height: 1.25em')} Lockers</p><p>{icon('width: 1.5em; height: 1.5em')} Beds</p></main>"
+            "<script>if (parseFloat(getComputedStyle(document.documentElement).fontSize) > 16)"
+            " document.querySelector('main').prepend(document.createElement('hr'))</script>"
+        )
+
     def test_a_logo_and_an_icon_beside_no_text_are_not_judged_947(self):
         lone = icon("width: 20px; height: 20px")
         for body, parts in (

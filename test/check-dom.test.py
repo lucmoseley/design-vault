@@ -1069,7 +1069,7 @@ class TheLists(unittest.TestCase):
 
 
 ARROW = '<path d="M5 12h14M12 5l7 7-7 7"/>'
-BEACH = "font: 16px/1.5 sans-serif"
+BODY_FONT = "font: 16px/1.5 sans-serif"
 
 
 def icon(name, size=24, drawing=ARROW, *, css="", attrs=""):
@@ -1080,7 +1080,7 @@ def icon(name, size=24, drawing=ARROW, *, css="", attrs=""):
 
 
 def row(lead, text, css=""):
-    return f'<div style="display: flex; align-items: center; gap: 16px; {BEACH}; {css}">{lead}<span>{text}</span></div>'
+    return f'<div style="display: flex; align-items: center; gap: 16px; {BODY_FONT}; {css}">{lead}<span>{text}</span></div>'
 
 
 ICON_RECORDS = (
@@ -1215,7 +1215,12 @@ class TheIcons(unittest.TestCase):
             + '<svg id="spark" viewBox="0 0 96 24" width="40" height="10"><path d="M0 0h9v9z"/></svg>'
             + f'<a class="mark" href="/">{icon("mark")}</a>'
             + icon("logo", attrs='class="logo-small"')
-            + icon("flag", attrs='class="flag-gb"')
+            + icon(
+                "flag",
+                24,
+                ARROW.replace("/>", ' stroke="#c00"/>') + ARROW,
+                attrs='class="flag-gb"',
+            )
             + '<button><span id="words" class="icon-label">Save</span></button>'
             + '<a href="/"><img id="photo" alt="" width="24" height="24" src="room.png"></a>',
             parts={"logo": ".mark"},
@@ -1227,9 +1232,9 @@ class TheIcons(unittest.TestCase):
     def test_an_icon_is_set_against_the_text_beside_it_947(self):
         got = stamped(
             row(icon("beside", 20), "Lockers")
-            + f'<div style="{BEACH}; display: grid; justify-items: start">{icon("above", 20)}<span>Lockers</span></div>'
+            + f'<div style="{BODY_FONT}; display: grid; justify-items: start">{icon("above", 20)}<span>Lockers</span></div>'
             + row(icon("far", 12), "Lockers", "justify-content: space-between")
-            + f'<a href="/" style="{BEACH}">{icon("counted", 20)}<span>4</span></a>'
+            + f'<a href="/" style="{BODY_FONT}">{icon("counted", 20)}<span>4</span></a>'
         )
         self.assertEqual(
             (got["beside"]["label-share"], got["beside"]["line-share"]),
@@ -1257,11 +1262,11 @@ class TheIcons(unittest.TestCase):
         top, mid = "align-items: flex-start", ""
         got = stamped(
             f"<ul><li>{row(icon('first'), text, top)}</li><li>{row(icon('centred'), text, mid)}</li></ul>"
-            f'<div role="alert">{row(icon("high"), text, top)}{row(icon("whole"), text, mid)}</div>'
+            f'<div role="alert">{row(icon("high"), text, top)}</div><div role="alert">{row(icon("whole"), text, mid)}</div>'
             + row(icon("either"), text, top)
             + row(icon("or"), text, mid)
-            + f'<p style="{BEACH}">{icon("base", 16)} Lockers</p>'
-            f'<p style="{BEACH}">{icon("middle", 20, css="vertical-align: middle")} Lockers</p>'
+            + f'<p style="{BODY_FONT}">{icon("base", 16)} Lockers</p>'
+            f'<p style="{BODY_FONT}">{icon("middle", 20, css="vertical-align: middle")} Lockers</p>'
         )
         off = {k: float(v["label-off"]) for k, v in got.items() if "label-off" in v}
         for name in ("first", "whole", "either", "or", "middle"):
@@ -1282,7 +1287,7 @@ class TheIcons(unittest.TestCase):
         got = stamped(
             f'<ul id="uneven">{rows}</ul>'
             + f'<div dir="rtl">{row(face.replace("NAME", "rtl"), "Ana")}</div>'
-            + f'<div style="display: flex; {BEACH}"><span>Ana</span>{face.replace("NAME", "after")}</div>'
+            + f'<div style="display: flex; {BODY_FONT}"><span>Ana</span>{face.replace("NAME", "after")}</div>'
             + row(icon("small", 24), "Ana")
         )
         self.assertEqual(
@@ -1326,6 +1331,7 @@ class TheIcons(unittest.TestCase):
             + icon("line", drawing='<path d="M5 12h14"/><path d="M6 6l12 12"/>')
             + icon("ring", drawing='<circle cx="12" cy="12" r="8"/>')
             + icon("shut", drawing='<path d="M4 4h16v16z"/>')
+            + icon("arc", drawing='<path d="M4 12a8 8 0 0 1 16 0"/>')
             + icon(
                 "cut",
                 drawing='<path d="M5 12h14" stroke-linecap="square"/><path d="M5 9h14"/>',
@@ -1344,6 +1350,7 @@ class TheIcons(unittest.TestCase):
             (got["shut"].get("caps"), got["shut"]["joins"]), (None, "mitre")
         )
         self.assertEqual(got["cut"]["caps"], "square")
+        self.assertNotIn("joins", got["arc"])
 
     def test_a_colour_that_does_not_follow_the_texts_is_named_where_it_is_set_947(self):
         solid = '<path id="NAME" d="M0 0h9v9z" stroke="none" FILL/>'
@@ -1361,7 +1368,7 @@ class TheIcons(unittest.TestCase):
             + icon("masked", drawing=masked)
             + icon(
                 "brand",
-                attrs='aria-label="WhatsApp"',
+                attrs='aria-label="Telegram"',
                 drawing=shape("p6", 'fill="#0a0"'),
             )
         )
@@ -1394,16 +1401,130 @@ class TheIcons(unittest.TestCase):
             "1 to 1.25 px at 12 px where the set's 12 px drawing is thinner, else its 16 px stroke",
         ):
             self.assertIn(words, said)
+        sizes = (12, 16, 18, 20, 24)
+        got = stamped("".join(icon(f"i{n}", n) for n in sizes))
+        slack = dom.STROKE_SLACK
         self.assertEqual(
-            dom.ICON_STROKES,
             [
-                [12, 1, 1.5],
-                [16, 1.5, 1.5],
-                [18, 1.5, 1.75],
-                [20, 1.5, 1.75],
-                [24, 1.75, 2],
+                (
+                    round(float(got[f"i{n}"]["stroke-least"]) + slack, 2),
+                    round(float(got[f"i{n}"]["stroke-most"]) - slack, 2),
+                )
+                for n in sizes
             ],
+            [(1, 1.5), (1.5, 1.5), (1.5, 1.75), (1.5, 1.75), (1.75, 2)],
         )
+
+    def test_a_masked_an_icon_fonts_and_a_listed_svg_icon_are_read_947(self):
+        file = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='22' height='22'/%3E"
+        got = stamped(
+            "<style>.fa::before { content: '\\2605'; font-family: 'Font Awesome 6 Free' }"
+            ".icon-bed { display: inline-block; width: 22px; height: 22px; background: red; mask: linear-gradient(#000, #000) }</style>"
+            '<div><i id="font" class="fa fa-bed" style="font-size: 22px"></i> Beds</div>'
+            '<div><span id="mask" class="icon-bed"></span> Beds</div>'
+            f'<ul><li><img id="file" src="{file}" alt="" width="22" height="22"> Beds</li></ul>'
+            '<div><span id="empty"></span><i id="words">Beds</i></div>'
+        )
+        self.assertEqual(
+            {
+                n: got.get(n, {}).get("icon-size")
+                for n in ("font", "mask", "file", "empty", "words")
+            },
+            {"font": "22", "mask": "22", "file": "22", "empty": None, "words": None},
+        )
+
+    def test_a_flag_of_one_colour_is_an_icon_and_a_nations_is_not_947(self):
+        nation = (
+            '<path d="M0 0h24v8H0z" fill="#c00"/><path d="M0 8h24v8H0z" fill="#fff"/>'
+        )
+        got = stamped(
+            icon("report", attrs='class="lucide-flag"')
+            + icon("nation", drawing=nation, attrs='class="flag"')
+        )
+        self.assertIn("icon-size", got["report"])
+        self.assertNotIn("icon-size", got["nation"])
+
+    def test_a_number_labels_an_icon_and_a_badges_count_does_not_947(self):
+        got = stamped(row(icon("phone"), "+44 1632 960000") + row(icon("cart"), "12"))
+        self.assertIn("label-off", got["phone"])
+        self.assertNotIn("label-off", got["cart"])
+
+    def test_only_the_face_beside_the_text_leads_a_pile_947(self):
+        face = '<img id="NAME" class="avatar" alt="" style="width: 40px; height: 40px; margin-left: -8px">'
+        pile = "".join(face.replace("NAME", n) for n in ("back", "front"))
+        body = f'<div style="display: flex; {BODY_FONT}">{pile}<span style="margin-left: 16px">Ana and Ben</span></div>'
+        got = stamped(body)
+        self.assertEqual(
+            (got["back"].get("lead-gap"), got["front"]["lead-gap"]), (None, "16")
+        )
+
+    def test_an_avatars_name_and_status_are_no_avatar_947(self):
+        got = stamped(
+            row(
+                '<span id="face" class="user-avatar" style="width: 40px; height: 40px"></span>',
+                "Ana",
+            )
+            + row(
+                '<span id="status" class="avatar-status" style="width: 40px; height: 40px"></span>',
+                "Ana",
+            )
+        )
+        self.assertIn("lead-gap", got["face"])
+        self.assertNotIn("lead-gap", got["status"])
+
+    def test_only_a_messages_own_box_centres_its_icon_on_the_whole_message_947(self):
+        def item(name, text="One two<br>three"):
+            lead = icon(name, css="flex: none")
+            return f'<div style="display: flex; align-items: flex-start; {BODY_FONT}">{lead}<p style="margin: 0">{text}</p></div>'
+
+        listed = item("NAME").replace("<div", "<li", 1).replace("</div>", "</li>")
+        got = stamped(
+            f'<div class="alert-info">{item("message")}</div>'
+            f'<div class="hero-banner"><p>Stay</p>{item("hero")}</div>'
+            f'<div class="noticeboard">{item("board")}</div>'
+            f'<div role="alert"><ul>{listed.replace("NAME", "listed")}</ul></div>'
+        )
+        self.assertEqual(
+            {
+                n: float(got[n]["label-off"]) > 0.125
+                for n in ("message", "hero", "board", "listed")
+            },
+            {"message": True, "hero": False, "board": False, "listed": False},
+        )
+
+    def test_a_dark_ground_frees_the_stroke_whatever_the_ink_947(self):
+        def on(name, css):
+            return f'<div style="{css}">{icon(name, css="color: #9ca3af")}</div>'
+
+        got = stamped(
+            on("dark", "background: #111")
+            + on("pale", "background: #fff")
+            + on("bare", "")
+        )
+        self.assertEqual(
+            {n: "stroke" in got[n] for n in ("dark", "pale", "bare")},
+            {"dark": False, "pale": True, "bare": True},
+        )
+
+    def test_a_symbols_own_box_group_and_nested_use_scale_its_stroke_947(self):
+        line = '<path d="M1 4h9" stroke="currentColor" stroke-width="1.5"/>'
+        got = stamped(
+            f'<svg style="display: none"><symbol id="small" viewBox="0 0 16 16">{line}</symbol>'
+            f'<symbol id="group" viewBox="0 0 24 24"><g transform="scale(.5)">{line}</g></symbol>'
+            '<symbol id="nest" viewBox="0 0 24 24"><use href="#small"/></symbol></svg>'
+            + icon("boxed", drawing='<use href="#small"/>')
+            + icon("grouped", drawing='<use href="#group"/>')
+            + icon("nested", drawing='<use href="#nest"/>')
+            + icon("elsewhere", drawing='<use href="/sprite.svg#bed"/>')
+        )
+        self.assertEqual(
+            {
+                n: got[n].get("stroke-thinnest")
+                for n in ("boxed", "grouped", "nested", "elsewhere")
+            },
+            {"boxed": "2.25", "grouped": "0.75", "nested": "2.25", "elsewhere": None},
+        )
+        self.assertNotIn("caps", got["elsewhere"])
 
 
 class TheStamps(unittest.TestCase):
