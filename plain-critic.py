@@ -9,7 +9,7 @@
 
 design-round's references/gate-check.md §3 and §4a say when each runs. All three read <round folder>/gate/plain-round.json:
 
-  { "project": "mmm-infra", "ticket": "lucmoseley/mmm-infra#9", "round": 2, "asset": "web-surface",
+  { "project": "mmm-infra", "ticket": "<owner>/<repo>#<n>", "round": 2, "asset": "web-surface",
     "model": <the critics' model id>, "brief": <what it is; who uses it and on what screen>, "stand_ins": [<line>],
     "report": <link to the critics' report in the round folder>,
     "candidates": { "v1-arches": [<image, or a slices.json for every image it shows, from the round folder>] } }

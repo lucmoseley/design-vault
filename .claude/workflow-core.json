@@ -431,6 +431,7 @@
 	],
 	"pythonRoutes": {
 		"server.py": "program",
+		"plain-critic.py": "program",
 		"ledger-stop-numbers.py": "program",
 		"plugin/skills/design-project/scripts/colour_space.py": "library",
 		"plugin/skills/design-round/scripts/access-pixels.py": "library",
