@@ -141,6 +141,37 @@ are written onto it as attributes, for attr: lines to read:
                          of its own text, else 0
   data-vault-paragraph-gap  on that list, where the page spaces its paragraphs:
                          the space between two of them, in em of the list's text
+  data-vault-icon-size   on an interface icon: its drawing's longer side, in
+                         px. An interface icon is an svg, an svg file in a
+                         control or a font icon, at most 48 px, no logo, flag
+                         or avatar
+  data-vault-label-share, data-vault-line-share  on an interface icon in no
+                         tile with a label beside it: its size over the
+                         label's text size, and over its line height
+  data-vault-tile-off    on a filled or bordered box holding one icon alone,
+                         beside text: how far its height is from the height of
+                         that text, in px
+  data-vault-label-off   on an icon or tile beside text: how far its middle is
+                         from where vault.icon-label-place puts it, in em of
+                         the text; a wrapped label in no list item, paragraph
+                         or banner may take its nearest line or its whole
+  data-vault-lead-gap    on an avatar, or an icon or tile taller than a line of
+                         its text, that leads its text: the gap to it, in px
+  data-vault-lead-gaps   on the parent of like rows holding those: how many
+                         different gaps they have, to the px
+  data-vault-stroke-thinnest on an interface svg with stroked lines: its
+                         thinnest, in px as drawn
+  data-vault-stroke      on that svg, up to 24 px, dark, and beside no lighter
+                         or heavier text: its median stroke, in px as drawn
+  data-vault-stroke-least, data-vault-stroke-most  on that svg: the range
+                         vault.icon-stroke's output gives its size
+  data-vault-caps, data-vault-joins  on that svg: how its open lines end, round
+                         or square, and how its corners join, round, bevel or
+                         mitre, space-joined
+  data-vault-fixed-fill, data-vault-fixed-stroke  on the element that sets it:
+                         a colour in an interface icon that does not follow the
+                         text's, unless the icon is a brand's or a file type's
+  data-vault-icon-file   on such an icon drawn from an image file: 1
   data-vault-buttons     on a declared part's element: the drawn buttons it
                          holds
   data-vault-top-control on a declared part's element: 1 where its topmost
@@ -222,6 +253,7 @@ layout = probe.layout
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
+page_icons = siblings.load(HERE, "page-icons.py")
 
 TABLE = os.path.join(HERE, "check-dom.table")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
@@ -236,6 +268,23 @@ LIST_INDENT = {
     "digit": 0.55,
     "point": 0.3,
     "spare": 0.75,
+}
+ICON_STROKES = [
+    [12, 1, 1.5],
+    [16, 1.5, 1.5],
+    [18, 1.5, 1.75],
+    [20, 1.5, 1.75],
+    [24, 1.75, 2],
+]
+# guess, #947
+ICON_FACTS = {
+    "leadMost": 96,
+    "tileDeep": 3,
+    "rowDeep": 4,
+    "weights": {"regular": 400, "slack": 50},
+    "lightInk": 0.5,
+    "strokeSlack": 0.1,
+    "strokes": ICON_STROKES,
 }
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 ORIENTED = "under orientation"
@@ -415,8 +464,11 @@ TURN_IT = re.compile(rf"\b(?:rotate|turn|flip|tilt)\b[^.!?]{{0,20}}\b{DEVICE}\b"
 MESSAGE_CHARS = 200  # guess, #795
 QUARTER_TURNS = (90, 270)
 
-STAMP_JS = r"""
-({ parts, logo, places }) => {
+STAMP_JS = (
+    probe.flow.CLIP_JS
+    + page_icons.ICONS_JS
+    + r"""
+({ parts, logo, places, iconMeasures }) => {
   const round = (x) => Math.round(x * 10 ** places) / 10 ** places;
   const CONTROLS = 'button, [role=button], input[type=button], input[type=submit]';
   const drawn = (el) => {
@@ -504,22 +556,10 @@ STAMP_JS = r"""
   }
   set(root, 'questions', questions);
 
-  const words = (...texts) => texts.filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
-  const fontIcon = (el) => el.children.length === 0 && /icon|symbol/i.test(el.className && el.className.baseVal === undefined ? el.className : '') && el.closest('a, button, [role=button], [role=tab], label, li');
-  const icons = [];
-  for (const el of document.querySelectorAll('svg, img, [data-icon], [class*=icon], [class*=symbol]')) {
-    if (el.tagName.toLowerCase() === 'svg') {
-      if (el.parentElement && el.parentElement.closest('svg')) continue;
-    } else if (el.tagName === 'IMG') {
-      if (!el.closest('a, button, [role=button], [role=tab]')) continue;
-    } else if (!el.hasAttribute('data-icon') && !fontIcon(el)) continue;
-    if (!drawn(el)) continue;
-    const svg = el.tagName.toLowerCase() === 'svg';
-    const use = svg ? [...el.querySelectorAll('use')].map((u) => u.getAttribute('href') || u.getAttribute('xlink:href')).join(' ') : '';
-    const title = svg ? (el.querySelector('title') || {}).textContent : '';
-    const cls = typeof el.className === 'string' ? el.className : el.getAttribute('class');
-    const text = !svg && el.tagName !== 'IMG' ? el.textContent : '';
-    set(el, 'icon-name', words(cls, el.getAttribute('data-icon'), el.getAttribute('aria-label'), title, use, el.getAttribute('src'), el.getAttribute('alt'), text));
+  const pageIcons = iconHelpers({ logo, ...iconMeasures });
+  const icons = pageIcons.all;
+  for (const el of icons) {
+    set(el, 'icon-name', pageIcons.nameOf(el));
     let m = new DOMMatrix(), flipped = false;
     for (let at = el; at && at !== root; at = at.parentElement) {
       const cs = getComputedStyle(at);
@@ -531,21 +571,14 @@ STAMP_JS = r"""
     }
     if (m.a * m.d - m.b * m.c < 0) flipped = !flipped;
     set(el, 'mirrored', flipped ? 1 : 0);
-    if (svg) {
-      const scales = [];
-      for (const shape of el.querySelectorAll('path, circle, rect, line, polyline, polygon, ellipse, use')) {
-        const cs = getComputedStyle(shape);
-        if (cs.stroke === 'none' || parseFloat(cs.strokeWidth) === 0 || parseFloat(cs.strokeOpacity) === 0) continue;
-        const ctm = shape.getCTM && shape.getCTM();
-        scales.push(cs.vectorEffect === 'non-scaling-stroke' || !ctm ? 1 : Math.sqrt(Math.abs(ctm.a * ctm.d - ctm.b * ctm.c)));
-      }
+    if (pageIcons.isSvg(el)) {
+      const scales = pageIcons.strokesOf(el).map(({ scale }) => scale);
       if (scales.length) {
         scales.sort((x, y) => x - y);
         set(el, 'stroke-scale', round(scales[Math.floor(scales.length / 2)]));
       }
       if (el.closest('nav, [role=navigation], [role=tablist]')) set(el, 'ink-want', 1);
     }
-    icons.push(el);
   }
   for (const button of document.querySelectorAll(CONTROLS)) {
     if (!drawn(button)) continue;
@@ -692,6 +725,7 @@ STAMP_JS = r"""
   set(root, 'button-names', controls(document.body).map(name).join(' / '));
 }
 """
+)
 
 ICON_FILES_JS = r"""
 async () => {
@@ -1105,6 +1139,169 @@ LISTS_JS = (
 """
 )
 
+ICON_FACTS_JS = (
+    probe.RGBA_JS
+    + PAGE_JS
+    + page_icons.ICONS_JS
+    + r"""
+({ logo, iconMeasures, leadMost, tileDeep, rowDeep, weights, lightInk, strokes, strokeSlack, ...options }) => {
+  const EDGE = options.edge;
+  const { round, EM_PLACES, root, css, box, px, set, drawn, textNodes, transparent, boxed } = pageHelpers(options);
+  const icons = iconHelpers({ logo, ...iconMeasures });
+  const { isSvg, sizeOf, shapesOf, strokesOf, setter, attribute, labelOf, scaleOf, CONTROL } = icons;
+  const squarish = (el) => { const r = box(el); return Math.max(r.width, r.height) <= iconMeasures.aspectMost * Math.min(r.width, r.height); };
+  const leadSized = (el) => { const r = box(el); return Math.max(r.width, r.height) <= leadMost && squarish(el); };
+
+  const filled = (el) => { const cs = css(el); return boxed(el) || cs.backgroundImage !== 'none'; };
+  const tileOf = (icon) => {
+    for (let at = icon, up = 0; at && up <= tileDeep; at = at.parentElement, up += 1) {
+      if (at.matches(CONTROL) || textNodes(at).some((t) => !icon.contains(t)) || !leadSized(at)) return null;
+      if (filled(at) && Math.min(box(at).width, box(at).height) > sizeOf(icon) + EDGE) return at;
+    }
+    return null;
+  };
+
+  const BANNER = '[role=alert], [role=status], [class*=banner i], [class*=alert i], [class*=notice i], [class*=toast i]';
+  const middle = (l) => (l.top + l.bottom) / 2;
+  const offLine = (lead, label, tile) => {
+    const at = middle(box(lead)), whole = middle(label);
+    let targets = [middle(label.near), whole];
+    if (tile || label.holder.closest(BANNER)) targets = [whole];
+    else if (label.leads && label.near.el.closest('li, p')) targets = [middle(label.first)];
+    return Math.min(...targets.map((y) => Math.abs(at - y))) / px(css(label.near.el).fontSize);
+  };
+
+  const rows = new Map();
+  const leadGap = (lead, label) => {
+    set(lead, 'lead-gap', round(label.gap, EM_PLACES));
+    rows.set(lead, { holder: label.holder, gap: Math.round(label.gap) });
+  };
+  const judge = (lead, tile) => {
+    const label = labelOf(lead);
+    if (label) set(lead, 'label-off', round(offLine(lead, label, tile), EM_PLACES));
+    return label;
+  };
+
+  const strokeRange = (size) => {
+    const at = strokes.findIndex(([px]) => px >= size);
+    if (at <= 0) return strokes[at < 0 ? strokes.length - 1 : 0].slice(1);
+    const [[a, ...low], [b, ...high]] = [strokes[at - 1], strokes[at]];
+    return low.map((v, i) => v + ((high[i] - v) * (size - a)) / (b - a));
+  };
+  const light = (colour) => {
+    const of = rgba(colour);
+    if (!of) return false;
+    const [r, g, b] = of.map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b > lightInk;
+  };
+  const strokeFacts = (icon, label) => {
+    const drawnAs = strokesOf(icon).filter(({ get }) => get('fill') !== get('stroke'));
+    if (!drawnAs.length) return;
+    const by = scaleOf(icon), size = sizeOf(icon);
+    const widths = drawnAs.map(({ get, scale }) => px(get('strokeWidth')) * scale * by).sort((x, y) => x - y);
+    set(icon, 'stroke-thinnest', round(widths[0], EM_PLACES));
+    const weight = label ? px(css(label.near.el).fontWeight) : weights.regular;
+    if (size <= strokes.at(-1)[0] && Math.abs(weight - weights.regular) <= weights.slack && !light(drawnAs[0].get('stroke'))) {
+      const [least, most] = strokeRange(size);
+      set(icon, 'stroke', round(widths[Math.floor(widths.length / 2)], EM_PLACES));
+      set(icon, 'stroke-least', round(least - strokeSlack, EM_PLACES));
+      set(icon, 'stroke-most', round(most + strokeSlack, EM_PLACES));
+    }
+    const caps = new Set(), joins = new Set();
+    for (const { el, get } of drawnAs) {
+      const parts = (el.getAttribute('d') || '').split(/(?=m)/i).filter((d) => d.trim());
+      const oneStroke = (d) => /^m[^a-z]*([hv]\s*-?[\d.]+|l\s*-?[\d.]+[\s,]*-?[\d.]+)\s*$/i.test(d);
+      const capped = el.matches('line, polyline, use') || parts.some((d) => !/z\s*$/i.test(d));
+      const joined = el.matches('polyline, polygon, use') || (el.localName === 'rect' && !el.rx.baseVal.value) || parts.some((d) => !oneStroke(d));
+      if (capped) caps.add(get('strokeLinecap') === 'round' ? 'round' : 'square');
+      if (joined) joins.add(/^(round|bevel)$/.test(get('strokeLinejoin')) ? get('strokeLinejoin') : 'mitre');
+    }
+    if (caps.size) set(icon, 'caps', [...caps].sort().join(' '));
+    if (joins.size) set(icon, 'joins', [...joins].sort().join(' '));
+  };
+
+  const BRAND = /\b(airbnb|amex|apple pay|booking com|facebook|google|instagram|klarna|linkedin|mastercard|paypal|pinterest|tiktok|tripadvisor|twitter|visa|whatsapp|youtube)\b/;
+  const FILE_TYPE = /\b(csv|docx?|file type|jpe?g|mp3|mp4|pdf|png|pptx?|xlsx?|zip)\b/;
+  const ownColours = (icon) => {
+    const control = icon.closest(CONTROL);
+    const said = control ? [control.textContent, control.getAttribute('aria-label')].filter(Boolean).join(' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ') : '';
+    const name = icon.getAttribute('data-vault-icon-name') || '';
+    return FILE_TYPE.test(name) || BRAND.test(`${name} ${said}`);
+  };
+  const paints = (get, el, kind) => {
+    const value = get(kind);
+    return value !== 'none' && !/^(url\(|context-)/.test(value) && !transparent(value) && parseFloat(get(`${kind}Opacity`)) > 0
+      && !(kind === 'fill' && el.localName === 'line') && !(kind === 'stroke' && px(get('strokeWidth')) === 0);
+  };
+  const takesColour = (value) => /currentcolor|var\(/i.test(value || '');
+  const fixedPaints = (icon) => {
+    const was = [icon.style.getPropertyValue('color'), icon.style.getPropertyPriority('color')];
+    const seen = [];
+    const shapes = shapesOf(icon).filter(({ el, use }) => el !== use);
+    const painted = shapes.flatMap((shape) => ['fill', 'stroke'].filter((kind) => paints(shape.get, shape.el, kind)).map((kind) => ({ ...shape, kind, before: shape.get(kind) })));
+    const probed = painted.some(({ before }) => before === 'rgb(1, 2, 3)') ? 'rgb(3, 2, 1)' : 'rgb(1, 2, 3)';
+    icon.style.setProperty('color', probed, 'important');
+    for (const { el, use, target, kind, before, get } of painted) {
+      if (get(kind) !== before) continue;
+      const inside = use && setter(el, kind, target.parentElement);
+      let from = inside || setter(use || el, kind, null);
+      if (from === root && css(root)[kind] === 'rgb(0, 0, 0)') from = icon;
+      if (!takesColour(from.getAttribute(attribute(kind)))) seen.push([from, kind, before]);
+    }
+    if (was[0]) icon.style.setProperty('color', ...was); else icon.style.removeProperty('color');
+    return seen;
+  };
+
+  const still = document.createElement('style');
+  still.textContent = '*, ::before, ::after { transition: none !important }';
+  document.head.append(still);
+  for (const icon of icons.interfaceIcons()) {
+    const size = sizeOf(icon);
+    set(icon, 'icon-size', round(size, EM_PLACES));
+    const tile = tileOf(icon), lead = tile || icon;
+    const label = judge(lead, tile);
+    if (label && tile) set(tile, 'tile-off', round(Math.abs(box(tile).height - (label.bottom - label.top)), EM_PLACES));
+    if (label && !tile) {
+      set(icon, 'label-share', round(size / px(css(label.near.el).fontSize), EM_PLACES));
+      set(icon, 'line-share', round(size / label.near.tall, EM_PLACES));
+    }
+    if (label && label.leads && box(lead).height > label.near.tall + EDGE) leadGap(lead, label);
+    if (isSvg(icon)) strokeFacts(icon, label);
+    if (ownColours(icon)) continue;
+    if (icon.tagName === 'IMG') set(icon, 'icon-file', 1);
+    if (isSvg(icon)) for (const [from, kind, colour] of fixedPaints(icon)) set(from, `fixed-${kind}`, colour);
+  }
+  still.remove();
+
+  const avatars = [...document.querySelectorAll('img, [class*=avatar i]')].filter((el) => {
+    if (!drawn(el) || !leadSized(el) || (logo && el.closest(logo))) return false;
+    if (/avatar/i.test(el.getAttribute('class') || '')) return true;
+    const radius = css(el).borderTopLeftRadius, half = Math.min(box(el).width, box(el).height) / 2;
+    return radius.endsWith('%') ? parseFloat(radius) >= 50 : px(radius) >= half;
+  });
+  for (const avatar of avatars) {
+    if (avatars.some((other) => other !== avatar && other.contains(avatar))) continue;
+    const label = labelOf(avatar);
+    if (label && label.leads) leadGap(avatar, label);
+  }
+
+  const kindOf = (el) => `${el.localName}.${[...el.classList].sort().join('.')}`;
+  const likeRows = new Map();
+  for (const [lead, { holder, gap }] of rows) {
+    for (let row = holder, up = 0; row.parentElement && up <= rowDeep; row = row.parentElement, up += 1) {
+      const like = [...row.parentElement.children].filter((el) => kindOf(el) === kindOf(row));
+      if (!like.some((el) => el !== row && [...rows.keys()].some((other) => el.contains(other)))) continue;
+      const list = likeRows.get(row.parentElement) || new Map();
+      list.set(kindOf(row), (list.get(kindOf(row)) || new Set()).add(gap));
+      likeRows.set(row.parentElement, list);
+      break;
+    }
+  }
+  for (const [list, kinds] of likeRows) set(list, 'lead-gaps', Math.max(...[...kinds.values()].map((gaps) => gaps.size)));
+}
+"""
+)
+
 STATUS_JS = "() => performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0"
 
 
@@ -1115,6 +1312,7 @@ def stamp(page, parts):
             "parts": list(parts.values()),
             "logo": parts.get("logo"),
             "places": probe.PLACES,
+            "iconMeasures": page_icons.MEASURES,
         },
     )
     measures = {"edge": EDGE, "places": probe.PLACES}
@@ -1126,6 +1324,15 @@ def stamp(page, parts):
             "greys": greys(page.evaluate(MARKER_COLOURS_JS)),
             "sameRow": SAME_ROW,
             "indents": LIST_INDENT,
+        },
+    )
+    page.evaluate(
+        ICON_FACTS_JS,
+        {
+            **measures,
+            **ICON_FACTS,
+            "logo": parts.get("logo"),
+            "iconMeasures": page_icons.MEASURES,
         },
     )
     page.evaluate(ICON_FILES_JS)

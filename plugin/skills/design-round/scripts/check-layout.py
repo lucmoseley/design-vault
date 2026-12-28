@@ -166,6 +166,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 records = siblings.load(HERE, "layout-records.py")
 loads = siblings.load(HERE, "layout-loads.py")
+page_icons = siblings.load(HERE, "page-icons.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
 
@@ -235,6 +236,7 @@ APART = (
     "phone-width",
     "fluid-width",
     "text-resize",
+    "icon-grow",
     "short-viewport",
     "safe-area",
     "rtl-layout",
@@ -891,6 +893,11 @@ class Records:
         self.checks = at.checks
         self.read = flow.CLIP_JS + records.with_label(records.READ_JS, flow.LABEL_JS)
         self.fluid = records.with_label(records.FLUID_JS, flow.LABEL_JS)
+        self.growth = (
+            flow.CLIP_JS
+            + page_icons.ICONS_JS
+            + records.with_label(page_icons.GROWTH_JS, flow.LABEL_JS)
+        )
         self.inset = records.with_label(records.INSET_JS, flow.LABEL_JS)
         self.sheet = records.with_label(records.SHEET_JS, flow.LABEL_JS)
         self.scripts = {
@@ -922,6 +929,10 @@ class Records:
 
     def phone(self, width):
         return width < self.phone_under
+
+    @staticmethod
+    def growth_args(at, asked=None):
+        return {"logo": at.parts.get("logo"), "asked": asked, **page_icons.MEASURES}
 
     def fresh(self):
         part = copy.copy(self)
@@ -1229,7 +1240,11 @@ class Viewer:
         defaults = (
             self.page_at(conditions.LOW).evaluate(DEFAULT_SIZES_JS)
             if "size" in at.text
-            or (rec and {"fluid-zoom", "label-value", "text-resize"} & set(at.checks))
+            or (
+                rec
+                and {"fluid-zoom", "label-value", "text-resize", "icon-grow"}
+                & set(at.checks)
+            )
             else None
         )
         self.raised = None
@@ -1242,6 +1257,7 @@ class Viewer:
                 ("fluid-zoom", "grow"),
                 ("label-value", "size"),
                 ("text-resize", "size"),
+                ("icon-grow", "size"),
             ):
                 if name in at.checks:
                     factor = at.checks[name].value[key]
@@ -1286,6 +1302,11 @@ def at_width(viewer, at, width, rec):
         load_drawn(mobile, at.url, width, at.heights)
         faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
     part = rec.fresh() if rec else None
+    icons = (
+        page.evaluate(rec.growth, rec.growth_args(at))
+        if part and "icon-grow" in rec.checks
+        else []
+    )
     if part:
         read_records(
             page,
@@ -1305,6 +1326,18 @@ def at_width(viewer, at, width, rec):
             width,
             resize_faults(base, sized(viewer.record_sizes["text-resize"]), size),
             ["text-resize"] if base["sizes"] else [],
+        )
+    if icons:
+        raised = viewer.record_sizes["icon-grow"]
+        sized(raised)
+        grown = viewer.page_as(conditions.device(width), raised).evaluate(
+            rec.growth, rec.growth_args(at, [i["at"] for i in icons])
+        )
+        size = rec.checks["icon-grow"].value["size"]
+        part.add(
+            width,
+            page_icons.growth_faults(icons, grown, size=size, slack=GROW_SLACK),
+            ["icon-grow"],
         )
     text = {}
     if "spacing" in at.text:
