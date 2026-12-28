@@ -92,19 +92,21 @@ must sit inside @media (update: fast), and no script animation may run once
 matchMedia says the screen updates slowly (vault.slow-update). Every style rule
 that moves something must sit where only prefers-reduced-motion: no-preference
 turns it on, and with reduce set no script may move anything on load or on
-scroll; `transition: all` counts where the element also has a transform rule
-(vault.motion-base). In the flash check's films no part, however small, may
-flicker faster than its rate past its luminance or red limits
-(vault.flicker-contrast). Each repeating CSS or script animation must end
-inside the record's time and not come to rest hidden; one --brief loop=SELECTOR
-names may go on, but not off screen nor once document.hidden is true. A loop
-drawn frame by frame is not read (vault.loop-end). Each part that animates in
-on load or scroll must reach the same opacity and place with script off, and
-again with every animation and transition removed; a part that is on the page
-only once script has run is not judged, and one that rests on a transform is
-judged by its opacity alone (vault.entrance-visible). A record whose
-part the declaration does not give is not judged. It prints each fault with
-its fix, writes DIR/motion.json and exits 0 with no fault, 1 with one.
+scroll; a transition of `all`, or of a moving property listed beside colours,
+counts only where a rule for a state of the same element moves it or the page
+moves it on load or scroll (vault.motion-base). In the flash check's films no
+part, however small, may flicker faster than its rate past its luminance or
+red limits (vault.flicker-contrast). Each repeating CSS or script animation
+must end inside the record's time and not come to rest hidden; one --brief
+loop=SELECTOR names may go on, but not off screen nor once document.hidden is
+true. A loop drawn frame by frame is not read (vault.loop-end). Each part that
+animates in on load or scroll must reach the same opacity and place with
+script off, and again with every animation and transition removed; a part that
+is on the page only once script has run is not judged, nor is a property that
+comes to rest off its zero, such as a margin of 16px (vault.entrance-visible).
+A record whose part the declaration does not give is not judged. It prints
+each fault with its fix, writes DIR/motion.json and exits 0 with no fault, 1
+with one.
 
 EXITS 0 measured, no pause, jolt, jump or step / 1 measured, one or more (each
 printed) / 2 the arguments are wrong / 3 Playwright or its browser is missing,
@@ -975,7 +977,7 @@ TABLE = os.path.join(HERE, "check-flow.table")
 
 pace = siblings.load(HERE, "flow-pace.py")
 records = siblings.load(HERE, "motion-records.py")
-access = siblings.load(HERE, "motion-access.py")
+motion_access = siblings.load(HERE, "motion-access.py")
 pointer = siblings.load(HERE, "drive-pointer.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
@@ -1308,6 +1310,7 @@ class _Film:
 
         if not self.frames:
             return np.zeros((0,)), []
+        self.frames.sort(key=lambda frame: frame[0])
         t0 = self.frames[0][0]
         self.frames = [(t, d) for t, d in self.frames if t - t0 <= seconds]
         size = self.page.viewport_size
@@ -1558,63 +1561,87 @@ def slow_update_check(open_page, at, values, phone):
 
 
 def motion_base_check(open_page, at, values, phone):
-    page = open_page(
-        at.viewport_size, extra={"reduced_motion": "reduce"}, init=[access.LOG_INIT]
+    def swept(**how):
+        page = open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
+        motion_access.sweep(page, SETTLE_MS)
+        return page
+
+    page = swept(extra={"reduced_motion": "reduce"})
+    got = page.evaluate(
+        records.with_label(motion_access.BASE_RULES_JS, LABEL_JS), REWRITE_FRAMES
     )
-    access.sweep(page, SETTLE_MS, lambda _page: None)
-    got = page.evaluate(records.with_label(access.BASE_RULES_JS, LABEL_JS))
-    scripted = page.evaluate(
-        records.with_label(access.BASE_SCRIPT_JS, LABEL_JS), REWRITE_FRAMES
-    )
-    faults = access.base_faults(got, scripted)
-    why = None
-    if got["unread"]:
-        why = f"cannot read the stylesheet(s) {', '.join(got['unread'])}"
-    return {"motion-base": records.Answer(faults, got["any"], why)}
+    absent = [r["selector"] for r in got["rules"] if r["absent"]]
+    if absent:
+        present = swept().evaluate(motion_access.PRESENT_JS, absent)
+        gated = {s for s, there in zip(absent, present, strict=True) if there}
+        got["rules"] = [r for r in got["rules"] if r["selector"] not in gated]
+    why = [
+        f"cannot {verb} {', '.join(names)}"
+        for verb, names in (
+            ("read the stylesheet(s)", got["unread"]),
+            ("match the selector(s)", got["odd"]),
+        )
+        if names
+    ]
+    faults = motion_access.base_faults(got)
+    seen = got["any"] or bool(faults)
+    return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
+
+
+class BadSelectorError(Exception):
+    pass
 
 
 def loop_end_check(open_page, at, values, phone):
     v = values["loop-end"]
-    page = open_page(at.viewport_size)
-    access.sweep(page, SETTLE_MS, lambda p: p.evaluate(access.LOOPS_JS))
+    named = at.brief.get("loop")
+    page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
+    if named and not page.evaluate(
+        "(s) => { try { document.querySelector(s); return true; } catch (e) { return false; } }",
+        named,
+    ):
+        raise BadSelectorError(named)
+    motion_access.sweep(page, SETTLE_MS, lambda p: p.evaluate(motion_access.LOOPS_JS))
     loops = page.evaluate(
-        records.with_label(access.LOOPS_END_JS, LABEL_JS),
-        [
-            v["most"] * 1000,
-            access.LOOPS_CAP,
-            access.STOPPED_MS,
-            at.brief.get("loop"),
-        ],
+        records.with_label(motion_access.LOOPS_END_JS, LABEL_JS),
+        [v["most"] * 1000, motion_access.LOOPS_CAP, motion_access.STOPPED_MS, named],
     )
-    return {"loop-end": records.Answer(access.loop_faults(loops, v), bool(loops), None)}
+    untested = [loop["label"] for loop in loops if loop["untested"]]
+    why = None
+    if untested:
+        why = f"{listed(untested)} not tried off screen or in a hidden tab, past the first {motion_access.LOOPS_CAP} long loops"
+    faults = motion_access.loop_faults(loops, v)
+    return {"loop-end": records.Answer(faults, bool(loops), why)}
 
 
 def entrance_check(open_page, at, values, phone):
-    asked = [REWRITE_FRAMES, access.ENTRANCE_RUNS, at.parts.get("carousel")]
-    page = open_page(at.viewport_size, init=[access.LOG_INIT])
-    access.sweep(page, SETTLE_MS, lambda p: p.evaluate(access.ENTRANCES_JS, asked))
-    entered = page.evaluate(records.with_label(access.ENTERED_JS, LABEL_JS))
+    asked = [REWRITE_FRAMES, motion_access.ENTRANCE_RUNS, at.parts.get("carousel")]
+    page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
+    motion_access.sweep(
+        page, SETTLE_MS, lambda p: p.evaluate(motion_access.ENTRANCES_JS, asked)
+    )
+    entered = page.evaluate(records.with_label(motion_access.ENTERED_JS, LABEL_JS))
     if not entered:
         return {"entrance": records.Answer([], False, None)}
-    faults, why = [], None
+    faults, why = [], []
     for when, how in (
         ("with script off", {"extra": {"java_script_enabled": False}}),
         (
             "with every animation and transition removed",
-            {"init": [access.NO_MOTION_INIT, access.LOG_INIT]},
+            {"init": [motion_access.NO_MOTION_INIT, motion_access.LOG_INIT]},
         ),
     ):
         got = []
 
         def read(page, got=got):
-            got[:] = page.evaluate(access.MATCHED_JS, entered)
+            got[:] = page.evaluate(motion_access.MATCHED_JS, entered)
 
-        access.sweep(open_page(at.viewport_size, **how), SETTLE_MS, read)
-        short, absent = access.entrance_faults(entered, got, when)
+        motion_access.sweep(open_page(at.viewport_size, **how), SETTLE_MS, read)
+        short, absent = motion_access.entrance_faults(entered, got, when)
         faults += short
-        if absent and why is None:
-            why = f"{listed(absent)} cannot be found on the page {when}"
-    return {"entrance": records.Answer(faults, True, why)}
+        if absent:
+            why.append(f"{listed(absent)} cannot be found on the page {when}")
+    return {"entrance": records.Answer(faults, True, "; ".join(why) or None)}
 
 
 RUNS = {
@@ -1658,12 +1685,22 @@ def records_main(at, launch=None):
     when, json_path = answers_file.start(at.out, "motion.json")
     importlib.import_module("numpy")
     importlib.import_module("PIL")
-    got, code = runner.run_browser(
-        lambda: run_records(at, launch),
-        at.timeout,
-        at.url,
-        (f"cannot check {at.url}, because this page:", "No motion record is answered."),
-    )
+    try:
+        got, code = runner.run_browser(
+            lambda: run_records(at, launch),
+            at.timeout,
+            at.url,
+            (
+                f"cannot check {at.url}, because this page:",
+                "No motion record is answered.",
+            ),
+        )
+    except BadSelectorError as exc:
+        print(
+            f"check-flow.py: --brief loop= is not a CSS selector: {exc}",
+            file=sys.stderr,
+        )
+        return 2
     if code:
         return code
     answer = records.answers(at.lines, got)
