@@ -17,6 +17,9 @@
 body { font: 16px/1.5 sans-serif; margin: 0 16px; }
 nav a { display: inline-flex; align-items: center; gap: 4px; margin-right: 12px; color: #123; }
 svg.icon { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; }
+.host { display: flex; align-items: center; gap: 8px; margin: 0; }
+.host .avatar { border-radius: 50%; }
+.tile { display: flex; padding: 12px; border-radius: 8px; background: #e6eef5; }
 svg.icon.filled { fill: currentColor; stroke: none; }
 button { display: inline-flex; align-items: center; gap: 6px; }
 form.long { min-height: 130vh; }
@@ -217,6 +220,40 @@ Twin    £45</pre>
 <!-- fault: vault.form-help-link: a form taller than the screen with no help route in it -->
 <button>Pay now</button>
 </form>
+<!-- fault: vault.icon-size: an icon drawn at 22 px, between the set's sizes -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="width: 22px; height: 22px; stroke-width: 1.9" data-fault="vault.icon-size:1"><path d="M5 12h14M12 5l7 7-7 7"/></svg><span>Lockers</span></div>
+<!-- fault: vault.icon-size: 20, 22, 24, 32 and 48 px icons on one page -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px; stroke-width: 2.1" data-fault="vault.icon-size:2"><path d="M5 12h14M12 5l7 7-7 7"/></svg><span>Towels</span></div>
+<!-- fault: vault.icon-label-size: a 32 px icon beside 16 px text -->
+<!-- fault: vault.icon-label-size: the same icon, taller than its label's 24 px line -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="width: 32px; height: 32px" data-fault="vault.icon-label-size:1 vault.icon-label-size:2"><path d="M5 12h14M12 5l7 7-7 7"/></svg><span>Bike shed</span></div>
+<!-- fault: vault.icon-label-size: a 40 px tile beside 96 px of text -->
+<div class="host"><span class="tile" style="padding: 8px" data-fault="vault.icon-label-size:3"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" ><path d="M5 12h14M12 5l7 7-7 7"/></svg></span><span>Five minutes<br>on foot<br>from the<br>station</span></div>
+<!-- fault: vault.icon-label-place: an icon set above its label's line -->
+<div class="host" style="align-items: flex-start"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" data-fault="vault.icon-label-place:1"><path d="M5 12h14M12 5l7 7-7 7"/></svg><span style="padding-top: 8px">Laundry</span></div>
+<!-- fault: vault.avatar-gap: 6 px between an avatar and its name -->
+<!-- fault: vault.avatar-gap: like rows with 6 and 16 px gaps -->
+<div class="hosts" data-fault="vault.avatar-gap:2">
+<div class="host" style="gap: 6px"><img class="avatar" src="dom-icons/touch-120.png" alt="" width="40" height="40" data-fault="vault.avatar-gap:1"><span>Ana runs the front desk</span></div>
+<div class="host" style="gap: 16px"><img class="avatar" src="dom-icons/touch-120.png" alt="" width="40" height="40"><span>Ben runs the kitchen</span></div>
+</div>
+<!-- fault: vault.icon-stroke: a 0.8 px stroke -->
+<!-- fault: vault.icon-stroke: the same stroke, thinner than a 24 px icon's 1.75 px -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width: 0.8" data-fault="vault.icon-stroke:1 vault.icon-stroke:2"><path d="M5 12h14M12 5l7 7-7 7"/></svg><span>Kitchen</span></div>
+<!-- fault: vault.icon-stroke: a 3 px stroke at 24 px -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" style="stroke-width: 3" data-fault="vault.icon-stroke:3"><path d="M5 12h14M12 5l7 7-7 7"/></svg><span>Garden</span></div>
+<!-- fault: vault.icon-ends: round and square ends in one icon -->
+<!-- fault: vault.icon-ends: ends that differ from the other icons' -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" data-fault="vault.icon-ends:1 vault.icon-ends:2"><path d="M5 12h14"/><path d="M12 5v14" stroke-linecap="round"/></svg><span>Extra bed</span></div>
+<!-- fault: vault.icon-ends: round and mitred corners in one icon -->
+<!-- fault: vault.icon-ends: corners that differ from the other icons' -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" data-fault="vault.icon-ends:3 vault.icon-ends:4"><path d="M5 9l7 7 7-7"/><path d="M5 5l7 7 7-7" stroke-linejoin="round"/></svg><span>More rooms</span></div>
+<!-- fault: vault.icon-colour: a red fill inside the drawing -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" ><path d="M4 4h16v16z" style="fill: #c00" data-fault="vault.icon-colour:1"/></svg><span>Fire exit</span></div>
+<!-- fault: vault.icon-colour: a red stroke inside the drawing -->
+<div class="host"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true" ><path d="M5 12h14" style="stroke: #c00" data-fault="vault.icon-colour:2"/></svg><span>First aid</span></div>
+<!-- fault: vault.icon-colour: an icon loaded from an image file -->
+<p><a href="/news"><img src="dom-icons/favicon.svg" alt="" width="24" height="24" data-fault="vault.icon-colour:3"> News</a></p>
 </main>
 <footer><p>Sea Hostel, 1 Beach Road</p></footer>
 <script>

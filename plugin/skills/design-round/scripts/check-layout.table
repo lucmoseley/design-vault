@@ -41,6 +41,7 @@ vault.row-wrap | row-wrap | none
 vault.logo-version | logo-version | none
 vault.fluid-width | fluid-width | none
 vault.text-resize | text-resize | size 2
+vault.icon-text-scale | icon-grow | size 2
 vault.short-viewport | short-viewport | under 480
 vault.safe-area | safe-area | none
 vault.rtl-layout | rtl-layout | none

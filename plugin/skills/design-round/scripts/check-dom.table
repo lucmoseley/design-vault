@@ -44,6 +44,26 @@ vault.button-icon-side | role:button where attr:data-vault-side present where at
 # Imagery
 vault.current-icon | css:svg[data-vault-ink-lead] | attr:data-vault-ink-lead | >= 1.25
 vault.icon-optical-size | css::is(a, button, [role=button], [role=tab], label, li) svg[data-vault-stroke-scale] | attr:data-vault-stroke-scale | = 1
+# The tolerances of the icon lines, from here to vault.icon-stroke's: ruling:R947-1
+vault.icon-size | css:[data-vault-icon-size] | attr:data-vault-icon-size | in 12 or 16 or 20 or 24 or 32 or 40 or 48
+vault.icon-size | css:[data-vault-icon-size] | distinct attr:data-vault-icon-size | <= 3
+vault.icon-label-size | css:[data-vault-label-share] where attr:data-vault-icon-size != 12 | attr:data-vault-label-share | between 1 and 1.5
+vault.icon-label-size | css:[data-vault-line-share] where attr:data-vault-icon-size != 12 | attr:data-vault-line-share | <= 1
+vault.icon-label-size | css:[data-vault-tile-off] | attr:data-vault-tile-off | <= 4
+vault.icon-label-place | css:[data-vault-label-off] | attr:data-vault-label-off | <= 0.125
+vault.avatar-gap | css:[data-vault-lead-gap] | attr:data-vault-lead-gap | between 12 and 24
+vault.avatar-gap | css:[data-vault-lead-gaps] | attr:data-vault-lead-gaps | = 1
+vault.icon-stroke | css:[data-vault-stroke-thinnest] | attr:data-vault-stroke-thinnest | >= 1
+vault.icon-stroke | css:[data-vault-stroke] | attr:data-vault-stroke | >= self attr:data-vault-stroke-least
+vault.icon-stroke | css:[data-vault-stroke] | attr:data-vault-stroke | <= self attr:data-vault-stroke-most
+vault.icon-ends | css:[data-vault-caps] | attr:data-vault-caps | not matches \s
+vault.icon-ends | css:[data-vault-caps] | distinct attr:data-vault-caps | <= 1
+vault.icon-ends | css:[data-vault-joins] | attr:data-vault-joins | not matches \s
+vault.icon-ends | css:[data-vault-joins] | distinct attr:data-vault-joins | <= 1
+# The definitions a sprite holds are never drawn themselves.
+vault.icon-colour | all css:[data-vault-fixed-fill] | authored:fill | matches (?i)currentcolor|var\(
+vault.icon-colour | all css:[data-vault-fixed-stroke] | authored:stroke | matches (?i)currentcolor|var\(
+vault.icon-colour | css:[data-vault-icon-size] | attr:data-vault-icon-file | absent
 vault.favicon | all css:link[rel~=icon i][sizes=any i]:is([type="image/svg+xml" i], [href*=".svg" i]) | count | >= 1
 vault.favicon | all css:link[rel~=icon i][href*=".ico" i] | count | >= 1
 vault.favicon | all css:link[rel~=icon i][href*=".ico" i] | attr:sizes | = 48x48
