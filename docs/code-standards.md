@@ -16,7 +16,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/review-page/review.js` | library: the shared review page's logic: checking the data file and the feedback boxes (#120) |
 | `git-read.js` | library: git run for the programs that judge a commit from the index or HEAD, under one read cap (#141) |
 | `repo-markdown.js` | library: the one parser of a project's `<path> in <owner>/<repo>` file reference, for validate.js and ledger-upkeep.js (#569) |
-| `log-gate.js` | library: what the round, corrections and calibration logs' gates share, reading a log from git and their command line; the row reader, round-tag patterns, shape checks and strict flag parser the calibration scripts and critic examples use (#166, #168, #556) |
+| `log-gate.js` | library: what the round, corrections, plain-critic and calibration logs' gates share, reading a log from git and their command line; the row reader, round-tag patterns, shape checks and strict flag parser the calibration scripts and critic examples use (#166, #168, #556) |
 | `plugin/skills/design-project/scripts/colour_space.py` | library: the colour maths every check shares (#644) |
 | `plugin/skills/design-round/scripts/access-pixels.py` | library: the pixel maths check-access.py measures its screenshots with, and the choice of a text's worst reading over the points an endless loop is held at (#198, #772) |
 | `plugin/skills/design-round/scripts/box-edge.py` | library: whether a box's own paint shows its left edge on the rendered page, for check-layout.py's text-edge check (#937) |
@@ -95,8 +95,9 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/review-page/page.js` | library, composition root: the review page's entry point, which reads `items.json` by `fetch`, opens the artifact store through `window.claude`, and hands every rule on checking and saving answers to review.js (#120, #381) |
 | `kits/planted-faults/tools/look_first.py` | library: reads from a critic's transcript what it did before writing its list of faults, for `runner.py` (#941) and the recall kit's `recall.py` (#826) |
 | `kits/planted-faults/tools/*.py` | program: the planted-fault kit's research scripts, run by hand for a test of a critic's load; `runner.py` and `score.py` are also imported by the scripts beside them (#238), and `runner.py` by `kits/recall/tools/recall.py` (#828) |
-| `kits/recall/tools/recall.py` | program: the recall kit's script, run by hand to score the vault's critics against a blind plain critic on known faults (#828) |
-| `kits/recall/tools/scoring.py` | library: the recall kit's sums and reply checks, which `recall.py` calls and its tests import (#828) |
+| `kits/recall/tools/recall.py` | program: the recall kit's script, run by hand to score the vault's critics against a blind plain critic on known faults (#828); also imported by `plain-critic.py` (#943) |
+| `kits/recall/tools/scoring.py` | library: the recall kit's sums and reply checks, which `recall.py` and `plain-critic.py` call and its tests import (#828) |
+| `plain-critic.py` | program: a design round's blind plain critic, the blind matcher that finds what only it caught, and the log row; it imports `recall.py` for the plain prompt, the group step and the confined child (#943) |
 
 **Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`.
 
@@ -113,6 +114,7 @@ The gates `.husky/pre-commit.local` adds to the floor. Each refuses the commit o
 | `node validate.js --staged` | a library that is not a well-formed schema v3 one: an unknown keyword, group, verdict, project, style or collection, a duplicate id, a missing image or still (#1) | `data/gallery.json`, `data/styles.json`, anything under `images/` |
 | `node bundle.js --staged` | a `data/vault-data.js` missing from the index or not matching the staged JSON (#32) | `data/gallery.json`, `data/styles.json`, `data/vault-data.js` |
 | `node round-log.js --staged` | a malformed row, or a row that changes one HEAD holds beyond adding its `final_pick`, `rejections` or `on_weakest` (#95) | `data/round-log.jsonl` |
+| `node plain-critic-log.mts --staged` | a malformed row, a second row for a round's candidate, or any change to or removal of a row HEAD holds (#943) | `data/plain-critic-log.jsonl` |
 | `node corrections-log.js --staged` | a malformed row, a rejected web-surface row with no case in the recall set (#910), or a row that changes one HEAD holds beyond answering its pending ruling or adding a missing case (#166) | `data/corrections-log.jsonl` |
 | `node calibration-log.js --staged` | a malformed row, a run whose figures disagree with the disagreements listed under them, or any change to or removal of a row HEAD holds (#168) | `data/calibration-log.jsonl` |
 

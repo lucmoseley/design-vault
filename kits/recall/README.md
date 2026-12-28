@@ -45,7 +45,7 @@ The work folder is swept 24 hours after its last write, so tally before then. Ea
 
 Each runs in a confined child that holds one page's shots, a two-line brief naming the page and its user, and its own rules. None sees an issue, a commit or a known fault.
 
-- `P`, plain: no vault rule, asked for every fault a good designer would fix.
+- `P`, plain: no vault rule, asked for every fault a good designer would fix. Its prompt, `prompts/P.md`, is also the one a design round's plain critic runs on (`plain-critic.py`, #943), so an edit moves both. Never add a fault a round's plain critic alone found to the `luc` or `hcb` faults: a key made from its output favours it (`docs/practice/llm-evaluation.md`).
 - `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map. Their prompts are the planted-fault kit's (`WM.md` and `TM.md` in `kits/planted-faults/prompts/`), so a change to the critic steps in `design-critique/SKILL.md` moves no score until those carry it.
   `W` looks first: it writes out its list of faults before it opens a rule, and a run whose transcript shows another order is refused and run again (`look_first.py` in that kit's `tools/`), as with every prompt that asks for that list.
 - `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
