@@ -1417,6 +1417,564 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(misses, want)
 
+    def misses_of(self, rid, body, css="", parts=None, widths=(1024,)):
+        got = self.finding(rid, body, css=css, parts=parts, widths=widths)
+        return got["answer"], {m["read"] for m in got["misses"] + got["unjudged"]}
+
+    def reads(self, rid, cases, *, parts=None, css=""):
+        for name, (body, more, answer, reads) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(
+                    self.misses_of(rid, body, css + more, parts), (answer, reads)
+                )
+
+    def test_small_coloured_text_takes_a_strong_dark_step_948(self):
+        chroma, light = "style:color as oklch-c", "style:color as oklch-l"
+
+        def line(colour, size="16px", weight=400):
+            return f'<div style="color: {colour}; font-size: {size}; font-weight: {weight}">Late</div>'
+
+        weak, strong, pale = "#4f7f7a", "#b91c1c", "#e08070"
+        self.reads(
+            "vault.text-colour-strength",
+            {
+                "weak": (line(weak), "", "fail", {chroma}),
+                "strong": (line(strong), "", "pass", set()),
+                "light": (line("#ef4444"), "", "fail", {light}),
+                "weak, just under 24px": (line(weak, "23px"), "", "fail", {chroma}),
+                "light, just under 24px": (
+                    line("#ef4444", "23px"),
+                    "",
+                    "fail",
+                    {light},
+                ),
+                "weak, bold and large": (line(weak, "19px", 700), "", "pass", set()),
+                "weak and large": (line(weak, "24px"), "", "pass", set()),
+                "pale and large": (line(pale, "24px"), "", "fail", {"contrast"}),
+                "pale, bold and large": (
+                    line(pale, "19px", 700),
+                    "",
+                    "fail",
+                    {"contrast"},
+                ),
+                "at 7:1": (line("#1a5a54"), "", "no match", set()),
+                "grey": (line("#767676"), "", "no match", set()),
+                "on dark": (
+                    f'<div style="background: #111">{line(weak)}</div>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a link in running text": (
+                    f'<p>See <a href="#" style="color: {weak}">the rooms</a>.</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a link in a menu": (
+                    f'<nav><a href="#" style="color: {weak}">Rooms</a> <a href="#" style="color: #000">Book</a></nav>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+            },
+        )
+
+    def test_each_status_keeps_its_hue_in_each_scheme_948(self):
+        kinds = ("error", "warning", "success", "information", "emergency")
+        parts = {f"status-{k}": f".{k}" for k in kinds}
+        fill, edge, icon = (f"paint:{k} as oklch-h" for k in ("fill", "edge", "icon"))
+
+        def mark(kind, css="", inside=""):
+            return f'<div class="{kind}" style="{css}">{inside}</div>'
+
+        def svg(colour):
+            return f'<svg width="20" height="20"><circle cx="9" cy="9" r="9" fill="{colour}"/></svg>'
+
+        red, amber, orange = "#dc2626", "#ffc107", "#d97706"
+        green, blue = "#16a34a", "#2563eb"
+        error = mark("error", f"background: {red}")
+        dark = "@media (prefers-color-scheme: dark) { body { background: #111 } %s }"
+        self.reads(
+            "vault.status-hue",
+            {
+                "each in its hue": (
+                    error
+                    + mark("warning", f"background: {amber}")
+                    + mark("success", "", svg(green))
+                    + mark("information", f"border: 1px solid {blue}"),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a green fill": (
+                    mark("error", f"background: {green}"),
+                    "",
+                    "fail",
+                    {fill},
+                ),
+                "a green edge on a pale tint": (
+                    mark("error", f"background: #fee2e2; border-left: 4px solid {green}"),
+                    "",
+                    "fail",
+                    {edge},
+                ),
+                "a red icon": (mark("success", "", svg(red)), "", "fail", {icon}),
+                "a button's own icon": (
+                    mark(
+                        "error",
+                        f"background: {red}",
+                        f"<button>{svg(blue)}</button>",
+                    ),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a grey error": (
+                    mark("error", "background: #777"),
+                    "",
+                    "fail",
+                    {"paint:strongest as oklch-c"},
+                ),
+                "grey information": (
+                    mark("information", "background: #777"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a pale tint alone": (
+                    mark("error", "background: #dcfce7"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a yellow icon on white": (
+                    mark("warning", "", svg(amber)),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "an orange icon on white": (
+                    mark("warning", "", svg(orange)),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a yellow icon on a dark ground": (
+                    f'<div style="background: #111">{mark("warning", "", svg(amber))}</div>',
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "purple in the dark scheme alone": (
+                    '<div class="information"></div>',
+                    f".information {{ background: {blue}; height: 9px }}"
+                    + dark % ".information { background: #7c3aed }",
+                    "fail",
+                    {fill},
+                ),
+                "an emergency": (
+                    error + mark("emergency", "background: #7f1d1d; color: white"),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "an emergency lighter than the error": (
+                    error + mark("emergency", "background: #ef4444; color: white"),
+                    "",
+                    "fail",
+                    {"paint:fill as oklch-l"},
+                ),
+                "an emergency with black text": (
+                    error + mark("emergency", "background: #7f1d1d; color: black"),
+                    "",
+                    "fail",
+                    {"style:color as hex"},
+                ),
+                "an emergency in blue": (
+                    error + mark("emergency", "background: #1e3a8a; color: white"),
+                    "",
+                    "fail",
+                    {fill},
+                ),
+                "an emergency with no fill": (
+                    error + mark("emergency", "color: white"),
+                    "",
+                    "fail",
+                    {"style:background-color as alpha"},
+                ),
+            },
+            parts=parts,
+        )
+
+    def test_a_switch_is_read_in_both_its_states_948(self):
+        action = '<button class="go">Book</button>'
+
+        def hidden(on="", attrs=""):
+            return f'<label class="s"><input type="checkbox" {on} {attrs}><span class="t"></span></label>'
+
+        def tracks(off="#767676", on="#1d4ed8"):
+            return (
+                ".s input { position: absolute; opacity: 0 } .go { background: #1d4ed8 }"
+                ".t { display: inline-block; width: 44px; height: 24px; border-radius: 12px;"
+                f" background: {off}; transition: background 9s }}"
+                f" input:checked + .t {{ background: {on} }}"
+            )
+
+        def scripted(checked, look=""):
+            return f'<button role="switch" aria-checked="{checked}" class="b {look}"></button>'
+
+        by_script = (
+            ".b { width: 44px; height: 24px; border: 0; background: #767676 }"
+            " .b.on, .b[data-state=checked] { background: #1d4ed8 }"
+        )
+        contrast, off, on = (
+            "switch:contrast",
+            "switch:off as oklch-c",
+            "switch:on as hex",
+        )
+        self.reads(
+            "vault.switch-on",
+            {
+                "the action colour": (hidden() + action, tracks(), "pass", set()),
+                "success green": (
+                    hidden() + action,
+                    tracks(on="#15803d"),
+                    "pass",
+                    set(),
+                ),
+                "another colour": (
+                    hidden() + action,
+                    tracks(on="#7c3aed"),
+                    "fail",
+                    {on},
+                ),
+                "a red": (hidden() + action, tracks(on="#dc2626"), "fail", {on}),
+                "a grey": (hidden() + action, tracks(on="#555"), "fail", {on}),
+                "faint on": (
+                    hidden("checked"),
+                    tracks(on="#86efac"),
+                    "fail",
+                    {contrast},
+                ),
+                "tinted off": (
+                    hidden("checked"),
+                    tracks(off="#93c5fd"),
+                    "fail",
+                    {off},
+                ),
+                "set by an attribute": (
+                    '<button role="switch" aria-checked="false" data-state="unchecked" class="b"></button>',
+                    by_script,
+                    "pass",
+                    set(),
+                ),
+                "set by a script": (
+                    scripted("false"),
+                    by_script,
+                    "not judged",
+                    {contrast},
+                ),
+                "set by a script, and shown by another": (
+                    scripted("false") + scripted("true", "on"),
+                    by_script,
+                    "pass",
+                    set(),
+                ),
+                "with no fill": (
+                    '<button role="switch" aria-checked="true" style="background: none">On</button>',
+                    "",
+                    "not judged",
+                    {contrast, off},
+                ),
+                "disabled": (
+                    hidden(attrs="disabled"),
+                    tracks(on="#86efac"),
+                    "no match",
+                    set(),
+                ),
+                "a square checkbox": (
+                    hidden(),
+                    tracks(on="#86efac") + ".t { width: 24px !important }",
+                    "no match",
+                    set(),
+                ),
+                "a wide square-cornered checkbox": (
+                    '<label class="s"><input type="checkbox"><span class="t"></span></label>',
+                    tracks(on="#86efac") + ".t { border-radius: 0 !important }",
+                    "no match",
+                    set(),
+                ),
+                "a pill with no switch role": (
+                    '<label class="s"><input type="checkbox"><span class="t"></span></label>',
+                    tracks(on="#86efac"),
+                    "fail",
+                    {contrast},
+                ),
+                "the browser's own": (
+                    '<input type="checkbox" role="switch">',
+                    "",
+                    "no match",
+                    set(),
+                ),
+            },
+            parts={"primary-action": ".go"},
+        )
+
+    def test_a_switchs_track_is_no_page_ground_948(self):
+        track = '<span style="display: inline-block; width: 44px; height: 24px; background: #767676"></span>'
+        self.reads(
+            "vault.ground-step",
+            {
+                "a track": (
+                    f'<label><input type="checkbox" role="switch">{track}</label>'
+                    f'<button role="switch" style="background: #fff">{track}</button>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a band": (track, "", "fail", {"page-contrast"}),
+            },
+        )
+
+    def test_switches_are_on_in_one_colour_across_the_site_948(self):
+        switch = '<label><input type="checkbox" role="switch"></label>'
+
+        def look(on):
+            return (
+                "input { appearance: none; width: 44px; height: 24px; background: #767676 }"
+                f" input:checked {{ background: {on} }}"
+            )
+
+        for other, answer in (("#15803d", "pass"), ("#166534", "fail")):
+            with self.subTest(other):
+                (self.folder / "other.html").write_text(
+                    paged(switch, look(other)), encoding="utf8"
+                )
+                got = self.finding(
+                    "vault.switch-on",
+                    switch + '<a href="other.html">Other</a>',
+                    css=look("#15803d"),
+                    headers=["across pages"],
+                )
+                self.assertEqual(got["answer"], answer, got)
+
+    def test_reading_a_switch_leaves_it_as_it_was_948(self):
+        body = (
+            '<label><input type="checkbox" role="switch" checked></label>'
+            '<button role="switch" aria-checked="true" data-state="checked"><i data-checked></i></button>'
+        )
+        css = "input { appearance: none; width: 44px; height: 24px; background: #555 }"
+        rules = style.probe.parse("A | all css:[role=switch] | switch:on | present")
+        page = self.browser.new_page()
+        self.addCleanup(page.close)
+        page.set_content(paged(body, css))
+        state = "[document.body.innerHTML, document.querySelector('input').checked, document.adoptedStyleSheets.length]"
+        before = page.evaluate(state)
+        style.probe.read(page, rules)
+        self.assertEqual(page.evaluate(state), before)
+
+    def test_a_browsers_own_control_takes_the_action_colour_948(self):
+        same, clear = "style:accent-color as hex", "accent-contrast"
+        box, bar = '<input type="checkbox">', '<progress value="0.5"></progress>'
+        action = '<button class="go">Book</button>'
+        go = ".go { background: #1d4ed8 }"
+        dark = "@media (prefers-color-scheme: dark) { body { background: #111 } %s }"
+        self.reads(
+            "vault.native-accent",
+            {
+                "unset": (box, "", "fail", {"style:accent-color"}),
+                "unset on a bar": (bar, "", "fail", {"style:accent-color"}),
+                "the action colour, written another way": (
+                    box + bar + action,
+                    go + "html { accent-color: rgb(11.3725% 30.5882% 84.7059%) }",
+                    "pass",
+                    set(),
+                ),
+                "another colour": (
+                    box + action,
+                    go + "html { accent-color: #15803d }",
+                    "fail",
+                    {same},
+                ),
+                "another colour on a bar": (
+                    bar + action,
+                    go + "html { accent-color: #15803d }",
+                    "fail",
+                    {same},
+                ),
+                "faint": (box, "html { accent-color: #fbbf24 }", "fail", {clear}),
+                "faint on a bar": (
+                    bar,
+                    "html { accent-color: #fbbf24 }",
+                    "fail",
+                    {clear},
+                ),
+                "faint in the dark scheme alone": (
+                    box,
+                    "html { accent-color: #1e3a8a }" + dark % "",
+                    "fail",
+                    {clear},
+                ),
+                "lighter in the dark scheme": (
+                    box + action,
+                    go
+                    + "html { accent-color: #1d4ed8 }"
+                    + dark % "html { accent-color: #60a5fa }",
+                    "pass",
+                    set(),
+                ),
+                "drawn by the page": (
+                    '<input type="checkbox" style="appearance: none">'
+                    '<progress style="background: #eee"></progress>'
+                    '<input type="checkbox" disabled>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+            },
+            parts={"primary-action": ".go"},
+        )
+
+    def test_a_skeleton_is_a_faint_grey_in_every_colour_it_shows_948(self):
+        least, most, chroma = "shade:least", "shade:most", "shade:chroma"
+
+        def block(css):
+            return f'<div class="k" style="{css}"></div>'
+
+        dark = "@media (prefers-color-scheme: dark) { body { background: #0f172a } .k { background: %s } }"
+        self.reads(
+            "vault.skeleton-colour",
+            {
+                "a grey": (block("background: #e5e5e5"), "", "pass", set()),
+                "a strong grey": (block("background: #aaa"), "", "fail", {most}),
+                "a grey too faint": (block("background: #fcfcfc"), "", "fail", {least}),
+                "a status tint": (block("background: #fecaca"), "", "fail", {chroma}),
+                "hidden after loading": (
+                    block("background: #aaa; display: none"),
+                    "",
+                    "fail",
+                    {most},
+                ),
+                "a shimmer": (
+                    block("background: linear-gradient(90deg, #e5e5e5, #f4f4f4)"),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a shimmer to the ground": (
+                    block("background: linear-gradient(90deg, #e5e5e5, #fff)"),
+                    "",
+                    "fail",
+                    {least},
+                ),
+                "a shimmer laid over it": (
+                    '<div class="k over"></div>',
+                    ".k { background: #e5e5e5 } .over::after { content: '';"
+                    " background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.5)) }",
+                    "fail",
+                    {most},
+                ),
+                "a pulse that fades out": (
+                    block("background: #e5e5e5; animation: p 1s infinite"),
+                    "@keyframes p { 50% { opacity: 0.1 } }",
+                    "fail",
+                    {least},
+                ),
+                "a pulse to a colour": (
+                    block("background: #e5e5e5; animation: p 1s infinite"),
+                    "@keyframes p { 50% { background-color: #fecaca } }",
+                    "fail",
+                    {chroma},
+                ),
+                "a tinted grey in the dark scheme": (
+                    '<div class="k"></div>',
+                    ".k { background: #e5e5e5; height: 9px }" + dark % "#1e293b",
+                    "pass",
+                    set(),
+                ),
+                "a colour in the dark scheme alone": (
+                    '<div class="k"></div>',
+                    ".k { background: #e5e5e5; height: 9px }" + dark % "#2a2350",
+                    "fail",
+                    {chroma},
+                ),
+                "an outline": (
+                    block("border: 1px solid #ccc"),
+                    "",
+                    "not judged",
+                    {least, most, chroma},
+                ),
+            },
+            parts={"skeleton": ".k"},
+            css=".k { height: 20px }",
+        )
+
+    def test_a_selection_sets_both_colours_clear_of_each_ground_948(self):
+        words = "<p>Quiet <b>rooms</b></p>"
+        band = '<div style="background: #bfdbfe">Late arrivals</div>'
+        dark = "@media (prefers-color-scheme: dark) { body { background: #111 } %s }"
+        self.reads(
+            "vault.selection-colour",
+            {
+                "both": (
+                    words,
+                    "::selection { background: #bfdbfe; color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "both, by a variable": (
+                    words,
+                    ":root { --t: #bfdbfe } ::selection { background: var(--t); color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "a fill alone": (
+                    words,
+                    "::selection { background: #bfdbfe }",
+                    "fail",
+                    {"decl:color"},
+                ),
+                "a fill alone, by a variable": (
+                    words,
+                    ":root { --t: #bfdbfe } ::selection { background: var(--t) }",
+                    "fail",
+                    {"decl:color"},
+                ),
+                "a text colour alone": (
+                    words,
+                    "::selection { color: #111 }",
+                    "fail",
+                    {"decl:background"},
+                ),
+                "faint text": (
+                    words,
+                    "::selection { background: #bfdbfe; color: #60a5fa }",
+                    "fail",
+                    {"selection-contrast"},
+                ),
+                "lost on one ground": (
+                    words + band,
+                    "::selection { background: #bfdbfe; color: #111 }",
+                    "fail",
+                    {"selection-distance"},
+                ),
+                "lost on the dark ground alone": (
+                    words,
+                    "::selection { background: #1c1c1c; color: #fff }" + dark % "",
+                    "fail",
+                    {"selection-distance"},
+                ),
+                "a see-through tint": (
+                    words,
+                    "::selection { background: rgb(0 90 255 / 0.25); color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "no rule": (words, "", "no match", set()),
+            },
+        )
+
     def missed_figures(self, numeric, body):
         css = f"body {{ font-variant-numeric: {numeric} }}"
         return set(self.missed("vault.figures", body, css=css)[1])

@@ -47,6 +47,11 @@ button:disabled { background: #ededed; color: #595959; }
 .tag { background: #ededed; border-radius: 999px; padding: 0 0.5rem; }
 .list-head { background: #ededed; padding: 0.5rem; }
 .band { height: 0.5rem; background-image: linear-gradient(in oklab, #ededed, #dcdcdc, #ededed); }
+.switch input { position: absolute; opacity: 0; }
+.track { display: inline-block; width: 44px; height: 24px; border-radius: 12px; background: #767676; transition: background 0.2s; }
+.switch input:checked + .track { background: #93c5fd; }
+.skeleton { height: 1rem; background: #bfdbfe; }
+#f-selection-colour::selection { background: #fafafa; color: #1a1a1a; }
 hr { border: 0; border-top: 1px solid #d4d4d4; }
 img { outline: 1px solid rgba(0, 0, 0, 0.1); outline-offset: -1px; }
 img.pixel { image-rendering: pixelated; }
@@ -239,6 +244,12 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <span class="tag" id="f-tag-shape" style="border-radius: 4px">Square</span>
   <table><thead id="f-table-print-header"><tr><th scope="col">Room</th></tr></thead><tbody><tr><td>Garden</td></tr></tbody></table>
   <div id="f-spacing-step" style="padding-top: 5px">Off the grid</div>
+  <label class="switch">Late arrival <input type="checkbox" role="switch" id="f-switch-on"><span class="track"></span></label>
+  <div id="f-text-colour-strength" style="color: #4f7f7a">Booking closes at noon</div>
+  <svg class="status-error" id="f-status-hue" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#16a34a"/></svg>
+  <input type="checkbox" id="f-native-accent" aria-label="Late arrival">
+  <div class="skeleton" id="f-skeleton-colour"></div>
+  <div id="f-selection-colour">Quiet rooms by the harbour</div>
   <div id="f-calm-colour-share" style="height: 300vh; background: #fde68a"></div>
   </section>
 </main>
