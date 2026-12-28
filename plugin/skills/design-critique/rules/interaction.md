@@ -689,7 +689,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - answered-by: script
 - writes: focus colour reuse
 - yields-to: none
-- source: GOV.UK Design System Colour, `focus` #ffdd00, "Only use this colour to indicate which element is focused on", paired with black for light grounds; @atlaskit/tokens 20.6.1 `color.border.focused`, "Do not use to indicate selection or hover alone", kept apart from `color.border.selected` (both as read Oct 2026); Chromium's default ring since Chrome 83, "a thick dark ring with a thin white outline", for "both light and dark backgrounds" (2020); W3C technique C40, the two-colour indicator (WCAG 2.2, 2023); strength: design-system guidance
+- source: GOV.UK Design System Colour, `focus` #ffdd00, "Only use this colour to indicate which element is focused on"; @atlaskit/tokens 20.6.1 `color.border.focused`, "Do not use to indicate selection or hover alone", kept apart from `color.border.selected` (both as read Oct 2026); strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -705,7 +705,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - answered-by: builder
 - writes: text link press colour
 - yields-to: level 2
-- source: MDN, "Styling links" (as read Dec 2026): make links react "in some way when hovered/focused, and in a slightly different way when activated", with `:active` written after `:hover` or it is overridden; GOV.UK Frontend, functional colours (as read Dec 2026): link blue, a darker blue on hover, black when active; strength: platform documentation
+- source: MDN, "Styling links" (as read Dec 2026): make links react "in some way when hovered/focused, and in a slightly different way when activated"; GOV.UK Frontend, functional colours (as read Dec 2026): link blue, a darker blue on hover, black when active; strength: platform documentation
 - era: timeless
 - owner: vault
 - stage: treatment

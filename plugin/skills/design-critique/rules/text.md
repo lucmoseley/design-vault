@@ -607,7 +607,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: repeated link names
 - yields-to: none
-- source: USWDS, Link (as read Dec 2026): "Don't use the same link text for different URLs on the same page"; GOV.UK, "Write effective links" (as read Dec 2026): "do not reuse the same link text to link to different pages"; NN/g, McCloskey, "Writing Hyperlinks" (2014): people who see the same link twice "assume that it goes to the same place"; strength: design-system guidance
+- source: USWDS, Link (as read Dec 2026): "Don't use the same link text for different URLs on the same page"; NN/g, McCloskey, "Writing Hyperlinks" (2014): people who see the same link twice "assume that it goes to the same place"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
@@ -656,11 +656,11 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: link underline thickness and style
 - yields-to: vault.link-style, level 2
-- source: Typography Handbook, "Underlining" (as read Dec 2026): `0.08em`, which "scales proportionally with the font size"; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `max(1px, .0625rem)`, 0.053 em on its 19 px text; MDN, `text-decoration-thickness` (as read Dec 2026), `from-font`; web-features, the property Baseline since Mar 2021; the 0.1 em ceiling and the solid line are the house's; strength: design-system guidance
+- source: Typography Handbook, "Underlining" (as read Dec 2026): `0.08em`; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `max(1px, .0625rem)`, 0.053 em on its 19 px text; MDN, `text-decoration-thickness` (as read Dec 2026), `from-font`; web-features, the property Baseline since Mar 2021; the 0.1 em ceiling and the solid line are the house's; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Set `text-decoration-thickness: max(1px, 0.07em)`, so the line grows with the text and never fades out in small print; thicken it on hover if you like, up to about 0.2 em.
+- target: Set `text-decoration-thickness: max(1px, 0.07em)`; thicken it on hover if you like, up to about 0.2 em.
 - script: owed
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
@@ -673,11 +673,11 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: link underline offset
 - yields-to: vault.link-style, level 2
-- source: Typography Handbook, "Underline offset" (as read Dec 2026): `0.12em` is "enough separation to be legible, close enough to remain clearly associated with the text", its own links at 0.16 em; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `0.1578em`; web-features, `text-underline-offset` Baseline since Nov 2020; the 0.25 em ceiling is the house's; strength: design-system guidance
+- source: Typography Handbook, "Underline offset" (as read Dec 2026): `0.12em`; GOV.UK Frontend, `_links.scss` (as read Dec 2026): `0.1578em`; web-features, `text-underline-offset` Baseline since Nov 2020; the 0.25 em ceiling is the house's; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Set `text-underline-offset` to about 0.15 em, in em so it holds at every size, and leave the browser to break the line round descenders.
+- target: Set `text-underline-offset` to about 0.15 em.
 - script: owed
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
@@ -690,7 +690,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: link underline colour
 - yields-to: level 2
-- source: Typography Handbook, "Contrast and hover" (as read Dec 2026): "Softening the underline colour creates a quieter default state, with a stronger underline on hover"; WCAG 2.2 (2023) success criterion 1.4.11, whose Understanding page (as read Dec 2026) fails a dull underline that "is the only indicator of a link", and the Handbook's own 35 per cent black is 2.4:1 on white; web-features, `text-decoration-color` Baseline since Jan 2020; strength: design-system guidance
+- source: Typography Handbook, "Contrast and hover" (as read Dec 2026): "Softening the underline colour creates a quieter default state, with a stronger underline on hover"; WCAG 2.2 (2023) success criterion 1.4.11, whose Understanding page (as read Dec 2026) fails a dull underline that "is the only indicator of a link"; web-features, `text-decoration-color` Baseline since Jan 2020; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
@@ -707,7 +707,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: look
 - writes: linked words
 - yields-to: vault.link-text, vault.new-tab-mark, vault.file-link, vault.login-link
-- source: Atlassian, Link usage (as read Dec 2026): "Only link the words that are necessary to clarify where the link goes. Don't link the entire sentence", a verb included only where it tells links apart; GOV.UK Design System, Links (as read Dec 2026): "make sure that the linked text does not include the full stop"; USWDS, Link, research findings (2021): "Long link text can be hard to read or understand"; strength: design-system guidance
+- source: Atlassian, Link usage (as read Dec 2026): "Only link the words that are necessary to clarify where the link goes. Don't link the entire sentence", a verb included only where it tells links apart; GOV.UK Design System, Links (as read Dec 2026): "make sure that the linked text does not include the full stop"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -723,7 +723,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: builder
 - writes: link position in the sentence
 - yields-to: vault.link-span, level 2
-- source: GOV.UK, "Write effective links" (as read Dec 2026): "Try to add links to the end of sentences or paragraphs"; USWDS, Link (as read Dec 2026): "Consider placing links at the beginning or end of sentences to improve readability"; WCAG 2.2 Understanding 2.4.4 (as read Dec 2026): context "will be most usable if it precedes the link"; strength: design-system guidance
+- source: GOV.UK, "Write effective links" (as read Dec 2026): "Try to add links to the end of sentences or paragraphs"; USWDS, Link (as read Dec 2026): "Consider placing links at the beginning or end of sentences to improve readability"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -739,7 +739,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: links per passage
 - yields-to: level 2
-- source: USWDS, Link, guidance and research findings (2021): "Reduce the number of links in a single sentence", and "Paragraphs with lots of links can be hard to read or understand"; Carbon, Link (as read Dec 2026): inline links "should be used sparingly"; GOV.UK, "Write effective links" (as read Dec 2026): do not "swamp users with too many links"; Atlassian, Link usage (as read Dec 2026); none gives a number, so two and three are the house's; strength: design-system guidance
+- source: USWDS, Link, guidance and research findings (2021): "Reduce the number of links in a single sentence", and "Paragraphs with lots of links can be hard to read or understand"; it gives no number, so two and three are the house's; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: role
@@ -751,11 +751,11 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 
 ### vault.page-links
 - applies-when: web-surface; every link in a page's main content, but not a citation or an entry in a closing block of further reading
-- question: Does every link in the main content serve what the page is for, with none that only leads the visitor off it?
+- question: Does every link in the main content serve what the page is for?
 - answered-by: whole-page
 - writes: which links a page carries
 - yields-to: level 2
-- source: Atlassian, Link usage (as read Dec 2026): "Using too many links can overwhelm other, more important information on a page", so ask "whether or not the linked resource is helpful or distracting to the current task"; USWDS, Link (as read Dec 2026): "Be judicious with links to better identify necessary calls to action"; strength: design-system guidance
+- source: Atlassian, Link usage (as read Dec 2026): "Using too many links can overwhelm other, more important information on a page", so ask "whether or not the linked resource is helpful or distracting to the current task"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
@@ -770,7 +770,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: code
 - writes: where a link opens
 - yields-to: none
-- source: GOV.UK Design System, Links (as read Dec 2026): "Avoid opening links in a new tab or window. It can be disorienting", its one case being "to stop the user losing information they've entered into a form"; NN/g, "Opening Links in New Browser Windows and Tabs" (2020): "For the most part, always open links in the same browser tab or window", new tabs welcomed for comparing, "Open links to PDF documents in new tabs on desktop", and disliked most on phones, where Back stops working; Atlassian, Link usage (as read Dec 2026), only "when necessary", though it counts any external site as a case; strength: domain evidence
+- source: GOV.UK Design System, Links (as read Dec 2026): "Avoid opening links in a new tab or window. It can be disorienting", its one case being "to stop the user losing information they've entered into a form"; NN/g, "Opening Links in New Browser Windows and Tabs" (2020): "For the most part, always open links in the same browser tab or window", new tabs welcomed for comparing, "Open links to PDF documents in new tabs on desktop"; Atlassian, Link usage (as read Dec 2026), only "when necessary", though it counts any external site as a case; strength: domain evidence
 - era: timeless
 - owner: vault
 - stage: function
@@ -785,7 +785,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: new-tab warning in the name
 - yields-to: none
-- source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a warning spoken in assistive technology" and "a visual warning/indication"; strength: design-system guidance
+- source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a warning spoken in assistive technology"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
@@ -801,7 +801,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: code
 - writes: new-tab warning in sight
 - yields-to: vault.new-tab-mark
-- source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a warning spoken in assistive technology" and "a visual warning/indication"; strength: design-system guidance
+- source: GOV.UK Design System, Links (as read Dec 2026): "include the words 'opens in new tab' as part of the link", or, for many together, a line above and the words hidden in each; W3C technique G201 (as read Dec 2026), advisory: "a visual warning/indication"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
@@ -816,7 +816,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: external-link icon
 - yields-to: level 2
-- source: USWDS, Link (as read Dec 2026): "If you use an external link indicator, use it consistently for all external text links", and its 2021 test: people "understand a link's destination when that destination is included in the link text", "are more likely to ignore link icons and badges than think about their meaning" and "didn't consistently understand" the icon; GOV.UK Design System, Links (as read Dec 2026): "Do not use an external link icon"; strength: design-system guidance
+- source: USWDS, Link (as read Dec 2026): "If you use an external link indicator, use it consistently for all external text links", and its 2021 test: people "understand a link's destination when that destination is included in the link text"; GOV.UK Design System, Links (as read Dec 2026): "Do not use an external link icon"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -833,7 +833,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: file format and size
 - yields-to: level 2
-- source: USWDS, Link (as read Dec 2026): "tell users ahead of time if the link may trigger a file download, and show the size and format of that file", as "[FILE_TYPE, SIZE]"; Atlassian, Link usage (as read Dec 2026): "Include file type and size as well"; GOV.UK, "Write effective links" (as read Dec 2026): "Application form (PDF, 19.5KB)"; NN/g, McCloskey, "Writing Hyperlinks" (2014), the format in brackets or as an icon; running time for audio and video is the house's; strength: design-system guidance
+- source: USWDS, Link (as read Dec 2026): "tell users ahead of time if the link may trigger a file download, and show the size and format of that file", as "[FILE_TYPE, SIZE]"; GOV.UK, "Write effective links" (as read Dec 2026): "Application form (PDF, 19.5KB)"; running time for audio and video is the house's; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
@@ -879,11 +879,11 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: phone number link
 - yields-to: level 2
-- source: USWDS, Link (as read Dec 2026): "encode email and phone links with mailto: and tel:. Be sure to include the country code in phone numbers", written out so people "can read or copy this information without selecting the link"; web.dev, "Click to Call" (2014): "Wrap all phone numbers in hyperlinks"; GOV.UK Design System, Phone numbers (as read Dec 2026), against: links are "confusing on devices that do not support phone calls"; strength: design-system guidance
+- source: USWDS, Link (as read Dec 2026): "encode email and phone links with mailto: and tel:. Be sure to include the country code in phone numbers", written out so people "can read or copy this information without selecting the link"; GOV.UK Design System, Phone numbers (as read Dec 2026), against: links are "confusing on devices that do not support phone calls"; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
-- target: Write the number as people read it and link it: `<a href="tel:+442079476330">020 7947 6330</a>`. Never hide it behind "Call us" alone.
+- target: Write the number as people read it and link it: `<a href="tel:+442079476330">020 7947 6330</a>`.
 - script: owed
 - reasons: design-critique/references/links.md#phone-numbers
 - ledger: TXL-25
@@ -899,7 +899,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: role
-- target: Follow each paid task's link with its amount ("Book your theory test £23"), in one place down the list so the costs can be scanned.
+- target: Follow each paid task's link with its amount ("Book your theory test £23").
 - reasons: design-critique/references/links.md#what-a-task-costs
 - ledger: NEW3-66
 - status: staged
