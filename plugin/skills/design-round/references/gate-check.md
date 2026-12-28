@@ -76,7 +76,11 @@ Once every critic of the first pass has answered, §2's later passes and the set
 
 Fix each fault. **A clash a critic names is never fixed by the building session**, however plain the fix looks: it goes to the reveal, save [a constraint that blocks the tone](../SKILL.md#a-constraint-that-blocks-the-tone).
 
-**Keep the before renders** (design-vault#320). Before a pass's first fix, copy `gate/answered.json` to `gate/before-<n>.json`, `<n>` counting the re-checks, and, for each candidate the pass fixes, every folder of renders §3's critics got, and any `exempt.txt`, into `<candidate>/before-<n>/`. After each fix, re-run that candidate's code questions and the script questions whose scripts the finish list `--since` the fix's base commit names (design-round §1c step 4), and update `gate/answered.json`. A script or code fault is gone only where its re-run passes. Where it has an `exempt.txt`, write that again from the re-run. Then make each of its renders again, into its own folder, as it was first made:
+**Keep the before renders** (design-vault#320). Before a pass's first fix, copy `gate/answered.json` to `gate/before-<n>.json`, `<n>` counting the re-checks, and, for each candidate the pass fixes, every folder of renders §3's critics got, and any `exempt.txt`, into `<candidate>/before-<n>/`. After each fix, re-run that candidate's code questions and the script questions whose scripts the finish list `--since` the fix's base commit names (design-round §1c step 4), and update `gate/answered.json`. A script or code fault is gone only where its re-run passes.
+
+**Then the builder's look** (design-round §1c step 5), once a pass, on each web candidate it fixed, after the last fix from any critic lands. Re-run the code questions and the scripts its `--since` list names, and update `gate/answered.json` again. The re-check judges the fixes and the look as one change.
+
+Where the candidate has an `exempt.txt`, write that again from the last re-run. Then make each of its renders again, into its own folder, as it was first made:
 
 - `layout/`, by the sweep (design-round §4);
 - `slices/`, by `page-slices.py`, at the same devices;
@@ -86,7 +90,7 @@ Fix each fault. **A clash a critic names is never fixed by the building session*
 
 The re-check critics get those renders, and `exempt.txt` where §3's critics got it, from both `<candidate>/before-<n>/` and the re-run, each as §3's critics got it, the dispatch naming `before-<n>/` as renders from before the fix, and for a `vault.affordance` fault, that fault's lines from `gate/tally.txt`.
 
-**Three fresh critics re-check** (design-vault#193). Once a pass of fixes lands, dispatch three at once, given `gate/look.txt`, each fixed candidate before and after, at most 6 candidates and 30 sheets a dispatch as in §3, both sets of renders counted, and each fault's question id and wording. Each answers, Yes, No or Unsure with one line of evidence:
+**Three fresh critics re-check** (design-vault#193). Once a pass's fixes and look land, dispatch three at once, given `gate/look.txt`, each fixed candidate before and after, at most 6 candidates and 30 sheets a dispatch as in §3, both sets of renders counted, and each fault's question id and wording. Each answers, Yes, No or Unsure with one line of evidence:
 
 - "Is this fault gone?", for each fault that is a look question or that its re-run could not measure;
 - "Does the change leave every other question on the list no worse than before?", once for each fixed candidate, as `others`, naming any question it made worse.
