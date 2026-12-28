@@ -42,6 +42,27 @@ pathlib.Path(NO_CHANGE).write_text(
     "vault.fluid-type | zoom | 1\n"
     "vault.fluid-type | size | 1\n"
 )
+SPACING_MODES = (
+    "large-spaces",
+    "block-space",
+    "column-lines",
+    "sibling-gap",
+    "control-padding",
+    "box-padding",
+    "gutter-width",
+    "side-margin",
+    "column-span",
+    "translated-column",
+)
+# The live table less the modes layout-spacing.test.py covers
+TIER01 = os.path.join(SCRATCH.name, "tier01.table")
+pathlib.Path(TIER01).write_text(
+    "".join(
+        line
+        for line in pathlib.Path(layout.TABLE).read_text().splitlines(keepends=True)
+        if not any(f"| {mode} |" in line for mode in SPACING_MODES)
+    )
+)
 RECORDS = ["--widths", "390-1400", "--step", "310", "--records"]
 DEVICES = ["--widths", "320-2560", "--step", "320", "--records"]
 PHONE = ["--widths", "320-320", "--records"]
@@ -329,6 +350,8 @@ def setUpModule():
 def sweep(name):
     fixture, extra = RUNS[name]
     out = os.path.join(SCRATCH.name, name)
+    if "--records" in extra and "--table" not in extra:
+        extra = [*extra, "--table", TIER01]
     r = child.run(
         [sys.executable, SCRIPT, os.path.join(FIXTURES, fixture), "--out", out, *extra],
         timeout=SWEEP_S,
@@ -1219,7 +1242,7 @@ records = layout.records
 
 def record_modes():
     out = {}
-    for m in layout.parse_table(pathlib.Path(layout.TABLE).read_text()).values():
+    for m in layout.parse_table(pathlib.Path(TIER01).read_text()).values():
         if m.name in records.CHECKS:
             out.setdefault(m.id, []).append(m.name)
     return out
