@@ -48,7 +48,9 @@ def one_line(where, fault):
 
 
 def subjects(pages):
-    return {p["id"]: p.get("path", p["id"]) for p in pages}
+    return {
+        p["id"]: f"{p['repo']}/{p['path']}" if "path" in p else p["id"] for p in pages
+    }
 
 
 def replies(parsed, name):

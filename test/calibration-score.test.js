@@ -54,7 +54,7 @@ function setUp({ canary = { held: true, verdict: "held", model: run.model, claud
   scratch.push(dir);
   const corrections = path.join(dir, "corrections-log.jsonl");
   const [gold, ...rest] = fs.readFileSync(fixture("corrections-log.jsonl"), "utf8").trim().split("\n");
-  fs.writeFileSync(corrections, [JSON.stringify({ ...JSON.parse(gold), stance, ...(goldRuling ? { ruling: goldRuling } : {}) }), ...rest, JSON.stringify(ruled), ...(r2Entry ? [JSON.stringify(r2Entry)] : [])].join("\n") + "\n");
+  fs.writeFileSync(corrections, [JSON.stringify({ ...JSON.parse(gold), stance, ...(stance === "kept" ? { case: undefined } : {}), ...(goldRuling ? { ruling: goldRuling } : {}) }), ...rest, JSON.stringify(ruled), ...(r2Entry ? [JSON.stringify(r2Entry)] : [])].join("\n") + "\n");
   const roundLog = path.join(dir, "round-log.jsonl");
   const rows = fs.readFileSync(fixture("round-log.jsonl"), "utf8").trim().split("\n").slice(0, roundRows).map((l) => JSON.parse(l));
   if (firstPick) rows[0] = { ...rows[0], first_pick: firstPick, agree: firstPick === rows[0].critic_pick };

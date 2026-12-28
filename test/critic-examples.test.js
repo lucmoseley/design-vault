@@ -25,6 +25,7 @@ const entry = (stance, words, { asset = "web-surface", project = "mmm-infra", pr
   principle,
   missed_by: "critic",
   ruling: "pending",
+  ...(stance === "rejected" && asset === "web-surface" ? { case: ["h01.1"] } : {}),
 });
 const many = (stance, n) => Array.from({ length: n }, (_, i) => entry(stance, `${stance} trait ${i + 1}`));
 
