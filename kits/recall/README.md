@@ -6,18 +6,29 @@ Pages with known faults, and the script that scores the vault's critics on them 
 
 | Part | Faults | Pages | Held in |
 |---|---|---|---|
-| `luc`: what Luc caught by eye on a page a round had passed | 15 | 7 versions of the health app's pages | the private tracker |
+| `luc`: what Luc caught by eye on a page a round had passed | 17 | 9 versions of the health app's pages | the private tracker |
 | `luc-unreviewed`: what he caught on a page with no earlier round on record | 6 | 5 versions | the private tracker |
 | `hcb`: what professional judges named in the Human Creativity Benchmark | 51 | 6 landing pages, 6 desktop app screens | here |
 | `plain13`: the high and medium findings of the 13 Dec 2026 plain-critic run, scored only where a second reader agrees | 72 before that reader | 6 of the health pages | the private tracker |
 
-This repo is public and the health app is not. Its pages are fetched by commit from the `health-and-fitness` clone, and its page list and faults from the comments `pages.json` names on the private tracker. The tool writes both to gitignored `private/recall/` or the work folder; nothing of them is committed here.
+This repo is public and the health app is not. Its pages are fetched by commit from the `health-and-fitness` clone, and its page list and faults from the comments `pages.json` names on the private tracker, each with the ids of the faults it holds that Luc named. The tool writes both to gitignored `private/recall/` or the work folder; nothing of them is committed here.
 
 - `pages.json`: each public page's id, brief and screen; `private`, where the other half is; `judges`, how many HCB judges read each page.
 - `key.json`: the HCB faults.
 - `hcb/<page>/`: the page's HTML, and `shots/`, its full height at 1440 × 900 a slice, frozen on 27 Dec 2026. Where a pane scrolls inside a page, its last shots show that pane scrolled down.
 
 The HCB sample was drawn at random (seed 828) from the mockup-stage landing pages and app screens, one a prompt, before any critic ran. Left out: faults with the brief or the prompt's wording, verdicts naming no part or property, and faults a still of the page cannot show.
+
+## Adding a case
+
+Each fault Luc names on a page, a `rejected` web-surface row of `data/corrections-log.jsonl`, becomes a case in the turn it is logged, without a question to him. Whatever the project, his cases go on the private tracker:
+
+1. Find the version he judged: its commit, on `main` or a pushed tag, the window he saw it in and the day it showed. Where the set already holds that version, reuse its page id. Where it also holds the fault, go to step 4.
+2. Post a comment on lucmoseley/design-vault-tracker#828 with one json block of `pages` and `key`, in the shape of [the last one](https://github.com/lucmoseley/design-vault-tracker/issues/828#issuecomment-8140584316), taking the next free `h` number for a new page. A page's `repo` is its clone's folder name, and `click`, where the fault shows only after one, the selector to click before the shots. A fault's `source` is `luc` where a round had passed the page, else `luc-unreviewed`; `what` says no more than his words do, and `words` quotes them.
+3. Add the comment's id and its fault ids to `private.comments` in `pages.json`. Run `recall.py private`, then `recall.py packets --pages <id>`, and check that the shots show the fault.
+4. List the fault ids in the row's `case`. Where the page cannot be rendered, `case` is `none: ` and why.
+
+`node corrections-log.js` refuses such a row with no `case`, or with an id `pages.json` does not list.
 
 ## Running it
 

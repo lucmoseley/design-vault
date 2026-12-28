@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usage: python3 kits/recall/tools/recall.py <mode> [--pages p01,...] [--critics P=4,W,T,G] [--jobs 3]
 
-  private   fetch the private half (health pages and their faults) into private/recall/
+  private   fetch the private half (the founder's projects' pages and their faults) into private/recall/
   packets   make each page's packet: its shots, brief and parts map
   confirm   a second reader on each known fault: does the page have it?
   critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass),
@@ -13,8 +13,8 @@
 
 Run them in that order with one --critics throughout. A finished child is skipped, so a rerun resumes; a usage limit
 stops the run. Every mode but private writes to $RECALL_WORK or .claude/tmp/recall/, and none that starts a child does so
-until canary.json there holds (calibration-critic.js --canary). HEALTH_REPO names the private pages' clone,
-~/health-and-fitness by default, and RECALL_SET and RECALL_PRIVATE a set's public and private halves.
+until canary.json there holds (calibration-critic.js --canary). RECALL_CLONES names the folder that holds the private
+pages' clones, ~ by default, and RECALL_SET and RECALL_PRIVATE a set's public and private halves.
 """
 
 import argparse
@@ -93,6 +93,8 @@ PANES = """() => [...document.querySelectorAll("body *")]
   .map((e) => [e.dataset.pane, Math.ceil(e.scrollHeight / e.clientHeight) - 1])"""
 SCROLL_PANE = """(e) => { e.scrollIntoView({ behavior: "instant", block: "nearest" });
   e.scrollBy({ top: e.clientHeight, behavior: "instant" }); }"""
+
+CLICK = """<script>addEventListener("load", () => document.querySelector({selector}).click());</script>"""
 
 SHOTS_LINE = re.compile(r"^- `shots/`: .*$", re.MULTILINE)
 SHOTS = (
@@ -178,7 +180,7 @@ def key(chosen):
 def fetch_private():
     where = load_json(SET / "pages.json")["private"]
     half = {"pages": [], "key": []}
-    for comment in where["comments"]:
+    for comment, listed in where["comments"].items():
         body = subprocess.run(
             [
                 os.environ.get("WFC_GH") or "gh",
@@ -190,6 +192,11 @@ def fetch_private():
             check=True,
         ).stdout
         got = scoring.private_half(json.loads(body)["body"])
+        held = [r["id"] for r in got["key"] if r["source"] != "plain13"]
+        if sorted(held) != sorted(listed):
+            sys.exit(
+                f"comment {comment} holds {', '.join(held)}: pages.json lists {', '.join(listed)}"
+            )
         half = {k: half[k] + got[k] for k in half}
     dump(PRIVATE / "pages.json", half["pages"])
     dump(PRIVATE / "key.json", half["key"])
@@ -199,15 +206,18 @@ def fetch_private():
 def private_source(page):
     out = WORK / "sources" / page["id"]
     if not out.exists():
-        repo = os.environ.get("HEALTH_REPO") or pathlib.Path.home() / page["repo"]
-        folder = os.path.dirname(page["path"])
+        clones = pathlib.Path(os.environ.get("RECALL_CLONES") or pathlib.Path.home())
+        folder = os.path.dirname(page["path"]) or "."
         tar = subprocess.run(
-            ["git", "-C", str(repo), "archive", page["sha"], folder],
+            ["git", "-C", str(clones / page["repo"]), "archive", page["sha"], folder],
             capture_output=True,
             check=True,
         ).stdout
         with tarfile.open(fileobj=io.BytesIO(tar)) as t:
             t.extractall(out, filter="data")
+        if page.get("click"):
+            with (out / page["path"]).open("a") as html:
+                html.write(CLICK.format(selector=json.dumps(page["click"])))
     return out / page["path"]
 
 

@@ -112,7 +112,7 @@ The gates `.husky/pre-commit.local` adds to the floor. Each refuses the commit o
 | `node validate.js --staged` | a library that is not a well-formed schema v3 one: an unknown keyword, group, verdict, project, style or collection, a duplicate id, a missing image or still (#1) | `data/gallery.json`, `data/styles.json`, anything under `images/` |
 | `node bundle.js --staged` | a `data/vault-data.js` missing from the index or not matching the staged JSON (#32) | `data/gallery.json`, `data/styles.json`, `data/vault-data.js` |
 | `node round-log.js --staged` | a malformed row, or a row that changes one HEAD holds beyond adding its `final_pick`, `rejections` or `on_weakest` (#95) | `data/round-log.jsonl` |
-| `node corrections-log.js --staged` | a malformed row, or a row that changes one HEAD holds beyond answering its pending ruling (#166) | `data/corrections-log.jsonl` |
+| `node corrections-log.js --staged` | a malformed row, a rejected web-surface row with no case in the recall set (#910), or a row that changes one HEAD holds beyond answering its pending ruling or adding a missing case (#166) | `data/corrections-log.jsonl` |
 | `node calibration-log.js --staged` | a malformed row, a run whose figures disagree with the disagreements listed under them, or any change to or removal of a row HEAD holds (#168) | `data/calibration-log.jsonl` |
 
 No CI job runs: `landingTester` is pinned `local` (#531).
