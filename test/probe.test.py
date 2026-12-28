@@ -1343,7 +1343,7 @@ class Sweep(unittest.TestCase):
                     bands = len(list(banded(at, whole)))
         self.assertGreater(bands, 2)
         self.assertEqual(
-            dict(zip(seen.tolist(), counts.tolist())),
+            dict(zip(seen.tolist(), counts.tolist(), strict=True)),
             {int(c[1:], 16): 320 * 100 for c in colours},
         )
 

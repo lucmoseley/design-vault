@@ -1849,7 +1849,7 @@ def _shot(page, rect):
 
 
 def _histogram(counted):
-    return _summed(*map(np.concatenate, zip(*counted)))
+    return _summed(*map(np.concatenate, zip(*counted, strict=True)))
 
 
 def _counted(rows):
