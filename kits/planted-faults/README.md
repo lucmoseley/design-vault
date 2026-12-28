@@ -50,8 +50,8 @@ python3 kits/planted-faults/tools/store-refs.py <skills after> type kits/planted
 #292 (tier 0 made live) set its old load, `WL` and TT1, as W1 with today's `house-principles.md` in `refs-292/old-w`, and cut the new one, `WS` and `TS`, from the store with tier 0's records flipped to `live`, then compared with `--critics TT1,WL,WS,TS`:
 
 ```sh
-python3 kits/planted-faults/tools/store-refs.py plugin/skills whole-page kits/planted-faults/prompts/refs-292/new-w
-python3 kits/planted-faults/tools/store-refs.py plugin/skills type kits/planted-faults/prompts/refs-292/new-t
+python3 kits/planted-faults/tools/store-refs.py <#292's skills> whole-page kits/planted-faults/prompts/refs-292/new-w
+python3 kits/planted-faults/tools/store-refs.py <#292's skills> type kits/planted-faults/prompts/refs-292/new-t
 ```
 
 Then copy `house-principles.md` and `first-visit-trust.md` from `plugin/skills/design-critique/references/`, and `prompts/refs/lenses.md`, into `new-w`.

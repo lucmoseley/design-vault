@@ -442,7 +442,7 @@ test("list refuses a --parts file that is neither a parts map nor a declaration,
 
 test("list refuses a reader, stage or parts flag given where it does not belong, with exit 2", () => {
   const refusals = [
-    [["--asset", "web-surface", "--reader", "type"], /--reader is type, not one of gate, builder, whole-page, script/],
+    [["--asset", "web-surface", "--reader", "layout"], /--reader is layout, not one of gate, builder, whole-page, script/],
     [["--asset", "web-surface", "--reader", "builder"], /--reader builder takes --stage direction, build, finish, not none/],
     [builder("sketch"), /takes --stage direction, build, finish, not sketch/],
     [["--asset", "web-surface", "--stage", "build"], /--stage is the builder's, not --reader gate's/],

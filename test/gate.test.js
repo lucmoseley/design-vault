@@ -430,7 +430,7 @@ test("a clean gate file passes: and- and or-joined conditions, a dated era, an i
 
 const refusals = [
   ["missing-field.md", /:2: demo\.no-writes is missing its writes$/m],
-  ["bad-answered-by.md", /:5: demo\.critic is answered by type, not one of script, code, look, whole-page, builder$/m],
+  ["bad-answered-by.md", /:5: demo\.critic is answered by critic, not one of script, code, look, whole-page, builder$/m],
   ["bad-era.md", /:9: demo\.era has an era that is neither `timeless` nor `dated <YYYY-MM-DD>`: E \(2026\)$/m],
   ["bad-date.md", /:9: demo\.date has an era .*: dated 2026-02-30$/m],
   ["duplicate-id.md", /:12: demo\.twice is already the id of a question at .*duplicate-id\.md:2$/m],
