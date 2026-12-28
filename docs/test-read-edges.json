@@ -87,7 +87,8 @@
 			"test/gate-wording.test.js"
 		],
 		"docs/coverage-ledger.json": [
-			"test/ledger-check.test.js"
+			"test/ledger-check.test.js",
+			"test/ledger-upkeep.test.js"
 		],
 		"docs/research/adopt-or-build.md": [
 			"test/select-suites.test.js"
@@ -2268,6 +2269,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/load/plain.ttf": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/look-first/transcript.jsonl": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
