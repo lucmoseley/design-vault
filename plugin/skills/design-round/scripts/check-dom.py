@@ -112,9 +112,22 @@ are written onto it as attributes, for attr: lines to read:
                          ends at an element set beside another, inset evenly
                          from both sides, or drawn as a box of its own
   data-vault-marker-size on a list item with a bullet or number, drawn by its
-                         ::marker or typed into its ::before, unless an icon or
-                         a badge: the marker's font size over its text's
-  data-vault-marker-colour on that item: text where the marker's colour is its
+                         ::marker, typed into its ::before, or, a bullet
+                         alone, typed in an element of its own, unless an icon
+                         or a badge: the marker's font size over its text's
+  data-vault-dot-size    on a list item with a drawn dot for its bullet, in place
+                         of data-vault-marker-size: the dot's width over its
+                         text's size. A drawn dot is an empty ::before as wide
+                         as it is tall, filled or a round ring, at most 1.5
+                         times its text's size and set before its first line,
+                         with nothing drawn on it. A drawn dot, or a bullet
+                         typed in an element of its own, is a list bullet only
+                         where every item has one, in one colour or its text's;
+                         no line joins them (a timeline); no item is a card;
+                         and not every item opens on a time or holds a heading,
+                         picture or control
+  data-vault-marker-colour on either item: text where the marker's colour, a
+                         drawn dot's being its fill's or its ring's, is its
                          item's text's or another grey of the page's plain
                          text, or a grey on a page with one text colour, its
                          quotes aside; link, status,
@@ -173,6 +186,36 @@ are written onto it as attributes, for attr: lines to read:
                          a colour in an interface icon that does not follow the
                          text's, unless the icon is a brand's or a file type's
   data-vault-icon-file   on such an icon drawn from an image file: 1
+  data-vault-name-leads-to on a link a screen reader reads, where the page has
+                         two or more: every address a link of its name leads
+                         to, space-joined
+  data-vault-new-tab     on a link whose target opens a tab or window: its name
+  data-vault-new-tab-lang on that link: the language it is in, en where unset
+  data-vault-sentence-links, data-vault-paragraph-links  on a block of running
+                         text outside a nav that holds a link: the most links
+                         one sentence of it holds, and how many it holds, a
+                         footnote or citation mark and a link to a definition
+                         aside. A block mostly links that ends in no full stop
+                         is a list of them
+  data-vault-external-mark on a text link to another site, a subdomain aside,
+                         where the page marks any with an external-link icon:
+                         "drawing" and a number for each different one, or
+                         none. An icon is one by its name or glyph, or as a
+                         drawing after the words that no link within the site
+                         has
+  data-vault-file-said   on a link to a file, by its address's extension or its
+                         download attribute: the end of its name and the words
+                         straight after it
+  data-vault-file-format on that link: 1 where those name the file's format,
+                         else 0
+  data-vault-phone       on the link or element holding a phone number: the
+                         number, "→" and the tel: address it leads to, or "no
+                         phone link". A number is one by its plus sign, its
+                         leading 0, its North American form or a word such as
+                         "call" before it; a fax, WhatsApp, reference or
+                         example number and one of under 7 digits is none
+  data-vault-phone-same  on that element: 1 where each tel: address ends as its
+                         number does, else 0
   data-vault-buttons     on a declared part's element: the drawn buttons it
                          holds
   data-vault-top-control on a declared part's element: 1 where its topmost
@@ -261,6 +304,8 @@ WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 EDGE = 1  # guess, #949
 GREY_CHROMA = 0.05  # guess, #949
 SAME_ROW = 0.5  # guess, #949
+DOT_MOST = 1.5  # guess, #958
+LINE_LONG = 4  # guess, #958
 BULLET_EM = 0.63  # measured, #790
 LIST_INDENT = {
     "bullet": BULLET_EM,
@@ -288,6 +333,8 @@ ICON_FACTS = {
     "darkGround": 0.18,
     "cornerTurn": 40,
 }
+# guess, #960
+LINK_FACTS = {"tail": 40, "cueReach": 30, "sameDigits": 6, "leastDigits": 7}
 PAGE, RTL, MISSING = "page", "under rtl", "on missing page"
 ORIENTED = "under orientation"
 ORIENTATIONS = dict(
@@ -466,8 +513,39 @@ TURN_IT = re.compile(rf"\b(?:rotate|turn|flip|tilt)\b[^.!?]{{0,20}}\b{DEVICE}\b"
 MESSAGE_CHARS = 200  # guess, #795
 QUARTER_TURNS = (90, 270)
 
+NAMES_JS = r"""
+const nameHelpers = () => {
+  const squash = (text) => text.replace(/\s+/g, ' ').trim();
+  const labelOf = (el) => {
+    const by = el.getAttribute('aria-labelledby');
+    if (by) return squash(by.split(/\s+/).map((id) => (document.getElementById(id) || {}).textContent || '').join(' '));
+    const label = squash(el.getAttribute('aria-label') || '');
+    if (label) return label;
+    return el.labels ? squash([...el.labels].map((l) => l.textContent).join(' ')) : '';
+  };
+  const accessible = (el) => {
+    const label = labelOf(el);
+    if (label) return label;
+    const said = [];
+    const isRead = (n) => n.checkVisibility({ visibilityProperty: true });
+    const hidden = !isRead(el);
+    const walk = (n) => {
+      if (n.nodeType === Node.TEXT_NODE) return said.push(n.textContent);
+      if (n.nodeType !== Node.ELEMENT_NODE || n.getAttribute('aria-hidden') === 'true' || !(hidden || isRead(n))) return;
+      if (n.tagName === 'IMG') return said.push(n.getAttribute('alt') || '');
+      if (n.tagName.toLowerCase() === 'svg') return said.push(n.getAttribute('aria-label') || (n.querySelector('title') || {}).textContent || '');
+      n.childNodes.forEach(walk);
+    };
+    walk(el);
+    return squash(said.join(' '));
+  };
+  return { squash, labelOf, accessible };
+};
+"""
+
 STAMP_JS = (
     probe.flow.CLIP_JS
+    + NAMES_JS
     + page_icons.ICONS_JS
     + r"""
 ({ parts, logo, places, iconMeasures }) => {
@@ -482,28 +560,7 @@ STAMP_JS = (
   const locks = window.__vaultLocks?.();
   if (locks) root.setAttribute('data-vault-locks', locks);
   const set = (el, name, value) => el.setAttribute(`data-vault-${name}`, String(value));
-  const squash = (text) => text.replace(/\s+/g, ' ').trim();
-  const labelOf = (el) => {
-    const by = el.getAttribute('aria-labelledby');
-    if (by) return squash(by.split(/\s+/).map((id) => (document.getElementById(id) || {}).textContent || '').join(' '));
-    const label = squash(el.getAttribute('aria-label') || '');
-    if (label) return label;
-    return el.labels ? squash([...el.labels].map((l) => l.textContent).join(' ')) : '';
-  };
-  const accessible = (el) => {
-    const label = labelOf(el);
-    if (label) return label;
-    const said = [];
-    const walk = (n) => {
-      if (n.nodeType === Node.TEXT_NODE) return said.push(n.textContent);
-      if (n.nodeType !== Node.ELEMENT_NODE || n.getAttribute('aria-hidden') === 'true') return;
-      if (n.tagName === 'IMG') return said.push(n.getAttribute('alt') || '');
-      if (n.tagName.toLowerCase() === 'svg') return said.push(n.getAttribute('aria-label') || (n.querySelector('title') || {}).textContent || '');
-      n.childNodes.forEach(walk);
-    };
-    walk(el);
-    return squash(said.join(' '));
-  };
+  const { squash, labelOf, accessible } = nameHelpers();
   const name = (el) => accessible(el) || squash(el.value || '');
 
   const heard = window.__vaultHeard;
@@ -764,7 +821,11 @@ MARKER_COLOURS_JS = (
     probe.RGBA_JS
     + r"""
 () => {
-  const drawn = [...document.querySelectorAll('li')].flatMap((li) => ['::marker', '::before'].map((side) => getComputedStyle(li, side).color));
+  const drawn = [...document.querySelectorAll('li')].flatMap((li) => {
+    const before = getComputedStyle(li, '::before');
+    return [getComputedStyle(li, '::marker').color, before.color, before.backgroundColor, before.borderTopColor,
+      ...[...li.querySelectorAll('*')].map((el) => getComputedStyle(el).color)];
+  });
   return Object.fromEntries([...new Set(drawn)].map((colour) => [colour, rgba(colour)]));
 }
 """
@@ -819,15 +880,13 @@ const pageHelpers = ({ places }) => {
     return !mark || !!mark.parentElement.closest('article, section');
   };
   const transparent = (colour) => /^rgba\(.*,\s*0\)$|\/\s*0\)$/.test(colour) || colour === 'transparent';
-  const boxed = (el) => {
-    const cs = css(el);
-    return !transparent(cs.backgroundColor) || cs.boxShadow !== 'none' || ['Left', 'Right'].some((s) => px(cs[`border${s}Width`]) > 0 && !transparent(cs[`border${s}Color`]));
-  };
+  const filled = (cs) => !transparent(cs.backgroundColor) || ['Left', 'Right'].some((s) => px(cs[`border${s}Width`]) > 0 && !transparent(cs[`border${s}Color`]));
+  const boxed = (el) => filled(css(el)) || css(el).boxShadow !== 'none';
   const contentEdges = (el) => {
     const r = box(el), cs = css(el);
     return { left: r.left + px(cs.borderLeftWidth) + px(cs.paddingLeft), right: r.right - px(cs.borderRightWidth) - px(cs.paddingRight) };
   };
-  return { round, EM_PLACES, root, css, box, px, set, drawn, isRtl, textNodes, rectsOf, lettersBy, most, NAV, DIALOG, ASIDE, main, inMain, transparent, boxed, contentEdges };
+  return { round, EM_PLACES, root, css, box, px, set, drawn, isRtl, textNodes, rectsOf, lettersBy, most, NAV, DIALOG, ASIDE, main, inMain, transparent, filled, boxed, contentEdges };
 };
 """
 )
@@ -936,13 +995,13 @@ HEADINGS_JS = (
 LISTS_JS = (
     PAGE_JS
     + r"""
-({ greys, sameRow, indents, ...options }) => {
+({ greys, sameRow, indents, dotMost, lineLong, ...options }) => {
   const EDGE = options.edge;
-  const { round, EM_PLACES, root, css, box, px, set, drawn, isRtl, textNodes, rectsOf, lettersBy, most, inMain, transparent, boxed, contentEdges } = pageHelpers(options);
+  const { round, EM_PLACES, root, css, box, px, set, drawn, isRtl, textNodes, rectsOf, lettersBy, most, inMain, transparent, filled, boxed, contentEdges } = pageHelpers(options);
   const BULLET = /^[\s\u2022\u00b7\u25cf\u25e6\u25cb\u25aa\u25ab\u25a0\u25a1\u2023\u2043\u2013\u2014*-]+$/;
   const NAMED_BULLET = /^(disc|circle|square|disclosure-(open|closed))$/;
   const quoted = /"((?:[^"\\]|\\.)*)"/g;
-  const stringOf = (content) => [...content.matchAll(quoted)].map((m) => m[1]).join('');
+  const stringOf = (content) => [...content.matchAll(quoted)].map((m) => m[1]).join('').replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
   const unspoken = (content) => content.replace(/\s\/\s*"(?:[^"\\]|\\.)*"\s*$/, '');
   const ordinals = new Map();
   const itemsOf = (list) => [...list.children].filter((c) => c.tagName === 'LI');
@@ -975,7 +1034,7 @@ LISTS_JS = (
     const shown = unspoken(content);
     if (/url\(|gradient\(|image-set\(/.test(shown)) return { kind: 'icon' };
     if (/counters?\(/.test(shown)) return { kind: 'number', text: numbered(shown, li) };
-    const said = stringOf(shown).replace(/[\u200b-\u200d\u2060\ufeff]/g, '');
+    const said = stringOf(shown);
     if (!said.trim()) return null;
     if (/^\s*\d[\d.]*\)?\s*$/.test(said)) return { kind: 'number', text: said.trim() };
     if (/[\p{L}\p{N}]/u.test(said)) return null;
@@ -984,7 +1043,7 @@ LISTS_JS = (
   const nativeMarker = (li) => {
     const cs = css(li), content = css(li, '::marker').content;
     if (cs.display !== 'list-item' || content === 'none') return null;
-    const drawnBy = (found) => found && { ...found, style: css(li, '::marker'), place: cs.listStylePosition, drawn: 'marker' };
+    const drawnBy = (found) => found && { ...found, style: css(li, '::marker'), place: cs.listStylePosition };
     if (content !== 'normal') return drawnBy(markerIn(content, li));
     if (cs.listStyleImage !== 'none') return drawnBy({ kind: 'icon' });
     const type = cs.listStyleType;
@@ -996,21 +1055,118 @@ LISTS_JS = (
     if (type === 'decimal-leading-zero') return drawnBy({ kind: 'number', text: `${n.padStart(2, '0')}.` });
     return drawnBy({ kind: 'number', text: null });
   };
-  const typedMarker = (li) => {
-    const cs = css(li, '::before');
-    if (cs.content === 'none' || cs.content === 'normal' || cs.display === 'none') return null;
-    const found = markerIn(cs.content, li);
-    if (!found) return null;
+  const shows = (cs) => !/^(none|normal)$/.test(cs.content) && cs.display !== 'none' && cs.visibility === 'visible' && cs.opacity !== '0';
+  const madeMarker = (li, cs) => {
     const badge = !transparent(cs.backgroundColor) || cs.backgroundImage !== 'none' || px(cs.borderTopWidth) > 0 || cs.maskImage !== 'none';
     const start = isRtl(li) ? 'Right' : 'Left';
     const hung = /absolute|fixed/.test(cs.position) || cs.float !== 'none' || px(cs[`margin${start}`]) < 0 || px(css(li).textIndent) < 0;
     const apart = /flex|grid/.test(css(li).display);
-    return { ...found, kind: badge ? 'icon' : found.kind, style: cs, place: hung || apart || linesIn(li) < 2 ? 'outside' : 'inside', drawn: apart && !hung ? 'cell' : 'before' };
+    return { kind: badge ? 'icon' : 'bullet', style: cs, place: hung || apart || linesIn(li) < 2 ? 'outside' : 'inside', indentByText: apart && !hung };
+  };
+  const typedMarker = (li) => {
+    const cs = css(li, '::before');
+    if (!shows(cs)) return null;
+    const found = markerIn(cs.content, li);
+    if (!found) return null;
+    const made = madeMarker(li, cs);
+    return { ...found, ...made, kind: made.kind === 'icon' ? 'icon' : found.kind };
+  };
+
+  const spanBullet = (li) => {
+    const [first, ...rest] = textNodes(li, 'ul, ol'), el = first?.parentElement;
+    return rest.length && el !== li && BULLET.test(first.data) && !/\*/.test(first.data) && el.textContent.trim() === first.data.trim() ? first : null;
+  };
+
+  const pseudoBox = (el, side) => {
+    const cs = css(el, side);
+    if (!shows(cs)) return null;
+    const outer = (length, ...sides) => px(cs[length]) + (cs.boxSizing === 'border-box' ? 0 : sides.reduce((sum, s) => sum + px(cs[`border${s}Width`]) + px(cs[`padding${s}`]), 0));
+    const width = outer('width', 'Left', 'Right'), height = outer('height', 'Top', 'Bottom');
+    const moved = new DOMMatrix(cs.transform);
+    if (/absolute|fixed/.test(cs.position)) {
+      let holder = el;
+      while (holder !== root && css(holder).position === 'static' && css(holder).transform === 'none') holder = holder.parentElement;
+      const r = box(holder);
+      const left = r.left + holder.clientLeft + px(cs.left) + px(cs.marginLeft) + moved.m41;
+      const top = r.top + holder.clientTop + px(cs.top) + px(cs.marginTop) + moved.m42;
+      return { cs, width, height, left, right: left + width, top, bottom: top + height, lifted: true };
+    }
+    const edges = contentEdges(el), rtl = isRtl(el), indent = px(css(el).textIndent);
+    const atRight = cs.float === 'none' ? rtl : cs.float === 'right';
+    const left = (atRight ? edges.right - px(cs.marginRight) - indent - width : edges.left + px(cs.marginLeft) + indent) + (cs.position === 'relative' ? px(cs.left) : 0) + moved.m41;
+    const inset = (way) => px(css(el)[`border${way}Width`]) + px(css(el)[`padding${way}`]);
+    const top = side === '::before' ? box(el).top + inset('Top') : box(el).bottom - inset('Bottom') - height;
+    return { cs, width, height, left, right: left + width, top, bottom: top + height, lifted: false };
+  };
+  const drawnDot = (li) => {
+    const dot = pseudoBox(li, '::before'), words = textNodes(li, 'ul, ol')[0];
+    if (!dot || !words || !/^"/.test(dot.cs.content) || stringOf(unspoken(dot.cs.content)).trim()) return null;
+    const { cs, width, height } = dot, size = sizeOf(words), corner = cs.borderTopLeftRadius;
+    const ringed = px(cs.borderTopWidth) > 0 && !transparent(cs.borderTopColor);
+    const round = /%/.test(corner) ? px(corner) >= 50 : px(corner) >= width / 2 - EDGE;
+    const colour = ringed ? cs.borderTopColor : cs.backgroundColor;
+    if (transparent(colour) || (ringed && !round) || [cs.backgroundImage, cs.maskImage, cs.clipPath].some((v) => v !== 'none')) return null;
+    if (!width || Math.abs(width - height) > EDGE || width > size * dotMost) return null;
+    const line = rectsOf([words])[0];
+    if (!line) return null;
+    const middle = dot.lifted ? (dot.top + dot.bottom) / 2 : (line.top + line.bottom) / 2;
+    if (isRtl(li) ? dot.left < line.right - EDGE : dot.right > line.left + EDGE) return null;
+    if (middle < line.top || middle > line.bottom) return null;
+    const over = pseudoBox(li, '::after');
+    if (over?.lifted && over.left < dot.right && over.right > dot.left && over.top < middle && over.bottom > middle) return null;
+    return { li, words, size, colour, width, left: dot.left, right: dot.right, marker: { ...madeMarker(li, cs), kind: 'bullet', indentByText: true, colour, width } };
+  };
+  const typedBullet = (li) => {
+    const node = spanBullet(li);
+    if (!node) return null;
+    const [, ...rest] = textNodes(li, 'ul, ol'), cs = css(node.parentElement), at = rectsOf([node])[0];
+    if (!at) return null;
+    const { left, right, width } = at;
+    const clear = rectsOf(rest).every((r) => (isRtl(li) ? r.right <= left + EDGE : r.left >= right - EDGE));
+    return { li, words: rest[0], size: sizeOf(rest[0]), colour: cs.color, width, left, right,
+      marker: { ...madeMarker(li, cs), place: clear ? 'outside' : 'inside', indentByText: true, node } };
+  };
+  const inCard = ({ li, words }) => {
+    for (let at = words.parentElement; ; at = at.parentElement) {
+      const cs = css(at);
+      if (isBlock(at) && (boxed(at) || cs.backgroundImage !== 'none' || (cs.outlineStyle !== 'none' && px(cs.outlineWidth) > 0))) return true;
+      if (at === li) return false;
+    }
+  };
+  const isEntry = ({ li, words }) => li.querySelector(NOT_TEXT) || words.parentElement.closest('time');
+  const onLine = (list, items, mark) => {
+    const around = [list], held = box(list);
+    for (let at = list.parentElement; at && at !== root; at = at.parentElement) around.push(at);
+    const crosses = (line) => line.left < mark.right + EDGE && line.right > mark.left - EDGE && line.top < held.bottom - EDGE && line.bottom > held.top + EDGE;
+    const thin = (cs, width, height) => (filled(cs) || cs.backgroundImage !== 'none') && width <= mark.width && height >= width * lineLong;
+    const side = isRtl(list) ? 'Right' : 'Left';
+    const edged = (el) => {
+      const cs = css(el), wide = px(cs[`border${side}Width`]), { left, right, top, bottom } = box(el);
+      return wide > 0 && !transparent(cs[`border${side}Color`]) && crosses(side === 'Left' ? { left, right: left + wide, top, bottom } : { left: right - wide, right, top, bottom });
+    };
+    const striped = (el) => {
+      const { backgroundImage, backgroundSize } = css(el);
+      return /gradient\(/.test(backgroundImage) && (/rgba\(0, 0, 0, 0\)/.test(backgroundImage) || (/^[\d.]+px/.test(backgroundSize) && px(backgroundSize) <= mark.width));
+    };
+    const pseudos = (el, sides) => sides.map((s) => pseudoBox(el, s)).filter((b) => b && thin(b.cs, b.width, b.height));
+    return around.some((el) => edged(el) || pseudos(el, ['::before', '::after']).some(crosses))
+      || [list, list.parentElement].some(striped)
+      || items.some((li) => pseudos(li, ['::after']).length)
+      || [...list.parentElement.querySelectorAll('*')].some((el) => !el.textContent.trim() && drawn(el) && thin(css(el), box(el).width, box(el).height) && crosses(box(el)));
+  };
+  const madeBullets = (list, items, read) => {
+    const marks = items.map(read);
+    if (!marks.length || marks.includes(null)) return [];
+    const colours = new Set(marks.map((m) => (m.colour === colourOf(m.words) ? 'text' : m.colour)));
+    if (colours.size > 1 || marks.every(isEntry) || marks.some(inCard) || onLine(list, items, marks[0])) return [];
+    return marks.map((m) => m.marker);
   };
 
   const STATUS = '[role=alert], [role=status], [aria-live]:not([aria-live=off])';
   const linkColours = new Set(), statusColours = new Set(), plain = [];
+  const spanBullets = new Set([...document.querySelectorAll('li')].map(spanBullet));
   for (const t of textNodes(document.body)) {
+    if (spanBullets.has(t)) continue;
     const at = t.parentElement, colour = css(at).color;
     if (at.closest('a[href], button, [role=button], [role=link]')) linkColours.add(colour);
     else if (at.closest(STATUS)) statusColours.add(colour);
@@ -1025,7 +1181,7 @@ LISTS_JS = (
   const plainColours = new Set(plain.map(colourOf));
   const mainColours = new Set(plain.filter((t) => inMain(t.parentElement) && !t.parentElement.closest('blockquote')).map(colourOf));
   const colourKind = (marker, own) => {
-    const colour = marker.style.color, grey = greys.includes(colour);
+    const colour = marker.colour ?? marker.style.color, grey = greys.includes(colour);
     if (colour === own || (grey && plainColours.has(colour))) return 'text';
     if (linkColours.has(colour)) return 'link';
     if (statusColours.has(colour)) return 'status';
@@ -1056,8 +1212,8 @@ LISTS_JS = (
     const margin = near > 0 && Math.abs(near - far) <= EDGE ? 0 : near;
     const outer = margin + px(cs[`border${side}Width`]) + px(cs[`padding${side}`]) + px(own[`margin${side}`]);
     const inner = px(own[`border${side}Width`]) + px(own[`padding${side}`]);
-    if (marker.drawn !== 'cell') return outer + inner;
-    const lines = rectsOf(textNodes(li, 'ul, ol'));
+    if (!marker.indentByText || own.textAlign === 'center') return outer + inner;
+    const lines = rectsOf(textNodes(li, 'ul, ol').filter((t) => t !== marker.node));
     if (!lines.length) return outer + inner;
     const r = box(li);
     return outer + (rtl ? r.right - Math.max(...lines.map((l) => l.right)) : Math.min(...lines.map((l) => l.left)) - r.left);
@@ -1094,10 +1250,11 @@ LISTS_JS = (
   for (const list of document.querySelectorAll('ul, ol')) {
     const shown = itemsOf(list).filter(drawn);
     const stacked = shown.every((item, i) => !i || box(item).top >= box(shown[i - 1]).bottom - EDGE);
-    const marked = shown.map((li) => {
-      const marker = nativeMarker(li) || (stacked && typedMarker(li));
+    const [dots, spans] = [drawnDot, typedBullet].map((read) => (stacked ? madeBullets(list, shown, read) : []));
+    const marked = shown.map((li, i) => {
+      const marker = nativeMarker(li) || (stacked && typedMarker(li)) || dots[i] || spans[i];
       if (!marker) return null;
-      const texts = textNodes(li, 'ul, ol, button, [role=button]');
+      const texts = textNodes(li, 'ul, ol, button, [role=button]').filter((t) => t !== marker.node);
       const size = texts.length ? most(lettersBy(texts, sizeOf)) : px(css(li).fontSize);
       const own = most(lettersBy(texts.filter((t) => !t.parentElement.closest('a[href]')), colourOf)) ?? css(li).color;
       return { li, marker, size, own };
@@ -1106,7 +1263,8 @@ LISTS_JS = (
     for (const { li, marker, size, own } of marked) {
       set(li, 'marker-place', marker.place);
       if (marker.kind === 'icon') continue;
-      set(li, 'marker-size', round(px(marker.style.fontSize) / size));
+      if (marker.width) set(li, 'dot-size', round(marker.width / size, EM_PLACES));
+      else set(li, 'marker-size', round(px(marker.style.fontSize) / size));
       set(li, 'marker-colour', colourKind(marker, own));
     }
 
@@ -1332,6 +1490,223 @@ ICON_FACTS_JS = (
 """
 )
 
+LINKS_JS = (
+    PAGE_JS
+    + page_icons.ICONS_JS
+    + NAMES_JS
+    + r"""
+({ iconMeasures, tail, cueReach, sameDigits, leastDigits, ...options }) => {
+  const { css, box, set, drawn, boxed, NAV } = pageHelpers(options);
+  const { squash, accessible } = nameHelpers();
+  const { all: icons, nameOf, isSvg } = iconHelpers(iconMeasures);
+  const { logo, iconMost } = iconMeasures;
+  const decoded = (text) => {
+    try { return decodeURIComponent(text); } catch { return text; }
+  };
+  const announced = (a) => a.checkVisibility({ visibilityProperty: true }) && !a.closest('[aria-hidden=true], [inert]');
+  const links = [...document.querySelectorAll('a[href]')];
+  const generated = (el, side) => (/"((?:[^"\\]|\\.)*)"$/.exec(css(el, side).content) || ['', ''])[1];
+  const nameOfLink = (a) => {
+    if (a.hasAttribute('aria-label') || a.hasAttribute('aria-labelledby')) return accessible(a);
+    return squash([generated(a, '::before'), accessible(a), generated(a, '::after')].join(' ')) || squash(a.title);
+  };
+
+  const read = links.filter((a) => announced(a) && !/^javascript:/i.test(a.href));
+  const address = (a) => a.href.replace(/^http:/, 'https:').replace(/\/(index\.html?)?(?=$|[?#])/i, '').replace(/#$/, '');
+  const leadsTo = new Map();
+  for (const a of read) {
+    const name = nameOfLink(a).toLowerCase();
+    if (name) leadsTo.set(name, (leadsTo.get(name) || new Set()).add(address(a)));
+  }
+  if (read.length > 1) for (const a of read) {
+    const to = leadsTo.get(nameOfLink(a).toLowerCase());
+    if (to) set(a, 'name-leads-to', [...to].join(' '));
+  }
+
+  const base = document.querySelector('base[target]')?.target || '';
+  for (const a of read) {
+    const target = a.target || base;
+    if (!target || /^_(self|parent|top|unfencedtop)$/i.test(target) || document.querySelector(`iframe[name="${CSS.escape(target)}"]`)) continue;
+    set(a, 'new-tab', nameOfLink(a));
+    set(a, 'new-tab-lang', (a.closest('[lang]')?.lang || 'en').toLowerCase().split('-')[0]);
+  }
+
+  const NOT_PROSE = 'pre, code, kbd, samp, script, style, noscript, textarea, svg, label, legend';
+  const blockOf = (n) => {
+    let at = n.parentElement;
+    while (at !== document.body && /^(inline|contents|ruby)/.test(css(at).display)) at = at.parentElement;
+    return at;
+  };
+  const passages = new Map();
+  const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+  let last = null;
+  while (walk.nextNode()) {
+    const n = walk.currentNode, isBreak = n.nodeName === 'BR';
+    if (!isBreak && (n.nodeType !== Node.TEXT_NODE || n.parentElement.closest(NOT_PROSE) || !drawn(n.parentElement))) continue;
+    if (!isBreak && !/\S/.test(n.data) && !passages.has(blockOf(n))) continue;
+    const block = blockOf(n);
+    if (!passages.has(block)) passages.set(block, { block, text: '', nodes: [] });
+    const passage = passages.get(block);
+    if (last !== block && passage.text) passage.text += '\n';
+    last = block;
+    const start = passage.text.length;
+    passage.text += isBreak ? '\n' : n.data.replace(/\s/g, ' ');
+    if (!isBreak) passage.nodes.push({ node: n, start, end: passage.text.length, link: n.parentElement.closest('a[href]'), holder: n.parentElement });
+  }
+  const inOrder = [...passages.values()];
+  const linkOf = new Map();
+  for (const passage of inOrder) {
+    passage.links = [];
+    for (const { link, start, end } of passage.nodes) {
+      if (!link) continue;
+      let held = passage.links.find(({ a }) => a === link);
+      if (!held) passage.links.push(held = { a: link, start, end });
+      held.end = end;
+      if (!linkOf.has(link)) linkOf.set(link, { passage, held });
+    }
+  }
+
+  const letters = (text) => (text.match(/\p{L}/gu) || []).length;
+  const REFERENCE = 'sup, cite, dfn, [role=doc-noteref], [role=doc-biblioref], [role=doc-glossref]';
+  const isReference = ({ a }) => {
+    if (a.closest(REFERENCE) || a.querySelector(REFERENCE) || /^[[(]?(\d+|\p{L}|[*\u2020\u2021\u00a7])[\])]?$/u.test(squash(a.textContent))) return true;
+    const id = a.hash.length > 1 && a.href.split('#')[0] === location.href.split('#')[0] && decoded(a.hash.slice(1));
+    const target = id && document.getElementById(id);
+    return !!target && (target.matches('dfn, dt, dd, [role=term]') || !!target.querySelector(':scope > dfn, :scope > dt'));
+  };
+  const SENTENCE_END = /[.!?\u2026\u3002]["'\u201d\u2019)\]]*\s*$/;
+  for (const { block, text, links: held } of inOrder) {
+    if (!held.length || block.closest(NAV)) continue;
+    const linked = held.reduce((n, { start, end }) => n + letters(text.slice(start, end)), 0);
+    const around = letters(text) - linked;
+    if (!around || (linked > around && !SENTENCE_END.test(text))) continue;
+    const counted = held.filter((link) => !isReference(link));
+    const sentences = [...new Intl.Segmenter('en', { granularity: 'sentence' }).segment(text)];
+    set(block, 'paragraph-links', counted.length);
+    set(block, 'sentence-links', Math.max(...sentences.map(({ index, segment }) => counted.filter(({ start }) => start >= index && start < index + segment.length).length)));
+  }
+
+  const host = (name) => name.toLowerCase().replace(/^www\./, '');
+  const here = host(location.hostname);
+  const leaves = (a) => {
+    if (!/^https?:$/.test(a.protocol)) return false;
+    const there = host(a.hostname);
+    return !here || !(there === here || there.endsWith(`.${here}`) || here.endsWith(`.${there}`));
+  };
+  const saysText = (a) => linkOf.has(a) && letters(a.textContent) > 0;
+  const isTextLink = (a) => saysText(a) && !boxed(a) && !(logo && (a.closest(logo) || a.querySelector(logo)))
+    && !a.querySelector('h1, h2, h3, h4, h5, h6, p, div, ul') && ![...a.querySelectorAll('img, picture, video')].some((el) => Math.max(box(el).width, box(el).height) > iconMost);
+  const EXTERNAL = /\b(external|outbound|offsite|new (tab|window)|open in new|launch|arrow (up right|square out|ne)|square arrow|box arrow|north east)\b/;
+  const ONWARD = /\b(arrow|chevron|caret|angle)\b|[\u2192\u203a\u00bb\u27f6\u279c]/;
+  const GLYPH = /[\u2197\u29c9\u279a\u{1f855}\u{1f517}]/u;
+  const GEOMETRY = ['d', 'points', 'cx', 'cy', 'r', 'rx', 'ry', 'x', 'y', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'href'];
+  const keyOf = (el) => {
+    if (el.tagName === 'IMG') return el.currentSrc || el.src;
+    if (!isSvg(el)) return ['::before', '::after'].map((side) => css(el, side).content).join(' ') + squash(el.textContent) + css(el).maskImage;
+    return [...el.querySelectorAll('use, path, circle, ellipse, rect, line, polyline, polygon')]
+      .map((shape) => shape.localName + GEOMETRY.map((name) => shape.getAttribute(name) ?? '').join(',')).join(';');
+  };
+  const drawingsOf = (a) => {
+    const { passage, held } = linkOf.get(a);
+    const lastWords = passage.nodes.filter(({ link, start, end }) => link === a && /[\p{L}\p{N}]/u.test(passage.text.slice(start, end))).at(-1)?.node ?? a;
+    const after = a.nextSibling?.nodeType === Node.TEXT_NODE && !/\S/.test(a.nextSibling.data) ? a.nextSibling.nextSibling : a.nextSibling;
+    const found = icons.filter((el) => a.contains(el) || el === after).map((el) => {
+      const name = nameOf(el);
+      return { key: keyOf(el), external: EXTERNAL.test(name), onward: ONWARD.test(name), trails: !!(lastWords.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING) };
+    });
+    const glyph = GLYPH.exec(passage.text.slice(held.start, held.end));
+    if (glyph) found.push({ key: glyph[0], external: true });
+    for (const el of [a, ...a.querySelectorAll('span')]) for (const side of ['::before', '::after']) {
+      const cs = css(el, side), text = generated(el, side);
+      const art = [cs.content, cs.backgroundImage, cs.maskImage].join(' ');
+      if (/^(none|normal)$/.test(cs.content) || cs.display === 'none' || /[\p{L}\p{N}]/u.test(text) || !(/url\(/.test(art) || /\S/.test(text))) continue;
+      found.push({ key: art, external: GLYPH.test(text) || EXTERNAL.test(art.toLowerCase().replace(/[^a-z0-9]+/g, ' ')), onward: ONWARD.test(text), trails: side === '::after' });
+    }
+    return found;
+  };
+  const shownLinks = links.filter((a) => saysText(a) && drawn(a));
+  const outbound = shownLinks.filter((a) => leaves(a) && isTextLink(a)).map((a) => ({ a, drawings: drawingsOf(a) }));
+  const inside = new Set(shownLinks.filter((a) => !leaves(a)).flatMap(drawingsOf).map(({ key }) => key));
+  const unnamed = new Map();
+  for (const { drawings } of outbound) for (const { key, external, onward, trails } of drawings) {
+    if (!external && !onward && trails && !inside.has(key)) unnamed.set(key, (unnamed.get(key) || 0) + 1);
+  }
+  const isMark = ({ key, external }) => external || (unnamed.has(key) && (unnamed.size === 1 || unnamed.get(key) > 1));
+  const marks = [...new Set(outbound.flatMap(({ drawings }) => drawings.filter(isMark).map(({ key }) => key)))];
+  if (marks.length) for (const { a, drawings } of outbound) {
+    const mark = drawings.find(isMark);
+    set(a, 'external-mark', mark ? `drawing ${marks.indexOf(mark.key) + 1}` : 'none');
+  }
+
+  const FORMATS = [
+    [/^pdf$/, /pdf/],
+    [/^(docx?|odt|rtf|pages)$/, /docx?|odt|rtf|word|pages document/],
+    [/^(xlsx?|xlsm|ods|numbers|csv|tsv)$/, /xlsx?|xlsm|ods|csv|tsv|excel|spreadsheet/],
+    [/^(pptx?|odp|key)$/, /pptx?|odp|keynote|powerpoint|slides/],
+    [/^(zip|rar|7z|tar|gz|tgz|bz2)$/, /zip|rar|7z|tar|gz|tgz|bz2|archive/],
+    [/^(epub|mobi)$/, /epub|mobi|e-?book/],
+    [/^(mp3|m4a|wav|ogg|oga|flac|aac)$/, /mp3|m4a|wav|ogg|flac|aac|audio/],
+    [/^(mp4|m4v|mov|webm|avi|mkv|ogv)$/, /mp4|m4v|mov|webm|avi|mkv|video/],
+    [/^(ics|gpx|kml|kmz|exe|msi|dmg|pkg|apk|deb|rpm|iso)$/, null],
+  ];
+  const extension = (path) => (/\.([a-z0-9]{2,5})$/i.exec(path) || ['', ''])[1].toLowerCase();
+  for (const a of read) {
+    const saves = a.hasAttribute('download');
+    const ext = (saves && extension(a.download)) || (/^(https?|file):$/.test(a.protocol) ? extension(a.pathname) : '');
+    const format = FORMATS.find(([exts]) => exts.test(ext));
+    if (!format && !saves) continue;
+    const { passage, held } = linkOf.get(a) || {};
+    let after = '';
+    if (passage) {
+      const next = passage.links.find(({ start }) => start >= held.end);
+      after = passage.text.slice(held.end, next ? next.start : undefined);
+      const below = inOrder[inOrder.indexOf(passage) + 1];
+      if (!/\S/.test(after) && below && !below.links.length && below.block.parentElement.contains(a)) after = below.text;
+    }
+    const said = `${nameOfLink(a).slice(-tail)} ${after.slice(0, tail)}`;
+    const words = format?.[1]?.source || ext || FORMATS.map(([, any]) => any?.source).filter(Boolean).join('|');
+    set(a, 'file-said', squash(said));
+    set(a, 'file-format', new RegExp(`(?<![\\p{L}\\d])(${words})(?![\\p{L}\\d])`, 'iu').test(said) ? 1 : 0);
+  }
+
+  const cue = (words) => new RegExp(`(?<!\\p{L})(${words})(?!\\p{L})[^\\d\\n]*$`, 'iu');
+  const CALL = cue('t|tel|telephone|phone|call|ring|mobile|mob|cell|hotline|helpline|reception|tel\u00e9fono|tfno|m\u00f3vil|ll\u00e1m\\p{L}*|t\u00e9l|t\u00e9l\u00e9phone|appel\\p{L}*|telefon|telefono|chiama\\p{L}*|telefone|ligue|bel');
+  const NOT_CALL = cue('f|fax|telefax|whatsapp|sms|text|isbn|issn|vat|iban|swift|sort code|account|card|ref|reference|order|invoice|registration|registered|company|charity|licen[cs]e|(booking|serial|part|model) (no|number|code|ref)|e\\.?g|example|such as|like|sku|id');
+  const CANDIDATE = /(?:\(?\+)?\(?\d[\d ().\u00a0\u2009\u202f\u2011\u2013-]{4,24}\d/g;
+  const NORTH_AMERICAN = /^(1[ .-]?)?(\([2-9]\d\d\) ?|[2-9]\d\d[ .-])\d{3}[ .-]\d{4}$/;
+  const isNumber = (said, before, tel) => {
+    const digits = said.replace(/\D/g, '');
+    if (digits.length < leastDigits || digits.length > 15) return false;
+    if (tel) return true;
+    if (NOT_CALL.test(before) && !CALL.test(NOT_CALL.exec(before)[0])) return false;
+    if (/^\(?\+/.test(said) || (/^\(?00/.test(said) && digits.length > 9)) return digits.length > 7;
+    return /^\(?0[1-9]/.test(said) && [10, 11].includes(digits.length) || NORTH_AMERICAN.test(said) || CALL.test(before);
+  };
+  const phones = new Map();
+  for (const { block, text, nodes } of inOrder) {
+    for (const found of text.matchAll(CANDIDATE)) {
+      const said = found[0], at = found.index, end = at + said.length;
+      if (/[\p{L}\p{N}\p{Sc}#.,/_=-]$/u.test(text.slice(0, at)) || /^([\p{L}\p{N}%/]|[.,]\d)/u.test(text.slice(end))) continue;
+      const { link, holder } = nodes.find((n) => n.end > at + said.search(/\d/));
+      const href = link ? link.getAttribute('href').trim() : '';
+      if (/^(sms|whatsapp):|wa\.me|whatsapp\.com/i.test(href)) continue;
+      const line = text.slice(0, at).split('\n').at(-1);
+      const before = /\p{L}/u.test(line) ? line : squash(block.previousElementSibling?.textContent || '');
+      const tel = /^tel:/i.test(href);
+      if (!isNumber(said, before.slice(-cueReach), tel)) continue;
+      const to = tel ? `tel:${decoded(href.slice(4)).split(/[;,]/)[0].replace(/[\s().-]/g, '')}` : 'no phone link';
+      const where = link || holder;
+      phones.set(where, [...(phones.get(where) || []), { said: `${squash(said)} \u2192 ${to}`, same: !tel || to.endsWith(said.replace(/\D/g, '').slice(-sameDigits)) }]);
+    }
+  }
+  for (const [el, numbers] of phones) {
+    set(el, 'phone', numbers.map(({ said }) => said).join(' / '));
+    set(el, 'phone-same', numbers.every(({ same }) => same) ? 1 : 0);
+  }
+}
+"""
+)
+
 STATUS_JS = "() => performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0"
 
 
@@ -1354,6 +1729,8 @@ def stamp(page, parts):
             "greys": greys(page.evaluate(MARKER_COLOURS_JS)),
             "sameRow": SAME_ROW,
             "indents": LIST_INDENT,
+            "dotMost": DOT_MOST,
+            "lineLong": LINE_LONG,
         },
     )
     page.evaluate(
@@ -1363,6 +1740,14 @@ def stamp(page, parts):
             **ICON_FACTS,
             "strokes": ICON_STROKES,
             "strokeSlack": STROKE_SLACK,
+            "iconMeasures": page_icons.measures(parts),
+        },
+    )
+    page.evaluate(
+        LINKS_JS,
+        {
+            **measures,
+            **LINK_FACTS,
             "iconMeasures": page_icons.measures(parts),
         },
     )

@@ -18,6 +18,7 @@ page as it loads:
                      scheme=dark, forced_colours, print, rtl, locale=TAG,
                      pointer=coarse or pointer=fine, block=image, script or
                      font
+  under each scheme  as the page loads, then under scheme=dark
   at LOW-HIGH        only at the sweep's widths from LOW to HIGH px
   across pages       on every page the page's links reach on its site
                      (check-cross.py's crawl), each read once at
@@ -110,6 +111,7 @@ TABLE = os.path.join(HERE, "check-style.table")
 ACROSS_WIDTH = conditions.DESKTOP_WIDTH
 SAME = "same"
 TYPE_SIZES = "type sizes"
+EACH_SCHEME = "under each scheme"
 DEFAULT = "page as it loads"
 
 Block = collections.namedtuple("Block", "kind header given span brief compare rules")
@@ -121,28 +123,28 @@ TableError = rule_table.TableError
 
 def parse(text):
     names, blocks = {}, []
-    current = _block("plain", DEFAULT)
+    current = [_block("plain", DEFAULT)]
     pending = []
 
     def close():
         nonlocal pending
         if pending:
-            blocks.append(current._replace(rules=_rules(pending, current)))
+            blocks.extend(b._replace(rules=_rules(pending, b)) for b in current)
         pending = []
 
     for n, line in rule_table.lines(text):
         try:
             m = re.fullmatch(r"define\s+\$([\w-]+)\s*=\s*(.+)", line)
-            header = None if m else _header(line)
+            headers = None if m else _headers(line)
             if m:
                 names[m[1]] = m[2].strip()
-            elif header is None:
+            elif headers is None:
                 pending.append((n, _expand(line, names)))
         except TableError as exc:
             raise TableError(f"line {n}: {exc}: {line}") from None
-        if header is not None:
+        if headers is not None:
             close()
-            current = header
+            current = headers
     close()
     if not blocks:
         raise TableError("the table holds no rule")
@@ -152,6 +154,13 @@ def parse(text):
 def _block(kind, header, **fields):
     base = {"given": {}, "span": None, "brief": None, "compare": None, "rules": []}
     return Block(kind, header, **{**base, **fields})
+
+
+def _headers(line):
+    if line == EACH_SCHEME:
+        return [_header("end"), _header("under scheme=dark")]
+    header = _header(line)
+    return None if header is None else [header]
 
 
 def _header(line):

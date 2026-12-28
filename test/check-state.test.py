@@ -1045,6 +1045,48 @@ class ASlowLoad(unittest.TestCase):
         self.assertNotIn("not judged", printed, why)
 
 
+class TheUnderlinedLinks(unittest.TestCase):
+    def test_an_underline_stands_clear_where_it_marks_alone_and_never_fades_960(self):
+        looks = {
+            "dull": "color: #222; text-decoration-color: #ccc",
+            "apart": "color: #ff8080; text-decoration-color: #ddd",
+            "near": "color: #1d4ed8; text-decoration-color: #ccc",
+            "gone": "",
+            "fade": "",
+            "grow": "color: #222; text-decoration-color: #888",
+            "plain": "text-decoration: none",
+        }
+        hover = {
+            "gone": "text-decoration: none",
+            "fade": "text-decoration-color: #999",
+            "grow": "text-decoration-color: #222; transition: text-decoration-color .2s",
+        }
+        folder = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        page, lines = folder / "a.html", folder / "one.table"
+        page.write_text(
+            "<!doctype html><title>a</title><style>body { color: #222 } a { color: #222 }"
+            + "".join(f".{k} {{ {css} }}" for k, css in looks.items())
+            + "".join(f".{k}:hover {{ {css} }}" for k, css in hover.items())
+            + "</style>"
+            + "".join(f'<p>See <a class="{k}" href="#x">{k}</a> now</p>' for k in looks)
+            + '<nav><p>See <a class="dull" href="#x">menu</a> now</p></nav>'
+        )
+        lines.write_text(table_for({"vault.link-underline-colour"}))
+        done = child.run(command(page, folder, "--table", lines), timeout=CLI_TIMEOUT_S)
+        (found,) = json.loads((folder / "state.json").read_text())["findings"]
+        self.assertEqual(
+            [(m["where"], m["what"].split(",")[0]) for m in found["misses"]],
+            [
+                ('a "dull"', "its underline is 1.61:1 on its ground"),
+                ('a "near"', "its underline is 1.61:1 on its ground"),
+                ('a "gone"', "hover takes its underline away"),
+                ('a "fade"', "hover fades its underline from 15.91:1 to 2.85:1"),
+            ],
+            done.stdout + done.stderr,
+        )
+        self.assertEqual(found["unjudged"], [])
+
+
 class TheTableForm(unittest.TestCase):
     def test_each_value_is_read_into_its_kind(self):
         (line,) = state.parse(
