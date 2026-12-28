@@ -590,7 +590,7 @@ def containers_judged(light, dark, *, brand_declared, table):
                 else "is the declared brand-fill"
             )
             out.exempt.append({"subject": subject, "detail": f"{why}, and {detail}"})
-        elif saturated and not brand_declared:
+        elif saturated and not brand_declared:  # ruling:R938-2
             out.unmeasured.append(
                 f"{subject} {detail}, and may be a brand fill; name it as brand-fill in --parts, or null where the "
                 "page has none"

@@ -1940,7 +1940,7 @@ Mode = collections.namedtuple("Mode", "report run questions")
 MODES = {
     "access": Mode("access.json", run, answering.QUESTIONS),
     "pointer": Mode("pointer.json", pointer_run, (pointing.QUESTION,)),
-    "schemes": Mode(
+    "schemes": Mode(  # ruling:R938-1
         "schemes.json",
         functools.partial(run, answer=scheme_answers),
         scheming.QUESTIONS,
