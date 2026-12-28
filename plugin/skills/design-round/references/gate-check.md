@@ -26,7 +26,7 @@ Then make the critics' list:
 
 ## 3. The dispatches
 
-Dispatch every critic at once, each a fresh subagent. Each is given what design-round §4 gives a critic: the brief, the brief delta, this round's candidates only, the stand-in list and its own examples from the corrections log. No critic sees another's answers.
+Dispatch every critic at once, each but the plain one a fresh subagent. Each is given what design-round §4 gives a critic: the brief, the brief delta, this round's candidates only, the stand-in list and its own examples from the corrections log. No critic sees another's answers.
 
 **The page's slices** (design-round §4). On a web surface, every critic below, impeccable's two assessments included, gets each candidate's slices, and the dispatch lists the devices and each candidate's slice count at each. A critic that opens the page opens it at those windows.
 
@@ -44,7 +44,7 @@ Dispatch every critic at once, each a fresh subagent. Each is given what design-
 
 **The findings files.** The whole-page and type critics' dispatches each also ask for every fault in the report, the minor ones included, as JSON: `{ "findings": { <candidate>: [{ "where", "fault", "severity": "P0" | "P1" | "P2" | "P3" }] } }`, with an empty list for a candidate with none. The whole-page critic writes it to `gate/whole-page-findings.json` and the type critic to `gate/type-findings.json`, on this first pass only.
 
-**One plain critic a candidate** (design-vault#943), on its first critic pass and never on a re-check. It is no subagent, which would load the project's `CLAUDE.md`: a script runs it as a confined child that gets the candidate's images, the brief's two lines and the stand-in list, and nothing else. Write `gate/plain-round.json`, whose form `python3 ~/design-vault/plain-critic.py --help` prints: `brief` is two lines, what the asset is, then who uses it and on what screen, with no rule, direction or ticket in it; each candidate lists every image the whole-page critic gets, its `slices.json` standing for its slices; `model` is the critics' model. Then, in the background beside the other dispatches: `python3 ~/design-vault/plain-critic.py run <round folder>`. With no vault on this machine, clone `lucmoseley/design-vault` to `~/design-vault` first: no round record posts without its plain-critic rows.
+**One plain critic a candidate** (design-vault#943), on its first critic pass and never on a re-check. A script runs it, not a subagent. Write `gate/plain-round.json`, whose form `python3 ~/design-vault/plain-critic.py --help` prints: `brief` is two lines, what the asset is, then who uses it and on what screen, with no rule, direction or ticket in it; each candidate lists every image the whole-page critic gets, its `slices.json` standing for its slices. Then, in the background beside the other dispatches: `python3 ~/design-vault/plain-critic.py run <round folder>`. With no vault on this machine, clone `lucmoseley/design-vault` to `~/design-vault` first.
 
 ## 4. The tally
 
@@ -66,13 +66,13 @@ Under `vault.affordance` it answers each split part, and `unlisted` where a crit
 
 ## 4a. What only the plain critic found
 
-A fault only the plain critic finds is a miss by the vault's critics (design-vault#825). Once every critic of the first pass has answered, §1's later passes and the settle critics included:
+Once every critic of the first pass has answered, §2's later passes and the settle critics included:
 
-1. **Match.** `python3 ~/design-vault/plain-critic.py match <round folder>` has a fresh matcher group every finding of the pass, shuffled with its source taken off, then writes the faults only the plain critic named to `gate/plain-only.json`. Never decide a match yourself, or edit what it wrote but for each `outcome`.
-2. **Fix or decline each one in this round**, as any other critic's finding. A P0 or P1 counts for design-round §4's "Re-checks stop".
+1. **Match.** `python3 ~/design-vault/plain-critic.py match <round folder>` writes the faults only the plain critic named to `gate/plain-only.json`. Never decide a match yourself, or edit what it wrote but for each `outcome`.
+2. **Fix or decline each one in this round**, as any other critic's finding.
 3. **Give each its `outcome`** in `gate/plain-only.json` once re-checks stop: `fixed`; `not-there`, where the page does not show it; or `declined`, for any other reason, one left open included.
-4. **Log.** In [a worktree of the vault](../SKILL.md#the-vaults-logs), `python3 plain-critic.py log <round folder>` adds one row a candidate to `data/plain-critic-log.jsonl`, also where nothing was plain-only. Commit it and land it there; the round record need not wait for the landing. It prints the round-record line for [the round record](../SKILL.md#the-round-record), which cannot post without these rows.
-5. **Report each `VAULT FAILURE` line it prints**, a P0 or P1 that is on the page: comment it, with the round's ticket and the report's link, on the open `lucmoseley/design-vault-tracker` ticket titled "Faults only the plain critic finds in rounds", and file that ticket where none is open. A P2 or P3 gets no comment: the log counts it.
+4. **Log.** In [a worktree of the vault](../SKILL.md#the-vaults-logs), `python3 plain-critic.py log <round folder>` adds one row a candidate to `data/plain-critic-log.jsonl`, also where nothing was plain-only. Commit it and land it there; the round record need not wait for the landing. It prints the round-record line for [the round record](../SKILL.md#the-round-record).
+5. **Report each `VAULT FAILURE` line it prints**: comment it, with the round's ticket and the report's link, on the open `lucmoseley/design-vault-tracker` ticket titled "Faults only the plain critic finds in rounds", and file that ticket where none is open.
 
 ## 5. Fix and re-check
 
