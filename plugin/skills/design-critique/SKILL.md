@@ -99,6 +99,11 @@ Report absent social proof as a finding. Never fix it by inventing proof: `vault
 
 **Tone.** Does each candidate sit where its tone line says? The line is the one the dispatch gives for the candidate, else the brief's Tone. Check it on each scale in [tone](references/tone.md#the-five-scales)'s table. A scale the candidate sits off is a finding: name the choices that put it there and which way to move them, by the table's column of the choices that move it. Too loud costs a visitor more than too quiet ([tone](references/tone.md#the-five-scales), its trade-off), so weigh a candidate louder than its line above one quieter by as much. Where neither the dispatch nor the brief gives a tone line, say so in one line and skip this lens.
 
+**The binding constraints.** Does any one constraint the dispatch lists make the brief's tone or intent unreachable here? Take each in turn, and ask what the design would do without it.
+- **Yes** quotes the constraint and the brief line it blocks, and gives a measurement or a trial render with the constraint lifted, such as CSS injected in the browser: how much room it leaves, and which move toward the tone breaks it. An opinion alone is a No.
+- **No** where a candidate, or a trial render of your own, reaches the tone and intent with the constraint kept. Judge that trial as you judge a candidate, the whole page at every device: where keeping the constraint costs it a fault that lifting the constraint would clear, such as a crowded part, a broken order or a large empty area, it does not reach them, and the answer is Yes.
+- Leave out a constraint the dispatch marks as kept by the founder. Where it lists none, write "none given".
+
 **SEO.** Title and meta description, the heading outline, internal linking, and above all **whether the `h1`'s promise matches what the page actually contains**. Skip this lens for an asset that is not a page, and say that you skipped it.
 
 **Headings.** For `vault.heading-describes`, look up in the glossary what each section is about before you judge its heading. For each that fails, quote it, say what a visitor would take it to mean, name the glossary's term for the section's subject or write "no entry", and give a replacement. Report it even where the task may not change the page's words.
@@ -130,10 +135,11 @@ One report, in this order, under the `Judged as` line where the verdict is in pl
 2. **The project's gate**: PASS, or every breach with its file and line. Where the project has no gate, write "no gate". Then **the craft gate**, question by question, by id, or in a design round "answered by the gate check".
 3. **The function walk** (§0b): the candidate you liked most, then each candidate's rows, faults and FIT RISKs.
 4. **The vendored critique** as it delivered it, unedited and with its own score, or in a design round as you merged its two reports (§1), then the audit the same way; or the line saying design mode is off.
-5. **The added lenses**: Gestalt, motion by its kind, conversion and trust, SEO, and outside a design round measure (§2a), each named and each answered.
-6. **Every fault**, once each, coarse to fine: the look's, then those the check added, each with where it is, its severity and the id of any rule that covers it. Name each fault from the look you dropped, and what showed you were wrong.
-7. **Recommendations** (§3), each with the fault it mends and the deficiency it removes. Write "none" where the honest answer is none.
-8. **Build notes**: problems found outside the tests in scope (§0), or "none".
+5. **The added lenses**: Gestalt, motion by its kind, conversion and trust, tone, SEO, and outside a design round measure (§2a), each named and each answered.
+6. **The binding constraints** (§2): `Yes` or `No` on its own line, then for a Yes each constraint, the brief line it blocks and the evidence, and for a No one line saying why; or "none given".
+7. **Every fault**, once each, coarse to fine: the look's, then those the check added, each with where it is, its severity and the id of any rule that covers it. Name each fault from the look you dropped, and what showed you were wrong.
+8. **Recommendations** (§3), each with the fault it mends and the deficiency it removes. Write "none" where the honest answer is none.
+9. **Build notes**: problems found outside the tests in scope (§0), or "none".
 
 Tag every breach, finding and recommendation with impeccable's severity: P0 blocking (the asset cannot do its job), P1 major (it does it with real difficulty, confusion or a wrong impression), P2 minor (a workaround exists, or few would notice), P3 polish. A breach of the project's gate or the craft gate is P0. A candidate showing what a House DNA `never` line names, where neither the brief nor the project's rules file asks for it, is reported at P2 at most and never fails a gate or decides a pick (design-vault#173); the DNA's fabricated-proof line is judged by `vault.proof` instead. Where the project's rules file bans the same thing itself, its rule and its severity hold (design-vault#121 b7).
 
