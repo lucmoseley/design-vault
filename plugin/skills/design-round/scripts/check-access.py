@@ -15,6 +15,8 @@ USAGE
   python3 check-access.py <url or file> --out DIR [--logotype SELECTOR]… [--parts FILE]
         [--contrast-table FILE] [--timeout MS] [--jobs N]
   python3 check-access.py <url or file> --out DIR --pointer [--pointer-table FILE] [--timeout MS]
+  python3 check-access.py <url or file> --out DIR --schemes [--logotype SELECTOR]… [--parts FILE]
+        [--contrast-table FILE] [--timeout MS] [--jobs N]
 
 It loads the page at conditions.py's desktop and phone widths, the latter
 with a touch screen, each in a browser of its own where --jobs and free
@@ -255,6 +257,36 @@ access-pointer.py, with its coarse floor read from check-access-pointer.table
 beside this script or --pointer-table FILE. It reads neither --parts nor
 --contrast-table.
 
+--schemes answers three questions alone, into DIR/schemes.json, from loads of
+the page light, dark, each of these under prefers-contrast: more, and under
+forced colours with each:
+
+- vault.dark-palette, where a dark scheme changes any colour the page draws:
+  each link on no fill of its own, and each text or icon up to
+  access-contrast.py's STRAY_CHART_PX in a hue, must hold in dark the rung of
+  the contrast ladder it holds in light, and a text keep its hue within
+  HUE_KEPT degrees; each opaque box holding text or an icon that is lighter
+  than the middle of the table's two container tones in light must be darker
+  than it in dark, and hold its hue. The declared brand-fill, and a box that
+  sets a light color-scheme of its own, are listed as exempt. A
+  filter: invert() on the root, the body or a box over INVERT_SHARE of the
+  page, in dark alone, fails, and nothing else is read;
+- vault.more-contrast: in each theme the page ships, each text, icon, edge,
+  state and chart mark vault.contrast-ladder reads on its role's lower rung
+  must read higher once more contrast is asked for;
+- vault.forced-marks: each text, icon, state and chart mark the light page
+  draws must still show under forced colours, at the table's icon figure or
+  what it had on the page if that is less. An icon is an inline SVG, an SVG
+  image, a masked box, or an empty box or ::before or ::after drawn by its
+  background, in a control with no text or no longer than STRAY_CHART_PX; one
+  drawn behind text or a smaller icon is a ground, and left out. A state is a
+  checkbox or radio the page draws, or a part with aria-checked,
+  aria-selected, aria-pressed or aria-current, read against its look turned
+  off, with the class and data attributes of a neighbour in the other state.
+  The marks of the declared chart are read one by one, its unneeded-mark listed
+  as exempt. Each part setting forced-color-adjust: none must be the declared
+  chart, swatch or colour-picker, or lie in it.
+
 Each question's answer is "pass", "fail" or "cannot measure"; a question
 that cannot be measured goes to the look critics. Pure decoration is
 exempt from contrast but still reported: say so beside it in the round folder.
@@ -264,8 +296,10 @@ exemption and note and the widths it holds at, deleting any an earlier run left 
 
 --parts is the building session's parts declaration, {"declared": {<part>:
 <its CSS selector, or null>}}, naming the declared chart, its unneeded-mark
-(the marks in it a visitor needs no contrast on) and the carousel; null
-declares the page has none. Its carousel is also the one vault.carousel-focus judges.
+(the marks in it a visitor needs no contrast on), the carousel, the swatch
+and colour-picker, whose colours are their content, and the brand-fill, each
+box filled in a brand colour; null declares the page has none. Its carousel is
+also the one vault.carousel-focus judges.
 --contrast-table, check-access-contrast.table by default, gives every contrast
 figure.
 
@@ -291,6 +325,7 @@ crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
 import collections  # noqa: E402
+import functools  # noqa: E402
 import io  # noqa: E402
 import itertools  # noqa: E402
 import json  # noqa: E402
@@ -314,6 +349,7 @@ pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 keys = siblings.load(HERE, "access-keys.py")
 contrasts = siblings.load(HERE, "access-contrast.py")
 pointing = siblings.load(HERE, "access-pointer.py")
+scheming = siblings.load(HERE, "access-schemes.py")
 drive_pointer = siblings.load(HERE, "drive-pointer.py")
 sheets = siblings.load(HERE, "sheets.py")
 
@@ -357,7 +393,8 @@ MEASURE_JS = (
         let why = null;
         if (el.closest('svg')) why = 'is SVG text';
         else if (clipped(ancestors(el).map(css))) why = 'is filled with a background';
-        texts.set(el, { subject: label(el), color: fillOf(cs, opacity(el)), size, weight, why, logotype: logotype(el), rects: [] });
+        const link = el.closest('a[href]'), own = link && css(link);
+        texts.set(el, { subject: label(el), link: !!link && !painted(own.backgroundColor) && own.backgroundImage === 'none', color: fillOf(cs, opacity(el)), size, weight, why, logotype: logotype(el), rects: [] });
       }
       const t = texts.get(el);
       t.rects.push(...rects);
@@ -1702,6 +1739,33 @@ def merge(into, more):
             mine.extend(theirs)
 
 
+def every_reading(page, at):
+    table = contrasts.reading_table(at.table)
+    bad = page.evaluate(
+        prelude.page_js("(selectors) => badSelectors(selectors)"),
+        list(at.parts.values()),
+    )
+    if bad:
+        raise BadSelectorError("--parts", bad)
+    got, shots = read_texts(page, at.logotype)
+    _, judged = judge(got, shots, {}, table)
+    parts = {p: s for p, s in at.parts.items() if p != "carousel"}
+    held = argparse.Namespace(url=at.url, parts=parts, absent={*at.absent, "carousel"})
+    _, found = contrast_answers(page, held, None, table)
+    return scheming.Read(got, got["phased"] or [(None, shots)], judged + found)
+
+
+def scheme_answers(browser, at, name, width):
+    found, looping = scheming.Schemes(
+        browser,
+        at,
+        width,
+        read=lambda page: every_reading(page, at),
+        scripts=(LISTEN_JS,),
+    ).answer()
+    return (name, found), looping
+
+
 def viewport_answers(browser, at, name, width):
     with conditions.open_page(
         browser,
@@ -1731,11 +1795,11 @@ def viewport_answers(browser, at, name, width):
     return (name, answered), looping
 
 
-def run(at):
+def run(at, answer=viewport_answers):
     def share(browser, viewports, step):
         got = []
         for name, width, _ in viewports:
-            got.append(viewport_answers(browser, at, name, width))
+            got.append(answer(browser, at, name, width))
             step()
         return got
 
@@ -1788,10 +1852,21 @@ def parse(argv):
         metavar="SELECTOR",
         help="a CSS selector for a logotype, whose text is exempt from contrast; repeatable",
     )
-    p.add_argument(
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
         "--pointer",
-        action="store_true",
+        dest="mode",
+        action="store_const",
+        const="pointer",
+        default="access",
         help="answer only vault.coarse-target, under a coarse and a fine pointer, into pointer.json",
+    )
+    mode.add_argument(
+        "--schemes",
+        dest="mode",
+        action="store_const",
+        const="schemes",
+        help="answer only vault.dark-palette, vault.more-contrast and vault.forced-marks, into schemes.json",
     )
     p.add_argument(
         "--pointer-table",
@@ -1811,7 +1886,7 @@ def parse(argv):
         "--parts",
         dest="parts_file",
         metavar="FILE",
-        help="the building session's parts declaration, naming the chart, its unneeded-mark and the carousel, or null where the page has none; its carousel is also the one vault.carousel-focus judges",
+        help="the building session's parts declaration, naming the chart, its unneeded-mark, the carousel, the swatch, the colour-picker and the brand-fill, or null where the page has none; its carousel is also the one vault.carousel-focus judges",
     )
     p.add_argument(
         "--contrast-table",
@@ -1821,7 +1896,7 @@ def parse(argv):
     )
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
-    if at.pointer:
+    if at.mode == "pointer":
         try:
             with open(at.pointer_table, encoding="utf8") as fh:
                 at.pointer_floor = pointing.parse_table(fh.read(), prelude.MIN_TARGET)
@@ -1859,14 +1934,19 @@ def pointer_run(at):
 
 Mode = collections.namedtuple("Mode", "report run questions")
 MODES = {
-    False: Mode("access.json", run, answering.QUESTIONS),
-    True: Mode("pointer.json", pointer_run, (pointing.QUESTION,)),
+    "access": Mode("access.json", run, answering.QUESTIONS),
+    "pointer": Mode("pointer.json", pointer_run, (pointing.QUESTION,)),
+    "schemes": Mode(  # ruling:R938-1
+        "schemes.json",
+        functools.partial(run, answer=scheme_answers),
+        scheming.QUESTIONS,
+    ),
 }
 
 
 def main(argv):
     at = parse(argv)
-    mode = MODES[at.pointer]
+    mode = MODES[at.mode]
     when, json_path = answers_file.start(at.out, mode.report)
     try:
         got, code = runner.run_browser(lambda: mode.run(at), at.timeout, at.url)

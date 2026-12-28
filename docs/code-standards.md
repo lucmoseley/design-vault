@@ -23,6 +23,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/access-answers.py` | library: check-access.py's questions, and how each width's findings merge into one answer per question (#214) |
 | `plugin/skills/design-round/scripts/access-keys.py` | library: check-access.py's keyboard and focus questions read from its Tab walk and from keys and mouse presses on a page of their own (#315) |
 | `plugin/skills/design-round/scripts/access-pointer.py` | library: check-access.py's --pointer question, read from pages it opens under each pointer in the browser it is handed (#317) |
+| `plugin/skills/design-round/scripts/access-schemes.py` | library: check-access.py's --schemes questions: the dark palette, the answer to more contrast, and what still shows under forced colours (#938) |
 | `plugin/skills/design-round/scripts/access-page.py` | library: the page-side prelude the access checks send before their own page code — the constants declared to the page and the helpers in CUE_JS, and the hold that stills every endless loop at each phase (#641, #772) |
 | `plugin/skills/design-round/scripts/access-boxes.py` | library: the boxes of generated `::before` and `::after` text, read from Chromium's DevTools for check-access.py's contrast question (#189) |
 | `plugin/skills/design-round/scripts/access-contrast.py` | library: check-access.py's contrast questions past text and field edges, with their table's parser (#316) |

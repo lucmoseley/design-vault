@@ -130,6 +130,7 @@ class Table(unittest.TestCase):
         self.assertEqual(TABLE.aim[:2], (7, 4.5))
         self.assertEqual(TABLE.hued, 0.05)
         self.assertEqual(TABLE.more, 4.5)
+        self.assertEqual(TABLE.pale, 60)
 
     def test_a_missing_doubled_or_malformed_line_is_refused(self):
         lines = TABLE_TEXT.splitlines()

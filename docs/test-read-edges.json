@@ -476,6 +476,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/check-access-schemes.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/check-access.test.py": [
 			"test/chromium-suites.test.js",
 			"test/ledger-check.test.js",
@@ -891,6 +895,22 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/resting.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/schemes-clean.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/schemes-edge.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/schemes-fault.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/schemes-root.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2301,6 +2321,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/look/driven.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/look/dusk.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
