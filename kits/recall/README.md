@@ -11,7 +11,7 @@ Pages with known faults, and the script that scores the vault's critics on them 
 | `hcb`: what professional judges named in the Human Creativity Benchmark | 51 | 6 landing pages, 6 desktop app screens | here |
 | `plain13`: the high and medium findings of the 13 Dec 2026 plain-critic run, scored only where a second reader agrees | 72 before that reader | 6 of the health pages | the private tracker |
 
-This repo is public and the health app is not. Its pages are fetched by commit from the `health-and-fitness` clone, and its page list and faults from the comments `pages.json` names on the private tracker, each with the ids of the faults it holds that Luc named. The tool writes both to gitignored `private/recall/` or the work folder; nothing of them is committed here.
+This repo is public and the health app is not. Its pages are fetched by commit from the `health-and-fitness` clone, and its page list and faults from the comments `pages.json` names on the private tracker, each with the ids of the faults it holds that Luc named. The tool writes both to the main checkout's gitignored `private/recall/` or the work folder; nothing of them is committed here.
 
 - `pages.json`: each public page's id, brief and screen; `private`, where the other half is; `judges`, how many HCB judges read each page.
 - `key.json`: the HCB faults.
@@ -40,6 +40,24 @@ python3 kits/recall/tools/recall.py critics --critics P=4,W,T,G --jobs 5
 ```
 
 The work folder is swept 24 hours after its last write, so tally before then. Each test of a changed vault takes its own `RECALL_WORK`: the vault's rules are cut from this checkout on the first run and kept there. `CRITIC_MODEL` and `JUDGE_MODEL` set the models; keep the judge another version than the critics (`docs/practice/llm-evaluation.md`).
+
+## The regression run
+
+The vault's critics must find at least what one plain critic finds, so what they read is scored again whenever it changes, at most once a day.
+
+- **When it is due.** `python3 kits/recall/tools/recall.py due` hashes what each vault critic is given: its model, its prompt and the rule files cut for it. It prints `recall run due` where a hash is not the last one a `results-*.json` records under `digests`, and none was scored that day. A script, a log or a gallery entry reaches no critic, so changing one makes nothing due. A score of some of the pages, or without the private half, records no hash.
+- **Where it shows.** Every session start in this repo runs it with `--file`, which also files one ticket for the run where none is open. It speaks only where the checkout holds `main`'s critic text, and blocks nothing.
+- **What it fails on.** Fewer faults worth fixing a page than one plain run, or clearly fewer than the last scored vault: an exact sign-flip test over pages, p < 0.05. `tally` then files an urgent ticket under #827 with the commits that changed what critics read.
+- **What it can see.** Two runs detect a change of about 0.43 faults worth fixing a page. A pass does not show that one record did no harm: taking out every rule record moved the score by only 0.27.
+
+To run it, on `main` as it stands, in a new `RECALL_WORK`:
+
+1. Run `private` and `packets`, then the canary above.
+2. Run `stored`. It lays the last scored replies into the work folder and prints the `--critics` to give every later mode. A critic whose text changed runs twice more, as `W`, beside its last replies, `last-W`. The plain critic runs again only where its own prompt or model changed.
+3. Run `critics` to `real` in order, then `tally --out kits/recall/results-<ticket>.json`.
+4. Commit the results file, and post `regression` and `spent` from it on the run's ticket.
+
+`tally` keeps every critic's replies as `replies-<ticket>.json` in the main checkout's gitignored `private/recall/`, where the next run's `stored` reads them. They quote private pages, so they are never committed. A page added since the last run is scored now, and joins the test against the last vault from the next run.
 
 ## The critics
 

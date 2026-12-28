@@ -125,6 +125,7 @@ calibration-log.js  # the calibration log's gate: refuses a malformed row, or a 
 log-gate.js         # what the logs' gates share: reading a log from git, and their command line
 release-check.js    # counts the plugin/ commits the marketplace pin has not released
 ledger-upkeep.js    # warns at session start when the coverage ledger's re-scan is due, and checks the ledger
+kits/recall/        # pages with known faults, and the check at session start that says when the critics are due a score on them
 ledger-stop-numbers.py # the coverage ledger's stop numbers per area, recomputed at each re-scan
 test/               # node --test suites and their fixtures
 serve.bat           # Windows one-click server

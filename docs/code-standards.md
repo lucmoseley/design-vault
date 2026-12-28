@@ -97,6 +97,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `kits/planted-faults/tools/*.py` | program: the planted-fault kit's research scripts, run by hand for a test of a critic's load; `runner.py` and `score.py` are also imported by the scripts beside them (#238), and `runner.py` by `kits/recall/tools/recall.py` (#828) |
 | `kits/recall/tools/recall.py` | program: the recall kit's script, run by hand to score the vault's critics against a blind plain critic on known faults (#828) |
 | `kits/recall/tools/scoring.py` | library: the recall kit's sums and reply checks, which `recall.py` calls and its tests import (#828) |
+| `kits/recall/tools/regression.py` | library: which critics changed since the recall set was last scored, and the tickets for a due run and a failed one, for `recall.py` (#944) |
 
 **Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`.
 

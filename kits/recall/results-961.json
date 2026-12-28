@@ -1,4 +1,9 @@
 {
+ "scored": "2026-12-28T06:17+00:00",
+ "digests": {
+  "P": "a751799a6c1cf10f056419d4da9bfa3f592a3e1989af92a8b4adfb94aef487d9",
+  "W": "b30bfe05712b46c9156c97bf111942a33c9e874eba51042e67b267cc8f0cec30"
+ },
  "runs": {
   "P": 2,
   "W": 2,

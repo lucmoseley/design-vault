@@ -149,6 +149,51 @@ class Comparisons(unittest.TestCase):
         items = [(f"p{i // 5}", ["r1:W:0"]) for i in range(15)]
         self.assertEqual(scoring.page_test(items, ("vault", "P"), RUNS), 0.25)
 
+    # #944
+    def test_a_critic_run_fewer_times_is_paired_with_every_run_of_the_rest(self):
+        runs = {"P": 2, "W": 2, "G": 1}
+        self.assertEqual(scoring.rate("vault", ["r2:W:0"], runs), 0.5)
+        self.assertEqual(scoring.rate("vault", ["r1:G:a"], runs), 1)
+
+    def test_the_last_vault_keeps_the_critics_that_have_not_changed(self):
+        runs = {"P": 2, "W": 2, "last-W": 2, "G": 2}
+        self.assertEqual(scoring.members("last", runs), ["last-W", "G"])
+        self.assertEqual(scoring.members("vault", runs), ["W", "G"])
+        self.assertEqual(scoring.current(runs), {"P": 2, "W": 2, "G": 2})
+
+    def regression(self, now, last, plain, *, held=20):
+        runs = {"P": 1, "W": 1, "last-W": 1}
+        pages = [f"p{i:02}" for i in range(20)]
+        fixes = [
+            (page, [src])
+            for src, named in (
+                ("r1:W:0", now),
+                ("r1:last-W:0", last),
+                ("r1:P:0", plain),
+            )
+            for page in (pages[named] if isinstance(named, slice) else pages[:named])
+        ]
+        subject = {p: p for p in pages}
+        return scoring.regression(fixes, (pages, pages[:held]), runs, subject)
+
+    def test_the_vault_fails_below_one_plain_run(self):
+        self.assertEqual(self.regression(9, 9, 10)["failed"], ["one plain run"])
+        self.assertEqual(self.regression(10, 10, 10)["failed"], [])
+
+    def test_the_vault_fails_only_where_clearly_below_its_last_score(self):
+        self.assertEqual(self.regression(15, 20, 10)["failed"], [])
+        self.assertEqual(
+            self.regression(14, 20, 10)["failed"], ["the last scored vault"]
+        )
+        self.assertEqual(self.regression(20, 14, 10)["failed"], [])
+
+    def test_a_page_the_last_vault_never_saw_is_left_out_of_its_test(self):
+        got = self.regression(20, 14, 10, held=14)["fix a page"]
+        self.assertEqual((got["vault on those"], got["last vault on those"]), (1, 1))
+        self.assertEqual(self.regression(0, 0, 0, held=0)["failed"], [])
+        only_new = self.regression(slice(6, 20), 14, 10, held=14)
+        self.assertEqual(only_new["failed"], ["the last scored vault"])
+
     def test_the_versions_of_one_page_share_its_path(self):
         a, b = {"repo": "r", "path": "a"}, {"repo": "s", "path": "a"}
         pages = [{"id": "h01"} | a, {"id": "h02"} | a, {"id": "h03"} | b, {"id": "p01"}]
