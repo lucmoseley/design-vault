@@ -158,7 +158,7 @@ def ensure_canary(model):
 
 def tokens_of(folder):
     got = recall.load_json(folder / "result.json")
-    return sum(got["usage"].get(k) or 0 for k in recall.USAGE)
+    return recall.tokens_of(got)
 
 
 def bad_findings(findings):

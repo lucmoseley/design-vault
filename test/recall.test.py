@@ -46,6 +46,10 @@ import sys
 assert sys.argv[1:] == ["api", "repos/o/r/issues/comments/7"]
 print({body!r})
 """
+FILER = """const fs = require("node:fs");
+fs.writeFileSync(process.env.FILED, JSON.stringify({ args: process.argv.slice(2), body: fs.readFileSync(0, "utf8") }));
+console.log("#950");
+"""
 
 
 def fault(fid, source, **more):
@@ -333,6 +337,110 @@ class Score(unittest.TestCase):
             self.assertNotIn("{EXTRA_FILES}", call["prompt"])
 
 
+# #944
+class Regression(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.kit = kit = Kit()
+        cls.addClassCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.run("stored")
+        digests = kit.read("work/digests.json") | {"W": "old"}
+        sha = kit.read("work/commit.json")
+        scored = {"scored": "2026-12-01T12:00+00:00", "commit": sha, "digests": digests}
+        kit.write("set/results-1.json", scored)
+        small = {"findings": [["0", "Header: Too small."]], "tokens": 10, "cost": 1}
+        clean = {"findings": [], "tokens": 10, "cost": 1}
+        kept = {c: {r: {"p01": clean} for r in "12"} for c in "TG"}
+        kept |= {c: {r: {"p01": small} for r in "12"} for c in "PW"}
+        kit.write("private/replies-1.json", kept)
+        kit.write("private/pages.json", [])
+        kit.write(
+            "gh", "#!/bin/sh\n[ $2 = list ] && echo [] || echo '{\"labels\": []}'"
+        )
+        (kit.tmp / "gh").chmod(0o755)
+        kit.write("core/scripts/file-issue.js", FILER)
+        kit.env |= {
+            "WORKFLOW_CORE_DIR": str(kit.tmp / "core"),
+            "FILED": str(kit.tmp / "filed.json"),
+        }
+        cls.asked = kit.run("stored").stdout.strip()
+        run = ("--critics", cls.asked, "--jobs", "1")
+        kit.serve({"findings": []}, {"findings": []})
+        kit.run("critics", *run)
+        cls.judged = kit.called()
+        kit.run("confirm", *run)
+        one = {"groups": [{"fault": "small", "findings": ["f1", "f2", "f3", "f4"]}]}
+        fix = verdicts(f1="fix")
+        kit.serve(one, fix, fix)
+        for mode in ("match", "group", "real"):
+            kit.run(mode, *run)
+        out = str(kit.tmp / "set/results-2.json")
+        cls.said = kit.run("tally", *run, "--out", out).stdout
+
+    def test_only_the_changed_critic_runs_again_beside_its_last_replies(self):
+        self.assertEqual(self.asked, "P=2,W=2,last-W=2,T=2,G=2")
+        folders = [pathlib.Path(c["cwd"]).parent.name for c in self.judged]
+        self.assertEqual(folders, ["W", "W"])
+
+    def test_the_score_records_what_it_scored_and_what_it_cost(self):
+        got = self.kit.read("set/results-2.json")
+        self.assertEqual(got["digests"], self.kit.read("work/digests.json"))
+        self.assertEqual(got["spent"]["critics"]["children"], 2)
+        self.assertEqual(got["spent"]["scoring"]["children"], 3)
+        self.assertEqual(got["runs"], {"P": 2, "W": 2, "T": 2, "G": 2})
+        self.assertEqual(self.kit.run("due", "--today", "2027-01-01").stdout, "")
+
+    def test_a_score_without_the_private_pages_counts_as_no_run(self):
+        (self.kit.tmp / "private/pages.json").rename(self.kit.tmp / "away.json")
+        out = str(self.kit.tmp / "results-part.json")
+        said = self.kit.run("tally", "--critics", self.asked, "--out", out).stdout
+        (self.kit.tmp / "away.json").rename(self.kit.tmp / "private/pages.json")
+        part = self.kit.read("results-part.json")
+        self.assertEqual(part["digests"], {})
+        self.assertEqual(part["regression"]["failed"], ["one plain run"])
+        self.assertNotIn("ticket", said)
+
+    def test_the_replies_are_kept_for_the_next_run(self):
+        kept = self.kit.read("private/replies-2.json")
+        self.assertEqual(set(kept), {"P", "W", "T", "G"})
+        self.assertEqual(kept["W"]["1"]["p01"]["findings"], [])
+        said = [["0", "Header: Too small."]]
+        self.assertEqual(kept["P"]["2"]["p01"]["findings"], said)
+
+    def test_a_vault_below_one_plain_run_files_an_urgent_ticket(self):
+        got = self.kit.read("set/results-2.json")["regression"]
+        self.assertEqual(got["failed"], ["one plain run"])
+        self.assertEqual(got["fix a page"]["last vault on those"], 1)
+        self.assertIn("filed its ticket: #950", self.said)
+        filed = self.kit.read("filed.json")
+        self.assertIn("urgent", filed["args"])
+        self.assertIn("827", filed["args"])
+        self.assertIn("results-2.json", filed["body"])
+
+    def test_a_replies_file_that_is_gone_is_named(self):
+        kit = Kit()
+        self.addCleanup(shutil.rmtree, kit.tmp)
+        kit.run("stored")
+        old = {
+            "scored": "2026-12-01T12:00+00:00",
+            "commit": "a",
+            "digests": {"W": "old"},
+        }
+        kit.write("set/results-1.json", old)
+        said = kit.run("stored", code=1).stderr
+        self.assertIn("no replies of W in", said)
+        self.assertIn("replies-1.json", said)
+
+    def test_a_work_folder_begun_on_other_text_is_refused(self):
+        kit = Kit()
+        self.addCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.write("work/digests.json", {"P": "older"})
+        said = kit.run("critics", "--critics", "P=1", code=1).stderr
+        self.assertIn("P: the prompt, rules or model changed", said)
+
+
 # #941
 class Order(unittest.TestCase):
     def test_a_critic_told_to_write_its_look_is_refused_without_one(self):
@@ -345,6 +453,19 @@ class Order(unittest.TestCase):
                 said = kit.run("critics", "--critics", critic, "--jobs", "1", code=1)
                 self.assertIn("never wrote its list", said.stdout)
         kit.run("critics", "--critics", "O,T", "--jobs", "1")
+
+
+# #944
+class RuleCut(unittest.TestCase):
+    def test_critics_running_side_by_side_each_get_their_rules(self):
+        kit = Kit()
+        self.addCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.serve({"findings": []})
+        kit.run("critics", "--critics", "A,B,D,F,O", "--jobs", "5")
+        for critic, held in (("A", 4), ("B", 4), ("D", 6), ("F", 6), ("O", 6)):
+            rules = list((kit.work / f"runs/r1/{critic}/p01/rules").iterdir())
+            self.assertEqual(len(rules), held, critic)
 
 
 # #829
