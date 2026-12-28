@@ -163,7 +163,7 @@ class ChildTimeout(unittest.TestCase):
         folder.mkdir(parents=True)
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
-            ok = self.runner.run_child(folder, "prompt", [], "findings")
+            ok = self.runner.run_child(folder, "prompt", "findings")
         self.assertFalse(ok)
         self.assertIn(
             "fail-open: runs/r1/W/c01's partial transcript is read: TimeoutExpired: ",
@@ -192,7 +192,7 @@ class UsageLimit(unittest.TestCase):
         folder.mkdir(parents=True)
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(err):
-            ok = self.runner.run_child(folder, "prompt", [], "findings")
+            ok = self.runner.run_child(folder, "prompt", "findings")
         self.assertFalse(ok)
         self.assertTrue(self.runner.STOP.is_set())
         self.assertEqual(len(self.calls.read_text().splitlines()), 1)
@@ -364,7 +364,6 @@ class GateReplies(unittest.TestCase):
             ok = self.runner.run_child(
                 folder,
                 "prompt",
-                [],
                 "answers",
                 valid=lambda parsed: self.runner.gate_unanswered(
                     parsed, ["c01"], ["vault.map-list", "vault.filter-bar"]

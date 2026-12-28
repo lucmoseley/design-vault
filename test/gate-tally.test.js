@@ -80,7 +80,7 @@ test("settle files are refused where they leave a split unsettled, settle what n
   refused(tally({ settles: [maybe] }), /answers vault\.edge-look for v2-water "maybe", not one of yes, no, unsure/);
 });
 
-test("a critic whose candidates were split across dispatches is tallied from its files comma-joined, each candidate once", () => {
+test("a critic whose candidates or questions were split across dispatches is tallied from its files comma-joined, each question once", () => {
   const whole = JSON.parse(fs.readFileSync(CRITICS[0], "utf8"));
   const half = (candidate, clashes) => buildBrokenCopy(CRITICS[0], (d) => {
     d.answers = { [candidate]: whole.answers[candidate] };
@@ -92,7 +92,13 @@ test("a critic whose candidates were split across dispatches is tallied from its
   assert.deepEqual(parseVerdicts(r.out), parseVerdicts(tally().out));
   assert.match(r.out, /on v2-water: "the hero runs edge to edge"/);
   const twice = `${half("v1-arches", [])},${CRITICS[0]}`;
-  refused(tally({ critics: [twice, ...CRITICS.slice(1)] }), /critic-a\.json: answers for v1-arches, which another of \S+ answers too/);
+  refused(tally({ critics: [twice, ...CRITICS.slice(1)] }), /critic-a\.json: answers \S+ for v1-arches, which another of \S+ answers too/);
+  const [byHand] = Object.keys(whole.answers["v1-arches"]);
+  const only = (keep) => buildBrokenCopy(CRITICS[0], (d) => {
+    for (const given of Object.values(d.answers)) for (const id of Object.keys(given)) if ((id === byHand) !== keep) delete given[id];
+  });
+  const split = tally({ critics: [`${only(false)},${only(true)}`, ...CRITICS.slice(1)] });
+  assert.deepEqual(parseVerdicts(split.out), parseVerdicts(tally().out));
 });
 
 test("one critic's file named under two --critic flags is refused, so one critic cannot count as two (#154)", () => {
