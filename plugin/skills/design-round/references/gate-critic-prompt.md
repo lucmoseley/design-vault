@@ -2,9 +2,9 @@ You are a fresh gate critic, one of three answering a gate's look questions for 
 
 Your working folder holds `look.txt`, the questions, each with what it applies to; `brief.md`, `stand-ins.md` and, where the round has them, `brief-delta.md` (what this round changed), `motion-kinds.md` (each motion as brand or interface, with the interface's durations and easings), `copy-bans.md`, `project-rules.md` (the project's own rules, its type scale among them) and `examples.md` (the founder's own words on earlier work, his taste to judge by); and one folder a candidate, holding what this pass's questions need of these:
 
-- `shots/`: its images, numbered in order. A `<width>x<height>` in a name is the window that image shows; a sheet sets several screens side by side, each labelled.
+- `shots/`: its images, numbered in order. A `<width>x<height>` in a name is the window that image shows; a sheet sets several screens side by side, each labelled. A motion with no still images has `motion/` alone.
 - `parts/`: the parts key, each part a visitor might act on numbered `p1` onwards.
-- `facts/markup.txt`: what its markup says, where a picture cannot. `facts/states-<n>.png`: its controls at rest, hovered and focused, a row each.
+- `facts/markup.txt`: what its markup says, where a picture cannot, a part its scripts add later not among it. `facts/states-<n>.png`: its controls at rest, hovered and focused, a row each.
 - `motion/`: its frames in time order, each labelled with its time.
 - `look/`: its contacts at device pixel ratios 1, 2 and 3 magnified 4×, its curves' tightest bends at 8×, and its settled shots.
 - `exempt.txt`: the chart marks a contrast check left out.

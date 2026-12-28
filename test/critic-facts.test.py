@@ -1,4 +1,4 @@
-import json
+import importlib.util
 import pathlib
 import sys
 import tempfile
@@ -11,6 +11,13 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import child  # noqa: E402
 
+sys.path.insert(0, str(HERE.parent))
+spec = importlib.util.spec_from_file_location(
+    "gate_critics", HERE.parent / "gate-critics.py"
+)
+gate_critics = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(gate_critics)
+
 SCRIPT = HERE.parent / "plugin/skills/design-round/scripts/critic-facts.py"
 PAGE = """<!doctype html><html lang="en"><title>t</title>
 <style>button { width: 200px; height: 60px; background: #fff; border: 0 }
@@ -19,6 +26,7 @@ PAGE = """<!doctype html><html lang="en"><title>t</title>
 <main><h1>Title</h1><p lang="fr">Bonjour</p><button class="go">Go</button><button disabled>Off</button>
 <table><tr><th>Day</th><th>Dose</th></tr><tr><td>1</td><td>2</td></tr></table>
 <form><label for="p">Password</label><input id="p" type="password"></form>
+<button aria-haspopup="dialog">Open</button><a href="/help">Help</a>
 <div class="edge">edged</div></main></html>"""
 
 
@@ -28,26 +36,26 @@ def run(*args):
 
 
 class CriticFacts(unittest.TestCase):
-    def setUp(self):
+    @classmethod
+    def setUpClass(cls):
         tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.out = pathlib.Path(tmp.name) / "facts"
-        self.page = pathlib.Path(tmp.name) / "page.html"
-
-    def make(self):
-        self.page.write_text(PAGE)
-        got = run(self.page, "--out", self.out)
-        self.assertEqual(got.returncode, 0, got.stdout + got.stderr)
+        cls.addClassCleanup(tmp.cleanup)
+        folder = pathlib.Path(tmp.name)
+        cls.out = folder / "v1-x/facts-1"
+        cls.out.mkdir(parents=True)
+        (cls.out / "states-2.png").write_text("old")
+        (folder / "page.html").write_text(PAGE)
+        cls.counts = gate_critics.make_facts(folder, "v1-x", "page.html", "-1")
 
     def test_the_markup_facts_name_what_the_page_has_and_count_it(self):
-        self.make()
         told = (self.out / "markup.txt").read_text()
-        for fact in ("Day | Dose", "Password", "New", "fr"):
+        for fact in ("Day | Dose", "Password", "New", "fr", "to /help"):
             self.assertIn(fact, told)
-        counts = json.loads((self.out / "facts.json").read_text())["counts"]
+        by_hand = set(gate_critics.BY_HAND_WHERE_COUNTED.values())
+        self.assertLessEqual(by_hand, set(self.counts))
         self.assertEqual(
             {
-                k: counts[k]
+                k: self.counts[k]
                 for k in (
                     "disabled",
                     "tables",
@@ -62,15 +70,12 @@ class CriticFacts(unittest.TestCase):
                 "tables": 1,
                 "forms": 1,
                 "passwords": 1,
-                "dialogs": 0,
+                "dialogs": 1,
                 "edges": 1,
             },
         )
 
     def test_a_control_is_shot_at_rest_hovered_and_focused_over_an_old_run(self):
-        self.out.mkdir()
-        (self.out / "states-2.png").write_text("old")
-        self.make()
         self.assertFalse((self.out / "states-2.png").exists())
         with Image.open(self.out / "states-1.png") as sheet:
             pixels = np.asarray(sheet.convert("RGB")).astype(int)
@@ -86,7 +91,10 @@ class CriticFacts(unittest.TestCase):
         )
 
     def test_a_page_that_is_not_there_is_refused(self):
-        self.assertEqual(run(self.page, "--out", self.out).returncode, 2)
+        gone = self.out / "gone.html"
+        got = run(gone, "--out", self.out / "none")
+        self.assertEqual(got.returncode, 2)
+        self.assertIn(f"no such file: {gone}", got.stderr)
 
 
 if __name__ == "__main__":

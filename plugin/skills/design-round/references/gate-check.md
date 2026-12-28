@@ -35,7 +35,7 @@ Dispatch every critic at once. The gate critics and the plain critic are confine
 **Three gate critics.** A script runs them, each a confined child that has only its own folder (design-vault#962). Before it runs, write these into the round folder:
 
 - `gate/plain-round.json`, as the plain critic below takes it.
-- `gate/gate-round.json`, whose form `python3 ~/design-vault/gate-critics.py --help` prints: the brief, the brief delta, design-round §4's motion kinds, the copy bans, the project's rules files, the one that names its type scale among them, the examples as `critic-examples.js` printed them, each candidate's page, and under `not_made` each question whose input a candidate has nothing for, with §2's line saying why.
+- `gate/gate-round.json`, whose form `python3 ~/design-vault/gate-critics.py --help` prints: the brief, the brief delta, design-round §4's motion kinds, the copy bans, the project's rules files, the one that names its type scale among them, the examples as `critic-examples.js` printed them, each candidate's page, under `not_made` each question whose input a candidate has nothing for, with §2's line saying why, and under `by_hand` each question on something the stills and the page's markup at load cannot show: a form, dialog or time limit a script makes, or a motion `contact-sheet.py` refuses.
 - `<candidate>/exempt.txt`, where `vault.chart-carried` is on the list: each candidate's exempt chart marks from its `access.json`, subject and detail as written, being every `exempt` entry of the `vault.chart-contrast` answer and each of the `vault.theme-contrast` answer whose detail ends `(vault.chart-contrast)`, or `none`.
 - `<candidate>/hidden-text.txt`, where `vault.text-spacing-reveal` is on the list: each text `check-layout.py --text spacing` lists for it, or `none`.
 - `<candidate>/shots/`, on a page with states its slices do not show (a menu open, a step done, a fold open, an error): a shot of each at the brief's devices, listed in `gate/plain-round.json`.
@@ -43,7 +43,7 @@ Dispatch every critic at once. The gate critics and the plain critic are confine
 
 Then, in the background beside the other dispatches, once for each pass: `python3 ~/design-vault/gate-critics.py <round folder> --pass <n>`, with no `--pass` where the list is one pass. It makes each page's markup facts and state shots, gives each critic what the pass's questions need, and exits 1 before any critic runs where an input is missing, naming it: make it, or give the reason under `not_made`, and run it again. It splits a round over 6 candidates or 30 sheets by itself, and writes `gate/critic-a-<n>.json`, `-b` and `-c`. A candidate whose own sheets pass 30 has `contacts` run again with `--times 0,end`, and the round record names the key frames that went unshown.
 
-**A question that needs the page driven stays with subagents.** Where the script writes `gate/hand-<n>.txt`, a page has a sign-in, a form, a dialog or a time limit the questions there ask about. Dispatch three fresh subagents on it, each given [the gate critics' prompt](gate-critic-prompt.md), the inputs it names by their paths, the candidate's page to open, its own examples, and its answers path: `gate/critic-a-<n>-hand.json`, `-b` or `-c`. Comma-join each with its critic's file in the tally (§4).
+**A question that needs the page driven stays with subagents.** The script writes to `gate/hand-<n>.txt` each question on a sign-in, form, dialog, time limit or shake control a page has, each `by_hand` names, and each its table of inputs does not hold, such as a script question no script could measure. Dispatch three fresh subagents on it, each given [the gate critics' prompt](gate-critic-prompt.md), the inputs it names by their paths, the candidate's page to open, its own examples, and its answers path: `gate/critic-a-<n>-hand.json`, `-b` or `-c`. Comma-join each with its critic's file in the tally (§4).
 
 **impeccable's two assessments**, where the round runs impeccable (design-round §0). `impeccable critique` requires its Assessment A (the design review) and Assessment B (the detector and browser evidence) to run as isolated subagents. For each candidate, dispatch two fresh subagents at once, neither seeing the other's output: one runs Assessment A and one Assessment B, each as the pinned impeccable's `reference/critique.md` gives it under its own heading, on the candidate's page at the brief's devices, and writes what that heading says to return to `<candidate>/impeccable/a.md` or `b.md`. Neither gets the brief's critic examples or another critic's report. Give the whole-page critic both files and each subagent's agent id.
 
@@ -90,6 +90,8 @@ Fix each fault. **A clash a critic names is never fixed by the building session*
 - `layout/`, by the sweep (design-round §4);
 - `slices/`, by `page-slices.py`, at the same devices;
 - `sheet/`, by `contact-sheet.py`;
+- `shots/`, each of §3's state shots again, and `hidden-text.txt`, from the re-run `check-layout.py --text spacing`;
+- `facts/`, or `facts-<n>/` by the pass that asked, by `critic-facts.py <page> --out <candidate>/facts-<n>`;
 - `parts/`, by `parts-map.py`;
 - `look/`, by `look-renders.py`, its `--contact` points from the re-run `vault.contacts-code` answer, and by §2's by-eye zooms and settled shots.
 

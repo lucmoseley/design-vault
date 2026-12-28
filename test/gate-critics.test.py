@@ -50,8 +50,9 @@ GIVEN = {
     "examples": "examples.txt",
     "pages": {NAME: "page.html"},
     "not_made": {},
+    "by_hand": [],
 }
-LOOK = """1. vault.stock-look: does it avoid the stock look?
+LOOK = """1. vault.colour-look: is colour never the only cue?
    Applies to: every candidate
 2. vault.focus-colour (one-step-up): is the focus shown?
    Applies to: every candidate
@@ -65,8 +66,12 @@ PARTS = """4. vault.affordance: does each part look as it acts?
 STYLES = """5. vault.text-style-count: is every style on the scale?
    Applies to: every candidate
 """
+MOVES = """6. vault.flow-look: does it flow?
+   Applies to: every motion
+"""
+REAL_FACTS = gate_critics.make_facts
 YES = {"answer": "Yes", "evidence": "the header, every window"}
-PAIR = {"vault.stock-look": YES, "vault.focus-colour": YES}
+PAIR = {"vault.colour-look": YES, "vault.focus-colour": YES}
 
 
 def said(answers, clashes=()):
@@ -79,7 +84,7 @@ class Round(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.folder = pathlib.Path(self.tmp.name) / "r2"
-        self.counts = {"passwords": 0, "forms": 0}
+        self.counts = dict.fromkeys(gate_critics.BY_HAND_WHERE_COUNTED.values(), 0)
         self.states = True
         self.write("gate/plain-round.json", PLAIN)
         self.write("gate/gate-round.json", GIVEN)
@@ -98,10 +103,10 @@ class Round(unittest.TestCase):
     def read(self, name):
         return json.loads((self.folder / name).read_text())
 
-    def facts(self, folder, name, page):
-        self.write(f"{name}/facts/markup.txt", "Tables: none")
+    def facts(self, folder, name, page, end):
+        self.write(f"{name}/facts{end}/markup.txt", "Tables: none")
         if self.states:
-            self.write(f"{name}/facts/states-1.png", "states")
+            self.write(f"{name}/facts{end}/states-1.png", "states")
         return self.counts
 
     def call(self, *replies, code=0):
@@ -177,17 +182,26 @@ class Refused(Round):
         self.write(f"{NAME}/parts/key-desktop.png", "key")
         self.write(f"{NAME}/parts/parts.json", {"parts": [{"id": "p1"}, {"id": "p2"}]})
         one = {"parts": {"p1": YES}, "unlisted": []}
-        asked = {
-            "vault.stock-look": "",
-            "vault.focus-colour": "",
-            "vault.affordance": "",
-        }
-        reply = {"answers": {NAME: bare | {"vault.affordance": one}}, "clashes": []}
-        self.assertEqual(
-            gate_critics.unanswered(reply, asked, {NAME: ["p1", "p2"]}),
-            [f"{NAME} vault.focus-colour", f"{NAME} vault.affordance p2"],
-        )
-        self.assertIn("critic a, b, c failed", self.call(said({NAME: bare}), code=1))
+        full = bare | {"vault.affordance": one}
+        lone = [{"candidate": None, "quotes": ["one"]}]
+        told = self.call(said({NAME: full}, lone), code=1)
+        for fault in ("vault.focus-colour'", "vault.affordance p2'", "'clash 1'"):
+            self.assertIn(fault, told)
+        self.assertNotIn("vault.affordance p1'", told)
+        self.assertIn("critic a, b, c failed", told)
+
+    def test_a_projects_own_question_needs_its_rules(self):
+        self.write("gate/look-1.txt", "7. mmm-infra.task-first: is the task first?\n")
+        told = self.call(said({}), code=1)
+        self.assertIn("mmm-infra.task-first needs project-rules.md", told)
+
+    def test_a_page_the_facts_script_cannot_read_stops_the_run(self):
+        self.write("gate/gate-round.json", GIVEN | {"pages": {NAME: "gone.html"}})
+        self.facts = REAL_FACTS
+        told = self.call(said({NAME: PAIR}), code=1)
+        self.assertIn(f"{NAME}: critic-facts.py exited 2", told)
+        self.assertIn("gone.html", told)
+        self.assertEqual(self.calls(), [])
 
 
 class Run(Round):
@@ -214,10 +228,10 @@ class Run(Round):
         for flag in ("--restricted", "--safe-mode", "--strict-mcp-config"):
             self.assertIn(flag, self.calls()[0]["args"])
         got = self.read("gate/critic-b-1.json")
-        self.assertEqual(got["answers"][NAME]["vault.stock-look"]["answer"], "yes")
+        self.assertEqual(got["answers"][NAME]["vault.colour-look"]["answer"], "yes")
 
     def test_a_question_needing_the_page_driven_goes_to_a_hand_list(self):
-        self.counts = {"passwords": 1}
+        self.counts["passwords"] = 1
         self.write("gate/look-1.txt", LOOK + SIGN_IN)
         self.assertIn("vault.sign-in", self.call(said({NAME: PAIR})))
         asked = pathlib.Path(self.calls()[0]["cwd"]) / "look.txt"
@@ -239,18 +253,69 @@ class Run(Round):
         self.call(said({NAME: PAIR}))
         self.assertEqual(len(self.calls()), 1)
 
+    def test_a_motions_frames_reach_its_critic_with_or_without_stills(self):
+        self.write("gate/look-1.txt", MOVES)
+        self.write(f"{NAME}/sheet/sheet-desktop.png", "frames")
+        for asset, image in (
+            ("web-surface", "shots/art.png"),
+            ("motion", "sheet/sheet-desktop.png"),
+        ):
+            listed = {NAME: [f"{NAME}/{image}"]}
+            told = PLAIN | {"asset": asset, "candidates": listed, "ticket": asset}
+            self.write("gate/plain-round.json", told)
+            self.call(said({NAME: {"vault.flow-look": YES}}))
+            for c in "abc":
+                (self.folder / f"gate/critic-{c}-1.json").unlink()
+            work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
+            self.assertTrue((work / "motion/sheet-desktop.png").exists(), asset)
 
-class Split(unittest.TestCase):
+    def test_a_question_undeclared_or_named_by_hand_goes_to_the_hand_list(self):
+        self.write("gate/look-1.txt", LOOK + "6. vault.load (script owed): quick?\n")
+        self.write("gate/gate-round.json", GIVEN | {"by_hand": ["vault.colour-look"]})
+        self.call(said({NAME: {"vault.focus-colour": YES}}))
+        hand = (self.folder / "gate/hand-1.txt").read_text()
+        self.assertIn("vault.load", hand)
+        self.assertIn("vault.colour-look", hand)
+
     def test_candidates_split_at_six_and_at_thirty_sheets(self):
-        few = {f"v{n}-x": 1 for n in range(1, 8)}
-        self.assertEqual([len(g) for g in gate_critics.groups_of(few)], [6, 1])
-        heavy = {"v1-x": 20, "v2-x": 10, "v3-x": 1}
-        self.assertEqual([len(g) for g in gate_critics.groups_of(heavy)], [2, 1])
+        for counts, first in (([1] * 7, 6), ([20, 10, 1], 2)):
+            listed = {
+                f"v{n}-x": [f"v{n}-x/shots/{k}.png" for k in range(count)]
+                for n, count in enumerate(counts, 1)
+            }
+            for image in sum(listed.values(), []):
+                self.write(image, "art")
+            told = PLAIN | {"candidates": listed, "ticket": f"split {first}"}
+            self.write("gate/plain-round.json", told)
+            pages = dict.fromkeys(listed, "page.html")
+            self.write("gate/gate-round.json", GIVEN | {"pages": pages})
+            self.call(said({}), code=1)
+            work = pathlib.Path(self.calls()[0]["cwd"])
+            self.assertEqual(len([d for d in work.iterdir() if d.is_dir()]), first)
+
+
+class Records(unittest.TestCase):
+    def test_every_look_question_has_its_input_declared(self):
+        rules = "\n".join(p.read_text() for p in RULES.glob("*.md"))
+        looks = [
+            r.split("\n", 1)[0]
+            for r in rules.split("\n### ")
+            if "\n- status: live" in r and "\n- answered-by: look" in r
+        ]
+        self.assertEqual(
+            [q for q in looks if gate_critics.needs_of(q) is None],
+            [],
+            "give each its input in gate-critics.py's NEEDS or IMAGES_ALONE",
+        )
 
     def test_every_question_with_a_need_is_a_live_record_of_the_rules(self):
         rules = "\n".join(p.read_text() for p in RULES.glob("*.md"))
         records = {r.split("\n", 1)[0]: r for r in rules.split("\n### ")}
-        for q in (*gate_critics.NEEDS, *gate_critics.BY_HAND_WHERE_COUNTED):
+        for q in (
+            *gate_critics.NEEDS,
+            *gate_critics.IMAGES_ALONE,
+            *gate_critics.BY_HAND_WHERE_COUNTED,
+        ):
             self.assertIn("\n- status: live", records.get(q, ""), q)
 
 

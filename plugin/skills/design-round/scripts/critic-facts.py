@@ -44,8 +44,10 @@ pointer = siblings.load(HERE, "drive-pointer.py")
 ROWS = 8  # guess, #962
 SHEETS = 2  # guess, #962
 SHOT = (420, 120)  # guess, #962: CSS px round a control's centre
-LABEL = 22
-TEXT = 14
+TEXT = 14  # guess, #962: px, read at the sheet's own size
+LABEL = 22  # guess, #962: px, one line of TEXT and its padding
+SHOWN = 90  # guess, #962: characters of a part's own text
+GRID_ROWS = 3  # guess, #962: two like rows are no grid
 STATES = ("rest", "hover", "focus")
 PASSWORD = re.compile(
     r"type password|autocomplete [\w-]*(?:password|one-time-code|username)"
@@ -54,10 +56,15 @@ SECTIONS = (
     ("tables", "Tables and ARIA tables"),
     ("grids", "Rows and columns built from other elements"),
     ("leaving", "Links to other sites"),
+    (
+        "controls",
+        "Buttons and links: the name a screen reader gives, what shows, and where a link goes",
+    ),
     ("fields", "Form fields"),
     ("forms", "Forms"),
     ("dialogs", "Dialogs and popovers, closed ones included"),
     ("limits", "Time limits in the markup"),
+    ("motion_input", "Scripts on the page that read how the device moves"),
     ("disabled", "Disabled controls"),
     ("drags", "Dragged parts, sliders and parts that scroll sideways"),
     ("generated", "Generated content (::before, ::after)"),
@@ -69,9 +76,9 @@ SECTIONS = (
 )
 
 FACTS_JS = r"""
-() => {
-  const out = Object.fromEntries(%s.map((k) => [k, []]));
-  const cut = (s, n = 60) => (s || '').replace(/\s+/g, ' ').trim().slice(0, n);
+({ KINDS, SHOWN, GRID_ROWS }) => {
+  const out = Object.fromEntries(KINDS.map((k) => [k, []]));
+  const cut = (s) => (s || '').replace(/\s+/g, ' ').trim().slice(0, SHOWN);
   const drawn = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
   const name = (el) => { const c = [...el.classList].slice(0, 2).join('.'); return el.tagName.toLowerCase() + (el.id ? '#' + el.id : c ? '.' + c : ''); };
   const all = (sel) => [...document.querySelectorAll(sel)];
@@ -79,16 +86,16 @@ FACTS_JS = r"""
   for (const t of all('table, [role=table], [role=grid]')) {
     const rows = t.querySelectorAll('tr, [role=row]');
     const heads = t.querySelectorAll('th, [role=columnheader], [role=rowheader]');
-    out.tables.push(`${name(t)}: ${rows.length} rows, ${rows[0] ? rows[0].children.length : 0} columns, ${heads.length} header cells, first headers "${cut([...heads].slice(0, 5).map((h) => h.textContent).join(' | '), 90)}"${drawn(t) ? '' : ', not drawn'}`);
+    out.tables.push(`${name(t)}: ${rows.length} rows, ${rows[0] ? rows[0].children.length : 0} columns, ${heads.length} header cells, first headers "${cut([...heads].slice(0, 5).map((h) => h.textContent).join(' | '))}"${drawn(t) ? '' : ', not drawn'}`);
   }
   for (const g of all('body *')) {
     if (!drawn(g) || g.closest('table, [role=table], [role=grid], svg')) continue;
     const kids = [...g.children].filter(drawn);
-    if (kids.length < 3 || kids[0].children.length < 2) continue;
+    if (kids.length < GRID_ROWS || kids[0].children.length < 2) continue;
     const xs = kids.map((k) => [...k.children].filter(drawn).map((c) => Math.round(c.getBoundingClientRect().left)).join());
     const same = xs.filter((x) => x === xs[0]).length;
     const beside = new Set(xs[0].split(',')).size;
-    if (same === kids.length && beside >= 2) out.grids.push(`${name(g)}: ${kids.length} rows of ${beside} columns, first row "${cut(kids[0].innerText, 80)}"`);
+    if (same === kids.length && beside >= 2) out.grids.push(`${name(g)}: ${kids.length} rows of ${beside} columns, first row "${cut(kids[0].innerText)}"`);
   }
   for (const a of all('a[href]')) {
     if (!/^https?:$/.test(a.protocol) || (location.host ? a.host === location.host : false)) continue;
@@ -96,11 +103,15 @@ FACTS_JS = r"""
     const made = ['::before', '::after'].map((p) => getComputedStyle(a, p).content).filter((c) => c !== 'none' && c !== 'normal');
     out.leaving.push(`"${labelOf(a)}" to ${a.host}: ${icon}${made.length ? `, generated ${made.join(' ')}` : ''}${a.target === '_blank' ? ', opens a new tab' : ''}${drawn(a) ? '' : ', not drawn'}`);
   }
+  for (const c of all('a[href], button, [role=button], summary'))
+    out.controls.push(`${c.getAttribute('aria-label') ? `named "${cut(c.getAttribute('aria-label'))}", ` : ''}shows "${cut(c.innerText)}"${c.querySelector('svg, img') ? ' and an icon' : ''}${c.title ? `, title "${cut(c.title)}"` : ''}${c.getAttribute('href') ? `, to ${cut(c.getAttribute('href'))}` : ''}`);
   for (const f of all('input:not([type=hidden]), select, textarea, [contenteditable=true], [role=textbox], [role=combobox]'))
     out.fields.push(`${name(f)} type ${f.type || 'none'}: "${labelOf(f)}"${f.autocomplete ? `, autocomplete ${f.autocomplete}` : ''}${f.hasAttribute('onpaste') ? ', handles paste inline' : ''}${f.required ? ', required' : ''}`);
-  for (const f of all('form')) out.forms.push(`${name(f)}: ${f.elements.length} controls, buttons "${cut([...f.querySelectorAll('button, [type=submit]')].map((b) => b.innerText || b.value).join(' | '), 90)}"`);
-  for (const d of all('dialog, [role=dialog], [role=alertdialog], [popover]')) out.dialogs.push(`${name(d)}: "${cut(d.textContent, 90)}", buttons "${cut([...d.querySelectorAll('button')].map((b) => b.textContent).join(' | '), 90)}"`);
+  for (const f of all('form')) out.forms.push(`${name(f)}: ${f.elements.length} controls, buttons "${cut([...f.querySelectorAll('button, [type=submit]')].map((b) => b.innerText || b.value).join(' | '))}"`);
+  for (const d of all('dialog, [role=dialog], [role=alertdialog], [popover]')) out.dialogs.push(`${name(d)}: "${cut(d.textContent)}", buttons "${cut([...d.querySelectorAll('button')].map((b) => b.textContent).join(' | '))}"`);
+  for (const b of all('[aria-haspopup=dialog]')) out.dialogs.push(`${name(b)}: "${labelOf(b)}" opens one`);
   for (const m of all('meta[http-equiv=refresh i]')) out.limits.push(`meta refresh: ${m.content}`);
+  for (const s of all('script')) if (/devicemotion|deviceorientation/.test(s.textContent)) out.motion_input.push(cut(s.textContent));
   for (const d of all(':disabled, [aria-disabled=true]')) out.disabled.push(`${name(d)}: "${labelOf(d)}", ${d.matches(':disabled') ? 'disabled' : 'aria-disabled, still focusable'}`);
   for (const d of all('[draggable=true], input[type=range], [role=slider]')) out.drags.push(`${name(d)}: "${labelOf(d)}"`);
   const texts = new Map();
@@ -110,7 +121,7 @@ FACTS_JS = r"""
     if (on && /auto|scroll/.test(cs.overflowX) && el.scrollWidth > el.clientWidth + 1) out.drags.push(`${name(el)} scrolls sideways: ${el.scrollWidth} px in ${el.clientWidth}`);
     for (const p of on ? ['::before', '::after', '::marker'] : []) {
       const c = getComputedStyle(el, p).content;
-      if (c && !['none', 'normal', '""', "''", '-moz-alt-content'].includes(c)) out.generated.push(`${name(el)}${p} ${c}${el.closest('[aria-hidden=true]') ? ', aria-hidden' : ''}, on "${cut(el.innerText, 40)}"`);
+      if (c && !['none', 'normal', '""', "''", '-moz-alt-content'].includes(c)) out.generated.push(`${name(el)}${p} ${c}${el.closest('[aria-hidden=true]') ? ', aria-hidden' : ''}, on "${cut(el.innerText)}"`);
     }
     if (el.lang) out.languages.push(`${name(el)} lang="${el.lang}"${el.tagName === 'HTML' ? '' : `: "${cut(el.innerText)}"`}`);
     const own = [...el.childNodes].filter((n) => n.nodeType === 3 && n.data.trim()).map((n) => n.data).join(' ');
@@ -119,7 +130,7 @@ FACTS_JS = r"""
     if (cs.boxShadow !== 'none' && ['Top', 'Right', 'Bottom', 'Left'].every((s) => parseFloat(cs[`border${s}Width`]) === 0) && cs.outlineStyle === 'none') out.edges.push(`${name(el)}: ${cs.boxShadow}`);
     if (own) {
       const key = `${cs.fontFamily.split(',')[0]} ${cs.fontSize} ${cs.fontWeight}${cs.fontStyle === 'normal' ? '' : ' ' + cs.fontStyle} ${cs.color}`;
-      const was = texts.get(key) || [0, `${name(el)} "${cut(own, 40)}"`];
+      const was = texts.get(key) || [0, `${name(el)} "${cut(own)}"`];
       texts.set(key, [was[0] + 1, was[1]]);
     }
   }
@@ -207,7 +218,12 @@ def run(at):
         )
         with opened as page:
             conditions.settle(page)
-            facts = page.evaluate(FACTS_JS % json.dumps([k for k, _ in SECTIONS]))
+            told = {
+                "KINDS": [k for k, _ in SECTIONS],
+                "SHOWN": SHOWN,
+                "GRID_ROWS": GRID_ROWS,
+            }
+            facts = page.evaluate(FACTS_JS, told)
             controls = page.evaluate(CONTROLS_JS)
             shot = [
                 (label, shots_of(page, n))

@@ -315,7 +315,7 @@ The whole-page critic says whether any one binding constraint puts the brief's t
 2. the critique's own score;
 3. one line naming its top finding.
 
-**A motion candidate's strip also links its contact sheets**: its frames every 0.25 s and its last frame, tiled and labelled with their times, one sheet at desktop size and one at phone size. The building session makes them before any critic runs, with `python3 ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/contact-sheet.py <page> --out <round folder>/<candidate>/sheet`. The script writes `sheet-desktop.png` and `sheet-phone.png`. Each critic judges the whole motion from them alongside the playing page. It refuses a page whose motion is not on a Web Animations API timeline, or never ends; record such a page playing instead.
+**A motion candidate's strip also links its contact sheets**: its frames every 0.25 s and its last frame, tiled and labelled with their times, one sheet at desktop size and one at phone size. The building session makes them before any critic runs, with `python3 ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/contact-sheet.py <page> --out <round folder>/<candidate>/sheet`. The script writes `sheet-desktop.png` and `sheet-phone.png`. Each critic judges the whole motion from them, and each but the gate critics alongside the playing page. It refuses a page whose motion is not on a Web Animations API timeline, or never ends; record such a page playing instead, and name its motion questions under `by_hand` for the gate critics' script (gate-check §3).
 
 Link the whole-page critic's full report. Never paste it into the record.
 

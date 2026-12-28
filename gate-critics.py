@@ -5,22 +5,25 @@ Runs a design round's three gate critics on gate/look.txt, or gate/look-<n>.txt,
 own folder and the tools that read it. design-round's references/gate-check.md §3 says when.
 
 Before any child starts, it puts in the folder what the pass's questions need, and refuses the run where one is missing:
-each question's needs are in NEEDS, a question not there needs the candidate's images alone. It makes the markup facts
+NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
 and state shots itself (critic-facts.py), and copies the rest from <candidate>/: the images gate/plain-round.json lists,
 parts/key*, sheet/, look/*/, exempt.txt and hidden-text.txt.
 
 It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose paths are from the round folder:
 
-  { "brief": <file>, "brief_delta": <file or null>, "motion_kinds": <file or null>, "copy_bans": <file or null>, "project_rules": [<file>],
+  { "brief": <file>, "brief_delta": <file or null>, "motion_kinds": <file or null>,
+    "copy_bans": <file or null>, "project_rules": [<file>],
     "examples": <critic-examples.js's output, or null>,
     "pages": { <candidate>: <its page: a path, or a url> },
-    "not_made": { <candidate>: { <question id>: <why the candidate has nothing for it> } } }
+    "not_made": { <candidate>: { <question id>: <why the candidate has nothing for it> } },
+    "by_hand": [<question id>] }
 
-A question of BY_HAND_WHERE_COUNTED, each by the critic-facts.py count that says a page has its part, on a round where a candidate's page has that part, needs the page driven, so it stays with
-subagents: those go to gate/hand[-<n>].txt with their prompt, and the confined critics are not asked them.
+Three kinds of question stay with subagents, listed in gate/hand[-<n>].txt, and the confined critics are not asked them:
+one BY_HAND_WHERE_COUNTED names, where critic-facts.py counts that part on a candidate's page; one "by_hand" names, for
+what the page builds by script or shows only while it plays; and one neither NEEDS nor IMAGES_ALONE names.
 
 It writes gate/critic-a[-<n>].json, -b and -c, for gate.js tally. A critic already written is skipped, so a rerun
-resumes.
+resumes. PLAIN_CRITIC_WORK moves the children's folders from .claude/tmp/plain-critic.
 
 Exits 0 done / 1 refused or a child failed, saying why / 2 bad usage.
 """
@@ -56,41 +59,106 @@ SHARED = {
     "copy_bans": "copy-bans.md",
 }
 RULES = "project-rules.md"
-FIELDS = (*SHARED, "project_rules", "examples", "pages", "not_made")
+FIELDS = (*SHARED, "project_rules", "examples", "pages", "not_made", "by_hand")
 IMAGES = "shots/*"
+FACTS = "facts/"
 MARKUP = "facts/markup.txt"
 STATES = "facts/states-*.png"
 MOTION = "motion/sheet-*.png"
 NEEDS = {
     "vault.affordance": ("parts/key.txt", "parts/key-*.png"),
     "vault.alignment-lines-look": (MARKUP,),
+    "vault.auth-paste-look": (MARKUP,),
     "vault.chart-carried": ("exempt.txt",),
     "vault.choice-control": (MARKUP,),
     "vault.contacts-look": ("look/contacts*/sheet-*.png",),
     "vault.curves-look": ("look/b*/sheet-*.png",),
+    "vault.dialog-default-look": (MARKUP,),
     "vault.disabled-legibility": (MARKUP,),
     "vault.disabled-look": (MARKUP, STATES),
     "vault.drafts-kept": ("look/settled/*.png",),
     "vault.drag-alternative": (MARKUP,),
     "vault.end-frame": ("look/settled/end-*.png", "look/settled/asset-*.png"),
     "vault.exit-warning-look": (MARKUP,),
+    "vault.flow-look": (MOTION,),
     "vault.focus-colour": (STATES,),
+    "vault.form-help": (MARKUP,),
     "vault.generated-content-look": (MARKUP,),
+    "vault.help-button-target": (MARKUP,),
+    "vault.icon-use": (MARKUP,),
+    "vault.keep-answers": (MARKUP,),
     "vault.kept-breaks": (MARKUP,),
     "vault.lang-parts-look": (MARKUP,),
     "vault.motion-frequency-look": (MOTION,),
+    "vault.motion-input": (MARKUP,),
     "vault.motion-purpose": (MOTION,),
+    "vault.once-only-back": (MARKUP,),
+    "vault.one-thing-per-page": (MARKUP,),
+    "vault.redundant-entry": (MARKUP,),
     "vault.shadow-meaning": (MARKUP,),
+    "vault.sheet-grabber": (MARKUP,),
+    "vault.sign-in": (MARKUP,),
     "vault.table-markup-look": (MARKUP,),
     "vault.text-spacing-reveal": ("hidden-text.txt",),
     "vault.text-style-count": (MARKUP, RULES),
+    "vault.time-limit-look": (MARKUP,),
     "vault.whole-target-look": (STATES,),
 }
+IMAGES_ALONE = frozenset(
+    f"vault.{name}"
+    for name in (
+        "alignment-break",
+        "badge-kind",
+        "baked-ui-look",
+        "bar-overflow",
+        "borrowing",
+        "button-icon",
+        "button-place",
+        "card-image-tint",
+        "card-type",
+        "carousel-use",
+        "colour-look",
+        "component-swap",
+        "count-badge",
+        "destructive-action",
+        "filter-bar",
+        "filter-drawer",
+        "filter-panel",
+        "glass-dimming",
+        "gradient-function",
+        "grid-ornament",
+        "headline-plain-look",
+        "high-stakes",
+        "icon-fill",
+        "illustration-detail",
+        "image-earns",
+        "imagery-colour",
+        "inverse-surface-look",
+        "map-list",
+        "offer-deadline",
+        "optical-icon",
+        "pane-split",
+        "pixel-image-kind",
+        "primary-action",
+        "region-ground",
+        "render-palette-look",
+        "rtl-icons",
+        "sibling-emphasis",
+        "stack-order",
+        "surface-layers",
+        "table-narrow-form",
+        "text-case",
+        "type-width",
+        "vibrating-edge",
+        "zebra-rows",
+    )
+)
 BY_HAND_WHERE_COUNTED = {
     "vault.auth-paste-look": "passwords",
     "vault.dialog-default-look": "dialogs",
     "vault.form-help": "forms",
     "vault.keep-answers": "forms",
+    "vault.motion-input": "motion_input",
     "vault.once-only-back": "forms",
     "vault.one-thing-per-page": "forms",
     "vault.redundant-entry": "forms",
@@ -99,6 +167,8 @@ BY_HAND_WHERE_COUNTED = {
 }
 QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+)(?: \([^)]*\))?:")
 EXAMPLES = re.compile(r"^## Critic (\w)\n(.*?)(?=^## Critic |\Z)", re.M | re.S)
+# https://github.com/lucmoseley/design-vault/blob/main/plugin/skills/design-round/scripts/gate.js
+CLASH_QUOTES = 2
 GROUP = runner.GATE_GROUP
 SHEETS = runner.SHEETS_PER_DISPATCH
 
@@ -133,8 +203,16 @@ def read_inputs(folder, told):
     return given
 
 
-def make_facts(folder, name, page):
-    out = folder / name / "facts"
+def needs_of(q):
+    if q in NEEDS:
+        return NEEDS[q]
+    if q in IMAGES_ALONE:
+        return ()
+    return None if q.startswith("vault.") else (RULES,)
+
+
+def make_facts(folder, name, page, end):
+    out = folder / name / f"facts{end}"
     shutil.rmtree(out, ignore_errors=True)
     at = page if "://" in page else str(folder / page)
     cmd = [sys.executable, SCRIPTS / "critic-facts.py", at, "--out", out]
@@ -147,16 +225,25 @@ def make_facts(folder, name, page):
 
 
 def is_shot(folder, name, image):
-    made = {folder / name / d for d in ("sheet", "look", "parts", "facts")}
-    return not made & set(image.parents)
+    top = (
+        image.relative_to(folder / name).parts[0]
+        if image.is_relative_to(folder / name)
+        else ""
+    )
+    return top not in ("sheet", "look", "parts") and not top.startswith("facts")
 
 
-def by_hand(questions, counts):
+def by_hand(questions, counts, named):
     return [
         q
         for q in questions
-        if q in BY_HAND_WHERE_COUNTED
-        and any(c.get(BY_HAND_WHERE_COUNTED[q]) for c in counts.values())
+        if q in named
+        or needs_of(q) is None
+        or any(
+            c[BY_HAND_WHERE_COUNTED[q]]
+            for c in counts.values()
+            if q in BY_HAND_WHERE_COUNTED
+        )
     ]
 
 
@@ -198,14 +285,19 @@ def copy_globs(source, out, globs):
             shutil.copy(f, to)
 
 
-def fill_candidate(folder, name, listed, out, *, needs, reasons):
+def fill_candidate(folder, name, listed, out, *, needs, reasons, end):
     (out / "shots").mkdir(parents=True)
     images = [i for i in images_of(folder, name, listed) if is_shot(folder, name, i)]
     for n, image in enumerate(images, 1):
         shutil.copy(image, out / "shots" / f"{n:02d}-{image.name}")
     source = folder / name
-    copy_globs(source, out, [n for n in needs if n not in (IMAGES, MOTION)])
-    if MOTION in needs:
+    copy_globs(source, out, [n for n in needs if not n.startswith((MOTION, FACTS))])
+    for need in needs:
+        if need.startswith(FACTS):
+            copy_globs(
+                source / f"facts{end}", out / "facts", [need.removeprefix(FACTS)]
+            )
+    if MOTION in needs or not images:
         for f in sorted(source.glob("sheet/sheet-*.png")):
             (out / "motion").mkdir(exist_ok=True)
             shutil.copy(f, out / "motion" / f.name)
@@ -220,12 +312,16 @@ def missing_inputs(work, questions, reasons):
         for name, given in reasons.items()
         for q in questions
         if q not in given
-        for need in (IMAGES, *NEEDS.get(q, ()))
+        for need in needs_of(q)
         if not any((work if need == RULES else work / name).glob(need))
+    ] + [
+        f"{name} has no image"
+        for name in reasons
+        if not any(any((work / name).glob(g)) for g in (IMAGES, MOTION))
     ]
 
 
-def fill(folder, told, given, work, *, group, asked, letter):
+def fill(folder, told, given, work, *, group, asked, letter, end):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     (work / "look.txt").write_text("\n".join(asked.values()) + "\n")
@@ -251,10 +347,9 @@ def fill(folder, told, given, work, *, group, asked, letter):
             name,
             told["candidates"][name],
             work / name,
-            needs={
-                n for q in asked if q not in reasons[name] for n in NEEDS.get(q, ())
-            },
+            needs={n for q in asked if q not in reasons[name] for n in needs_of(q)},
             reasons=reasons[name],
+            end=end,
         )
     missing = missing_inputs(work, asked, reasons)
     if missing:
@@ -270,6 +365,16 @@ def is_answer(a):
         isinstance(a, dict)
         and str(a.get("answer", "")).lower() in runner.LOOKED
         and bool(str(a.get("evidence") or "").strip())
+    )
+
+
+def is_clash(c, parts):
+    quotes = c.get("quotes") if isinstance(c, dict) else None
+    return (
+        isinstance(quotes, list)
+        and len(quotes) == CLASH_QUOTES
+        and all(isinstance(q, str) and q.strip() for q in quotes)
+        and (c.get("candidate") is None or c["candidate"] in parts)
     )
 
 
@@ -290,19 +395,19 @@ def unanswered(reply, asked, parts):
                 out += [f"{name} {q} {p}: not on the key" for p in rows if p not in ids]
             elif not is_answer(a):
                 out.append(f"{name} {q}")
-    if not isinstance(reply.get("clashes"), list):
-        out.append("clashes is not a list")
-    return out
+    clashes = reply.get("clashes")
+    if not isinstance(clashes, list):
+        return [*out, "clashes is not a list"]
+    return out + [
+        f"clash {n}" for n, c in enumerate(clashes, 1) if not is_clash(c, parts)
+    ]
 
 
-def lowered(reply):
-    for given in reply["answers"].values():
-        for a in given.values():
-            for one in a.get("parts", {}).values() if "parts" in a else [a]:
-                one["answer"] = one["answer"].lower()
-            if "parts" in a:
-                a.setdefault("unlisted", [])
-    return reply
+def lowered(answer):
+    if "parts" not in answer:
+        return answer | {"answer": answer["answer"].lower()}
+    parts = {p: lowered(a) for p, a in answer["parts"].items()}
+    return {"unlisted": [], **answer, "parts": parts}
 
 
 def run_critic(works, *, model, asked, parts):
@@ -318,8 +423,9 @@ def run_critic(works, *, model, asked, parts):
         )
         if not ok:
             return None
-        reply = lowered(recall.load_json(work / "result.json")["parsed"])
-        whole["answers"].update(reply["answers"])
+        reply = recall.load_json(work / "result.json")["parsed"]
+        for name, answers in reply["answers"].items():
+            whole["answers"][name] = {q: lowered(a) for q, a in answers.items()}
         whole["clashes"] += reply["clashes"]
         tokens += tokens_of(work)
     return whole, tokens
@@ -338,7 +444,7 @@ def write_by_hand(gate, end, entries, left):
 
 def run(folder, n):
     told = read_round(folder)
-    given = read_inputs(folder, told)
+    inputs = read_inputs(folder, told)
     end = f"-{n}" if n else ""
     listed = folder / f"gate/look{end}.txt"
     if not listed.is_file():
@@ -349,8 +455,8 @@ def run(folder, n):
     names = list(told["candidates"])
     counts = {}
     if told["asset"] == "web-surface":
-        counts = {c: make_facts(folder, c, given["pages"][c]) for c in names}
-    left = by_hand(entries, counts)
+        counts = {c: make_facts(folder, c, inputs["pages"][c], end) for c in names}
+    left = by_hand(entries, counts, inputs["by_hand"])
     asked = {q: text for q, text in entries.items() if q not in left}
     gate = folder / "gate"
     write_by_hand(gate, end, entries, left)
@@ -369,7 +475,16 @@ def run(folder, n):
     for letter in owed:
         for group in groups:
             work = child_folder(told, "-".join(group), f"gate{end} {letter}")
-            fill(folder, told, given, work, group=group, asked=asked, letter=letter)
+            fill(
+                folder,
+                told,
+                inputs,
+                work,
+                group=group,
+                asked=asked,
+                letter=letter,
+                end=end,
+            )
             works[letter].append((group, work))
     parts = {c: parts_of(folder, c) if affords else [] for c in names}
     ensure_canary(told["model"])
