@@ -22,6 +22,8 @@
   .doubled { transition: translate calc(100ms * 2); }
   .hops { position: relative; transition: all 200ms; }
   .hops:not(:active):hover { top: -6px; }
+  u { display: block; transition: all 200ms; }
+  u:not(:active):hover { transform: scale(1.1); }
   .drawer { position: relative; left: -30px; transition: all 200ms; }
   .drawer.open { left: 0; }
   .track { transition: transform 200ms, opacity 200ms; }
@@ -42,6 +44,9 @@
   .drawn { opacity: 0; }
   .flown { position: relative; left: -100vw; transition: left 300ms; }
   .flown.in { left: 0; }
+  .cell { display: block; width: 20px; height: 20px; background: #1d4ed8; }
+  .lost { opacity: 0; transition: opacity 200ms; }
+  .lost.in { opacity: 1; }
   .late { opacity: 0; transition: opacity 200ms; }
   .late.in { opacity: 1; }
   .wiped { clip-path: inset(0 100% 0 0); transition: clip-path 300ms; }
@@ -60,6 +65,7 @@
   <p class="own">Own</p>
   <p class="doubled">Doubled</p>
   <p class="hops">Hops</p>
+  <u>Lifts</u>
   <p class="drawer">Drawer</p>
   <p class="track">Track</p>
   <p class="utility md:hover:up">Utility</p>
@@ -73,6 +79,8 @@
   <p class="vanish">Goes and stays gone</p>
   <p class="enter">Enters</p>
   <p class="drawn">Drawn in</p>
+  <b class="cell first"></b>
+  <b class="cell lost"></b>
   <p class="late">Late</p>
 </section>
 <div class="spacer"></div>
@@ -81,7 +89,8 @@
   document.querySelector('.nudged').animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400);
   const framed = document.querySelector('.framed'), drawn = document.querySelector('.drawn');
   const steered = document.querySelector('.steered'), late = document.querySelector('.late');
-  setTimeout(() => late.classList.add('in'), 4000);
+  document.querySelector('.first').remove();
+  setTimeout(() => { for (const el of [late, document.querySelector('.lost')]) el.classList.add('in'); }, 4000);
   let n = 0;
   const step = () => {
     n++;
