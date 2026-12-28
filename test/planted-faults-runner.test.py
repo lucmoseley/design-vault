@@ -4,6 +4,7 @@ import io
 import json
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -55,6 +56,79 @@ class GateLists(unittest.TestCase):
         runner = load_runner(self.work)
         with self.assertRaisesRegex(ValueError, "no gate load G-typo"):
             runner.pass_plan(["G-typo"], None)
+
+
+class Dispatches(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.runner = load_runner(self.work)
+
+    def groups(self, names, sheets):
+        cids = [self.runner.CID[n] for n in names]
+        return self.runner.gate_groups(cids, dict.fromkeys(cids, sheets))
+
+    def test_a_dispatch_holds_at_most_30_sheets(self):
+        names = ["r1-v1", "r1-v2", "r1-v3", "r1-v5"]
+        self.assertEqual([len(g) for g in self.groups(names, 10)], [3, 1])
+        self.assertEqual([len(g) for g in self.groups(names, 11)], [2, 2])
+
+    def test_a_candidate_over_the_bound_gets_a_dispatch_to_itself(self):
+        self.assertEqual([len(g) for g in self.groups(["r1-v1", "r1-v2"], 31)], [1, 1])
+
+    def test_a_dispatch_holds_at_most_the_group_bound(self):
+        names = ["r1-v1", "r1-v2", "r1-v3", "r1-v5"]
+        with mock.patch.object(self.runner, "GATE_GROUP", 3):
+            self.assertEqual([len(g) for g in self.groups(names, 1)], [3, 1])
+
+    def test_two_copies_of_one_page_never_share_a_dispatch(self):
+        self.assertEqual([len(g) for g in self.groups(["r2-v7", "r2-v7p"], 1)], [1, 1])
+
+
+# #793
+class StagedOnly(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        self.runner = load_runner(self.work)
+
+    def test_a_live_checked_record_leaves_the_list_and_a_staged_one_stays(self):
+        live = "### vault.a\n- answered-by: script\n- script: x.py\n- status: live\n"
+        staged = live.replace("live", "staged")
+        self.assertEqual(self.runner.without_live_checks(staged), staged)
+        owed = staged.replace("x.py", "owed")
+        self.assertIn("answered-by: whole-page", self.runner.without_live_checks(owed))
+        self.assertEqual(
+            self.runner.without_live_checks(live),
+            "### vault.a\n- answered-by: whole-page\n- status: live\n",
+        )
+
+    def test_a_staged_only_cut_holds_the_staged_records_and_no_live_one(self):
+        with mock.patch.object(self.runner, "ROOT", pathlib.Path(self.work)):
+            self.runner.gate_lists(["B1-new"])
+            looks = list(self.runner.lists_dir("B1-new").glob("look-*.txt"))
+        asked = [q for look in looks for q in self.runner.gate_questions(look)]
+        store = "".join(f.read_text() for f in self.runner.STORE.glob("*.md"))
+        records = dict(
+            re.findall(r"^### (vault\.[\w-]+)\n(.*?)(?=^### |\Z)", store, re.M | re.S)
+        )
+        self.assertTrue(asked)
+        for q in asked:
+            self.assertIn("- status: staged", records[q])
+
+    def test_the_two_batch_1_loads_ask_no_question_twice(self):
+        asked = {
+            load: [
+                q
+                for look in self.runner.lists_dir(load).glob("look-*.txt")
+                for q in self.runner.gate_questions(look)
+            ]
+            for load in ("B1-old", "B1-new")
+        }
+        self.assertEqual(
+            {k: len(v) for k, v in asked.items()}, {"B1-old": 74, "B1-new": 40}
+        )
+        self.assertFalse(set(asked["B1-old"]) & set(asked["B1-new"]))
 
 
 def serve_fake(case, replies):
@@ -279,6 +353,61 @@ class GateReplies(unittest.TestCase):
         self.assertFalse((folder / "result.json").exists())
 
 
+class Render(unittest.TestCase):
+    def setUp(self):
+        self.work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.work)
+        self.runner = load_runner(str(self.work))
+        self.ran = []
+
+    def fake_script(self, script, *args):
+        self.ran.append((pathlib.Path(script).name, *map(str, args)))
+        if self.ran[-1][0] != "page-slices.py":
+            return
+        out = pathlib.Path(args[-1])
+        out.mkdir()
+        for f in ("shown.png", "held.png"):
+            (out / f).write_text(f)
+        devices = [
+            {"device": d, "show": ["shown.png"], "sheets": 1}
+            for d in self.runner.DEVICES
+        ]
+        (out / "slices.json").write_text(json.dumps({"devices": devices}))
+
+    def render(self, packet):
+        with mock.patch.object(self.runner, "run_script", self.fake_script):
+            self.runner.render(self.work, packet, parts=False)
+
+    def test_a_critic_gets_only_the_images_the_slices_say_to_show(self):
+        self.render(self.work / "p")
+        shots = [f.name for f in (self.work / "p/shots").iterdir()]
+        self.assertEqual(shots, ["shown.png"])
+
+    def test_a_packet_shot_another_way_is_shot_again(self):
+        packet = self.work / "p"
+        (packet / "shots").mkdir(parents=True)
+        (packet / "shots/desktop-01.png").touch()
+        (packet / "overview.png").touch()
+        self.render(packet)
+        self.assertEqual([f.name for f in (packet / "shots").iterdir()], ["shown.png"])
+        self.ran.clear()
+        self.render(packet)
+        self.assertEqual(self.ran, [])
+
+    def test_a_script_that_fails_is_named_with_its_own_words(self):
+        script = self.work / "bad.py"
+        script.write_text("import sys; sys.exit('no page here')")
+        with self.assertRaisesRegex(RuntimeError, "bad.py exited 1: no page here"):
+            self.runner.run_script(script)
+
+    def test_a_motion_sheet_never_names_the_kit_to_the_critic(self):
+        with mock.patch.object(self.runner, "run_script", self.fake_script):
+            self.runner.motion_sheet("r2-v7g")
+        page = self.ran[0][1]
+        self.assertNotIn("planted", page)
+        self.assertNotIn("r2-v7g", page)
+
+
 class PartsOf(unittest.TestCase):
     def test_a_page_that_cannot_be_mapped_is_named_with_the_scripts_own_words(self):
         work = pathlib.Path(tempfile.mkdtemp())
@@ -330,11 +459,26 @@ class GateFacts(unittest.TestCase):
         self.assertFalse(self.runner.suits("M-new", "manta-rank-g"))
         self.assertTrue(self.runner.suits("G-new", "manta-rank-g"))
 
+    def slice_packet(self, name, desktop, phone):
+        folder = pathlib.Path(self.work, "packets", name, "slices")
+        folder.mkdir(parents=True)
+        devices = [
+            {
+                "device": d,
+                "slices": [{}] * n,
+                "show": [f"{d}.png"],
+                "sheets": n,
+            }
+            for d, n in zip(self.runner.DEVICES, (desktop, phone), strict=True)
+        ]
+        (folder / "slices.json").write_text(json.dumps({"devices": devices}))
+
     def dispatch(self, load):
         packet = pathlib.Path(self.work, "packets/r2-v7g")
         for f in ("shots/desktop-01.png", "pm/key.txt", "brief.md"):
             (packet / f).parent.mkdir(parents=True, exist_ok=True)
             (packet / f).write_text("x")
+        self.slice_packet("r2-v7g", 7, 12)
         (packet / "sheet").mkdir()
         for f in self.runner.SHEET_FILES:
             (packet / "sheet" / f).write_text("x")
@@ -356,6 +500,27 @@ class GateFacts(unittest.TestCase):
         self.assertTrue((cand / "sheet/sheet-desktop.png").exists())
         self.assertIn("`sheet/`", prompt)
         self.assertNotIn("{SHEETS}", prompt)
+
+    # #954
+    def test_each_dispatch_names_the_windows_and_each_candidates_slices(self):
+        _, prompt = self.dispatch("G-new")
+        self.assertIn("7 at 1920x945 in 1 image(s), 12 at 390x664", prompt)
+        for slot in ("{SHOTS}", "{SLICES}"):
+            self.assertNotIn(slot, prompt)
+
+    def test_a_moving_pages_motion_sheets_count_toward_its_dispatch(self):
+        self.slice_packet("r2-v7g", 7, 12)
+        self.slice_packet("manta-rank-g", 3, 4)
+        moving, still = (self.runner.CID[n] for n in ("r2-v7g", "manta-rank-g"))
+        self.assertEqual(self.runner.sheets_of(moving), 19)
+        self.assertEqual(self.runner.sheets_of(moving, True), 21)
+        self.assertEqual(self.runner.sheets_of(still, True), 7)
+
+    def test_a_load_for_every_page_gives_a_still_page_no_motion_sheet(self):
+        self.assertTrue(self.runner.suits("B1-new", "manta-rank-g"))
+        moving, still = (self.runner.CID[n] for n in ("r2-v7g", "manta-rank-g"))
+        self.assertTrue(self.runner.moves("B1-new", moving))
+        self.assertFalse(self.runner.moves("B1-new", still))
 
     def test_a_load_cut_without_has_motion_gets_no_sheets(self):
         cand, prompt = self.dispatch("G-new")

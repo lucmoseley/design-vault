@@ -14,6 +14,12 @@
     "misspelling": ".typo",
     "image": "img.photo",
     "pixel-image": "img.pixel",
-    "owner-block": ".legal"
+    "owner-block": ".legal",
+    "status-error": ".status-error",
+    "status-warning": ".status-warning",
+    "status-success": ".status-success",
+    "status-information": ".status-information",
+    "status-emergency": ".status-emergency",
+    "skeleton": ".skeleton"
   }
 }

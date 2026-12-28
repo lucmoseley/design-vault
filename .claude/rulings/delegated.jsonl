@@ -87,7 +87,8 @@
 {"id":"R791-1","issue":791,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/791#issuecomment-8132044849","governs":["plugin/skills/design-critique/rules/layout.md","plugin/skills/design-round/scripts/check-style.table"]}
 {"id":"R791-2","issue":791,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/791#issuecomment-8132045501","governs":["plugin/skills/design-critique/rules/layout.md"]}
 {"id":"R949-1","issue":949,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/949#issuecomment-8134328343","governs":["plugin/skills/design-critique/rules/system.md#vault.native-html"]}
-{"id":"R941-1","issue":941,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/941#issuecomment-8135865696","governs":["plugin/skills/design-round/references/gate-check.md"]}
 {"id":"R947-1","issue":947,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/947#issuecomment-8136064581","governs":["plugin/skills/design-round/scripts/check-dom.table"]}
+{"id":"R941-1","issue":941,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/941#issuecomment-8135865696","governs":["plugin/skills/design-round/references/gate-check.md"]}
 {"id":"R938-1","issue":938,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/938#issuecomment-8136070552","governs":["plugin/skills/design-round/scripts/check-access.py"]}
 {"id":"R938-2","issue":938,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/938#issuecomment-8136071218","governs":["plugin/skills/design-round/scripts/access-schemes.py","plugin/skills/design-round/scripts/gate-form.js"]}
+{"id":"R823-1","issue":823,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/823#issuecomment-8130246567","governs":[]}

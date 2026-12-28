@@ -66,7 +66,7 @@ esac
 
 out=""
 if [[ -n "$matched" ]]; then
-  text="This project runs design rounds through \`design-vault:design-round\`; invoke it before rendering a candidate."
+  text="This project runs design rounds through \`design-vault:design-round\`; invoke it before rendering a candidate, or before changing a page the founder has said yes to."
   if [[ ! -d "${HOME-}/design-vault" ]]; then
     text+=' The design vault is not at ~/design-vault on this machine: for the brief'"'"'s Reference field, read the project'"'"'s derived export of the library where it has one, or write "none cited".'
   fi

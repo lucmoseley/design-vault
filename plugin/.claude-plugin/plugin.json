@@ -1,6 +1,6 @@
 {
   "name": "design-vault",
-  "description": "Runs a design round; invoke before rendering a candidate.",
+  "description": "Runs a design round; invoke before rendering a candidate, or before changing a page the founder has said yes to.",
   "author": {
     "name": "Luc Moseley"
   }

@@ -1473,8 +1473,13 @@ class Refusals(unittest.TestCase):
             ("A | css:p | distinct count | = 1", "distinct wants"),
             (
                 "A | css:p | attr:href as alpha | = 1",
-                "only style, ground, backdrop, decl take as",
+                "only style, ground, backdrop, decl, paint, switch take as",
             ),
+            ("A | css:p | switch:own as hex | = 1", "take as"),
+            ("A | css:p | switch:contrast as hex | = 1", "take as"),
+            ("A | css:p | paint:glow | present", "paint: reads fill, edge"),
+            ("A | css:p | shade:mean | > 1", "shade: reads least, most"),
+            ("A | css:p | style:color as hex | > 1", "compares numbers"),
             (
                 "A | css:p | style:color on style:background-color | > 1",
                 "on sets one decl",

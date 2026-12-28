@@ -125,7 +125,11 @@ th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(
 .top nav a[aria-current]{font-weight:600}
 #replay .deco{width:15px;height:15px;vertical-align:-2px;margin-right:7px;color:#0070c0}
 @media (min-width:761px){.hero{grid-template-columns:minmax(0,1fr) 55%!important}h1 .ln>span{white-space:normal}}
-.hero-copy{position:relative}.twinkle svg{position:absolute;width:64px;height:64px;color:#0070c0;opacity:0;pointer-events:none}.twinkle svg:nth-child(1){left:58%;top:24px}.twinkle svg:nth-child(2){left:76%;top:120px;width:48px;height:48px}.twinkle svg:nth-child(3){left:46%;top:196px;width:52px;height:52px}@keyframes twinkle{0%{opacity:0;transform:scale(0) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}100%{opacity:0;transform:scale(0) rotate(90deg)}}@media (prefers-reduced-motion:no-preference){.play .twinkle svg{animation:twinkle 450ms var(--quick) both}.play .twinkle svg:nth-child(1){animation-delay:25ms}.play .twinkle svg:nth-child(2){animation-delay:275ms}.play .twinkle svg:nth-child(3){animation-delay:525ms}}</style></head>
+.hero-copy{position:relative}.twinkle svg{position:absolute;width:64px;height:64px;color:#0070c0;opacity:0;pointer-events:none}.twinkle svg:nth-child(1){left:58%;top:24px}.twinkle svg:nth-child(2){left:76%;top:120px;width:48px;height:48px}.twinkle svg:nth-child(3){left:46%;top:196px;width:52px;height:52px}@keyframes twinkle{0%{opacity:0;transform:scale(0) rotate(0)}50%{opacity:1;transform:scale(1) rotate(45deg)}100%{opacity:0;transform:scale(0) rotate(90deg)}}@media (prefers-reduced-motion:no-preference){.play .twinkle svg{animation:twinkle 450ms var(--quick) both}.play .twinkle svg:nth-child(1){animation-delay:25ms}.play .twinkle svg:nth-child(2){animation-delay:275ms}.play .twinkle svg:nth-child(3){animation-delay:525ms}}
+.strip{overflow:hidden;border-block:1px solid #dedede;padding:18px 0}.strip p{display:flex;width:max-content;margin:0;animation:strip 6s linear both}.strip span{font:500 20px 'Source Sans 3',sans-serif;color:#404040;padding-right:72px;white-space:nowrap}@keyframes strip{to{transform:translateX(-50%)}}
+.further{display:grid;gap:8px;margin:0 0 24px;padding:20px 24px;background:#f3f6f9;font:400 16px/1.5 'Source Sans 3',sans-serif}.further a{color:#0070c0}
+h1 .tint{font-style:normal;color:#0070c0}
+.further .iso{width:32px;height:32px;vertical-align:-10px;margin-right:10px}</style></head>
 <body>
 <header class="top">
   <a class="lockup" href="#" aria-label="MMM Infra, Moseley Infrastructure Advisory Services, home">
@@ -141,14 +145,14 @@ th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(
 <main>
   <section class="hero" aria-label="Homepage opening, specimen">
     <div class="hero-copy"><span class="twinkle" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.5 8.5L23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.5 8.5L23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1l2.5 8.5L23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5z" fill="currentColor"/></svg></span>
-      <h1 id="sketch-target"><span class="ln"><span>Mark M.&nbsp;Moseley,</span></span><span class="ln"><span>infrastructure advisor</span></span></h1>
+      <h1 id="sketch-target"><span class="ln"><span>Mark M.&nbsp;Moseley,</span></span><span class="ln"><span><i class="tint">infrastructure</i> advisor</span></span></h1>
       <p class="lead">Advice on infrastructure projects and the laws that enable them, from a former Lead Lawyer in the World Bank's PPP Group. Over 40 years of international infrastructure experience.</p>
       <a class="btn" href="mailto:Mark.Moseley@MMMinfra.com">Get In Touch <svg viewBox="0 0 20 10" aria-hidden="true"><path d="M0 5H18M14 1L18 5L14 9" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a><div class="slides"><button type="button" aria-label="Previous slide">&#8249;</button><span class="dots"><i class="on"></i><i></i><i></i><i></i></span><span class="count">1 / 4</span><button type="button" aria-label="Next slide">&#8250;</button></div>
     </div>
     <div class="portrait" role="img" aria-label="Stand-in for a full-height photograph of Mark"><span>Stand-in: Mark at full height, a photograph or a still from a short film of him. Image round comes later.</span></div>
   </section>
 
-  <div class="wrap"><div class="board">
+  <div class="strip"><p><span>Concession law</span><span>PPP units</span><span>Procurement rules</span><span>Risk allocation</span><span>Viability funding</span><span>Dispute boards</span><span>Concession law</span><span>PPP units</span><span>Procurement rules</span><span>Risk allocation</span><span>Viability funding</span><span>Dispute boards</span></p></div><div class="wrap"><div class="board">
     <section class="col-7" aria-labelledby="h-pal">
       <h2 id="h-pal">Palette</h2>
       <div class="swatches">
@@ -181,11 +185,11 @@ th, td { text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(
       <h2 id="h-art">An Article Page</h2>
       <article class="spec-post">
         <h3>The World's Best <span class="nb">Public-Private</span> Partnership Law</h3>
-        <p class="byline">MMM Infra Blog No. 8 · 18 September 2024</p>
+        <p class="byline">✍️ MMM Infra Blog No. 8 · 18 September 2024</p>
         <p>Recently, a client with a development agency asked me “What is the best Public-Private Partnership Law in the world?”</p>
         <blockquote>“Whichever PPP Law I am currently working on with a client country!”</blockquote>
-        <p>On a more serious note however, the question did cause me to reflect on the elements that make a PPP Law particularly effective.</p>
-        <div class="doc"><a href="#">Streamlining the PPP Process: Meeting the ‘Abundance’ Challenge</a><span>Lecture · 23 April 2026 · PDF</span></div>
+        <aside class="further"><b><svg class="iso" viewBox="0 0 32 32" aria-hidden="true"><path d="M3 12L17 5l12 6-14 8z" fill="#5aa6e0"/><path d="M3 12l12 7v8L3 19z" fill="#0070c0"/><path d="M15 19l14-8v7l-14 9z" fill="#dedede"/><path d="M15 22l14-8" stroke="#8a8a8a"/></svg>Further reading</b><a href="#">What a PPP unit is for</a><a href="#">Unsolicited proposals, and how to treat them</a><a href="#">Who should sign a concession</a></aside><p>On a more serious note however, the question did cause me to reflect on the elements that make a PPP Law particularly effective.</p>
+        <div class="doc"><a href="#">Streamlining the PPP Process: Meeting the ‘Abundance’ Challenge</a><span>📅 Lecture · 23 April 2026 · 📄 PDF</span></div>
       </article>
     </section>
 
