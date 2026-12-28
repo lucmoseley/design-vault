@@ -371,7 +371,7 @@ def _match_job(cand, run, scorer):
         json.dump(
             {"findings": ids, "faults": kid}, open(ids_file(folder), "w"), indent=1
         )
-    ok = runner.run_child(folder, MATCH_PROMPT, runner.READ_ONLY, "matches")
+    ok = runner.run_child(folder, MATCH_PROMPT, "matches")
     runner.log("match", "ok" if ok else "FAILED", cand, run, scorer)
     return ok
 
@@ -421,7 +421,6 @@ def _judge_job(cand, run, jset, scorer, *, only=None):
     ok = runner.run_child(
         folder,
         JUDGE_PROMPT.replace("{SHOTS}", runner.SHOTS),
-        runner.READ_ONLY,
         "verdicts",
     )
     runner.log("judge", "ok" if ok else "FAILED", cand, run, version, scorer)

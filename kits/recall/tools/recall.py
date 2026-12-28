@@ -445,7 +445,6 @@ def child(folder, prompt, expect, *, model, valid=None, look_first_check=False):
     ok = runner.run_child(
         folder,
         prompt,
-        runner.READ_ONLY,
         expect,
         valid=valid,
         model=model,

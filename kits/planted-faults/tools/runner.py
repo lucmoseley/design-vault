@@ -42,19 +42,7 @@ WORK = pathlib.Path(
     os.environ.get("KIT_WORK") or VAULT / ".claude/tmp/planted-faults"
 ).resolve()
 MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-5")
-CONFINED = [
-    "--print",
-    "--restricted",
-    "--safe-mode",
-    "--strict-mcp-config",
-    "--permission-prompts",
-    "none",
-    "--no-session-persistence",
-    "--output-format",
-    "stream-json",
-    "--verbose",
-]
-READ_ONLY = ["--tools", "Read,Glob,Grep", "--permission-mode", "dontAsk"]
+CONFINED = json.loads((VAULT / "confined-child.json").read_text())
 TIMEOUT = 40 * 60
 # #238
 FIXROOT = WORK / "chain-work"
@@ -280,7 +268,7 @@ def transcript_events(text):
 
 
 def run_child(
-    folder, prompt, flags, expect, *, valid=None, model=None, look_first_check=False
+    folder, prompt, expect, *, valid=None, model=None, look_first_check=False
 ):
     model = model or MODEL
     done = folder / "result.json"
@@ -292,7 +280,7 @@ def run_child(
         t0 = time.time()
         try:
             p = subprocess.run(
-                [claude_bin(), *CONFINED, *flags, "--model", model],
+                [claude_bin(), *CONFINED, "--model", model],
                 cwd=folder,
                 input=prompt,
                 capture_output=True,
@@ -363,7 +351,6 @@ def critic_job(run, critic, cid, *, packet=None, settled=None):
     ok = run_child(
         folder,
         prompt_for(critic, NAME[cid]),
-        READ_ONLY,
         "findings",
         look_first_check=PROMPT.get(critic, critic) in LOOK_FIRST,
     )
@@ -546,7 +533,7 @@ def fix_job(chain, step, findings):
             open(folder / "result.json", "w"),
         )
         return True, []
-    ok = run_child(folder, (ROOT / "prompts/fixer.md").read_text(), READ_ONLY, "fixes")
+    ok = run_child(folder, (ROOT / "prompts/fixer.md").read_text(), "fixes")
     if ok:
         res = json.load(open(folder / "result.json"))
         if "applied" not in res:
@@ -849,7 +836,6 @@ def gate_job(run, load, n, *, critic, group):
         .replace("{SHOTS}", SHOTS)
         .replace("{SLICES}", slice_lines(group))
         .replace("{SHEETS}", SHEETS if any(moves(load, c) for c in group) else ""),
-        READ_ONLY,
         "answers",
         valid=lambda parsed: gate_unanswered(parsed, group, qids),
     )

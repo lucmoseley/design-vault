@@ -63,10 +63,11 @@ function pathsNamedIn(tree, file) {
   for (const [run] of text.matchAll(RUN_OF_PARTS)) {
     const parts = [...run.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
     const lone = parts.length === 1 && !parts[0].includes("/");
-    const bases = lone ? [path.posix.dirname(file)] : [path.posix.dirname(file), "."];
+    const bases = [path.posix.dirname(file), "."];
     for (const base of bases) {
       const rel = path.posix.join(base, ...parts).replace(/\/+$/, "");
       if (rel === "." || rel.startsWith("..") || file.startsWith(`${rel}/`) || !tree.isPath(rel)) continue;
+      if (lone && base === "." && !tree.isFile(rel)) continue;
       out.push({ rel, lone });
       break;
     }
