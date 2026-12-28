@@ -528,7 +528,7 @@ def lower_rung(readings, table):
     }
 
 
-def _forced_fault(name, mark, was, now, floor):
+def _forced_fault(name, mark, was, now, *, floor):
     if now.ratio >= floor or round(now.ratio, 1) >= round(was.ratio, 1):
         return None
     at = (
@@ -543,7 +543,7 @@ def _forced_fault(name, mark, was, now, floor):
     }
 
 
-def forced_judged(name, marks, normal, forced, table):
+def forced_judged(name, marks, normal, forced, *, table):
     out = answering.unjudged()
     for k in shown_marks(marks, normal):
         mark, now = marks[k], forced[k]
@@ -553,7 +553,7 @@ def forced_judged(name, marks, normal, forced, table):
                 "theme, so what stands in for it was not read"
             )
             continue
-        fault = _forced_fault(name, mark, normal[k], now, table.icon)
+        fault = _forced_fault(name, mark, normal[k], now, floor=table.icon)
         if fault:
             (out.exempt if mark["exempt"] else out.faults).append(fault)
     return out
@@ -606,7 +606,7 @@ Read = collections.namedtuple("Read", "got phased readings")
 
 
 class Schemes:
-    def __init__(self, browser, at, width, read, scripts):
+    def __init__(self, browser, at, width, *, read, scripts):
         self.browser, self.at, self.width = browser, at, width
         self.read, self.scripts = read, scripts
         self.charts = [at.parts["chart"]] if "chart" in at.parts else []
@@ -631,7 +631,6 @@ class Schemes:
             yield page
 
     def answer(self):
-        table = self.at.table
         with self.loaded(scheme="light") as page:
             signature = contrasts.signature(page)
             light = self.read(page)
@@ -650,9 +649,7 @@ class Schemes:
                 dark = self.read(page)
                 themes.append(("dark", {"scheme": "dark"}, dark_signature, dark))
                 if not turned:
-                    self._palette(
-                        page, (light, dark), (marks, normal), containers, table
-                    )
+                    self._palette(page, (light, dark), (marks, normal), containers)
             elif not turned:
                 self.out[PALETTE].notes.append(
                     "the page draws the same colours in a dark scheme, so it ships no dark theme"
@@ -665,9 +662,9 @@ class Schemes:
             for s in turned
         )
         for name, options, plain, normally in themes:
-            self._more(name, options, plain, normally, table)
+            self._more(name, options, plain, normally)
         for name in conditions.SCHEMES:
-            self._forced(name, marks, normal, table)
+            self._forced(name, marks, normal)
         for judged in self.out.values():
             judged.unmeasured[:] = dict.fromkeys(judged.unmeasured)
         return self.out, self.looping
@@ -707,8 +704,9 @@ class Schemes:
         )
         return found["marks"], normal
 
-    def _palette(self, page, reads, drawn, containers, table):
+    def _palette(self, page, reads, drawn, containers):
         out, (marks, normal) = self.out[PALETTE], drawn
+        table = self.at.table
         (light, _), (dark, unread) = (
             text_accents(r.got, r.phased, contrasts.every_reading(table)) for r in reads
         )
@@ -735,8 +733,8 @@ class Schemes:
         out.faults.extend(faults)
         out.exempt.extend(exempt)
 
-    def _more(self, name, options, plain, normally, table):
-        out = self.out[MORE]
+    def _more(self, name, options, plain, normally):
+        out, table = self.out[MORE], self.at.table
         low = lower_rung(normally.readings, table)
         if not low:
             out.notes.append(
@@ -759,12 +757,14 @@ class Schemes:
         out.faults.extend(faults)
         out.unmeasured.extend(unmeasured)
 
-    def _forced(self, name, marks, normal, table):
+    def _forced(self, name, marks, normal):
         allowed = [[p, s] for p, s in self.at.parts.items() if p in OPT_OUTS]
         declared = all(p in self.at.parts or p in self.at.absent for p in OPT_OUTS)
         with self.loaded(scheme=name, forced_colours=True) as page:
             judged = [
-                forced_judged(name, marks, normal, marks_seen(page, marks), table)
+                forced_judged(
+                    name, marks, normal, marks_seen(page, marks), table=self.at.table
+                )
             ]
             if name == conditions.SCHEMES[0]:
                 found = page.evaluate(

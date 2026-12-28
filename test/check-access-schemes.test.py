@@ -339,7 +339,7 @@ class Marks(unittest.TestCase):
                     mark,
                     self.seen([0, 0, 1, 1], was),
                     self.seen([0, 0, 1, 1], now),
-                    TABLE.icon,
+                    floor=TABLE.icon,
                 )
                 self.assertEqual(bool(fault), faulted)
 
@@ -360,7 +360,7 @@ class Overlap(unittest.TestCase):
             browser = p.chromium.launch()
             page = browser.new_page()
             page.set_content(stacked)
-            read = schemes.Schemes(browser, at, 390, None, ())
+            read = schemes.Schemes(browser, at, 390, read=None, scripts=())
             _, normal = read._marks(page)
             browser.close()
         self.assertEqual([s is None for s in normal], [False, False, True])

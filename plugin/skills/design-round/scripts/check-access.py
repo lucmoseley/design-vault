@@ -1752,7 +1752,11 @@ def every_reading(page, at):
 
 def scheme_answers(browser, at, name, width):
     found, looping = scheming.Schemes(
-        browser, at, width, lambda page: every_reading(page, at), (LISTEN_JS,)
+        browser,
+        at,
+        width,
+        read=lambda page: every_reading(page, at),
+        scripts=(LISTEN_JS,),
     ).answer()
     return (name, found), looping
 
