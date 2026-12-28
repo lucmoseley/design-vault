@@ -107,10 +107,11 @@ For each part, in this order, the whole-page critic answers:
 6. its rank by visual weight, and its place in reading order, each against its rank by task priority, whether each state, rank and warning in it stands out, with one primary action and no button colour past the action colour and the danger hue: `vault.weight-order`, `vault.marks-stand-out`, `vault.top-tasks`, `vault.primary-action`, `vault.action-colour`;
 7. whether decoration sits where the visitor works: `vault.decoration-place`;
 8. on a surface a visitor taps, whether each target has one action: `vault.one-target`;
-9. whether the moment is high-stakes, and its signifiers conventional: `vault.high-stakes`, `vault.brand-layer`.
+9. whether the moment is high-stakes, and its signifiers conventional: `vault.high-stakes`, `vault.brand-layer`;
+10. whether the reader needs it, and all the text in it: `vault.element-count`. A fault names the part, quotes the words that could go, and gives the length the brief lists for it, if any. It is P1 where the padding pushes what the reader needs on every visit off the first screen or hides it, otherwise P2.
 
 - **When.** Every candidate with a part a visitor acts on or reads. A render answers whether a part looks actable; only the DOM or the code answers whether it is (its role and `href`), its hover and focus rules, its hit area and nesting. Where neither is given, answer those Unsure, never from the render.
-- **What defends a fault.** A founder ruling, his words or a project file's rule. An Assumption marked inferred never does: where it is the only defence, the fault stands at its own severity, and the finding names that line. Where an inferred Assumption contradicts the brief's own rank, the rank wins.
+- **What defends a fault.** A founder ruling, his words or a project file's rule. An Assumption marked inferred never does: where it is the only defence, the fault stands at its own severity, and the finding names that line. A part's listed length defends nothing either, unless a ruling set it. Where an inferred Assumption contradicts the brief's own rank, the rank wins.
 - **Trade-off of the rules.** Every actable part looking actable costs a quiet surface some calm: a dimmed field or a borderless control reads cleaner but is found later or not at all (Gaver 1991; NN/g on low contrast). One main action per view lets a visitor find the next step at a glance; a second action of near-equal priority pays, taking a lesser look and being found less, and where two choices are truly equal `vault.primary-action`'s "at most one" lets neither take the main look. Ranking parts by task priority puts information above decoration, which spends a hero image's pull; the brand speaks through the brand layer instead (`vault.brand-layer`).
 - **Trade-off of the walk.** One more pass costs critic time, and a critic loses accuracy as checklists are added (#99 V8). A model's "no fault" on questions 4 and 5 is unverified until a seeded test shows it catches a static pill copying a button.
 - **Clash.** A false or hidden affordance, a borrowed property, or a primary-action conflict that stops a task is P0, and bars the candidate from leading however it looks. Any other is reported at its severity on design-critique §4's scale.
@@ -204,7 +205,7 @@ Record: `vault.brand-distinct`.
 
 Record: `vault.element-count`.
 
-- **Why.** Every extra element competes with the ones the visitor needs and makes them harder to see (NN/g, heuristic 8). The test is relevance, not minimalism: a rich page that shows only what the task needs passes, and a sparse page that hides something the task needs fails.
-- **Trade-off.** Hiding rarely used features behind a menu or a link costs the few who need them a step.
+- **Why.** Every extra element competes with the ones the visitor needs and makes them harder to see (NN/g, heuristic 8). The test is relevance, not minimalism: a rich page that shows only what the task needs passes, and a sparse page that hides something the task needs fails. Text is held to the same test: a sample site cut to about half its words scored 58% higher in measured usability (NN/g, Morkes and Nielsen 1997), and method prose above an answer makes the reader pass it on every visit.
+- **Trade-off.** Hiding rarely used features, method notes or history behind a menu, a link or a fold costs the few who need them a step.
 - **Clash.** None known.
-- **Why no script answers it.** A count of elements or controls has no threshold to meet: the right number follows the page's task, which only a reader of the page judges.
+- **Why no script answers it.** A count of elements or controls has no threshold to meet: the right number follows the page's task, which only a reader of the page judges. Nor does a count of words: no source sets a length for each part of a page, and a long part with no wasted words is no fault.

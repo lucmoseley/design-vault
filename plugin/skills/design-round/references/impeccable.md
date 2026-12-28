@@ -23,7 +23,7 @@
 | Setup, first web round | `document` | The repo already holds a built site and no DESIGN.md: record the site's current look. Otherwise leave DESIGN.md to the documenter below. |
 | Setup, first web round | `hooks on` | Turns on the detector that checks every UI edit. |
 | Every session | `impeccable context` | The skill's own setup, run once. Report a `CONTEXT_STALE` line to the founder and leave it; he may ask for `doctor`. |
-| Brief | `shape` | Its discovery interview settles a web surface's Intent: two or three questions, in design-round's [question forms](../SKILL.md#ask-or-infer), then a confirmed brief. Stop it before it picks a look. |
+| Brief | `shape` | Its discovery interview settles a web surface's Intent: two or three questions, in design-round's [question forms](../SKILL.md#ask-or-infer), then a confirmed brief, which takes [the parts list](../SKILL.md#the-parts-list). Stop it before it picks a look. |
 | Round one | `concept-seed` | Run once, `--scope direction` where the look is open (a redesign, a new project) or `--scope surface` where the look is settled and only the page is new, and `--mode <mode>`, the page's mode from Intent. Its assigned direction and challengers fill only the directions that neither a judged reference nor the precedent note (design-round §1b) seeds, each fused into a direction card. Skip its decision page. |
 | Round one | new-work | Builds each candidate from its card: new-work §6, code-first, then its §7 inspection and finish reviewer. The card's fields are its direction contract. |
 | Later rounds | the axis command | Each variant runs the command for its axis (below), scoped to the section the delta names. |
