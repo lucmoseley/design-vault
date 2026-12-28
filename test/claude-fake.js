@@ -72,6 +72,11 @@ else if (reply.fail) {
     }
     answer(said);
   } else if (reply.usageLimit) answer(reply.usageLimit, { apiError: USAGE_LIMIT });
-  else if ("structured" in reply) answer(JSON.stringify(reply.structured), { structured: reply.structured });
+  else if (reply.sameFault) {
+    const rows = JSON.parse(fs.readFileSync("findings.json", "utf8"));
+    const same = reply.sameFault.map((words) => rows.filter((r) => r.fault.includes(words)).map((r) => r.id));
+    const alone = rows.filter((r) => !same.flat().includes(r.id)).map((r) => [r.id]);
+    answer(`\`\`\`json\n${JSON.stringify({ groups: [...same, ...alone].map((findings) => ({ fault: "x", findings })) })}\n\`\`\``);
+  } else if ("structured" in reply) answer(JSON.stringify(reply.structured), { structured: reply.structured });
   else answer(reply.text);
 }

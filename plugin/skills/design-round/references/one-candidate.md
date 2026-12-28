@@ -18,7 +18,7 @@ Read design-round and [gate-check](gate-check.md) with two swaps:
 
 Once re-checks stop, he gives one yes or no. **Nothing lands on `main` or goes live before the yes.**
 
-Post the round record on the ticket: [its three parts](../SKILL.md#the-round-record), the commit the look shows, the five lists below, an empty **Look** line in place of the Pick line, then the brief delta. Then publish [the review page](../../../review-page/README.md) with one card: `image` the whole page at the width of his window on [the Devices line](../SKILL.md#the-devices-line) (or the art itself), `link` the live preview or the motion, `line` the five lists, `marks` a yes and a no, a page note asking what to change, and no `pick`. After the second link check, ask him in this session, giving the page's link and the same five lists in the message.
+Post the round record on the ticket: its round-record line and [its three parts](../SKILL.md#the-round-record), the commit the look shows, the five lists below, an empty Look line, `**Look**` alone on it, in place of the Pick line, then the brief delta. Then publish [the review page](../../../review-page/README.md) with one card: `image` the whole page at the width of his window on [the Devices line](../SKILL.md#the-devices-line) (or the art itself), `link` the live preview or the motion, `line` the five lists, `marks` a yes and a no, a page note asking what to change, and no `pick`. After the second link check, ask him in this session, giving the page's link and the same five lists in the message.
 
 Every request carries all five headings, in plain English, each with "none" where it is empty:
 

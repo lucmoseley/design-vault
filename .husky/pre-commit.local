@@ -7,4 +7,6 @@ if armed '^data/round-log\.jsonl$'; then node round-log.js --staged || gate_refu
 
 if armed '^data/corrections-log\.jsonl$'; then node corrections-log.js --staged || gate_refuse "$?"; fi
 
+if armed '^data/plain-critic-log\.jsonl$'; then node plain-critic-log.mts --staged || gate_refuse "$?"; fi
+
 if armed '^data/calibration-log\.jsonl$'; then node calibration-log.js --staged || gate_refuse "$?"; fi

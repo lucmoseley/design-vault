@@ -63,7 +63,8 @@
 			"test/round-log.test.js"
 		],
 		"data/corrections-log.jsonl": [
-			"test/bundle.test.js"
+			"test/bundle.test.js",
+			"test/corrections-log.test.js"
 		],
 		"data/gallery.json": [
 			"test/bundle.test.js",
@@ -71,6 +72,9 @@
 			"test/rule-triggers.test.js",
 			"test/select-suites.test.js",
 			"test/validate.test.js"
+		],
+		"data/plain-critic-log.jsonl": [
+			"test/bundle.test.js"
 		],
 		"data/round-log.jsonl": [
 			"test/bundle.test.js",
@@ -119,6 +123,9 @@
 			"test/rule-store-pointers.test.js",
 			"test/rule-triggers.test.js"
 		],
+		"kits/recall/pages.json": [
+			"test/corrections-log.test.js"
+		],
 		"ledger-upkeep.js": [
 			"test/ledger-check.test.js",
 			"test/ledger-upkeep.test.js",
@@ -142,6 +149,13 @@
 			"test/plugin-deps.test.js",
 			"test/select-suites.test.js"
 		],
+		"plain-critic-log.mts": [
+			"test/bundle.test.js",
+			"test/plain-critic-log.test.js"
+		],
+		"plain-critic.py": [
+			"test/round-record-guard.test.js"
+		],
 		"plugin-deps.js": [
 			"test/chromium-suites.test.js",
 			"test/failed-files.test.js",
@@ -155,6 +169,12 @@
 		],
 		"plugin/.claude-plugin/plugin.json": [
 			"test/plugin-manifest.test.js"
+		],
+		"plugin/hooks/round-record-guard.mts": [
+			"test/round-record-guard.test.js"
+		],
+		"plugin/hooks/round-record-guard.sh": [
+			"test/round-record-guard.test.js"
 		],
 		"plugin/package.json": [
 			"test/chromium-suites.test.js",
@@ -3241,6 +3261,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/layout-spacing.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/ledger-check.test.js": [
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
@@ -3338,6 +3362,15 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/plain-critic-log.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/plain-critic.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/planted-faults-runner.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3377,6 +3410,10 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/recall-due.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/recall-scoring.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3409,6 +3446,11 @@
 			"test/select-suites.test.js"
 		],
 		"test/round-log.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/round-record-guard.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"

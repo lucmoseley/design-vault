@@ -25,6 +25,10 @@ li + li { margin-top: 4px; }
 .long-items li + li { margin-top: 8px; }
 .hung { padding-left: 0; }
 .plain-list { list-style: none; padding: 0; }
+.dots { list-style: none; padding: 0; }
+.dots li { position: relative; padding-left: 1.5em; }
+.dots li + li { margin-top: 6px; }
+.dots li::before { content: ""; position: absolute; left: 4px; top: 0.5em; width: 0.35em; height: 0.35em; border-radius: 50%; background: currentColor; }
 .code { counter-reset: line; }
 .code .ln { display: block; }
 .code .ln::before { counter-increment: line; content: counter(line) / ""; margin-right: 8px; }
@@ -54,6 +58,7 @@ li + li { margin-top: 4px; }
 <ol class="long-items"><li>Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave. Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave.</li><li>A towel.</li></ol>
 <h3>What we lend</h3>
 <ul class="hung"><li>Hair dryers</li><li>Adaptors</li></ul>
+<ul class="dots" role="list"><li>Kettles</li><li>Irons</li></ul>
 <ul class="plain-list" role="list"><li>Beach</li><li>Harbour</li></ul>
 </section>
 <table class="rates"><caption>Prices per night</caption><thead><tr><th scope="col">Room</th><th scope="col">Price</th></tr></thead><tbody><tr><th scope="row">Dorm</th><td>£20</td></tr><tr><th scope="row">Twin</th><td>£45</td></tr></tbody></table>
@@ -105,6 +110,10 @@ li + li { margin-top: 4px; }
 </div>
 <div class="host"><span class="tile"><svg class="icon walk" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></span><span>Five minutes on foot<br>from the station</span></div>
 <p><a href="/late"><svg class="icon moon filled" viewBox="0 0 24 24" aria-hidden="true" style="fill: var(--ink, #123); vertical-align: -7px"><path d="M12 3a9 9 0 1 0 9 9z"/></svg> Late arrival</a></p>
+<p>Our <a href="/porto">Porto guide</a> covers the harbour and the <a href="/lisbon">Lisbon guide</a> the hills. Read the <a href="/terms" target="_blank">house rules (opens in new tab)</a> before you arrive.</p>
+<p>Trains run by <a href="https://rail.example/">Coast Rail ↗</a> stop near, and ferries by <a href="https://ferry.example/">Bay Ferries ↗</a> stop here.</p>
+<p>Print the <a href="/map.pdf">walking map (PDF, 2 pages)</a> at home.</p>
+<p>Ring <a href="tel:+442079460018">020 7946 0018</a> after ten.</p>
 </main>
 <footer><p>Sea Hostel, 1 Beach Road</p></footer>
 <script>

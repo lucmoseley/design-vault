@@ -27,6 +27,12 @@
 			"covers": []
 		},
 		{
+			"event": "SessionStart",
+			"id": "python3 \"$CLAUDE_PROJECT_DIR/kits/recall/tools/recall.py\" due --file",
+			"matcher": "startup|resume|clear",
+			"covers": []
+		},
+		{
 			"event": "PreToolUse",
 			"id": "node \"$CLAUDE_PROJECT_DIR/rule-triggers.js\"",
 			"matcher": "Edit|Write|MultiEdit|Bash",

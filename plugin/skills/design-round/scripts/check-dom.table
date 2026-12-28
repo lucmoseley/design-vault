@@ -35,6 +35,8 @@ define $copyright = (?i)©[^␤]*$year|$year\s*©|(^|␤\s*)copyright\b[^␤]*$y
 define $legal-word = our|your|the|site|website|data|legal|privacy|terms|imprint|impressum|accessibility|statement|policy|policies|notice|conditions|use|service|services|sale|booking|of|and|cookies?|security|protection|choices|centre|center
 define $legal = (?i)^(?=.*\b(privacy|terms|imprint|impressum|accessibility statement)\b)(\W*\b($legal-word)\b)+(\W*opens in (a )?new (tab|window))?\W*$
 define $home = ^https?://[^/]+/?$
+define $new-tab = (?i)\bnew (browser )?(tab|window)\b|\b(another|separate) (tab|window)\b|\b(nueva|otra) (pestaña|ventana)\b|\b(pestaña|ventana) nueva\b|\b(nouvel onglet|nouvelle fenêtre)\b|\bneue[mnrs]? (tab|fenster|registerkarte)\b|\bnuov[ao] (scheda|finestra)\b|\b(nova|novo) (aba|guia|janela|separador)\b|\bnieuw (tabblad|venster)\b
+define $file-size = (?i)\d\s?((kilo|mega|giga)?(bytes?|octets?)|[kmg]i?b|[kmg]o|pages?|pp|páginas?|seiten?|pagin[ae]|pagina's|min(ute|uto)?s?|sec(ond)?s?|h(ou)?rs?)\b|\d:\d\d\b
 
 # Buttons
 vault.help-button | role:button where attr:data-vault-name matches (?i)\bhelp\b | count | <= 1
@@ -137,6 +139,8 @@ vault.heading-levels | css:html:not([data-vault-contents]) where attr:data-vault
 vault.heading-levels | css:html[data-vault-contents] where attr:data-vault-heading-levels present | attr:data-vault-heading-levels | <= 4
 vault.heading-indent | css:[data-vault-heading-indents] | attr:data-vault-heading-indents | <= 1
 vault.marker-size | css:[data-vault-marker-size] | attr:data-vault-marker-size | between 0.75 and 1
+# measured: a bullet character is 0.2 to 0.37em across, #958 ruling:R958-1
+vault.marker-size | css:[data-vault-dot-size] | attr:data-vault-dot-size | between 0.15 and 0.4
 vault.marker-colour | css:[data-vault-marker-colour] | attr:data-vault-marker-colour | in text or accent
 vault.unstyled-list-role | css:$unmarked-list where style:list-style-type = none where style:list-style-image = none | parent attr:role | = list
 vault.marker-outside | css:[data-vault-marker-place] | attr:data-vault-marker-place | = outside
@@ -180,3 +184,15 @@ vault.orientation | css:html | attr:data-vault-turned | absent
 vault.orientation | css:html | attr:data-vault-turn-asked | absent
 # guess, #795
 vault.orientation | css:html where attr:data-vault-shown-share matches . | attr:data-vault-shown-share | >= 0.5
+
+# Links
+vault.link-text-unique | all css:[data-vault-name-leads-to] | attr:data-vault-name-leads-to | not matches \s
+vault.link-count | css:[data-vault-sentence-links] | attr:data-vault-sentence-links | <= 2
+vault.link-count | css:[data-vault-paragraph-links] | attr:data-vault-paragraph-links | <= 3
+vault.new-tab-mark | all css:[data-vault-new-tab] where attr:data-vault-new-tab-lang in en or es or fr or de or it or pt or nl | attr:data-vault-new-tab | matches $new-tab
+vault.external-mark | css:[data-vault-external-mark] | attr:data-vault-external-mark | != none
+vault.external-mark | css:[data-vault-external-mark] | distinct attr:data-vault-external-mark except none | <= 1
+vault.file-link | all css:[data-vault-file-format] | attr:data-vault-file-format | = 1
+vault.file-link | all css:[data-vault-file-said] | attr:data-vault-file-said | matches $file-size
+vault.phone-link | css:[data-vault-phone] | attr:data-vault-phone | matches ^([^→]+→ tel:\+[1-9]\d{6,14}( / |$))+$
+vault.phone-link | css:[data-vault-phone] | attr:data-vault-phone-same | = 1

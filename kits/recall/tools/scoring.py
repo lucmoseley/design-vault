@@ -5,15 +5,20 @@ import math
 import re
 from fractions import Fraction
 
-PLAIN, VAULT, VARIANT = "plain", "vault", "variant"
-ARM = {"P": PLAIN, "W": VAULT, "T": VAULT, "G": VAULT} | dict.fromkeys(
-    "ABCDEFHIJO", VARIANT
+PLAIN, VAULT, VARIANT, LAST = "plain", "vault", "variant", "last"
+PLAIN_CRITIC = "P"
+NOW = {PLAIN_CRITIC: PLAIN, "W": VAULT, "T": VAULT, "G": VAULT}
+ARM = (
+    NOW
+    | dict.fromkeys("ABCDEFHIJKO", VARIANT)
+    | {f"{LAST}-{c}": LAST for c, arm in NOW.items() if arm == VAULT}
 )
 LEVELS = {"part": 1, "full": 2}
 MATCHED = (("full", 2), ("full or part", 1))
 VERDICTS = ("fix", "minor", "absent", "unsure")
 REAL = VERDICTS[:2]
 VOTES = 2  # guess, #828
+SURE = 0.05  # guess, #828
 
 
 def private_half(body):
@@ -48,7 +53,9 @@ def one_line(where, fault):
 
 
 def subjects(pages):
-    return {p["id"]: p.get("path", p["id"]) for p in pages}
+    return {
+        p["id"]: f"{p['repo']}/{p['path']}" if "path" in p else p["id"] for p in pages
+    }
 
 
 def replies(parsed, name):
@@ -123,13 +130,22 @@ def vault_critics(runs):
     return [c for c in runs if ARM[c] == VAULT]
 
 
+def current(runs):
+    return {c: n for c, n in runs.items() if ARM[c] != LAST}
+
+
 def times(side):
     critic, _, k = side.partition(" x")
     return critic, int(k or 1)
 
 
 def members(side, runs):
-    return vault_critics(runs) if side == VAULT else times(side)[0].split("+")
+    if side == VAULT:
+        return vault_critics(runs)
+    if side == LAST:
+        before = {c: f"{LAST}-{c}" for c in vault_critics(runs)}
+        return [before[c] if before[c] in runs else c for c in before]
+    return times(side)[0].split("+")
 
 
 def sides(runs):
@@ -153,10 +169,11 @@ def rivals(runs):
 
 def rate(side, sources, runs, level=0):
     critics = members(side, runs)
-    if side == VAULT or len(critics) > 1:
-        whole = range(1, min(runs[c] for c in critics) + 1)
-        named = set().union(*(runs_naming(sources, c, level) for c in critics))
-        return Fraction(sum(run in named for run in whole), len(whole))
+    if side in (VAULT, LAST) or len(critics) > 1:
+        whole = range(max(runs[c] for c in critics))
+        named = {c: runs_naming(sources, c, level) for c in critics}
+        found = sum(any(k % runs[c] + 1 in named[c] for c in critics) for k in whole)
+        return Fraction(found, len(whole))
     critic, k = times(side)
     n, c = runs[critic], len(runs_naming(sources, critic, level))
     return 1 - Fraction(math.comb(n - c, k), math.comb(n, k))
@@ -178,14 +195,18 @@ def sign_flip(differences):
     return sum(n for total, n in sums.items() if abs(total) >= seen) / sums.total()
 
 
-def page_test(items, pair, runs, level=0):
+def page_p(items, pair, runs, level=0):
     side, rival = pair
     by_page = collections.defaultdict(Fraction)
     for page, sources in items:
         by_page[page] += rate(side, sources, runs, level) - rate(
             rival, sources, runs, level
         )
-    return round(sign_flip(list(by_page.values())), 3)
+    return sign_flip(list(by_page.values()))
+
+
+def page_test(items, pair, runs, level=0):
+    return round(page_p(items, pair, runs, level), 3)
 
 
 def versus(items, pair, runs, level=0):
@@ -201,6 +222,32 @@ def versus(items, pair, runs, level=0):
     return {k: round(float(n), 1) for k, n in out.items()} | {
         "sign-flip p over pages": page_test(items, pair, runs, level)
     }
+
+
+def regression(fixes, pages, runs, subject):
+    chosen, held = pages
+
+    def a_page(side, on):
+        found = sum(rate(side, by, runs) for page, by in fixes if page in on)
+        return Fraction(found) / len(on)
+
+    vault, plain = a_page(VAULT, chosen), a_page(PLAIN_CRITIC, chosen)
+    out = {"vault": vault, "one plain run": plain}
+    failed = ["one plain run"] if vault < plain else []
+    if held:
+        items = [(subject[page], by) for page, by in fixes if page in held]
+        now, before = a_page(VAULT, held), a_page(LAST, held)
+        p = page_p(items, (VAULT, LAST), runs)
+        out |= {
+            "page versions the last vault was scored on": len(held),
+            "vault on those": now,
+            "last vault on those": before,
+        }
+        if now < before and p < SURE:
+            failed.append("the last scored vault")
+    fix = {k: round(float(n), 2) for k, n in out.items()}
+    tested = {"sign-flip p against the last vault": round(p, 3)} if held else {}
+    return {"fix a page": fix, **tested, "failed": failed}
 
 
 def mean(values):

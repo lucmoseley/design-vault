@@ -88,6 +88,11 @@ starting with # are skipped.
                   before it on its line or it holds at least half the line's
                   letters, words in an element beside it not counted; a
                   navigation link draws the same (Playwright's full Chromium)
+  underline       contrast >= N; words apart >= M: a text link's underline
+                  stands N:1 or more on its ground, unless the link's colour
+                  stands M:1 or more from the words around it, and is no
+                  fainter while the pointer rests on the link; a navigation's
+                  links and one with a fill are left out
   timing          a checked field shows no error while a first entry is typed,
                   one on leaving it in a form of several fields and none till
                   submit on a one-question page, and clears on the fixing key
@@ -244,6 +249,11 @@ CHECKS = {
     + NUM.format("px"),
     "target": r"fill contrast <= " + NUM.format("ratio"),
     "visited": r"contrast >= " + NUM.format("ratio"),
+    "underline": r"contrast >= "
+    + NUM.format("ratio")
+    + ITEMS
+    + r"words apart >= "
+    + NUM.format("apart"),
     "timing": None,
     "paste": None,
     "auth-paste": None,
@@ -2003,6 +2013,71 @@ def check_visited(run, line, ans):
             context.close()
     finally:
         shutil.rmtree(folder, ignore_errors=True)
+
+
+TEXT_LINKS_JS = r"""() => {
+  const looks = new Set();
+  const look = (a) => {
+    const cs = getComputedStyle(a), around = a.parentElement;
+    return [a.className, around.localName, around.className, cs.color, cs.textDecoration, cs.borderBottom, __st.background(a), getComputedStyle(around).color].join("|");
+  };
+  return [...document.querySelectorAll("a[href]:not(nav *, [role=navigation] *, [role=tab])")]
+    .filter((a) => __st.drawn(a) && __st.text(a) && /^rgba\(.*, 0\)$/.test(getComputedStyle(a).backgroundColor) && !looks.has(look(a)) && looks.add(look(a)));
+}"""
+UNDERLINED = "data-vault-underlined"
+UNDERLINES = probe.parse(
+    "\n".join(
+        f"underline | all css:[{UNDERLINED}] | {read} | present"
+        for read in ("underline:drawn", "underline:contrast", "around-contrast")
+    )
+)
+
+
+def _underline(page):
+    return [result.subjects[0] for result in probe.read(page, UNDERLINES)]
+
+
+def check_underline(run, line, ans):
+    with run.page() as page:
+        for el in elements(page, TEXT_LINKS_JS):
+            at = info(page, el)
+            page.evaluate("([el, name]) => el.setAttribute(name, '')", [el, UNDERLINED])
+            try:
+                pointer.leave(page, el)
+                drawn, stands, apart = _underline(page)
+                if drawn.why:
+                    ans.unjudged(line, at, drawn.why)
+                    continue
+                if not drawn.value:
+                    continue
+                if stands.value < line.value["ratio"] and (
+                    apart.value < line.value["apart"]
+                ):
+                    ans.miss(
+                        line,
+                        at,
+                        f"its underline is {stands.value:.2f}:1 on its ground, under {line.value['ratio']:g}:1, and its colour is {apart.value:.2f}:1 from the words around it",
+                    )
+                pointer.hover(page, el)
+                kept, hovered, _ = _underline(page)
+                if kept.why:
+                    ans.unjudged(line, at, f"on hover, {kept.why}")
+                elif not kept.value:
+                    ans.miss(line, at, "hover takes its underline away")
+                elif hovered.value < stands.value:
+                    ans.miss(
+                        line,
+                        at,
+                        f"hover fades its underline from {stands.value:.2f}:1 to {hovered.value:.2f}:1",
+                    )
+                ans.met(line)
+            except pointer.PointerError as exc:
+                expected(exc, "said as not judged")
+                unreached(page, line, ans, el, exc=exc)
+            finally:
+                page.evaluate(
+                    "([el, name]) => el.removeAttribute(name)", [el, UNDERLINED]
+                )
 
 
 FORMS_JS = (

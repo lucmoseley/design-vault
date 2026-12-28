@@ -239,6 +239,9 @@ class Pages(unittest.TestCase):
         self.assertIn("--widths wants LOW-HIGH within", proc.stderr)
 
 
+DARK = "@media (prefers-color-scheme: dark) { body { background: #111 } %s }"
+
+
 def paged(body, css=""):
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8"><title>Page</title>'
@@ -340,6 +343,105 @@ class RecordsOnAPage(unittest.TestCase):
         self.answers(
             "vault.breakpoint-unit",
             {("", sheet.format("640px")): "fail", ("", sheet.format("40em")): "pass"},
+        )
+
+    def test_a_red_or_green_link_in_words_is_underlined_whatever_its_shade_960(self):
+        words = '<p>Read the <a href="#a">guide</a> first.</p>'
+        self.answers(
+            "vault.link-red-green",
+            {
+                ("a { color: #b91c1c; text-decoration: none }", words): "fail",
+                ("a { color: #15803d; text-decoration: none }", words): "fail",
+                ("a { color: #15803d }", words): "pass",
+                (
+                    "a { color: #b91c1c; text-decoration: none; border-bottom: 1px solid }",
+                    words,
+                ): "pass",
+                (
+                    "a { color: #b91c1c; text-decoration: none; background: linear-gradient(red, red) 0 100% / 100% 1px no-repeat }",
+                    words,
+                ): "not judged",
+                (
+                    "a { color: #b91c1c; text-decoration: underline transparent }",
+                    words,
+                ): "fail",
+                (
+                    "a { color: #b91c1c; text-decoration: none; box-shadow: 0 1px 0 0 }",
+                    words,
+                ): "not judged",
+                (
+                    "a { color: #b91c1c; text-decoration: none; box-shadow: inset 0 -1px 0 }",
+                    words,
+                ): "not judged",
+                ("a { color: #1d4ed8; text-decoration: none }", words): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none; border: 1px solid }",
+                    words,
+                ): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none }",
+                    '<p><a href="#a">Guide</a></p>',
+                ): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none }",
+                    "<nav>Go to " + words + "</nav>",
+                ): "no match",
+            },
+        )
+
+    def test_a_link_underline_is_one_solid_line_1px_to_a_tenth_em_960(self):
+        words = '<p style="font-size: 20px">Read the <a href="#a">guide</a>.</p>'
+        self.answers(
+            "vault.link-underline-weight",
+            {
+                ("", words): "pass",
+                ("a { text-decoration-thickness: max(1px, 0.07em) }", words): "pass",
+                ("a { text-decoration-thickness: 10% }", words): "pass",
+                ("a { text-decoration-thickness: from-font }", words): "pass",
+                ("a { text-decoration-thickness: 0.12em }", words): "fail",
+                ("a { text-decoration-thickness: 0.5px }", words): "fail",
+                ("a { text-decoration-style: dotted }", words): "fail",
+                ("a { text-decoration: none }", words): "no match",
+                (
+                    "a { text-decoration: none; border-bottom: 1px dashed }",
+                    words,
+                ): "fail",
+                (
+                    "a { text-decoration: none; display: inline-block; background: #3498db; border-bottom: 3px solid }",
+                    words,
+                ): "no match",
+                (
+                    "a { text-decoration-thickness: 4px }",
+                    '<nav><a href="#a">Rooms</a></nav>',
+                ): "no match",
+            },
+        )
+
+    def test_a_link_underline_sits_a_tenth_to_a_quarter_em_down_960(self):
+        words = '<p style="font: 20px sans-serif">Read the <a href="#a">guide</a>.</p>'
+        self.answers(
+            "vault.link-underline-offset",
+            {
+                ("", words): "fail",
+                ("a { text-underline-offset: 0.15em }", words): "pass",
+                ("a { text-underline-offset: 15% }", words): "pass",
+                ("a { text-underline-offset: 0.05em }", words): "fail",
+                ("a { text-underline-offset: 0.3em }", words): "fail",
+                ("a { text-underline-position: from-font }", words): "pass",
+                (
+                    "a { text-underline-position: from-font; text-underline-offset: 2px }",
+                    words,
+                ): "not judged",
+                ("a { text-underline-position: under }", words): "pass",
+                (
+                    "a { text-underline-position: under; text-underline-offset: 4px }",
+                    words,
+                ): "fail",
+                (
+                    "a { text-decoration: none; border-bottom: 1px solid; padding-bottom: 4px }",
+                    words,
+                ): "fail",
+            },
         )
 
     def test_a_full_height_section_is_in_svh_or_dvh_795(self):
@@ -1417,7 +1519,7 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(misses, want)
 
-    def misses_of(self, rid, body, css="", *, parts=None):
+    def answer_and_reads(self, rid, body, css="", *, parts=None):
         got = self.finding(rid, body, css=css, parts=parts, widths=(1024,))
         return got["answer"], {m["read"] for m in got["misses"] + got["unjudged"]}
 
@@ -1425,7 +1527,8 @@ class RecordsOnAPage(unittest.TestCase):
         for name, (body, more, answer, reads) in cases.items():
             with self.subTest(name):
                 self.assertEqual(
-                    self.misses_of(rid, body, css + more, parts=parts), (answer, reads)
+                    self.answer_and_reads(rid, body, css + more, parts=parts),
+                    (answer, reads),
                 )
 
     def test_small_coloured_text_takes_a_strong_dark_step_948(self):
@@ -1441,6 +1544,7 @@ class RecordsOnAPage(unittest.TestCase):
                 "weak": (line(weak), "", "fail", {chroma}),
                 "strong": (line(strong), "", "pass", set()),
                 "light": (line("#ef4444"), "", "fail", {light}),
+                "just too light": (line("#8b5cf6"), "", "fail", {light}),
                 "weak, just under 24px": (line(weak, "23px"), "", "fail", {chroma}),
                 "light, just under 24px": (
                     line("#ef4444", "23px"),
@@ -1471,6 +1575,36 @@ class RecordsOnAPage(unittest.TestCase):
                     "no match",
                     set(),
                 ),
+                "a link laid out beside other words": (
+                    f'<div style="display: flex"><b>Manta</b><a href="#" style="color: {weak}">Rooms</a></div>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link beside the name in a menu": (
+                    f'<nav><b>Manta</b> <a href="#" style="color: {weak}">Rooms</a></nav>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link after a paragraph": (
+                    f'<div><p>Two beds.</p><a href="#" style="color: {weak}">Read more</a></div>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link after a field": (
+                    f'<div>Password <input> <a href="#" style="color: {weak}">Forgot it?</a></div>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link in bold in running text": (
+                    f'<p>See <b><a href="#" style="color: {weak}">the rooms</a></b>.</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
                 "a link in a menu": (
                     f'<nav><a href="#" style="color: {weak}">Rooms</a> <a href="#" style="color: #000">Book</a></nav>',
                     "",
@@ -1494,7 +1628,7 @@ class RecordsOnAPage(unittest.TestCase):
         red, amber, orange = "#dc2626", "#ffc107", "#d97706"
         green, blue = "#16a34a", "#2563eb"
         error = mark("error", f"background: {red}")
-        dark = "@media (prefers-color-scheme: dark) { body { background: #111 } %s }"
+        picture = "<img alt='' width=20 height=20 src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22/>'>"
         self.reads(
             "vault.status-hue",
             {
@@ -1520,6 +1654,142 @@ class RecordsOnAPage(unittest.TestCase):
                     "",
                     "fail",
                     {edge},
+                ),
+                "a green dot": (
+                    mark(
+                        "error",
+                        "",
+                        f'<i class="dot" style="background: {green}"></i> Late',
+                    ),
+                    ".dot { display: inline-block; width: 8px; height: 8px }",
+                    "fail",
+                    {icon},
+                ),
+                "a green bar beside it": (
+                    mark("error", "", "Late"),
+                    f".error::before {{ content: ''; background: {green} }}",
+                    "fail",
+                    {icon},
+                ),
+                "a green glyph": (
+                    mark("error", "", f'<i style="color: {green}">&#xe001;</i> Late'),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "a green tick beside it": (
+                    mark("error", "", "Late"),
+                    f".error::before {{ content: '\\2713'; color: {green} }}",
+                    "fail",
+                    {icon},
+                ),
+                "words in a font stack that names a symbol font": (
+                    mark(
+                        "warning",
+                        "color: #854d0e; font-family: system-ui, 'Segoe UI Symbol'",
+                        "Late",
+                    ),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a glyph of an icon font": (
+                    mark(
+                        "error",
+                        "",
+                        f"<i style=\"color: {green}; font-family: 'Material Icons'\">error</i> Late",
+                    ),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "an arrow in its words": (
+                    mark("error", f"color: {blue}", "<b>\u2192</b>"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "an emoji": (
+                    mark("error", "", "<i>&#x26a0;&#xfe0f;</i> Late"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a tall green bar": (
+                    mark(
+                        "error",
+                        "",
+                        f'<i style="display: block; width: 4px; height: 90px; background: {green}"></i>',
+                    ),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "a divider between its words": (
+                    mark(
+                        "error",
+                        "",
+                        '<i style="display: block; height: 1px; background: #999"></i>',
+                    ),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "an icon in an image file and a grey border": (
+                    mark("error", "border: 1px solid #9ca3af", picture),
+                    "",
+                    "not judged",
+                    {"paint:icon"},
+                ),
+                "a green ring": (
+                    mark("error", f"box-shadow: 0 0 0 2px {green}", "Late"),
+                    "",
+                    "fail",
+                    {edge},
+                ),
+                "a soft green shadow": (
+                    mark("error", f"box-shadow: 0 0 9px 2px {green}", "Late"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a green outline": (
+                    mark("error", f"outline: 2px solid {green}", "Late"),
+                    "",
+                    "fail",
+                    {edge},
+                ),
+                "an icon in an image file": (
+                    mark("error", "background: #fee2e2", picture),
+                    "",
+                    "not judged",
+                    {"paint:icon"},
+                ),
+                "a picture in a red banner": (
+                    mark("error", f"background: {red}", picture),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "words alone": (
+                    mark("error", "color: #b91c1c", "Late"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "grey in the dark scheme alone": (
+                    '<div class="error">Late</div>',
+                    f".error {{ background: {red} }}"
+                    + DARK % ".error { background: #777 }",
+                    "fail",
+                    {"paint:strongest as oklch-c"},
+                ),
+                "a dark card with red words": (
+                    '<div class="error">Late</div>',
+                    ".error { color: #b91c1c }"
+                    + DARK % ".error { background: #1f2937; color: #f87171 }",
+                    "no match",
+                    set(),
                 ),
                 "a red icon": (mark("success", "", svg(red)), "", "fail", {icon}),
                 "a button's own icon": (
@@ -1571,7 +1841,7 @@ class RecordsOnAPage(unittest.TestCase):
                 "purple in the dark scheme alone": (
                     '<div class="information"></div>',
                     f".information {{ background: {blue}; height: 9px }}"
-                    + dark % ".information { background: #7c3aed }",
+                    + DARK % ".information { background: #7c3aed }",
                     "fail",
                     {fill},
                 ),
@@ -1631,7 +1901,7 @@ class RecordsOnAPage(unittest.TestCase):
             " .b.on, .b[data-state=checked] { background: #1d4ed8 }"
         )
         contrast, off, on = (
-            "switch:contrast",
+            "switch-contrast",
             "switch:off as oklch-c",
             "switch:on as hex",
         )
@@ -1695,6 +1965,65 @@ class RecordsOnAPage(unittest.TestCase):
                     "no match",
                     set(),
                 ),
+                "one of two action colours": (
+                    hidden()
+                    + action
+                    + '<button class="go" style="background: #fff">Book</button>',
+                    tracks(),
+                    "pass",
+                    set(),
+                ),
+                "faint by its opacity": (
+                    hidden(),
+                    tracks(on="#15803d") + ".s input:checked + .t { opacity: 0.4 }",
+                    "fail",
+                    {contrast},
+                ),
+                "drawn before its label": (
+                    '<input type="checkbox" id="late" class="gone"><label for="late" class="l">Late</label>',
+                    ".gone { display: none } .l::before { content: ''; display: inline-block; width: 44px;"
+                    " height: 24px; border-radius: 12px; background: #767676 }"
+                    " .gone:checked + .l::before { background: #86efac }",
+                    "fail",
+                    {contrast},
+                ),
+                "after the page fades in": (
+                    f'<main style="animation: f 0.1s both">{hidden()}</main>{action}',
+                    tracks() + "@keyframes f { from { opacity: 0 } to { opacity: 1 } }",
+                    "pass",
+                    set(),
+                ),
+                "filled by a gradient": (
+                    hidden(),
+                    tracks(on="linear-gradient(#15803d, #166534)"),
+                    "not judged",
+                    {contrast, off},
+                ),
+                "a wide faint one": (
+                    hidden(attrs="role='switch'"),
+                    tracks(on="#86efac") + ".t { width: 120px !important }",
+                    "fail",
+                    {contrast},
+                ),
+                "one drawn too wide to find": (
+                    hidden(attrs="role='switch'"),
+                    tracks() + ".t { width: 300px !important }",
+                    "not judged",
+                    {contrast, off},
+                ),
+                "a checkbox beside a count": (
+                    '<label><input type="checkbox" class="box"> Pool <b class="count">24</b></label>',
+                    ".box { appearance: none; width: 16px; height: 16px; border: 1px solid }"
+                    " .count { display: inline-block; width: 32px; height: 20px; border-radius: 10px; background: #e5e7eb }",
+                    "no match",
+                    set(),
+                ),
+                "a day picked by its chip": (
+                    '<label class="s"><input type="checkbox"><span class="t">Mon</span></label>',
+                    tracks(on="#86efac"),
+                    "no match",
+                    set(),
+                ),
                 "a square checkbox": (
                     hidden(),
                     tracks(on="#86efac") + ".t { width: 24px !important }",
@@ -1725,15 +2054,41 @@ class RecordsOnAPage(unittest.TestCase):
 
     def test_a_switchs_track_is_no_page_ground_948(self):
         track = '<span style="display: inline-block; width: 44px; height: 24px; background: #767676"></span>'
+        pill = track.replace("height: 24px", "height: 24px; border-radius: 12px")
         self.reads(
             "vault.ground-step",
             {
                 "a track": (
-                    f'<label><input type="checkbox" role="switch">{track}</label>'
+                    f'<label><input type="checkbox" role="switch" class="gone">{track}</label>'
                     f'<button role="switch" style="background: #fff">{track}</button>',
-                    "",
+                    ".gone { position: absolute; opacity: 0 }",
                     "no match",
                     set(),
+                ),
+                "a pill with no switch role": (
+                    f'<label><input type="checkbox" class="gone">{pill}</label>',
+                    ".gone { position: absolute; opacity: 0 }",
+                    "no match",
+                    set(),
+                ),
+                "the switch itself": (
+                    '<label><input type="checkbox" role="switch" class="own"></label>',
+                    ".own { appearance: none; width: 44px; height: 24px; background: #767676 }",
+                    "no match",
+                    set(),
+                ),
+                "a band after a switch": (
+                    f'<label><input type="checkbox" role="switch" class="gone">{track}</label>'
+                    '<section style="background: #999; height: 200px">Rooms</section>',
+                    ".gone { position: absolute; opacity: 0 }",
+                    "fail",
+                    {"page-contrast"},
+                ),
+                "a pill beside the browser's own switch": (
+                    f'<label><input type="checkbox" role="switch">{pill}</label>',
+                    "",
+                    "fail",
+                    {"page-contrast"},
                 ),
                 "a band": (track, "", "fail", {"page-contrast"}),
             },
@@ -1781,7 +2136,6 @@ class RecordsOnAPage(unittest.TestCase):
         box, bar = '<input type="checkbox">', '<progress value="0.5"></progress>'
         action = '<button class="go">Book</button>'
         go = ".go { background: #1d4ed8 }"
-        dark = "@media (prefers-color-scheme: dark) { body { background: #111 } %s }"
         self.reads(
             "vault.native-accent",
             {
@@ -1805,6 +2159,14 @@ class RecordsOnAPage(unittest.TestCase):
                     "fail",
                     {same},
                 ),
+                "one of two action colours": (
+                    box
+                    + action
+                    + '<button class="go" style="background: #fff">Book</button>',
+                    go + "html { accent-color: #1d4ed8 }",
+                    "pass",
+                    set(),
+                ),
                 "faint": (box, "html { accent-color: #fbbf24 }", "fail", {clear}),
                 "faint on a bar": (
                     bar,
@@ -1814,7 +2176,7 @@ class RecordsOnAPage(unittest.TestCase):
                 ),
                 "faint in the dark scheme alone": (
                     box,
-                    "html { accent-color: #1e3a8a }" + dark % "",
+                    "html { accent-color: #1e3a8a }" + DARK % "",
                     "fail",
                     {clear},
                 ),
@@ -1822,7 +2184,7 @@ class RecordsOnAPage(unittest.TestCase):
                     box + action,
                     go
                     + "html { accent-color: #1d4ed8 }"
-                    + dark % "html { accent-color: #60a5fa }",
+                    + DARK % "html { accent-color: #60a5fa }",
                     "pass",
                     set(),
                 ),
@@ -1839,19 +2201,76 @@ class RecordsOnAPage(unittest.TestCase):
         )
 
     def test_a_skeleton_is_a_faint_grey_in_every_colour_it_shows_948(self):
-        least, most, chroma = "shade:least", "shade:most", "shade:chroma"
+        least, most = "shade:least", "shade:most"
+        tint, chroma = "shade:saturation", "shade:chroma"
 
         def block(css):
             return f'<div class="k" style="{css}"></div>'
 
-        dark = "@media (prefers-color-scheme: dark) { body { background: #0f172a } .k { background: %s } }"
         self.reads(
             "vault.skeleton-colour",
             {
                 "a grey": (block("background: #e5e5e5"), "", "pass", set()),
                 "a strong grey": (block("background: #aaa"), "", "fail", {most}),
                 "a grey too faint": (block("background: #fcfcfc"), "", "fail", {least}),
-                "a status tint": (block("background: #fecaca"), "", "fail", {chroma}),
+                "a status tint": (
+                    block("background: #fecaca"),
+                    "",
+                    "fail",
+                    {tint, chroma},
+                ),
+                "a pale violet": (block("background: #d8d0e8"), "", "fail", {chroma}),
+                "a cream": (block("background: #f7f1e6"), "", "pass", set()),
+                "after the page fades in": (
+                    f'<main style="animation: f 0.1s both">{block("background: #e5e5e5")}</main>',
+                    "@keyframes f { from { opacity: 0 } to { opacity: 1 } }",
+                    "pass",
+                    set(),
+                ),
+                "in a group hidden after loading": (
+                    f'<div style="opacity: 0">{block("background: #e5e5e5")}</div>',
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a pale status tint": (
+                    block("background: #fef2f2"),
+                    "",
+                    "fail",
+                    {tint},
+                ),
+                "a blue grey": (block("background: #cbd5e1"), "", "pass", set()),
+                "too faint by its opacity": (
+                    block("background: #ccc; opacity: 0.05"),
+                    "",
+                    "fail",
+                    {least},
+                ),
+                "a strong grey under a light opacity": (
+                    block("background: #aaa; opacity: 0.4"),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a pulse on the group": (
+                    f'<div style="animation: p 1s infinite">{block("background: #e5e5e5")}</div>',
+                    "@keyframes p { 50% { opacity: 0.1 } }",
+                    "fail",
+                    {least},
+                ),
+                "a shimmer's own keyframes": (
+                    '<div class="k over"></div>',
+                    ".k { background: #e5e5e5 } .over::after { content: ''; animation: p 1s infinite }"
+                    " @keyframes p { 50% { background-color: #888 } }",
+                    "fail",
+                    {most},
+                ),
+                "a shimmer at a low opacity": (
+                    '<div class="k over"></div>',
+                    ".k { background: #e5e5e5 } .over::after { content: ''; background: #888; opacity: 0.1 }",
+                    "pass",
+                    set(),
+                ),
                 "hidden after loading": (
                     block("background: #aaa; display: none"),
                     "",
@@ -1887,17 +2306,19 @@ class RecordsOnAPage(unittest.TestCase):
                     block("background: #e5e5e5; animation: p 1s infinite"),
                     "@keyframes p { 50% { background-color: #fecaca } }",
                     "fail",
-                    {chroma},
+                    {tint, chroma},
                 ),
                 "a tinted grey in the dark scheme": (
                     '<div class="k"></div>',
-                    ".k { background: #e5e5e5; height: 9px }" + dark % "#1e293b",
+                    ".k { background: #e5e5e5; height: 9px }"
+                    + DARK % ".k { background: #1e293b }",
                     "pass",
                     set(),
                 ),
                 "a colour in the dark scheme alone": (
                     '<div class="k"></div>',
-                    ".k { background: #e5e5e5; height: 9px }" + dark % "#2a2350",
+                    ".k { background: #e5e5e5; height: 9px }"
+                    + DARK % ".k { background: #2a2350 }",
                     "fail",
                     {chroma},
                 ),
@@ -1905,7 +2326,7 @@ class RecordsOnAPage(unittest.TestCase):
                     block("border: 1px solid #ccc"),
                     "",
                     "not judged",
-                    {least, most, chroma},
+                    {least, most, tint, chroma},
                 ),
             },
             parts={"skeleton": ".k"},
@@ -1915,7 +2336,6 @@ class RecordsOnAPage(unittest.TestCase):
     def test_a_selection_sets_both_colours_clear_of_each_ground_948(self):
         words = "<p>Quiet <b>rooms</b></p>"
         band = '<div style="background: #bfdbfe">Late arrivals</div>'
-        dark = "@media (prefers-color-scheme: dark) { body { background: #111 } %s }"
         self.reads(
             "vault.selection-colour",
             {
@@ -1931,23 +2351,67 @@ class RecordsOnAPage(unittest.TestCase):
                     "pass",
                     set(),
                 ),
+                "both, by two rules": (
+                    words,
+                    "p::selection, p *::selection { background: #bfdbfe }"
+                    " p::selection, p *::selection { color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "its own text colour, set again": (
+                    words,
+                    "p { color: #111 } ::selection { background: #bfdbfe; color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "a text colour on no fill": (
+                    words,
+                    "::selection { background: transparent; color: #dc2626 }",
+                    "fail",
+                    {"selection-set"},
+                ),
+                "none": (words, "p { color: #333 }", "no match", set()),
+                "none, on words whose colour is forced": (
+                    '<p class="forced">Quiet rooms</p><p>by the sea</p>',
+                    ".forced { color: #333 !important }",
+                    "no match",
+                    set(),
+                ),
+                "none, beside words forced inline before them": (
+                    '<p style="color: #333 !important">Quiet rooms</p><p>by the sea</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "none, beside words forced inline after them": (
+                    '<p>Quiet rooms</p><p style="color: #333 !important">by the sea</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a fill alone, on words whose colour is forced": (
+                    words,
+                    "p { color: #111 !important } ::selection { background: #bfdbfe }",
+                    "fail",
+                    {"selection-set"},
+                ),
                 "a fill alone": (
                     words,
                     "::selection { background: #bfdbfe }",
                     "fail",
-                    {"decl:color"},
+                    {"selection-set"},
                 ),
                 "a fill alone, by a variable": (
                     words,
                     ":root { --t: #bfdbfe } ::selection { background: var(--t) }",
                     "fail",
-                    {"decl:color"},
+                    {"selection-set"},
                 ),
                 "a text colour alone": (
                     words,
                     "::selection { color: #111 }",
                     "fail",
-                    {"decl:background"},
+                    {"selection-set"},
                 ),
                 "faint text": (
                     words,
@@ -1963,7 +2427,7 @@ class RecordsOnAPage(unittest.TestCase):
                 ),
                 "lost on the dark ground alone": (
                     words,
-                    "::selection { background: #1c1c1c; color: #fff }" + dark % "",
+                    "::selection { background: #1c1c1c; color: #fff }" + DARK % "",
                     "fail",
                     {"selection-distance"},
                 ),
@@ -2209,6 +2673,24 @@ class Records(unittest.TestCase):
 
 
 class Table(unittest.TestCase):
+    def test_a_name_may_stand_on_a_longer_one_defined_above_it_960(self):
+        (block,) = style.parse(
+            "define $long-name = css:p\ndefine $mid = $long-name, b\nA | $mid | tag | = p\n"
+        )
+        self.assertEqual(block.rules[0].select.text, "css:p, b")
+
+    def test_a_block_under_each_scheme_runs_in_both_948(self):
+        line = "%s | css:p | text | present\n"
+        blocks = style.parse(line % "A" + "under each scheme\n" + line % "B")
+        self.assertEqual(
+            [(b.header, b.given, [r.id for r in b.rules]) for b in blocks],
+            [
+                (style.DEFAULT, {}, ["A"]),
+                (style.DEFAULT, {}, ["B"]),
+                ("under scheme=dark", {"scheme": "dark"}, ["B"]),
+            ],
+        )
+
     def test_a_bad_table_names_its_line(self):
         for text, why in (
             ("A | css:p | $gap | = 0", r"line 1: \$gap is not defined above"),

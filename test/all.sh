@@ -25,6 +25,8 @@ python3 test/planted-faults-runner.test.py
 python3 test/planted-faults-score.test.py
 python3 test/recall.test.py
 python3 test/recall-scoring.test.py
+python3 test/recall-due.test.py
+python3 test/plain-critic.test.py
 python3 test/check-flow-records.test.py	images chromium
 python3 test/check-frames.test.py	chromium
 python3 test/check-overlay.test.py	images chromium
@@ -33,6 +35,7 @@ python3 test/face-profile.test.py	images chromium
 python3 test/contact-sheet.test.py	images chromium
 python3 test/check-layout.test.py	chromium
 python3 test/layout-loads.test.py	chromium
+python3 test/layout-spacing.test.py	chromium
 python3 test/check-access.test.py	images chromium
 python3 test/check-access-contrast.test.py	images chromium
 python3 test/check-access-pointer.test.py	images chromium

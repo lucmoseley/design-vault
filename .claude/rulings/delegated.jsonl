@@ -92,5 +92,12 @@
 {"id":"R938-1","issue":938,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/938#issuecomment-8136070552","governs":["plugin/skills/design-round/scripts/check-access.py"]}
 {"id":"R938-2","issue":938,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/938#issuecomment-8136071218","governs":["plugin/skills/design-round/scripts/access-schemes.py","plugin/skills/design-round/scripts/gate-form.js"]}
 {"id":"R823-1","issue":823,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/823#issuecomment-8130246567","governs":[]}
+{"id":"R958-1","issue":958,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/958#issuecomment-8138676251","governs":["plugin/skills/design-critique/rules/text.md#vault.marker-size"]}
+{"id":"R948-1","issue":948,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/948#issuecomment-8138388515","governs":["plugin/skills/design-round/scripts/check-style.table"]}
+{"id":"R948-2","issue":948,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/948#issuecomment-8138389089","governs":["plugin/skills/design-round/scripts/check-style.table"]}
+{"id":"R948-3","issue":948,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/948#issuecomment-8138828575","governs":["plugin/skills/design-round/scripts/check-style.table"],"supersedes":["R948-2"]}
 {"id":"R826-1","issue":826,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/826#issuecomment-8138373292","governs":["plugin/skills/design-critique/SKILL.md","kits/planted-faults/prompts/WM.md"]}
 {"id":"R909-1","issue":909,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/909#issuecomment-8143593879","governs":[]}
+{"id":"R964-1","issue":964,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/964#issuecomment-8140524992","governs":["plugin/skills/design-critique/SKILL.md","plugin/skills/design-round/references/gate-check.md"]}
+{"id":"R957-1","issue":957,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/957#issuecomment-8139958807","governs":["plugin/skills/design-round/scripts/check-layout.py","plugin/skills/design-round/scripts/layout-spacing.py"]}
+{"id":"R957-2","issue":957,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/957#issuecomment-8139959621","governs":["plugin/skills/design-round/scripts/layout-records.py"]}
