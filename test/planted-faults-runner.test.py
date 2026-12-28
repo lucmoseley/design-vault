@@ -299,6 +299,29 @@ class WholePrompts(unittest.TestCase):
             for words in ("Out of scope: scripts", "No change for the sake of change"):
                 self.assertEqual(words in prompt, hides, critic)
 
+    # #961
+    def test_the_whole_page_critic_holds_no_reasons_and_is_told_of_none(self):
+        work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        runner = load_runner(str(work))
+        packet = work / "packet"
+        (packet / "shots").mkdir(parents=True)
+        for name in ("brief-tone.md", "parts.txt"):
+            (packet / name).write_text("x")
+        runner.fill(work / "run", "WM", packet)
+        self.assertEqual(
+            {f.name for f in (work / "run/rules").iterdir()},
+            {
+                "records.md",
+                "house-principles.md",
+                "first-visit-trust.md",
+                "tone.md",
+                "lenses.md",
+            },
+        )
+        prompt = runner.prompt_for("WM", next(iter(runner.CID)))
+        self.assertNotIn("sections.md", prompt)
+
 
 # #712
 REPLY = (
