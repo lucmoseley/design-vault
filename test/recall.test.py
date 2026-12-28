@@ -457,15 +457,36 @@ class Order(unittest.TestCase):
 
 # #944
 class RuleCut(unittest.TestCase):
-    def test_critics_running_side_by_side_each_get_their_rules(self):
-        kit = Kit()
-        self.addCleanup(shutil.rmtree, kit.tmp)
-        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
-        kit.serve({"findings": []})
-        kit.run("critics", "--critics", "A,B,D,F,O", "--jobs", "5")
-        for critic, held in (("A", 4), ("B", 4), ("D", 6), ("F", 6), ("O", 6)):
-            rules = list((kit.work / f"runs/r1/{critic}/p01/rules").iterdir())
-            self.assertEqual(len(rules), held, critic)
+    def test_a_critic_that_starts_mid_cut_still_gets_every_rule(self):
+        root = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        code = """
+import pathlib, shutil, sys, threading
+import recall
+copy, got, root = shutil.copy, [], pathlib.Path(sys.argv[1])
+late = threading.Thread(target=lambda: got.extend(recall.rule_files("O", root)))
+def slow(*args):
+    if late.ident is None:
+        late.start()
+        late.join(1)
+    return copy(*args)
+shutil.copy = slow
+whole = recall.rule_files("O", root)
+late.join()
+print(len(got), len(whole))
+"""
+        ran = subprocess.run(
+            [sys.executable, "-c", code, root],
+            capture_output=True,
+            text=True,
+            check=True,
+            env={
+                **os.environ,
+                "PYTHONPATH": str(SCRIPT.parent),
+            },
+        )
+        late, whole = ran.stdout.split()
+        self.assertEqual(late, whole)
 
 
 # #829

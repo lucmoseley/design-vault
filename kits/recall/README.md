@@ -17,7 +17,7 @@ This repo is public and the health app is not. Its pages are fetched by commit f
 - `key.json`: the HCB faults.
 - `hcb/<page>/`: the page's HTML, and `shots/`, its full height at 1440 × 900 a slice, frozen on 27 Dec 2026. Where a pane scrolls inside a page, its last shots show that pane scrolled down.
 
-The HCB sample was drawn at random (seed 828) from the mockup-stage landing pages and app screens, one a prompt, before any critic ran. Left out: faults with the brief or the prompt's wording, verdicts naming no part or property, and faults a still of the page cannot show.
+Left out of the HCB faults: faults with the brief or the prompt's wording, verdicts naming no part or property, and faults a still of the page cannot show.
 
 ## Adding a case
 
@@ -41,12 +41,10 @@ The work folder is swept 24 hours after its last write, so tally before then. Ea
 
 ## The regression run
 
-The vault's critics must find at least what one plain critic finds, so what they read is scored again whenever it changes, at most once a day.
-
-- **When it is due.** `python3 kits/recall/tools/recall.py due` hashes what each vault critic is given: its model, its prompt and the rule files cut for it. It prints `recall run due` where a hash is not the last one a `results-*.json` records under `digests`, and none was scored that day. A script, a log or a gallery entry reaches no critic, so changing one makes nothing due. A score of some of the pages, or without the private half, records no hash.
+- **When it is due.** `python3 kits/recall/tools/recall.py due` hashes what each vault critic is given: its model, its prompt and the rule files cut for it. It prints `recall run due` where a hash is not the last one a `results-*.json` records under `digests`, and none was scored that day. A score of some of the pages, or without the private half, records no hash.
 - **Where it shows.** Every session start in this repo runs it with `--file`, which also files one ticket for the run where none is open. It speaks only where the checkout holds `main`'s critic text, and blocks nothing.
 - **What it fails on.** Fewer faults worth fixing a page than one plain run, or clearly fewer than the last scored vault: an exact sign-flip test over pages, p < 0.05. `tally` then files an urgent ticket under #827 with the commits to what critics read since the last scored one. A score of some of the vault's critics files nothing.
-- **What it can see.** Two runs detect a change of about 0.43 faults worth fixing a page. A pass does not show that one record did no harm: taking out every rule record moved the score by only 0.27.
+- **What it can see.** Two runs detect a change of about 0.43 faults worth fixing a page. A pass does not show that one record did no harm (#942).
 
 To run it, on `main` as it stands, in a new `RECALL_WORK`:
 
@@ -55,7 +53,7 @@ To run it, on `main` as it stands, in a new `RECALL_WORK`:
 3. Run `critics` to `real` in order, then `tally --out kits/recall/results-<ticket>.json`.
 4. Commit the results file, and post `regression` and `spent` from it on the run's ticket.
 
-`tally` keeps every critic's replies as `replies-<ticket>.json` in the main checkout's gitignored `private/recall/`, where the next run's `stored` reads them. They quote private pages, so they are never committed. A page added since the last run is scored now, and joins the test against the last vault from the next run.
+`tally` keeps every critic's replies as `replies-<ticket>.json` in the main checkout's gitignored `private/recall/`, where the next run's `stored` reads them. A page added since the last run is scored now, and joins the test against the last vault from the next run.
 
 ## The critics
 
@@ -96,7 +94,7 @@ A round also gives its critics the project's rules, the direction, the tone line
 - **`sign-flip p over pages`** takes each page as one item, all its versions together.
 - **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
 
-`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here) and `results-828.json`'s run of `G`. `results-961.json` scores `W` as it stands, against `K` and `P`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here). The `h` ids are the private pages'.
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here) and `results-828.json`'s run of `G`. `results-961.json` scores `W` as it stands, against `K` and `P`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here). `results-944.json` is the vault as it stands, `W`, `T` and `G`, against `P`, two runs each, in one pool. The `h` ids are the private pages'.
 
 ## Attribution
 
