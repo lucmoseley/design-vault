@@ -307,13 +307,15 @@ class Score(unittest.TestCase):
 
 # #941
 class Order(unittest.TestCase):
-    def test_only_the_whole_page_critic_is_refused_for_no_written_look(self):
+    def test_a_critic_told_to_write_its_look_is_refused_without_one(self):
         kit = Kit()
         self.addCleanup(shutil.rmtree, kit.tmp)
         kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
         kit.serve({"findings": []}, events=[])
-        said = kit.run("critics", "--critics", "W", "--jobs", "1", code=1)
-        self.assertIn("never wrote its list", said.stdout)
+        for critic in "WHIJ":
+            with self.subTest(critic):
+                said = kit.run("critics", "--critics", critic, "--jobs", "1", code=1)
+                self.assertIn("never wrote its list", said.stdout)
         kit.run("critics", "--critics", "O,T", "--jobs", "1")
 
 
@@ -324,13 +326,13 @@ class Variants(unittest.TestCase):
         cls.kit = kit = Kit()
         cls.addClassCleanup(shutil.rmtree, kit.tmp)
         kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
-        kit.serve(*[{"findings": []}] * 8)
-        kit.run("critics", "--critics", "W,A,B,C,D,E,F,O", "--jobs", "1")
-        cls.calls = dict(zip("WABCDEFO", kit.called(), strict=True))
+        kit.serve(*[{"findings": []}] * 11)
+        kit.run("critics", "--critics", "W,A,B,C,D,E,F,O,H,I,J", "--jobs", "1")
+        cls.calls = dict(zip("WABCDEFOHIJ", kit.called(), strict=True))
 
     def held(self, critic):
         folder = pathlib.Path(self.calls[critic]["cwd"])
-        rules = {f.name for f in (folder / "rules").iterdir()}
+        rules = {f.name for f in folder.glob("rules/*")}
         return rules, (folder / "parts.txt").exists()
 
     def test_each_variant_holds_only_the_files_it_is_told_of(self):
@@ -345,10 +347,15 @@ class Variants(unittest.TestCase):
             ("E", {"lenses.md"}, False),
             ("F", every, True),
             ("O", every, True),
+            ("H", {"records.md"}, True),
+            ("I", every - {"sections.md"}, True),
+            ("J", set(), True),
         ):
             self.assertEqual(self.held(critic), (rules, parts), critic)
             prompt = self.calls[critic]["prompt"]
             self.assertEqual("records.md" in prompt, "records.md" in rules, critic)
+            if "sections.md" not in rules:
+                self.assertNotIn("sections.md", prompt, critic)
             self.assertEqual("parts.txt" in prompt, parts, critic)
             self.assertNotIn("{SHOTS}", prompt)
             self.assertIn("reply with only one JSON object", prompt)
@@ -357,13 +364,15 @@ class Variants(unittest.TestCase):
         for words, told in (
             ("No change for the sake of change", "ABCO"),
             ("Out of scope: scripts", "ADO"),
-            ("The `function` records.", "DOW"),
-            ("Severity (impeccable's scale)", "ABCDEOW"),
+            ("The `function` records.", "DHIOW"),
+            ("Severity (impeccable's scale)", "ABCDEHIJOW"),
             ("finishing each step", "ABDO"),
             ("**Look.**", "F"),
-            ("## The look", "W"),
+            ("## The look", "HIJW"),
+            ("rules/", "ABCDEFHIOW"),
+            ("**Tone:**", "ABDIOW"),
         ):
-            said = {c for c in "ABCDEFOW" if words in self.calls[c]["prompt"]}
+            said = {c for c in "ABCDEFHIJOW" if words in self.calls[c]["prompt"]}
             with self.subTest(words):
                 self.assertEqual(said, set(told))
 

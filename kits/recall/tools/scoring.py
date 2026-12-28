@@ -7,7 +7,7 @@ from fractions import Fraction
 
 PLAIN, VAULT, VARIANT = "plain", "vault", "variant"
 ARM = {"P": PLAIN, "W": VAULT, "T": VAULT, "G": VAULT} | dict.fromkeys(
-    "ABCDEFO", VARIANT
+    "ABCDEFHIJO", VARIANT
 )
 LEVELS = {"part": 1, "full": 2}
 MATCHED = (("full", 2), ("full or part", 1))
@@ -145,6 +145,7 @@ def rivals(runs):
     variants = [c for c in runs if ARM[c] == VARIANT]
     pairs = [(VAULT, p) for p in plain if vault_critics(runs)]
     pairs += [(v, r) for v in variants for r in ("P", "W") if r in runs]
+    pairs += [(c, "W") for c in vault_critics(runs) if c != "W" and "W" in runs]
     if runs.get("P", 0) > 1:
         pairs += [(s, "P x2") for s in sides(runs) if s.startswith("P+")]
     return pairs
