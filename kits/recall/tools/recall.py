@@ -5,7 +5,7 @@
   packets   make each page's packet: its shots, brief and parts map
   confirm   a second reader on each known fault: does the page have it?
   critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass),
-            O the earlier whole-page critic, A to F its variants, H to J the variants of W (README.md)
+            O the earlier whole-page critic, A to F its variants, K the W before, H to J its variants (README.md)
   match     three text-only scorers a page: which findings name each known fault
   group     one text-only scorer a page: which findings name the same fault
   real      two readers a page, a third on their splits: is each grouped fault there?
@@ -55,6 +55,7 @@ VAULT_PROMPTS = {"W": "WM", "T": "TM"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
 LENSES = "lenses.md"
 ALL_BUT_RECORDS = (*WHOLE_FILES, LENSES)
+VAULT_RULES = {"W": runner.RULES["WM"], "T": None}
 # #829
 VARIANT_RULES = {
     "A": ALL_BUT_RECORDS,
@@ -68,6 +69,7 @@ VARIANT_RULES = {
     "H": ("records.md",),
     "I": (*ALL_BUT_RECORDS, "records.md"),
     "J": (),
+    "K": None,
 }
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
 MATCHERS = (1, 2, 3)  # guess, #828
@@ -92,7 +94,10 @@ PANES = """() => [...document.querySelectorAll("body *")]
 SCROLL_PANE = """(e) => { e.scrollIntoView({ behavior: "instant", block: "nearest" });
   e.scrollBy({ top: e.clientHeight, behavior: "instant" }); }"""
 
-CLICK = """<script>addEventListener("load", () => document.querySelector({selector}).click());</script>"""
+CLICK = """<script>addEventListener("load", () => {{
+  document.querySelector({selector}).click();
+  document.documentElement.dataset.clicked = "";
+}});</script>"""
 
 SHOTS_LINE = re.compile(r"^- `shots/`: .*$", re.MULTILINE)
 SHOTS = (
@@ -187,7 +192,7 @@ def fetch_private():
         held = [r["id"] for r in got["key"] if r["source"] != "plain13"]
         if sorted(held) != sorted(listed):
             sys.exit(
-                f"comment {comment} holds {', '.join(held)}: pages.json lists {', '.join(listed)}"
+                f"comment {comment} holds {', '.join(held)}: pages.json lists {', '.join(listed)}; make its ids under private.comments match"
             )
         half = {k: half[k] + got[k] for k in half}
     dump(PRIVATE / "pages.json", half["pages"])
@@ -232,6 +237,10 @@ def shoot(page, html, out):
             tab.clock.set_fixed_time(page["clock"])
         tab.goto(html.resolve().as_uri(), wait_until="load")
         tab.wait_for_timeout(SETTLE_MS)
+        if page.get("click") and not tab.query_selector("html[data-clicked]"):
+            sys.exit(
+                f"{page['id']}: click {page['click']} finds nothing on the page; correct it in its comment"
+            )
         full = out / "full.png"
         page_shot.save(tab, str(full))
         scrolled = []
@@ -415,7 +424,7 @@ def run_critic(job):
             valid=lambda parsed: scoring.unanswered(parsed, asked, runner.LOOKED),
         )
     if critic in STORE:
-        prompt, rules = vault_prompt(critic), None
+        prompt, rules = vault_prompt(critic), VAULT_RULES[critic]
     else:
         prompt = (HERE.parent / f"prompts/{critic}.md").read_text()
         rules = VARIANT_RULES[critic]

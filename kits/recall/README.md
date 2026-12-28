@@ -6,8 +6,8 @@ Pages with known faults, and the script that scores the vault's critics on them 
 
 | Part | Faults | Pages | Held in |
 |---|---|---|---|
-| `luc`: what Luc caught by eye on a page a round had passed | 17 | 9 versions of the health app's pages | the private tracker |
-| `luc-unreviewed`: what he caught on a page with no earlier round on record | 6 | 5 versions | the private tracker |
+| `luc`: what Luc caught by eye on a page a round had passed | 17 on 28 Dec 2026 | 9 versions of the health app's pages | the private tracker |
+| `luc-unreviewed`: what he caught on a page with no earlier round on record | 6 on 28 Dec 2026 | 5 versions | the private tracker |
 | `hcb`: what professional judges named in the Human Creativity Benchmark | 51 | 6 landing pages, 6 desktop app screens | here |
 | `plain13`: the high and medium findings of the 13 Dec 2026 plain-critic run, scored only where a second reader agrees | 72 before that reader | 6 of the health pages | the private tracker |
 
@@ -24,9 +24,9 @@ The HCB sample was drawn at random (seed 828) from the mockup-stage landing page
 Each fault Luc names on a page, a `rejected` web-surface row of `data/corrections-log.jsonl`, becomes a case in the turn it is logged, without a question to him. Whatever the project, his cases go on the private tracker:
 
 1. Find the version he judged: its commit, on `main` or a pushed tag, the window he saw it in and the day it showed. Where the set already holds that version, reuse its page id. Where it also holds the fault, go to step 4.
-2. Post a comment on lucmoseley/design-vault-tracker#828 with one json block of `pages` and `key`, in the shape of [the last one](https://github.com/lucmoseley/design-vault-tracker/issues/828#issuecomment-8140584316), taking the next free `h` number for a new page. A page's `repo` is its clone's folder name, and `click`, where the fault shows only after one, the selector to click before the shots. A fault's `source` is `luc` where a round had passed the page, else `luc-unreviewed`; `what` says no more than his words do, and `words` quotes them.
+2. Post a comment on lucmoseley/design-vault-tracker#828 with one json block of `pages` and `key`, in the shape of [the last one](https://github.com/lucmoseley/design-vault-tracker/issues/828#issuecomment-8140584316), taking the next free `h` number for a new page. A page's `repo` is its clone's folder name, and `click`, where the fault shows only after one, the selector to click before the shots. A fault's `source` is `luc` where a round had passed the page, else `luc-unreviewed`; `what` and `where` say no more than his words do, `words` quotes them, and `ticket` is null where he spoke in session.
 3. Add the comment's id and its fault ids to `private.comments` in `pages.json`. Run `recall.py private`, then `recall.py packets --pages <id>`, and check that the shots show the fault.
-4. List the fault ids in the row's `case`. Where the page cannot be rendered, `case` is `none: ` and why.
+4. List the fault ids in the row's `case`. Where no page can be rendered, such as a brief line he reworded, `case` is `none: ` and why.
 
 `node corrections-log.js` refuses such a row with no `case`, or with an id `pages.json` does not list.
 
@@ -60,11 +60,11 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 | `E` | `C` without that paragraph |
 | `F` | the plain critic's task first, then the rules to add what the look missed; none of `O`'s three steps, severity scale, scripts paragraph or "No change" paragraph |
 
-- `H` to `J`, `W` with a smaller rule load (#826). Their prompts are frozen too, so score them again only beside a `W` of the same wording:
+- `K`, the look-first critic that read the records' reasons too (#941), and `H` to `J`, `K` with a smaller rule load (#826). Their prompts are frozen too:
 
-| Variant | `W`, but |
+| Variant | `K`, but |
 |---|---|
-| `I` | no `sections.md`, the records' reasons |
+| `I` | no `sections.md`, the records' reasons: `W`'s prompt and load today |
 | `H` | `records.md` its only rule file, and no tone lens |
 | `J` | no rule file and no tone lens: after the look, a second walk by the same three steps |
 
@@ -80,7 +80,7 @@ A round also gives its critics the project's rules, the direction, the tone line
 - **`sign-flip p over pages`** takes each page as one item, all its versions together.
 - **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
 
-`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` and `results-828.json`'s run of `G`. The `h` ids are the private pages'.
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here) and `results-828.json`'s run of `G`. `results-961.json` scores `W` as it stands, against `K` and `P`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here). The `h` ids are the private pages'.
 
 ## Attribution
 

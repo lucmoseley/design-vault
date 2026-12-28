@@ -84,7 +84,13 @@ RULES = {
     "TN": None,
     "WO": None,
     "WB": None,
-    "WM": None,
+    "WM": [
+        "records.md",
+        "house-principles.md",
+        "first-visit-trust.md",
+        "tone.md",
+        "lenses.md",
+    ],
     "WV0": None,
     "WV1": None,
 }

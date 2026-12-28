@@ -454,6 +454,7 @@
 		"plugin/skills/design-round/scripts/probe.py": "program",
 		"plugin/skills/design-round/scripts/layout-records.py": "library",
 		"plugin/skills/design-round/scripts/layout-loads.py": "library",
+		"plugin/skills/design-round/scripts/layout-spacing.py": "library",
 		"plugin/skills/design-round/scripts/page-icons.py": "library",
 		"plugin/skills/design-round/scripts/motion-access.py": "library",
 		"plugin/skills/design-round/scripts/motion-records.py": "library",

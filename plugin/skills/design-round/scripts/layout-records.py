@@ -9,6 +9,7 @@ if HERE not in sys.path:
 import siblings  # noqa: E402
 
 rule_table = siblings.load(HERE, "rule-table.py")
+spacing = siblings.load(HERE, "layout-spacing.py")
 
 NUMBER = r"(\d+(?:\.\d+)?)"
 Check = collections.namedtuple("Check", "pattern parse needs")
@@ -107,8 +108,90 @@ CHECKS = {
     "short-viewport": Check(rf"under {NUMBER}", _numbers("under"), ()),
     "safe-area": Check(r"none", _none, ()),
     "rtl-layout": Check(r"none", _none, ()),
+    "large-spaces": Check(
+        rf"from {NUMBER}, {NUMBER}-{NUMBER}", _numbers("from", "least", "most"), ()
+    ),
+    "block-space": Check(
+        rf"{NUMBER} from {NUMBER}, {NUMBER} from {NUMBER}, else {NUMBER}, dense {NUMBER}",
+        _numbers("desk", "wide", "tablet", "mid", "phone", "dense"),
+        (),
+    ),
+    "column-lines": Check(r"none", _none, ()),
+    "sibling-gap": Check(
+        rf"small {NUMBER}-{NUMBER}, larger {NUMBER}-{NUMBER}, links {NUMBER}-{NUMBER}",
+        _numbers(
+            "small_lo", "small_hi", "larger_lo", "larger_hi", "link_lo", "link_hi"
+        ),
+        (),
+    ),
+    "control-padding": Check(
+        rf"badge {NUMBER}-{NUMBER} by {NUMBER}-{NUMBER}, icon button {NUMBER}-{NUMBER}, field {NUMBER}-{NUMBER}, cell {NUMBER}-{NUMBER} by {NUMBER}-{NUMBER}, inner {NUMBER}-{NUMBER}",
+        _numbers(
+            "badge_lo",
+            "badge_hi",
+            "badge_top_lo",
+            "badge_top_hi",
+            "icon_lo",
+            "icon_hi",
+            "field_lo",
+            "field_hi",
+            "cell_lo",
+            "cell_hi",
+            "cell_top_lo",
+            "cell_top_hi",
+            "inner_lo",
+            "inner_hi",
+        ),
+        (),
+    ),
+    "box-padding": Check(
+        rf"least {NUMBER}, dense {NUMBER}-{NUMBER}, compact {NUMBER}-{NUMBER}, card {NUMBER}-{NUMBER}, dialog {NUMBER}-{NUMBER}",
+        _numbers(
+            "least",
+            "dense_lo",
+            "dense_hi",
+            "compact_lo",
+            "compact_hi",
+            "card_lo",
+            "card_hi",
+            "dialog_lo",
+            "dialog_hi",
+        ),
+        (),
+    ),
+    "gutter-width": Check(
+        rf"like {NUMBER}-{NUMBER} under {NUMBER}, else {NUMBER}-{NUMBER}, pictures from {NUMBER}, unlike {NUMBER}-{NUMBER}",
+        _numbers(
+            "phone_lo",
+            "phone_hi",
+            "under",
+            "like_lo",
+            "like_hi",
+            "pictures",
+            "unlike_lo",
+            "unlike_hi",
+        ),
+        (),
+    ),
+    "side-margin": Check(
+        rf"{NUMBER}-{NUMBER} under {NUMBER}, {NUMBER}-{NUMBER} under {NUMBER}, else from {NUMBER}",
+        _numbers(
+            "phone_lo", "phone_hi", "small", "tablet_lo", "tablet_hi", "wide", "desk"
+        ),
+        (),
+    ),
+    "column-span": Check(
+        rf"text {NUMBER}/{NUMBER}, side {NUMBER}-{NUMBER} of {NUMBER}, from {NUMBER}",
+        _numbers("text", "whole", "side_lo", "side_hi", "side_of", "from"),
+        (),
+    ),
+    "translated-column": Check(r"none", _none, ()),
 }
-BRIEF = {"kind": ("app", "site"), "page": ("reading", "default", "canvas")}
+BRIEF = {
+    "kind": ("app", "site"),
+    "page": ("reading", "default", "canvas"),
+    "density": ("dense", "open"),  # ruling:R957-2
+}
 # guess, #311
 EDGE = 1
 # Blink lays boxes out in 64ths of a px (LayoutUnit):
@@ -148,7 +231,7 @@ READ_JS = (
     + "  const label = "
     + "%LABEL%"
     + r""";
-  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE, shortLines } = args;
+  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE, shortLines, split: SPLIT } = args;
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
@@ -395,8 +478,9 @@ READ_JS = (
   const letters = (nodes) => nodes.reduce((sum, n) => sum + n.data.trim().length, 0);
   const mostOf = (part, whole) => 2 * letters(part) > letters(whole);
   const contentText = (el) => textNodes(el).filter((n) => !n.parentElement.closest('nav, [role="navigation"]') && !(banner && banner.contains(n)) && !(footer && footer.contains(n)));
+  const lineCount = (rects) => new Set(rects.map((r) => Math.round(r.bottom))).size;
   const isProse = (el) => {
-    const isLong = (p) => new Set(textBoxes(p).map((r) => Math.round(r.bottom))).size > shortLines;
+    const isLong = (p) => lineCount(textBoxes(p)) > shortLines;
     const hasTwin = (p) => [...p.parentElement.children].some((o) => o !== p && o.tagName === p.tagName && o.className === p.className && isParagraph(o) && drawn(o));
     const running = [...el.querySelectorAll('p, div, section')].filter((p) => isParagraph(p) && !p.closest(LISTED) && (isLong(p) || hasTwin(p)));
     return mostOf(textNodes(el).filter((n) => running.some((p) => p.contains(n))), textNodes(el));
@@ -947,6 +1031,9 @@ READ_JS = (
       if (r) notes.logo = { variant: `${images.map((e) => `${place.get(e)} ${e.currentSrc || e.getAttribute('href') || ''}`).join(', ')}${text.length ? ' + text' : ''}`, label: label(logo), aspect: (r.right - r.left) / (r.bottom - r.top) };
     }
   }
+"""
+    + spacing.READ_JS
+    + r"""
   return { faults, seen: [...seen], textColumns, notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel) };
 }
 """

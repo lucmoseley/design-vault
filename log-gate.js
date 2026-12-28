@@ -62,7 +62,7 @@ function gitLog(root, log, fromHead) {
   return git("show", `:${log}`);
 }
 
-function runGate(argv, { log, name, noun, check, report, extra }) {
+function runGate(argv, { log, name, noun, check, report, extra, beside }) {
   let options;
   try {
     options = parseArgs(argv, extra);
@@ -71,23 +71,25 @@ function runGate(argv, { log, name, noun, check, report, extra }) {
     return 2;
   }
   const root = __dirname;
-  let label, text, previousText;
+  let label, text, previousText, besideText;
   try {
     if (options.staged) {
       label = `the staged ${log}`;
       text = gitLog(root, log, false);
       previousText = gitLog(root, log, true);
+      if (beside) besideText = gitIn(root)("show", `:${beside}`);
     } else {
       const file = path.resolve(options.log ?? path.join(root, log));
       label = path.relative(process.cwd(), file) || file;
       text = fs.readFileSync(file, "utf8");
       previousText = options.previous ? fs.readFileSync(path.resolve(options.previous), "utf8") : options.log ? "" : gitLog(root, log, true);
+      if (beside) besideText = fs.readFileSync(path.join(root, beside), "utf8");
     }
   } catch (error) {
     console.error(`${name}: could not read the log — ${error.message.split("\n")[0]}`);
     return 2;
   }
-  const faults = check(text, previousText);
+  const faults = check(text, previousText, besideText);
   if (faults.length) {
     console.error(`${name}: ${label} refused — ${faults.length} fault(s)`);
     for (const f of faults) console.error(`  ${f}`);
