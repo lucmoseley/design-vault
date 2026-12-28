@@ -36,7 +36,6 @@ const GATE = gateFile("gate.md", [
   ["vault.order-whole", { by: "whole-page", stage: "role", reasons: ORDER }],
   ["vault.cta-whole", { by: "whole-page", stage: "function", when: "web-surface and has-cta" }],
   ["vault.motion-whole", { by: "whole-page", stage: "treatment", when: "has-motion" }],
-  ["vault.scale-type", { by: "type", stage: "role" }],
   ["vault.card-build", { by: "builder", stage: "treatment", parts: "card" }],
   ["vault.field-build", { by: "builder", stage: "treatment", parts: "textbox, combobox" }],
   ["vault.edge-build", { by: "builder", stage: "treatment" }],
@@ -49,7 +48,6 @@ const GATE = gateFile("gate.md", [
   ["vault.later-look", { by: "look", stage: "treatment", status: "staged" }],
   ["vault.later-build", { by: "builder", stage: "function", status: "staged" }],
   ["vault.later-whole", { by: "whole-page", stage: "role", status: "staged" }],
-  ["vault.later-type", { by: "type", stage: "role", status: "staged" }],
   ["vault.later-script", { by: "script", stage: "value", script: "check-load.py", status: "staged" }],
   ["vault.print-build", { by: "builder", stage: "role", when: "print" }],
 ]);
@@ -86,7 +84,6 @@ test("a staged record is left out of every reader's list unless --staged is give
     [builder("direction"), "vault.later-build"],
     [builder("build", "--parts", DECLARED({})), "vault.later-build"],
     [["--asset", "web-surface", "--reader", "whole-page"], "vault.later-whole"],
-    [["--asset", "web-surface", "--reader", "type"], "vault.later-type"],
     [["--asset", "web-surface", "--reader", "script"], "vault.later-script"],
   ];
   for (const [args, id] of readers) {
@@ -113,10 +110,10 @@ test("tally reads the list --staged gives, so the critics answer a staged look q
 
 test("the builder's direction stage gives the targets of the function and role records for the asset and facts, whatever answers them, whole-page records included", () => {
   const out = ok(list(builder("direction")));
-  assert.deepEqual(ids(out), ["vault.walk-look", "vault.walk-code", "vault.order-whole", "vault.scale-type"]);
+  assert.deepEqual(ids(out), ["vault.walk-look", "vault.walk-code", "vault.order-whole"]);
   assert.match(out, /^1\. vault\.walk-look \(function\): Build to vault\.walk-look\.\n {3}Applies to: the vault\.walk-look part$/m);
   assert.doesNotMatch(out, /Does vault\.\S+ hold/);
-  assert.deepEqual(ids(ok(list([...builder("direction"), "--fact", "has-cta"]))), ["vault.walk-look", "vault.walk-code", "vault.cta-whole", "vault.order-whole", "vault.scale-type"]);
+  assert.deepEqual(ids(ok(list([...builder("direction"), "--fact", "has-cta"]))), ["vault.walk-look", "vault.walk-code", "vault.cta-whole", "vault.order-whole"]);
   assert.ok(!ids(ok(list(["--asset", "print", "--reader", "builder", "--stage", "direction"]))).includes("vault.walk-look"));
   assert.ok(ids(ok(list(["--asset", "print", "--reader", "builder", "--stage", "direction"]))).includes("vault.print-build"));
 });
@@ -135,10 +132,10 @@ test("a question or target that names `output` is printed with its lookup, which
 test("the build stage adds the treatment records for the parts the candidate declares, every treatment record naming no part, and the builder's own value records", () => {
   const out = ok(list(builder("build", "--parts", DECLARED({ card: ".card" }))));
   assert.deepEqual(ids(out), [
-    "vault.walk-look", "vault.walk-code", "vault.order-whole", "vault.scale-type",
+    "vault.walk-look", "vault.walk-code", "vault.order-whole",
     "vault.card-build", "vault.edge-build", "vault.focus-script", "vault.space-build",
   ]);
-  assert.match(out, /for a candidate with card: 8 record\(s\)/);
+  assert.match(out, /for a candidate with card: 7 record\(s\)/);
 });
 
 test("the build stage reads a parts map's roles as the candidate's parts, and joins it with a declaration", () => {
@@ -237,13 +234,12 @@ test("a device range off the sweep's 320-2560 px, unread, or given outside the f
   refused(builder("direction", "--devices", "1332-1536"), /--rules, --devices and --phone are the finish stage's alone/);
 });
 
-test("the whole-page and type critics' readers give the records each answers, coarse to fine, and the reference sections they cite", () => {
+test("the whole-page critic's reader gives the records it answers, coarse to fine, and the reference sections they cite", () => {
   const out = ok(list(["--asset", "web-surface", "--fact", "has-cta", "--fact", "has-motion", "--reader", "whole-page"]));
   assert.deepEqual(ids(out), ["vault.cta-whole", "vault.order-whole", "vault.motion-whole"]);
   assert.match(out, /^1\. vault\.cta-whole \(function\): Does vault\.cta-whole hold\?$/m);
   assert.match(out, new RegExp(`Reference sections they cite, in skills/:\\n\\n- ${WALK}: vault\\.cta-whole, vault\\.motion-whole\\n- ${ORDER}: vault\\.order-whole\\n$`));
   assert.deepEqual(ids(ok(list(["--asset", "web-surface", "--reader", "whole-page"]))), ["vault.order-whole"]);
-  assert.deepEqual(ids(ok(list(["--asset", "web-surface", "--reader", "type"]))), ["vault.scale-type"]);
 });
 
 test("the script reader gives every record a script answers with its script, an owed one marked so", () => {
@@ -446,11 +442,11 @@ test("list refuses a --parts file that is neither a parts map nor a declaration,
 
 test("list refuses a reader, stage or parts flag given where it does not belong, with exit 2", () => {
   const refusals = [
-    [["--asset", "web-surface", "--reader", "layout"], /--reader is layout, not one of gate, builder, whole-page, type, script/],
+    [["--asset", "web-surface", "--reader", "type"], /--reader is type, not one of gate, builder, whole-page, script/],
     [["--asset", "web-surface", "--reader", "builder"], /--reader builder takes --stage direction, build, finish, not none/],
     [builder("sketch"), /takes --stage direction, build, finish, not sketch/],
     [["--asset", "web-surface", "--stage", "build"], /--stage is the builder's, not --reader gate's/],
-    [["--asset", "web-surface", "--reader", "type", "--look"], /--look, --answered and --pass are the gate list's, not --reader type's/],
+    [["--asset", "web-surface", "--reader", "whole-page", "--look"], /--look, --answered and --pass are the gate list's, not --reader whole-page's/],
     [builder("build"), /--stage build needs the parts the candidate has/],
     [builder("direction", "--parts", PARTS_MAP), /--parts is the build stage's alone/],
   ];

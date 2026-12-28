@@ -147,8 +147,6 @@ class Matched(Round):
         self.write("gate/plain-critic.json", {NAME: {"findings": found, "tokens": 9}})
         whole = finding("Header", "faint menu (vault.contrast), says impeccable")
         self.write("gate/whole-page-findings.json", {"findings": {NAME: [whole]}})
-        typed = finding("Body", "two faces, the type critic's bar")
-        self.write("gate/type-findings.json", {"findings": {NAME: [typed]}})
         parts = [{"id": "p1", "actable": True}, {"id": "p2", "actable": False}]
         self.write(f"{NAME}/parts/parts.json", {"parts": parts})
         by_part = {
@@ -198,7 +196,6 @@ class Matched(Round):
             "plain",
             "whole-page",
             "whole page",
-            "type critic",
             "critic-",
             "vault.",
         )
