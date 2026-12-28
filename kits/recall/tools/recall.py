@@ -5,7 +5,7 @@
   packets   make each page's packet: its shots, brief and parts map
   confirm   a second reader on each known fault: does the page have it?
   critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass),
-            A to F variants of W (README.md)
+            A to F and O variants of W (README.md)
   match     three text-only scorers a page: which findings name each known fault
   group     one text-only scorer a page: which findings name the same fault
   real      two readers a page, a third on their splits: is each grouped fault there?
@@ -50,6 +50,7 @@ import siblings  # noqa: E402
 CRITIC_MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 JUDGE_MODEL = os.environ.get("JUDGE_MODEL", "claude-sonnet-5-6")
 STORE = {"W": "whole-page", "T": "type"}
+VAULT_PROMPTS = {"W": "WM", "T": "TT1"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
 LENSES = "lenses.md"
 ALL_BUT_RECORDS = (*WHOLE_FILES, LENSES)
@@ -61,6 +62,8 @@ VARIANT_RULES = {
     "D": None,
     "E": (LENSES,),
     "F": None,
+    # #941
+    "O": None,
 }
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
 MATCHERS = (1, 2, 3)  # guess, #828
@@ -329,12 +332,11 @@ def questions(look):
 
 
 def vault_prompt(critic):
-    head = (KIT / "prompts/common-head.md").read_text().replace("{EXTRA_FILES}\n", "")
-    head, swapped = SHOTS_LINE.subn(SHOTS, head)
+    name = f"{VAULT_PROMPTS[critic]}.md"
+    prompt, swapped = SHOTS_LINE.subn(SHOTS, (KIT / "prompts" / name).read_text())
     if swapped != 1:
-        raise ValueError("common-head.md names shots/ on no one line")
-    task = (KIT / "prompts" / {"W": "WM.md", "T": "TT1.md"}[critic]).read_text()
-    return head + task
+        raise ValueError(f"{name} names shots/ on no one line")
+    return prompt
 
 
 class Job(NamedTuple):
@@ -357,9 +359,15 @@ def fill(folder, page, *files):
     shutil.copytree(packet / "shots", folder / "shots", dirs_exist_ok=True)
 
 
-def child(folder, prompt, expect, *, model, valid=None):
+def child(folder, prompt, expect, *, model, valid=None, look_first_check=False):
     ok = runner.run_child(
-        folder, prompt, runner.READ_ONLY, expect, valid=valid, model=model
+        folder,
+        prompt,
+        runner.READ_ONLY,
+        expect,
+        valid=valid,
+        model=model,
+        look_first_check=look_first_check,
     )
     runner.log("done" if ok else "FAILED", folder.relative_to(WORK))
     return ok
@@ -404,7 +412,13 @@ def run_critic(job):
     for f in source.iterdir():
         if rules is None or f.name in rules:
             shutil.copy(f, folder / "rules" / f.name)
-    return child(folder, prompt + tail, "findings", model=CRITIC_MODEL)
+    return child(
+        folder,
+        prompt + tail,
+        "findings",
+        model=CRITIC_MODEL,
+        look_first_check=VAULT_PROMPTS.get(critic) in runner.LOOK_FIRST,
+    )
 
 
 def findings(run, critic, page):

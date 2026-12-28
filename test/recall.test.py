@@ -16,6 +16,25 @@ CLAUDE = VAULT / "test/claude-fake.js"
 VERSION = "2.1.358 (Claude Code)"
 CHILD_MODES = ("confirm", "critics", "match", "group", "real")
 CRITICS = ("--critics", "P=2,W,T,G", "--jobs", "1")
+
+
+def event(role, **block):
+    return {"type": role, "message": {"content": [block]}}
+
+
+def shown(name):
+    use = {"id": name, "name": "Read", "input": {"file_path": name}}
+    return [
+        event("assistant", type="tool_use", **use),
+        event("user", type="tool_result", tool_use_id=name, content="x"),
+    ]
+
+
+LOOKED = [
+    *shown("brief.md"),
+    *shown("shots/shot-01.png"),
+    event("assistant", type="text", text="## The look\n\n- Header: too small."),
+]
 PAGE = {"id": "p01", "source": "hcb", "viewport": [400, 300], "brief": "A page."}
 PANE_PAGE = """<!doctype html><title>Pane</title><style>body{margin:0;height:500px}
 div{height:200px;overflow-y:auto}p{margin:0;height:200px}</style>
@@ -101,8 +120,11 @@ class Kit:
             raise AssertionError(f"exit {done.returncode}: {done.stdout}{done.stderr}")
         return done
 
-    def serve(self, *replies):
-        said = [{"text": f"```json\n{json.dumps(r)}\n```"} for r in replies]
+    def serve(self, *replies, events=LOOKED):
+        said = [
+            {"text": f"```json\n{json.dumps(r)}\n```", "events": events}
+            for r in replies
+        ]
         self.write("replies.json", said)
         self.calls = self.tmp / f"calls-{len(list(self.tmp.glob('calls-*')))}.jsonl"
         self.calls.touch()
@@ -282,6 +304,18 @@ class Score(unittest.TestCase):
             self.assertNotIn("{EXTRA_FILES}", call["prompt"])
 
 
+# #941
+class Order(unittest.TestCase):
+    def test_only_the_whole_page_critic_is_refused_for_no_written_look(self):
+        kit = Kit()
+        self.addCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.serve({"findings": []}, events=[])
+        said = kit.run("critics", "--critics", "W", "--jobs", "1", code=1)
+        self.assertIn("never wrote its list", said.stdout)
+        kit.run("critics", "--critics", "O,T", "--jobs", "1")
+
+
 # #829
 class Variants(unittest.TestCase):
     @classmethod
@@ -289,9 +323,9 @@ class Variants(unittest.TestCase):
         cls.kit = kit = Kit()
         cls.addClassCleanup(shutil.rmtree, kit.tmp)
         kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
-        kit.serve(*[{"findings": []}] * 7)
-        kit.run("critics", "--critics", "W,A,B,C,D,E,F", "--jobs", "1")
-        cls.calls = dict(zip("WABCDEF", kit.called(), strict=True))
+        kit.serve(*[{"findings": []}] * 8)
+        kit.run("critics", "--critics", "W,A,B,C,D,E,F,O", "--jobs", "1")
+        cls.calls = dict(zip("WABCDEFO", kit.called(), strict=True))
 
     def held(self, critic):
         folder = pathlib.Path(self.calls[critic]["cwd"])
@@ -309,6 +343,7 @@ class Variants(unittest.TestCase):
             ("D", every, True),
             ("E", {"lenses.md"}, False),
             ("F", every, True),
+            ("O", every, True),
         ):
             self.assertEqual(self.held(critic), (rules, parts), critic)
             prompt = self.calls[critic]["prompt"]
@@ -319,14 +354,15 @@ class Variants(unittest.TestCase):
 
     def test_each_variant_is_told_only_what_the_readme_leaves_it(self):
         for words, told in (
-            ("No change for the sake of change", "ABC"),
-            ("Out of scope: scripts", "AD"),
-            ("The `function` records.", "D"),
-            ("Severity (impeccable's scale)", "ABCDE"),
-            ("finishing each step", "ABD"),
+            ("No change for the sake of change", "ABCO"),
+            ("Out of scope: scripts", "ADO"),
+            ("The `function` records.", "DOW"),
+            ("Severity (impeccable's scale)", "ABCDEOW"),
+            ("finishing each step", "ABDO"),
             ("**Look.**", "F"),
+            ("## The look", "W"),
         ):
-            said = {c for c in "ABCDEF" if words in self.calls[c]["prompt"]}
+            said = {c for c in "ABCDEFOW" if words in self.calls[c]["prompt"]}
             with self.subTest(words):
                 self.assertEqual(said, set(told))
 
