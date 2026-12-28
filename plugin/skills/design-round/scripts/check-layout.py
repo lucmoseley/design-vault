@@ -189,9 +189,8 @@ SHOT_WIDTHS = (
 )  # guess, #501
 # Zoom must reach 200%: https://www.w3.org/WAI/standards-guidelines/act/rules/b4f0c3/
 ZOOM = 2
-# The narrowest width the records call desktop
 DESK_FROM = conditions.BANDS[2][1]
-NO_PAGE = 400  # HTTP's first error status
+NO_PAGE = 400
 SCALE_SLACK = 0.01  # guess, #501
 SCALABLE_WORDS = ("yes", "device-width", "device-height")
 MAX_SCALE_WORDS = ("device-width", "device-height")
@@ -1011,7 +1010,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "snap": records.SNAP,
         "phrase": records.PHRASE,
         "barShare": records.BAR_SHARE,
-        "picture": spacing.PICTURE,
+        "desk": DESK_FROM,
         "split": spacing.SPLIT,
         "icons": page_icons.MEASURES,
         **(

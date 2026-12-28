@@ -6,14 +6,11 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
-loads = siblings.load(HERE, "layout-loads.py")
+loads = siblings.load(HERE, "layout-loads.py")  # ruling:R957-1
 
 # guess, #957: a gap this many times the set's smallest splits it into groups
 SPLIT = 2
-# guess, #957: an image past an interface icon's size makes a column of its own
-PICTURE = 48
 
-# The page half: layout-records.py runs it inside READ_JS, whose helpers it uses.
 READ_JS = r"""
   const num = (value) => parseFloat(value) || 0;
   const RULE = 'hr, [role="separator"]';
@@ -24,8 +21,9 @@ READ_JS = r"""
   const groundOf = (el) => { for (let e = el; e; e = e.parentElement) { const c = css(e).backgroundColor; if (opaque(c)) return c; } return canvas; };
   const edged = once((el) => {
     const s = css(el), fill = s.backgroundColor;
+    if (s.backgroundClip === 'text') return false;
     return (alphaOf(fill) > 0 && fill !== groundOf(el.parentElement)) || s.backgroundImage !== 'none' || s.boxShadow !== 'none' ||
-      (num(s.borderLeftWidth) > 0 && alphaOf(s.borderLeftColor) > 0);
+      ['Left', 'Right', 'Top', 'Bottom'].every((side) => num(s[`border${side}Width`]) > 0 && alphaOf(s[`border${side}Color`]) > 0);
   });
   const isWide = (el) => box(el).width >= vw - EDGE;
   const lineRects = (n) => {
@@ -62,10 +60,13 @@ READ_JS = r"""
   };
   const stackGap = (a, b) => (b.top >= a.bottom - EDGE && Math.min(a.right, b.right) - Math.max(a.left, b.left) > EDGE ? b.top - a.bottom : null);
   const median = (ns) => { const s = ns.slice().sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
-  const linesOf = (el) => new Set(textBoxes(el).map((r) => Math.round(r.bottom))).size;
+  const linesOf = (el) => lineCount(textBoxes(el));
+  const inner = (el) => { const s = css(el), b = box(el); return { left: b.left + num(s.borderLeftWidth), right: b.right - num(s.borderRightWidth), top: b.top + num(s.borderTopWidth), bottom: b.bottom - num(s.borderBottomWidth) }; };
+  const spacesIn = (el, r) => { const b = inner(el); return { left: r.left - b.left, right: b.right - r.right, top: r.top - b.top, bottom: b.bottom - r.bottom }; };
+  const ungrouped = (gaps) => { const least = Math.min(...gaps); return gaps.filter((g) => g < Math.max(least, EDGE) * SPLIT || g <= least + EDGE); };
   const PHRASE_OR_CONTROL = `${BUTTON}, ${FIELD}, span, label, small, b, strong, em, i`;
   const isColumn = (el) => !el.matches(PHRASE_OR_CONTROL) && (linesOf(el) >= 2 ||
-    [el, ...el.querySelectorAll(IMAGE)].some((e) => isPicture(e) && drawn(e) && box(e).width > PICTURE));
+    [el, ...el.querySelectorAll(IMAGE)].some((e) => isPicture(e) && drawn(e) && box(e).width > args.icons.iconMost));
   const panesBeside = (el) => [...navs, ...asides].filter((e) => drawn(e) && !isOverlay(e) && !el.contains(e) && !e.contains(el) && beside(box(e), box(el)));
   const sameKind = (a, b) => alike(a, b) || (a.localName === b.localName && !!a.className && a.className === b.className) || (isPart(a, 'card') && isPart(b, 'card'));
   const autoMargin = (el, side) => el.computedStyleMap().get(`margin-${side}`)?.toString() === 'auto';
@@ -78,7 +79,7 @@ READ_JS = r"""
   if (on('block-space')) {
     const v = lines['block-space'];
     const floor = vw < v.mid ? v.phone : dense ? v.dense : vw < v.wide ? v.tablet : v.desk;
-    const isBlock = (k) => k.matches('section, article, aside, nav, header, footer, [role="region"]') || (k.matches('div, form') && !!k.querySelector('h1, h2, h3'));
+    const isBlock = (k) => (k.matches('nav') && linesOf(k) > 1) || k.matches('section, article, aside, header, footer, [role="region"]') || (k.matches('div, form') && !!k.querySelector('h1, h2, h3'));
     const isRepeated = (k) => (k.matches('article') || isCard(k, vw)) && [...k.parentElement.children].some((o) => o !== k && drawn(o) && sameKind(k, o));
     const blocksIn = (ks) => ks.filter((k) => isBlock(k) && !isRepeated(k));
     const spread = (k) => {
@@ -86,14 +87,14 @@ READ_JS = r"""
       return blocksIn(inside).length > 1 ? inside.flatMap(spread) : [k];
     };
     const kids = contentKids(holderOf(main)).flatMap(spread), blocks = blocksIn(kids);
-    const inner = [];
+    const between = [];
     for (const b of blocks) {
       let e = b;
       for (let k = flowKids(e); k.length === 1; k = flowKids(e)) e = k[0];
       const inks = flowKids(e).map(inkOf).filter(Boolean);
-      for (let i = 1; i < inks.length; i++) { const gap = stackGap(inks[i - 1], inks[i]); if (gap !== null) inner.push(gap); }
+      for (let i = 1; i < inks.length; i++) { const gap = stackGap(inks[i - 1], inks[i]); if (gap !== null) between.push(gap); }
     }
-    const usual = median(inner);
+    const usual = median(between);
     const judge = (a, b, inkA, inkB) => {
       if (!inkA || !inkB || inkA.bleedsBottom || inkB.bleedsTop) return;
       const gap = stackGap(inkA, inkB);
@@ -144,7 +145,7 @@ READ_JS = r"""
     }
   }
 
-  const textInk = (el) => union([...textBoxes(el), ...[el, ...el.querySelectorAll(IMAGE)].filter((e) => isPicture(e) && drawn(e)).map(box)]);
+  const textInk = (el) => union([...textNodes(el).flatMap(lineRects), ...[el, ...el.querySelectorAll(IMAGE)].filter((e) => isPicture(e) && drawn(e)).map(box)]);
   if (on('sibling-gap')) {
     const v = lines['sibling-gap'];
     const itemOf = (el) => (el.matches('li, div, span') && el.childElementCount === 1 && !hasText(el) && !edged(el) && !isPart(el, 'badge', 'tag') ? itemOf(el.firstElementChild) : el);
@@ -153,9 +154,11 @@ READ_JS = r"""
       if (isPart(el, 'badge', 'tag')) return 'small';
       if (el.matches(`${BUTTON}, a[href]`)) return linesOf(el) > 1 ? null : edged(el) ? 'small' : el.querySelector(IMAGE) ? 'plain' : 'link';
       const media = [...el.querySelectorAll(IMAGE)].find((e) => isPicture(e) && drawn(e)), text = union(textBoxes(el));
-      return media && text && !isCard(el, vw) && beside(box(media), text) ? 'media' : null;
+      if (!text || isCard(el, vw)) return null;
+      if (media) return beside(box(media), text) ? 'larger' : null;
+      return !el.matches('section') && !el.querySelector('h1, h2') && linesOf(el) === 2 && flowKids(el).filter((k) => linesOf(k) === 1).length === 2 ? 'larger' : null;
     };
-    const RANGES = { small: [v.small_lo, v.small_hi], media: [v.media_lo, v.media_hi], link: [v.link_lo, v.link_hi] };
+    const RANGES = { small: [v.small_lo, v.small_hi], larger: [v.media_lo, v.media_hi], link: [v.link_lo, v.link_hi] };
     for (const p of all) {
       if (p.childElementCount < 3 || !drawn(p)) continue;
       const kids = [...p.children].filter((c) => drawn(c) && !/absolute|fixed/.test(css(c).position));
@@ -176,11 +179,11 @@ READ_JS = r"""
       const down = rows.slice(1).map((r, i) => union(r).top - union(rows[i]).bottom);
       for (const gaps of [across, kind === 'link' ? [] : down]) {
         if (!gaps.length || gaps.every((g) => g <= EDGE)) continue;
-        const least = Math.min(...gaps), own = gaps.filter((g) => g < Math.max(least, EDGE) * SPLIT || g <= least + EDGE);
+        const least = Math.min(...gaps), most = Math.max(...ungrouped(gaps));
         seen.add('sibling-gap');
-        const most = Math.max(...own), range = RANGES[kind];
+        const range = RANGES[kind];
         if (most - least > EDGE) fault('sibling-gap', label(p), `spaces its ${kids.length} like items ${px(least)} to ${px(most)} apart, not one gap`);
-        else if (range && outside(least, ...range)) fault('sibling-gap', label(p), `spaces its ${kids.length} ${{ small: 'small items', media: 'rows with media', link: 'text links' }[kind]} ${px(least)} apart, outside ${range.join('–')} px`);
+        else if (range && outside(least, ...range)) fault('sibling-gap', label(p), `spaces its ${kids.length} ${{ small: 'small items', larger: 'larger items', link: 'text links' }[kind]} ${px(least)} apart, outside ${range.join('–')} px`);
       }
     }
   }
@@ -189,8 +192,6 @@ READ_JS = r"""
   if (icons) {
     const v = lines['control-padding'];
     const drawnIcons = icons.interfaceIcons().filter(drawn);
-    const inner = (el) => { const s = css(el), b = box(el); return { left: b.left + num(s.borderLeftWidth), right: b.right - num(s.borderRightWidth), top: b.top + num(s.borderTopWidth), bottom: b.bottom - num(s.borderBottomWidth) }; };
-    const spacesIn = (el, r) => { const b = inner(el); return { left: r.left - b.left, right: b.right - r.right, top: r.top - b.top, bottom: b.bottom - r.bottom }; };
     const judge = (el, what, spaces, ranges) => {
       seen.add('control-padding');
       const bad = Object.entries(spaces).filter(([side, n]) => outside(n, ...ranges[side]));
@@ -238,9 +239,11 @@ READ_JS = r"""
       labelled.push(...cells);
     }
     for (const icon of drawnIcons) {
-      const holder = labelled.find((el) => el.contains(icon)), beside = holder && icons.labelOf(icon);
-      if (!beside || !holder.contains(beside.near.el)) continue;
-      if (outside(beside.gap, v.inner_lo, v.inner_hi)) fault('control-padding', label(holder), `sets its icon ${px(beside.gap)} from its label, outside ${v.inner_lo}–${v.inner_hi} px`);
+      const holder = labelled.find((el) => el.contains(icon)), control = icon.closest(`${BUTTON}, a[href]`);
+      if (!holder || (control && !control.contains(holder) && (control.matches(BUTTON) || edged(control)))) continue;
+      const named = icons.labelOf(icon);
+      if (!named || !holder.contains(named.near.el)) continue;
+      if (outside(named.gap, v.inner_lo, v.inner_hi)) fault('control-padding', label(holder), `sets its icon ${px(named.gap)} from its label, outside ${v.inner_lo}–${v.inner_hi} px`);
     }
   }
 
@@ -249,10 +252,15 @@ READ_JS = r"""
     const SMALL_BOX = `${BUTTON}, ${FIELD}, label, summary, option, mark, kbd, code, table, thead, tbody, tfoot, tr, td, th, [role="tab"], [role="option"], [role="menuitem"], [role="switch"], body, html`;
     const COMPACT = '[role="toolbar"], [role="tooltip"], [role="note"], [role="alert"], [role="status"], [popover]';
     const DIALOG = 'dialog, [role="dialog"], [role="alertdialog"]';
-    const kindOf = (el) => (isPart(el, 'dialog') || el.matches(DIALOG) ? 'dialog' : isPart(el, 'card') ? 'card' : el.matches(COMPACT) ? 'compact' : null);
-    const RANGES = { dialog: [v.dialog_lo, v.dialog_hi], card: [v.card_lo, v.card_hi], compact: [v.compact_lo, v.compact_hi] };
+    const room = contentWidth(holderOf(main));
+    const panelOf = (el) => {
+      if (vw >= args.desk && main.contains(el) && el.matches('div, section, form, aside, [role="region"]') && el.querySelector('h1, h2') && box(el).width >= room - EDGE) return 'wide';
+      return el.matches('section, aside, form, [role="region"]') && el.querySelector('h1, h2, h3') ? 'panel' : null;
+    };
+    const kindOf = (el) => (isPart(el, 'dialog') || el.matches(DIALOG) ? 'dialog' : isPart(el, 'card') ? 'card' : el.matches(COMPACT) ? 'compact' : panelOf(el));
+    const RANGES = { dialog: [v.dialog_lo, v.dialog_hi], wide: [v.dialog_lo, v.dialog_hi], card: [v.card_lo, v.card_hi], panel: [v.card_lo, v.card_hi], compact: [v.compact_lo, v.compact_hi] };
     const held = new Map();
-    for (const n of textNodes(document.body)) {
+    for (const n of textNodes(document.body).filter((t) => !t.parentElement.closest('legend'))) {
       let e = n.parentElement;
       while (e && e !== document.body && !edged(e)) e = e.parentElement;
       if (!e || e === document.body) continue;
@@ -264,10 +272,10 @@ READ_JS = r"""
     for (const [el, nodes] of held) {
       const kind = kindOf(el);
       if (isWide(el) || el.matches(SMALL_BOX) || isPart(el, 'badge', 'tag') || /^inline$/.test(css(el).display) || isFlush(el)) continue;
-      const rects = nodes.flatMap(lineRects), tallest = new Set(rects.map((r) => Math.round(r.bottom))).size;
-      if (!kind && (el.matches(`a[href], ${LISTED}`) ? tallest < 2 : tallest < 2 && box(el).width < contentWidth(el.parentElement) - EDGE)) continue;
+      const rects = nodes.flatMap(lineRects), lines = lineCount(rects);
+      if (!kind && (el.matches(`a[href], ${LISTED}`) ? lines < 2 : lines < 2 && box(el).width < contentWidth(el.parentElement) - EDGE)) continue;
       const s = css(el), b = box(el), t = union(rects);
-      const spaces = { left: t.left - b.left - num(s.borderLeftWidth), right: b.right - num(s.borderRightWidth) - t.right, top: t.top - b.top - num(s.borderTopWidth), bottom: b.bottom - num(s.borderBottomWidth) - t.bottom };
+      const spaces = spacesIn(el, t);
       if (nodes.some((n) => sideways(n.parentElement))) { delete spaces.left; delete spaces.right; }
       if (el.scrollHeight > el.clientHeight + EDGE && css(el).overflowY !== 'visible') { delete spaces.top; delete spaces.bottom; }
       if (!Object.keys(spaces).length) continue;
@@ -275,7 +283,7 @@ READ_JS = r"""
       const [lo, hi] = dense ? [v.dense_lo, v.dense_hi] : RANGES[kind] || [v.least, Infinity];
       const near = Object.entries(spaces).filter(([, n]) => n < lo - EDGE);
       const least = Math.min(...Object.values(spaces)), mid = b.left + b.width / 2, centred = rects.every((r) => Math.abs((r.left + r.right) / 2 - mid) <= EDGE);
-      const what = `as ${dense ? 'a box in a dense view' : { dialog: 'a dialog', card: 'a card', compact: 'a compact box' }[kind] || 'a box'}`;
+      const what = `as ${dense ? 'a box in a dense view' : { dialog: 'a dialog', wide: 'a page-wide panel', card: 'a card', panel: 'a panel', compact: 'a compact box' }[kind] || 'a box'}`;
       if (near.length) fault('box-padding', label(el), `sets its text ${near.map(([side, n]) => `${px(n)} from its ${side} edge`).join(', ')}, under ${lo} px, ${what}`);
       else if (least > hi + EDGE && !centred) fault('box-padding', label(el), `sets its text ${px(least)} from its nearest edge, over ${hi} px, ${what}`);
       if (kind && !centred) {
@@ -298,15 +306,16 @@ READ_JS = r"""
       if (!(grid || (/flex/.test(s.display) && /^row/.test(s.flexDirection))) || !drawn(p) || p.closest('nav, [role="navigation"], [role="toolbar"], table') || (banner && banner.contains(p))) continue;
       const kids = flowKids(p);
       if (kids.length < 2 || !kids.every(isColumn)) continue;
-      const gaps = [];
+      const gaps = [], held = new Map(kids.map((k) => [k, edged(k) || isPicture(k) ? box(k) : insetByPadding(k)]));
       for (const a of kids) {
         const right = kids.filter((b) => b !== a && vOverlap(box(a), box(b)) && box(b).left >= box(a).right - EDGE).sort((x, y) => box(x).left - box(y).left)[0];
-        if (right && !['left', 'right'].some((side) => autoMargin(a, side) || autoMargin(right, side))) gaps.push(box(right).left - box(a).right);
+        if (right && !['left', 'right'].some((side) => autoMargin(a, side) || autoMargin(right, side))) gaps.push(held.get(right).left - held.get(a).right);
       }
       if (!gaps.length || gaps.every((g) => g <= EDGE)) continue;
       seen.add('gutter-width');
-      const least = Math.min(...gaps), most = Math.max(...gaps);
-      const pictures = kids.every((k) => !textBoxes(k).length), like = kids.every((k) => k === kids[0] || sameKind(kids[0], k));
+      const least = Math.min(...gaps), most = Math.max(...ungrouped(gaps));
+      const wordless = kids.filter((k) => !textBoxes(k).length).length, pictures = wordless === kids.length;
+      const like = (pictures || !wordless) && kids.every((k) => k === kids[0] || sameKind(kids[0], k));
       const range = pictures ? [v.pictures, Infinity] : like ? (vw < v.under ? [v.phone_lo, v.phone_hi] : [v.like_lo, v.like_hi]) : [v.unlike_lo, v.unlike_hi];
       if (!grid && most - least > EDGE) fault('gutter-width', label(p), `sets its ${kids.length} columns ${px(least)} to ${px(most)} apart, not one gutter`);
       else if (outside(least, ...range)) fault('gutter-width', label(p), `sets its ${kids.length} ${pictures ? 'pictures' : like ? 'like columns' : 'unlike columns'} ${px(least)} apart, ${range[1] === Infinity ? `under ${range[0]} px` : `outside ${range.join('–')} px`}`);
@@ -317,7 +326,17 @@ READ_JS = r"""
     const v = lines['side-margin'];
     const [lo, hi] = vw < v.small ? [v.phone_lo, v.phone_hi] : vw < v.wide ? [v.tablet_lo, v.tablet_hi] : [v.desk, Infinity];
     const rails = [...navs, ...asides].filter((e) => drawn(e) && isRail(box(e)));
-    const capHeld = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) { const m = css(e).maxWidth; if (m !== 'none' && !m.endsWith('%') && box(e).width >= num(m) - EDGE) return true; } return false; };
+    const centred = (el) => {
+      for (let e = el; e && e !== document.body; e = e.parentElement) {
+        const p = e.parentElement, room = insetByPadding(p), group = /flex|grid/.test(css(p).display) ? flowKids(p) : [e];
+        const free = (side, margin) => side - (autoMargin(e, margin) ? 0 : num(css(e)[margin === 'left' ? 'marginLeft' : 'marginRight']));
+        const u = union(group.map(box));
+        if (!u) continue;
+        const left = free(u.left - room.left, 'left'), right = free(room.right - u.right, 'right');
+        if (left > EDGE && Math.abs(left - right) <= 2 * EDGE) return true;
+      }
+      return false;
+    };
     for (const region of new Set([banner, main, footer])) {
       if (!region || !drawn(region) || (region !== main && isRail(box(region)))) continue;
       const own = (e) => !(region === main && [banner, footer].some((o) => o && o !== region && o.contains(e))) && !rails.some((r) => r !== region && r.contains(e)) &&
@@ -336,7 +355,7 @@ READ_JS = r"""
       const starts = texts.map((n) => blockOf(n.parentElement)).map((e) => [e, insetByPadding(e).left])
         .concat([...region.querySelectorAll('*')].filter((e) => drawn(e) && !isWide(e) && (isPicture(e) || edged(e))).map((e) => [e, box(e).left]));
       const [first, at] = starts.reduce((a, b) => (b[1] < a[1] ? b : a));
-      if (at > hi + EDGE && !capHeld(first)) fault('side-margin', label(first), `starts its content ${px(at)} from the viewport's left edge, over ${hi} px`);
+      if (at > hi + EDGE && !centred(first)) fault('side-margin', label(first), `starts its content ${px(at)} from the viewport's left edge, over ${hi} px`);
     }
   }
 
@@ -348,7 +367,7 @@ READ_JS = r"""
     const m = mainBox();
     const wide = (el, r, what) => {
       seen.add('column-span');
-      if (r.right - r.left > cap + EDGE) fault('column-span', label(el), `spans ${px(r.right - r.left)} with ${what}, past ${v.text} of ${v.whole} columns of a ${px(page)} page`);
+      if (r.right - r.left > Math.max(cap, brief.page === 'reading' ? c.reading : 0) + EDGE) fault('column-span', label(el), `spans ${px(r.right - r.left)} with ${what}, past ${v.text} of ${v.whole} columns of a ${px(page)} page`);
     };
     for (const p of main.querySelectorAll('p, div, section')) {
       if (!isParagraph(p) || !drawn(p) || p.closest(`${LISTED}, table, form`) || inItem(p) || asides.some((a) => a.contains(p))) continue;
@@ -381,18 +400,32 @@ SPACES_JS = (
     + loads.HEAD_JS
     + r"""
   const out = {};
-  [...document.body.querySelectorAll('*')].forEach((el, i) => {
+  const all = [...document.body.querySelectorAll('*')];
+  const covered = Math.max(0, ...all.filter((e) => getComputedStyle(e).position === 'fixed' && drawn(e) && Math.abs(box(e).top) <= EDGE && box(e).width >= innerWidth / 2 && box(e).height < innerHeight / 2).map((e) => box(e).bottom));
+  const clear = (n, from) => (n > 0 ? n - Math.max(0, Math.min(n, covered - Math.max(from, 0))) : n);
+  const bare = (s) => s.backgroundColor === 'rgba(0, 0, 0, 0)' && s.backgroundImage === 'none';
+  const flows = (s) => !/^(inline|contents|table)|none/.test(s.display) && !/absolute|fixed/.test(s.position);
+  all.forEach((el, i) => {
     if (el.closest('svg') || !drawn(el) || pinnedBox(el) || Math.abs(box(el).height - innerHeight) <= EDGE) return;
     const s = getComputedStyle(el);
     if (/^(inline|contents|table-row|table-row-group)$/.test(s.display)) return;
     const auto = (side) => el.computedStyleMap().get(`margin-${side}`)?.toString() === 'auto';
     const stacks = (/flex/.test(s.display) && /^column/.test(s.flexDirection)) || (/grid/.test(s.display) && s.gridTemplateColumns.split(/\s+/).length === 1);
-    const spaces = { 'padding above': s.paddingTop, 'padding below': s.paddingBottom, 'margin above': auto('top') ? 0 : s.marginTop,
-      'margin below': auto('bottom') ? 0 : s.marginBottom, gap: stacks ? s.rowGap : 0 };
-    for (const [name, value] of Object.entries(spaces)) {
-      const n = parseFloat(value) || 0;
-      if (n > 0) out[[i, el.localName, el.getAttribute('class') || '', name].join(' ')] = [label(el), name, n];
-    }
+    const num = (value) => parseFloat(value) || 0, r = box(el), spaces = {};
+    const above = num(s.paddingTop), below = num(s.paddingBottom);
+    if (el.clientHeight - above - below > EDGE) Object.assign(spaces, { 'padding above': clear(above, r.top), 'padding below': below });
+    if (!auto('top')) spaces['margin above'] = clear(num(s.marginTop), r.top - num(s.marginTop));
+    if (!auto('bottom')) spaces['margin below'] = num(s.marginBottom);
+    if (stacks) spaces.gap = num(s.rowGap);
+    const put = (name, n, most) => { out[[i, el.localName, el.getAttribute('class') || '', name].join(' ')] = [label(el), name, n, most]; };
+    for (const [name, n] of Object.entries(spaces)) put(name, n, 0);
+    let next = el.nextElementSibling;
+    while (next && !drawn(next)) next = next.nextElementSibling;
+    if (!next || !flows(s)) return;
+    const t = getComputedStyle(next), apart = box(next).top - r.bottom;
+    if (!flows(t) || apart < -EDGE || !bare(s) || !bare(t)) return;
+    const parts = [below, apart, num(t.paddingTop)];
+    put('space to the next block', parts.reduce((a, b) => a + b), Math.max(...parts));
   });
   return out;
 }
@@ -416,17 +449,14 @@ LANGUAGES_JS = r"""
 
 STATUS_JS = "() => performance.getEntriesByType('navigation')[0]?.responseStatus || 0"
 
-# The scripts whose words CSS lets a line break inside:
-# https://www.w3.org/TR/css-text-3/#line-breaking
 WORDS_JS = (
     r"(EDGE) => {"
     + loads.HEAD_JS
     + r"""
-  const BREAKS_ANYWHERE = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
+  const UNSPACED = /[\p{sc=Han}\p{sc=Hiragana}\p{sc=Katakana}\p{sc=Hangul}\p{sc=Thai}\p{sc=Lao}\p{sc=Khmer}\p{sc=Myanmar}]/u;
   const blockOf = (el) => { let e = el; while (e !== document.body && /^(inline|contents|ruby)$/.test(getComputedStyle(e).display)) e = e.parentElement; return e; };
   const range = document.createRange(), out = new Map();
   let held = false;
-  // A range that starts a line takes in the hyphen drawn at the line before's end.
   const glyph = (n, i) => { range.setStart(n, i); range.setEnd(n, i + 1); return [...range.getClientRects()].pop(); };
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -438,11 +468,11 @@ WORDS_JS = (
     const hyphenates = getComputedStyle(el).hyphens === 'auto' && !!el.closest('[lang]')?.lang;
     const room = block.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
     for (const m of n.data.matchAll(/[\p{L}\p{M}\p{N}]+/gu)) {
-      if (m[0].length < 2 || BREAKS_ANYWHERE.test(m[0])) continue;
+      if (m[0].length < 3 || UNSPACED.test(m[0])) continue;
       range.setStart(n, m.index);
       range.setEnd(n, m.index + m[0].length);
       const rects = [...range.getClientRects()].filter((r) => r.width > 0);
-      const [start, end] = rects.length > 1 ? [m.index, m.index + m[0].length - 1].map((i) => glyph(n, i)) : [];
+      const [start, end] = rects.length > 1 ? [m.index + 1, m.index + m[0].length - 1].map((i) => glyph(n, i)) : [];
       const broken = !!start && end.top > (start.top + start.bottom) / 2;
       if (broken && !hyphenates) out.set(block, [m[0], 'breaks']);
       else if (!broken && rects.length && room > 0 && Math.max(...rects.map((r) => r.width)) > room + EDGE) out.set(block, [m[0], 'overflows']);
@@ -457,11 +487,11 @@ WORDS_JS = (
 
 def space_faults(wide, narrow, v, *, edge):
     out, seen = [], False
-    for key, (_, name, desk) in wide.items():
-        if desk < v["from"] or key not in narrow:
+    for key, (_, name, desk, part) in wide.items():
+        if desk < v["from"] or part >= v["from"] or key not in narrow:
             continue
         seen = True
-        subject, _, phone = narrow[key]
+        subject, _, phone, _ = narrow[key]
         if desk * v["least"] - edge <= phone <= desk * v["most"] + edge:
             continue
         out.append(

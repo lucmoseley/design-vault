@@ -188,7 +188,7 @@ CHECKS = {
 BRIEF = {
     "kind": ("app", "site"),
     "page": ("reading", "default", "canvas"),
-    "density": ("dense", "open"),
+    "density": ("dense", "open"),  # ruling:R957-2
 }
 # guess, #311
 EDGE = 1
@@ -229,7 +229,7 @@ READ_JS = (
     + "  const label = "
     + "%LABEL%"
     + r""";
-  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE, shortLines, picture: PICTURE, split: SPLIT } = args;
+  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE, shortLines, split: SPLIT } = args;
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
@@ -476,8 +476,9 @@ READ_JS = (
   const letters = (nodes) => nodes.reduce((sum, n) => sum + n.data.trim().length, 0);
   const mostOf = (part, whole) => 2 * letters(part) > letters(whole);
   const contentText = (el) => textNodes(el).filter((n) => !n.parentElement.closest('nav, [role="navigation"]') && !(banner && banner.contains(n)) && !(footer && footer.contains(n)));
+  const lineCount = (rects) => new Set(rects.map((r) => Math.round(r.bottom))).size;
   const isProse = (el) => {
-    const isLong = (p) => new Set(textBoxes(p).map((r) => Math.round(r.bottom))).size > shortLines;
+    const isLong = (p) => lineCount(textBoxes(p)) > shortLines;
     const hasTwin = (p) => [...p.parentElement.children].some((o) => o !== p && o.tagName === p.tagName && o.className === p.className && isParagraph(o) && drawn(o));
     const running = [...el.querySelectorAll('p, div, section')].filter((p) => isParagraph(p) && !p.closest(LISTED) && (isLong(p) || hasTwin(p)));
     return mostOf(textNodes(el).filter((n) => running.some((p) => p.contains(n))), textNodes(el));

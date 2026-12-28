@@ -54,7 +54,6 @@ SPACING_MODES = (
     "column-span",
     "translated-column",
 )
-# The live table less the modes layout-spacing.test.py covers
 TIER01 = os.path.join(SCRATCH.name, "tier01.table")
 pathlib.Path(TIER01).write_text(
     "".join(
