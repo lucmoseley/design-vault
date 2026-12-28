@@ -35,6 +35,8 @@ label, input, select, textarea { display: block; }
 /* fault: vault.orientation: a tablet's landscape asks for the device to be turned */
 @media (orientation: landscape) and (min-width: 1000px) and (max-width: 1100px) { body::before { content: "Please rotate your device"; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.big-dots { list-style: none; }
+.big-dots li::before { content: ""; display: inline-block; width: 18px; height: 18px; background: currentColor; }
 .odd-markers { list-style-position: inside; }
 .odd-markers ::marker { font-size: 24px; color: #c0392b; }
 .code { counter-reset: line; }
@@ -103,6 +105,8 @@ label, input, select, textarea { display: block; }
 <!-- fault: vault.marker-outside: a marker inside its text -->
 <!-- fault: vault.list-item-space: short items with no space between them -->
 <ol class="odd-markers" data-fault="vault.list-item-space:1"><li data-fault="vault.marker-size:1 vault.marker-colour:1 vault.marker-outside:1">Dorm</li><li>Twin</li></ol>
+<!-- fault: vault.marker-size: a drawn dot larger than a bullet -->
+<ul class="big-dots" role="list"><li data-fault="vault.marker-size:2">Dorm</li></ul>
 <!-- fault: vault.unstyled-list-role: a list with its bullets removed and no role -->
 <ul style="list-style: none"><li data-fault="vault.unstyled-list-role:1">Beach</li></ul>
 <!-- fault: vault.list-indent: an indent narrower than its bullet -->
