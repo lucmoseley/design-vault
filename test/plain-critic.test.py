@@ -261,6 +261,14 @@ class Logged(Round):
         self.call("log")
         self.assertEqual(len(self.log.read_text().splitlines()), 1)
 
+    def test_the_vaults_main_checkout_is_never_written(self):
+        self.only()
+        main = pathlib.Path(self.tmp.name) / "main"
+        (main / ".git").mkdir(parents=True)
+        self.log = main / "data/log.jsonl"
+        self.assertIn("takes no commits", self.call("log", code=1))
+        self.assertFalse(self.log.exists())
+
     def test_an_open_fault_or_a_second_row_is_refused(self):
         self.only(finding("Hero", "faint") | {"outcome": None})
         self.assertIn("outcome None", self.call("log", code=1))

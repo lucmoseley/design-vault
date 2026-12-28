@@ -96,11 +96,20 @@ test("a table row for another round's candidate is owed nothing, nor is one in a
 
 test("a machine with no vault, or one behind, is told how to get the plain critic (#943)", (t) => {
   assert.match(record(t, RECORD, { vault: false }), /clone lucmoseley\/design-vault/);
-  assert.match(record(t, RECORD, { script: false }), /pull --ff-only/);
+  assert.match(record(t, RECORD, { script: false }), /up to origin\/main first/);
 });
 
-test("a log line that is not JSON refuses a round record (#943)", (t) => {
-  assert.equal(hook(t, post, { files: { "record.md": RECORD }, rows: "<<<<<<< HEAD\n" }).status, 1);
+test("a broken row for the round's ticket refuses its record, and another broken line does not (#943)", (t) => {
+  const files = { "record.md": RECORD };
+  const whole = [rowOf("v1-arches"), rowOf("v2-water")].map((r) => `${JSON.stringify(r)}\n`).join("");
+  assert.equal(hook(t, post, { files, rows: `${whole}{"ticket":"lucmoseley/mmm-infra#9",\n` }).status, 1);
+  assert.equal(record(t, RECORD, { rows: `<<<<<<< HEAD\n${whole}` }), null);
+});
+
+test("a row in a worktree of the vault, not yet landed, counts (#943)", (t) => {
+  const waiting = [rowOf("v1-arches"), rowOf("v2-water")].map((r) => `${JSON.stringify(r)}\n`).join("");
+  const files = { "record.md": RECORD, "design-vault/.claude/worktrees/r2/data/plain-critic-log.jsonl": waiting };
+  assert.equal(guard(t, post, { files }), null);
 });
 
 test("what it cannot check it allows and says so, and an unrelated command starts no node (#943)", (t) => {
