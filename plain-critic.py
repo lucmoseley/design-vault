@@ -7,7 +7,7 @@
           their sources taken off; what only the plain critic found goes into gate/plain-only.json
   log     once every plain-only fault has its outcome, one row a candidate into data/plain-critic-log.jsonl
 
-design-round's references/gate-check.md §4a says when each runs. All three read <round folder>/gate/plain-round.json:
+design-round's references/gate-check.md §3 and §4a say when each runs. All three read <round folder>/gate/plain-round.json:
 
   { "project": "mmm-infra", "ticket": "lucmoseley/mmm-infra#9", "round": 2, "asset": "web-surface",
     "model": <the critics' model id>, "brief": <what it is; who uses it and on what screen>, "stand_ins": [<line>],
@@ -18,7 +18,9 @@ match reads gate/plain-critic.json; gate/whole-page-findings.json and gate/type-
 { <candidate>: [{ "where", "fault", "severity" }] } }; every critic-*.json and settle-*.json; answered.json and
 before-*.json, each `fail` there giving its `fault`; and, for vault.affordance, <candidate>/parts/parts.json.
 
-A candidate already in a mode's file is skipped, so a rerun resumes and a re-check never runs the plain critic again.
+A candidate already in run's or match's file is skipped, so a rerun resumes and a re-check never runs the plain critic
+again; a second log is refused. match also reads gate/look.txt, and is refused while a gate critic has left a question on
+it unanswered.
 JUDGE_MODEL sets the matcher's model, claude-sonnet-5-6 by default. Children work in .claude/tmp/plain-critic/, or
 $PLAIN_CRITIC_WORK, where a canary must hold first (calibration-critic.js --canary, run here when it is due).
 
@@ -27,6 +29,7 @@ Exits 0 done / 1 refused or a child failed, saying why / 2 bad usage.
 
 import argparse
 import datetime
+import hashlib
 import json
 import os
 import pathlib
@@ -42,9 +45,9 @@ WORK = pathlib.Path(
 ).resolve()
 os.environ["RECALL_WORK"] = str(WORK)
 sys.path.insert(0, str(VAULT / "kits/recall/tools"))
-import recall
-import runner
-import scoring
+import recall  # noqa: E402
+import runner  # noqa: E402
+import scoring  # noqa: E402
 
 LOG = VAULT / "data/plain-critic-log.jsonl"
 FIELDS = (
@@ -76,11 +79,20 @@ SHOTS = (
 )
 PARTS_QUESTION = runner.PARTS_QUESTION
 GATE_CRITICS = tuple(f"critic-{c}" for c in runner.GATE_CRITICS)
+LOOK_QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+):", re.MULTILINE)
 SOURCE_MARKS = (
-    (re.compile(r"`?\b[\w-]+\.(?:py|js|json|txt)\b`?"), "a check"),
+    (
+        re.compile(r"(?:[\w.-]+/)*(?:\d\d-)?([\w.-]+\.(?:png|jpe?g|webp|gif|svg))\b"),
+        r"\1",
+    ),
+    (
+        re.compile(r"`?\b(?:[\w-]+\.(?:py|json|txt)|\w+-[\w-]+\.js|gate\.js)\b`?"),
+        "a check",
+    ),
     (
         re.compile(
-            r"\b(?:plain|whole-page|type|gate|settle)[ -]critic\b", re.IGNORECASE
+            r"\b(?:(?:plain|whole[ -]page|type|gate|settle)[ -]critics?|critic-[a-e]\d?)\b",
+            re.IGNORECASE,
         ),
         "critic",
     ),
@@ -88,7 +100,7 @@ SOURCE_MARKS = (
 )
 
 
-class Refused(Exception):
+class RefusedError(Exception):
     pass
 
 
@@ -96,23 +108,23 @@ def read(path):
     try:
         return json.loads(path.read_text())
     except FileNotFoundError:
-        raise Refused(f"{path} is missing") from None
+        raise RefusedError(f"{path} is missing") from None
     except json.JSONDecodeError as e:
-        raise Refused(f"{path} is not JSON: {e}") from None
+        raise RefusedError(f"{path} is not JSON: {e}") from None
 
 
 def read_round(folder):
     told = read(folder / "gate/plain-round.json")
     missing = [f for f in FIELDS if f not in told]
     if missing:
-        raise Refused(f"gate/plain-round.json has no {', '.join(missing)}")
+        raise RefusedError(f"gate/plain-round.json has no {', '.join(missing)}")
     if told["asset"] not in KINDS:
-        raise Refused(f"asset {told['asset']!r} is not one of {', '.join(KINDS)}")
+        raise RefusedError(f"asset {told['asset']!r} is not one of {', '.join(KINDS)}")
     if not told["candidates"]:
-        raise Refused("gate/plain-round.json names no candidate")
+        raise RefusedError("gate/plain-round.json names no candidate")
     for name in told["candidates"]:
         if not CANDIDATE.fullmatch(name):
-            raise Refused(f"candidate {name!r} is not v<n>-<short-name>")
+            raise RefusedError(f"candidate {name!r} is not v<n>-<short-name>")
     return told
 
 
@@ -126,23 +138,21 @@ def images_of(folder, name, listed):
             out.append(path)
     gone = [str(p) for p in out if not p.is_file()]
     if gone or not out:
-        raise Refused(f"{name} has no image {', '.join(gone)}".rstrip())
+        raise RefusedError(f"{name} has no image {', '.join(gone)}".rstrip())
     return out
 
 
 def child_folder(told, name, step):
-    key = re.sub(r"[^\w.-]+", "-", f"{told['ticket']}-r{told['round']}")
-    return WORK / "runs" / key / name / step
+    whose = f"{told['ticket']} r{told['round']} {name} {step}"
+    return WORK / "runs" / hashlib.sha256(whose.encode()).hexdigest()[:16]
 
 
 def ensure_canary(model):
-    try:
-        runner.require_canary(model=model)
-    except SystemExit:
+    if runner.canary_gap():
         cmd = ["node", VAULT / "calibration-critic.js", "--canary"]
         cmd += ["--model", model, "--out", WORK / "canary.json"]
         subprocess.run(cmd, check=False)
-        runner.require_canary(model=model)
+    runner.require_canary(model=model)
 
 
 def tokens_of(folder):
@@ -190,21 +200,23 @@ def run_plain(folder, told, name):
     }
 
 
-def scrub(text):
+def scrub(text, questions):
+    for q in questions:
+        text = re.sub(rf"\s*[(\[]?`?\b{re.escape(q)}(?![\w-])`?[)\]]?", "", text)
     for mark, plain in SOURCE_MARKS:
         text = mark.sub(plain, text)
     return text
 
 
 def row(src, where, fault):
-    return {"src": src, "fault": scrub(scoring.one_line(where, fault))}
+    return {"src": src, "fault": scoring.one_line(where, fault)}
 
 
 def critic_rows(gate, critic, name):
     file = f"{critic}-findings.json"
     found = read(gate / file).get("findings", {}).get(name)
     if not isinstance(found, list) or bad_findings(found):
-        raise Refused(f"gate/{file} gives {name} no list of whole findings")
+        raise RefusedError(f"gate/{file} gives {name} no list of whole findings")
     return [
         row(f"{critic}:{i}", f.get("where", ""), f["fault"])
         for i, f in enumerate(found)
@@ -227,15 +239,24 @@ def part_rows(src, answer, actable):
         yield row(f"{src}:unlisted:{i}", line, "looks as if a visitor can act on it")
 
 
+def look_questions(gate):
+    listed = gate / "look.txt"
+    if not listed.is_file():
+        raise RefusedError(f"{listed} is missing")
+    return LOOK_QUESTION.findall(listed.read_text())
+
+
 def gate_rows(folder, name):
-    out, answered = [], set()
+    out, answered = [], {c: set() for c in GATE_CRITICS}
     files = sorted((folder / "gate").glob("critic-*.json"))
     files += sorted((folder / "gate").glob("settle-*.json"))
     for file in files:
         given = read(file).get("answers", {}).get(name)
         if given is None:
             continue
-        answered |= {c for c in GATE_CRITICS if file.stem.startswith(c)}
+        for c in GATE_CRITICS:
+            if file.stem.startswith(c):
+                answered[c] |= given.keys()
         for q, said in given.items():
             src = f"{file.stem}:{q}"
             if q == PARTS_QUESTION:
@@ -244,33 +265,42 @@ def gate_rows(folder, name):
                 out += part_rows(src, said, actable)
             elif said_of(said) == "no":
                 out.append(row(src, "", said["evidence"]))
-    if len(answered) < len(GATE_CRITICS):
-        gone = ", ".join(c for c in GATE_CRITICS if c not in answered)
-        raise Refused(f"{name} has no answers from gate {gone}")
+    for c, given in answered.items():
+        owed = [q for q in look_questions(folder / "gate") if q not in given]
+        if owed:
+            raise RefusedError(f"{c} has not answered {', '.join(owed)} for {name}")
     return out
+
+
+def asked(file, name):
+    return read(file).get("answers", {}).get(name, {})
 
 
 def script_rows(gate, name):
     out = {}
     for file in [gate / "answered.json", *sorted(gate.glob("before-*.json"))]:
-        for q, said in read(file).get("answers", {}).get(name, {}).items():
+        for q, said in asked(file, name).items():
             if said_of(said) != "fail" or q in out:
                 continue
             if not str(said.get("fault") or "").strip():
-                raise Refused(f"gate/{file.name} fails {q} for {name} with no `fault`")
+                raise RefusedError(
+                    f"gate/{file.name} fails {q} for {name} with no `fault`"
+                )
             out[q] = row(f"script:{q}", "", said["fault"])
     return list(out.values())
 
 
 def findings_of(folder, name, plain):
     gate = folder / "gate"
-    return [
+    rows = [
         *(row(f"plain:{i}", f["where"], f["fault"]) for i, f in enumerate(plain)),
         *critic_rows(gate, "whole-page", name),
         *critic_rows(gate, "type", name),
         *gate_rows(folder, name),
         *script_rows(gate, name),
     ]
+    questions = {*look_questions(gate), *asked(gate / "answered.json", name)}
+    return [r | {"fault": scrub(r["fault"], questions)} for r in rows]
 
 
 def is_plain(src):
@@ -301,7 +331,7 @@ def plain_only(groups):
 def run_match(folder, told, name):
     plain = read(folder / "gate/plain-critic.json").get(name)
     if plain is None:
-        raise Refused(f"no plain critic has run on {name}: run it first")
+        raise RefusedError(f"no plain critic has run on {name}: run it first")
     found = plain["findings"]
     faults, tokens = [], 0
     if found:
@@ -324,22 +354,19 @@ def each_candidate(folder, told, out, work):
     done = recall.load_json(out, {})
     owed = [name for name in told["candidates"] if name not in done]
     failed = []
-
-    def attempt(name):
-        try:
-            return work(folder, told, name) or "its child failed: run it again"
-        except Refused as e:
-            return str(e)
-
     with ThreadPoolExecutor(recall.JOBS) as pool:
-        for name, got in zip(owed, pool.map(attempt, owed)):
-            if isinstance(got, str):
-                failed.append(f"{name}: {got}")
-            else:
-                done[name] = got
-                recall.dump(out, done)
+        jobs = {name: pool.submit(work, folder, told, name) for name in owed}
+    for name, job in jobs.items():
+        why = job.exception()
+        if why and not isinstance(why, RefusedError):
+            raise why
+        if why or job.result() is None:
+            failed.append(f"{name}: {why or 'its child failed: run it again'}")
+            continue
+        done[name] = job.result()
+        recall.dump(out, done)
     if failed:
-        raise Refused("; ".join(failed))
+        raise RefusedError("; ".join(failed))
     return done
 
 
@@ -352,7 +379,7 @@ def do_run(folder, told, _log):
 
 def do_match(folder, told, _log):
     if recall.JUDGE_MODEL == told["model"]:
-        raise Refused(
+        raise RefusedError(
             f"the matcher would be the critics' own model, {told['model']}: set JUDGE_MODEL to another version"
         )
     ensure_canary(told["model"])
@@ -381,10 +408,10 @@ def do_log(folder, told, log):
     matched = read(folder / "gate/plain-only.json")
     for name in told["candidates"]:
         if name not in matched:
-            raise Refused(f"{name} is not matched: run match first")
+            raise RefusedError(f"{name} is not matched: run match first")
         for f in matched[name]["faults"]:
             if f["outcome"] not in OUTCOMES:
-                raise Refused(
+                raise RefusedError(
                     f"{name}: {f['fault']!r} has the outcome {f['outcome']!r}, not one of {', '.join(OUTCOMES)}"
                 )
     before = log.read_text() if log.exists() else ""
@@ -393,10 +420,10 @@ def do_log(folder, told, log):
     draft.parent.mkdir(parents=True, exist_ok=True)
     draft.write_text(before + "".join(json.dumps(r) + "\n" for r in rows))
     try:
-        cmd = ["node", VAULT / "plain-critic-log.js", "--log", draft]
+        cmd = ["node", VAULT / "plain-critic-log.mts", "--log", draft]
         checked = subprocess.run(cmd, capture_output=True, text=True, check=False)
         if checked.returncode:
-            raise Refused(checked.stderr.strip())
+            raise RefusedError(checked.stderr.strip())
         with log.open("a") as out:
             out.write(draft.read_text()[len(before) :])
     finally:
@@ -424,7 +451,7 @@ def main(argv):
     args = ap.parse_args(argv)
     try:
         MODES[args.mode](args.folder, read_round(args.folder), args.log)
-    except Refused as e:
+    except RefusedError as e:
         print(f"plain-critic.py: {e}", file=sys.stderr)
         return 1
     return 0

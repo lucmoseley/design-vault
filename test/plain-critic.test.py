@@ -4,8 +4,7 @@ import io
 import json
 import os
 import pathlib
-import subprocess
-import sys
+import shutil
 import tempfile
 import unittest
 from unittest import mock
@@ -21,6 +20,11 @@ with mock.patch.dict(os.environ, {"PLAIN_CRITIC_WORK": str(WORK)}):
     spec = importlib.util.spec_from_file_location("plain_critic", SCRIPT)
     plain_critic = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(plain_critic)
+
+
+def tearDownModule():
+    shutil.rmtree(WORK)
+
 
 ROUND = {
     "project": "mmm-infra",
@@ -68,44 +72,47 @@ class Round(unittest.TestCase):
     def read(self, name):
         return json.loads((self.folder / name).read_text())
 
-    def call(self, mode, code=0):
+    def call(self, mode, *replies, code=0):
+        canary = {"held": True, "claude_code": VERSION.split()[0]}
+        (WORK / "canary.json").write_text(json.dumps(canary))
+        self.calls = pathlib.Path(self.tmp.name) / "calls.jsonl"
+        said = pathlib.Path(self.tmp.name) / "replies.json"
+        said.write_text(json.dumps(replies))
+        env = {
+            "WFC_CLAUDE_BIN": str(CLAUDE),
+            "FAKE_CLAUDE_VERSION": VERSION,
+            "FAKE_CLAUDE_REPLIES": str(said),
+            "FAKE_CLAUDE_LOG": str(self.calls),
+        }
         out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        with (
+            mock.patch.dict(os.environ, env),
+            contextlib.redirect_stdout(out),
+            contextlib.redirect_stderr(err),
+        ):
             got = plain_critic.main([mode, str(self.folder), "--log", str(self.log)])
         self.assertEqual(got, code, err.getvalue())
         return out.getvalue() + err.getvalue()
 
 
-# #943
+def found(*findings):
+    reply = {"seen": [], "findings": findings}
+    return {"text": f"```json\n{json.dumps(reply)}\n```"}
+
+
 class PlainRun(Round):
     def test_the_critic_gets_the_images_the_brief_and_the_stand_ins_alone(self):
-        work = pathlib.Path(self.tmp.name) / "work"
-        work.mkdir()
-        canary = {"held": True, "claude_code": VERSION.split()[0]}
-        (work / "canary.json").write_text(json.dumps(canary))
-        reply = {"seen": [], "findings": [finding("Header", "too small", "P1")]}
-        replies, calls = work / "replies.json", work / "calls.jsonl"
-        replies.write_text(json.dumps([{"text": f"```json\n{json.dumps(reply)}\n```"}]))
-        env = os.environ | {
-            "PLAIN_CRITIC_WORK": str(work),
-            "WFC_CLAUDE_BIN": str(CLAUDE),
-            "FAKE_CLAUDE_VERSION": VERSION,
-            "FAKE_CLAUDE_REPLIES": str(replies),
-            "FAKE_CLAUDE_LOG": str(calls),
-        }
-        cmd = [sys.executable, str(SCRIPT), "run", str(self.folder)]
         for _ in range(2):
-            done = subprocess.run(
-                cmd, env=env, capture_output=True, text=True, check=False
-            )
-            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
-        (call,) = [json.loads(line) for line in calls.read_text().splitlines()]
+            self.call("run", found(finding("Header", "too small", "P1")))
+        (call,) = [json.loads(line) for line in self.calls.read_text().splitlines()]
         cwd = pathlib.Path(call["cwd"])
         given = {str(p.relative_to(cwd)) for p in cwd.rglob("*") if p.is_file()}
         images = {"shots/01-sheet-1536x889-1.png", "shots/02-art.png"}
         self.assertEqual(
             given - {"transcript.jsonl", "result.json"}, images | {"brief.md"}
         )
+        for told in ("mmm-infra", "r2", NAME, "plain"):
+            self.assertNotIn(told, str(cwd.relative_to(WORK)))
         brief = (cwd / "brief.md").read_text()
         self.assertIn(ROUND["brief"], brief)
         self.assertIn("- the hero photo is borrowed", brief)
@@ -118,13 +125,15 @@ class PlainRun(Round):
         self.assertEqual(self.read("gate/plain-critic.json")[NAME]["tokens"], 2)
 
     def test_a_finding_with_no_severity_is_refused(self):
-        bad = [finding("Header", "x"), {"where": "Header", "fault": "x"}]
-        self.assertEqual(plain_critic.bad_findings(bad), ["finding 2"])
+        bad = found(finding("Header", "x"), {"where": "Header", "fault": "x"})
+        self.assertIn(f"{NAME}: its child failed", self.call("run", bad, code=1))
+        self.assertFalse((self.folder / "gate/plain-critic.json").exists())
 
-    def test_a_missing_image_stops_the_run(self):
-        (self.folder / NAME / "art.png").unlink()
-        with mock.patch.object(plain_critic, "ensure_canary"):
-            self.assertIn("art.png", self.call("run", code=1))
+    def test_one_candidate_failing_keeps_what_the_others_found(self):
+        two = {**ROUND["candidates"], "v2-gone": ["v2-gone/art.png"]}
+        self.write("gate/plain-round.json", ROUND | {"candidates": two})
+        self.assertIn("v2-gone has no image", self.call("run", found(), code=1))
+        self.assertEqual(list(self.read("gate/plain-critic.json")), [NAME])
 
 
 class Matched(Round):
@@ -132,7 +141,7 @@ class Matched(Round):
         super().setUp()
         found = [
             finding("Header", "the menu is faint", "P1"),
-            finding("Footer", "links crowd", "P2"),
+            finding("Footer, shots/01-sheet-1536x889-1.png", "links crowd", "P2"),
             finding("Footer", "the links touch", "P0"),
         ]
         self.write("gate/plain-critic.json", {NAME: {"findings": found, "tokens": 9}})
@@ -147,10 +156,17 @@ class Matched(Round):
             "unlisted": ["the badge"],
         }
         given = {
-            "vault.grid": said("No", "cards miss the grid"),
+            "vault.grid": said(
+                "No", "cards miss the grid, as critic-b and the whole page critic said"
+            ),
+            "manta.accent-one": said(
+                "no", "two accents (manta.accent-one) in the Three.js canvas"
+            ),
             "vault.space": said("yes", "even gaps"),
             "vault.affordance": by_part,
         }
+        listed = "".join(f"{n}. {q}: ?\n" for n, q in enumerate(given, 1))
+        self.write("gate/look.txt", f"Look questions, for the critics:\n\n{listed}")
         for critic in "abc":
             self.write(f"gate/critic-{critic}.json", answers(**given))
         failed = said("fail", "check-layout.py exit 1") | {"fault": "Hero: cut off"}
@@ -159,42 +175,37 @@ class Matched(Round):
         self.write("gate/before-1.json", answers(**{"vault.load": failed}))
 
     def match(self, *same, code=0):
-        def child(folder, prompt, expect, *, model, valid):
-            self.sent = {p.name: p.read_text() for p in folder.iterdir()} | {
-                "prompt": prompt,
-                "model": model,
-            }
-            rows = json.loads(self.sent["findings.json"])
-            groups = [[r["id"] for r in rows if w in r["fault"]] for w in same]
-            taken = {f for g in groups for f in g}
-            groups += [[r["id"]] for r in rows if r["id"] not in taken]
-            parsed = {"groups": [{"fault": "x", "findings": g} for g in groups]}
-            self.assertEqual(valid(parsed), [])
-            done = {"parsed": parsed, "usage": {"input_tokens": 5}}
-            (folder / "result.json").write_text(json.dumps(done))
-            return True
-
-        with (
-            mock.patch.object(plain_critic, "ensure_canary"),
-            mock.patch.object(plain_critic.recall, "child", child),
-        ):
-            return self.call("match", code)
+        out = self.call("match", {"sameFault": same}, code=code)
+        if self.calls.exists():
+            (self.sent,) = [json.loads(s) for s in self.calls.read_text().splitlines()]
+            self.told = pathlib.Path(self.sent["cwd"], "findings.json").read_text()
+        return out
 
     def test_the_matcher_reads_every_finding_with_no_source_and_no_fixed_order(self):
         self.match("menu")
-        self.assertEqual(set(self.sent), {"findings.json", "prompt", "model"})
-        self.assertNotEqual(self.sent["model"], ROUND["model"])
-        rows = json.loads(self.sent["findings.json"])
+        given = {p.name for p in pathlib.Path(self.sent["cwd"]).iterdir()}
+        kept = {"transcript.jsonl", "result.json"}
+        self.assertEqual(given - kept, {"findings.json"})
+        self.assertNotIn(ROUND["model"], self.sent["args"])
+        rows = json.loads(self.told)
         self.assertEqual({k for r in rows for k in r}, {"id", "fault"})
         faults = [r["fault"] for r in rows]
         for part in ("cards miss", "Hero: cut off", "flat button", "the badge"):
             self.assertTrue(any(part in f for f in faults), part)
         for part in ("even gaps", "plain text"):
             self.assertFalse(any(part in f for f in faults), part)
-        told = self.sent["findings.json"]
-        for mark in ("plain", "whole-page", "type critic", "vault.", "impeccable"):
-            self.assertNotIn(mark, told)
-        self.assertNotIn("check-layout", told)
+        marks = (
+            "plain",
+            "whole-page",
+            "whole page",
+            "type critic",
+            "critic-",
+            "vault.",
+        )
+        for mark in (*marks, "impeccable", "manta.", "check-layout", "shots/", "01-"):
+            self.assertNotIn(mark, self.told)
+        for kept in ("Three.js canvas", "sheet-1536x889-1.png"):
+            self.assertIn(kept, self.told)
         plain = plain_critic.read(self.folder / "gate/plain-critic.json")
         given = plain_critic.findings_of(self.folder, NAME, plain[NAME]["findings"])
         self.assertCountEqual(faults, [r["fault"] for r in given])
@@ -209,7 +220,15 @@ class Matched(Round):
 
     def test_a_pass_short_of_a_critic_is_refused(self):
         (self.folder / "gate/critic-b.json").unlink()
-        self.assertIn("critic-b", self.match(code=1))
+        self.assertIn("critic-b has not answered vault.grid", self.match(code=1))
+
+    def test_a_pass_no_critic_has_answered_yet_is_refused(self):
+        listed = (self.folder / "gate/look.txt").read_text()
+        self.write(
+            "gate/look.txt", f"{listed}\nPass 2, treatment:\n\n9. vault.hue: ?\n"
+        )
+        self.assertIn("has not answered vault.hue", self.match(code=1))
+        self.assertFalse(self.calls.exists())
 
     def test_a_script_fault_with_no_words_is_refused(self):
         self.write("gate/before-1.json", answers(**{"vault.load": said("fail", "x")}))

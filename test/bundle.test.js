@@ -118,7 +118,7 @@ function stubbedGates() {
     ["bundle.js", "data/vault-data.js"],
     ["round-log.js", "data/round-log.jsonl"],
     ["corrections-log.js", "data/corrections-log.jsonl"],
-    ["plain-critic-log.js", "data/plain-critic-log.jsonl"],
+    ["plain-critic-log.mts", "data/plain-critic-log.jsonl"],
     ["calibration-log.js", "data/calibration-log.jsonl"],
   ];
   const repo = makeRepo(["bundle.js", "git-read.js", ".husky/pre-commit.local"]);

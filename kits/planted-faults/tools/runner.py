@@ -446,16 +446,23 @@ def sliced(packet):
     return json.load(open(packet / "slices/slices.json"))["devices"]
 
 
-def require_canary(*, model=None):
+def canary_gap():
     f = WORK / "canary.json"
     installed = subprocess.run(
         [claude_bin(), "--version"], capture_output=True, text=True
     ).stdout.split()[:1]
     held = json.load(open(f)) if f.exists() else {}
-    if not held.get("held") or [held.get("claude_code")] != installed:
+    if held.get("held") and [held.get("claude_code")] == installed:
+        return None
+    return f"no canary held on Claude Code {' '.join(installed) or '?'} in {f}"
+
+
+def require_canary(*, model=None):
+    gap = canary_gap()
+    if gap:
+        out = WORK / "canary.json"
         sys.exit(
-            f"no canary held on Claude Code {' '.join(installed) or '?'} in {f}: "
-            f"run node calibration-critic.js --canary --model {model or MODEL} --out {f} first"
+            f"{gap}: run node calibration-critic.js --canary --model {model or MODEL} --out {out} first"
         )
 
 

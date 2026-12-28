@@ -71,8 +71,8 @@
 		"test/run-lanes.sh": {},
 		"validate.js": {},
 		"plain-critic.py": {},
-		"plain-critic-log.js": {},
+		"plain-critic-log.mts": {},
 		"plugin/hooks/round-record-guard.sh": {},
-		"plugin/hooks/round-record-guard.js": {}
+		"plugin/hooks/round-record-guard.mts": {}
 	}
 }

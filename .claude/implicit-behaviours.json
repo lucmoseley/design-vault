@@ -4,9 +4,9 @@
 		"JUSTIFIED": "fail-safe — a malformed library entry travels into every brief copied from it, and the commit is the last local moment to catch it (lucmoseley/mantahostels#3631 step 2); the page opened from its folder reads only the bundle, so a stale one shows the library a version behind with nothing saying so; the round log holds the founder's first picks, made before he read the critic, which cannot be recovered once rewritten; the corrections log holds his corrections in his own words, and a reworded entry or a ruling changed after he gave it cannot be told apart from his own later; round-log.js counts \"calibration due\" from the calibration log's last round_log_rows, and a run's agreement figures are the founder's only measure of the critic, which cannot be re-measured.",
 		"DEFEAT": "none — fix the fault or row the checker names, append a new row, or run node bundle.js and commit data/vault-data.js with the JSON."
 	},
-	"plugin/hooks/round-record-guard.js": {
-		"IMPLICIT": "on every machine with the plugin, a Bash call that posts a `gh` comment is refused when its body is a round record (an empty Pick or Look line, or a round-record line) and a candidate in it has no row in ~/design-vault/data/plain-critic-log.jsonl, or it has no round-record line; the hook also refuses any `gh` comment when it crashes or times out (onFailure block), as on a log line that is not JSON (#943)",
+	"plugin/hooks/round-record-guard.mts": {
+		"IMPLICIT": "on every machine with the plugin, a Bash call that posts a `gh` comment is refused when its body is a round record (an empty Pick or Look line, or a round-record line) and a candidate in it has no row in ~/design-vault/data/plain-critic-log.jsonl, or it has no round-record line, a machine with no ~/design-vault included; it refuses a round record on a log line that is not JSON, and any `gh` comment when it times out or crashes (onFailure block); it allows, with a line on stderr, a comment on a machine with no node or jq, and one naming a body file it cannot find (#943)",
 		"JUSTIFIED": "fail-safe — the ruling that a plain critic runs in every round (R825-1) was followed by none while it was only asked for, and a round posted without one leaves the vault's misses uncounted",
-		"DEFEAT": "run plain-critic.py run, match and log on the round folder, or mend the log line; a machine with no ~/design-vault is let through"
+		"DEFEAT": "run plain-critic.py run, match and log on the round folder, or mend the log line; on a machine with no ~/design-vault, clone it first"
 	}
 }

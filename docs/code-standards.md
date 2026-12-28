@@ -114,7 +114,7 @@ The gates `.husky/pre-commit.local` adds to the floor. Each refuses the commit o
 | `node bundle.js --staged` | a `data/vault-data.js` missing from the index or not matching the staged JSON (#32) | `data/gallery.json`, `data/styles.json`, `data/vault-data.js` |
 | `node round-log.js --staged` | a malformed row, or a row that changes one HEAD holds beyond adding its `final_pick`, `rejections` or `on_weakest` (#95) | `data/round-log.jsonl` |
 | `node corrections-log.js --staged` | a malformed row, or a row that changes one HEAD holds beyond answering its pending ruling (#166) | `data/corrections-log.jsonl` |
-| `node plain-critic-log.js --staged` | a malformed row, a second row for a round's candidate, or any change to or removal of a row HEAD holds (#943) | `data/plain-critic-log.jsonl` |
+| `node plain-critic-log.mts --staged` | a malformed row, a second row for a round's candidate, or any change to or removal of a row HEAD holds (#943) | `data/plain-critic-log.jsonl` |
 | `node calibration-log.js --staged` | a malformed row, a run whose figures disagree with the disagreements listed under them, or any change to or removal of a row HEAD holds (#168) | `data/calibration-log.jsonl` |
 
 No CI job runs: `landingTester` is pinned `local` (#531).
