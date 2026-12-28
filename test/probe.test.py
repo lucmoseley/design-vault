@@ -1,4 +1,5 @@
 import contextlib
+import functools
 import io
 import itertools
 import json
@@ -1321,8 +1322,30 @@ class Sweep(unittest.TestCase):
                 one = "A | css:a | over-image | = 0"
                 once = self.work_done(at, one)
                 more = self.work_done(at, f"{one}\nB | css:p a | over-image | = 0")
+        # #833
         self.assertEqual(once, {"hits": 2, "clips": 2})
         self.assertEqual(more, once)
+
+    def test_a_picture_taken_in_bands_counts_every_band_833(self):
+        colours = ("#102030", "#405060", "#708090")
+        whole = {"x": 0, "y": 0, "width": 320, "height": 300}
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>body { margin: 0 } div { height: 100px }</style>"
+                + "".join(f'<div style="background: {c}"></div>' for c in colours),
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                banded = functools.partial(probe.page_shot.tiles, tile_pixels=320 * 70)
+                with unittest.mock.patch.object(probe.page_shot, "tiles", banded):
+                    seen, counts = probe._shot(at, whole.values())
+                    bands = len(list(banded(at, whole)))
+        self.assertGreater(bands, 2)
+        self.assertEqual(
+            dict(zip(seen.tolist(), counts.tolist())),
+            {int(c[1:], 16): 320 * 100 for c in colours},
+        )
 
     def work_done(self, at, rules):
         at.evaluate("Object.assign(asked, { hits: 0, clips: 0 })")

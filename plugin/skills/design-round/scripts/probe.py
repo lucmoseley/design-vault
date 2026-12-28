@@ -688,7 +688,7 @@ const drawnTest = () => {
   };
 };
 const keptOf = (els, { all }, drawn = drawnTest()) => (all ? els : els.filter(drawn));
-const imaged = new Map();
+const overImages = new Map();
 const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) => {
   const drawn = drawnTest();
   if (stash) window[stash] = kept;
@@ -1187,8 +1187,8 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       case 'screens': return { value: fixed(target.getBoundingClientRect().height / innerHeight) };
       case 'height': return { value: `${fixed(target.getBoundingClientRect().height)}px` };
       case 'over-image':
-        if (!imaged.has(target)) imaged.set(target, overImage(target));
-        return { value: imaged.get(target) };
+        if (!overImages.has(target)) overImages.set(target, overImage(target));
+        return { value: overImages.get(target) };
       case 'ground': { const c = ground(target); return { value: shown(c), rgba: c }; }
       case 'backdrop': { const c = ground(target.parentElement); return { value: shown(c), rgba: c }; }
       case 'ground-set': return { value: layered(target).set ? 1 : 0 };
