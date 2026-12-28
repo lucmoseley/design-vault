@@ -1417,15 +1417,15 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(misses, want)
 
-    def misses_of(self, rid, body, css="", parts=None, widths=(1024,)):
-        got = self.finding(rid, body, css=css, parts=parts, widths=widths)
+    def misses_of(self, rid, body, css="", *, parts=None):
+        got = self.finding(rid, body, css=css, parts=parts, widths=(1024,))
         return got["answer"], {m["read"] for m in got["misses"] + got["unjudged"]}
 
     def reads(self, rid, cases, *, parts=None, css=""):
         for name, (body, more, answer, reads) in cases.items():
             with self.subTest(name):
                 self.assertEqual(
-                    self.misses_of(rid, body, css + more, parts), (answer, reads)
+                    self.misses_of(rid, body, css + more, parts=parts), (answer, reads)
                 )
 
     def test_small_coloured_text_takes_a_strong_dark_step_948(self):
@@ -1514,7 +1514,9 @@ class RecordsOnAPage(unittest.TestCase):
                     {fill},
                 ),
                 "a green edge on a pale tint": (
-                    mark("error", f"background: #fee2e2; border-left: 4px solid {green}"),
+                    mark(
+                        "error", f"background: #fee2e2; border-left: 4px solid {green}"
+                    ),
                     "",
                     "fail",
                     {edge},
