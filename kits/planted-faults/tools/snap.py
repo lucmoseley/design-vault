@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Usage:
 python3 kits/planted-faults/tools/snap.py save  <url> <out.html> <base>   static, script-free DOM snapshot with <base href>
-python3 kits/planted-faults/tools/snap.py overview <url-or-file> <out.png>   the whole page at 1920 px wide, scaled down
+python3 kits/planted-faults/tools/snap.py overview <url-or-file> <out.png> <WxH>   the whole page at that window, scaled down
 """
 
 import sys
@@ -34,10 +34,11 @@ def save(url, out, base):
     pathlib.Path(out).write_text(html)
 
 
-def overview(src, out):
+def overview(src, out, window):
+    width, height = map(int, window.split("x"))
     with sync_playwright() as pw:
         b = pw.chromium.launch()
-        pg = b.new_page(viewport={"width": 1920, "height": 945})
+        pg = b.new_page(viewport={"width": width, "height": height})
         pg.goto(url_of(src), wait_until="networkidle")
         pg.wait_for_timeout(5000)
         pg.screenshot(path=out, full_page=True)
@@ -52,4 +53,4 @@ if __name__ == "__main__":
     if cmd == "save":
         save(*sys.argv[2:5])
     elif cmd == "overview":
-        overview(*sys.argv[2:4])
+        overview(*sys.argv[2:5])

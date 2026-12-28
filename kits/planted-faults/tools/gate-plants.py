@@ -30,6 +30,16 @@ LEAF = (
 )
 SPARK = "M12 1l2.5 8.5L23 12l-8.5 2.5L12 23l-2.5-8.5L1 12l8.5-2.5z"
 
+
+def hearts(filled):
+    path = "M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"
+    svgs = "".join(
+        f'<svg viewBox="0 0 24 24"{"" if n < filled else ' class="off"'}><path d="{path}"/></svg>'
+        for n in range(5)
+    )
+    return f'<span class="rate" role="img" aria-label="{filled} out of 5">{svgs}</span>'
+
+
 PAGES = {
     "r1-v5g": {
         "src": "r1-v5",
@@ -484,15 +494,15 @@ PAGES = {
                 "edits": [
                     (
                         '<span class="dest-card__name">Canggu</span>',
-                        '<span class="dest-card__name">Canggu</span><span class="rate" role="img" aria-label="4 out of 5"><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24" class="off"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg></span>',
+                        '<span class="dest-card__name">Canggu</span>' + hearts(4),
                     ),
                     (
                         '<span class="dest-card__name">Uluwatu</span>',
-                        '<span class="dest-card__name">Uluwatu</span><span class="rate" role="img" aria-label="5 out of 5"><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg></span>',
+                        '<span class="dest-card__name">Uluwatu</span>' + hearts(5),
                     ),
                     (
                         '<span class="dest-card__name">Ubud</span>',
-                        '<span class="dest-card__name">Ubud</span><span class="rate" role="img" aria-label="4 out of 5"><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg><svg viewBox="0 0 24 24" class="off"><path d="M12 21C5 15 2 12 2 8a5 5 0 0110-1 5 5 0 0110 1c0 4-3 7-10 13z"/></svg></span>',
+                        '<span class="dest-card__name">Ubud</span>' + hearts(4),
                     ),
                 ],
                 "css": ".rate{display:flex;gap:4px;margin:6px 0}.rate svg{width:20px;height:20px;fill:#D7191C}.rate svg.off{fill:#d5dcde}",

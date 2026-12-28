@@ -167,7 +167,7 @@ GATE = {
         "staged_only": True,
     },
 }
-# #778
+# ruled, #778
 DEVICES = ("1920x945", "390x664")
 SHOTS = (
     "the page after its scripts ran, as a visitor sees it at two windows, "
@@ -189,8 +189,8 @@ RENDER_TIMEOUT = 300
 # guess, #720: one check-flow.py --records run of the plants' checks
 SCRIPT_TIMEOUT = 300
 GATE_GROUP = 6
-# #228
-GATE_SHEETS = 30
+# guess, #228
+SHEETS_PER_DISPATCH = 30
 GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
 FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
 MOTION_RECORDS = siblings.load(str(GATE_SCRIPTS), "motion-records.py")
@@ -222,7 +222,8 @@ def prompt_for(critic, cand):
     name = PROMPT.get(critic, critic)
     tail = (ROOT / "prompts/common-tail.md").read_text()
     if name in WHOLE_PROMPTS:
-        return (ROOT / f"prompts/{name}.md").read_text() + tail
+        whole = (ROOT / f"prompts/{name}.md").read_text()
+        return whole.replace("{SHOTS}", SHOTS) + tail
     head = (
         (ROOT / "prompts/common-head.md")
         .read_text()
@@ -400,7 +401,7 @@ def parts_of(html, packet):
     )
 
 
-def tool(script, *args):
+def run_script(script, *args):
     p = subprocess.run(
         [sys.executable, str(script), *map(str, args)],
         capture_output=True,
@@ -415,21 +416,30 @@ def tool(script, *args):
 
 def render(page_dir, packet, parts=True):
     packet.mkdir(parents=True, exist_ok=True)
-    if (packet / "overview.png").exists():
+    if (packet / "overview.png").exists() and windows_of(packet) == list(DEVICES):
         return
     idx = page_dir / "index.html"
     slices, shots = packet / "slices", packet / "shots"
     for old in (slices, shots):
-        shutil.rmtree(old, ignore_errors=True)
+        if old.exists():
+            shutil.rmtree(old)
     devices = [x for d in DEVICES for x in ("--device", d)]
-    tool(GATE_SCRIPTS / "page-slices.py", idx, *devices, "--out", slices)
+    run_script(GATE_SCRIPTS / "page-slices.py", idx, *devices, "--out", slices)
     shots.mkdir()
     for device in sliced(packet):
         for f in device["show"]:
             shutil.copy(slices / f, shots / f)
     if parts:
         parts_of(idx, packet)
-    tool(ROOT / "tools/snap.py", "overview", idx, packet / "overview.png")
+    run_script(
+        ROOT / "tools/snap.py", "overview", idx, packet / "overview.png", DEVICES[0]
+    )
+
+
+def windows_of(packet):
+    if not (packet / "slices/slices.json").exists():
+        return []
+    return [d["device"] for d in sliced(packet)]
 
 
 def sliced(packet):
@@ -610,7 +620,7 @@ def moves(load, cid):
     return has_motion(load) and "has-motion" in page_facts(NAME[cid])
 
 
-def unasked(record):
+def without_live_checks(record):
     ready = "- status: staged" in record and "- script: owed" not in record
     if ready or not re.search(r"^- answered-by: (look|script|code)\b", record, re.M):
         return record
@@ -624,7 +634,7 @@ def unasked(record):
 def staged_store(out):
     for f in STORE.glob("*.md"):
         records = re.split(r"^(?=### )", f.read_text(), flags=re.M)
-        (out / f.name).write_text("".join(map(unasked, records)))
+        (out / f.name).write_text("".join(map(without_live_checks, records)))
     return out
 
 
@@ -713,7 +723,7 @@ def gate_groups(cids, sheets):
             for g in open_groups:
                 if (
                     len(g) < GATE_GROUP
-                    and sum(sheets[c] for c in g) + sheets[cid] <= GATE_SHEETS
+                    and sum(sheets[c] for c in g) + sheets[cid] <= SHEETS_PER_DISPATCH
                     and source(NAME[cid]) not in {source(NAME[c]) for c in g}
                 ):
                     g.append(cid)
@@ -756,19 +766,13 @@ def parts_key(name):
 def motion_sheet(name):
     sheet = WORK / "packets" / name / "sheet"
     if not (sheet / "sheet.json").exists():
-        subprocess.run(
-            [
-                sys.executable,
-                str(GATE_SCRIPTS / "contact-sheet.py"),
-                str(ROOT / "fixtures" / name / "index.html"),
-                "--out",
-                str(sheet),
-            ],
-            check=True,
-            capture_output=True,
-            cwd=VAULT,
-            timeout=RENDER_TIMEOUT,
-        )
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(ROOT / "fixtures/shared", pathlib.Path(tmp) / "shared")
+            page = pathlib.Path(tmp) / "page"
+            shutil.copytree(ROOT / "fixtures" / name, page)
+            run_script(
+                GATE_SCRIPTS / "contact-sheet.py", page / "index.html", "--out", sheet
+            )
     return sheet
 
 
