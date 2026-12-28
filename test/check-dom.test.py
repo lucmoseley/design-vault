@@ -1194,7 +1194,7 @@ class TheLists(unittest.TestCase):
                 False,
             ),
         }
-        cases |= {
+        list_cases = {
             "a line down a wrapper's wrapper": (
                 f"section {{ position: relative }} section::before {{ {line} left: 7px; top: 0; height: 100% }}",
                 f"<section><div>{words}</div></section>",
@@ -1263,9 +1263,11 @@ class TheLists(unittest.TestCase):
                 True,
             ),
         }
-        for way, (name, (more, body, read)) in itertools.product(
-            DOT_WAYS, cases.items()
-        ):
+        runs = [
+            *itertools.product(DOT_WAYS, cases.items()),
+            *(("the item's ::before", case) for case in list_cases.items()),
+        ]
+        for way, (name, (more, body, read)) in runs:
             with self.subTest(way=way, name=name):
                 css, body = dot_drawn_by(way, f"{dot}{more}", body)
                 got = main_of(body, f"<style>{css}</style>")
@@ -1294,6 +1296,11 @@ class TheLists(unittest.TestCase):
             "a dot centred beside wrapped text": (
                 "li { align-items: center }",
                 items(f"<s></s><b>{WRAPS}</b>"),
+                True,
+            ),
+            "a ::before centred beside wrapped text": (
+                "li { position: relative; padding-left: 20px } li::before { content: ''; position: absolute; left: 0; top: 50%; width: 6px; height: 6px; background: #000 }",
+                items(f"<b>{WRAPS * 2}</b>"),
                 True,
             ),
             "a dot set below its text": (
@@ -1379,6 +1386,51 @@ class TheLists(unittest.TestCase):
                 items("<div><s></s></div><b>Kettles</b>"),
                 False,
             ),
+            "a status dot on a second, centred line": (
+                "li { display: block; text-align: center } p { margin: 0 } p + p::before { content: ''; display: inline-block; width: 6px; height: 6px; background: #000 }",
+                items("<p>Dorm bed</p><p>Free now</p>"),
+                False,
+            ),
+            "a status dot element hung on a second line": (
+                "li { display: block } p { margin: 0; padding-left: 20px; position: relative } s { position: absolute; left: 0; top: 6px }",
+                items("<p>Dorm bed</p><p><s></s>Free now</p>"),
+                False,
+            ),
+            "a dot on a hidden tag": (
+                "u { display: none } u::before { content: ''; position: absolute; left: 0; top: 6px; width: 6px; height: 6px; background: #000 } li { position: relative; padding-left: 20px }",
+                items("<b>Dorm</b><u>New</u>"),
+                False,
+            ),
+            "a hidden tip's box over the dot": (
+                "li { position: relative } u { display: none } u::after { content: ''; position: absolute; left: 0; top: 0; width: 40px; height: 20px; background: #000 }",
+                items("<s></s><b>Dorm</b><u>Tip</u>"),
+                True,
+            ),
+            "a radio's ring": (
+                "s { border-radius: 50%; background: none; border: 1px solid #000 }",
+                plain.replace("<li", "<li role=radio"),
+                False,
+            ),
+            "an element holding a zero-width space": (
+                "",
+                items("<s>&#8203;</s><b>Kettles</b>"),
+                True,
+            ),
+            "a hover fill scaled to nothing": (
+                "li { position: relative } b::after { content: ''; position: absolute; inset: 0; background: #eee; transform: scaleX(0) }",
+                plain,
+                True,
+            ),
+            "an icon that draws itself": (
+                "x-icon { width: 20px; height: 20px; border-radius: 50%; background: #ddd }",
+                items("<x-icon></x-icon><b>Kettles</b>"),
+                False,
+            ),
+            "a line down each item beside its dots": (
+                f"li {{ position: relative }} li::after {{ {line} left: 12px; top: 0; height: 100% }}",
+                plain,
+                False,
+            ),
             "a clear sheet over the item": (
                 "li { position: relative } b::after { content: ''; position: absolute; inset: 0 }",
                 plain,
@@ -1451,13 +1503,20 @@ class TheLists(unittest.TestCase):
                 f"b::before {dot}",
                 "inside",
             ),
+            (
+                "a row with text hidden off the page",
+                f"<s></s><b>{WRAPS}</b><u>New</u>",
+                f"s {dot} s {{ flex: none }} li {{ display: flex }} u {{ position: absolute; left: -9999px }}",
+                "outside",
+            ),
         ):
             with self.subTest(name=name):
                 got = main_of(
-                    f'<ul><li id="x">{item}</li></ul>',
+                    f'<ul id="u"><li id="x">{item}</li></ul>',
                     f"<style>ul {{ list-style: none }} {more}</style>",
                 )
                 self.assertEqual(got["x"].get("marker-place"), place)
+                self.assertGreater(float(got["u"].get("indent", 1)), 0)
 
     def test_a_typed_mark_that_is_no_bullet_gets_no_stamp(self):
         words = '<ul><li id="x"><span>•</span> Kettles</li><li><span>•</span> Irons</li></ul>'

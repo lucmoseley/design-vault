@@ -500,6 +500,8 @@
 		"kits/planted-faults/tools/look_first.py": "library",
 		"kits/planted-faults/tools/*.py": "program",
 		"kits/recall/tools/recall.py": "program",
-		"kits/recall/tools/scoring.py": "library"
+		"kits/recall/tools/regression.py": "library",
+		"kits/recall/tools/scoring.py": "library",
+		"plain-critic.py": "program"
 	}
 }

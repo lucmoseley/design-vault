@@ -122,14 +122,8 @@ SHOTS = (
 )
 GATE_SHOTS = "one page: `brief.md`, `shots/` (`shot-NN`, one screen each, top to bottom) and `look.txt`, the questions."
 
-PLAIN_PROMPT = """You are a fresh design critic, judging one web page. You see it for the first time.
-
-Your working folder holds:
-- `brief.md`: what the page is, who uses it and on what screen.
-{SHOTS}
-
-Read `brief.md` and every image before you judge. Then list every design fault you see on the page, over its full height: anything a good designer would want fixed for the people who use it.
-"""
+TAIL = KIT / "prompts/common-tail.md"
+PLAIN_PROMPT = HERE.parent / "prompts/P.md"
 
 GATE_PROMPT = """You are a fresh design critic. Your working folder holds {GATE_SHOTS} Read every image before you judge.
 
@@ -386,12 +380,12 @@ def prompt_of(critic):
     if critic == "G":
         return GATE_PROMPT.replace("{GATE_SHOTS}", GATE_SHOTS)
     if critic == "P":
-        prompt = PLAIN_PROMPT.replace("{SHOTS}", SHOTS)
-    elif critic in STORE:
+        return plain_prompt(SHOTS)
+    if critic in STORE:
         prompt = vault_prompt(critic)
     else:
         prompt = (HERE.parent / f"prompts/{critic}.md").read_text()
-    return prompt + (KIT / "prompts/common-tail.md").read_text()
+    return prompt + TAIL.read_text()
 
 
 def rule_files(critic, root):
@@ -466,6 +460,13 @@ def critic_jobs(run, critic, page):
             yield Job(run, critic, page, n, look)
     else:
         yield Job(run, critic, page)
+
+
+def plain_prompt(shots, kind="web page", it="page"):
+    text = PLAIN_PROMPT.read_text()
+    for slot, words in (("{SHOTS}", shots), ("{KIND}", kind), ("{IT}", it)):
+        text = text.replace(slot, words)
+    return text + TAIL.read_text()
 
 
 def run_critic(job):

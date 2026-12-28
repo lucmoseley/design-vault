@@ -69,6 +69,10 @@
 		"test/load/renderer-kill.py": {},
 		"test/load/sibling-shots.py": {},
 		"test/run-lanes.sh": {},
-		"validate.js": {}
+		"validate.js": {},
+		"plain-critic.py": {},
+		"plain-critic-log.mts": {},
+		"plugin/hooks/round-record-guard.sh": {},
+		"plugin/hooks/round-record-guard.mts": {}
 	}
 }

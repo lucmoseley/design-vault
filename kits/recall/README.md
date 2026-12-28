@@ -6,12 +6,12 @@ Pages with known faults, and the script that scores the vault's critics on them 
 
 | Part | Faults | Pages | Held in |
 |---|---|---|---|
-| `luc`: what Luc caught by eye on a page a round had passed | 17 on 28 Dec 2026 | 9 versions of the health app's pages | the private tracker |
-| `luc-unreviewed`: what he caught on a page with no earlier round on record | 6 on 28 Dec 2026 | 5 versions | the private tracker |
+| `luc`: what Luc caught by eye on a page a round had passed | one or more a complaint | the version he judged | the private tracker |
+| `luc-unreviewed`: what he caught on a page with no earlier round on record | the same | the same | the private tracker |
 | `hcb`: what professional judges named in the Human Creativity Benchmark | 51 | 6 landing pages, 6 desktop app screens | here |
 | `plain13`: the high and medium findings of the 13 Dec 2026 plain-critic run, scored only where a second reader agrees | 72 before that reader | 6 of the health pages | the private tracker |
 
-This repo is public and the health app is not. Its pages are fetched by commit from the `health-and-fitness` clone, and its page list and faults from the comments `pages.json` names on the private tracker, each with the ids of the faults it holds that Luc named. The tool writes both to the main checkout's gitignored `private/recall/` or the work folder; nothing of them is committed here.
+This repo is public and the health app is not. Its pages are fetched by commit from the `health-and-fitness` clone, and its page list and faults from the comments `pages.json` names on the private tracker. The tool writes both to the main checkout's gitignored `private/recall/` or the work folder; only the fault ids are committed here.
 
 - `pages.json`: each public page's id, brief and screen; `private`, where the other half is; `judges`, how many HCB judges read each page.
 - `key.json`: the HCB faults.
@@ -27,8 +27,6 @@ Each fault Luc names on a page, a `rejected` web-surface row of `data/correction
 2. Post a comment on lucmoseley/design-vault-tracker#828 with one json block of `pages` and `key`, in the shape of [the last one](https://github.com/lucmoseley/design-vault-tracker/issues/828#issuecomment-8140584316), taking the next free `h` number for a new page. A page's `repo` is its clone's folder name, and `click`, where the fault shows only after one, the selector to click before the shots. A fault's `source` is `luc` where a round had passed the page, else `luc-unreviewed`; `what` and `where` say no more than his words do, `words` quotes them, and `ticket` is null where he spoke in session.
 3. Add the comment's id and its fault ids to `private.comments` in `pages.json`. Run `recall.py private`, then `recall.py packets --pages <id>`, and check that the shots show the fault.
 4. List the fault ids in the row's `case`. Where no page can be rendered, such as a brief line he reworded, `case` is `none: ` and why.
-
-`node corrections-log.js` refuses such a row with no `case`, or with an id `pages.json` does not list.
 
 ## Running it
 
@@ -63,7 +61,7 @@ To run it, on `main` as it stands, in a new `RECALL_WORK`:
 
 Each runs in a confined child that holds one page's shots, a two-line brief naming the page and its user, and its own rules. None sees an issue, a commit or a known fault.
 
-- `P`, plain: no vault rule, asked for every fault a good designer would fix.
+- `P`, plain: no vault rule, asked for every fault a good designer would fix. Its prompt, `prompts/P.md`, is also the one a design round's plain critic runs on (`plain-critic.py`, #943), so an edit moves both. Never add a fault a round's plain critic alone found to the `luc` or `hcb` faults: a key made from its output favours it (`docs/practice/llm-evaluation.md`).
 - `W` and `T`, the vault's whole-page and type critics, with today's rules and a parts map. Their prompts are the planted-fault kit's (`WM.md` and `TM.md` in `kits/planted-faults/prompts/`), so a change to the critic steps in `design-critique/SKILL.md` moves no score until those carry it.
   `W` looks first: it writes out its list of faults before it opens a rule, and a run whose transcript shows another order is refused and run again (`look_first.py` in that kit's `tools/`), as with every prompt that asks for that list.
 - `G`, the vault's gate questions, one critic a pass. A round sends three and takes two votes, so `G` here names more than a round's gate would.
