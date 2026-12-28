@@ -5,7 +5,7 @@
   packets   make each page's packet: its shots, brief and parts map
   confirm   a second reader on each known fault: does the page have it?
   critics   run each critic the times --critics gives: P plain, W whole-page, T type, G gate (one child a pass),
-            O the earlier whole-page critic, A to F its variants, H to J the variants of W (README.md)
+            O the earlier whole-page critic, A to F its variants, K the W of #941, H to J its variants (README.md)
   match     three text-only scorers a page: which findings name each known fault
   group     one text-only scorer a page: which findings name the same fault
   real      two readers a page, a third on their splits: is each grouped fault there?
@@ -55,6 +55,8 @@ VAULT_PROMPTS = {"W": "WM", "T": "TM"}
 WHOLE_FILES = ("house-principles.md", "first-visit-trust.md", "tone.md")
 LENSES = "lenses.md"
 ALL_BUT_RECORDS = (*WHOLE_FILES, LENSES)
+ALL_BUT_SECTIONS = (*ALL_BUT_RECORDS, "records.md")
+VAULT_RULES = {"W": ALL_BUT_SECTIONS, "T": None}
 # #829
 VARIANT_RULES = {
     "A": ALL_BUT_RECORDS,
@@ -66,8 +68,10 @@ VARIANT_RULES = {
     "O": None,
     # #826
     "H": ("records.md",),
-    "I": (*ALL_BUT_RECORDS, "records.md"),
+    "I": ALL_BUT_SECTIONS,
     "J": (),
+    # #961
+    "K": None,
 }
 SOURCES = ("luc", "luc-unreviewed", "hcb", "plain13")
 MATCHERS = (1, 2, 3)  # guess, #828
@@ -406,7 +410,7 @@ def run_critic(job):
             valid=lambda parsed: scoring.unanswered(parsed, asked, runner.LOOKED),
         )
     if critic in STORE:
-        prompt, rules = vault_prompt(critic), None
+        prompt, rules = vault_prompt(critic), VAULT_RULES[critic]
     else:
         prompt = (HERE.parent / f"prompts/{critic}.md").read_text()
         rules = VARIANT_RULES[critic]
