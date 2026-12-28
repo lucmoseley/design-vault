@@ -6,7 +6,7 @@ Your working folder holds `look.txt`, the questions, each with what it applies t
 - `parts/`: the parts key, each part a visitor might act on numbered `p1` onwards.
 - `facts/markup.txt`: what its markup says, where a picture cannot, a part its scripts add later not among it. `facts/states-<n>.png`: its controls at rest, hovered and focused, a row each.
 - `motion/`: its frames in time order, each labelled with its time.
-- `look/`: its contacts at device pixel ratios 1, 2 and 3 magnified 4×, its curves' tightest bends at 8×, and its settled shots.
+- `look/`: its contacts, magnified 4×, shot on 1×, 2× and 3× screens, its curves' tightest bends at 8×, and its settled shots.
 - `direction-card.md`: what this candidate's direction set. Where it or `project-rules.md` is absent, the candidate or project has none. `parts-declared.json`: the parts its builder declared, each with its selector.
 - `exempt.txt`: the chart marks a contrast check left out.
 - `hidden-text.txt`: the text cut off in a link or beside a control once wider text spacing is set.
