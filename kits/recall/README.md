@@ -49,7 +49,7 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 | `E` | `C` without that paragraph |
 | `F` | the plain critic's task first, then the rules to add what the look missed; none of `O`'s three steps, severity scale, scripts paragraph or "No change" paragraph |
 
-- `H` to `J`, `W` with a smaller rule load, which priced its rule files (#826). Their prompts are frozen too, so score them again only beside a `W` of the same wording:
+- `H` to `J`, `W` with a smaller rule load (#826). Their prompts are frozen too, so score them again only beside a `W` of the same wording:
 
 | Variant | `W`, but |
 |---|---|
