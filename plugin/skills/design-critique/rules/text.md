@@ -612,7 +612,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Give links to different pages different names; in a table or list of repeated actions add the row's name to each, in hidden text if need be ("Edit" and "billing address").
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#what-a-link-says
 - ledger: OTH-51
 - status: staged
@@ -644,7 +644,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Underline red and green links in text at rest, whatever their contrast.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: link
 - reasons: design-critique/references/links.md#the-hue-of-a-link
 - ledger: TXL-3
@@ -661,7 +661,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Set `text-decoration-thickness: max(1px, 0.07em)`; thicken it on hover if you like, up to about 0.2 em.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
 - ledger: TXL-8
@@ -678,7 +678,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Set `text-underline-offset` to about 0.15 em.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
 - ledger: TXL-9
@@ -695,7 +695,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Leave the underline in the link's colour, or give it a softer tint or an accent of no less than 3:1 and bring it to full strength on hover and focus.
-- script: owed
+- script: check-state.py, its underline line
 - parts: link
 - reasons: design-critique/references/links.md#the-underline
 - ledger: TXL-10
@@ -744,7 +744,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: role
 - target: Aim for one link a sentence, and only links that help with what the page is for; turn a run of links into a list.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#how-many-links
 - ledger: TXL-13
 - status: staged
@@ -790,7 +790,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: End the link with "(opens in new tab)"; where many sit together, say it once above them and keep the words in each link as hidden text.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#new-tabs
 - ledger: TXL-14
 - status: staged
@@ -821,7 +821,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - target: Name the other site in the link's words ("Find a counsellor on Counselling Directory"). Where the site also uses an icon, put the same one on every outbound text link.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - parts: link
 - reasons: design-critique/references/links.md#links-to-other-sites
 - ledger: TXL-15
@@ -838,7 +838,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Write the document's name, then its format and size in brackets: "Price list (PDF, 2 pages)". Offer a web page first where you can.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#links-to-files
 - ledger: TXL-16
 - status: staged
@@ -884,7 +884,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: function
 - target: Write the number as people read it and link it: `<a href="tel:+442079476330">020 7947 6330</a>`.
-- script: owed
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/links.md#phone-numbers
 - ledger: TXL-25
 - status: staged

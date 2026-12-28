@@ -9,6 +9,7 @@ import sys
 import tempfile
 import unittest
 import unittest.mock
+import urllib.parse
 
 import numpy as np
 from playwright.sync_api import Error as PlaywrightError
@@ -239,6 +240,60 @@ class Reads(unittest.TestCase):
         (got,) = values(page, alone)
         self.assertEqual(got, {"p#a": ("40rem", "pass")})
         self.assertEqual(values(page, alone + others)[0], got)
+
+    def test_the_line_under_a_text_is_read_however_it_is_drawn_960(self):
+        links = {
+            "own": "",
+            "bold": "text-decoration-color: #ccc",
+            "atomic": "",
+            "border": "text-decoration: none; border-bottom: 2px dotted #ccc",
+            "row": "text-decoration: none; border-bottom: 2px solid; display: block",
+            "after": "text-decoration: none; position: relative",
+            "grown": "text-decoration: none; position: relative",
+            "none": "text-decoration: none",
+        }
+        inner = {
+            "bold": "<b>guide</b>",
+            "atomic": '<span style="display: inline-block">guide</span>',
+        }
+        page = "data:text/html," + urllib.parse.quote(
+            "<style>body { font: 20px sans-serif; color: #000 } a { color: #767676 }"
+            '#after::after, #grown::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 1px; background: red }'
+            "#grown::after { transform: scaleX(0) }</style>"
+            + "".join(
+                f'<p>See <a id="{k}" href="#x" style="{css}">{inner.get(k, "guide")}</a></p>'
+                for k, css in links.items()
+            )
+        )
+        drawn, weight, line, contrast, around = (
+            {k.removeprefix("a#"): v for k, (v, _) in got.items()}
+            for got in values(
+                page,
+                "A | css:a | underline:drawn | present\n"
+                "B | css:a | underline:weight | present\n"
+                "C | css:a | underline:line | present\n"
+                "D | css:a | underline:contrast | present\n"
+                "E | css:a | around-contrast | present\n",
+            )
+        )
+        self.assertEqual(
+            drawn,
+            {
+                "own": 1,
+                "bold": 1,
+                "atomic": 0,
+                "border": 1,
+                "row": 0,
+                "after": None,
+                "grown": 0,
+                "none": 0,
+            },
+        )
+        self.assertEqual((weight["own"], weight["border"]), ("2px", "2px"))
+        self.assertEqual((line["own"], line["border"]), ("solid", "dotted"))
+        self.assertAlmostEqual(contrast["own"], 4.54, 2)
+        self.assertAlmostEqual(contrast["bold"], 1.61, 2)
+        self.assertAlmostEqual(around["own"], 4.62, 2)
 
     def test_a_var_reads_resolved_and_authored_reads_the_sheet(self):
         style, authored = values(

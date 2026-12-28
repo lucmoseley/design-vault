@@ -342,6 +342,80 @@ class RecordsOnAPage(unittest.TestCase):
             {("", sheet.format("640px")): "fail", ("", sheet.format("40em")): "pass"},
         )
 
+    def test_a_red_or_green_link_in_words_is_underlined_whatever_its_shade_960(self):
+        words = '<p>Read the <a href="#a">guide</a> first.</p>'
+        self.answers(
+            "vault.link-red-green",
+            {
+                ("a { color: #b91c1c; text-decoration: none }", words): "fail",
+                ("a { color: #15803d; text-decoration: none }", words): "fail",
+                ("a { color: #15803d }", words): "pass",
+                (
+                    "a { color: #b91c1c; text-decoration: none; border-bottom: 1px solid }",
+                    words,
+                ): "pass",
+                (
+                    "a { color: #b91c1c; text-decoration: none; background: linear-gradient(red, red) 0 100% / 100% 1px no-repeat }",
+                    words,
+                ): "not judged",
+                ("a { color: #1d4ed8; text-decoration: none }", words): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none; border: 1px solid }",
+                    words,
+                ): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none }",
+                    '<p><a href="#a">Guide</a></p>',
+                ): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none }",
+                    "<nav>Go to " + words + "</nav>",
+                ): "no match",
+            },
+        )
+
+    def test_a_link_underline_is_one_solid_line_1px_to_a_tenth_em_960(self):
+        words = '<p style="font-size: 20px">Read the <a href="#a">guide</a>.</p>'
+        self.answers(
+            "vault.link-underline-weight",
+            {
+                ("", words): "pass",
+                ("a { text-decoration-thickness: max(1px, 0.07em) }", words): "pass",
+                ("a { text-decoration-thickness: 10% }", words): "pass",
+                ("a { text-decoration-thickness: from-font }", words): "pass",
+                ("a { text-decoration-thickness: 0.12em }", words): "fail",
+                ("a { text-decoration-thickness: 0.5px }", words): "fail",
+                ("a { text-decoration-style: dotted }", words): "fail",
+                ("a { text-decoration: none }", words): "no match",
+                (
+                    "a { text-decoration: none; border-bottom: 1px dashed }",
+                    words,
+                ): "fail",
+                (
+                    "a { text-decoration-thickness: 4px }",
+                    '<nav><a href="#a">Rooms</a></nav>',
+                ): "no match",
+            },
+        )
+
+    def test_a_link_underline_sits_a_tenth_to_a_quarter_em_down_960(self):
+        words = '<p style="font: 20px sans-serif">Read the <a href="#a">guide</a>.</p>'
+        self.answers(
+            "vault.link-underline-offset",
+            {
+                ("", words): "fail",
+                ("a { text-underline-offset: 0.15em }", words): "pass",
+                ("a { text-underline-offset: 15% }", words): "pass",
+                ("a { text-underline-offset: 0.05em }", words): "fail",
+                ("a { text-underline-offset: 0.3em }", words): "fail",
+                ("a { text-underline-position: from-font }", words): "pass",
+                (
+                    "a { text-decoration: none; border-bottom: 1px solid; padding-bottom: 4px }",
+                    words,
+                ): "fail",
+            },
+        )
+
     def test_a_full_height_section_is_in_svh_or_dvh_795(self):
         box = '<section class="a">Rooms</section>'
         self.answers(
