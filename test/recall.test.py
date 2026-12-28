@@ -218,11 +218,17 @@ class Private(unittest.TestCase):
         with Image.open(packet / "shots/shot-01.png") as shot:
             self.assertEqual(shot.convert("RGB").getpixel((200, 200)), (0, 255, 0))
 
-    # #910
+    def test_a_click_that_finds_nothing_is_refused(self):
+        with self.assertRaisesRegex(AssertionError, "h01: click #gone finds nothing"):
+            self.packet_of(CLICK_PAGE, click="#gone")
+
     def test_a_comment_holding_other_faults_than_the_set_lists_is_refused(self):
         self.comment([PAGE | {"id": "h01"}], fault("h01.3", "luc"))
         said = self.kit.run("private", code=1).stderr
-        self.assertIn("comment 7 holds h01.3: pages.json lists h01.1", said)
+        self.assertIn(
+            "comment 7 holds h01.3: pages.json lists h01.1; make its ids under private.comments match",
+            said,
+        )
 
 
 def confirm(kit):

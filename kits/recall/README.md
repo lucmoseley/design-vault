@@ -26,7 +26,7 @@ Each fault Luc names on a page, a `rejected` web-surface row of `data/correction
 1. Find the version he judged: its commit, on `main` or a pushed tag, the window he saw it in and the day it showed. Where the set already holds that version, reuse its page id. Where it also holds the fault, go to step 4.
 2. Post a comment on lucmoseley/design-vault-tracker#828 with one json block of `pages` and `key`, in the shape of [the last one](https://github.com/lucmoseley/design-vault-tracker/issues/828#issuecomment-8140584316), taking the next free `h` number for a new page. A page's `repo` is its clone's folder name, and `click`, where the fault shows only after one, the selector to click before the shots. A fault's `source` is `luc` where a round had passed the page, else `luc-unreviewed`; `what` says no more than his words do, and `words` quotes them.
 3. Add the comment's id and its fault ids to `private.comments` in `pages.json`. Run `recall.py private`, then `recall.py packets --pages <id>`, and check that the shots show the fault.
-4. List the fault ids in the row's `case`. Where the page cannot be rendered, `case` is `none: ` and why.
+4. List the fault ids in the row's `case`. Where no page can be rendered, such as a brief line he reworded, `case` is `none: ` and why.
 
 `node corrections-log.js` refuses such a row with no `case`, or with an id `pages.json` does not list.
 

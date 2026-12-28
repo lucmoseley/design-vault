@@ -266,7 +266,7 @@ With no vault on this machine, put the row in the revealed round record and tell
 - `principle` is the narrowest principle his words support.
 - `missed_by` is the step that let it reach him: `lint`, `gate`, `critic`, `building session`, or `no rule` where no written rule covers it. A `kept` row's is `critic` where he kept what a critic called a fault, else `no rule`.
 - `ruling` is `pending` until he answers, then `no rule`, or `rule: <gate id or rules-file line>` once the rule is written there. Answering a pending ruling and adding a missing `case` are the only changes a committed row takes.
-- `case`, on a `rejected` web-surface row only, lists the recall set's fault ids for his words, or is `none: ` and why the page cannot be rendered.
+- `case`, on a `rejected` web-surface row only, lists the recall set's fault ids for his words, or is `none: ` and why no page can be rendered, such as a brief line he reworded.
 
 With no vault on this machine, put the row in the revealed round record and tell the founder it is not logged.
 
