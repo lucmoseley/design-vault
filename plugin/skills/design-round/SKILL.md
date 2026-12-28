@@ -94,7 +94,7 @@ A source that covers only the desktop settles the phone too only where the proje
 - **Place** — keep, merge into a part you name, fold or cut.
 - **Length** — a count of lines, sentences or rows, sized to the job, or "0 in body" for a part merged, folded or cut. It is your own judgement: a guide for the build, never a limit.
 
-**Then draft the words.** Write each kept or folded text part's real words, the kept ones at their length, to `content.md`, beside the round folders, before any layout. Every round's candidates are built from that one file; a wording the founder or the delta changes is changed there first. Words you may not change, such as a client's own text or a wording a project ruling sets, go in as they stand: where one runs long, name it and its length in the brief and trim nothing. Copy you cannot write yet is a placeholder, listed as a stand-in ([the round record](#the-round-record), part 2).
+**Then draft the words.** Write each kept or folded text part's real words, the kept ones at their length, to `content.md`, beside the round folders, before any layout. Every round's candidates are built from that one file; a wording that the founder, the delta or a critic's fix changes is changed there too. Words you may not change, such as a client's own text or a wording a project ruling sets, go in as they stand: where one runs long, name it and its length in the brief and trim nothing. Copy you cannot write yet is a placeholder, listed as a stand-in ([the round record](#the-round-record), part 2).
 
 The worked example is [the inventory table on health-and-fitness#1459](https://github.com/lucmoseley/health-and-fitness/issues/1459#issuecomment-7923294203), which leaves out Need.
 
