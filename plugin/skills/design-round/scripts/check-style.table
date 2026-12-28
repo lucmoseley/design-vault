@@ -20,15 +20,14 @@ define $on-dark-page = where body ground as luminance < 0.179
 define $on-light-page = where body ground as luminance >= 0.179
 define $over-dark = where backdrop as luminance < 0.179
 define $over-light = where backdrop as luminance >= 0.179
-# a switch's track is a control's part, not a ground
-define $greys = css:body *:not([role=switch], [role=switch] *, input[role=switch] ~ *) where style:background-color as alpha = 1 where ground as oklch-c < 0.05
+define $greys = css:body * where switch-track = 0 where style:background-color as alpha = 1 where ground as oklch-c < 0.05
 define $per-em = style:line-height per style:font-size
 # measured: 12 letters or fewer in 2,913 of 3,095 table cells holding a digit, #891 ruling:R891-1
 define $value = where letters <= 12
 define $running-text = where letters > 12
 
 define $action = part:primary-action where style:background-color as alpha = 1 where style:background-image = none
-define $switch = all css:[role=switch], input[type=checkbox] where switch:own = 1
+define $switch = all css:[role=switch], input[type=checkbox] where switch-own = 1
 define $browser-drawn-widget = css:input:is($native-widget):enabled where style:appearance != none
 # a progress bar with a background of its own is no longer the browser's: https://html.spec.whatwg.org/multipage/rendering.html#widgets
 define $browser-drawn-progress = css:progress where style:appearance != none where authored:background-color matches ^$
@@ -40,11 +39,24 @@ define $red-link = $linked where style:color as oklch-h between 10 and 40
 define $green-link = $linked where style:color as oklch-h between 110 and 170
 # a line under an item of a navigation or tab list marks the current one
 define $underlined = css:a[href]:not(nav *, [role=navigation] *, [role=tab]) where underline:drawn = 1
-define $selected = css:body * where own-text = 1 where selection-set = 1
-# a pale tint or a grey is no main colour
-define $main-fill = where paint:fill as oklch-c >= 0.08 where paint:fill as oklch-l < 0.9
-define $main-edge = where paint:edge as oklch-c >= 0.08 where paint:edge as oklch-l < 0.9
-define $main-icon = where paint:icon as oklch-c >= 0.08 where paint:icon as oklch-l < 0.9
+define $selected = css:body * where own-text = 1 where selection-set != none
+# guess, #948
+define $strong = as oklch-c >= 0.08
+# guess, #948
+define $solid = as oklch-l < 0.9
+define $main-fill = where paint:fill $strong where paint:fill $solid
+define $main-edge = where paint:edge $strong where paint:edge $solid
+define $main-icon = where paint:icon $strong where paint:icon $solid
+define $error-hue = between 20 and 40
+define $warning-hue = between 50 and 95
+# guess, #948
+define $orange-hue = between 45 and 60
+define $success-hue = between 125 and 165
+define $information-hue = between 215 and 265
+define $emergency-hue = between 20 and 45
+# guess, #948: a dark card's own fill is under 0.4
+define $off-dark-card = where paint:strongest as oklch-l > 0.4
+define $some-hue = as oklch-c | >= 0.05
 
 # Buttons
 vault.action-on-dark | role:button $over-dark | edge-contrast | >= 3
@@ -87,92 +99,69 @@ vault.caption-colours | sheet where selector matches ::cue where decl:color pres
 vault.caption-colours | sheet where selector matches ::cue where decl:background-color present | decl:color | present
 
 # Colour: the colour each role takes
+vault.native-accent | $browser-drawn-widget | style:accent-color | != auto
+vault.native-accent | $browser-drawn-widget where style:accent-color != auto | style:accent-color as hex | = one of ($action) ground as hex
+vault.native-accent | $browser-drawn-progress | style:accent-color | != auto
+vault.native-accent | $browser-drawn-progress where style:accent-color != auto | style:accent-color as hex | = one of ($action) ground as hex
+
+under each scheme
 vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-c | >= 0.08
 vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-c | >= 0.08
-# measured: 0.609 is the lightest any hue goes at 4.5:1 on white
-vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-l | <= 0.61
-vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-l | <= 0.61
+# guess, #948: Tailwind 4's red-600 is 0.583, and its 700 steps are 0.555 or darker ruling:R948-1
+vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-l | <= 0.59
+vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-l | <= 0.59
 vault.text-colour-strength | $hued-line where style:font-size >= 24px | contrast | >= 3
 vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight >= 700 | contrast | >= 3
-vault.native-accent | $browser-drawn-widget | style:accent-color | != auto
-vault.native-accent | $browser-drawn-progress | style:accent-color | != auto
-vault.native-accent | $browser-drawn-widget where style:accent-color != auto | style:accent-color as hex | = all of ($action) ground as hex
-vault.native-accent | $browser-drawn-progress where style:accent-color != auto | style:accent-color as hex | = all of ($action) ground as hex
-vault.selection-colour | sheet where selector matches ::selection where decl:color present where decl:background-color absent | decl:background | present
-vault.selection-colour | sheet where selector matches ::selection where decl:background-color present | decl:color | present
-vault.selection-colour | sheet where selector matches ::selection where decl:background-color absent where decl:background present | decl:color | present
 vault.native-accent | $browser-drawn-widget where style:accent-color != auto | accent-contrast | >= 3
 vault.native-accent | $browser-drawn-progress where style:accent-color != auto | accent-contrast | >= 3
-vault.selection-colour | $selected | selection-contrast | >= 4.5
-vault.selection-colour | $selected | selection-distance | >= 10
-vault.switch-on | $switch | switch:contrast | >= 3
+vault.selection-colour | $selected | selection-set | = both
+vault.selection-colour | $selected where selection-set != text | selection-contrast | >= 4.5
+vault.selection-colour | $selected where selection-set != text | selection-distance | >= 10
+vault.switch-on | $switch | switch-contrast | >= 3
 vault.switch-on | $switch | switch:off as oklch-c | < 0.05
-vault.switch-on | $switch where switch:on as oklch-c < 0.05 | switch:on as hex | = all of ($action) ground as hex
-vault.switch-on | $switch where switch:on as oklch-c >= 0.05 where switch:on as oklch-h < 125 | switch:on as hex | = all of ($action) ground as hex
-vault.switch-on | $switch where switch:on as oklch-c >= 0.05 where switch:on as oklch-h > 165 | switch:on as hex | = all of ($action) ground as hex
+vault.switch-on | $switch where switch:on as oklch-c < 0.05 | switch:on as hex | = one of ($action) ground as hex
+vault.switch-on | $switch where switch:on as oklch-c >= 0.05 where switch:on as oklch-h < 125 | switch:on as hex | = one of ($action) ground as hex
+vault.switch-on | $switch where switch:on as oklch-c >= 0.05 where switch:on as oklch-h > 165 | switch:on as hex | = one of ($action) ground as hex
 vault.skeleton-colour | all part:skeleton | shade:least | >= 1.05
 vault.skeleton-colour | all part:skeleton | shade:most | <= 1.75
-# measured: the greys of Tailwind 4 and Radix Colors reach a chroma of 0.020 at a skeleton's step on light and 0.039 on dark; Tailwind's palest status tints start at 0.028
+# measured: 0.22 or less in the light greys of Tailwind 4, Radix Colors and Carbon, 0.40 or less in creams, 0.44 or more in Tailwind's 50 and 100 status tints, #948 ruling:R948-3
+vault.skeleton-colour | all part:skeleton $over-light | shade:saturation | < 0.42
 vault.skeleton-colour | all part:skeleton $over-light | shade:chroma | < 0.025
+# measured: 0.045 or less in Tailwind 4's dark greys at a skeleton's step, 0.050 or more in its 950 status tints, #948
 vault.skeleton-colour | all part:skeleton $over-dark | shade:chroma | < 0.05
-vault.status-hue | part:status-error $main-fill | paint:fill as oklch-h | between 20 and 40
-vault.status-hue | part:status-error $main-edge | paint:edge as oklch-h | between 20 and 40
-vault.status-hue | part:status-error $main-icon | paint:icon as oklch-h | between 20 and 40
-vault.status-hue | part:status-warning $main-fill | paint:fill as oklch-h | between 50 and 95
-vault.status-hue | part:status-warning $over-light $main-edge | paint:edge as oklch-h | between 45 and 60
-vault.status-hue | part:status-warning $over-dark $main-edge | paint:edge as oklch-h | between 50 and 95
-vault.status-hue | part:status-warning $over-light $main-icon | paint:icon as oklch-h | between 45 and 60
-vault.status-hue | part:status-warning $over-dark $main-icon | paint:icon as oklch-h | between 50 and 95
-vault.status-hue | part:status-success $main-fill | paint:fill as oklch-h | between 125 and 165
-vault.status-hue | part:status-success $main-edge | paint:edge as oklch-h | between 125 and 165
-vault.status-hue | part:status-success $main-icon | paint:icon as oklch-h | between 125 and 165
-vault.status-hue | part:status-information $main-fill | paint:fill as oklch-h | between 215 and 265
-vault.status-hue | part:status-information $main-edge | paint:edge as oklch-h | between 215 and 265
-vault.status-hue | part:status-information $main-icon | paint:icon as oklch-h | between 215 and 265
-vault.status-hue | part:status-error $over-light where paint:strongest as oklch-l < 0.9 | paint:strongest as oklch-c | >= 0.05
-vault.status-hue | part:status-warning $over-light where paint:strongest as oklch-l < 0.9 | paint:strongest as oklch-c | >= 0.05
-vault.status-hue | part:status-success $over-light where paint:strongest as oklch-l < 0.9 | paint:strongest as oklch-c | >= 0.05
+vault.status-hue | part:status-error $main-fill | paint:fill as oklch-h | $error-hue
+vault.status-hue | part:status-error $main-edge | paint:edge as oklch-h | $error-hue
+vault.status-hue | part:status-error $main-icon | paint:icon as oklch-h | $error-hue
+vault.status-hue | part:status-success $main-fill | paint:fill as oklch-h | $success-hue
+vault.status-hue | part:status-success $main-edge | paint:edge as oklch-h | $success-hue
+vault.status-hue | part:status-success $main-icon | paint:icon as oklch-h | $success-hue
+vault.status-hue | part:status-information $main-fill | paint:fill as oklch-h | $information-hue
+vault.status-hue | part:status-information $main-edge | paint:edge as oklch-h | $information-hue
+vault.status-hue | part:status-information $main-icon | paint:icon as oklch-h | $information-hue
+vault.status-hue | part:status-warning $main-fill | paint:fill as oklch-h | $warning-hue
+vault.status-hue | part:status-warning $over-light $main-edge | paint:edge as oklch-h | $orange-hue
+vault.status-hue | part:status-warning $over-dark $main-edge | paint:edge as oklch-h | $warning-hue
+vault.status-hue | part:status-warning $over-light $main-icon | paint:icon as oklch-h | $orange-hue
+vault.status-hue | part:status-warning $over-dark $main-icon | paint:icon as oklch-h | $warning-hue
+vault.status-hue | part:status-error $over-light where image-mark = 0 where paint:strongest $solid | paint:strongest $some-hue
+vault.status-hue | part:status-error $over-dark where image-mark = 0 where paint:strongest $solid $off-dark-card | paint:strongest $some-hue
+vault.status-hue | part:status-warning $over-light where image-mark = 0 where paint:strongest $solid | paint:strongest $some-hue
+vault.status-hue | part:status-warning $over-dark where image-mark = 0 where paint:strongest $solid $off-dark-card | paint:strongest $some-hue
+vault.status-hue | part:status-success $over-light where image-mark = 0 where paint:strongest $solid | paint:strongest $some-hue
+vault.status-hue | part:status-success $over-dark where image-mark = 0 where paint:strongest $solid $off-dark-card | paint:strongest $some-hue
+vault.status-hue | part:status-error where image-mark = 1 | paint:icon | present
+vault.status-hue | part:status-warning where image-mark = 1 | paint:icon | present
+vault.status-hue | part:status-success where image-mark = 1 | paint:icon | present
+vault.status-hue | part:status-information where image-mark = 1 | paint:icon | present
 vault.status-hue | part:status-emergency | style:background-color as alpha | = 1
 vault.status-hue | part:status-emergency | style:color as hex | = #ffffff
-vault.status-hue | part:status-emergency where style:background-color as alpha = 1 | paint:fill as oklch-h | between 20 and 45
+vault.status-hue | part:status-emergency where style:background-color as alpha = 1 | paint:fill as oklch-h | $emergency-hue
 vault.status-hue | part:status-emergency where style:background-color as alpha = 1 | paint:fill as oklch-l | < all of (part:status-error) paint:strongest as oklch-l
 
 under scheme=dark
 vault.dark-ground | css:html, body, main $on-dark where style:background-color as alpha = 1 | ground as oklch-l | between 0.18 and 0.22
 vault.text-on-dark | $prose $on-dark | style:color | != rgb(255, 255, 255)
 vault.text-on-dark | $prose $on-dark where style:font-size < 24px | contrast | >= 7
-vault.native-accent | $browser-drawn-widget where style:accent-color != auto | accent-contrast | >= 3
-vault.native-accent | $browser-drawn-progress where style:accent-color != auto | accent-contrast | >= 3
-vault.selection-colour | $selected | selection-contrast | >= 4.5
-vault.selection-colour | $selected | selection-distance | >= 10
-vault.switch-on | $switch | switch:contrast | >= 3
-vault.switch-on | $switch | switch:off as oklch-c | < 0.05
-vault.switch-on | $switch where switch:on as oklch-c < 0.05 | switch:on as hex | = all of ($action) ground as hex
-vault.switch-on | $switch where switch:on as oklch-c >= 0.05 where switch:on as oklch-h < 125 | switch:on as hex | = all of ($action) ground as hex
-vault.switch-on | $switch where switch:on as oklch-c >= 0.05 where switch:on as oklch-h > 165 | switch:on as hex | = all of ($action) ground as hex
-vault.skeleton-colour | all part:skeleton | shade:least | >= 1.05
-vault.skeleton-colour | all part:skeleton | shade:most | <= 1.75
-vault.skeleton-colour | all part:skeleton $over-light | shade:chroma | < 0.025
-vault.skeleton-colour | all part:skeleton $over-dark | shade:chroma | < 0.05
-vault.status-hue | part:status-error $main-fill | paint:fill as oklch-h | between 20 and 40
-vault.status-hue | part:status-error $main-edge | paint:edge as oklch-h | between 20 and 40
-vault.status-hue | part:status-error $main-icon | paint:icon as oklch-h | between 20 and 40
-vault.status-hue | part:status-warning $main-fill | paint:fill as oklch-h | between 50 and 95
-vault.status-hue | part:status-warning $over-light $main-edge | paint:edge as oklch-h | between 45 and 60
-vault.status-hue | part:status-warning $over-dark $main-edge | paint:edge as oklch-h | between 50 and 95
-vault.status-hue | part:status-warning $over-light $main-icon | paint:icon as oklch-h | between 45 and 60
-vault.status-hue | part:status-warning $over-dark $main-icon | paint:icon as oklch-h | between 50 and 95
-vault.status-hue | part:status-success $main-fill | paint:fill as oklch-h | between 125 and 165
-vault.status-hue | part:status-success $main-edge | paint:edge as oklch-h | between 125 and 165
-vault.status-hue | part:status-success $main-icon | paint:icon as oklch-h | between 125 and 165
-vault.status-hue | part:status-information $main-fill | paint:fill as oklch-h | between 215 and 265
-vault.status-hue | part:status-information $main-edge | paint:edge as oklch-h | between 215 and 265
-vault.status-hue | part:status-information $main-icon | paint:icon as oklch-h | between 215 and 265
-vault.status-hue | part:status-emergency | style:background-color as alpha | = 1
-vault.status-hue | part:status-emergency | style:color as hex | = #ffffff
-vault.status-hue | part:status-emergency where style:background-color as alpha = 1 | paint:fill as oklch-h | between 20 and 45
-vault.status-hue | part:status-emergency where style:background-color as alpha = 1 | paint:fill as oklch-l | < all of (part:status-error) paint:strongest as oklch-l
-
 end
 # Gradients
 vault.gradient-kind | css:body, body * | style:background-image | not matches repeating-(linear|radial|conic)
