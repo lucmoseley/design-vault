@@ -39,6 +39,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from typing import NamedTuple
 
@@ -301,6 +302,9 @@ def make_packet(page):
     runner.log("packet", page["id"], len(list((packet / "shots").iterdir())), "shots")
 
 
+CUTTING = threading.Lock()
+
+
 def rules_folder(critic, root):
     out = root / critic
     if not (out / "sections.md").exists():
@@ -394,7 +398,8 @@ def rule_files(critic, root):
     if critic == "G":
         return look_lists(root)
     kept = VAULT_RULES[critic] if critic in STORE else VARIANT_RULES[critic]
-    source = rules_folder(critic if critic in STORE else "W", root)
+    with CUTTING:
+        source = rules_folder(critic if critic in STORE else "W", root)
     return sorted(f for f in source.iterdir() if kept is None or f.name in kept)
 
 
@@ -1012,8 +1017,6 @@ def main(argv):
     elif args.mode == "critics":
         current = scoring.current(runs)
         pin_digests(current)
-        for c in current:
-            rule_files(c, WORK / "rules")
         jobs = [
             j
             for run, c in asked_runs(current)
