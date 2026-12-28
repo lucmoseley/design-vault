@@ -4,13 +4,13 @@ and measure a part or two pixels.
 
 USAGE
   python3 look.py zoom <url or file> --clip X,Y,W,H --out FILE.png [--scale 4]
-        [--width W] [--height H] [--after MS] [STEP]…
+        [--width W] [--height H] [--scheme dark] [--after MS] [STEP]…
       The settled page, the clip (CSS px, page coordinates) shot at --scale
       times its pixels: 4, or 8 for the tightest bend of a curve. --after
       waits MS in place of SETTLE_MS, for motion a seek cannot reach (a
       canvas, a script's frames) that runs longer.
   python3 look.py scrub <url or file> --out DIR [--step 50] [--until 2500]
-        [--wait SEL] [--width W] [--height H]
+        [--wait SEL] [--width W] [--height H] [--scheme dark]
       The first screen, every --step ms of the page's timeline to --until, one
       PNG a frame, each named by its time, in place of an earlier scrub's.
       The timeline is read and seeked as check-frames.py hash reads and seeks
@@ -22,7 +22,7 @@ USAGE
       its timeline was read, or that holds a script timer past check-frames.py's
       SETTLE_CAP_MS, is refused and its frames are not written.
   python3 look.py measure <url or file> --at X,Y [--width W] [--height H]
-        [--after MS] [STEP]…
+        [--scheme dark] [--after MS] [STEP]…
       The part under the point (CSS px, page coordinates) on the settled page:
       its element, box, font size and weight, and colour. --after waits MS in
       place of SETTLE_MS, as zoom's does.
@@ -38,8 +38,9 @@ has gone quiet from the one before, and --after is waited again after the last:
 
 --width is 1920 unless given. --height is the first screen at that width: for
 zoom and measure the one check-layout.py shoots (633 at 1920); for scrub the
-motion scripts' window (945 at 1920). The settled page is the page once its
-fonts load and SETTLE_MS have passed.
+motion scripts' window (945 at 1920). --scheme dark loads the page as a visitor
+whose device is set to dark sees it; light unless given. The settled page is
+the page once its fonts load and SETTLE_MS have passed.
 
 EXITS 0 done / 2 the arguments are wrong, or a step cannot run (why, on stderr) /
 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not load
@@ -156,6 +157,12 @@ def parse(argv):
             type=int,
             help=f"default: {COMMANDS[name].screen} at --width",
         )
+        s.add_argument(
+            "--scheme",
+            choices=conditions.SCHEMES,
+            default=conditions.SCHEME_UNSET,
+            help="the colour scheme the visitor's device asks for",
+        )
         pages[name] = s
     pages["zoom"].add_argument("--clip", required=True)
     pages["zoom"].add_argument("--scale", type=int, default=4)  # guess, #501
@@ -231,12 +238,16 @@ def run_step(page, step):
         raise StepError(f"cannot run {step}: {err}") from err
 
 
+def viewer(args):
+    return {**conditions.device(args.width), "color_scheme": args.scheme}
+
+
 def settled_page(browser, args, scale=1, steps=()):
     context = runner.new_context(
         browser,
         viewport={"width": args.width, "height": args.height},
         device_scale_factor=scale,
-        **conditions.device(args.width),
+        **viewer(args),
     )
     if steps:
         context.add_init_script(pointer.WATCH_JS)
@@ -273,9 +284,7 @@ def scrub(browser, args):
         runner.LOAD_TIMEOUT_MS,
         args.wait,
     )
-    context, page, prep = frames.open_page(
-        browser, load, 1, device=conditions.device(args.width)
-    )
+    context, page, prep = frames.open_page(browser, load, 1, device=viewer(args))
     try:
         shots = frames.seek_shots(page, range(0, args.until + 1, args.step))
     finally:

@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Colour schemes: every plant fails</title>
+<style>
+:root { color-scheme: light dark; --page: #fff; --ink: #111; --link: #0645ad; --good: #1a7f37; --aim: #5f6368; }
+@media (prefers-color-scheme: dark) { :root { --page: #121212; --ink: #eee; --link-ok: #8ab4f8; --aim: #8a8f98; } }
+@media (prefers-contrast: more) { #more-raised.soft { color: var(--ink); } }
+body { margin: 24px; background: var(--page); color: var(--ink); font: 16px/1.5 sans-serif; }
+p { margin: 12px 0; }
+.icon { width: 24px; height: 24px; }
+.card { padding: 12px; margin: 12px 0; }
+#rung-link { color: var(--link); }
+#rung-status { color: var(--good); }
+#hue-status { color: #b3261e; }
+#pale-card { background: #e8f0fe; color: #111; }
+#white-field { appearance: none; border: 1px solid #767676; background: #fff; color: #111; }
+#hue-card { background: #1a4fb4; color: #fff; }
+@media (prefers-color-scheme: dark) { #hue-status { color: #6bd68a; } #hue-card { background: #1b5e20; } }
+#more-kept, #more-raised { color: var(--aim); }
+button { font: inherit; width: 48px; height: 48px; border: 1px solid #767676; background: transparent; color: inherit; }
+#mask-plant { display: block; background: var(--ink); mask: linear-gradient(#000, #000) center / 20px 20px no-repeat; }
+#art-plant { width: 200px; height: 200px; background: var(--ink); mask: linear-gradient(#000, #000); }
+#gradient-plant { display: block; background: linear-gradient(var(--ink), var(--ink)); }
+#bar-plant { display: block; width: 20px; height: 2px; background: var(--ink); }
+#pseudo-plant::before { content: ''; display: block; width: 20px; height: 20px; background: var(--ink); }
+#dot-plant { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #c5221f; }
+#opt-plant { forced-color-adjust: none; color: #111; }
+[role=tab] { width: 100px; }
+.tab-on { background: #1a4fb4; color: #fff; }
+.bar { display: inline-block; width: 20px; vertical-align: bottom; background: #1a4fb4; height: 60px; }
+</style>
+<main>
+<p><a id="rung-link" href="#top">A link that keeps its light blue</a></p>
+<p id="rung-status">Paid: a green that keeps its light value</p>
+<p id="hue-status">Failed: a red that turns green</p>
+<div id="pale-card" class="card">A tinted card left pale</div>
+<input id="white-field" aria-label="Name" value="Ada">
+<div id="hue-card" class="card">A blue card that turns green</div>
+<p id="more-kept" class="soft">Secondary text more contrast leaves alone</p>
+<p id="more-raised" class="soft">Secondary text more contrast raises</p>
+<button aria-label="Masked"><span id="mask-plant" class="icon"></span></button>
+<button aria-label="Gradient"><span id="gradient-plant" class="icon"></span></button>
+<button aria-label="Bar"><span id="bar-plant"></span></button>
+<button id="pseudo-plant" aria-label="Pseudo"></button>
+<p><span id="dot-plant"></span> Offline</p>
+<svg id="fill-plant" class="icon" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#000"/></svg>
+<p id="opt-plant">Text that opts out</p>
+<div role="tablist" aria-label="Views">
+<button id="tab-plant" role="tab" aria-selected="true" class="tab-on">Day</button><button role="tab" aria-selected="false">Week</button>
+</div>
+<div id="art-plant"></div>
+<div id="chart" role="img" aria-label="Sales by month">
+<span id="bar-a" class="bar"></span>
+<span id="bar-b" class="bar"></span>
+</div>
+</main>
+</html>

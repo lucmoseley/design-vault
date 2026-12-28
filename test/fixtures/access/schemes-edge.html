@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Colour schemes: a page turned over in dark, with one theme otherwise</title>
+<style>
+body { margin: 24px; background: #fff; color: #111; font: 16px/1.5 sans-serif; }
+@media (prefers-color-scheme: dark) { html { filter: invert(1); } }
+#soft { color: #5f6368; }
+nav a { color: #111; }
+.here { background: #ddd; }
+#check { appearance: none; width: 20px; height: 20px; background: #999; }
+#check:checked { background: #111; }
+#swapped { display: block; width: 20px; height: 20px; background: #111; }
+#stand-in { display: none; }
+@media (forced-colors: active) { #swapped { display: none; } #stand-in { display: block; } }
+#own { forced-color-adjust: none; color: #757575; }
+</style>
+<main>
+<p id="soft">Secondary text nothing raises</p>
+<nav><a id="here" class="here" href="#top" aria-current="page">Home</a> <a href="#top">About</a></nav>
+<input id="check" type="checkbox" aria-label="Agree" checked>
+<button aria-label="Close"><span id="swapped"></span><span id="stand-in">x</span></button>
+<p id="own">Text in colours of its own</p>
+<canvas id="drawn" width="100" height="100"></canvas>
+</main>
+</html>

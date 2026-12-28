@@ -629,7 +629,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - inputs: the colour's role, its light value's hue, the dark ground
 - output: CIE L* in the same hue, light → dark: an accent, link or status colour about 40 → 80, then moved until it holds its rung of `vault.contrast-ladder` on the dark ground; a filled container about 90 → 30, then moved until its text passes `vault.fill-text`
 - target: Give each filled container but a brand fill its dark tone from the lookup, and each accent, link or status colour that loses its contrast rung on the dark ground a dark value from it, in the same hue; never invert the page.
-- script: owed
+- script: check-access.py <page> --out <dir> --schemes
 - reasons: design-critique/references/colour-schemes.md#deriving-the-dark-palette
 - ledger: COL-49
 - status: staged
@@ -690,7 +690,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: treatment
 - target: Redefine the colour tokens under `prefers-contrast: more` so secondary text, thin edges and faint marks all gain contrast, in light and in dark, as far as `vault.theme-contrast` asks.
-- script: owed
+- script: check-access.py <page> --out <dir> --schemes
 - reasons: design-critique/references/colour-schemes.md#more-contrast-on-request
 - ledger: COL-57
 - status: staged
@@ -706,7 +706,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: treatment
 - target: Draw icons as inline SVG in an inherited `currentColor`; give any mark or state drawn by a background a system colour under `forced-colors: active`; keep `forced-color-adjust: none` to swatches, colour pickers and charts.
-- script: owed
+- script: check-access.py <page> --out <dir> --schemes --parts <declaration>
 - reasons: design-critique/references/colour-schemes.md#forced-colours
 - ledger: COL-58
 - status: staged
