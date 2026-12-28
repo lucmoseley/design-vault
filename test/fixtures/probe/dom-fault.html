@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-fault="vault.orientation:1 vault.orientation:2 vault.orientation:3 vault.orientation:4">
+<html lang="en" data-fault="vault.orientation:1 vault.orientation:2 vault.orientation:3 vault.orientation:4 vault.heading-levels:1">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -32,6 +32,8 @@ label, input, select, textarea { display: block; }
 /* fault: vault.orientation: a tablet's landscape asks for the device to be turned */
 @media (orientation: landscape) and (min-width: 1000px) and (max-width: 1100px) { body::before { content: "Please rotate your device"; } }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.odd-markers { list-style-position: inside; }
+.odd-markers ::marker { font-size: 24px; color: #c0392b; }
 .code { counter-reset: line; }
 .code .ln { display: block; }
 .code .ln::before { counter-increment: line; content: counter(line); margin-right: 8px; }
@@ -72,10 +74,49 @@ label, input, select, textarea { display: block; }
 <div style="display: list-item; margin-left: 20px" data-fault="vault.list-markup:2">Lockers</div>
 <!-- fault: vault.native-html: a div made a button by ARIA -->
 <div role="button" tabindex="0" data-fault="vault.native-html:1">Book now</div>
-<!-- fault: vault.native-html: a list restating its own role -->
-<ul role="list" data-fault="vault.native-html:2"><li>Towels</li></ul>
+<!-- fault: vault.native-html: a button restating its own role -->
+<button type="button" role="button" data-fault="vault.native-html:2">Towels</button>
+<!-- fault: vault.native-html: a bulleted list restating its own role -->
+<ul role="list"><li data-fault="vault.native-html:3">Towels</li></ul>
+<!-- fault: vault.native-html: a list in a nav restating its own role -->
+<nav aria-label="Rooms"><ul role="list" data-fault="vault.native-html:4"><li><a href="/dorms">Dorms</a></li></ul></nav>
 <!-- fault: vault.native-html: a link overridden as a button -->
-<a href="/book" role="button" data-fault="vault.native-html:3">Book</a>
+<a href="/book" role="button" data-fault="vault.native-html:5">Book</a>
+<!-- fault: vault.one-h1: a second h1 -->
+<h1 data-fault="vault.one-h1:1">House guide</h1>
+<!-- fault: vault.heading-levels: four levels and no contents list -->
+<!-- fault: vault.heading-indent: each level set further in than the one above -->
+<div style="background: #eee" data-fault="vault.heading-indent:1">
+<h2>Before you come</h2>
+<p>Bring a padlock.</p>
+<h3 style="margin-left: 24px">Lockers</h3>
+<h4 style="margin-left: 48px">Padlocks</h4>
+</div>
+<h2>While you stay</h2>
+<!-- fault: vault.heading-outline: a level skipped on the way down -->
+<h4 data-fault="vault.heading-outline:1">Quiet hours</h4>
+<!-- fault: vault.marker-size: a marker larger than its text -->
+<!-- fault: vault.marker-colour: a number in an accent -->
+<!-- fault: vault.marker-outside: a marker inside its text -->
+<!-- fault: vault.list-item-space: short items with no space between them -->
+<ol class="odd-markers" data-fault="vault.list-item-space:1"><li data-fault="vault.marker-size:1 vault.marker-colour:1 vault.marker-outside:1">Dorm</li><li>Twin</li></ol>
+<!-- fault: vault.unstyled-list-role: a list with its bullets removed and no role -->
+<ul style="list-style: none"><li data-fault="vault.unstyled-list-role:1">Beach</li></ul>
+<!-- fault: vault.list-indent: an indent narrower than its bullet -->
+<ul style="padding-left: 8px" data-fault="vault.list-indent:1"><li>Beach</li></ul>
+<!-- fault: vault.list-indent: an indent far wider than its bullet -->
+<ul style="padding-left: 64px" data-fault="vault.list-indent:2"><li>Beach</li></ul>
+<!-- fault: vault.list-indent: numbers hung in a margin narrower than they are -->
+<div style="margin-left: -12px"><ol start="10" style="padding-left: 0" data-fault="vault.list-indent:3"><li>Beach</li></ol></div>
+<!-- fault: vault.list-item-space: short items set far apart -->
+<!-- fault: vault.list-item-space: items as far apart as the paragraphs -->
+<ul data-fault="vault.list-item-space:2 vault.list-item-space:5"><li>Beach</li><li style="margin-top: 16px">Harbour</li></ul>
+<p>Ten minutes from the station.</p>
+<p>Five from the sea.</p>
+<!-- fault: vault.list-item-space: items that wrap with no space between them -->
+<ul data-fault="vault.list-item-space:3"><li>Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave. Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave.</li><li>A towel.</li></ul>
+<!-- fault: vault.list-item-space: items that wrap set far apart -->
+<ul data-fault="vault.list-item-space:4"><li>Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave. Bring a padlock for the locker under your bunk, or hire one from the desk by the front door when you check in with us, and hand it back on the morning you leave.</li><li style="margin-top: 14px">A towel.</li></ul>
 <!-- fault: vault.landmark-elements: a navigation block marked by a role on a div -->
 <div role="navigation" aria-label="Footer links" data-fault="vault.landmark-elements:1"><a href="/about">About</a></div>
 <!-- fault: vault.progress-element-name: a progress bar with no name -->

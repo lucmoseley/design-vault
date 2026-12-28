@@ -1,3 +1,4 @@
+import base64
 import concurrent.futures
 import contextlib
 import io
@@ -10,6 +11,7 @@ import unittest
 import unittest.mock
 
 import numpy as np
+from PIL import Image, ImageDraw, ImageFont
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
@@ -515,6 +517,74 @@ class Flash(unittest.TestCase):
             rgb[:, :, n:] = 0
             with self.subTest(n=n):
                 self.assertEqual(bool(flash_faults(rgb, t, px, self.v)), fails)
+
+
+# measured, #955: at 26 fps, the speed that catches a judge with no averaging
+TEXT_PX_S = 400
+
+
+def sliding_text(fps):
+    line = Image.new("L", (3000, 140), 255)
+    ImageDraw.Draw(line).text(
+        (0, 0), "Millimi" * 6, font=ImageFont.load_default(120), fill=0, stroke_width=3
+    )
+    t = np.arange(0, 2, 1 / fps)
+    rgb = [
+        line.crop((x, 0, x + 600, 140)).resize(
+            (600 // flow.CELL_PX, 140 // flow.CELL_PX), Image.BOX
+        )
+        for x in (int(TEXT_PX_S * at) for at in t)
+    ]
+    return np.repeat(np.stack(rgb)[..., None] / 255, 3, -1), t
+
+
+class Flicker(unittest.TestCase):
+    v = V["flash"]
+
+    def steady(self, rgb, times):
+        found, _ = records.flickers(
+            records.transitions(rgb, self.v), times, flow.CELL_PX, self.v
+        )
+        return {(x, y) for f in found for x, y in f["points"]}
+
+    def test_text_sliding_past_is_no_flicker_at_any_film_rate_955(self):
+        for fps in (60, 30, 26, 15):
+            with self.subTest(fps=fps):
+                self.assertEqual(len(self.steady(*sliding_text(fps))), 0)
+
+    def test_dots_blinking_near_each_other_are_each_a_flicker_955(self):
+        for name, dots in {
+            "in turn": ((10, 0), (10, 0.5)),
+            "at two rates": ((4, 0), (8, 0)),
+            "staggered": ((5, 0), (5, 1 / 3), (5, 2 / 3)),
+        }.items():
+            for fps in (60, 30):
+                t = np.arange(0, 2, 1 / fps)
+                rgb = np.ones((len(t), 30, 64, 3))
+                for i, (hz, lag) in enumerate(dots):
+                    on = (t * hz + lag) % 1 >= 0.5
+                    rgb[:, 10:14, 10 + 5 * i : 14 + 5 * i] = on[:, None, None, None]
+                with self.subTest(name=name, fps=fps):
+                    self.assertEqual(
+                        {
+                            int(x / flow.CELL_PX - 10) // 5
+                            for x, _ in self.steady(rgb, t)
+                        },
+                        set(range(len(dots))),
+                    )
+
+    def test_a_film_whose_frames_arrive_out_of_order_is_read_in_time_order_955(self):
+        page = unittest.mock.Mock(viewport_size={"width": 8, "height": 8})
+        film = flow._Film(page)
+        _, got = page.context.new_cdp_session.return_value.on.call_args.args
+        for at, grey in ((10.02, 60), (10.0, 0), (10.06, 180), (10.04, 120)):
+            png = io.BytesIO()
+            Image.new("RGB", (8, 8), (grey,) * 3).save(png, "PNG")
+            data = base64.b64encode(png.getvalue()).decode()
+            got({"metadata": {"timestamp": at}, "data": data, "sessionId": 1})
+        rgb, times = film.read(2)
+        self.assertEqual([round(t, 2) for t in times], [0, 0.02, 0.04, 0.06])
+        self.assertEqual([round(g * 255) for g in rgb[:, 0, 0, 0]], [0, 60, 120, 180])
 
 
 def table_of(where, *checks):
@@ -1114,6 +1184,17 @@ class Pages(unittest.TestCase):
         return code, out.getvalue(), err.getvalue()
 
     LOOP = "<style>p { animation: k 1s infinite; }</style><p class='on'>On</p>"
+
+    def test_an_entrance_is_matched_past_a_sibling_script_removed_955(self):
+        code, out, err = self.run_page(
+            "entrance",
+            "<style>div { width: 40px; height: 40px; background: #000; } .faint { opacity: 0.5; }</style>"
+            "<div class='box gone'></div><div class='box faint'></div><div class='box moved'></div>"
+            "<script>document.querySelector('.gone').remove();"
+            "document.querySelector('.moved').animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400)</script>",
+        )
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("vault.entrance-visible: pass", out)
 
     def test_a_named_loop_past_the_cap_is_not_judged_945(self):
         with unittest.mock.patch.object(motion_access, "LOOPS_CAP", 0):

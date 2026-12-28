@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-fault="vault.heading-levels:2">
 <head data-fault-absent="vault.favicon:1 vault.favicon:2 vault.favicon:4">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -25,6 +25,13 @@
 </form>
 <!-- fault: vault.question-heading: a second h1 on a one-question page -->
 <h1 data-fault="vault.question-heading:2">Need help?</h1>
+<!-- fault: vault.heading-levels: five levels, under a contents list -->
+<ul><li><a href="#rooms">Rooms</a></li><li><a href="#beds">Beds</a></li></ul>
+<h2 id="rooms">Rooms</h2>
+<h3>Dorms</h3>
+<h4>Lockers</h4>
+<h5>Padlocks</h5>
+<h2 id="beds">Beds</h2>
 </main>
 <!-- fault: vault.landmark-elements: a footer in a div -->
 <div class="site-footer" data-fault="vault.landmark-elements:2">

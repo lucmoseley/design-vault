@@ -446,19 +446,20 @@ MATCHED_JS = (
     + SHOWN_JS
     + r"""
   const find = ({ path, id, classes, text }) => {
-    let at = document.body;
-    let kin = [];
+    let at = document.body, kin = [];
     for (const [name, n] of path) {
       if (!at) return null;
       kin = [...at.children].filter((c) => c.localName === name);
       at = kin[n];
     }
+    if (id) return kin.find((el) => el.id === id) || null;
     const same = (el) => {
-      if (id) return el.id === id;
       const own = [...el.classList];
       return (text && el.textContent.trim() === text) || own.every((c) => classes.includes(c)) || (classes.length > 0 && classes.every((c) => own.includes(c)));
     };
-    return at && same(at) ? at : kin.find((el) => (el.id || el.classList.length || text) && same(el)) || null;
+    if (at && same(at)) return at;
+    const moved = kin.find((el) => (el.classList.length || text) && same(el));
+    return moved || (at && classes.some((c) => at.classList.contains(c)) ? at : null);
   };
   window.__matches = window.__matches || new Map();
   window.__states = window.__states || new Map();

@@ -109,7 +109,7 @@ Records: `vault.list-style-kept`, `vault.unstyled-list-role`.
 
 - **Why.** In running text, the bullet and indent are what make a list look like one. Many CSS resets remove them everywhere, prose included.
 - **Trade-off.** Cards, menus and ruled rows are lists in the code and need no bullets. Safari then stops announcing them as lists, which the role puts back.
-- **Clash.** `vault.list-markup` asks for the list elements whatever they look like.
+- **Clash.** `vault.list-markup` asks for the list elements whatever they look like. `vault.native-html` bars restating an element's own role, and gives way to `vault.unstyled-list-role`.
 
 ### Where the marker sits
 
