@@ -36,7 +36,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.paragraph-break
 - applies-when: web-surface; every run of paragraphs
 - question: Are paragraphs set apart by space between them or by a first-line indent, never both?
-- answered-by: type
+- answered-by: whole-page
 - writes: paragraph break
 - yields-to: level 2
 - source: Butterick, Practical Typography; strength: expert craft range
@@ -99,7 +99,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.dashes
 - applies-when: web-surface; every hyphen and dash in prose, headings and labels
 - question: Does each dash do its one job: a hyphen inside a compound word, an en dash for a range or a pairing (1880–1912, London–Paris), an em dash for a break in a sentence, never a hyphen or a double hyphen for either dash?
-- answered-by: type
+- answered-by: whole-page
 - writes: dash glyph
 - yields-to: vault.dash-glyphs, level 2
 - source: Butterick, Practical Typography, "Hyphens and dashes": the en dash for "a range of values" and a connection between words, the em dash "to make a break between parts of a sentence", set flush or with word spaces where it looks cramped on screen; Unicode 18.0 NamesList, U+002D, "used generically for hyphen, minus sign or en dash, all of which have dedicated alternatives"; strength: expert craft range
@@ -907,7 +907,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.prose-emphasis
 - applies-when: web-surface; emphasis inside running text
 - question: Within running text, is emphasis kept to a few key words or phrases rather than long runs, with bold rather than italic in a sans serif and italic kept for titles and quotations there?
-- answered-by: type
+- answered-by: whole-page
 - writes: emphasis in running text
 - yields-to: vault.emphasis-share, vault.emphasis-form, vault.link-style, level 2
 - source: Butterick, Practical Typography, "Bold or italic": "think of them as mutually exclusive", "use bold and italic as little as possible", sans italics "just have a gentle slant that doesn't stand out", underlined bold "terrible"; USWDS Typography, "Avoid long sections of italic or bold text" (as read Oct 2026); GOV.UK font override classes, "Use bold text sparingly"; MDN, Accessibility: CSS and JavaScript, bold and italic "very recognizable"; strength: expert craft range and design-system guidance
@@ -954,7 +954,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.quote-emphasis
 - applies-when: web-surface; quotation marks inside running text
 - question: Are quotation marks in running text kept to direct quotations, titles of short works or sections, and an unfamiliar or metaphorical term at its first mention, never set round a word to emphasise it?
-- answered-by: type
+- answered-by: whole-page
 - writes: quotation-mark use
 - yields-to: level 2
 - source: Butterick, Practical Typography, "Straight and curly quotes" (as read Nov 2026): "Don't use quotation marks for emphasis. Use bold or italic."; Splunk Style Guide, Quotation marks (17 Mar 2026): "Don't use quotation marks for emphasis"; Google developer documentation style guide, Quotation marks (14 May 2025): "titles of shorter works, references to sections of documents, direct quotes, or metaphorical terms not established in the domain"; GOV.UK style guide A to Z, Quotes and speech marks (as read Nov 2026): single quotes for "unusual terms that users might not recognise", "Only use the quotes for the term's first mention", double quotes "for direct quotations"; strength: expert craft and style-guide guidance

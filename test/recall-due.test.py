@@ -140,7 +140,7 @@ class Due(unittest.TestCase):
 
     def test_a_changed_model_makes_a_run_due(self):
         said = self.due(CRITIC_MODEL="claude-next")
-        self.assertIn("recall run due: what W, T, G reads", said)
+        self.assertIn("recall run due: what W, G reads", said)
 
     def test_a_changed_check_script_makes_nothing_due(self):
         self.edit(CHECK, "\n", "\n# reworded\n")

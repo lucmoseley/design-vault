@@ -239,7 +239,7 @@ Record: `vault.prime-marks`.
 Records: `vault.dashes`, `vault.dash-glyphs`.
 
 - **Why.** Hyphen, en dash and em dash each have their own job, and a hyphen standing in for a dash reads as a joined word (Butterick).
-- **Trade-off.** Whether a mark joins a range or breaks a sentence is a reading of meaning, so the type critic answers it, not a script; spaced or flush em dashes are a house choice, kept consistent.
+- **Trade-off.** Whether a mark joins a range or breaks a sentence is a reading of meaning, so the whole-page critic answers it, not a script; spaced or flush em dashes are a house choice, kept consistent.
 - **Clash.** The minus sign is `vault.math-signs`', not a dash.
 
 ### Times and minus signs

@@ -9,7 +9,7 @@ sys.path.insert(0, str(VAULT / "plugin/skills/design-round/scripts"))
 import siblings  # noqa: E402
 
 scoring = siblings.load(str(VAULT / "kits/recall/tools"), "scoring.py")
-RUNS = {"P": 4, "W": 1, "T": 1, "G": 1}
+RUNS = {"P": 4, "W": 1, "G": 1}
 
 
 class Blindness(unittest.TestCase):
@@ -103,7 +103,7 @@ class Rates(unittest.TestCase):
         self.assertEqual(scoring.members("P x4", RUNS), ["P"])
 
     def test_the_vault_names_what_any_of_its_critics_names(self):
-        self.assertEqual(scoring.rate("vault", ["r1:T:0"], RUNS), 1)
+        self.assertEqual(scoring.rate("vault", ["r1:G:0"], RUNS), 1)
         self.assertEqual(scoring.rate("vault", ["r1:P:0"], RUNS), 0)
 
     # #829
@@ -117,9 +117,9 @@ class Rates(unittest.TestCase):
         self.assertEqual(scoring.rate("vault", ["r1:A:0"], runs), 0)
 
     def test_each_side_meets_its_rivals(self):
-        runs = {"P": 2, "W": 1, "T": 1, "A": 1}
-        want = {("vault", "P"), ("vault", "P x2"), ("A", "P"), ("A", "W"), ("T", "W")}
-        beside = {("P+W", "P x2"), ("P+T", "P x2"), ("P+A", "P x2")}
+        runs = {"P": 2, "W": 1, "G": 1, "A": 1}
+        want = {("vault", "P"), ("vault", "P x2"), ("A", "P"), ("A", "W"), ("G", "W")}
+        beside = {("P+W", "P x2"), ("P+G", "P x2"), ("P+A", "P x2")}
         self.assertEqual(set(scoring.rivals(runs)), want | beside)
 
     def test_a_partial_match_is_no_full_one(self):

@@ -4,7 +4,7 @@ const FIELDS = ["applies-when", "question", "answered-by", "writes", "yields-to"
 const RECORD_FIELDS = ["stage", "target", "inputs", "output", "script", "parts", "reasons", "ledger", "status"];
 const RECORD_REQUIRED = ["stage", "reasons", "ledger", "status"];
 const ALL_FIELDS = [...FIELDS, ...RECORD_FIELDS];
-const ANSWERERS = ["script", "code", "look", "whole-page", "type", "builder"];
+const ANSWERERS = ["script", "code", "look", "whole-page", "builder"];
 // #121
 const STAGES = ["function", "role", "treatment", "value"];
 const BUILDER_RECORD_STAGES = ["function", "role", "treatment"];

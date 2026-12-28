@@ -17,7 +17,7 @@
  * data/calibration-log.jsonl is out of date: ten rows have landed here since its round_log_rows; --model, the critics'
  * Claude model, is not its model; or a commit after the one that logged the run changed a record a gate list carries
  * in the vault's gate or a --gate file (a project's gate). A rules file calls no run, and nor does a staged record or
- * one the builder or the whole-page or type critic answers. design-round §0 reads the line.
+ * one the builder or the whole-page critic answers. design-round §0 reads the line.
  *
  * Its exit codes are log-gate.js's.
  */
