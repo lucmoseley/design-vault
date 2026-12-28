@@ -28,7 +28,7 @@ Then make the critics' list:
 
 Dispatch every critic at once, each a fresh subagent. Each is given what design-round §4 gives a critic: the brief, the brief delta, this round's candidates only, the stand-in list and its own examples from the corrections log. No critic sees another's answers.
 
-**The page's slices** (design-round §4). On a web surface, every critic below, impeccable's two assessments included, gets each candidate's slices, and the dispatch lists the devices and each candidate's slice count at each, such as `v2-ledger: 1536x889, 7 slices; 390x664, 16 slices`. No critic picks a size of its own: one that opens the page opens it at those windows.
+**The page's slices** (design-round §4). On a web surface, every critic below, impeccable's two assessments included, gets each candidate's slices, and the dispatch lists the devices and each candidate's slice count at each. A critic that opens the page opens it at those windows.
 
 **Each critic's examples are its own** (design-vault#193). Run `node ~/design-vault/critic-examples.js --project <key> --asset <class> --brief <brief file> --critics 5`. It prints a set for each of critics `a` to `e`. Give set `a`, `b` and `c` to the gate critics writing `critic-a.json`, `-b` and `-c`, set `d` to the whole-page critic and set `e` to the type critic, pasted as printed. Where it prints no examples, the critics get none.
 
@@ -72,7 +72,7 @@ Fix each fault. **A clash a critic names is never fixed by the building session*
 - `parts/`, by `parts-map.py`;
 - `look/`, by `look-renders.py`, its `--contact` points from the re-run `vault.contacts-code` answer, and by §2's by-eye zooms and settled shots.
 
-The re-check critics get those renders, the slices of every device among them, and `exempt.txt` where §3's critics got it, from both `<candidate>/before-<n>/` and the re-run, each as §3's critics got it, the dispatch naming `before-<n>/` as renders from before the fix, and for a `vault.affordance` fault, that fault's lines from `gate/tally.txt`.
+The re-check critics get those renders, and `exempt.txt` where §3's critics got it, from both `<candidate>/before-<n>/` and the re-run, each as §3's critics got it, the dispatch naming `before-<n>/` as renders from before the fix, and for a `vault.affordance` fault, that fault's lines from `gate/tally.txt`.
 
 **Three fresh critics re-check** (design-vault#193). Once a pass of fixes lands, dispatch three at once, given `gate/look.txt`, each fixed candidate before and after, at most 6 candidates and 30 sheets a dispatch as in §3, both sets of renders counted, and each fault's question id and wording. Each answers, Yes, No or Unsure with one line of evidence:
 
