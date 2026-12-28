@@ -152,14 +152,14 @@ GATE = {
         "role": "old",
         "flags": [],
         "facts": ["has-cta", "has-motion"],
-        "every_page": True,
+        "every_page": True,  # ruling:R793-3
     },
     "B1-new": {
         "lists": "gate-793",
         "role": "new",
         "flags": ["--staged"],
         "facts": ["has-cta", "has-motion"],
-        "every_page": True,
+        "every_page": True,  # ruling:R793-3
         "staged_only": True,
     },
 }
@@ -859,7 +859,13 @@ def gate_job(run, load, n, *, group):
     folder, called = round_folder(run, load, n, group)
     env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
     p = subprocess.run(
-        [sys.executable, str(VAULT / "gate-critics.py"), str(folder), "--pass", str(n)],
+        [
+            sys.executable,
+            str(VAULT / "gate-critics.py"),
+            str(folder),
+            "--pass",
+            str(n),
+        ],  # ruling:R793-4
         capture_output=True,
         text=True,
         cwd=VAULT,
