@@ -87,7 +87,7 @@ A source that covers only the desktop settles the phone too only where the proje
 
 ### The content list
 
-**Before any direction card or variant, a web surface's brief settles what each page says**: its content only, nothing of its layout. Run the direction list first ([§1c](#1c-the-building-session) step 1): its `vault.element-count` target says what folds, what stays in the body and how long text runs. List every part of each page, the ones it has now included, in the reading order `vault.top-tasks` sets, what the reader needs on every visit first; the parts it keeps, in that order, are the draft [R1](#ask-or-infer) puts to the founder. To the function its Assumptions line gives, each part adds:
+**Before any direction card or variant, a web surface's brief settles what each page says**: its content only, nothing of its layout. Run the direction list first ([§1c](#1c-the-building-session) step 1): its `vault.element-count` target says what folds, what stays in the body and how long text runs. List every part of each page, the ones it has now included, in the reading order `vault.top-tasks` sets; the parts it keeps, in that order, are the draft [R1](#ask-or-infer) puts to the founder. To the function its Assumptions line gives, each part adds:
 
 - **Job** — the task or decision of the reader's it serves. A part that serves none is cut.
 - **Need** — every visit, sometimes or rarely.
@@ -95,8 +95,6 @@ A source that covers only the desktop settles the phone too only where the proje
 - **Length** — a count of lines, sentences or rows, sized to the job, or "0 in body" for a part merged, folded or cut. It is your own judgement: a guide for the build, never a limit.
 
 **Then draft the words.** Write each kept or folded text part's real words, the kept ones at their length, to `content.md`, beside the round folders, before any layout. Every round's candidates are built from that one file; a wording that the founder, the delta or a critic's fix changes is changed there too. Words you may not change, such as a client's own text or a wording a project ruling sets, go in as they stand: where one runs long, name it and its length in the brief and trim nothing. Copy you cannot write yet is a placeholder, listed as a stand-in ([the round record](#the-round-record), part 2).
-
-The worked example is [the inventory table on health-and-fitness#1459](https://github.com/lucmoseley/health-and-fitness/issues/1459#issuecomment-7923294203), which leaves out Need.
 
 ### Ask or infer
 

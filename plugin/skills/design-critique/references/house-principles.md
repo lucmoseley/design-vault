@@ -115,7 +115,7 @@ For each part, in this order, the whole-page critic answers:
 - **Trade-off of the rules.** Every actable part looking actable costs a quiet surface some calm: a dimmed field or a borderless control reads cleaner but is found later or not at all (Gaver 1991; NN/g on low contrast). One main action per view lets a visitor find the next step at a glance; a second action of near-equal priority pays, taking a lesser look and being found less, and where two choices are truly equal `vault.primary-action`'s "at most one" lets neither take the main look. Ranking parts by task priority puts information above decoration, which spends a hero image's pull; the brand speaks through the brand layer instead (`vault.brand-layer`).
 - **Trade-off of the walk.** One more pass costs critic time, and a critic loses accuracy as checklists are added (#99 V8). A model's "no fault" on questions 4 and 5 is unverified until a seeded test shows it catches a static pill copying a button.
 - **Clash.** A false or hidden affordance, a borrowed property, or a primary-action conflict that stops a task is P0, and bars the candidate from leading however it looks. Any other is reported at its severity on design-critique §4's scale.
-- **Source.** No source walks a page part by part; the walk is #127 Part D, written by the house. Each question's source is its record's.
+- **Source.** No source walks a page part by part; the walk is #127 Part D and, for item 10, #883, written by the house. Each question's source is its record's.
 
 ### Whole targets
 
@@ -205,7 +205,7 @@ Record: `vault.brand-distinct`.
 
 Record: `vault.element-count`.
 
-- **Why.** Every extra element competes with the ones the visitor needs and makes them harder to see (NN/g, heuristic 8). The test is relevance, not minimalism: a rich page that shows only what the task needs passes, and a sparse page that hides something the task needs fails. Text is held to the same test: a sample site cut to about half its words scored 58% higher in measured usability (NN/g, Morkes and Nielsen 1997), and method prose above an answer makes the reader pass it on every visit.
+- **Why.** Every extra element competes with the ones the visitor needs and makes them harder to see (NN/g, heuristic 8). The test is relevance, not minimalism: a rich page that shows only what the task needs passes, and a sparse page that hides something the task needs fails. Text is held to the same test (NN/g, Morkes and Nielsen 1997).
 - **Trade-off.** Hiding rarely used features, method notes or history behind a menu, a link or a fold costs the few who need them a step.
 - **Clash.** None known.
-- **Why no script answers it.** A count of elements or controls has no threshold to meet: the right number follows the page's task, which only a reader of the page judges. Nor does a count of words: a long part with no wasted words is no fault.
+- **Why no script answers it.** A count of elements or controls has no threshold to meet: the right number follows the page's task, which only a reader of the page judges.
