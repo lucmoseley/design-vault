@@ -56,13 +56,13 @@ class Slices(unittest.TestCase):
         self.dir = self.enterContext(tempfile.TemporaryDirectory())
         self.out = os.path.join(self.dir, "slices")
 
-    def slice(self, doc, *devices, code=0, now=None):
+    def slice(self, doc, *devices, flags=(), code=0, now=None):
         url = os.path.join(self.dir, "page.html")
         with open(url, "w", encoding="utf8") as fh:
             fh.write(doc)
-        flags = [f for d in devices or (PHONE,) for f in ("--device", d)]
+        windows = [f for d in devices or (PHONE,) for f in ("--device", d)]
         with mock.patch("builtins.print") as said:
-            got = slicer.main([url, "--out", self.out, *flags], now)
+            got = slicer.main([url, "--out", self.out, *windows, *flags], now)
         self.said = "\n".join(str(c.args[0]) for c in said.call_args_list)
         self.assertEqual(got, code, self.said)
         if code:
@@ -99,6 +99,14 @@ class Slices(unittest.TestCase):
                     self.assertTrue((drawn[:60] == RED).all())
                 last = shot["slices"][-1]
                 self.assertEqual(last["y"] + height, 60 + 1500 * STRIPE)
+
+    def test_a_scheme_shoots_the_page_in_that_theme(self):
+        css = "body{height:100vh;background:#00f} @media (prefers-color-scheme:dark){body{background:#0f0}}"
+        for flags, ground in (((), BLUE), (("--scheme", "dark"), GREEN), (("--scheme", "light"), BLUE)):
+            with self.subTest(flags=flags):
+                shots = self.slice(page("", css), flags=flags)
+                file = shots[PHONE]["slices"][0]["file"]
+                self.assertEqual(tuple(pixels(os.path.join(self.out, file))[5, 5]), ground)
 
     def test_a_page_shorter_than_the_window_is_one_slice(self):
         got = self.slice(page(stripes(20)))
