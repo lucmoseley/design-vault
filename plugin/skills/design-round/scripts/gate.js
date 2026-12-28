@@ -490,7 +490,7 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   which wins; the finish list gives each sweep (${SWEEPS.join(", ")}) one line, every option its records owe, then --devices <low>-<high>, and --phone keeps its floor at
   ${SWEEP_LOW} px, where the brief keeps phone breakage; with no range stated each sweep runs ${SWEEP_LOW}-${SWEEP_HIGH} px;
   --since lists only the finish scripts that read a kind of change (${KINDS.join(", ")}) the page's files, each --page, took since <commit>;
-  a --critic may be several files, comma-joined, where its candidates were split across dispatches;
+  a --critic may be several files, comma-joined, where its candidates or questions were split across dispatches;
   --pass names one of the passes of at most ${LOOK_LIMIT} questions a look list runs in, by stage then area, which list then prints
   alone and tally then tallies, with every script and code answer; tally needs one on a list of more than ${LOOK_LIMIT};
   <class> is one of ${ASSET_CLASSES.join(", ")}; <fact> one of ${ASSET_FACTS.join(", ")}`;
@@ -856,8 +856,9 @@ function readFile(files, kind) {
     const one = parseAnswers(text, kind);
     read.faults.push(...one.faults.map((m) => `${file}: ${m}`));
     for (const [candidate, given] of Object.entries(one.answers)) {
-      if (candidate in read.answers) read.faults.push(`${file}: answers for ${candidate}, which another of ${files} answers too`);
-      read.answers[candidate] = given;
+      const had = read.answers[candidate] ?? {};
+      for (const id of Object.keys(given)) if (id in had) read.faults.push(`${file}: answers ${id} for ${candidate}, which another of ${files} answers too`);
+      read.answers[candidate] = { ...had, ...given };
     }
     read.clashes.push(...one.clashes);
   }

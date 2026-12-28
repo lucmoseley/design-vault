@@ -5,6 +5,7 @@ import json
 import os
 import pathlib
 import shutil
+import sys
 import tempfile
 import unittest
 from unittest import mock
@@ -15,6 +16,7 @@ CLAUDE = VAULT / "test/claude-fake.js"
 VERSION = "2.1.358 (Claude Code)"
 NAME = "v1-arches"
 WORK = pathlib.Path(tempfile.mkdtemp())
+sys.path.insert(0, str(VAULT))
 
 with mock.patch.dict(os.environ, {"PLAIN_CRITIC_WORK": str(WORK)}):
     spec = importlib.util.spec_from_file_location("plain_critic", SCRIPT)
