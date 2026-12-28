@@ -433,7 +433,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - status: live
 
 ### vault.loop-end
-- applies-when: web-surface and has-motion; every repeating animation but a progress indicator
+- applies-when: web-surface and has-motion; every repeating animation but a progress indicator or a carousel's own advance, which `vault.carousel-timing` times
 - question: Does each repeating animation stop within 5 s of starting, at rest on a frame that shows everything, save a loop the brief names, which stops while it is off screen or its tab is hidden?
 - answered-by: script
 - writes: loop length
@@ -443,7 +443,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - owner: vault
 - stage: treatment
 - target: Give a repeating animation a count that ends within 5 s on a complete frame; run an endless loop only where the brief names it, and stop it off screen and in a hidden tab.
-- script: check-flow.py <page> --out <dir> --records [--brief loop=<selector>]
+- script: check-flow.py <page> --out <dir> --records [--parts <declaration>] [--brief loop=<selector>]
 - reasons: design-critique/references/motion-access.md#loops-end
 - ledger: MOT-99
 - status: live

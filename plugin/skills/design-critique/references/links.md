@@ -68,7 +68,7 @@ Record: `vault.external-mark`.
 
 - **Why.** An icon on some links tells the reader that the bare ones stay on the site.
 - **Trade-off.** GOV.UK uses no icon at all and relies on the words.
-- **Clash.** `vault.exit-warning-look` decides whether outbound links carry an indicator. This record keeps it the same on all of them.
+- **Clash.** `vault.exit-warning-look` puts the destination in the link's words, which an indicator never replaces. A site may still carry one; this record keeps it the same on every outbound link.
 
 ### Links to files
 

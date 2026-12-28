@@ -309,7 +309,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-optical-size
 - applies-when: web-surface; every interface icon drawn at more than one size, or at a size other than its design size
-- question: Does each icon drawn at another size keep its intended stroke weight, by the set's optical-size axis, a drawing made for that size or a fixed stroke, rather than a stroke scaled with the icon?
+- question: Does each icon drawn at another size keep its intended stroke weight, by the set's optical-size axis, a drawing made for that size or a stroke set for that size, rather than a stroke scaled with the icon?
 - answered-by: script
 - writes: icon stroke across sizes
 - yields-to: vault.stroke-weight, level 2
@@ -317,7 +317,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Size icons with the set's optical-size axis where it has one; otherwise set the stroke for each size, or use a non-scaling stroke, so a larger icon does not grow heavier than the text beside it.
+- target: Size icons with the set's optical-size axis where it has one; otherwise set the stroke for each size, so a larger icon does not grow heavier than the text beside it.
 - parts: icon
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#icon-stroke-across-sizes
@@ -663,7 +663,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.card-over-image
 - applies-when: web-surface; every card set over a photograph, video or busy ground
-- question: Does each card over an image take an opaque fill, or a blur material thick enough that its text holds full contrast against the worst area behind it, rather than separating from the image by a hairline, a shadow or a thin translucent tint alone?
+- question: Does each card over an image take an opaque fill, rather than separating from the image by a hairline, a shadow, a blur or a translucent tint?
 - answered-by: look
 - writes: card over an image
 - yields-to: vault.text-on-photo, vault.contrast, vault.edge-over-image, level 2
@@ -671,7 +671,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Give a card that sits on a photo an opaque fill, or a blur thick enough for its text against the busiest part of the image; don't rely on a hairline or shadow to lift it off the image.
+- target: Give a card that sits on a photo an opaque fill; don't rely on a blur, a hairline or a shadow to lift it off the image.
 - parts: card
 - reasons: design-critique/references/edges-and-contrast.md#edges-and-text-over-images
 - ledger: SUR-43

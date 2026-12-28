@@ -99,7 +99,8 @@ part, however small, may flicker faster than its rate past its luminance or
 red limits (vault.flicker-contrast). Each repeating CSS or script animation
 must end inside the record's time and not come to rest hidden; one --brief
 loop=SELECTOR names may go on, but not off screen nor once document.hidden is
-true. A loop drawn frame by frame is not read (vault.loop-end). Each part that
+true. A loop drawn frame by frame, or inside the declared carousel, is not read
+(vault.loop-end). Each part that
 animates in on load or scroll must reach the same opacity and place with
 script off, and again with every animation and transition removed; a part that
 is on the page only once script has run is not judged, nor is a property that
@@ -1611,14 +1612,28 @@ def loop_end_check(open_page, at, values, phone):
     motion_access.sweep(page, SETTLE_MS, lambda p: p.evaluate(motion_access.LOOPS_JS))
     loops = page.evaluate(
         records.with_label(motion_access.LOOPS_END_JS, LABEL_JS),
-        [v["most"] * 1000, motion_access.LOOPS_CAP, motion_access.STOPPED_MS, named],
+        [
+            v["most"] * 1000,
+            motion_access.LOOPS_CAP,
+            motion_access.STOPPED_MS,
+            named,
+            at.parts.get("carousel"),
+        ],
     )
+    carousel = [loop["label"] for loop in loops if loop["inCarousel"]]
+    loops = [loop for loop in loops if not loop["inCarousel"]]
     untested = [loop["label"] for loop in loops if loop["untested"]]
-    why = None
+    why = []
+    if carousel:
+        why.append(
+            f"{listed(carousel)} in the carousel, which vault.carousel-timing times"
+        )
     if untested:
-        why = f"{listed(untested)} not tried off screen or in a hidden tab, past the first {motion_access.LOOPS_CAP} long loops"
+        why.append(
+            f"{listed(untested)} not tried off screen or in a hidden tab, past the first {motion_access.LOOPS_CAP} long loops"
+        )
     faults = motion_access.loop_faults(loops, v)
-    return {"loop-end": records.Answer(faults, bool(loops), why)}
+    return {"loop-end": records.Answer(faults, bool(loops), "; ".join(why) or None)}
 
 
 def entrance_check(open_page, at, values, phone):

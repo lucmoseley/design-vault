@@ -104,15 +104,24 @@ class StagedOnly(unittest.TestCase):
         )
 
     def test_a_staged_only_cut_holds_the_staged_records_and_no_live_one(self):
-        with mock.patch.object(self.runner, "ROOT", pathlib.Path(self.work)):
+        store = pathlib.Path(self.work, "rules")
+        shutil.copytree(self.runner.STORE, store)
+        motion = store / "motion.md"
+        head, rest = motion.read_text().split("### vault.motion-purpose\n")
+        rest = rest.replace("- status: live", "- status: staged", 1)
+        motion.write_text(f"{head}### vault.motion-purpose\n{rest}")
+        with (
+            mock.patch.object(self.runner, "ROOT", pathlib.Path(self.work)),
+            mock.patch.object(self.runner, "STORE", store),
+        ):
             self.runner.gate_lists(["B1-new"])
             looks = list(self.runner.lists_dir("B1-new").glob("look-*.txt"))
         asked = [q for look in looks for q in self.runner.gate_questions(look)]
-        store = "".join(f.read_text() for f in self.runner.STORE.glob("*.md"))
+        text = "".join(f.read_text() for f in store.glob("*.md"))
         records = dict(
-            re.findall(r"^### (vault\.[\w-]+)\n(.*?)(?=^### |\Z)", store, re.M | re.S)
+            re.findall(r"^### (vault\.[\w-]+)\n(.*?)(?=^### |\Z)", text, re.M | re.S)
         )
-        self.assertTrue(asked)
+        self.assertEqual(asked, ["vault.motion-purpose"])
         for q in asked:
             self.assertIn("- status: staged", records[q])
 

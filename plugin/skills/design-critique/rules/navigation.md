@@ -43,7 +43,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - era: timeless
 - owner: vault
 - stage: function
-- target: Let external links leave directly, named by their text and an external-link indicator; add a handover notice only where the project's rules file keeps one.
+- target: Let external links leave directly, each named by its own text; add a handover notice only where the project's rules file keeps one.
 - script: check-state.py, its exit line
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140
@@ -55,7 +55,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - answered-by: look
 - writes: leaving-site link text
 - yields-to: vault.exit-warning
-- source: USWDS, Link, "What you shouldn't do" (as read Oct 2026): "Don't block external links with disruptive notifications", "Roadblock notices, such as modals and dialog boxes, result in a poor user experience", and "communicate about a link's destination through descriptive link text and external link indicators"; strength: design-system guidance
+- source: USWDS, Link (as read Dec 2026), its 2021 test: people "understand a link's destination when that destination is included in the link text"; GOV.UK Design System, Links (as read Dec 2026): "Do not use an external link icon"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
