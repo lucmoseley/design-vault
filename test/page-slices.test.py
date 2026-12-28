@@ -102,11 +102,17 @@ class Slices(unittest.TestCase):
 
     def test_a_scheme_shoots_the_page_in_that_theme(self):
         css = "body{height:100vh;background:#00f} @media (prefers-color-scheme:dark){body{background:#0f0}}"
-        for flags, ground in (((), BLUE), (("--scheme", "dark"), GREEN), (("--scheme", "light"), BLUE)):
+        for flags, ground in (
+            ((), BLUE),
+            (("--scheme", "dark"), GREEN),
+            (("--scheme", "light"), BLUE),
+        ):
             with self.subTest(flags=flags):
                 shots = self.slice(page("", css), flags=flags)
                 file = shots[PHONE]["slices"][0]["file"]
-                self.assertEqual(tuple(pixels(os.path.join(self.out, file))[5, 5]), ground)
+                self.assertEqual(
+                    tuple(pixels(os.path.join(self.out, file))[5, 5]), ground
+                )
 
     def test_a_page_shorter_than_the_window_is_one_slice(self):
         got = self.slice(page(stripes(20)))
