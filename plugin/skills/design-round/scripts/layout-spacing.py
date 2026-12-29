@@ -93,7 +93,17 @@ READ_JS = r"""
       return union(rects);
     });
     const hasSlack = once((el) => [el, ...el.querySelectorAll('*')].some((e) => drawn(e) && !e.closest('svg') && !edged(e) && isHeld(e)));
-    const inFlow = (el) => [...el.children].filter((c) => drawn(c) && !isOverlay(c) && !/absolute|fixed/.test(css(c).position) && !/^inline/.test(css(c).display));
+    const standing = (c) => drawn(c) && !isOverlay(c) && !/absolute|fixed/.test(css(c).position);
+    const inLine = (c) => /^inline/.test(css(c).display);
+    const inFlow = (el) => [...el.children].filter((c) => standing(c) && !inLine(c));
+    const paintBetween = (el, after, before) => {
+      const rects = [];
+      for (let n = after ? after.nextSibling : el.firstChild; n !== before; n = n.nextSibling) {
+        if (n.nodeType === Node.TEXT_NODE && /\S/.test(n.data)) rects.push(...lineRects(n));
+        else if (n.nodeType === Node.ELEMENT_NODE && standing(n) && inLine(n)) rects.push(paintOf(n));
+      }
+      return union(rects.filter(Boolean));
+    };
     const spaces = [];
     [document.body, ...document.body.querySelectorAll('*')].forEach((el, i) => {
       if (el.closest('svg, table') || !drawn(el)) return;
@@ -102,12 +112,20 @@ READ_JS = r"""
       const inks = kids.map(paintOf);
       if (s.columnCount === 'auto' && s.columnWidth === 'auto' && !/space/.test(s.justifyContent)) {
         for (let k = 1; k < kids.length; k++) {
-          const a = kids[k - 1], b = kids[k], gap = inks[k - 1] && inks[k] ? stackGap(inks[k - 1], inks[k]) : null;
-          if (gap === null || autoMargin(a, 'bottom') || autoMargin(b, 'top') || hasSlack(a) || hasSlack(b)) continue;
-          put(`${at(a)} ${at(b)}`, `${label(a)} and ${label(b)}`, 'sit {} px apart', gap);
+          const a = kids[k - 1], b = kids[k];
+          if (autoMargin(a, 'bottom') || autoMargin(b, 'top') || hasSlack(a) || hasSlack(b)) continue;
+          const lines = paintBetween(el, a, b);
+          const ends = lines
+            ? [[inks[k - 1], lines, `${at(a)} below`, `${label(a)} and the content below it`], [lines, inks[k], `${at(b)} over`, `${label(b)} and the content above it`]]
+            : [[inks[k - 1], inks[k], `${at(a)} ${at(b)}`, `${label(a)} and ${label(b)}`]];
+          for (const [upper, lower, key, subject] of ends) {
+            const gap = upper && lower ? stackGap(upper, lower) : null;
+            if (gap !== null) put(key, subject, 'sit {} px apart', gap);
+          }
         }
       }
-      const held = union(inks.filter(Boolean));
+      const outer = kids.length ? [paintBetween(el, null, kids[0]), paintBetween(el, kids[kids.length - 1], null)] : [];
+      const held = union([...inks, ...outer].filter(Boolean));
       if (!held || !edged(el) || hasText(el) || el.matches(`${BUTTON}, ${FIELD}`) || isHeld(el) || kids.some(hasSlack)) return;
       const inset = spacesIn(el, held), isCentred = /center|end|space/.test(`${s.justifyContent} ${s.alignItems} ${s.alignContent}`);
       if (isCentred && inset.top > num(s.paddingTop) + EDGE) return;
