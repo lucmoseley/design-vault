@@ -308,7 +308,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - output: decoration that moves, scales, spins or blurs: still, on a frame that shows everything; a move that tells of a change of state or place: a fade or an instant change; a progress indicator: a filling bar or changing text, never a frozen spinner; a part that follows the finger or the page's own scroll one to one: kept, with no bounce or overshoot after it; a change of colour or opacity alone: kept
 - reasons: design-critique/references/motion-access.md#the-form-reduced-motion-takes
 - ledger: MOT-1, MOT-2
-- status: staged
+- status: live
 
 ### vault.motion-base
 - applies-when: web-surface and has-motion; every non-essential animation and transition that moves something
@@ -339,7 +339,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - target: Where two or more motions run by themselves past 5 s, or the scroll drives a scene, give the page one visible switch that stops all of it and starts it again, beginning from the system setting and remembered across the site.
 - reasons: design-critique/references/motion-access.md#one-switch-for-a-page-with-much-motion
 - ledger: MOT-4
-- status: staged
+- status: live
 
 ### vault.motion-not-alone
 - applies-when: web-surface and has-motion; every part whose motion tells the visitor something
@@ -369,7 +369,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - target: Show each error, confirmation and focus ring at once; any fade it has starts then too.
 - reasons: design-critique/references/motion-access.md#feedback-never-waits-for-motion
 - ledger: MOT-22
-- status: staged
+- status: live
 
 ### vault.focus-first
 - applies-when: web-surface and has-motion; every part that opens or arrives with an entrance and takes focus or is announced
@@ -384,7 +384,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - target: As an entrance starts, move focus into a part that takes it, such as a dialog, and announce one that does not, such as a toast.
 - reasons: design-critique/references/motion-access.md#feedback-never-waits-for-motion
 - ledger: MOT-22
-- status: staged
+- status: live
 
 ### vault.motion-no-wait
 - applies-when: web-surface and has-motion; every intro, entrance, exit and transition
@@ -399,7 +399,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - target: Keep the page usable while anything moves: no blocking intro and no input ignored.
 - reasons: design-critique/references/motion-access.md#nobody-waits-for-motion
 - ledger: MOT-32
-- status: staged
+- status: live
 
 ### vault.motion-turns-back
 - applies-when: web-surface and has-motion; every move the visitor can start and reverse: a menu, a dialog, a panel, an accordion, a hover
@@ -414,7 +414,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - target: Build each reversible move with a transition or a spring, so a second action turns it back from where it is.
 - reasons: design-critique/references/motion-access.md#nobody-waits-for-motion
 - ledger: MOT-32
-- status: staged
+- status: live
 
 ### vault.flicker-contrast
 - applies-when: web-surface and has-motion; every decoration that flickers, strobes or sweeps between light and dark faster than the rate `vault.flash-limit` sets, at any size
@@ -461,7 +461,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - target: Set `animation-direction: alternate` on a repeating move, unless its last frame matches its first, when it restarts, or it has a direction, when it fades out before it restarts.
 - reasons: design-critique/references/motion-access.md#how-a-loop-repeats
 - ledger: MOT-100
-- status: staged
+- status: live
 
 ### vault.marquee
 - applies-when: web-surface and has-motion; every strip of text, logos, reviews or cards that scrolls by itself
