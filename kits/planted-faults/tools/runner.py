@@ -886,11 +886,11 @@ def gate_job(run, load, n, *, group):
     left = list(gate_questions(hand)) if hand.exists() else []
     ok = p.returncode == 0
     if ok:
-        unasked = set(left) >= set(gate_questions(folder / f"gate/look-{n}.txt"))
+        all_left = set(left) >= set(gate_questions(folder / f"gate/look-{n}.txt"))
         for c, out in folders.items():
             said = (
                 {"answers": {v: {} for v in called.values()}, "clashes": []}
-                if unasked
+                if all_left
                 else json.loads((folder / f"gate/critic-{c}-{n}.json").read_text())
             )
             answers = {cid: said["answers"][v] for cid, v in called.items()}
@@ -909,12 +909,12 @@ def gate_job(run, load, n, *, group):
                 )
             )
     if not ok:
-        said_of = f"FAILED ({(p.stdout + p.stderr).strip()})"
+        status = f"FAILED ({(p.stdout + p.stderr).strip()})"
     elif left:
-        said_of = f"done, not asked as they need the page driven: {', '.join(left)};"
+        status = f"done, not asked as they need the page driven: {', '.join(left)};"
     else:
-        said_of = "done"
-    log(said_of, f"r{run} {load} pass {n} {'-'.join(group)}")
+        status = "done"
+    log(status, f"r{run} {load} pass {n} {'-'.join(group)}")
     return ok
 
 

@@ -24,7 +24,7 @@ PAGE = """<!doctype html><html lang="en"><title>t</title>
 <form><label for="p">Password</label><input id="p" type="password"></form>
 <button aria-haspopup="dialog">Open</button><a href="/help">Help</a>
 <p>Offer ends today</p><p>Only <b>3</b> spots left!</p><p>2 rooms
-remaining</p><p hidden>Hurry</p><img width="50" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
+remaining</p><p hidden>Hurry</p><p>Offer ends in 2 days. <b>Hurry!</b></p><p>Suite 4</p><p>Left wing</p><p>A membership for people who travel often and book late, with rooms held back for them: the launch price ends soon.</p><img width="50" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
 <div class="edge">edged</div></main></html>"""
 
 
@@ -54,6 +54,8 @@ class CriticFacts(unittest.TestCase):
             "fr",
             "to /help",
             "Offer ends today",
+            "launch price ends soon",
+            "Offer ends in 2 days.",
             "1 px drawn at 50",
             "200% browser zoom",
         ):
@@ -80,10 +82,11 @@ class CriticFacts(unittest.TestCase):
                 "passwords": 1,
                 "dialogs": 1,
                 "edges": 1,
-                "deadlines": 3,
+                "deadlines": 6,
             },
         )
 
+    # #973
     def test_the_planted_countdown_and_scarcity_line_are_counted(self):
         page = HERE.parent / "kits/planted-faults/fixtures/manta-rank-g/index.html"
         counts = gate_inputs.make_facts(self.out, "rank-g", str(page), "")
