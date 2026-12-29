@@ -163,17 +163,22 @@ are written onto it as attributes, for attr: lines to read:
                          no logo, many-coloured flag or avatar
   data-vault-label-share, data-vault-line-share  on an interface icon in no
                          tile with a label beside it: its size over the
-                         label's text size, and over its line height
+                         label's text size, and over its line height; neither
+                         where the icon is vault.icon-label-size's exception
+                         for a label no allowed size fits
   data-vault-tile-off    on a filled or bordered box holding one icon alone,
                          beside text: how far its height is from the height of
                          that text, in px
   data-vault-label-off   on an icon or tile beside text: how far its middle is
                          from where vault.icon-label-place puts it, in em of
-                         the text; a wrapped label in no banner, and in no
-                         list item or paragraph inside the control holding it
-                         and its icon, may take its nearest line or its whole
+                         the text; a wrapped label takes its whole in a
+                         banner, its first line where the icon leads a list
+                         item or paragraph, and its nearest line or its whole
+                         elsewhere, as in a control inside that item or
+                         paragraph
   data-vault-lead-gap    on an avatar, or an icon or tile taller than a line of
-                         its text, that leads its text: the gap to it, in px
+                         its text, that leads its text: the gap to it, in px;
+                         no icon that is only the list's nearest
   data-vault-lead-gaps   on the parent of like rows holding those: how many
                          different gaps they have, to the px
   data-vault-stroke-thinnest on an interface svg with stroked lines: its
@@ -1363,7 +1368,7 @@ ICON_FACTS_JS = (
     + PAGE_JS
     + page_icons.ICONS_JS
     + r"""
-({ iconMeasures, leadMost, tileDeep, rowDeep, weights, lightInk, darkGround, cornerTurn, strokes, strokeSlack, ...options }) => {
+({ iconMeasures, iconSizes, leadMost, tileDeep, rowDeep, weights, lightInk, darkGround, cornerTurn, strokes, strokeSlack, ...options }) => {
   const EDGE = options.edge;
   const { round, EM_PLACES, root, css, box, px, set, drawn, textNodes, transparent, boxed } = pageHelpers(options);
   const { logo } = iconMeasures;
@@ -1390,15 +1395,15 @@ ICON_FACTS_JS = (
     return textNodes(at).every((t) => holder.contains(t) || t.parentElement.closest(CONTROL));
   };
   const middle = (l) => (l.top + l.bottom) / 2;
-  const inProse = (lead, { near }) => {
-    const item = near.el.closest('li, p'), control = lead.closest(CONTROL);
+  const isItemText = (lead, { near }) => {
+    const item = near.el.closest('li, p'), control = lead.parentElement.closest(CONTROL);
     return !!item && !(control && item.contains(control.parentElement));
   };
   const offLine = (lead, label, tile) => {
     const at = middle(box(lead)), whole = middle(label);
     let targets = [middle(label.near), whole];
     if (tile || messageBox(label)) targets = [whole];
-    else if (label.leads && inProse(lead, label)) targets = [middle(label.first)];
+    else if (label.leads && isItemText(lead, label)) targets = [middle(label.first)];
     return Math.min(...targets.map((y) => Math.abs(at - y))) / px(css(label.near.el).fontSize);
   };
 
@@ -1500,6 +1505,13 @@ ICON_FACTS_JS = (
     return seen;
   };
 
+  const onlyNearest = (size, text, tall) => {  // ruling:R977-1
+    const short = (s) => Math.max(text - s, 0) + Math.max(s - tall, 0);
+    const ordinary = iconSizes.filter((s) => s !== 12);
+    const least = Math.min(...ordinary.map(short));
+    return !iconSizes.some((s) => short(s) === 0) && ordinary.some((s) => short(s) === least && Math.abs(size - s) < EDGE);
+  };
+
   const still = document.createElement('style');
   still.textContent = '*, ::before, ::after { transition: none !important }';
   document.head.append(still);
@@ -1509,11 +1521,12 @@ ICON_FACTS_JS = (
     const tile = tileOf(icon), lead = tile || icon;
     const label = judge(lead, tile);
     if (label && tile) set(tile, 'tile-off', round(Math.abs(box(tile).height - (label.bottom - label.top)), EM_PLACES));
-    if (label && !tile) {
+    const nearest = label && !tile && onlyNearest(size, px(css(label.near.el).fontSize), label.near.tall);
+    if (label && !tile && !nearest) {
       set(icon, 'label-share', round(size / px(css(label.near.el).fontSize), EM_PLACES));
       set(icon, 'line-share', round(size / label.near.tall, EM_PLACES));
     }
-    if (label && label.leads && box(lead).height > label.near.tall + EDGE) leadGap(lead, label);
+    if (label && !nearest && label.leads && box(lead).height > label.near.tall + EDGE) leadGap(lead, label);
     if (isSvg(icon)) strokeFacts(icon, label);
     if (ownColours(icon)) continue;
     if (icon.tagName === 'IMG') set(icon, 'icon-file', 1);
@@ -1790,7 +1803,7 @@ LINKS_JS = (
 STATUS_JS = "() => performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0"
 
 
-def stamp(page, parts):
+def stamp(page, parts, sizes=()):
     page.evaluate(
         STAMP_JS,
         {
@@ -1820,6 +1833,7 @@ def stamp(page, parts):
             **ICON_FACTS,
             "strokes": ICON_STROKES,
             "strokeSlack": STROKE_SLACK,
+            "iconSizes": sizes,
             "iconMeasures": page_icons.measures(parts),
         },
     )
@@ -1840,6 +1854,16 @@ def stamp(page, parts):
             ink(icon.screenshot(animations="disabled")),
         )
     page.evaluate(INK_LEAD_JS, probe.PLACES)
+
+
+def icon_sizes(blocks):
+    return [
+        float(v)
+        for block in blocks
+        for r in block.rules
+        if r.id == "vault.icon-size" and r.must.op == "in"
+        for v in r.must.values
+    ]
 
 
 def greys(colours):
@@ -1896,7 +1920,7 @@ def run(browser, url, blocks, *, parts, timeout):
                     load_turned(page, target, (width, ORIENTATIONS[width]))
                 else:
                     layout.load(page, target, width, conditions.HEIGHTS)
-                stamp(page, parts)
+                stamp(page, parts, icon_sizes(blocks))
                 if load == MISSING:
                     page.evaluate(
                         "(s) => document.documentElement.setAttribute('data-vault-status', s)",

@@ -245,6 +245,16 @@ MIRROR_JS = (
   const KEPT = '[dir=ltr]:not(html), pre, code, kbd, samp, svg, math, canvas, video, audio, iframe, [role=application], [class~=map i], [class*=leaflet i], [class*=mapbox i]';
   const kept = (el) => !!el.closest(KEPT);
   const sides = [], rows = [], fills = [];
+  const inline = (el) => getComputedStyle(el).display.startsWith('inline');
+  const PARTS = `label, ${CONTROLS}`;
+  const reads = (n) => n.nodeType === Node.TEXT_NODE || n.nodeType === Node.ELEMENT_NODE && drawn(n)
+    && !['absolute', 'fixed'].includes(getComputedStyle(n).position) && !n.matches(PARTS) && !n.querySelector(PARTS);
+  const wordsBetween = (a, b) => {
+    for (let n = a.nextSibling; n && n !== b; n = n.nextSibling) {
+      if (reads(n) && /\p{L}/u.test(n.textContent)) return true;
+    }
+    return false;
+  };
   const side = (el, what, r) => {
     const from = ((r.left + r.right) / 2 / vw) - 0.5;
     sides.push({ at: at.get(el), label: label(el), what, side: Math.abs(from) < MIDDLE ? 'middle' : from < 0 ? 'left' : 'right' });
@@ -273,8 +283,10 @@ MIRROR_JS = (
     const items = [...el.children].filter((c) => getComputedStyle(c).display !== 'inline'
       && !['absolute', 'fixed'].includes(getComputedStyle(c).position) && drawn(c));
     if (items.length < 2 || items.every((c) => c.matches('input[maxlength="1"]'))) continue;
+    const sentence = items.some((c, i) => i && inline(items[i - 1]) && inline(c) && wordsBetween(items[i - 1], c));
     let on = 0, back = 0;
     for (let i = 1; i < items.length; i++) {
+      if (sentence && inline(items[i - 1]) && inline(items[i])) continue;
       const a = box(items[i - 1]), b = box(items[i]);
       if (Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) <= EDGE) continue;
       if (b.left >= a.right - EDGE) on++;

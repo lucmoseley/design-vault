@@ -28,6 +28,7 @@ Records: `vault.icon-label-size`, `vault.icon-label-place`.
 
 - **Why.** An icon a little taller than the letters looks the same size as them, since its drawing does not fill its box. Set on the baseline, it looks too high.
 - **Trade-off.** Material gives the icon and the text the same size and shifts the icon down. USWDS goes to 1.5 times.
+- **Between sizes.** Where the list holds no size that fits the label, the nearest one stays crisp; a size in between blurs.
 - **Clash.** `vault.optical-icon` wins although it is judged by eye: a lopsided shape centred by measurement can still look off.
 
 ### The gap after an avatar

@@ -101,6 +101,7 @@
 {"id":"R964-1","issue":964,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/964#issuecomment-8140524992","governs":["plugin/skills/design-critique/SKILL.md","plugin/skills/design-round/references/gate-check.md"]}
 {"id":"R957-1","issue":957,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/957#issuecomment-8139958807","governs":["plugin/skills/design-round/scripts/check-layout.py","plugin/skills/design-round/scripts/layout-spacing.py"]}
 {"id":"R957-2","issue":957,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/957#issuecomment-8139959621","governs":["plugin/skills/design-round/scripts/layout-records.py"]}
+{"id":"R930-1","issue":930,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/930#issuecomment-8200378833","governs":[]}
 {"id":"R968-1","issue":968,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/968#issuecomment-8146266229","governs":[]}
 {"id":"R883-1","issue":883,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/883#issuecomment-8145017705","governs":["plugin/skills/design-critique/rules/content.md#vault.element-count"]}
 {"id":"R793-2","issue":793,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/793#issuecomment-8149341254","governs":[]}
@@ -108,3 +109,4 @@
 {"id":"R793-4","issue":793,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/793#issuecomment-8149342989","governs":["kits/planted-faults/tools/runner.py"]}
 {"id":"R793-5","issue":793,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/793#issuecomment-8149347054","governs":[]}
 {"id":"R978-1","issue":978,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/978#issuecomment-8201829590","governs":[]}
+{"id":"R977-1","issue":977,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/977#issuecomment-8199878485","governs":["plugin/skills/design-critique/rules/imagery.md#vault.icon-label-size"],"supersedes":["R788-2"]}
