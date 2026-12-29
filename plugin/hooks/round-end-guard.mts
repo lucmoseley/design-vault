@@ -1,12 +1,4 @@
 #!/usr/bin/env node
-/**
- * Usage: printf '%s' "$hook_payload_json" | node round-end-guard.mts
- *
- * Prints why a session may not end its turn, or nothing where it may. The session owes each round its owed file names
- * (round-record.mts): a comment on the round's ticket carrying `<!-- round-record: <owner>/<repo>#<n> r<n>: … -->`, and,
- * once that record's Pick or Look line is filled, a row for the round in data/round-log.jsonl. It lets the turn end
- * while a background task runs, and on a final message with a line that opens `failed:`.
- */
 import fs from "node:fs";
 import { execFileSync } from "node:child_process";
 import { ANSWER, EMPTY_ANSWER, loggedRows, owedFile } from "./round-record.mts";

@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Usage: printf '%s' "$hook_payload_json" | bash round-end-guard.sh
-#   Stop: where the session's critics ran on a design round, hands the payload to round-end-guard.mts and blocks the stop
-#   with the reason it prints; with no owed file for any session it exits 0 with no node started. With no node or jq it
-#   says so on stderr and allows.
 
 set -uo pipefail
 
