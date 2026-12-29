@@ -19,7 +19,7 @@
  */
 import fs from "node:fs";
 import path from "node:path";
-import { ANSWER, EMPTY_ANSWER, HOME, loggedRows, MARKER, owe, VAULT } from "./round-record.mts";
+import { EMPTY_ANSWER, HOME, isAnswered, MARKER, owe, readLoggedRows, VAULT } from "./round-record.mts";
 
 const FILE = String.raw`["']?([^\s"';|&)<>=]+)`;
 const POSTS = /\bgh\s+(?:-\S+\s+\S+\s+)?(?:(?:issue|pr)\s+comment\b|api\b(?=[\s\S]*\/comments\b)(?=[\s\S]*(?:\bbody=|--input\b)))/;
@@ -67,7 +67,7 @@ function fault(body: string): string | null {
   const round = Number(tag);
   const names = new Set([...listed.split(",").map((name) => name.trim()).filter(Boolean), ...tableNames(body, round)]);
   if (!names.size) return "its round-record line names no candidate";
-  const rows = loggedRows("plain-critic-log.jsonl", ticket);
+  const rows = readLoggedRows("plain-critic-log.jsonl", ticket);
   const owed = [...names].filter((name) => !rows.some((row) => row.ticket === ticket && row.round === round && row.candidate === name));
   return owed.length ? `${ticket} round ${round} has no plain-critic row for ${owed.join(", ")}` : null;
 }
@@ -83,7 +83,11 @@ const command: string = payload.tool_input?.command ?? "";
 const body = POSTS.test(command) ? bodyOf(command, payload.cwd ?? process.cwd()) : "";
 const why = body ? fault(body) : null;
 const answered = body.match(MARKER);
-if (!why && answered && payload.session_id && ANSWER.test(body) && !EMPTY_ANSWER.test(body))
-  owe(payload.session_id, answered[1], Number(answered[2]));
+if (!why && answered && payload.session_id && isAnswered(body))
+  try {
+    owe(payload.session_id, answered[1], Number(answered[2]));
+  } catch (error) {
+    console.error(`round-record-guard: the row this record owes goes unnoted: ${(error as Error).message}`);
+  }
 if (why)
   console.log(`This round record cannot post: ${why}. Every candidate gets one blind plain critic a round, matched and logged first (design-round references/gate-check.md §4a): python3 ~/design-vault/plain-critic.py run, then match, on the round folder, then log from a worktree of the vault. log prints the round-record line to paste.${vaultStep()}`);

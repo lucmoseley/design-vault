@@ -76,29 +76,45 @@ def enables_plugin(root):
         pathlib.Path(config) / "settings.json",
     ):
         if path.is_file():
-            on = json.loads(path.read_text()).get("enabledPlugins", {}).get(PLUGIN)
+            on = (read(path).get("enabledPlugins") or {}).get(PLUGIN)
             if on is not None:
                 return on is True
     return False
 
 
-def open_round(folder, told):
+def round_session(folder):
     session = os.environ.get("CLAUDE_CODE_SESSION_ID")
     root = next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
-    if not session or root is None:
-        return
-    if not enables_plugin(root):
+    if not session:
+        return None
+    if root is None:
+        print(f"{folder} is in no repo, so no hook holds this round", file=sys.stderr)
+        return None
+    return session, root
+
+
+def check_project(folder):
+    held = round_session(folder)
+    if held and not enables_plugin(held[1]):
+        root = held[1]
         raise RefusedError(
             f"{root} does not enable the {PLUGIN} plugin, so nothing would hold this "
             f'round to its record: set enabledPlugins["{PLUGIN}"] to true in '
             f"{root / '.claude/settings.json'}, commit it, and run the round in a "
             "session started afterwards"
         )
+
+
+def owe_round(folder, told):
+    held = round_session(folder)
+    if not held:
+        return
     owed = pathlib.Path.home() / ".claude/design-round-owed"
     owed.mkdir(parents=True, exist_ok=True)
-    name = re.sub(r"[^\w-]", "_", session)
+    name = re.sub(r"[^\w-]", "_", held[0])
+    row = {"ticket": told["ticket"], "round": told["round"], "folder": str(folder)}
     with open(owed / f"{name}.jsonl", "a") as out:
-        out.write(json.dumps({"ticket": told["ticket"], "round": told["round"]}) + "\n")
+        out.write(json.dumps(row) + "\n")
 
 
 def images_of(folder, name, listed):

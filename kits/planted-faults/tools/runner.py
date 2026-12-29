@@ -866,6 +866,7 @@ def gate_job(run, load, n, *, group):
         return False
     folder, called = round_folder(run, load, n, group)
     env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
+    env.pop("CLAUDE_CODE_SESSION_ID", None)
     p = subprocess.run(
         [
             sys.executable,

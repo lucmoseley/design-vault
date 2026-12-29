@@ -15,7 +15,7 @@ import critic_round  # noqa: E402
 TOLD = {"ticket": "lucmoseley/health-and-fitness#9", "round": 2}
 
 
-class OpenRound(unittest.TestCase):
+class RoundOwed(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
@@ -36,21 +36,23 @@ class OpenRound(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps({"enabledPlugins": {critic_round.PLUGIN: on}}))
 
-    def test_a_repo_without_the_plugin_is_refused(self):
-        with self.assertRaisesRegex(critic_round.RefusedError, "does not enable"):
-            critic_round.open_round(self.folder, TOLD)
+    def test_a_repo_without_the_plugin_is_refused_986(self):
+        with self.assertRaisesRegex(critic_round.RefusedError, "set enabledPlugins"):
+            critic_round.check_project(self.folder)
         self.settings("config/settings.json", True)
         self.settings("repo/.claude/settings.json", False)
         with self.assertRaises(critic_round.RefusedError):
-            critic_round.open_round(self.folder, TOLD)
+            critic_round.check_project(self.folder)
         self.assertFalse(self.owed.exists())
 
-    def test_an_enabled_repo_notes_the_round_owed(self):
+    def test_an_enabled_repo_notes_the_round_owed_986(self):
         self.settings("repo/.claude/settings.json", True)
-        critic_round.open_round(self.folder, TOLD)
-        self.assertEqual(json.loads(self.owed.read_text()), TOLD)
+        critic_round.check_project(self.folder)
+        critic_round.owe_round(self.folder, TOLD)
+        row = json.loads(self.owed.read_text())
+        self.assertEqual(row, {**TOLD, "folder": str(self.folder)})
 
-    def test_both_critic_scripts_open_the_round(self):
+    def test_both_critic_scripts_open_the_round_986(self):
         (self.folder / "gate").mkdir()
         told = dict.fromkeys(critic_round.FIELDS, "x")
         told.update(TOLD, asset="web-surface", candidates={"v1-a": []})
@@ -60,7 +62,7 @@ class OpenRound(unittest.TestCase):
                 [sys.executable, str(VAULT / command[0]), *command[1:], self.folder],
                 capture_output=True,
                 text=True,
-                timeout=60,
+                timeout=60,  # guess, #986
             )
             self.assertEqual(run.returncode, 1, command)
             self.assertIn("does not enable", run.stderr)

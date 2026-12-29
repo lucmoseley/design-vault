@@ -1,20 +1,27 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { execFileSync } from "node:child_process";
 
-export type Row = { ticket: string; round: number; candidate?: string };
+export type Row = { ticket: string; round: number; candidate?: string; folder?: string; blocks?: number };
 
 export const HOME = os.homedir();
 export const VAULT = path.join(HOME, "design-vault");
 export const EMPTY_ANSWER = /^[ \t>|*-]*\*\*(?:Pick|Look)\b[ \t]*:?\*\*[ \t|:—–-]*(?:[_(*]+[^)_*\n]*[_)*]+)?[ \t|.]*["']?$/m;
 export const ANSWER = /^[ \t>|*-]*\*\*(?:Pick|Look)\b/m;
+export const isAnswered = (body: string) => ANSWER.test(body) && !EMPTY_ANSWER.test(body);
 export const MARKER = /<!-- round-record: ([\w.-]+\/[\w.-]+#\d+) r(\d+): ([^>]*?) -->/;
 
-export function loggedRows(name: string, ticket: string): Row[] {
+export function readLoggedRows(name: string, ticket: string): Row[] {
   const trees = path.join(VAULT, ".claude", "worktrees");
   const vaults = [VAULT, ...(fs.existsSync(trees) ? fs.readdirSync(trees).map((tree) => path.join(trees, tree)) : [])];
   const logs = vaults.map((vault) => path.join(vault, "data", name)).filter((log) => fs.existsSync(log));
-  const lines = logs.flatMap((log) => fs.readFileSync(log, "utf8").split("\n"));
+  let landed = "";
+  try {
+    // #986
+    landed = execFileSync("git", ["-C", VAULT, "show", `origin/main:data/${name}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {}
+  const lines = [landed, ...logs.map((log) => fs.readFileSync(log, "utf8"))].flatMap((text) => text.split("\n"));
   return lines.filter((line) => line.includes(JSON.stringify(ticket))).map((line) => JSON.parse(line));
 }
 
