@@ -1498,8 +1498,6 @@ ICON_FACTS_JS = (
     return seen;
   };
 
-  // Where no set size is between the text size and both 1.5 times it and the
-  // line height, the nearest one is all an icon can be, so it has no share to hold.
   const onlyNearest = (size, text, tall) => {
     const short = (s) => Math.max(text - s, 0) + Math.max(s - Math.min(1.5 * text, tall), 0);
     const least = Math.min(...setSizes.map(short));
@@ -1850,7 +1848,6 @@ def stamp(page, parts):
 
 
 def set_sizes():
-    """The sizes vault.icon-size's row allows."""
     with open(TABLE, encoding="utf-8") as f:
         blocks = parse(f.read())
     return next(
