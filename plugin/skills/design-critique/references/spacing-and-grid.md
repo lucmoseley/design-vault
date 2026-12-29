@@ -36,6 +36,7 @@ Record: `vault.density-setting`.
 Record: `vault.block-space`.
 
 - **Why.** Space is what shows a visitor where one section stops, so it must beat every gap inside the sections.
+- **In-line content between blocks.** A button or a line of text there belongs to the block across the smaller space, as nearness groups it; the larger clear space is the one between the blocks. <!-- ruling:R993-1 -->
 - **Trade-off.** Sources give floors and examples, no ceiling: a calm brand page may use several times the floor.
 - **Clash.** `vault.heading-space` sets the space around a heading inside a block.
 
