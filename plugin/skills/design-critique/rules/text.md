@@ -321,7 +321,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - question: Are these numbers produced by a native `ol`, a CSS counter or a build step, never typed by hand?
 - answered-by: builder
 - writes: how numbers are produced
-- yields-to: level 2
+- yields-to: vault.number-in-html, level 2
 - source: web.dev Learn CSS, Counters (updated Aug 2025), counting headings and footnotes with counters; web-features, `counter-set` Baseline since Dec 2023; Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026), on typed numbers: "a waste of time and prone to error"; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
