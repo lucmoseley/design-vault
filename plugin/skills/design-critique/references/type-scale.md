@@ -60,7 +60,7 @@ Record: `vault.display-step`.
 
 - **Why.** Very large type gets its force from being rare and from open space. Carbon keeps display styles out of containers, for home pages and page headers or banners; GOV.UK's largest point is for "exceptional circumstances".
 - **Trade-off.** It takes the room the first screen could give to an answer or an action, so a tool or a service page rarely gains from it.
-- **Clash.** Yields to `vault.brand-layer`, which says where expression belongs, and to `vault.emphasis-cues` for a key figure in a tile.
+- **Clash.** Yields to `vault.brand-layer`, which says where expression belongs, to `vault.emphasis-cues` for a key figure in a tile, and to what one design was commissioned to show: a type pair or scale set out for the client to choose from is the thing on view, so its sizes are not a second display line.
 
 ### The largest size and the span
 

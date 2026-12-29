@@ -834,7 +834,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.display-step
 - applies-when: web-surface; all text larger than the page title's heading size
-- question: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool?
+- question: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool, leaving aside big type that its direction card, or the brief for this one design, sets it to show, as in a style tile's type specimen?
 - answered-by: look
 - writes: display size use
 - yields-to: vault.brand-layer, vault.emphasis-cues, vault.text-style-count, level 2
@@ -842,7 +842,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Spend a size above the page title's on one text in a hero, page header or full-width banner, with open space round it, and nowhere else.
+- target: Spend a size above the page title's on one text in a hero, page header or full-width banner, with open space round it, and nowhere else; show a type specimen, or other sample of type the brief or direction card asks for, at the sizes it needs.
 - reasons: design-critique/references/type-scale.md#display-size-and-where-it-belongs
 - ledger: TYS-23
 - status: live
