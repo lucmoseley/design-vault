@@ -518,7 +518,9 @@ class BoxPadding(Spacing):
         at, _ = self.box("background:#eef;padding:8px 12px")
         self.assert_fault("8 px from its top edge.*under 12 px", *at)
 
-    def test_a_link_drawn_as_a_button_is_a_control_however_its_label_wraps(self):  # #978
+    def test_a_link_drawn_as_a_button_is_a_control_however_its_label_wraps(
+        self,
+    ):  # #978
         body = (
             "<main><a href='#' class=btn><svg width=16 height=16></svg>"
             "<span>Skip to the morning routine</span></a></main>"
