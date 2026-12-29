@@ -65,6 +65,42 @@ def read_round(folder):
     return told
 
 
+PLUGIN = "design-vault@lucmoseley"
+
+
+def enables_plugin(root):
+    config = os.environ.get("CLAUDE_CONFIG_DIR") or pathlib.Path.home() / ".claude"
+    for path in (
+        root / ".claude/settings.local.json",
+        root / ".claude/settings.json",
+        pathlib.Path(config) / "settings.json",
+    ):
+        if path.is_file():
+            on = json.loads(path.read_text()).get("enabledPlugins", {}).get(PLUGIN)
+            if on is not None:
+                return on is True
+    return False
+
+
+def open_round(folder, told):
+    session = os.environ.get("CLAUDE_CODE_SESSION_ID")
+    root = next((p for p in (folder, *folder.parents) if (p / ".git").exists()), None)
+    if not session or root is None:
+        return
+    if not enables_plugin(root):
+        raise RefusedError(
+            f"{root} does not enable the {PLUGIN} plugin, so nothing would hold this "
+            f'round to its record: set enabledPlugins["{PLUGIN}"] to true in '
+            f"{root / '.claude/settings.json'}, commit it, and run the round in a "
+            "session started afterwards"
+        )
+    owed = pathlib.Path.home() / ".claude/design-round-owed"
+    owed.mkdir(parents=True, exist_ok=True)
+    name = re.sub(r"[^\w-]", "_", session)
+    with open(owed / f"{name}.jsonl", "a") as out:
+        out.write(json.dumps({"ticket": told["ticket"], "round": told["round"]}) + "\n")
+
+
 def images_of(folder, name, listed):
     out = []
     for entry in listed:

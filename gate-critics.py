@@ -42,6 +42,7 @@ from critic_round import (
     child_folder,
     ensure_canary,
     images_of,
+    open_round,
     read,
     read_round,
     recall,
@@ -350,6 +351,7 @@ def write_by_hand(gate, end, entries, left):
 
 def run(folder, n):
     told = read_round(folder)
+    open_round(folder.resolve(), told)
     inputs = read_inputs(folder, told)
     end = f"-{n}" if n else ""
     listed = folder / f"gate/look{end}.txt"
