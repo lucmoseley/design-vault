@@ -518,6 +518,22 @@ class BoxPadding(Spacing):
         at, _ = self.box("background:#eef;padding:8px 12px")
         self.assert_fault("8 px from its top edge.*under 12 px", *at)
 
+    def test_a_link_drawn_as_a_button_is_a_control_however_its_label_wraps(self):
+        body = (
+            "<main><a href='#' class=btn><svg width=16 height=16></svg>"
+            "<span>Skip to the morning routine</span></a></main>"
+        )
+        css = (
+            ".btn{display:inline-flex;align-items:center;gap:8px;width:140px;"
+            "min-height:44px;border:1px solid;background:#eef;padding:8px}"
+        )
+        self.assert_answer("no match", "box-padding", body, css)
+
+    def test_a_link_around_a_cards_blocks_is_still_a_box(self):
+        body = f"<main><a href='#' class=note><h2>Week</h2><p>{TEXT}</p></a></main>"
+        css = ".note{display:block;width:400px;border:1px solid;padding:8px}"
+        self.assert_fault("8 px from its left edge", "box-padding", body, css)
+
     def test_a_dense_view_takes_8_px(self):
         dense = {"more": ("--brief", "density=dense")}
         at, how = self.box("border:1px solid;padding:8px", **dense)
