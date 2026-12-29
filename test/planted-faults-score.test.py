@@ -99,6 +99,26 @@ class Tally(unittest.TestCase):
         self.assertIn(f"gate all=0 of {plants - 1}", p.stdout)
         self.assertIn("left to a subagent: manta-rank-g:mrg-deadline", p.stdout)
 
+    # #973
+    def test_a_run_not_scored_takes_no_plant_out(self):
+        cid = json.load(open(META))["ids"]["manta-rank-g"]
+        for s in (1, 2, 3):
+            seed(
+                self.work / f"runs/score/match/manta-rank-g-r1-s{s}",
+                {"matches": {}},
+                {"faults": {}, "findings": {}},
+            )
+        seed(
+            self.work / f"runs/r7/G-old/p1-a/g-{cid}",
+            {"answers": {cid: {}}, "by_hand": ["vault.offer-deadline"]},
+            {},
+        )
+        p = tally(self.work, "manta-rank-g")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn("left to a subagent", p.stdout)
+        res = json.loads((self.work / "results.json").read_text())
+        self.assertNotIn("left_out", res)
+
     def test_a_run_with_a_clean_page_tallies_its_judged_rate(self):
         for s in (1, 2):
             seed(
