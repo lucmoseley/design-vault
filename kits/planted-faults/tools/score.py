@@ -219,7 +219,6 @@ def gate_answers(run, load, n, cid):
 
 
 def left_out(crit):
-    """The plants whose question a gate load among `crit` left to a subagent that drives the page."""
     by_cid = {}
     for load in set(crit) & set(runner.GATE):
         for f in WORK.glob(f"runs/r*/{load}/p*/g-*/result.json"):
