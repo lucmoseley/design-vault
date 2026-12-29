@@ -1504,7 +1504,7 @@ ICON_FACTS_JS = (
     return seen;
   };
 
-  const onlyNearest = (size, text, tall) => {
+  const onlyNearest = (size, text, tall) => {  // ruling:R977-1
     const short = (s) => Math.max(text - s, 0) + Math.max(s - tall, 0);
     const ordinary = iconSizes.filter((s) => s !== 12);
     const least = Math.min(...ordinary.map(short));
