@@ -196,7 +196,7 @@ class NotReadyError(Exception):
 
 
 def gate_answers(run, load, n, cid):
-    out, look = [], None
+    out, look, left = [], None, set()
     run, alone = re.fullmatch(LONE_RUN, str(run)).groups()
     for critic in alone or runner.GATE_CRITICS:
         found = [
@@ -210,9 +210,26 @@ def gate_answers(run, load, n, cid):
             sys.exit(
                 f"{cid} was answered in {len(found)} dispatches of r{run} {load} pass {n} critic {critic}: keep one"
             )
-        out.append(json.load(open(found[0] / "result.json"))["parsed"]["answers"][cid])
+        parsed = json.load(open(found[0] / "result.json"))["parsed"]
+        out.append(parsed["answers"][cid])
+        left.update(parsed.get("by_hand", []))
         look = found[0] / "look.txt"
-    return out, runner.gate_questions(look)
+    asked = runner.gate_questions(look).items()
+    return out, {q: wording for q, wording in asked if q not in left}
+
+
+def left_out(crit):
+    by_cid = {}
+    for load in set(crit) & set(runner.GATE):
+        for f in WORK.glob(f"runs/r*/{load}/p*/g-*/result.json"):
+            left = json.loads(f.read_text())["parsed"].get("by_hand", [])
+            for cid in f.parent.name.split("-")[1:]:
+                by_cid.setdefault(cid, set()).update(left)
+    return {
+        (k["candidate"], k["id"])
+        for k in KEY
+        if k.get("record") in by_cid.get(runner.CID[k["candidate"]], ())
+    }
 
 
 def said(rows, answer):
@@ -451,7 +468,13 @@ def split_of(cand, run, version):
 
 
 def tally():
-    res = {"match_agreement": {}, "recall": {}, "founder": {}, "judged": {}}
+    res = {
+        "match_agreement": {},
+        "recall": {},
+        "left_out": {},
+        "founder": {},
+        "judged": {},
+    }
     hit = {}
     pair_agree = []
     for cand in scored_cands():
@@ -503,8 +526,9 @@ def tally():
     ]
     for shape, crit in scored_shapes().items():
         rec = {}
+        unasked = left_out(crit)
         for kind in [r for r in order if r in rows]:
-            faults = rows[kind]
+            faults = [f for f in rows[kind] if f not in unasked]
             per_run = [
                 sum(
                     any(s.split("#")[0] in crit for s in hit.get((c, r, f), ()))
@@ -514,6 +538,7 @@ def tally():
             ]
             rec[kind] = {"of": len(faults), "runs": per_run}
         res["recall"][shape] = rec
+        res["left_out"][shape] = sorted(f"{c}:{f}" for c, f in unasked)
         fv = (
             [(c, b) for c in clean() for b, _ in FOUNDER.get(c, [])]
             if founder_scored()
@@ -610,6 +635,10 @@ def show(res):
             f"{k}={'/'.join(map(str, v['runs']))} of {v['of']}" for k, v in r.items()
         )
         print(f"\n{shape}\n  recall: {cells}")
+        if res["left_out"][shape]:
+            print(
+                f"  not counted, its question left to a subagent: {', '.join(res['left_out'][shape])}"
+            )
         f = res["founder"][shape]
         print(f"  founder verdicts: {'/'.join(map(str, f['runs']))} of {f['of']}")
         j = res["judged"].get(shape)
