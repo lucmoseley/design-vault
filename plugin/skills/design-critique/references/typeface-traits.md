@@ -106,7 +106,7 @@ Records: `vault.figure-face`, `vault.figures`.
 - **Why.** Numbers line up in a column only when every digit is the same width; in a sentence, proportional digits space more evenly; lining digits sit at capital height, so they match capitals. A face without tabular digits cannot be fixed by CSS.
 - **Value or running text.** `check-style.py` and `check-load.py` count the letters, in any script, in the whole text of the cell, live region, output or paragraph: 12 or fewer is a value ("£12.50", "22 Dec 2026"), more is running text. A longer value ("$0.08 USD per session-hour") set straight in its cell goes unjudged.
 - **Trade-off.** USWDS sets table amounts in a monospace face; the text face's tabular digits keep one typeface and do the same alignment, so the monospace face is the fallback.
-- **Clash.** `vault.face-roles` keeps a monospace face for code; it sets compared numbers only where the text face has no tabular figures.
+- **Clash.** `vault.face-roles` keeps a monospace face for code, and outside code `vault.mono-scope` names what it may set: compared numbers only where the text face has no tabular figures.
 
 ### OpenType features
 

@@ -126,8 +126,8 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - status: live
 
 ### vault.press-state
-- applies-when: web-surface; every part a visitor can press or tap
-- question: Does a press, touch included, go down (a smaller shadow, a darker fill or a slight scale-down) and never up, in the project's own pressed state, with no ripple unless the project's value system holds one?
+- applies-when: web-surface; every part a visitor can press or tap, text links aside (`vault.link-press`)
+- question: Does a press on any part but a text link, touch included, go down (a smaller shadow, a darker fill or a slight scale-down) and never up, in the project's own pressed state, with no ripple unless the project's value system holds one?
 - answered-by: builder
 - writes: press feedback
 - yields-to: level 2
@@ -135,7 +135,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - era: dated 2027-10-14
 - owner: vault
 - stage: treatment
-- target: Show every press by the project's own pressed state, moving down: a smaller shadow, a darker fill or a slight scale-down.
+- target: Show every press but a text link's by the project's own pressed state, moving down: a smaller shadow, a darker fill or a slight scale-down.
 - reasons: design-critique/references/surface-styling.md#hover-signals
 - ledger: BTN-70, BTN-71, COL-43, COL-67, MOT-35, NAV-46, OTH-21, STA-18, STA-20, STA-32
 - status: live
@@ -713,4 +713,4 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - parts: link
 - reasons: design-critique/references/links.md#a-pressed-link
 - ledger: TXL-6
-- status: staged
+- status: live
