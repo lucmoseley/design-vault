@@ -108,3 +108,4 @@
 {"id":"R793-3","issue":793,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/793#issuecomment-8149342150","governs":["kits/planted-faults/tools/runner.py"]}
 {"id":"R793-4","issue":793,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/793#issuecomment-8149342989","governs":["kits/planted-faults/tools/runner.py"]}
 {"id":"R793-5","issue":793,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/793#issuecomment-8149347054","governs":[]}
+{"id":"R977-1","issue":977,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/977#issuecomment-8199878485","governs":["plugin/skills/design-critique/rules/imagery.md#vault.icon-label-size"],"supersedes":["R788-2"]}

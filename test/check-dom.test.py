@@ -1835,6 +1835,24 @@ class TheIcons(unittest.TestCase):
                 self.assertEqual(failing(passes), set())
                 self.assertEqual(failing(fails), {record})
 
+    def test_a_label_no_set_size_fits_takes_the_nearest_one_977(self):
+        def heading(size):
+            return row(icon("i", size), "Lockers", "font-size: 25px; line-height: 1.2")
+
+        self.assertEqual(failing(heading(24)), set())
+        self.assertIn("vault.icon-label-size", failing(heading(16)))
+        self.assertIn("vault.icon-label-size", failing(heading(32)))
+        self.assertEqual(failing(heading(25)), {"vault.icon-size"})
+        with tempfile.TemporaryDirectory() as d:
+            got = found(local(d, row(icon("i", 20), "Lockers")), ICON_BLOCKS, {})
+        self.assertEqual(got["vault.icon-label-size"]["answer"], "pass")
+        small = "font-size: 13px; line-height: 1.15"
+        self.assertNotIn(
+            "vault.icon-label-size", failing(row(icon("i", 16), "Lockers", small))
+        )
+        tall = "font-size: 28px; line-height: 1.1; gap: 8px"
+        self.assertEqual(failing(row(icon("i", 32), "Lockers", tall)), set())
+
     def test_a_token_or_an_inherited_text_colour_passes_947(self):
         bare = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M0 0h9v9z"/></svg>'
         for css, want in (
