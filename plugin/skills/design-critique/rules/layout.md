@@ -382,7 +382,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 ### vault.header-footer-place
 - applies-when: web-surface; the site header and site footer at each width the round renders
-- question: At every width, does the site header span the window across the top of the page and the site footer close its bottom, with the main content and any panes between them, neither moved to a side or into the middle?
+- question: At every width, does the site header span the window across the top of the page and the site footer close its bottom, with the main content and any panes between them, neither moved to a side or into the middle, save that where this candidate is drawn, by its card or its own part of the brief, as one sheet, pad or panel, the header may sit inside its top edge, and a style tile with no footer among the parts it is to build needs none?
 - answered-by: look
 - writes: header and footer position
 - yields-to: vault.panes-by-width, vault.nav-wide, vault.footer-narrow, level 2
@@ -390,7 +390,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: timeless
 - owner: vault
 - stage: role
-- target: Keep the site header full width across the top and the site footer at the bottom at every width, the content between them; change what they hold by width, never where they sit.
+- target: Keep the site header full width across the top and the site footer at the bottom at every width, the content between them; change what they hold by width, never where they sit. A design drawn as a sheet, pad or panel may hold its header inside that top edge; a style tile needs a footer only where its parts name one.
 - reasons: design-critique/references/responsive-structure.md#panes-by-window-width
 - ledger: LAY-38
 - status: live

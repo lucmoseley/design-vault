@@ -319,7 +319,7 @@ READ_JS = r"""
     for (const [el, nodes] of held) {
       const kind = kindOf(el);
       if (isWide(el) || el.matches(SMALL_BOX) || isPart(el, 'badge', 'tag') || /^inline$/.test(css(el).display) || isFlush(el)) continue;
-      if (!kind && isPhrasingLink(el)) continue;
+      if (!kind && isPhrasingLink(el)) continue;  // ruling:R978-1
       const rects = nodes.flatMap(lineRects), textLines = lineCount(rects);
       if (!kind && (el.matches(`a[href], ${LISTED}`) ? textLines < 2 : textLines < 2 && box(el).width < contentWidth(el.parentElement) - EDGE)) continue;
       const s = css(el), b = box(el), t = union(rects);
