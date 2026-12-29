@@ -1924,6 +1924,34 @@ class TheIcons(unittest.TestCase):
             with self.subTest(name):
                 self.assertGreater(off[name], 0.125)
 
+    def test_a_wrapped_buttons_icon_is_judged_by_its_own_label_976(self):
+        def button(name):
+            return (
+                '<a href="/" style="display: inline-flex; align-items: center; gap: 8px; border: 1px solid">'
+                f"{icon(name, 16)}<span>Log tingle<br>in WhatsApp</span></a>"
+            )
+
+        def led(name, tag):
+            return (
+                f'<{tag} style="display: flex; align-items: center; gap: 8px">'
+                f"{icon(name, 16)}<span>Bring<br>a towel</span></{tag}>"
+            )
+
+        got = stamped(
+            f'<p style="{BODY_FONT}">Finish the move, then {button("in-p")}</p>'
+            f'<ul style="{BODY_FONT}"><li>Then {button("in-li")}</li>{led("li", "li")}</ul>'
+            f'<div style="{BODY_FONT}">{led("p", "p")}</div>'
+            f'<p style="{BODY_FONT}; display: flex; gap: 8px; align-items: center">'
+            f'{icon("by-a-link", 16)}<a href="/">Bring<br>a towel</a></p>'
+            f'<a href="/" style="display: block; {BODY_FONT}">{led("card", "p")}</a>'
+            f'<ul style="{BODY_FONT}">{led("option", "li").replace("<li", "<li role=option")}</ul>'
+        )
+        names = ("in-p", "in-li", "li", "p", "by-a-link", "card", "option")
+        self.assertEqual(
+            {n: float(got[n]["label-off"]) <= 0.125 for n in names},
+            {n: n.startswith("in-") for n in names},
+        )
+
     def test_a_leading_avatars_gap_and_its_like_rows_are_read_947(self):
         face = (
             '<span id="NAME" class="avatar" style="width: 40px; height: 40px">AB</span>'
