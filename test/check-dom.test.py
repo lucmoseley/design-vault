@@ -1844,7 +1844,9 @@ class TheIcons(unittest.TestCase):
             got = found(local(d, row(icon("i", 20), "Lockers")), ICON_BLOCKS, {})
         self.assertEqual(got["vault.icon-label-size"]["answer"], "pass")
         small = "font-size: 13px; line-height: 1.15"
-        self.assertNotIn("vault.icon-label-size", failing(row(icon("i", 16), "Lockers", small)))
+        self.assertNotIn(
+            "vault.icon-label-size", failing(row(icon("i", 16), "Lockers", small))
+        )
         tall = "font-size: 28px; line-height: 1.1; gap: 8px"
         self.assertEqual(failing(row(icon("i", 32), "Lockers", tall)), set())
 
