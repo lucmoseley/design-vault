@@ -544,18 +544,28 @@ class RtlLayout(Case):
         links = "<a href=#>112</a>, or <a href=#>119</a> if it does not answer."
         words = "<a href=#>112</a> <em>or</em> <a href=#>119</a> at any hour."
         css = "a { display: inline-block; padding: 12px }"
-        for body in (f"<p>Bali: {links}</p>", f"<p>Bali: {words}</p>"):
+        for body in (
+            f"<p>Bali: {links}</p>",
+            f"<p>Bali: {words}</p>",
+            f"<p>Bali: <a href=#>118</a>, {links}</p>",
+            f"<div>Bali: {links}<ul><li>Ask for English.</li></ul></div>",
+        ):
             with self.subTest(body):
                 self.assertEqual(self.judged(body, css), [])
 
     def test_links_in_a_row_held_left_to_right_still_fail_979(self):
         links = "<div id=row><a href=#>Book</a> or <a href=#>Pay</a></div>"
         bare = links.replace(" or ", " | ")
-        inline = "a { display: inline-block; padding: 12px }"
+        inline = "a:not(.plain) { display: inline-block; padding: 12px }"
+        held = f"#row {{ direction: ltr }} {inline}"
+        badge = "#row span { position: absolute; top: 0 }"
         for body, css in (
+            (links.replace(" or ", " <a href=# class=plain>Rooms</a> "), held),
+            (links.replace(" or ", " <label>Leave</label> "), held),
+            (links.replace(" or ", " <span>New</span> "), f"{held} {badge}"),
             (links, "#row { display: flex; direction: ltr }"),
             (links, "a { float: left; padding: 12px }"),
-            (bare, f"#row {{ direction: ltr }} {inline}"),
+            (bare, held),
         ):
             with self.subTest(css):
                 self.fails("div#row", "left-to-right order", body, css)
