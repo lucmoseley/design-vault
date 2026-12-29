@@ -163,7 +163,10 @@ are written onto it as attributes, for attr: lines to read:
                          no logo, many-coloured flag or avatar
   data-vault-label-share, data-vault-line-share  on an interface icon in no
                          tile with a label beside it: its size over the
-                         label's text size, and over its line height
+                         label's text size, and over its line height; neither
+                         where no size of vault.icon-size's list is from the
+                         text size to 1.5 times it and no taller than the line,
+                         and the icon is the list's nearest
   data-vault-tile-off    on a filled or bordered box holding one icon alone,
                          beside text: how far its height is from the height of
                          that text, in px
@@ -1362,7 +1365,7 @@ ICON_FACTS_JS = (
     + PAGE_JS
     + page_icons.ICONS_JS
     + r"""
-({ iconMeasures, leadMost, tileDeep, rowDeep, weights, lightInk, darkGround, cornerTurn, strokes, strokeSlack, ...options }) => {
+({ iconMeasures, setSizes, leadMost, tileDeep, rowDeep, weights, lightInk, darkGround, cornerTurn, strokes, strokeSlack, ...options }) => {
   const EDGE = options.edge;
   const { round, EM_PLACES, root, css, box, px, set, drawn, textNodes, transparent, boxed } = pageHelpers(options);
   const { logo } = iconMeasures;
@@ -1495,6 +1498,14 @@ ICON_FACTS_JS = (
     return seen;
   };
 
+  // Where no set size is between the text size and both 1.5 times it and the
+  // line height, the nearest one is all an icon can be, so it has no share to hold.
+  const onlyNearest = (size, text, tall) => {
+    const short = (s) => Math.max(text - s, 0) + Math.max(s - Math.min(1.5 * text, tall), 0);
+    const least = Math.min(...setSizes.map(short));
+    return least > 0 && setSizes.some((s) => short(s) === least && Math.abs(size - s) < 0.5);
+  };
+
   const still = document.createElement('style');
   still.textContent = '*, ::before, ::after { transition: none !important }';
   document.head.append(still);
@@ -1504,7 +1515,7 @@ ICON_FACTS_JS = (
     const tile = tileOf(icon), lead = tile || icon;
     const label = judge(lead, tile);
     if (label && tile) set(tile, 'tile-off', round(Math.abs(box(tile).height - (label.bottom - label.top)), EM_PLACES));
-    if (label && !tile) {
+    if (label && !tile && !onlyNearest(size, px(css(label.near.el).fontSize), label.near.tall)) {
       set(icon, 'label-share', round(size / px(css(label.near.el).fontSize), EM_PLACES));
       set(icon, 'line-share', round(size / label.near.tall, EM_PLACES));
     }
@@ -1815,6 +1826,7 @@ def stamp(page, parts):
             **ICON_FACTS,
             "strokes": ICON_STROKES,
             "strokeSlack": STROKE_SLACK,
+            "setSizes": set_sizes(),
             "iconMeasures": page_icons.measures(parts),
         },
     )
@@ -1835,6 +1847,18 @@ def stamp(page, parts):
             ink(icon.screenshot(animations="disabled")),
         )
     page.evaluate(INK_LEAD_JS, probe.PLACES)
+
+
+def set_sizes():
+    """The sizes vault.icon-size's row allows."""
+    with open(TABLE, encoding="utf-8") as f:
+        blocks = parse(f.read())
+    return next(
+        [float(v) for v in r.must.values]
+        for block in blocks
+        for r in block.rules
+        if r.id == "vault.icon-size" and r.must.op == "in"
+    )
 
 
 def greys(colours):
