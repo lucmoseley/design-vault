@@ -18,13 +18,15 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { caught, commandFolders, FILE } from "./command-folders.mts";
 
 type Row = { ticket: string; round: number; candidate: string };
 
 const HOME = os.homedir();
 const VAULT = path.join(HOME, "design-vault");
+const FILE = String.raw`["']?([^\s"';|&)<>=]+)`;
 const POSTS = /\bgh\s+(?:-\S+\s+\S+\s+)?(?:(?:issue|pr)\s+comment\b|api\b(?=[\s\S]*\/comments\b)(?=[\s\S]*(?:\bbody=|--input\b)))/;
+const SETS = /(?:^|[\s;&(])([A-Za-z_]\w*)=["']?([^\s"';|&)]+)/g;
+const MOVES = new RegExp(String.raw`(?:^|[\s;&(])cd\s+${FILE}`, "g");
 const NAMED = [new RegExp(String.raw`(?:--body-file|--input|\s-F)[= ]?\s*${FILE}(?!=)(?=["'\s;|&)]|$)`, "g"), new RegExp(String.raw`\bbody=@${FILE}`, "g")];
 const PIPED = [new RegExp(String.raw`\$\(\s*(?:cat\s+|<\s*)${FILE}`, "g"), new RegExp(String.raw`\bcat\s+${FILE}["']?\s*\|\s*gh\b`, "g"), new RegExp(String.raw`(?<![<\w])<\s*${FILE}`, "g")];
 const EMPTY_ANSWER = /^[ \t>|*-]*\*\*(?:Pick|Look)\b[ \t]*:?\*\*[ \t|:—–-]*(?:[_(*]+[^)_*\n]*[_)*]+)?[ \t|.]*["']?$/m;
@@ -32,8 +34,14 @@ const MARKER = /<!-- round-record: ([\w.-]+\/[\w.-]+#\d+) r(\d+): ([^>]*?) -->/;
 const TABLE_HEAD = /^\s*\|[\s*`]*(?:candidate|name)\b/i;
 const TABLE_NAME = /^\s*\|[\s*`[]*(v[1-9]\d*-[\w-]+)([^|]*)/;
 
+const caught = (command: string, forms: RegExp[]) => forms.flatMap((form) => [...command.matchAll(form)].map(([, name]) => name));
+
 function bodyOf(command: string, cwd: string): string {
-  const { folders, expand } = commandFolders(command, cwd);
+  const set = new Map([["HOME", HOME]]);
+  const expand = (text: string) => text.replace(/^~(?=\/|$)/, HOME).replace(/\$\{?(\w+)\}?/g, (all, name) => set.get(name) ?? all);
+  for (const [, name, value] of command.matchAll(SETS)) set.set(name, expand(value));
+  const folders = [cwd];
+  for (const folder of caught(command, [MOVES])) folders.push(path.resolve(folders.at(-1)!, expand(folder)));
   const find = (name: string) => folders.map((folder) => path.resolve(folder, expand(name))).filter((file) => fs.statSync(file, { throwIfNoEntry: false })?.isFile());
   const named = caught(command, NAMED).filter((name) => name !== "-");
   for (const name of named) if (!find(name).length) console.error(`round-record-guard: ${name} is not there to read, so its text goes unchecked`);

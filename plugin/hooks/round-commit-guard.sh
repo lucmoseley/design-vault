@@ -2,7 +2,7 @@
 set -uo pipefail
 
 payload="$(cat)"
-[[ "$payload" == *git* && "$payload" == *commit* ]] || exit 0
+[[ "$payload" == *commit* && ( "$payload" == *git* || "$payload" == *commit-paths* ) ]] || exit 0
 for tool in node jq; do
   command -v "$tool" >/dev/null 2>&1 || {
     echo "round-commit-guard: no $tool on PATH, so this commit goes unchecked" >&2
