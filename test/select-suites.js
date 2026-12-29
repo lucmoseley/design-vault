@@ -75,7 +75,7 @@ function pathsNamedIn(tree, file) {
   return out;
 }
 
-function reads(tree, entries) {
+function reads(tree, namedIn, entries) {
   const seen = new Set(entries);
   const followed = new Set();
   const queue = [...entries];
@@ -88,7 +88,7 @@ function reads(tree, entries) {
       continue;
     }
     if (!isCode(file)) continue;
-    for (const { rel, lone } of pathsNamedIn(tree, file)) {
+    for (const { rel, lone } of namedIn(file)) {
       if (seen.has(rel)) continue;
       seen.add(rel);
       if (!lone || tree.isFile(rel)) queue.push(rel);
@@ -121,7 +121,11 @@ function plan(suites, staged, side = {}) {
   const changed = staged.filter((p) => RUNNER.has(p));
   const relisted = changed.length === 1 && changed[0] === "test/all.sh" ? registryChange(side.before, side.after) : null;
   if (changed.length && !relisted) return { all: `${changed[0]} is staged, and it decides which suites run` };
-  const readIn = (tree, listed) => new Map(listed.map((s) => [s, reads(tree, entries(tree, s))]));
+  const readIn = (tree, listed) => {
+    const named = new Map();
+    const namedIn = (file) => named.get(file) ?? named.set(file, pathsNamedIn(tree, file)).get(file);
+    return new Map(listed.map((s) => [s, reads(tree, namedIn, entries(tree, s))]));
+  };
   const readToday = readIn(WORK_TREE, suites);
   const gone = new Set(side.gone ?? []);
   const sideSuites = side.before != null && REGISTRY.test(side.before) ? registryLines(side.before).map(suiteOf) : [];

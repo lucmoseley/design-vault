@@ -465,13 +465,15 @@
 			"test/rule-triggers.test.js"
 		],
 		"scripts/lib/resolve-core.js": [
+			"test/chromium-suites.test.js",
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
 			"test/rule-triggers.test.js",
 			"test/run-lanes.test.js",
 			"test/select-suites.test.js",
-			"test/suite-budget.test.js"
+			"test/suite-budget.test.js",
+			"test/suite-needs.test.js"
 		],
 		"search.js": [
 			"test/rule-store-pointers.test.js",
@@ -3418,6 +3420,15 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/plan-shard.js": [
+			"test/chromium-suites.test.js",
+			"test/failed-files.test.js",
+			"test/ledger-check.test.js",
+			"test/npm-preflight.test.js",
+			"test/select-suites.test.js",
+			"test/suite-budget.test.js",
+			"test/suite-needs.test.js"
+		],
 		"test/planted-faults-runner.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3599,6 +3610,15 @@
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
+		],
+		"test/suite-seconds.json": [
+			"test/chromium-suites.test.js",
+			"test/failed-files.test.js",
+			"test/ledger-check.test.js",
+			"test/npm-preflight.test.js",
+			"test/select-suites.test.js",
+			"test/suite-budget.test.js",
+			"test/suite-needs.test.js"
 		],
 		"test/two_origins.py": [
 			"test/ledger-check.test.js",
