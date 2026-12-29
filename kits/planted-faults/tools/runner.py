@@ -118,7 +118,10 @@ PROMPT = {
 }
 WHOLE_PROMPTS = ("WM", "WO")
 LOOK_FIRST = ("WM",)
-BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1", "WQ0", "WQ1")}
+BRIEF = {
+    c: "brief-tone.md"
+    for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1", "WQ0", "WQ1")
+}
 GATE = {
     "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
     "G-new": {
