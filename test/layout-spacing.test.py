@@ -201,9 +201,7 @@ class LargeSpaces(Spacing):
         self.assertRegex(faults[0][1], "h3 and the content below it$")
 
     def test_content_in_line_at_a_filled_boxs_edge_is_no_space_980(self):
-        css = (
-            ".b{background:#dde}a{display:inline-flex;height:47px;border:2px solid}"
-        )
+        css = ".b{background:#dde}a{display:inline-flex;height:47px;border:2px solid}"
         for body in (
             '<main><div class=b><a href="#">Call</a><p>Sit</p></div></main>',
             '<main><div class=b><p>Sit</p><a href="#">Call</a></div></main>',
