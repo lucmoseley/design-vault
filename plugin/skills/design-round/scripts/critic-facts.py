@@ -46,7 +46,7 @@ ROWS = 8  # guess, #962
 SHEETS = 2  # guess, #962
 SHOT = (420, 120)  # guess, #962: CSS px round a control's centre
 # guess, #962: words an offer's urgency is written in
-URGENT = r"\b(ends? (in|on|at|soon|today|tonight)|expires?|only \d+ (left|remaining)|\d+ (left|remaining)|last chance|hurry|limited time|countdown)\b"
+URGENT = r"\b(ends? (in|on|at|soon|today|tonight)|expires?|\d+ (?:[\w-]+ )?(?:left|remaining)|last chance|hurry|limited time|countdown)\b"
 ZOOM = 2
 TEXT = 14  # guess, #962: px, read at the sheet's own size
 LABEL = 22  # guess, #962: px, one line of TEXT and its padding
@@ -118,6 +118,10 @@ FACTS_JS = r"""
   for (const b of all('[aria-haspopup=dialog]')) out.dialogs.push(`${name(b)}: "${labelOf(b)}" opens one`);
   for (const m of all('meta[http-equiv=refresh i]')) out.limits.push(`meta refresh: ${m.content}`);
   for (const s of all('script')) if (/devicemotion|deviceorientation/.test(s.textContent)) out.motion_input.push(cut(s.textContent));
+  const flat = (el) => (el.innerText || '').replace(/\s+/g, ' ');
+  const urgent = new RegExp(URGENT, 'i');
+  const dated = all('body *').filter((el) => drawn(el) && urgent.test(flat(el)));
+  for (const d of dated) if (!dated.some((o) => o !== d && d.contains(o))) out.deadlines.push(`${name(d)}: "${cut(flat(d))}"`);
   for (const d of all(':disabled, [aria-disabled=true]')) out.disabled.push(`${name(d)}: "${labelOf(d)}", ${d.matches(':disabled') ? 'disabled' : 'aria-disabled, still focusable'}`);
   for (const i of all('img')) if (i.naturalWidth && i.getBoundingClientRect().width > i.naturalWidth) out.enlarged.push(`${name(i)} ${cut(i.getAttribute('src'))}: ${i.naturalWidth} px drawn at ${Math.round(i.getBoundingClientRect().width)}, image-rendering ${getComputedStyle(i).imageRendering}`);
   for (const d of all('[draggable=true], input[type=range], [role=slider]')) out.drags.push(`${name(d)}: "${labelOf(d)}"`);

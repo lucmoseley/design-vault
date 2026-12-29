@@ -12,6 +12,7 @@ from unittest import mock
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCORE = os.path.join(HERE, "..", "kits/planted-faults/tools/score.py")
 KEY = os.path.join(HERE, "..", "kits/planted-faults/fixtures/key.json")
+META = os.path.join(HERE, "..", "kits/planted-faults/packets/meta.json")
 
 
 def tally(work, cands):
@@ -74,6 +75,29 @@ class Tally(unittest.TestCase):
         p = tally(self.work, "r2-v7g")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn(f"gate all=0 of {len(gate)}", p.stdout)
+
+    def test_a_plant_whose_question_was_left_to_a_subagent_is_not_counted(self):
+        cid = json.load(open(META))["ids"]["manta-rank-g"]
+        plants = sum(
+            1
+            for k in json.load(open(KEY))
+            if k["candidate"] == "manta-rank-g" and k.get("set") == "gate"
+        )
+        for s in (1, 2, 3):
+            seed(
+                self.work / f"runs/score/match/manta-rank-g-r1-s{s}",
+                {"matches": {}},
+                {"faults": {}, "findings": {}},
+            )
+        seed(
+            self.work / f"runs/r1/G-old/p1-a/g-{cid}",
+            {"answers": {cid: {}}, "by_hand": ["vault.offer-deadline"]},
+            {},
+        )
+        p = tally(self.work, "manta-rank-g")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(f"gate all=0 of {plants - 1}", p.stdout)
+        self.assertIn("left to a subagent: manta-rank-g:mrg-deadline", p.stdout)
 
     def test_a_run_with_a_clean_page_tallies_its_judged_rate(self):
         for s in (1, 2):
