@@ -888,26 +888,39 @@ def gate_job(run, load, n, *, group):
     (folder / "gate-critics.log").write_text(p.stdout + p.stderr)
     if USAGE_LIMIT in p.stdout:
         STOP.set()
-    by_hand = (folder / f"gate/hand-{n}.txt").exists()
-    ok = p.returncode == 0 and not by_hand
+    hand = folder / f"gate/hand-{n}.txt"
+    left = list(gate_questions(hand)) if hand.exists() else []
+    ok = p.returncode == 0
     if ok:
+        all_left = set(left) >= set(gate_questions(folder / f"gate/look-{n}.txt"))
         for c, out in folders.items():
-            said = json.loads((folder / f"gate/critic-{c}-{n}.json").read_text())
+            said = (
+                {"answers": {v: {} for v in called.values()}, "clashes": []}
+                if all_left
+                else json.loads((folder / f"gate/critic-{c}-{n}.json").read_text())
+            )
             answers = {cid: said["answers"][v] for cid, v in called.items()}
             out.mkdir(parents=True, exist_ok=True)
             shutil.copy(folder / f"gate/look-{n}.txt", out / "look.txt")
             (out / "result.json").write_text(
                 json.dumps(
-                    {"parsed": {"answers": answers, "clashes": said["clashes"]}},
+                    {
+                        "parsed": {
+                            "answers": answers,
+                            "clashes": said["clashes"],
+                            "by_hand": left,
+                        }
+                    },
                     indent=1,
                 )
             )
-    why = (
-        "a question needs the page driven" if by_hand else (p.stdout + p.stderr).strip()
-    )
-    log(
-        "done" if ok else f"FAILED ({why})", f"r{run} {load} pass {n} {'-'.join(group)}"
-    )
+    if not ok:
+        status = f"FAILED ({(p.stdout + p.stderr).strip()})"
+    elif left:
+        status = f"done, not asked as they need the page driven: {', '.join(left)};"
+    else:
+        status = "done"
+    log(status, f"r{run} {load} pass {n} {'-'.join(group)}")
     return ok
 
 

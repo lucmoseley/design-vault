@@ -477,6 +477,12 @@ LEAVING = """
 (gate / f"hand-{sys.argv[3]}.txt").write_text("9. vault.sign-in: driven?")
 """
 
+ALL_LEFT = """
+import pathlib, shutil, sys
+gate = pathlib.Path(sys.argv[1]) / "gate"
+shutil.copy(gate / f"look-{sys.argv[3]}.txt", gate / f"hand-{sys.argv[3]}.txt")
+"""
+
 
 def load_plants(work):
     with mock.patch.dict(os.environ, {"KIT_WORK": work}):
@@ -577,11 +583,20 @@ class GateFacts(unittest.TestCase):
             self.assertEqual(said["answers"], {cid: {"by": letter}})
             self.assertTrue((folder / "look.txt").exists())
 
-    def test_a_question_left_to_a_subagent_fails_the_dispatch(self):
-        ok, _, folders, out = self.gate(ANSWERING + LEAVING)
-        self.assertFalse(ok)
-        self.assertIn("needs the page driven", out)
-        self.assertFalse((folders[0] / "result.json").exists())
+    def test_a_question_left_to_a_subagent_is_named_and_the_rest_filed(self):
+        ok, cid, folders, out = self.gate(ANSWERING + LEAVING)
+        self.assertTrue(ok)
+        self.assertIn("need the page driven: vault.sign-in;", out)
+        for letter, folder in zip("abc", folders, strict=True):
+            said = json.loads((folder / "result.json").read_text())["parsed"]
+            self.assertEqual(said["answers"], {cid: {"by": letter}})
+            self.assertEqual(said["by_hand"], ["vault.sign-in"])
+
+    def test_a_pass_with_every_question_left_files_no_answer(self):
+        ok, cid, folders, _ = self.gate(ALL_LEFT)
+        self.assertTrue(ok)
+        said = json.loads((folders[0] / "result.json").read_text())["parsed"]
+        self.assertEqual(said["answers"], {cid: {}})
 
     def test_a_usage_limit_in_one_dispatch_stops_the_run(self):
         ok, _, _, out = self.gate("print('USAGE LIMIT: resets 5pm'); exit(1)\n")

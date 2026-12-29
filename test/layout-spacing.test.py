@@ -184,6 +184,72 @@ class LargeSpaces(Spacing):
         self.assert_spaces("no match", css.format(20), "", body)
         self.assert_spaces("fail", ".r{padding:20px 0}", "", body)
 
+    def test_content_in_line_between_two_blocks_ends_the_space_at_its_edges_980(self):
+        css = (
+            "a{display:inline-flex;height:47px;margin:12px 0 8px;border:2px solid}"
+            "ul{padding:0}"
+        )
+        for between in ('<a href="#">Call 112</a>', "Call 112.<br>Then wait."):
+            with self.subTest(between):
+                body = f"<main><div><h3>Now</h3>{between}<ul><li>Sit</li></ul></div></main>"
+                self.assert_spaces("no match", css, "", body)
+        body = "<main><div><h3>Now</h3><ul><li>Sit</li></ul></div></main>"
+        faults = self.assert_spaces("fail", "ul{margin-top:60px}", "", body)
+        self.assertRegex(faults[0][1], "h3 and .*ul$")
+        body = '<main><div><h3>Now</h3><a href="#">Call 112</a><p>Sit</p></div></main>'
+        faults = self.assert_spaces("fail", css + "a{margin-top:60px}", "", body)
+        self.assertRegex(faults[0][1], "h3 and the content below it$")
+
+    def test_content_in_line_at_a_filled_boxs_edge_is_no_space_980(self):
+        css = ".b{background:#dde}a{display:inline-flex;height:47px;border:2px solid}"
+        for body in (
+            '<main><div class=b><a href="#">Call</a><p>Sit</p></div></main>',
+            '<main><div class=b><p>Sit</p><a href="#">Call</a></div></main>',
+        ):
+            with self.subTest(body):
+                self.assert_spaces("no match", css, "", body)
+
+    def test_content_in_line_leaves_the_empty_space_beside_it_measured_980(self):
+        body = '<main><div><h3>Now</h3><a href="#">Call 112</a><p>Sit</p></div></main>'
+        link = "a{display:inline-flex;height:47px;border:2px solid}"
+        for css, said in (
+            (link + "p{margin-top:60px}", "p and the content above it$"),
+            (
+                link
+                + "div{text-align:center}h3,p{text-align:left}h3{margin-bottom:60px}",
+                "h3 and the content below it$",
+            ),
+        ):
+            with self.subTest(said):
+                faults = self.assert_spaces("fail", css, "", body)
+                self.assertRegex(faults[0][1], said)
+        body = '<main><div class=b><a href="#">Call</a><p>Sit</p></div></main>'
+        faults = self.assert_spaces(
+            "fail", ".b{background:#dde;padding-top:60px}" + link, "", body
+        )
+        self.assertRegex(faults[0][2], "^keeps 6[0-9] px above its content")
+
+    def test_a_control_or_a_wrapped_button_between_blocks_is_no_space_980(self):
+        css = (
+            "a{display:inline-flex;align-items:center;height:47px;border:2px solid}"
+            "a,progress,input{margin:14px 0}progress{height:20px}input{height:24px}"
+        )
+        for between, more in (
+            ("<progress></progress>", ""),
+            ("<input type=range>", ""),
+            ('<x-island style="display:contents"><a href="#">Call</a></x-island>', ""),
+            (
+                '<a href="#">Call</a>',
+                "a{height:auto;min-height:48px;margin:30px 0;border:0}",
+            ),
+        ):
+            with self.subTest(between):
+                body = f"<main><div><h3>Now</h3>{between}<p>Sit</p></div></main>"
+                self.assert_spaces("no match", css + more, "", body)
+        css = ".b{background:#dde}a{display:inline-flex;align-items:center;min-height:120px}"
+        body = '<main><div class=b><a href="#">Call</a><p>Sit</p></div></main>'
+        self.assert_spaces("no match", css, "", body)
+
     def test_a_filled_box_keeps_its_own_spaces(self):
         body = f"<main><div class=b><p>{TEXT * 9}</p></div></main>"
         css = ".b{background:#dde;padding:48px 0 32px}"

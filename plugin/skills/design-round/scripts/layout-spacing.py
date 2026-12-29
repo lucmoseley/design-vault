@@ -53,8 +53,9 @@ READ_JS = r"""
   const isShown = (color) => alphaOf(color) > 0;
   const lineOn = (el, side) => num(css(el)[`border${side}Width`]) > 0 && isShown(css(el)[`border${side}Color`]);
   const isRuled = (el) => !edged(el) && (lineOn(el, 'Top') || lineOn(el, 'Bottom'));
-  const flowKids = (el) => [...el.children].filter((c) => drawn(c) && !isOverlay(c) && !/absolute|fixed/.test(css(c).position) &&
-    !/^inline/.test(css(c).display) && !c.matches(RULE));
+  const isStanding = (c) => drawn(c) && !isOverlay(c) && !/absolute|fixed/.test(css(c).position);
+  const isInline = (c) => /^inline/.test(css(c).display);
+  const flowKids = (el) => [...el.children].filter((c) => isStanding(c) && !isInline(c) && !c.matches(RULE));
   const contentKids = (el) => flowKids(el).filter((c) => c !== banner && c !== footer);
   const holderOf = (el) => {
     let e = el;
@@ -93,22 +94,37 @@ READ_JS = r"""
       return union(rects);
     });
     const hasSlack = once((el) => [el, ...el.querySelectorAll('*')].some((e) => drawn(e) && !e.closest('svg') && !edged(e) && isHeld(e)));
-    const inFlow = (el) => [...el.children].filter((c) => drawn(c) && !isOverlay(c) && !/absolute|fixed/.test(css(c).position) && !/^inline/.test(css(c).display));
+    const NATIVE = 'input:not([type="hidden"]), progress, meter, audio';
+    const isElement = (n) => n.nodeType === Node.ELEMENT_NODE;
+    const childrenOf = (el) => [...el.childNodes].flatMap((n) => (isElement(n) && css(n).display === 'contents' ? childrenOf(n) : [n]));
+    const inFlow = (nodes) => nodes.filter((n) => isElement(n) && isStanding(n) && !isInline(n));
+    const isLine = (n) => (isElement(n) ? isStanding(n) && isInline(n) : n.nodeType === Node.TEXT_NODE && /\S/.test(n.data));
+    const linesBetween = (nodes, after, before) => nodes.slice(after ? nodes.indexOf(after) + 1 : 0, before ? nodes.indexOf(before) : nodes.length).filter(isLine);
+    const inkOfLines = (lines) => union(lines.flatMap((n) => (isElement(n) ? [paintOf(n) || (n.matches(NATIVE) ? box(n) : null)] : lineRects(n))).filter(Boolean));
     const spaces = [];
     [document.body, ...document.body.querySelectorAll('*')].forEach((el, i) => {
       if (el.closest('svg, table') || !drawn(el)) return;
-      const s = css(el), kids = inFlow(el), at = (k) => `${i} ${kids.indexOf(k)} ${k.localName} ${k.getAttribute('class') || ''}`;
+      const s = css(el), nodes = childrenOf(el), kids = inFlow(nodes), at = (k) => `${i} ${kids.indexOf(k)} ${k.localName} ${k.getAttribute('class') || ''}`;
       const put = (key, subject, said, n) => spaces.push({ key: `${i} ${el.localName} ${key}`, subject, said, n: Math.round(n) });
       const inks = kids.map(paintOf);
       if (s.columnCount === 'auto' && s.columnWidth === 'auto' && !/space/.test(s.justifyContent)) {
         for (let k = 1; k < kids.length; k++) {
-          const a = kids[k - 1], b = kids[k], gap = inks[k - 1] && inks[k] ? stackGap(inks[k - 1], inks[k]) : null;
-          if (gap === null || autoMargin(a, 'bottom') || autoMargin(b, 'top') || hasSlack(a) || hasSlack(b)) continue;
-          put(`${at(a)} ${at(b)}`, `${label(a)} and ${label(b)}`, 'sit {} px apart', gap);
+          const a = kids[k - 1], b = kids[k], lines = linesBetween(nodes, a, b);
+          if (autoMargin(a, 'bottom') || autoMargin(b, 'top') || [a, b, ...lines.filter(isElement)].some(hasSlack)) continue;
+          const over = inks[k - 1], under = inks[k], gap = over && under ? stackGap(over, under) : null;
+          if (gap === null) continue;
+          const mid = inkOfLines(lines);
+          const measure = (n, key, subject) => { if (n >= -EDGE) put(key, subject, 'sit {} px apart', n); };
+          if (!mid) measure(gap, `${at(a)} ${at(b)}`, `${label(a)} and ${label(b)}`);
+          else {
+            measure(mid.top - over.bottom, `${at(a)} below`, `${label(a)} and the content below it`);
+            measure(under.top - mid.bottom, `${at(b)} over`, `${label(b)} and the content above it`);
+          }
         }
       }
-      const held = union(inks.filter(Boolean));
-      if (!held || !edged(el) || hasText(el) || el.matches(`${BUTTON}, ${FIELD}`) || isHeld(el) || kids.some(hasSlack)) return;
+      const outer = kids.length ? [...linesBetween(nodes, null, kids[0]), ...linesBetween(nodes, kids[kids.length - 1], null)] : [];
+      const held = union([...inks, inkOfLines(outer)].filter(Boolean));
+      if (!held || !edged(el) || hasText(el) || el.matches(`${BUTTON}, ${FIELD}`) || isHeld(el) || [...kids, ...outer.filter(isElement)].some(hasSlack)) return;
       const inset = spacesIn(el, held), isCentred = /center|end|space/.test(`${s.justifyContent} ${s.alignItems} ${s.alignContent}`);
       if (isCentred && inset.top > num(s.paddingTop) + EDGE) return;
       put('above', label(el), 'keeps {} px above its content', inset.top);

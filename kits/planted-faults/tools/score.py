@@ -197,24 +197,56 @@ class NotReadyError(Exception):
     pass
 
 
-def gate_answers(run, load, n, cid):
-    out, look = [], None
+def filed(run, load, n, cid):
     run, alone = re.fullmatch(LONE_RUN, str(run)).groups()
     for critic in alone or runner.GATE_CRITICS:
-        found = [
-            f
-            for f in (WORK / f"runs/r{run}/{load}/p{n}-{critic}").glob("g-*")
-            if cid in f.name.split("-")[1:] and (f / "result.json").exists()
-        ]
+        folders = (WORK / f"runs/r{run}/{load}/p{n}-{critic}").glob("g-*")
+        yield (
+            critic,
+            [
+                f
+                for f in folders
+                if cid in f.name.split("-")[1:] and (f / "result.json").exists()
+            ],
+        )
+
+
+def parsed_of(folder):
+    return json.loads((folder / "result.json").read_text())["parsed"]
+
+
+def gate_answers(run, load, n, cid):
+    out, look, left = [], None, set()
+    for critic, found in filed(run, load, n, cid):
         if not found:
             raise NotReadyError(f"r{run} {load} pass {n} critic {critic} {cid}")
         if len(found) > 1:
             sys.exit(
                 f"{cid} was answered in {len(found)} dispatches of r{run} {load} pass {n} critic {critic}: keep one"
             )
-        out.append(json.load(open(found[0] / "result.json"))["parsed"]["answers"][cid])
+        parsed = parsed_of(found[0])
+        out.append(parsed["answers"][cid])
+        left.update(parsed.get("by_hand", []))
         look = found[0] / "look.txt"
-    return out, runner.gate_questions(look)
+    asked = runner.gate_questions(look).items()
+    return out, {q: wording for q, wording in asked if q not in left}
+
+
+def left_out(crit):
+    loads = set(crit) & set(runner.GATE)
+    return {
+        (k["candidate"], k["id"])
+        for k in KEY
+        if k["candidate"] in CANDS
+        and any(
+            k.get("record") in parsed_of(f).get("by_hand", [])
+            for load in loads
+            for run in RUNS
+            for n in PASSES[load]
+            for _, found in filed(run, load, n, runner.CID[k["candidate"]])
+            for f in found
+        )
+    }
 
 
 def said(rows, answer):
@@ -453,7 +485,12 @@ def split_of(cand, run, version):
 
 
 def tally():
-    res = {"match_agreement": {}, "recall": {}, "founder": {}, "judged": {}}
+    res = {
+        "match_agreement": {},
+        "recall": {},
+        "founder": {},
+        "judged": {},
+    }
     hit = {}
     pair_agree = []
     for cand in scored_cands():
@@ -505,8 +542,9 @@ def tally():
     ]
     for shape, crit in scored_shapes().items():
         rec = {}
+        unasked = left_out(crit)
         for kind in [r for r in order if r in rows]:
-            faults = rows[kind]
+            faults = [f for f in rows[kind] if f not in unasked]
             per_run = [
                 sum(
                     any(s.split("#")[0] in crit for s in hit.get((c, r, f), ()))
@@ -516,6 +554,10 @@ def tally():
             ]
             rec[kind] = {"of": len(faults), "runs": per_run}
         res["recall"][shape] = rec
+        if unasked:
+            res.setdefault("left_out", {})[shape] = sorted(
+                f"{c}:{f}" for c, f in unasked
+            )
         fv = (
             [(c, b) for c in clean() for b, _ in FOUNDER.get(c, [])]
             if founder_scored()
@@ -612,6 +654,8 @@ def show(res):
             f"{k}={'/'.join(map(str, v['runs']))} of {v['of']}" for k, v in r.items()
         )
         print(f"\n{shape}\n  recall: {cells}")
+        if left := res.get("left_out", {}).get(shape):
+            print(f"  not counted, its question left to a subagent: {', '.join(left)}")
         f = res["founder"][shape]
         print(f"  founder verdicts: {'/'.join(map(str, f['runs']))} of {f['of']}")
         j = res["judged"].get(shape)
