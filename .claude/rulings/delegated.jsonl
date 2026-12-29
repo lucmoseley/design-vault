@@ -111,3 +111,4 @@
 {"id":"R978-1","issue":978,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/978#issuecomment-8201829590","governs":[]}
 {"id":"R977-1","issue":977,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/977#issuecomment-8199878485","governs":["plugin/skills/design-critique/rules/imagery.md#vault.icon-label-size"],"supersedes":["R788-2"]}
 {"id":"R993-1","issue":993,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/993#issuecomment-8203332436","governs":["plugin/skills/design-round/scripts/layout-spacing.py","plugin/skills/design-critique/references/spacing-and-grid.md#space-between-page-blocks"]}
+{"id":"R963-1","issue":963,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/963#issuecomment-8204040207","governs":["plugin/skills/design-round/references/gate-check.md","plugin/skills/design-round/scripts/gate.js","gate-critics.py"]}
