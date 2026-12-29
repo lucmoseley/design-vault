@@ -313,10 +313,13 @@ READ_JS = r"""
       held.get(e).push(n);
     }
     const isFlush = (el) => el.matches(LISTED) && [...el.parentElement.children].some((o) => o !== el && drawn(o) && (Math.abs(box(o).top - box(el).bottom) <= EDGE || Math.abs(box(o).bottom - box(el).top) <= EDGE));
+    const LABEL_PARTS = 'span, b, strong, em, i, small, abbr, sup, sub, mark, br, wbr, img, picture, source, svg, svg *';
+    const isPhrasingLink = (el) => el.matches('a[href]') && !el.querySelector(`:not(${LABEL_PARTS})`);
     const insets = new Map();
     for (const [el, nodes] of held) {
       const kind = kindOf(el);
       if (isWide(el) || el.matches(SMALL_BOX) || isPart(el, 'badge', 'tag') || /^inline$/.test(css(el).display) || isFlush(el)) continue;
+      if (!kind && isPhrasingLink(el)) continue;
       const rects = nodes.flatMap(lineRects), textLines = lineCount(rects);
       if (!kind && (el.matches(`a[href], ${LISTED}`) ? textLines < 2 : textLines < 2 && box(el).width < contentWidth(el.parentElement) - EDGE)) continue;
       const s = css(el), b = box(el), t = union(rects);
