@@ -1731,8 +1731,11 @@ def icon(name, size=24, drawing=ARROW, *, css="", attrs=""):
     )
 
 
-def row(lead, text, css=""):
-    return f'<div style="display: flex; align-items: center; gap: 16px; {BODY_FONT}; {css}">{lead}<span>{text}</span></div>'
+def row(lead, text, css="", *, tag="div", attrs=""):
+    return f'<{tag} {attrs} style="display: flex; align-items: center; gap: 16px; {BODY_FONT}; {css}">{lead}<span>{text}</span></{tag}>'
+
+
+LABEL_OFF_MOST = 0.125  # guess, #947
 
 
 ICON_RECORDS = (
@@ -1902,7 +1905,7 @@ class TheIcons(unittest.TestCase):
             (got["even"]["tile-off"], got["short"]["tile-off"]), ("0", "24")
         )
         for name in ("even", "short"):
-            self.assertLessEqual(float(got[name]["label-off"]), 0.125)
+            self.assertLessEqual(float(got[name]["label-off"]), LABEL_OFF_MOST)
         self.assertNotIn("label-share", got["in"])
 
     def test_where_an_icon_sits_depends_on_what_holds_its_label_947(self):
@@ -1919,10 +1922,10 @@ class TheIcons(unittest.TestCase):
         off = {k: float(v["label-off"]) for k, v in got.items() if "label-off" in v}
         for name in ("first", "whole", "either", "or", "middle"):
             with self.subTest(name):
-                self.assertLessEqual(off[name], 0.125)
+                self.assertLessEqual(off[name], LABEL_OFF_MOST)
         for name in ("centred", "high", "base"):
             with self.subTest(name):
-                self.assertGreater(off[name], 0.125)
+                self.assertGreater(off[name], LABEL_OFF_MOST)
 
     def test_a_wrapped_buttons_icon_is_judged_by_its_own_label_976(self):
         def button(name):
@@ -1931,12 +1934,10 @@ class TheIcons(unittest.TestCase):
                 f"{icon(name, 16)}<span>Log tingle<br>in WhatsApp</span></a>"
             )
 
-        def led(name, tag):
-            return (
-                f'<{tag} style="display: flex; align-items: center; gap: 8px">'
-                f"{icon(name, 16)}<span>Bring<br>a towel</span></{tag}>"
-            )
+        def led(name, tag, attrs=""):
+            return row(icon(name, 16), "Bring<br>a towel", tag=tag, attrs=attrs)
 
+        itself = '<a id="itself" class="icon" href="/" aria-label="Call">&#9733;</a>'
         got = stamped(
             f'<p style="{BODY_FONT}">Finish the move, then {button("in-p")}</p>'
             f'<ul style="{BODY_FONT}"><li>Then {button("in-li")}</li>{led("li", "li")}</ul>'
@@ -1944,11 +1945,12 @@ class TheIcons(unittest.TestCase):
             f'<p style="{BODY_FONT}; display: flex; gap: 8px; align-items: center">'
             f'{icon("by-a-link", 16)}<a href="/">Bring<br>a towel</a></p>'
             f'<a href="/" style="display: block; {BODY_FONT}">{led("card", "p")}</a>'
-            f'<ul style="{BODY_FONT}">{led("option", "li").replace("<li", "<li role=option")}</ul>'
+            f'<ul style="{BODY_FONT}">{led("option", "li", "role=option")}</ul>'
+            f"<ul>{row(itself, 'Bring<br>a towel', tag='li')}</ul>"
         )
-        names = ("in-p", "in-li", "li", "p", "by-a-link", "card", "option")
+        names = ("in-p", "in-li", "li", "p", "by-a-link", "card", "option", "itself")
         self.assertEqual(
-            {n: float(got[n]["label-off"]) <= 0.125 for n in names},
+            {n: float(got[n]["label-off"]) <= LABEL_OFF_MOST for n in names},
             {n: n.startswith("in-") for n in names},
         )
 
@@ -2162,7 +2164,7 @@ class TheIcons(unittest.TestCase):
         )
         self.assertEqual(
             {
-                n: float(got[n]["label-off"]) > 0.125
+                n: float(got[n]["label-off"]) > LABEL_OFF_MOST
                 for n in ("message", "hero", "board", "listed")
             },
             {"message": True, "hero": False, "board": False, "listed": False},
