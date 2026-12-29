@@ -245,6 +245,14 @@ MIRROR_JS = (
   const KEPT = '[dir=ltr]:not(html), pre, code, kbd, samp, svg, math, canvas, video, audio, iframe, [role=application], [class~=map i], [class*=leaflet i], [class*=mapbox i]';
   const kept = (el) => !!el.closest(KEPT);
   const sides = [], rows = [], fills = [];
+  const inSentence = (items) => {
+    if (!items.every((c) => getComputedStyle(c).display.startsWith('inline'))) return false;
+    for (let n = items[0].nextSibling; n && n !== items.at(-1); n = n.nextSibling) {
+      if ((n.nodeType === Node.TEXT_NODE || n.nodeType === Node.ELEMENT_NODE && !items.includes(n) && drawn(n))
+        && /\p{L}/u.test(n.textContent)) return true;
+    }
+    return false;
+  };
   const side = (el, what, r) => {
     const from = ((r.left + r.right) / 2 / vw) - 0.5;
     sides.push({ at: at.get(el), label: label(el), what, side: Math.abs(from) < MIDDLE ? 'middle' : from < 0 ? 'left' : 'right' });
@@ -272,7 +280,7 @@ MIRROR_JS = (
     if (kept(el)) continue;
     const items = [...el.children].filter((c) => getComputedStyle(c).display !== 'inline'
       && !['absolute', 'fixed'].includes(getComputedStyle(c).position) && drawn(c));
-    if (items.length < 2 || items.every((c) => c.matches('input[maxlength="1"]'))) continue;
+    if (items.length < 2 || items.every((c) => c.matches('input[maxlength="1"]')) || inSentence(items)) continue;
     let on = 0, back = 0;
     for (let i = 1; i < items.length; i++) {
       const a = box(items[i - 1]), b = box(items[i]);
