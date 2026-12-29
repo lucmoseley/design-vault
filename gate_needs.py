@@ -93,7 +93,6 @@ IMAGES_ALONE = frozenset(
         "gradient-function",
         "grid-across-pages",
         "grid-coarseness",
-        "header-footer-place",
         "heading-length",
         "heading-numbering",
         "headline-plain-look",
