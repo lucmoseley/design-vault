@@ -1731,7 +1731,7 @@ def icon(name, size=24, drawing=ARROW, *, css="", attrs=""):
     )
 
 
-def row(lead, text, css="", tag="div", attrs=""):
+def row(lead, text, css="", *, tag="div", attrs=""):
     return f'<{tag} {attrs} style="display: flex; align-items: center; gap: 16px; {BODY_FONT}; {css}">{lead}<span>{text}</span></{tag}>'
 
 
@@ -1946,7 +1946,7 @@ class TheIcons(unittest.TestCase):
             f'{icon("by-a-link", 16)}<a href="/">Bring<br>a towel</a></p>'
             f'<a href="/" style="display: block; {BODY_FONT}">{led("card", "p")}</a>'
             f'<ul style="{BODY_FONT}">{led("option", "li", "role=option")}</ul>'
-            f'<ul>{row(itself, "Bring<br>a towel", tag="li")}</ul>'
+            f"<ul>{row(itself, 'Bring<br>a towel', tag='li')}</ul>"
         )
         names = ("in-p", "in-li", "li", "p", "by-a-link", "card", "option", "itself")
         self.assertEqual(
