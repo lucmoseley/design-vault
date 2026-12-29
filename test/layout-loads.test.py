@@ -540,6 +540,26 @@ class RtlLayout(Case):
                     {(w, s) for w, s, _ in got}, {(390, "div#row"), (1920, "div#row")}
                 )
 
+    def test_links_in_a_sentence_are_no_row_979(self):
+        links = "<a href=#>112</a>, or <a href=#>119</a> if it does not answer."
+        words = "<a href=#>112</a> <em>or</em> <a href=#>119</a> at any hour."
+        css = "a { display: inline-block; padding: 12px }"
+        for body in (f"<p>Bali: {links}</p>", f"<p>Bali: {words}</p>"):
+            with self.subTest(body):
+                self.assertEqual(self.judged(body, css), [])
+
+    def test_links_in_a_row_held_left_to_right_still_fail_979(self):
+        links = "<div id=row><a href=#>Book</a> or <a href=#>Pay</a></div>"
+        bare = links.replace(" or ", " | ")
+        inline = "a { display: inline-block; padding: 12px }"
+        for body, css in (
+            (links, "#row { display: flex; direction: ltr }"),
+            (links, "a { float: left; padding: 12px }"),
+            (bare, f"#row {{ direction: ltr }} {inline}"),
+        ):
+            with self.subTest(css):
+                self.fails("div#row", "left-to-right order", body, css)
+
     def test_content_that_reads_one_way_everywhere_is_left_alone(self):
         flex = "#row { display: flex }"
         for body, css in (
