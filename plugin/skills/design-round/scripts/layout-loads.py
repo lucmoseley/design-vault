@@ -245,7 +245,6 @@ MIRROR_JS = (
   const KEPT = '[dir=ltr]:not(html), pre, code, kbd, samp, svg, math, canvas, video, audio, iframe, [role=application], [class~=map i], [class*=leaflet i], [class*=mapbox i]';
   const kept = (el) => !!el.closest(KEPT);
   const sides = [], rows = [], fills = [];
-  // Items inline in a sentence keep its reading order right to left, as the bidirectional algorithm sets it.
   const inSentence = (items) => {
     if (!items.every((c) => getComputedStyle(c).display.startsWith('inline'))) return false;
     for (let n = items[0].nextSibling; n && n !== items.at(-1); n = n.nextSibling) {
