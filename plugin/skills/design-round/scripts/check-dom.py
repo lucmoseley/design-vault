@@ -169,9 +169,11 @@ are written onto it as attributes, for attr: lines to read:
                          that text, in px
   data-vault-label-off   on an icon or tile beside text: how far its middle is
                          from where vault.icon-label-place puts it, in em of
-                         the text; a wrapped label in no banner, and in no
-                         list item or paragraph inside the control holding it
-                         and its icon, may take its nearest line or its whole
+                         the text; a wrapped label takes its whole in a
+                         banner, its first line where the icon leads a list
+                         item or paragraph, and its nearest line or its whole
+                         elsewhere, as in a control inside that item or
+                         paragraph
   data-vault-lead-gap    on an avatar, or an icon or tile taller than a line of
                          its text, that leads its text: the gap to it, in px
   data-vault-lead-gaps   on the parent of like rows holding those: how many
@@ -1390,15 +1392,15 @@ ICON_FACTS_JS = (
     return textNodes(at).every((t) => holder.contains(t) || t.parentElement.closest(CONTROL));
   };
   const middle = (l) => (l.top + l.bottom) / 2;
-  const inProse = (lead, { near }) => {
-    const item = near.el.closest('li, p'), control = lead.closest(CONTROL);
+  const isItemText = (lead, { near }) => {
+    const item = near.el.closest('li, p'), control = lead.parentElement.closest(CONTROL);
     return !!item && !(control && item.contains(control.parentElement));
   };
   const offLine = (lead, label, tile) => {
     const at = middle(box(lead)), whole = middle(label);
     let targets = [middle(label.near), whole];
     if (tile || messageBox(label)) targets = [whole];
-    else if (label.leads && inProse(lead, label)) targets = [middle(label.first)];
+    else if (label.leads && isItemText(lead, label)) targets = [middle(label.first)];
     return Math.min(...targets.map((y) => Math.abs(at - y))) / px(css(label.near.el).fontSize);
   };
 
