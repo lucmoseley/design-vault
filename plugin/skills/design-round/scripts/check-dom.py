@@ -164,9 +164,8 @@ are written onto it as attributes, for attr: lines to read:
   data-vault-label-share, data-vault-line-share  on an interface icon in no
                          tile with a label beside it: its size over the
                          label's text size, and over its line height; neither
-                         where no size of vault.icon-size's list is from the
-                         text size to 1.5 times it and no taller than the line,
-                         and the icon is the list's nearest, 12 px aside
+                         where the icon is vault.icon-label-size's exception
+                         for a label no allowed size fits
   data-vault-tile-off    on a filled or bordered box holding one icon alone,
                          beside text: how far its height is from the height of
                          that text, in px
