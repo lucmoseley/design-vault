@@ -50,7 +50,7 @@ To run it, on `main` as it stands, in a new `RECALL_WORK`:
 
 1. Run `private` and `packets`, then the canary above.
 2. Run `stored`. It lays the last scored replies into the work folder and prints the `--critics` to give every later mode. A critic whose text changed runs twice more, as `W`, beside its last replies, `last-W`. An unchanged critic with fewer than two stored runs is run up to two. The plain critic runs again only where its own prompt or model changed.
-3. Run `critics` to `real` in order, then `tally --out kits/recall/results-<ticket>.json`.
+3. Run `confirm` to `real` in order, then `tally --out kits/recall/results-<ticket>.json`.
 4. Commit the results file, and post `regression` and `spent` from it on the run's ticket.
 
 `tally` keeps every critic's replies as `replies-<ticket>.json` in the main checkout's gitignored `private/recall/`, where the next run's `stored` reads them. A page added since the last run is scored now, and joins the test against the last vault from the next run.
@@ -94,7 +94,7 @@ A round also gives its critics the project's rules, the direction, the tone line
 - **`sign-flip p over pages`** takes each page as one item, all its versions together.
 - **`fix`, `minor` and `absent`** are a model reader's opinion of each finding. `second reader on the known faults` shows how often that reader calls a fault Luc or a judge named `absent`. Use the counts to compare critics, not as how many faults are true.
 
-`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here) and `results-828.json`'s run of `G`. `results-961.json` scores `W` as it stands, against `K` and `P`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here). `results-944.json` is `W`, `T` and `G` against `P`, two runs each, in one pool. `T` in these files answered the type records alone. The `h` ids are the private pages'.
+`results-828.json` is the first score, of 27 Dec 2026: `P=4,W,T,G`, critics on `claude-opus-5-6`, scorers and readers on `claude-sonnet-5-6`. `results-829.json` scores the variants: `P`, `O` (named `W` there) and `A` to `F`, two runs each, in one pool on the same models. `results-941.json` scores `W`, looking first, against `P` and `O`, two runs each, in one pool. `results-826.json` scores `H`, `I`, `J` and `T`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here) and `results-828.json`'s run of `G`. `results-961.json` scores `W` as it stands, against `K` and `P`, two runs each, in one pool with `results-941.json`'s runs of `P` and `W` (`K` here). `results-944.json` is `W`, `T` and `G` against `P`, two runs each, in one pool. `T` in these files answered the type records alone. `results-967.json` scores `W` with the type records in its list, and `G`, against `P`, two runs each, in one pool with `results-944.json`'s runs of `W`. `results-883.json` scores `W` with text length in `vault.element-count`, against `P`, `G` and `results-967.json`'s runs of `W`, two runs each, in one pool. The `h` ids are the private pages'.
 
 ## Attribution
 

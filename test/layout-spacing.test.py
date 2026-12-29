@@ -90,6 +90,21 @@ class Spacing(unittest.TestCase):
         return faults
 
 
+class WiderWindow(Spacing):
+    def test_text_the_narrower_window_clips_counts_once_the_wider_shows_it_833(self):
+        items = f"<li><p>{TEXT * 6}</p></li>" * 40
+        far = "<li class=far><p>Best set</p></li>"
+        body = f"<main><ul>{far}{items}</ul></main>"
+        for cut, answer in ((1150, "pass"), (1350, "fail")):
+            with self.subTest(cut):
+                css = (
+                    "ul{position:relative}li{max-width:500px}"
+                    ".far{position:absolute;top:0;width:100%;max-width:none;"
+                    f"text-align:right;clip-path:inset(0 0 0 {cut}px)}}"
+                )
+                self.assert_answer(answer, "content-width", body, css, widths=(1100,))
+
+
 BLOCKS = (
     "<header><a href='/'>Log</a></header><main>"
     "<section id=a><h2>Gym</h2><p>Log each set.</p></section>"

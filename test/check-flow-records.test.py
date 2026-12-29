@@ -1232,6 +1232,20 @@ class Pages(unittest.TestCase):
         self.assertIn("vault.loop-end: not judged", out)
         self.assertIn("p.on not tried off screen", out)
 
+    def test_a_loop_inside_the_declared_carousel_is_left_to_its_own_record_793(self):
+        body = (
+            "<style>.car p { animation: k 8s infinite; }</style>"
+            '<div class="car"><p>Slide</p></div>'
+        )
+        code, out, err = self.run_page("loop-end", body)
+        self.assertEqual(code, 1, err)
+        parts = os.path.join(SCRATCH.name, "loop-carousel-parts.json")
+        with open(parts, "w", encoding="utf8") as fh:
+            json.dump({"declared": {"carousel": ".car"}}, fh)
+        code, out, err = self.run_page("loop-end", body, "--parts", parts)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("in the carousel, which vault.carousel-timing times", out)
+
     def test_a_brief_loop_that_is_no_selector_is_a_usage_error_945(self):
         code, _, err = self.run_page("loop-end", self.LOOP, "--brief", "loop=.on[")
         self.assertEqual(code, 2, err)

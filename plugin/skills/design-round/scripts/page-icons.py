@@ -7,12 +7,12 @@ MEASURES = {
 }
 
 ICONS_JS = r"""
-const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge }) => {
+const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTests({ flatHides: false }) }) => {
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
   const px = (value) => parseFloat(value) || 0;
   const isSvg = (el) => el.localName === 'svg';
-  const { clippedAway } = clipTests({ flatHides: false });
+  const { clippedAway } = clips;
   const shown = (el) => {
     if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
     const r = box(el);
@@ -215,7 +215,11 @@ GROWTH_JS = r"""
 ({ logo, asked, ...measures }) => {
   const icons = iconHelpers({ logo, ...measures });
   const said = (el) => [el.getAttribute('class'), icons.isSvg(el) ? el.innerHTML : el.textContent].join('|');
-  const alike = (tag, words) => [...document.getElementsByTagName(tag)].filter((el) => said(el) === words);
+  const saying = new Map();
+  const alike = (tag, words) => {
+    if (!saying.has(tag)) saying.set(tag, Map.groupBy(document.getElementsByTagName(tag), said));
+    return saying.get(tag).get(words) ?? [];
+  };
   const place = (el) => {
     if (el === document.body) return null;
     const [tag, words] = [el.localName, said(el)];

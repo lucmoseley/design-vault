@@ -880,12 +880,6 @@ def zoomed_at(page_as, at, width, base):
     return text_faults(base, got, grow=factor)
 
 
-def sized_at(page_as, at, width, *, raised):
-    page = page_as(conditions.device(width), raised)
-    load_drawn(page, at.url, width, at.heights)
-    return measure(page, None)
-
-
 def resize_faults(base, sized, size):
     kept, still = (
         {**got, "faults": [f for f in got["faults"] if not f.get("clears")]}
@@ -1020,7 +1014,8 @@ def record_args(at, width, rec):
     }
 
 
-def read_records(page, at, width, rec, *, page_as, raised, safe):
+def read_records(viewer, page, width, rec):
+    at, raised = viewer.at, viewer.record_sizes
     args = record_args(at, width, rec)
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     uneven = records.uneven_columns(got["textColumns"])
@@ -1054,7 +1049,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         if base:
             v = checks["fluid-zoom"].value
             tall = conditions.height_at(width, at.heights)
-            zoom = page_as(
+            zoom = viewer.page_as(
                 {**conditions.device(width), "device_scale_factor": v["zoom"]}
             )
             load_drawn(
@@ -1068,8 +1063,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
                 int(k): [None, px * v["zoom"]]
                 for k, (_, px) in zoom.evaluate(records.SIZES_JS, list(base)).items()
             }
-            sized = page_as(conditions.device(width), raised["fluid-zoom"])
-            load_drawn(sized, at.url, width, at.heights)
+            sized = viewer.page_raised(width, raised["fluid-zoom"])
             sized_px = {
                 int(k): val
                 for k, val in sized.evaluate(records.SIZES_JS, list(base)).items()
@@ -1080,9 +1074,10 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
                 ["fluid-zoom"],
             )
     if "label-value" in checks and "label-value" in got["seen"]:
-        sized = page_as(conditions.device(width), raised["label-value"])
-        load_drawn(sized, at.url, width, at.heights)
+        sized = viewer.page_raised(width, raised["label-value"])
         more = sized.evaluate(rec.read, {**args, "lines": rec.lines(("label-value",))})
+        if more["pageGrown"]:
+            viewer.reload_next(sized)
         size = checks["label-value"].value["size"]
         rec.add(
             width,
@@ -1092,8 +1087,8 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             ],
         )
     if "safe-bottom" in checks and rec.phone(width):
-        load_drawn(safe, at.url, width, at.heights)
-        got = safe.evaluate(
+        load_drawn(viewer.safe, at.url, width, at.heights)
+        got = viewer.safe.evaluate(
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
         rec.add(width, got["faults"], ["safe-bottom"] if got["seen"] else [])
@@ -1331,7 +1326,7 @@ def translations(at, rec, page_as):
 
 class Viewer:
     def __init__(self, browser, at, rec):
-        self.browser, self.at, self.pages = browser, at, {}
+        self.browser, self.at, self.pages, self.loaded_width = browser, at, {}, {}
         defaults = (
             self.page_at(conditions.LOW).evaluate(DEFAULT_SIZES_JS)
             if "size" in at.text or (rec and RECORD_SIZES.keys() & set(at.checks))
@@ -1373,6 +1368,16 @@ class Viewer:
             self.pages[key] = page
         return self.pages[key]
 
+    def page_raised(self, width, sizes):
+        page = self.page_as(conditions.device(width), sizes)
+        if self.loaded_width.get(page) != width:
+            load_drawn(page, self.at.url, width, self.at.heights)
+            self.loaded_width[page] = width
+        return page
+
+    def reload_next(self, page):
+        del self.loaded_width[page]
+
     def page_at(self, width):
         return self.page_as(conditions.device(width))
 
@@ -1393,17 +1398,9 @@ def at_width(viewer, at, width, rec):
         else []
     )
     if part:
-        read_records(
-            page,
-            at,
-            width,
-            part,
-            page_as=viewer.page_as,
-            raised=viewer.record_sizes,
-            safe=viewer.safe,
-        )
+        read_records(viewer, page, width, part)
     sized = functools.cache(
-        lambda raised: sized_at(viewer.page_as, at, width, raised=raised)
+        lambda raised: measure(viewer.page_raised(width, raised), None)
     )
     if part and "text-resize" in rec.checks:
         size = rec.checks["text-resize"].value["size"]
@@ -1415,7 +1412,7 @@ def at_width(viewer, at, width, rec):
     if icons:
         raised = viewer.record_sizes["icon-grow"]
         sized(raised)
-        grown = viewer.page_as(conditions.device(width), raised).evaluate(
+        grown = viewer.page_raised(width, raised).evaluate(
             rec.growth,
             {"asked": [i["at"] for i in icons], **page_icons.measures(at.parts)},
         )

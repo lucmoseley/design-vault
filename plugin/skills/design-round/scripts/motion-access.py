@@ -276,7 +276,7 @@ LOOPS_JS = (
 )
 
 LOOPS_END_JS = (
-    "async ([limit, cap, wait, named]) => {"
+    "async ([limit, cap, wait, named, carousel]) => {"
     + "LABEL"
     + r"""
   const running = ({ el, pseudo, name }) => document.getAnimations().some((b) => b.playState === 'running' && b.effect
@@ -307,9 +307,10 @@ LOOPS_END_JS = (
   let tried = 0;
   for (const loop of loops) {
     const got = { label: label(loop.el, loop.pseudo), long: loop.ms > limit, endless: !Number.isFinite(loop.ms), ms: Number.isFinite(loop.ms) ? loop.ms : null,
-      named: !!named && !!loop.el.closest(named), offScreen: false, hidden: false, endsHidden: false, untested: false, stopped: false };
+      named: !!named && !!loop.el.closest(named), inCarousel: !!carousel && !!loop.el.closest(carousel), offScreen: false, hidden: false, endsHidden: false, untested: false, stopped: false };
     if (!loop.el.isConnected) continue;
     out.push(got);
+    if (got.inCarousel) continue;
     if (!got.long) {
       if (loop.a.playState === 'running') loop.a.finish();
       const shows = loop.el.checkVisibility({ visibilityProperty: true }) && +getComputedStyle(loop.el).opacity > 0;

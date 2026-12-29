@@ -376,7 +376,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - target: Round a plain tooltip and a text badge at the tag step, below the controls, and a tooltip with a title, image or actions like a card.
 - reasons: design-critique/references/surface-styling.md#a-radius-scale-by-element-size
 - ledger: SUR-25
-- status: staged
+- status: live
 
 ### vault.shadow-form
 - applies-when: web-surface; every box shadow

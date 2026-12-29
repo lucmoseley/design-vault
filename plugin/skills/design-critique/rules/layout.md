@@ -393,7 +393,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Keep the site header full width across the top and the site footer at the bottom at every width, the content between them; change what they hold by width, never where they sit.
 - reasons: design-critique/references/responsive-structure.md#panes-by-window-width
 - ledger: LAY-38
-- status: staged
+- status: live
 
 ### vault.pane-split
 - applies-when: web-surface; a page whose main and supporting panes sit side by side, at each width from 840 px the round renders
@@ -600,7 +600,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-viewport.md#fluid-up-to-a-cap
 - ledger: LAY-42
-- status: staged
+- status: live
 
 ### vault.breakpoint-unit
 - applies-when: web-surface; every width or height media query and container query on a page laid out around text
@@ -616,7 +616,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/responsive-viewport.md#breakpoints-in-text-units
 - ledger: LAY-55
-- status: staged
+- status: live
 
 ### vault.mobile-first
 - applies-when: web-surface; the page's style sheets
@@ -647,7 +647,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-viewport.md#short-viewports
 - ledger: LAY-56
-- status: staged
+- status: live
 
 ### vault.orientation
 - applies-when: web-surface; the page in portrait and in landscape on a phone and a tablet
@@ -662,7 +662,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-dom.py <page> --out <dir>
 - reasons: design-critique/references/responsive-viewport.md#both-orientations
 - ledger: LAY-57
-- status: staged
+- status: live
 
 ### vault.text-resize
 - applies-when: web-surface; all text and controls, with the browser's default text size raised to 200% and the page not zoomed
@@ -677,7 +677,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-viewport.md#enlarged-text
 - ledger: LAY-63
-- status: staged
+- status: live
 
 ### vault.screen-segments
 - applies-when: web-surface; a page or app view whose content splits naturally into two panes (list and detail, map and results), shown on a foldable or two-screen device
@@ -708,7 +708,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-viewport.md#safe-areas
 - ledger: LAY-78
-- status: staged
+- status: live
 
 ### vault.keyboard-open
 - applies-when: web-surface; every form, text field and bottom-pinned panel a visitor types into on a phone
@@ -740,7 +740,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/responsive-viewport.md#right-to-left-layout
 - ledger: LAY-80
-- status: staged
+- status: live
 
 ### vault.full-height
 - applies-when: web-surface; every section sized to the viewport's height (a full-screen hero, a splash, an app shell) on mobile browsers
@@ -757,7 +757,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/responsive-viewport.md#full-height-sections
 - ledger: LAY-122
-- status: staged
+- status: live
 
 ### vault.spacing-scale
 - applies-when: web-surface; the project's spacing scale, before any space is set
@@ -792,7 +792,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#spacing-by-screen-width
 - ledger: LAY-2
-- status: staged
+- status: live
 
 ### vault.density-setting
 - applies-when: web-surface; an app or tool that offers more than one density
@@ -825,7 +825,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records [--brief density=<dense or open>]
 - reasons: design-critique/references/spacing-and-grid.md#space-between-page-blocks
 - ledger: LAY-7
-- status: staged
+- status: live
 
 ### vault.space-rhythm
 - applies-when: web-surface; a page longer than one screen made of more than one kind of block; not one long list, table or form
@@ -888,7 +888,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#lines-level-across-columns
 - ledger: LAY-12
-- status: staged
+- status: live
 
 ### vault.margin-direction
 - applies-when: web-surface; blocks stacked in normal flow or in a flex or grid column
@@ -921,7 +921,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#gaps-between-like-items
 - ledger: LAY-17
-- status: staged
+- status: live
 
 ### vault.control-padding
 - applies-when: web-surface; the inside of each small component that shows a fill or a border: badge, tag, chip, icon button, text field, table cell; not a text button
@@ -939,7 +939,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#padding-inside-a-small-component
 - ledger: LAY-18
-- status: staged
+- status: live
 
 ### vault.box-padding
 - applies-when: web-surface; each bordered or filled box larger than a control that holds text (card, panel, callout, dialog, toolbar), measured from its text to its visible edge; not an image, table, list row or divider set flush on purpose, or a full-width band
@@ -957,7 +957,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records [--parts <declaration>] [--brief density=<dense or open>]
 - reasons: design-critique/references/spacing-and-grid.md#padding-inside-a-box
 - ledger: LAY-19
-- status: staged
+- status: live
 
 ### vault.breakout-margin
 - applies-when: web-surface; every negative margin, save one that hides text for screen readers alone or overlaps two borders
@@ -1007,7 +1007,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#gutters
 - ledger: LAY-22
-- status: staged
+- status: live
 
 ### vault.side-margin
 - applies-when: web-surface; the space from the text and controls of the page's header, main content and footer to the viewport's left and right edges; not side navigation, a full-bleed image, a band's fill or a row that scrolls sideways
@@ -1025,7 +1025,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#side-margins
 - ledger: LAY-23
-- status: staged
+- status: live
 
 ### vault.grid-across-pages
 - applies-when: web-surface; a candidate of two or more pages of one site, seen at the same width
@@ -1040,7 +1040,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Share one container, side margin and header position across the site's pages, changing the container only by a page's role.
 - reasons: design-critique/references/spacing-and-grid.md#one-grid-across-the-site
 - ledger: LAY-25
-- status: staged
+- status: live
 
 ### vault.grid-coarseness
 - applies-when: web-surface; the main content of a page at desktop width, laid in columns
@@ -1055,7 +1055,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Build a page from at most three splits of the width, reusing one before adding another.
 - reasons: design-critique/references/spacing-and-grid.md#a-coarse-grid
 - ledger: LAY-26
-- status: staged
+- status: live
 
 ### vault.grid-ratios
 - applies-when: web-surface; column widths and margins whose proportions are being chosen
@@ -1103,7 +1103,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#how-many-columns-a-block-spans
 - ledger: LAY-31
-- status: staged
+- status: live
 
 ### vault.grid-scope
 - applies-when: web-surface; an app page with side navigation or a side panel beside its main area
@@ -1151,7 +1151,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#columns-in-translation
 - ledger: LAY-52
-- status: staged
+- status: live
 
 ### vault.padding-unit
 - applies-when: web-surface; the borders, side padding and parts sized to text (an icon beside a label, a control's height) of every container, at a default text size of 100% and 200%

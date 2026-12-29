@@ -22,41 +22,57 @@
 		],
 		"app.js": [
 			"test/gate-since.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"bundle.js": [
 			"test/bundle.test.js",
 			"test/ingest.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"calibration-critic.js": [
 			"test/calibration-critic.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"calibration-log.js": [
 			"test/bundle.test.js",
 			"test/calibration-log.test.js",
 			"test/calibration-score.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"calibration-packet.js": [
 			"test/calibration-critic.test.js",
 			"test/calibration-packet.test.js",
 			"test/calibration-score.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"calibration-score.js": [
 			"test/calibration-score.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
+		],
+		"confined-child.json": [
+			"test/calibration-critic.test.js",
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"corrections-log.js": [
 			"test/bundle.test.js",
 			"test/corrections-log.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"critic-examples.js": [
 			"test/critic-examples.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
+		],
+		"critic_round.py": [
+			"test/select-suites.test.js"
 		],
 		"data/calibration-log.jsonl": [
 			"test/bundle.test.js",
@@ -100,6 +116,15 @@
 		"docs/research/surface-styling.md": [
 			"test/ledger-check.test.js"
 		],
+		"gate-critics.py": [
+			"test/select-suites.test.js"
+		],
+		"gate_inputs.py": [
+			"test/select-suites.test.js"
+		],
+		"gate_needs.py": [
+			"test/select-suites.test.js"
+		],
 		"git-read.js": [
 			"test/bundle.test.js",
 			"test/calibration-log.test.js",
@@ -121,21 +146,27 @@
 		"ingest.js": [
 			"test/ingest.test.js",
 			"test/rule-store-pointers.test.js",
-			"test/rule-triggers.test.js"
+			"test/rule-triggers.test.js",
+			"test/select-suites.test.js"
 		],
 		"kits/recall/pages.json": [
 			"test/corrections-log.test.js"
 		],
+		"ledger-stop-numbers.py": [
+			"test/select-suites.test.js"
+		],
 		"ledger-upkeep.js": [
 			"test/ledger-check.test.js",
 			"test/ledger-upkeep.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"log-gate.js": [
 			"test/calibration-log.test.js",
 			"test/corrections-log.test.js",
 			"test/round-log.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"package-lock.json": [
 			"test/ledger-check.test.js",
@@ -154,7 +185,8 @@
 			"test/plain-critic-log.test.js"
 		],
 		"plain-critic.py": [
-			"test/round-record-guard.test.js"
+			"test/round-record-guard.test.js",
+			"test/select-suites.test.js"
 		],
 		"plugin-deps.js": [
 			"test/chromium-suites.test.js",
@@ -411,19 +443,23 @@
 		],
 		"release-check.js": [
 			"test/release-check.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"repo-markdown.js": [
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"round-log.js": [
 			"test/bundle.test.js",
 			"test/round-log.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"rule-triggers.js": [
 			"test/rule-store-pointers.test.js",
-			"test/rule-triggers.test.js"
+			"test/rule-triggers.test.js",
+			"test/select-suites.test.js"
 		],
 		"rule-triggers.json": [
 			"test/rule-triggers.test.js"
@@ -438,13 +474,16 @@
 			"test/suite-budget.test.js"
 		],
 		"search.js": [
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"server.py": [
+			"test/select-suites.test.js",
 			"test/server.test.js"
 		],
 		"specimens.js": [
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"test/all.sh": [
 			"test/chromium-suites.test.js",
@@ -676,6 +715,10 @@
 		"test/critic-examples.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/critic-facts.test.py": [
+			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/cutout.test.py": [
@@ -3180,6 +3223,10 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/gate-critics.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/gate-files.js": [
 			"test/gate-affordance.test.js",
 			"test/gate-list.test.js",
@@ -3604,10 +3651,12 @@
 			"test/bundle.test.js",
 			"test/ingest.test.js",
 			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js",
 			"test/validate.test.js"
 		],
 		"view.js": [
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		]
 	}
 }

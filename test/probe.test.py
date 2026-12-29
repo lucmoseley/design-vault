@@ -1,4 +1,5 @@
 import contextlib
+import functools
 import io
 import itertools
 import json
@@ -1298,6 +1299,59 @@ class Sweep(unittest.TestCase):
         self.assertEqual([s.value for s in first.subjects], ["300px"])
         self.assertEqual(scrolled, [0, 0, 0])
 
+    def test_a_batch_measures_each_link_once_however_many_records_ask_833(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><p>Two <a>rooms</a> and <a>beds</a></p>",
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                at.evaluate("""() => {
+                  const own = { hit: document.elementsFromPoint, matches: Element.prototype.matches };
+                  window.asked = { hits: 0, clips: 0 };
+                  document.elementsFromPoint = function (...at) {
+                    asked.hits += 1;
+                    return own.hit.apply(this, at);
+                  };
+                  Element.prototype.matches = function (selector) {
+                    if (selector.includes(':popover-open') && this.tagName === 'A') asked.clips += 1;
+                    return own.matches.call(this, selector);
+                  };
+                }""")
+                one = "A | css:a | over-image | = 0"
+                once = self.work_done(at, one)
+                more = self.work_done(at, f"{one}\nB | css:p a | over-image | = 0")
+        # #833
+        self.assertEqual(once, {"hits": 2, "clips": 2})
+        self.assertEqual(more, once)
+
+    def test_a_picture_taken_in_bands_counts_every_band_833(self):
+        colours = ("#102030", "#405060", "#708090")
+        whole = {"x": 0, "y": 0, "width": 320, "height": 300}
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>body { margin: 0 } div { height: 100px }</style>"
+                + "".join(f'<div style="background: {c}"></div>' for c in colours),
+                encoding="utf8",
+            )
+            with probe.conditions.open_page(BROWSER, page.as_uri(), width=320) as at:
+                banded = functools.partial(probe.page_shot.tiles, tile_pixels=320 * 70)
+                with unittest.mock.patch.object(probe.page_shot, "tiles", banded):
+                    seen, counts = probe._shot(at, whole.values())
+                    bands = len(list(banded(at, whole)))
+        self.assertGreater(bands, 2)
+        self.assertEqual(
+            dict(zip(seen.tolist(), counts.tolist(), strict=True)),
+            {int(c[1:], 16): 320 * 100 for c in colours},
+        )
+
+    def work_done(self, at, rules):
+        at.evaluate("Object.assign(asked, { hits: 0, clips: 0 })")
+        probe.read(at, probe.parse(rules))
+        return at.evaluate("asked")
+
     PHOTO = (
         "background-image: url(data:image/gif;base64,R0lGODlhAQABAAAAACwAAAAAAQABAAA=)"
     )
@@ -1473,6 +1527,33 @@ class Sweep(unittest.TestCase):
         rules = probe.parse("GROW | css:#grow | style:font-size | = 20px")
         swept, _ = probe.sweep(BROWSER, CASCADE, rules, widths=[1024])
         self.assertEqual(swept[0][1][0].subjects[0].value, "20px")
+
+
+class Memory(unittest.TestCase):
+    def test_a_sweep_keeps_no_page_it_has_reloaded_833(self):
+        kept = []
+        for _, page, _ in probe.pages(
+            BROWSER,
+            CASCADE,
+            widths=range(1000, 1060, 10),
+            heights=probe.conditions.HEIGHTS,
+            timeout=runner.LOAD_TIMEOUT_MS,
+            given={},
+        ):
+            devtools = page.context.new_cdp_session(page)
+            kept.append(devtools.send("Memory.getDOMCounters")["documents"])
+        self.assertEqual(kept[1:], kept[:1] * 5)
+
+    def test_a_page_reloaded_uncollected_is_kept_833(self):
+        with probe.conditions.open_page(
+            BROWSER, CASCADE, width=1000, timeout=runner.LOAD_TIMEOUT_MS
+        ) as page:
+            devtools = page.context.new_cdp_session(page)
+            kept = []
+            for width in range(1000, 1060, 10):
+                probe.layout.load(page, CASCADE, width, probe.conditions.HEIGHTS)
+                kept.append(devtools.send("Memory.getDOMCounters")["documents"])
+        self.assertGreater(max(kept), kept[0])
 
 
 class Findings(unittest.TestCase):
@@ -1797,7 +1878,8 @@ class Grammar(unittest.TestCase):
         ]
         read = probe.parse("A | css:p | pixels:chroma-share 0.05 | present")[0].read
         self.assertEqual(
-            probe._pixels(read, probe._histogram(iter(tiles))), (0.6667, None)
+            probe._pixels(read, probe._histogram(map(probe._counted, tiles))),
+            (0.6667, None),
         )
 
     def test_a_frame_the_page_drops_mid_read_is_skipped_and_any_other_error_is_not_894(

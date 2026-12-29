@@ -53,6 +53,8 @@ class Due(unittest.TestCase):
                 cls.vault / part,
                 ignore=shutil.ignore_patterns("node_modules", "__pycache__"),
             )
+        shutil.copy(ROOT / "confined-child.json", cls.vault)
+        shutil.copy(ROOT / "gate_needs.py", cls.vault)
         (cls.vault / "plugin/node_modules").symlink_to(ROOT / "plugin/node_modules")
         cls.write("set/pages.json", {"pages": []})
         cls.write("gh", GH)

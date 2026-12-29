@@ -459,7 +459,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its reload line
 - reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
 - ledger: FRM-11
-- status: staged
+- status: live
 
 ### vault.form-help-link
 - applies-when: web-surface; every form taller than one screen

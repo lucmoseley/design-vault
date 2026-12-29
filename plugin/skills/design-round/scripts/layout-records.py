@@ -240,8 +240,13 @@ READ_JS = (
     const r = box(el);
     return r.width > 0 && r.height > 0;
   };
-  const drawn = (el) => laidOut(el) && !clipTests({ flatHides: false }).clippedAway(el); // ruling:R896-1
-  const readerOnly = (el) => laidOut(el) && clipTests({ flatHides: false }).readerOnly(el);
+  const freshLayout = () => ({ clips: clipTests({ flatHides: false }), drawn: new Map(), pinned: new Map() });
+  let layout = freshLayout();
+  const drawn = (el) => {
+    if (!layout.drawn.has(el)) layout.drawn.set(el, laidOut(el) && !layout.clips.clippedAway(el)); // ruling:R896-1
+    return layout.drawn.get(el);
+  };
+  const readerOnly = (el) => laidOut(el) && layout.clips.readerOnly(el);
   const inView = (el) => { const r = box(el); return drawn(el) && r.right > EDGE && r.left < vw - EDGE; };
   const all = [...document.body.querySelectorAll('*')];
   const place = new Map(all.map((e, i) => [e, i]));
@@ -250,11 +255,9 @@ READ_JS = (
   const on = (mode) => mode in lines;
   const px = (n) => `${Math.round(n)} px`;
   const pinned = (el) => {
-    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
-      const p = css(e).position;
-      if (p === 'fixed' || p === 'sticky') return e;
-    }
-    return null;
+    if (!el || el === document.documentElement) return null;
+    if (!layout.pinned.has(el)) layout.pinned.set(el, /^(fixed|sticky)$/.test(css(el).position) ? el : pinned(el.parentElement));
+    return layout.pinned.get(el);
   };
   const range = document.createRange();
   const textNodes = (el) => {
@@ -314,7 +317,9 @@ READ_JS = (
     return !!near && near.matches('footer, main, [role="contentinfo"], [role="main"]'); // ruling:R890-1
   };
   const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n) && !readerOnly(n));
+  let pageGrown = false;
   const staysAsItGrows = (el, scroller) => {
+    pageGrown = true;
     const was = box(el).bottom, grown = document.createElement('div');
     grown.style.cssText = 'flex:none;height:100vh';
     scroller.prepend(grown);
@@ -547,8 +552,10 @@ READ_JS = (
     mostOf(items.filter(scrollBox).flatMap(contentText), contentText(main));
   const inWindow = (win, read) => {
     const root = document.documentElement, was = root.getAttribute('style');
+    const kept = layout;
     root.style.setProperty('width', `${win}px`, 'important');
-    try { return read(); } finally { if (was === null) root.removeAttribute('style'); else root.setAttribute('style', was); }
+    layout = freshLayout();
+    try { return read(); } finally { layout = kept; if (was === null) root.removeAttribute('style'); else root.setAttribute('style', was); }
   };
 
   if (on('content-width') && brief.page !== 'canvas') {
@@ -1034,7 +1041,7 @@ READ_JS = (
 """
     + spacing.READ_JS
     + r"""
-  return { faults, seen: [...seen], textColumns, notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel) };
+  return { faults, seen: [...seen], textColumns, notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel), pageGrown };
 }
 """
 )

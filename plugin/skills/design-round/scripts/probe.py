@@ -204,6 +204,7 @@ stderr.
 
 import argparse
 import collections
+import concurrent.futures
 import contextlib
 import itertools
 import json
@@ -686,7 +687,8 @@ const drawnTest = () => {
     return !clippedAway(el);
   };
 };
-const keptOf = (els, { all }) => (all ? els : els.filter(drawnTest()));
+const keptOf = (els, { all }, drawn = drawnTest()) => (all ? els : els.filter(drawn));
+const overImages = new Map();
 const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) => {
   const drawn = drawnTest();
   if (stash) window[stash] = kept;
@@ -1184,7 +1186,9 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       case 'hyphen-run': return { value: lines().run };
       case 'screens': return { value: fixed(target.getBoundingClientRect().height / innerHeight) };
       case 'height': return { value: `${fixed(target.getBoundingClientRect().height)}px` };
-      case 'over-image': return { value: overImage(target) };
+      case 'over-image':
+        if (!overImages.has(target)) overImages.set(target, overImage(target));
+        return { value: overImages.get(target) };
       case 'ground': { const c = ground(target); return { value: shown(c), rgba: c }; }
       case 'backdrop': { const c = ground(target.parentElement); return { value: shown(c), rgba: c }; }
       case 'ground-set': return { value: layered(target).set ? 1 : 0 };
@@ -1311,7 +1315,8 @@ SELECTIONS_JS = (
 (wants) => {
   if ([...document.querySelectorAll('*')].some((el) => el.shadowRoot)) return null;
   const found = wants.map((want) => [...document.querySelectorAll(want.selector)]);
-  const kept = wants.map((want, n) => keptOf(found[n], want));
+  const drawn = drawnTest();
+  const kept = wants.map((want, n) => keptOf(found[n], want, drawn));
   return JSON.stringify(wants.map((want, n) => rowsOf(found[n], kept[n], want)));
 }
 """
@@ -1834,25 +1839,36 @@ def _shot(page, rect):
     x, y, w, h = rect
     if w < 1 or h < 1:
         return None
-    return _histogram(
-        page_shot.tile_rows(page, {"x": x, "y": y, "width": w, "height": h})
-    )
+    clip = {"x": x, "y": y, "width": w, "height": h}
+    with concurrent.futures.ThreadPoolExecutor(1) as pool:
+        counted = [
+            pool.submit(lambda png: _counted(page_shot.tile_rgb(png)), png)
+            for png in page_shot.tiles(page, clip)
+        ]
+    return _histogram(each.result() for each in counted)
 
 
-def _histogram(bands):
-    found, numbers = [], []
-    for rows in bands:
-        packed = rows[..., 0].astype(np.uint32) << 16
-        packed |= rows[..., 1].astype(np.uint32) << 8
-        packed |= rows[..., 2]
-        counts = np.bincount(packed.ravel())
-        colours = np.flatnonzero(counts)
-        found.append(colours)
-        numbers.append(counts[colours])
-    colours, at = np.unique(np.concatenate(found), return_inverse=True)
-    counts = np.zeros(len(colours), np.int64)
-    np.add.at(counts, at, np.concatenate(numbers))
-    return colours, counts
+def _histogram(counted):
+    return _summed(*map(np.concatenate, zip(*counted, strict=True)))
+
+
+def _counted(rows):
+    return _summed(*_runs(rows))
+
+
+def _runs(rows):
+    pixels = np.zeros((rows.shape[0] * rows.shape[1], 4), np.uint8)
+    pixels[:, 1:] = rows.reshape(-1, 3)
+    packed = pixels.view(">u4").ravel()
+    starts = np.concatenate([[0], np.flatnonzero(packed[1:] != packed[:-1]) + 1])
+    return packed[starts], np.diff(starts, append=len(packed))
+
+
+def _summed(colours, counts):
+    paired = np.sort(colours.astype(np.int64) << 32 | counts)
+    colours = paired >> 32
+    starts = np.concatenate([[0], np.flatnonzero(colours[1:] != colours[:-1]) + 1])
+    return colours[starts], np.add.reduceat(paired & 0xFFFFFFFF, starts)
 
 
 def _with_sheets(page, script, **given):
@@ -2382,13 +2398,17 @@ def pages(browser, url, *, widths, heights, timeout, given):
         for width in widths:
             key = tuple(sorted(conditions.device(width).items()))
             if key not in open_:
-                open_[key] = stack.enter_context(
+                page = stack.enter_context(
                     conditions.open_page(
                         browser, url, width=width, timeout=timeout, **given
                     )
                 )
-            loops = layout.load(open_[key], url, width, heights)
-            yield width, open_[key], loops
+                open_[key] = page, page.context.new_cdp_session(page)
+            page, devtools = open_[key]
+            loops = layout.load(page, url, width, heights)
+            # #833
+            devtools.send("HeapProfiler.collectGarbage")
+            yield width, page, loops
 
 
 def findings(rules, swept):

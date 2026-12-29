@@ -52,6 +52,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/spend-log.py` | library: reads a round's spend log and finds a candidate's line in it, for check-render.py and check-clip.py (#336) |
 | `plugin/skills/design-round/scripts/check-markup.py` | program: answers the markup records `check-markup.table` maps to axe rule ids; also a library that runs the vendored axe-core in a page, for check-state.py's driven states too (#307, #312) |
 | `plugin/skills/design-round/scripts/look-renders.py` | program: renders vault.contacts-look's and vault.curves-look's sheets; also a library of the contact crops check-seams.py measures (#228, #341) |
+| `plugin/skills/design-round/scripts/critic-facts.py` | program: a page's markup facts and its controls' hover and focus shots, for gate critics with no browser; `gate-critics.py` runs it (#962) |
 | `plugin/skills/design-round/scripts/check-state.py` | program: drives a page into the states a visitor reaches, by hover, press, keys, forms, overlays and the clock, and answers the records `check-state.table` maps to its checks (#312) |
 | `plugin/skills/design-round/scripts/runner.py` | library: launches Chromium for every design-round script, opens each touch context in a second browser whose own pointer is coarse, so a shot past the viewport keeps it (#860), draws a `font-display: optional` or `fallback` web face however late it loads (#865), watches for a call that would never return, and maps each failure to exits 3 to 7 with its message (#640); owns the plugin's one pip install line, `PIP_INSTALL`, that every script's missing-package hint prints (#598) |
 | `plugin/skills/design-round/scripts/proc_tree.py` | library: reads the process tree from /proc for runner.py's call watch (#741) |
@@ -95,10 +96,15 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/review-page/page.js` | library, composition root: the review page's entry point, which reads `items.json` by `fetch`, opens the artifact store through `window.claude`, and hands every rule on checking and saving answers to review.js (#120, #381) |
 | `kits/planted-faults/tools/look_first.py` | library: reads from a critic's transcript what it did before writing its list of faults, for `runner.py` (#941) and the recall kit's `recall.py` (#826) |
 | `kits/planted-faults/tools/*.py` | program: the planted-fault kit's research scripts, run by hand for a test of a critic's load; `runner.py` and `score.py` are also imported by the scripts beside them (#238), and `runner.py` by `kits/recall/tools/recall.py` (#828) |
-| `kits/recall/tools/recall.py` | program: the recall kit's script, run by hand to score the vault's critics against a blind plain critic on known faults (#828), and at session start to say when a run is due (#944); also imported by `plain-critic.py` (#943) |
+| `kits/recall/tools/recall.py` | program: the recall kit's script, run by hand to score the vault's critics against a blind plain critic on known faults (#828), and at session start to say when a run is due (#944); also imported by `critic_round.py` (#943, #962) |
 | `kits/recall/tools/scoring.py` | library: the recall kit's sums and reply checks, which `recall.py` and `plain-critic.py` call and its tests import (#828) |
 | `kits/recall/tools/regression.py` | library: which critics changed since the recall set was last scored, and the tickets for a due run and a failed one, for `recall.py` (#944) |
 | `plain-critic.py` | program: a design round's blind plain critic, the blind matcher that finds what only it caught, and the log row; it imports `recall.py` for the plain prompt, the group step and the confined child (#943) |
+| `gate-critics.py` | program: a design round's three gate critics as confined children, each folder filled with what its questions need and refused where an input is missing (#962) |
+| `gate_inputs.py` | library: the page facts, for `gate-critics.py` (#962) |
+| `gate_needs.py` | library: each gate question's input, for `gate-critics.py` and the planted-fault kit (#962, #793) |
+| `critic_round.py` | library: a round's file, its images and its children's folders, for `plain-critic.py` and `gate-critics.py` (#962) |
+| `confined-child.json` | data: the flags every confined child runs under, for `calibration-critic.js` and `runner.py` (#962) |
 
 **Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`.
 
