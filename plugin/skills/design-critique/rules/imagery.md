@@ -730,7 +730,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.icon-label-size
 - applies-when: web-surface; an icon, or an icon tile, beside a text label
-- question: Is each icon beside a label between the label's text size and 1.5 times it, and no taller than the label's line, save a 12 px icon `vault.icon-size` allows, a tile, which matches the height of the text block beside it, and, where no size `vault.icon-size` allows fits the text size and line, the nearest one it allows?
+- question: Is each icon beside a label between the label's text size and 1.5 times it, and no taller than the label's line, save a 12 px icon `vault.icon-size` allows, a tile, which matches the height of the text block beside it, and, where no size `vault.icon-size` allows fits the text size and line, the nearest one it allows above 12 px?
 - answered-by: script
 - writes: icon size beside a label
 - yields-to: level 2
@@ -738,9 +738,9 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Take the icon size from the label's text size and line height, the nearest size the icon set is drawn at where none fits both, and a tile's from the height of the text block beside it.
+- target: Take the icon size from the label's text size and line height, the nearest one `vault.icon-size` allows above 12 px where none fits both, and a tile's from the height of the text block beside it.
 - inputs: the label's text size and line height, whether the icon sits in a tile, the sizes the icon set is drawn at
-- output: icon size: the set's size nearest 1.2 times the text size (14 px text → 16 px, 16 px → 20 px), at least the text size, at most the line height; where `vault.icon-size` allows no size that fits both, the allowed size nearest that range (25 px text on a 30 px line → 24 px); a tile: the height of the text block beside it; 12 px where `vault.icon-size` allows it
+- output: icon size: the set's size nearest 1.2 times the text size (14 px text → 16 px, 16 px → 20 px), at least the text size, at most the line height; where `vault.icon-size` allows no size that fits both, the allowed size above 12 px nearest the text size and line height (25 px text on a 30 px line → 24 px); a tile: the height of the text block beside it; 12 px where `vault.icon-size` allows it
 - parts: icon
 - script: check-dom.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/icon-drawing.md#an-icon-beside-its-label

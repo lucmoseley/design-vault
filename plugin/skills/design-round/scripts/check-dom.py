@@ -166,7 +166,7 @@ are written onto it as attributes, for attr: lines to read:
                          label's text size, and over its line height; neither
                          where no size of vault.icon-size's list is from the
                          text size to 1.5 times it and no taller than the line,
-                         and the icon is the list's nearest
+                         and the icon is the list's nearest, 12 px aside
   data-vault-tile-off    on a filled or bordered box holding one icon alone,
                          beside text: how far its height is from the height of
                          that text, in px
@@ -175,7 +175,8 @@ are written onto it as attributes, for attr: lines to read:
                          the text; a wrapped label in no list item, paragraph
                          or banner may take its nearest line or its whole
   data-vault-lead-gap    on an avatar, or an icon or tile taller than a line of
-                         its text, that leads its text: the gap to it, in px
+                         its text, that leads its text: the gap to it, in px;
+                         no icon that is only the list's nearest
   data-vault-lead-gaps   on the parent of like rows holding those: how many
                          different gaps they have, to the px
   data-vault-stroke-thinnest on an interface svg with stroked lines: its
@@ -1365,7 +1366,7 @@ ICON_FACTS_JS = (
     + PAGE_JS
     + page_icons.ICONS_JS
     + r"""
-({ iconMeasures, setSizes, leadMost, tileDeep, rowDeep, weights, lightInk, darkGround, cornerTurn, strokes, strokeSlack, ...options }) => {
+({ iconMeasures, iconSizes, leadMost, tileDeep, rowDeep, weights, lightInk, darkGround, cornerTurn, strokes, strokeSlack, ...options }) => {
   const EDGE = options.edge;
   const { round, EM_PLACES, root, css, box, px, set, drawn, textNodes, transparent, boxed } = pageHelpers(options);
   const { logo } = iconMeasures;
@@ -1499,9 +1500,10 @@ ICON_FACTS_JS = (
   };
 
   const onlyNearest = (size, text, tall) => {
-    const short = (s) => Math.max(text - s, 0) + Math.max(s - Math.min(1.5 * text, tall), 0);
-    const least = Math.min(...setSizes.map(short));
-    return least > 0 && setSizes.some((s) => short(s) === least && Math.abs(size - s) < 0.5);
+    const short = (s) => Math.max(text - s, 0) + Math.max(s - tall, 0);
+    const ordinary = iconSizes.filter((s) => s !== 12);
+    const least = Math.min(...ordinary.map(short));
+    return !iconSizes.some((s) => short(s) === 0) && ordinary.some((s) => short(s) === least && Math.abs(size - s) < EDGE);
   };
 
   const still = document.createElement('style');
@@ -1513,11 +1515,12 @@ ICON_FACTS_JS = (
     const tile = tileOf(icon), lead = tile || icon;
     const label = judge(lead, tile);
     if (label && tile) set(tile, 'tile-off', round(Math.abs(box(tile).height - (label.bottom - label.top)), EM_PLACES));
-    if (label && !tile && !onlyNearest(size, px(css(label.near.el).fontSize), label.near.tall)) {
+    const nearest = label && !tile && onlyNearest(size, px(css(label.near.el).fontSize), label.near.tall);
+    if (label && !tile && !nearest) {
       set(icon, 'label-share', round(size / px(css(label.near.el).fontSize), EM_PLACES));
       set(icon, 'line-share', round(size / label.near.tall, EM_PLACES));
     }
-    if (label && label.leads && box(lead).height > label.near.tall + EDGE) leadGap(lead, label);
+    if (label && !nearest && label.leads && box(lead).height > label.near.tall + EDGE) leadGap(lead, label);
     if (isSvg(icon)) strokeFacts(icon, label);
     if (ownColours(icon)) continue;
     if (icon.tagName === 'IMG') set(icon, 'icon-file', 1);
@@ -1794,7 +1797,7 @@ LINKS_JS = (
 STATUS_JS = "() => performance.getEntriesByType('navigation')[0]?.responseStatus ?? 0"
 
 
-def stamp(page, parts):
+def stamp(page, parts, sizes=()):
     page.evaluate(
         STAMP_JS,
         {
@@ -1824,7 +1827,7 @@ def stamp(page, parts):
             **ICON_FACTS,
             "strokes": ICON_STROKES,
             "strokeSlack": STROKE_SLACK,
-            "setSizes": set_sizes(),
+            "iconSizes": sizes,
             "iconMeasures": page_icons.measures(parts),
         },
     )
@@ -1847,15 +1850,14 @@ def stamp(page, parts):
     page.evaluate(INK_LEAD_JS, probe.PLACES)
 
 
-def set_sizes():
-    with open(TABLE, encoding="utf-8") as f:
-        blocks = parse(f.read())
-    return next(
-        [float(v) for v in r.must.values]
+def icon_sizes(blocks):
+    return [
+        float(v)
         for block in blocks
         for r in block.rules
         if r.id == "vault.icon-size" and r.must.op == "in"
-    )
+        for v in r.must.values
+    ]
 
 
 def greys(colours):
@@ -1912,7 +1914,7 @@ def run(browser, url, blocks, *, parts, timeout):
                     load_turned(page, target, (width, ORIENTATIONS[width]))
                 else:
                     layout.load(page, target, width, conditions.HEIGHTS)
-                stamp(page, parts)
+                stamp(page, parts, icon_sizes(blocks))
                 if load == MISSING:
                     page.evaluate(
                         "(s) => document.documentElement.setAttribute('data-vault-status', s)",

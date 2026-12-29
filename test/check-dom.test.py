@@ -1843,6 +1843,10 @@ class TheIcons(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             got = found(local(d, row(icon("i", 20), "Lockers")), ICON_BLOCKS, {})
         self.assertEqual(got["vault.icon-label-size"]["answer"], "pass")
+        small = "font-size: 13px; line-height: 1.15"
+        self.assertNotIn("vault.icon-label-size", failing(row(icon("i", 16), "Lockers", small)))
+        tall = "font-size: 28px; line-height: 1.1; gap: 8px"
+        self.assertEqual(failing(row(icon("i", 32), "Lockers", tall)), set())
 
     def test_a_token_or_an_inherited_text_colour_passes_947(self):
         bare = '<svg viewBox="0 0 24 24" width="24" height="24"><path d="M0 0h9v9z"/></svg>'
