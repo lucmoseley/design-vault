@@ -10,6 +10,8 @@ const path = require("node:path");
 const { after, test } = require("node:test");
 
 const ROOT = path.join(__dirname, "..");
+const SECONDS = require("./suite-seconds.json");
+const { keyOf } = require("./suite-key.js");
 const { plan, planSides } = require("./select-suites.js");
 const SCRIPTS = "plugin/skills/design-round/scripts";
 const allSh = (args, { cwd, env } = {}) => spawnSync("bash", [path.join(cwd ?? ROOT, "test", "all.sh"), ...args],
@@ -35,7 +37,7 @@ const assertChooses = (chosen, { runs = [], skips = [] }, label) => {
 };
 const within = (inner, outer, label) => assert.deepEqual(inner.filter((s) => !outer.includes(s)), [], label);
 
-test("the lander's --shard=k/n runs each suite in exactly one shard, every nth of the list from the kth (#462)", () => {
+test("the lander's --shard=k/n runs each suite in exactly one shard, their recorded seconds within one suite of each other (#462, #992)", () => {
   const readShard = (k, n) => {
     const r = allSh(["--plan", `--shard=${k}/${n}`]);
     assert.equal(r.status, 0, r.stderr);
@@ -44,7 +46,13 @@ test("the lander's --shard=k/n runs each suite in exactly one shard, every nth o
   const n = JSON.parse(fs.readFileSync(path.join(ROOT, ".claude", "workflow-core.json"), "utf8")).fullTestShards;
   const shards = Array.from({ length: n }, (_, i) => readShard(i + 1, n));
   assert.deepEqual(shards.flat().sort(), [...SUITES].sort());
-  shards.forEach((shard, i) => assert.deepEqual(shard, SUITES.filter((_, j) => j % n === i)));
+  const loads = shards.map((shard) => shard.reduce((sum, s) => sum + SECONDS[keyOf(s)], 0));
+  const heaviest = Math.max(...shards.flat().map((s) => SECONDS[keyOf(s)]));
+  assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest, `shard seconds ${loads} differ by more than one suite`);
+});
+
+test("test/suite-seconds.json times every suite all.sh lists and no other (#992)", () => {
+  assert.deepEqual(Object.keys(SECONDS).sort(), SUITES.map(keyOf).sort());
 });
 
 test("--shard refuses a shard past its count, a zero, and test files beside it, with exit 2, and takes --plan after it", () => {

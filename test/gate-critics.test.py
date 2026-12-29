@@ -321,11 +321,11 @@ class Run(Round):
         self.write("card.md", "the card")
         cards = {"direction_cards": {NAME: "card.md"}}
         self.write("gate/gate-round.json", GIVEN | cards)
-        case = "8. vault.text-case: is it in sentence case?\n"
-        for asked, answers, given in (
-            (LOOK, PAIR, False),
-            (case, {"vault.text-case": YES}, True),
-        ):
+        reading = [
+            (f"8. {q}: does it hold?\n", {q: YES}, True)
+            for q in sorted(gate_needs.CARD_SETS)
+        ]
+        for asked, answers, given in ((LOOK, PAIR, False), *reading):
             self.write("gate/look-1.txt", asked)
             self.call(said({NAME: answers}))
             work = pathlib.Path(self.calls()[0]["cwd"]) / NAME

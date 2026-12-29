@@ -55,7 +55,14 @@ NEEDS = {
     "vault.whole-target-look": (MARKUP, STATES),
 }
 CARD_SETS = frozenset(
-    {"vault.grid-ornament", "vault.sibling-emphasis", "vault.text-case"}
+    f"vault.{name}"
+    for name in (
+        "display-step",
+        "grid-ornament",
+        "header-footer-place",
+        "sibling-emphasis",
+        "text-case",
+    )
 )
 IMAGES_ALONE = frozenset(
     f"vault.{name}"
@@ -86,7 +93,6 @@ IMAGES_ALONE = frozenset(
         "gradient-function",
         "grid-across-pages",
         "grid-coarseness",
-        "header-footer-place",
         "heading-length",
         "heading-numbering",
         "headline-plain-look",

@@ -3,7 +3,7 @@
 #   bash test/all.sh                          every suite; inside a commit, only the suites its staged files can break
 #   VAULT_ALL_SUITES=1 bash test/all.sh       every suite, inside a commit too
 #   bash test/all.sh [--plan] <test file>…    only those files: a .test.js one under node --test, any other by its suite
-#   bash test/all.sh [--plan] --shard=k/n     every nth suite of the list, from the kth on
+#   bash test/all.sh [--plan] --shard=k/n     the kth of n shares of the list, evened by test/suite-seconds.json
 #   --plan prints what would run and runs nothing. A red prints `FAIL <path>` per failing file.
 #   A missing tool fails the run naming its install step.
 
@@ -236,10 +236,9 @@ if ((in_commit)); then
   fi
 fi
 if [[ -n $shard ]]; then
-  shard_suites=() k=${shard%/*} n=${shard#*/}
-  for i in "${!run[@]}"; do ((i % n == k - 1)) && shard_suites+=("${run[i]}"); done
-  run=("${shard_suites[@]}")
-  ((${#run[@]})) || { echo "shard $shard holds no suite" && exit 0; }
+  plan="$(node "$vault/test/plan-shard.js" "${shard%/*}" "${shard#*/}" "${run[@]}")" || exit 1
+  [[ -n $plan ]] || { echo "shard $shard holds no suite" && exit 0; }
+  mapfile -t run <<<"$plan"
 fi
 if ((plan_only)); then
   printf 'RUN %s\n' "${run[@]}"
