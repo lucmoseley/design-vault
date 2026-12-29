@@ -57,6 +57,11 @@ READ_JS = r"""
   const isInline = (c) => /^inline/.test(css(c).display);
   const flowKids = (el) => [...el.children].filter((c) => isStanding(c) && !isInline(c) && !c.matches(RULE));
   const contentKids = (el) => flowKids(el).filter((c) => c !== banner && c !== footer);
+  const isElement = (n) => n.nodeType === Node.ELEMENT_NODE;
+  const childrenOf = (el) => [...el.childNodes].flatMap((n) => (isElement(n) && css(n).display === 'contents' ? childrenOf(n) : [n]));
+  const isLine = (n) => (isElement(n) ? isStanding(n) && isInline(n) : n.nodeType === Node.TEXT_NODE && /\S/.test(n.data));
+  const NATIVE = 'input:not([type="hidden"]), progress, meter, audio';
+  const rectsOfLine = (n, ink) => (isElement(n) ? [ink(n) || (n.matches(NATIVE) ? box(n) : null)].filter(Boolean) : lineRects(n));
   const holderOf = (el) => {
     let e = el;
     for (let k = contentKids(e); k.length === 1 && k[0].matches('div, main'); k = contentKids(e)) e = k[0];
@@ -94,13 +99,9 @@ READ_JS = r"""
       return union(rects);
     });
     const hasSlack = once((el) => [el, ...el.querySelectorAll('*')].some((e) => drawn(e) && !e.closest('svg') && !edged(e) && isHeld(e)));
-    const NATIVE = 'input:not([type="hidden"]), progress, meter, audio';
-    const isElement = (n) => n.nodeType === Node.ELEMENT_NODE;
-    const childrenOf = (el) => [...el.childNodes].flatMap((n) => (isElement(n) && css(n).display === 'contents' ? childrenOf(n) : [n]));
     const inFlow = (nodes) => nodes.filter((n) => isElement(n) && isStanding(n) && !isInline(n));
-    const isLine = (n) => (isElement(n) ? isStanding(n) && isInline(n) : n.nodeType === Node.TEXT_NODE && /\S/.test(n.data));
     const linesBetween = (nodes, after, before) => nodes.slice(after ? nodes.indexOf(after) + 1 : 0, before ? nodes.indexOf(before) : nodes.length).filter(isLine);
-    const inkOfLines = (lines) => union(lines.flatMap((n) => (isElement(n) ? [paintOf(n) || (n.matches(NATIVE) ? box(n) : null)] : lineRects(n))).filter(Boolean));
+    const inkOfLines = (lines) => union(lines.flatMap((n) => rectsOfLine(n, paintOf)));
     const spaces = [];
     [document.body, ...document.body.querySelectorAll('*')].forEach((el, i) => {
       if (el.closest('svg, table') || !drawn(el)) return;
@@ -145,18 +146,45 @@ READ_JS = r"""
       return blocksIn(inside).length > 1 ? inside.flatMap(spread) : [k];
     };
     const kids = contentKids(holderOf(main)).flatMap(spread), blocks = blocksIn(kids);
+    const groupsOf = (el) => {
+      const flow = new Set(flowKids(el)), groups = [];
+      let run = null;
+      for (const n of childrenOf(el)) {
+        if (flow.has(n)) { groups.push({ el: n }); run = null; }
+        else if (isLine(n)) { if (!run) groups.push(run = { lines: [] }); run.lines.push(n); }
+      }
+      return groups;
+    };
     const between = [];
     for (const b of blocks) {
       let e = b;
-      for (let k = flowKids(e); k.length === 1; k = flowKids(e)) e = k[0];
-      const inks = flowKids(e).map(inkOf).filter(Boolean);
+      for (let g = groupsOf(e); g.length === 1 && g[0].el; g = groupsOf(e)) e = g[0].el;
+      const inks = groupsOf(e).map((g) => (g.el ? inkOf(g.el) : union(g.lines.flatMap((n) => rectsOfLine(n, inkOf))))).filter(Boolean);
       for (let i = 1; i < inks.length; i++) { const gap = stackGap(inks[i - 1], inks[i]); if (gap !== null) between.push(gap); }
     }
     const usual = median(between);
-    const judge = (a, b, inkA, inkB) => {
-      if (!inkA || !inkB || inkA.bleedsBottom || inkB.bleedsTop) return;
-      const gap = stackGap(inkA, inkB);
-      if (gap === null) return;
+    const linesFrom = (a, b) => {
+      const found = [];
+      const take = (n) => { if (isLine(n)) found.push(n); else if (isElement(n) && css(n).display === 'contents') childrenOf(n).forEach(take); };
+      let from = a, to = b;
+      for (; !from.parentNode.contains(b); from = from.parentNode) for (let n = from.nextSibling; n; n = n.nextSibling) take(n);
+      for (; to.parentNode !== from.parentNode; to = to.parentNode) for (let n = to.previousSibling; n; n = n.previousSibling) take(n);
+      for (let n = from.nextSibling; n && n !== to; n = n.nextSibling) take(n);
+      return found;
+    };
+    const clearest = (inkA, inkB, rects) => { // ruling:R993-1
+      let reached = inkA.bottom, most = 0;
+      for (const r of rects.slice().sort((x, y) => x.top - y.top)) {
+        most = Math.max(most, Math.min(r.top, inkB.top) - reached);
+        reached = Math.max(reached, r.bottom);
+      }
+      return Math.max(most, inkB.top - reached);
+    };
+    const judge = (a, b, inkA, inkB, from = a, to = b) => {
+      if (!inkA || !inkB || inkA.bleedsBottom || inkB.bleedsTop || stackGap(inkA, inkB) === null) return;
+      const lines = linesFrom(from, to).flatMap((n) => rectsOfLine(n, inkOf).map((r) => ({ ...r, bleeds: isElement(n) && (r.bleedsTop || r.bleedsBottom) })));
+      if (lines.some((r) => r.bleeds)) return;
+      const gap = clearest(inkA, inkB, lines);
       seen.add('block-space');
       const names = `${label(a)} and ${label(b)}`;
       if (gap < floor - EDGE) fault('block-space', names, `sit ${px(gap)} apart, under the ${floor} px floor at this width`);
@@ -164,9 +192,9 @@ READ_JS = r"""
     };
     const inks = kids.map(inkOf).filter(Boolean);
     const whole = inks.length ? { ...union(inks), bleedsTop: inks[0].bleedsTop, bleedsBottom: inks[inks.length - 1].bleedsBottom } : null;
-    if (banner && drawn(banner) && (main === document.body || !main.contains(banner)) && !isRail(box(banner))) judge(banner, main, inkOf(banner), whole);
+    if (banner && drawn(banner) && (main === document.body || !main.contains(banner)) && !isRail(box(banner))) judge(banner, main, inkOf(banner), whole, banner, kids[0]);
     for (let i = 1; i < kids.length; i++) if (blocks.includes(kids[i - 1]) && blocks.includes(kids[i])) judge(kids[i - 1], kids[i], inkOf(kids[i - 1]), inkOf(kids[i]));
-    if (footer && drawn(footer)) judge(main, footer, whole, inkOf(footer));
+    if (footer && drawn(footer)) judge(main, footer, whole, inkOf(footer), kids[kids.length - 1], footer);
   }
 
   if (on('column-lines')) {
