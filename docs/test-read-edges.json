@@ -878,6 +878,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/details-clip.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/details-closed.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
