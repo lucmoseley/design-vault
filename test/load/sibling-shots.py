@@ -67,7 +67,7 @@ def main(target, runs=shot.RUNS, busy=shot.BUSY):
             return module.main([*args, "--out", out])
 
     print(target, flush=True)
-    return shot.loop(call, expected, runs, busy)
+    return shot.loop(call, {expected}, runs, busy)
 
 
 if __name__ == "__main__":

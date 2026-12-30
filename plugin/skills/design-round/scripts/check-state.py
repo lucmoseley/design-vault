@@ -2198,10 +2198,9 @@ def check_visited(run, line, ans):
     folder = tempfile.mkdtemp(prefix="check-state-")
     try:
         try:
-            with runner.LAUNCHING:
-                context = run.browser.browser_type.launch_persistent_context(
-                    folder, channel="chromium", viewport=VIEWPORT
-                )
+            context = run.browser.browser_type.launch_persistent_context(
+                folder, channel="chromium", viewport=VIEWPORT
+            )
         except PlaywrightError as exc:
             fail_open(exc, "visited colours are said as not judged")
             ans.unjudged(
@@ -2212,6 +2211,7 @@ def check_visited(run, line, ans):
             return
         try:
             guard(context, run.url)
+            runner.note_crashes(context, run.browser)
             runner.set_date(context, run.browser)
             context.add_init_script(pointer.WATCH_JS)
             context.add_init_script(TAP_JS)

@@ -13,6 +13,8 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 
+REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements.txt"))
+
 # guess, #430
 STALL_S = 3
 FOREVER_S = STALL_S + 3 * child.GRACE_S
@@ -57,11 +59,12 @@ def kill_started(pid, start):
 RENDERER_S, HELD_S = 30, 10 * child.WATCH_S
 # guess, #690
 BEFORE_S, WALL_OFF_S, SPAWN_IN_WAIT_S = child.SLACK_S / 2, 0.25, child.DUMP_S / 2
-# What `playwright==1.61.0` raised for a killed renderer, measured in #439; the trailing space is its own.
+# What `playwright==1.66.1` raised for a killed renderer, measured in #984; the trailing space is its own.
 SAID = {
     "Page.evaluate: Target crashed ": "Target crashed",
     "Page.goto: Page crashed": "Page crashed",
-    "Navigation failed because page crashed!": "Navigation failed because page crashed!",
+    "Page.wait_for_url: Navigation failed because page crashed!": "Navigation failed because page crashed!",
+    f"'Page.goto: net::ERR_ABORTED' as {child.crash_exit.DIED}; run it again": child.crash_exit.DIED,
 }
 DEFAULT_SAID = next(iter(SAID))
 OTHER_SAID = {said: wording for said, wording in SAID.items() if said != DEFAULT_SAID}
@@ -662,7 +665,7 @@ class Warns(unittest.TestCase):
 
 
 class Workers(unittest.TestCase):
-    def spread(self, extra="", *names, workers=2):
+    def spread(self, extra="", *names, workers=2, playwright=None):
         with tempfile.TemporaryDirectory() as d:
             log, meet = os.path.join(d, "log"), os.path.join(d, "meet")
             os.mkdir(meet)
@@ -673,6 +676,11 @@ class Workers(unittest.TestCase):
                         here=HERE, log=log, meet=meet, extra=extra, workers=workers
                     )
                 )
+            if playwright:
+                info = os.path.join(d, f"playwright-{playwright}.dist-info")
+                os.mkdir(info)
+                with open(os.path.join(info, "METADATA"), "w", encoding="utf8") as fh:
+                    fh.write(f"Name: playwright\nVersion: {playwright}\n")
             done = subprocess.run(
                 [sys.executable, module, *names],
                 capture_output=True,
@@ -763,6 +771,29 @@ class Workers(unittest.TestCase):
                 self.assertEqual(done.returncode, 1, done.stderr)
                 self.assertIn("OSError: planted close fault", done.stderr)
                 self.assertIn(said, done.stderr)
+
+    def test_a_suite_off_the_playwright_pin_says_so_once_and_still_runs_984(self):
+        with open(REQUIREMENTS, encoding="utf8") as fh:
+            (pin,) = (
+                line.strip().removeprefix("playwright==")
+                for line in fh
+                if line.startswith("playwright==")
+            )
+        for names in ((), ("Held",)):
+            with self.subTest(names=names):
+                done, _ = self.spread("", *names, playwright="0.0.1")
+                self.assertEqual(done.returncode, 0, done.stderr)
+                (said,) = (
+                    line for line in done.stderr.splitlines() if "Playwright" in line
+                )
+                self.assertIn(
+                    f"Playwright 0.0.1 is installed, not the pinned {pin}", said
+                )
+                self.assertIn(
+                    f"-r {REQUIREMENTS} && python3 -m playwright install chromium", said
+                )
+        done, _ = self.spread("", "Held", playwright=pin)
+        self.assertNotIn("Playwright", done.stderr)
 
     def test_named_cases_run_in_one_process_725(self):
         done, noted = self.spread("", "Held")

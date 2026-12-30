@@ -65,6 +65,7 @@ LEFT_OUT = {
     "record_har_content",
     "record_video_dir",
     "record_video_size",
+    "record_video_fps",
 }
 
 

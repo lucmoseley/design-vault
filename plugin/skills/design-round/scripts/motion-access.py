@@ -176,15 +176,17 @@ BASE_RULES_JS = (
     media.replace(/(?<![\w-])\([^()]*\)/g, (f) => (/prefers-reduced-motion/.test(f) ? NEVER : other))).matches);
   const { rules, keyframes, unread } = readRules(onlyWithMotion);
 
+  const unset = (style, p) => style.getPropertyValue(p) === 'initial'
+    || (p.startsWith('background-position') && style.getPropertyValue(p) === '0%' && style.getPropertyValue('background') !== '');
   const moving = new Set(keyframes
-    .filter((k) => [...k.cssRules].some((f) => [...f.style].some((p) => (MOVES.test(p) && f.style.getPropertyValue(p) !== 'initial') || (/filter$/.test(p) && /blur\(/.test(f.style.getPropertyValue(p))))))
+    .filter((k) => [...k.cssRules].some((f) => [...f.style].some((p) => (MOVES.test(p) && !unset(f.style, p)) || (/filter$/.test(p) && /blur\(/.test(f.style.getPropertyValue(p))))))
     .map((k) => k.name));
 
   const { scripted, rewritten, ran } = window.__motionLog;
   const TRANSFORMS = /^(transform|translate|scale|rotate)$/;
   const STATE = /\.([\w-]*-)?(open|opened|active|show|shown|visible|in|expanded|collapsed|closed|hidden|on|selected|current|entered|scrolled|stuck)(?![\w-])|\[(open|hidden|aria-|data-)/;
   const wanted = (p, only) => MOVES.test(p) && (!only || p === only || p.startsWith(only + '-'));
-  const places = (r, p) => !['', 'none', 'initial'].includes(r.style.getPropertyValue(p));
+  const places = (r, p) => !['', 'none'].includes(r.style.getPropertyValue(p)) && !unset(r.style, p);
   const lastClasses = (selector) => selector.split(',').flatMap((s) => s.trim().split(/[\s>+~]+/).pop().match(/\.(\\.|[\w-])+/g) || [])
     .map((c) => c.slice(1).replace(/\\/g, ''));
   const loose = rules.filter((r) => !r.held);
