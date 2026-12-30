@@ -1,8 +1,10 @@
 # #432 #733
+import base64
 import contextlib
 import importlib.util
 import io
 import os
+import pathlib
 import shutil
 import signal
 import subprocess
@@ -768,6 +770,30 @@ class TouchContexts(unittest.TestCase):
     def test_860_a_touch_context_in_a_browser_runner_never_launched_is_refused(self):
         with self.assertRaisesRegex(ValueError, "runner.py launched"):
             runner.new_context(types.SimpleNamespace, has_touch=True)
+
+
+class UnhintedText(unittest.TestCase):
+    FONT = pathlib.Path(HERE, "fixtures", "text", "quicksand.ttf")
+    ADVANCE = """async (font) => {
+      const face = new FontFace('web', `url(data:font/ttf;base64,${font})`);
+      document.fonts.add(await face.load());
+      const run = document.createElement('span');
+      run.style.font = '16px web';
+      run.textContent = 'n';
+      document.body.append(run);
+      return run.getBoundingClientRect().width;
+    }"""
+
+    def fraction(self, page):
+        font = base64.b64encode(self.FONT.read_bytes()).decode()
+        return page.evaluate(self.ADVANCE, font) % 1
+
+    def test_861_a_glyph_advance_keeps_its_fraction_of_a_pixel(self):
+        with runner.chromium() as browser:
+            for touch in (False, True):
+                with self.subTest(touch=touch):
+                    context = runner.new_context(browser, has_touch=touch)
+                    self.assertNotEqual(self.fraction(context.new_page()), 0)
 
 
 class OwningBrowser(unittest.TestCase):
