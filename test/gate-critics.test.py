@@ -310,6 +310,8 @@ class Run(Round):
         work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
         self.assertEqual([p.name for p in (work / "shots").iterdir()], ["01-art.png"])
         self.assertEqual(gate_critics.sheets_of(self.folder, NAME, listed[NAME]), 1)
+        self.write(f"{NAME}/parts/key-desktop-opened-1.png", "key")
+        self.assertEqual(gate_critics.sheets_of(self.folder, NAME, listed[NAME]), 2)
 
     def test_a_question_undeclared_or_named_by_hand_goes_to_the_hand_list(self):
         self.write("gate/look-1.txt", LOOK + "6. vault.load (script owed): quick?\n")

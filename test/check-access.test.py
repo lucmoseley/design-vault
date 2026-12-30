@@ -93,6 +93,7 @@ RUNS = (
     "details-link",
     "details-dark",
     "details-stuck",
+    "details-refuses",
     "refused-covered",
     "refused-resting-faint",
 )
@@ -1263,7 +1264,7 @@ class WalkStart(Browsed):  # #881
         page.evaluate(change, self.THREE_BUTTONS)
         if click:
             page.click(click)
-        answers = access.tab_walk(page, [])
+        answers = access.tab_walk(page, [], [])
         return page, {
             "unmeasured": answers["vault.focus"].unmeasured,
             **{
@@ -1659,15 +1660,25 @@ class Questions(unittest.TestCase):
     ):
         code, out, err, found = DONE["details-edges"]
         self.assertEqual(code, 1, out + err)
-        texts = [f["subject"] for f in found["answers"]["vault.contrast"]["faults"]]
-        self.assertIn("main > p:nth-of-type(1)", " ".join(texts))
-        self.assertIn(
-            ("opens a disclosure, and the Tab key never reaches it", True),
+        answers = found["answers"]
+        failed = sorted(q for q, a in answers.items() if a["answer"] == "fail")
+        self.assertEqual(
+            failed, ["vault.contrast", "vault.fill-text", "vault.keyboard"], out
+        )
+        self.assertEqual(
+            [f["subject"] for f in answers["vault.contrast"]["faults"]],
             [
-                (f["detail"], "details.outer" in f["subject"])
-                for f in found["answers"]["vault.keyboard"]["faults"]
+                "main > p:nth-of-type(1) > span.bare.pale",
+                "main > details.words:nth-of-type(1) > span.bare.pale",
+                "main > details.loose.pale:nth-of-type(2)",
+                "main > details.fill:nth-of-type(3)",
             ],
         )
+        [fill] = answers["vault.fill-text"]["faults"]
+        self.assertEqual(fill["subject"], "main > details.fill:nth-of-type(3)")
+        [unreached] = answers["vault.keyboard"]["faults"]
+        self.assertIn("details.outer", unreached["subject"])
+        self.assertIn("the Tab key never reaches it", unreached["detail"])
         self.assertEqual(self.notes("details-edges"), [])
 
     def test_927_a_click_only_box_in_a_closed_details_fails_keyboard_at_each_depth(
@@ -1682,6 +1693,21 @@ class Questions(unittest.TestCase):
         code, out, err, found = DONE["details-link"]
         self.assertEqual(code, 0, out + err)
         self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
+        self.assertEqual(self.notes("details-link"), [])
+
+    def test_927_a_details_the_page_shuts_again_leaves_its_questions_unmeasured(self):
+        code, out, err, found = DONE["details-refuses"]
+        unmeasured = {
+            qid
+            for qid, a in found["answers"].items()
+            if "was shut or hidden" in str(a.get("unmeasured"))
+        }
+        self.assertGreaterEqual(
+            unmeasured,
+            {"vault.contrast", "vault.control-edges", "vault.keyboard", "vault.focus"},
+            out + err,
+        )
+        self.assertNotIn("vault.pause", unmeasured)
 
     def test_927_what_a_closed_details_holds_is_judged_in_a_dark_scheme(self):
         found = sorted(self.only_fault("details-dark", "vault.theme-contrast"))

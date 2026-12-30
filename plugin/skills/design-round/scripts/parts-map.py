@@ -242,7 +242,7 @@ MAP_JS = (
     + r"""
 ([delegatedPaths, opened = null]) => {
 PATH_JS_HERE
-  const holds = (d, el) => d.contains(el) && !d.querySelector(':scope > summary')?.contains(el);
+HOLDS_JS_HERE
   const inScope = (el) => !opened || opened.some((d) => holds(d, el));
   const ACTION = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
     '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
@@ -408,12 +408,14 @@ PATH_JS_HERE
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
   const fragments = all.filter((el) => el.localName === 'a' && el.hasAttribute('href') && el.href.split('#')[0] === here && el.hash).map((el) => el.hash);
   const at = (i) => (typeof i === 'number' ? parts[i].path : i);
+  const taker = (i) => (typeof i === 'number' && !inScope(parts[i].el) ? label(parts[i].el) : at(i));
   const listed = parts.filter((p) => inScope(p.el)).map(({ el, ...p }) => ({
-    ...p, takenBy: p.takenBy.map(at), inside: p.inside === null ? null : at(p.inside), enclosedBy: p.enclosedBy === null ? null : at(p.enclosedBy),
+    ...p, takenBy: p.takenBy.map(taker), inside: p.inside === null ? null : at(p.inside), enclosedBy: p.enclosedBy === null ? null : at(p.enclosedBy),
   }));
   return { unread, fragments, parts: listed };
 }
 """.replace("PATH_JS_HERE", PATH_JS)
+    .replace("HOLDS_JS_HERE", details.HOLDS_JS)
     .replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS))
     .replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 )
@@ -434,7 +436,12 @@ KEY_JS = r"""
   document.documentElement.append(layer);
 }
 """
-OPEN_ALL_JS = "() => document.querySelectorAll('details').forEach((d) => { d.removeAttribute('name'); d.open = true; })"
+OPEN_ALL_JS = r"""
+() => {
+  for (const d of document.querySelectorAll('details')) { d.removeAttribute('name'); d.open = true; }
+  for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { a.cancel(); } }
+}
+"""
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
 
 SHOWN_JS = (
@@ -698,8 +705,12 @@ def mapped(browser, at):
         return found, unopened
 
 
+def key_image(viewport, n):
+    return f"key-{viewport}-opened-{n}.png"
+
+
 def map_opened(page, opened, paths):
-    conditions.settle_drawn(page)
+    conditions.settle(page)
     return page.evaluate(MAP_JS, [paths, opened])
 
 
@@ -711,9 +722,7 @@ def listed_in_every_state(page, name, paths):
         page, functools.partial(map_opened, paths=paths)
     )
     for n, more in enumerate((r for r in readings if r["parts"]), 1):
-        got["parts"] += [
-            p | {"image": f"key-{name}-opened-{n}.png"} for p in more["parts"]
-        ]
+        got["parts"] += [p | {"image": key_image(name, n)} for p in more["parts"]]
         got["fragments"] += more["fragments"]
     return got, unread
 
@@ -733,7 +742,7 @@ def draw_keys(page, out, name, listed, *, paths):
 
     def draw_state(page, opened):
         if map_opened(page, opened, paths)["parts"]:
-            image = f"key-{name}-opened-{next(shown)}.png"
+            image = key_image(name, next(shown))
             if image in images:
                 draw(image)
 

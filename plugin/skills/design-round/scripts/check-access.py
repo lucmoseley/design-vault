@@ -1250,8 +1250,7 @@ def stop_at(frame, back, entered):
 SHUT_NOTE = " is closed and holds a part a pointer can work, and the check could not open it: nothing in it was judged, for any question"
 
 
-def tab_walk(page, carousels, readings=None):
-    readings = [] if readings is None else readings
+def tab_walk(page, carousels, rings):
     sheets.add_css(page, "*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
@@ -1280,7 +1279,7 @@ def tab_walk(page, carousels, readings=None):
             if key == "Tab" and not stop["unreadable"]:
                 reading = keys.ring(stop["at"], stop["i"])
                 reading.update(i=stop["i"], main=stop["at"] == page.main_frame)
-                readings.append(reading)
+                rings.append(reading)
             if stop["subject"] in faults or (key != "Tab" and not stop["covered"]):
                 continue
             fault, undrawn = focus_fault(page, stop, key)
@@ -1296,7 +1295,7 @@ def tab_walk(page, carousels, readings=None):
     shut_notes = [
         f"{subject}{SHUT_NOTE}" for subject in page.evaluate("() => window.__shut")
     ]
-    walked = keys.walked(page, readings, unseen)
+    walked = keys.walked(page, rings, unseen)
     for judged in walked.values():
         judged.unmeasured.extend(cut)
     return {
@@ -1716,7 +1715,7 @@ def contrast_answers(page, at, texts, table):
     return found, readings
 
 
-OPENED_UNREAD = ("vault.contrast", "vault.target-size", "vault.keyboard", "vault.focus")
+NAME_AT_LOAD_JS = "() => document.querySelectorAll('details').forEach((d) => { d.__label = label(d); })"
 
 
 def opened_states(browser, at, width, read, **options):
@@ -1729,9 +1728,10 @@ def opened_states(browser, at, width, read, **options):
         **options,
     ) as page:
         conditions.settle_drawn(page)
+        page.evaluate(prelude.labelled_js(NAME_AT_LOAD_JS))
 
         def settled(page):
-            conditions.settle_drawn(page)
+            conditions.settle(page)
             return read(page)
 
         return details.read_each_scoped(page, settled)
@@ -1743,12 +1743,12 @@ def read_opened(page, at, rings):  # ruling:R927-3
     merge(measured, tab_walk(page, at.carousels, rings))
     answered, readings = judge(got, shots, measured, at.table)
     opened = page.evaluate(
-        prelude.labelled_js("() => window.__scope.map((d) => label(d))")
+        prelude.labelled_js("() => window.__scope.map((d) => d.__label ?? label(d))")
     )
     return answered, readings + contrast_readings, opened
 
 
-def read_opened_scheme(page, at, table):
+def read_scheme(page, at, table):
     got, shots = read_texts(page, at.logotype)
     judged, readings = judge(got, shots, {}, table)
     measured, contrast_readings = contrast_answers(page, at, None, table)
@@ -1771,17 +1771,14 @@ def theme_answer(browser, at, width, *, light, answered, readings):
                 continue
             shipped.append(name)
             table = contrasts.scheme_table(name, at.table)
-            got, shots = read_texts(page, at.logotype)
-            judged, judge_readings = judge(got, shots, {}, table)
-            measured, contrast_readings = contrast_answers(page, at, None, table)
+            judged, measured, dark = read_scheme(page, at, table)
             found = [contrasts.scheme(name, judged, measured, answered)]
-            dark = judge_readings + contrast_readings
             if details.has_shut(page):
                 opened, unread = opened_states(
                     browser,
                     at,
                     width,
-                    functools.partial(read_opened_scheme, at=at, table=table),
+                    functools.partial(read_scheme, at=at, table=table),
                     **options,
                 )
                 out.unmeasured.extend(unread)
@@ -1852,6 +1849,7 @@ def viewport_answers(browser, at, name, width):
         shut = details.has_shut(page)
         rings = []
         merge(measured, tab_walk(page, at.carousels, rings))
+        standing = set(measured)
         driven, measured["vault.pause"] = motion_answers(
             page.context, at.url, at.carousels, mouse=name == "desktop"
         )
@@ -1869,8 +1867,9 @@ def viewport_answers(browser, at, name, width):
             shown.update(labels)
         notes = answered["vault.keyboard"].notes
         notes[:] = [n for n in notes if n.removesuffix(SHUT_NOTE) not in shown]
-        for qid in OPENED_UNREAD:
-            answered[qid].unmeasured.extend(unread)
+        for qid, judged in answered.items():
+            if qid in standing or qid not in {*driven, "vault.pause"}:
+                judged.unmeasured.extend(unread)
     answered["vault.theme-contrast"] = theme_answer(
         browser,
         at,

@@ -1,3 +1,4 @@
+import functools
 import json
 import os
 import sys
@@ -10,6 +11,7 @@ import siblings  # noqa: E402
 
 answering = siblings.load(HERE, "access-answers.py")
 conditions = siblings.load(HERE, "conditions.py")
+details = siblings.load(HERE, "drive-details.py")
 prelude = siblings.load(HERE, "access-page.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -145,13 +147,11 @@ def run(browser, at):
             ) as page:
                 looping = max(looping, conditions.settle_drawn(page))
                 states = [judged(page, pointer, script)]
-                if prelude.details.has_shut(page):
-
-                    def read(page, pointer=pointer, script=script):
-                        conditions.refuse_failed_faces(page)
-                        return judged(page, pointer, script)
-
-                    opened, unread = prelude.details.read_each_scoped(page, read)
+                if details.has_shut(page):
+                    opened, unread = details.read_each_scoped(
+                        page,
+                        functools.partial(judged, pointer=pointer, script=script),
+                    )
                     states += [*opened, answering.Judged([], unread, [], [])]
                 for state in states:
                     for into, got in zip(mine, state, strict=True):

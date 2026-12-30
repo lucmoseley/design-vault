@@ -171,6 +171,7 @@ def sheets_of(folder, name, listed):
                 count += sum(d["sheets"] for d in read(path)["devices"])
             else:
                 count += 1
+    count += sum(1 for _ in (folder / name / "parts").glob("key-*-opened-*.png"))
     return count + sum(1 for d in ("sheet", "look") for _ in _pngs(folder / name / d))
 
 
