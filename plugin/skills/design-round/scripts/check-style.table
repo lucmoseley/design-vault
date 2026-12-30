@@ -37,12 +37,12 @@ define $in-column = between 45 and 65
 define $past-column = > 65
 define $hyphenate-under = < 40
 define $unhyphenated-from = >= 50
-define $judged-apart = p, li, dd, blockquote, pre, h1, h2, h3, h4, h5, h6, button, select, textarea, [role=button]
+define $judged-apart = p, li, dd, blockquote, pre, h1, h2, h3, h4, h5, h6, button, [role=button]
 define $not-in-cell = $judged-apart, figcaption, caption
 define $not-in-text-cell = $not-in-cell, dt, th
-define $cell = css:dt, td, th, :is(dt, td, th) :not(:is($not-in-cell), :is($not-in-cell) *)
-define $text-cell = css:td, td :not(:is($not-in-text-cell), :is($not-in-text-cell) *)
-define $caption = css:figcaption, caption, :is(figcaption, caption) :not(:is($judged-apart), :is($judged-apart) *)
+define $cell = css:dt, td, th, :is(dt, td, th) :not(:is(dt, td, th) :is($not-in-cell), :is(dt, td, th) :is($not-in-cell) *)
+define $text-cell = css:td, td :not(td :is($not-in-text-cell), td :is($not-in-text-cell) *)
+define $caption = css:figcaption, caption, :is(figcaption, caption) :not(:is(figcaption, caption) :is($judged-apart), :is(figcaption, caption) :is($judged-apart) *)
 # guess, #932
 define $hyphenated-script-word = [^\s\w]*(?:(?![\u0590-\u08ff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af])[^\W\d_]){2,}[^\s\w]*
 define $hyphenable = where passage-text matches (?<!\S)$hyphenated-script-word\s+$hyphenated-script-word(?!\S)

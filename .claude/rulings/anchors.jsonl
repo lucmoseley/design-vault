@@ -24,9 +24,9 @@
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.forced-colour-edges | css:input[type=file] where style:border-top-width = 0px | style:border-top-width of ::file-selector-button | > 0px", "ids": ["R897-2"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $not-in-cell = $judged-apart, figcaption, caption", "ids": ["R932-3"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $not-in-text-cell = $not-in-cell, dt, th", "ids": ["R932-3"]}
-{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $cell = css:dt, td, th, :is(dt, td, th) :not(:is($not-in-cell), :is($not-in-cell) *)", "ids": ["R932-3"]}
-{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $text-cell = css:td, td :not(:is($not-in-text-cell), :is($not-in-text-cell) *)", "ids": ["R932-3"]}
-{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $caption = css:figcaption, caption, :is(figcaption, caption) :not(:is($judged-apart), :is($judged-apart) *)", "ids": ["R932-3"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $cell = css:dt, td, th, :is(dt, td, th) :not(:is(dt, td, th) :is($not-in-cell), :is(dt, td, th) :is($not-in-cell) *)", "ids": ["R932-3"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $text-cell = css:td, td :not(td :is($not-in-text-cell), td :is($not-in-text-cell) *)", "ids": ["R932-3"]}
+{"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $caption = css:figcaption, caption, :is(figcaption, caption) :not(:is(figcaption, caption) :is($judged-apart), :is(figcaption, caption) :is($judged-apart) *)", "ids": ["R932-3"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "define $hyphenable = where passage-text matches (?<!\\S)$hyphenated-script-word\\s+$hyphenated-script-word(?!\\S)", "ids": ["R932-3"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.type-leading | $cell where passage-lines >= 2 | $wrapped-leading", "ids": ["R932-3"]}
 {"path": "plugin/skills/design-round/scripts/check-style.table", "text": "vault.type-leading | css:figcaption, caption | $per-em | between 1.3 and 1.43", "ids": ["R932-3"]}

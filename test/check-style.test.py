@@ -1541,6 +1541,20 @@ class RecordsOnAPage(unittest.TestCase):
                         got = self.finding(rid, HELD_IN[tag] % text, css=css)
                         self.assertEqual(got["misses"], [])
 
+    def test_a_wrapper_in_a_cell_is_judged_wherever_the_table_or_figure_sits_932(self):
+        wrapper = f'<span id="set">{TALE} {TALE}</span>'
+        css = f"{UNDER_40_A_LINE} #set {{ display: block; text-align: center; line-height: 1.1 }}"
+        for around in ("<ul><li>%s</li></ul>", "<blockquote>%s</blockquote>"):
+            for tag, held in HELD_IN.items():
+                for rid, judged in (
+                    ("vault.centred-text", HELD_IN),
+                    ("vault.type-leading", ("dt", "td", "th")),
+                    ("vault.hyphens-body", ("td",)),
+                ):
+                    with self.subTest(tag, around=around, rid=rid):
+                        _, got = self.missed(rid, around % held % wrapper, css=css)
+                        self.assertEqual("span#set" in got, tag in judged, got)
+
     def test_a_cells_own_text_and_its_block_are_each_judged_932(self):
         for own, inner, want in ((1.1, 1.5, {"td#in"}), (1.5, 1.1, {"div#set"})):
             with self.subTest(own=own, inner=inner):
@@ -1562,18 +1576,32 @@ class RecordsOnAPage(unittest.TestCase):
                     self.assertEqual(got["misses"], [])
 
     def test_text_a_cell_holds_under_another_name_is_not_the_cells_932(self):
-        css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center }}"
-        for held in ("h3", "button", "pre"):
-            for rid in (
-                "vault.type-leading",
-                "vault.centred-text",
-                "vault.hyphens-body",
-            ):
-                with self.subTest(held, rid=rid):
-                    block = f'<{held} style="white-space: normal">{TALE}</{held}>'
-                    _, got = self.missed(rid, HELD_IN["td"] % block, css=css)
-                    heading = held == "h3" and rid == "vault.type-leading"
-                    self.assertEqual(got, ["td#in > h3"] if heading else [])
+        prose = {"p", "li", "dd", "blockquote"}
+        headings = {"h1", "h2", "h3", "h4", "h5", "h6"}
+        captions, cells = {"figcaption", "caption"}, {"dt", "th"}
+        inside = {"li": "<ul>%s</ul>", "dd": "<dl>%s</dl>", "dt": "<dl>%s</dl>"}
+        inside |= {"th": "<table><tr>%s</tr></table>", "caption": "<table>%s</table>"}
+        inside |= {"figcaption": "<figure>%s</figure>"}
+        held = "".join(
+            inside.get(name, "%s")
+            % f'<{name} id="own-{name}">{TALE} {TALE}<span id="set-{name}">{TALE} {TALE}</span></{name}>'
+            for name in sorted(prose | headings | captions | cells | {"pre", "button"})
+        )
+        held += f'<div role="button" id="own-role">{TALE}<span id="set-role">{TALE}</span></div>'
+        css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center; white-space: normal }}"
+        for rid, own, wrapped in (
+            ("vault.centred-text", prose | captions | cells, captions | cells),
+            ("vault.type-leading", prose | headings | captions | cells, cells),
+            ("vault.hyphens-body", prose, set()),
+        ):
+            with self.subTest(rid):
+                _, got = self.missed(
+                    rid, HELD_IN["td"] % held, css=f"{css} span {{ display: block }}"
+                )
+                names = {n.split("#")[-1] for n in got}
+                self.assertEqual(
+                    names, {f"own-{n}" for n in own} | {f"set-{n}" for n in wrapped}
+                )
 
     def test_a_cell_with_no_words_to_hyphenate_is_not_asked_to_932(self):
         for name, text in (

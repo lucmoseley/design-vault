@@ -482,6 +482,28 @@ class Reads(unittest.TestCase):
         )
         self.assertIsNone(got["b#w"][0])
 
+    def test_text_that_does_not_run_level_is_no_passage_932(self):
+        for style, want in (
+            ("transform:translateX(4px)", 3),
+            ("writing-mode:vertical-rl", None),
+            ("transform:rotate(-90deg)", None),
+            ("rotate:-90deg", None),
+        ):
+            for name, body in (
+                ("on it", "<div id=w style='width:10ch;%s'>%s</div>"),
+                (
+                    "around it",
+                    "<div style='%s'><div id=w style='width:10ch'>%s</div></div>",
+                ),
+            ):
+                with self.subTest(style, where=name):
+                    (got,) = values(
+                        "data:text/html,<body style='font:16px monospace'>"
+                        + body % (style, "aaaa bbbb cccc dddd eeee"),
+                        "A | css:#w | passage-lines | >= 0",
+                    )
+                    self.assertEqual(got["div#w"][0], want)
+
     def test_a_small_word_beside_a_large_one_is_on_its_line_932(self):
         small = "<small style='font-size:12px'>a night</small>"
         cap = "<style>div{width:10ch}div::first-letter{float:left;font-size:60px;line-height:1}</style>"
