@@ -115,7 +115,7 @@ Record: `vault.pane-top-line`.
 
 Record: `vault.table-align`.
 
-- **Why.** Right-aligned numbers at one precision put units under units, so magnitude can be compared down a column (Rutter, GOV.UK); `vault.figures` gives them the tabular figures that keep digits in line. Text reads best from a fixed left edge, in a table as anywhere. A heading aligned as its data sits over it. USWDS gives no right alignment to figures nobody adds up, such as a phone number or a date.
+- **Why.** Right-aligned numbers at one precision put units under units, so magnitude can be compared down a column (Rutter, GOV.UK); `vault.figures` gives them the tabular figures that keep digits in line. Text reads best from a fixed left edge, in a table as anywhere. A heading aligned as its data sits over it. USWDS gives no right alignment to figures nobody adds up, such as a phone number or a date. A dash, N/A or label standing where a number would be sits at the numbers' edge, so the column keeps one edge; a house reading.
 - **Trade-off.** Decimal alignment has no dependable CSS yet (Rutter); padding values to one precision does the same job.
 - **Clash.** Butterick allows a heading aligned against its data where it looks better, and right-aligns invoice numbers; the house follows Rutter, GOV.UK and MDN for headings, and leaves IDs to the project.
 

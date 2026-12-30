@@ -28,17 +28,21 @@ part:
   page's commonest text colour.
 
 Where the page listens on the window, the document or an element with others
-inside it, each width is loaded once more, its requests refused and the
-measured load left alone, and each shown element outside the native controls
-is sent the events that count as acting. An element is acted on by delegation
-where a handler tests it and the test comes out true: `closest` returns it,
-`matches` or `classList.contains` is true of it, or a `dataset`,
-`getAttribute` or `hasAttribute` read finds a value on it. It counts only
-where it holds or is the event's target and sits strictly inside what is
-listening, never the body or the root. The handler is stopped there, before it
-acts. Not seen: a handler that identifies its element another way (`tagName`,
-`id`, `parentNode`, jQuery's delegated matching of a class). Read as acting:
-an element a handler matches only to ignore, where it holds no other part. A
+inside it, each width is loaded once more, the measured load left alone, and
+each shown element outside the native controls is sent the events that count
+as acting, with requests refused and history held still. An element is acted
+on by delegation where a handler tests it and the test comes out true:
+`closest` returns it, `matches` or `classList.contains` is true of it, or a
+`dataset` read finds a value on it, as does `getAttribute` or `hasAttribute`
+of anything but `class` and `id`. It counts only where it holds or is the
+event's target, is never tested true for a target outside it, and sits
+strictly inside what is listening, never the body or the root. Of nested
+elements one `matches` selector finds, only the outermost counts. The handler
+is stopped there, before it acts. Not seen: a handler that identifies its
+element another way (`tagName`, `id`, `parentNode`, jQuery's delegated
+matching of a tag or class), and whatever a handler tests after its first true
+test, such as the rows behind a guard on their wrapper. Read as acting: an
+element a handler matches only to ignore, where it holds no other part. A
 handler that matches nothing runs to its end in that load.
 
 What a closed <details> holds, all but its first <summary>, is not drawn, so
@@ -125,6 +129,11 @@ ANSWER_MS = 5000  # guess, #863
 OWN_ROUTES = 5  # guess, #863
 CLOCK_LEAD_S = 60  # guess, #863
 
+PATH_JS = """
+  const pathOf = (el) => { const p = []; for (let e = el; e.parentElement; e = e.parentElement) p.unshift([...e.parentElement.children].indexOf(e)); return p; };
+  const atPath = (path) => path.reduce((e, i) => e?.children[i], document.documentElement);
+"""
+
 LISTEN_JS = r"""
 (() => {
   const TYPES = new Set(ACT_EVENTS_JSON);
@@ -144,34 +153,39 @@ ABOVE_JS = r"""
 
 PROBE_JS = r"""
 (() => {
+PATH_JS_HERE
   const STOP = {};
   const contains = Node.prototype.contains;
   const lists = new WeakMap();
-  const found = new Set();
+  const found = new Map();
+  const elsewhere = new Set();
   let target = null;
-  const acted = (el) => {
+  const record = (el, selector) => {
     const by = window.event?.currentTarget;
-    if (!target || !by || el === document.body || el === document.documentElement || !contains.call(el, target)) return;
+    if (!target || !by || !el.isConnected || el === document.body || el === document.documentElement) return;
+    const key = pathOf(el).join(' ');
+    if (!contains.call(el, target)) { elsewhere.add(key); return; }
     if (by !== window && by !== document && (by === el || !contains.call(by, el))) return;
-    found.add(el);
+    found.set(key, selector);
     throw STOP;
   };
   const watch = (name, test) => {
     const real = Element.prototype[name];
     Element.prototype[name] = function (...args) {
       const got = real.apply(this, args);
-      if (test(got)) acted(name === 'closest' ? got : this);
+      if (test(got, args[0])) record(name === 'closest' ? got : this, name === 'matches' ? args[0] : null);
       return got;
     };
   };
+  const names = (attribute) => !['class', 'id'].includes(String(attribute).toLowerCase());
   watch('closest', (got) => got !== null);
   watch('matches', (got) => got);
-  watch('getAttribute', (got) => got !== null);
-  watch('hasAttribute', (got) => got);
+  watch('getAttribute', (got, attribute) => got !== null && names(attribute));
+  watch('hasAttribute', (got, attribute) => got && names(attribute));
   const has = DOMTokenList.prototype.contains;
   DOMTokenList.prototype.contains = function (token) {
     const got = has.call(this, token);
-    if (got && lists.has(this)) acted(lists.get(this));
+    if (got && lists.has(this)) record(lists.get(this), null);
     return got;
   };
   const wrap = (proto, name, give) => {
@@ -179,15 +193,13 @@ PROBE_JS = r"""
     Object.defineProperty(proto, name, { ...real, get() { return give(this, real.get.call(this)); } });
   };
   wrap(Element.prototype, 'classList', (el, list) => { lists.set(list, el); return list; });
-  const reading = (el, data) => new Proxy(data, {
+  wrap(HTMLElement.prototype, 'dataset', (el, data) => new Proxy(data, {
     get: (all, key) => {
       const got = Reflect.get(all, key);
-      if (got !== undefined && Object.hasOwn(all, key)) acted(el);
+      if (got !== undefined && Object.hasOwn(all, key)) record(el, null);
       return got;
     },
-  });
-  wrap(HTMLElement.prototype, 'dataset', reading);
-  wrap(SVGElement.prototype, 'dataset', reading);
+  }));
   for (const [type, key] of [['error', 'error'], ['unhandledrejection', 'reason']]) {
     addEventListener(type, (e) => {
       if (e[key] !== STOP) return;
@@ -198,28 +210,34 @@ PROBE_JS = r"""
   const kindOf = (type) => (type.startsWith('pointer') ? PointerEvent : type.startsWith('touch') ? window.TouchEvent || Event : MouseEvent);
   window.__partsMapProbe = () => {
     window.open = () => null;
+    history.back = history.forward = history.go = () => {};
     const NATIVE = 'a[href], button, input, select, textarea, summary, iframe';
-    const pathOf = (el) => { const p = []; for (let e = el; e.parentElement; e = e.parentElement) p.unshift([...e.parentElement.children].indexOf(e)); return p; };
-    const paths = new Map([...document.body.querySelectorAll('*')]
+    const paths = [...document.body.querySelectorAll('*')]
       .filter((el) => !el.closest(NATIVE) && !el.closest('svg') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-      .map((el) => [el, pathOf(el)]));
-    for (const el of paths.keys()) {
+      .map(pathOf);
+    for (const path of paths) {
       for (const type of ACT_EVENTS_JSON) {
+        const el = atPath(path);
+        if (!el) break;
         const event = new (kindOf(type))(type, { bubbles: true, cancelable: true, composed: true });
         target = el;
         el.dispatchEvent(event);
         target = null;
       }
     }
-    return [...found].map((el) => paths.get(el)).filter(Boolean);
+    const nested = (key, selector) => selector !== null && [...found].some(([outer, same]) => same === selector && key.startsWith(outer + ' '));
+    return [...found].filter(([key, selector]) => !elsewhere.has(key) && !nested(key, selector)).map(([key]) => key.split(' ').map(Number));
   };
 })();
-""".replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
+""".replace("PATH_JS_HERE", PATH_JS).replace(
+    "ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS)
+)
 
 MAP_JS = (
     flow.LABEL_JS
     + r"""
-() => {
+(delegatedPaths) => {
+PATH_JS_HERE
   const ACTION = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
     '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
     '[role=option], [role=combobox], [role=slider], [role=textbox], iframe';
@@ -239,7 +257,7 @@ MAP_JS = (
   };
   const all = [...document.body.querySelectorAll('*')].filter((el) => !el.closest('svg') || el.localName === 'svg');
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
-  const delegated = new Set((window.__partsMapDelegated || []).map((path) => path.reduce((e, i) => e?.children[i], document.documentElement)));
+  const delegated = new Set(delegatedPaths.map(atPath));
   const marked = all.filter((el) => (el.matches(ACTION) || listened(el) || delegated.has(el)) && !disabled(el) && shown(el)); // ruling:R925-1
   const showsPointer = (el) => /(^|\s)pointer$/.test(css(el).cursor);
   const holdsPart = (el) => marked.some((o) => o !== el && el.contains(o));
@@ -324,7 +342,6 @@ MAP_JS = (
   };
 
   const parts = [];
-  const pathOf = (el) => { const p = []; for (let e = el; e.parentElement; e = e.parentElement) p.unshift([...e.parentElement.children].indexOf(e)); return p; };
   for (const el of all) {
     let listed = null;
     if (actable.has(el)) listed = [];
@@ -386,9 +403,9 @@ MAP_JS = (
   const fragments = all.filter((el) => el.localName === 'a' && el.hasAttribute('href') && el.href.split('#')[0] === here && el.hash).map((el) => el.hash);
   return { unread, fragments, parts: parts.map(({ el, ...p }) => p) };
 }
-""".replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS)).replace(
-        "ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS)
-    )
+""".replace("PATH_JS_HERE", PATH_JS)
+    .replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS))
+    .replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 )
 
 KEY_JS = r"""
@@ -465,11 +482,7 @@ SHOWN_JS = (
 )
 FOLLOW_JS = "(target) => { location.href = location.href.split('#')[0] + target; }"
 TO_TOP_JS = "() => scrollTo({ top: 0, left: 0, behavior: 'instant' })"
-PLACE_JS = """(el) => {
-  const places = [];
-  for (let e = el; e.parentElement; e = e.parentElement) places.unshift([...e.parentElement.children].indexOf(e));
-  return 'frame at ' + places.join(' ');
-}"""
+PLACE_JS = "(el) => {" + PATH_JS + "return 'frame at ' + pathOf(el).join(' '); }"
 
 
 class Load(typing.NamedTuple):
@@ -658,13 +671,9 @@ def mapped(browser, at):
             conditions.settle(page)
             above = page.evaluate(ABOVE_JS)
             conditions.refuse_failed_faces(page)
-            if above:
-                page.evaluate(
-                    "(paths) => { window.__partsMapDelegated = paths; }",
-                    delegated(browser, at, width),
-                )
+            paths = delegated(browser, at, width) if above else []
             pages.append(page)
-            found.append((name, page.evaluate(MAP_JS)))
+            found.append((name, page.evaluate(MAP_JS, paths)))
         parts = number(found)
         for page, (name, got) in zip(pages, found, strict=True):
             boxes = [[parts_id, p["box"]] for parts_id, p in ids_at(parts, got)]

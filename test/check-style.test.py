@@ -1532,7 +1532,14 @@ class RecordsOnAPage(unittest.TestCase):
             return f'{head}{price}<tr><td>Attic</td><td class="{side}" id="c">{text}</td></tr>'
 
         column = ["table#t column 2"]
-        for name, body, want in (
+
+        def column_of(*cells, side="n"):
+            return head + "".join(
+                f'<tr><td>Attic</td><td class="{side}">{text}</td></tr>'
+                for text in cells
+            )
+
+        for name, body, want, *direction in (
             ("a zero-width space", cell("&#8203;", ""), []),
             ("a soft hyphen", cell("&shy;", ""), []),
             ("visually-hidden text", cell('<span class="sr">none</span>', ""), []),
@@ -1574,6 +1581,63 @@ class RecordsOnAPage(unittest.TestCase):
             ),
             ("right and end", cell("£55", "r"), []),
             (
+                "a zero-width space inside a number",
+                cell("£5&#8203;5", ""),
+                ["td#c", *column],
+            ),
+            ("text at no size", cell('<span style="font-size: 0">x</span>', ""), []),
+            (
+                "text set off the page",
+                cell('<div style="text-indent: -9999px">x</div>', ""),
+                [],
+            ),
+            (
+                "the body of a closed details",
+                cell("<details><summary>£55</summary>a night</details>", ""),
+                ["td#c", *column],
+            ),
+            (
+                "a number in a box of no display",
+                cell('<span style="display: contents">£55</span>', ""),
+                ["td#c", *column],
+            ),
+            ("numbers in two blocks", cell("<div>4</div><div>0</div>", ""), column),
+            (
+                "a text column with one number",
+                '<tr><td class=n id="a">Gas</td></tr><tr><td class=n>3</td></tr><tr><td class=n id="b">Yes</td></tr>',
+                ["td#a", "td#b"],
+            ),
+            (
+                "two numbers beside Free and N/A",
+                column_of("£40", "£50", "Free", "N/A"),
+                [],
+            ),
+            ("two dashes under one price", column_of("£40", "&mdash;", "&mdash;"), []),
+            (
+                "a word across a number column",
+                column_of("£40", "&mdash;") + "<tr><td colspan=2>Upstairs</td></tr>",
+                [],
+            ),
+            (
+                "two heading rows over a number column",
+                "<tr><th>Stay</th><th class=n>Per night</th></tr>"
+                + column_of("£40", "&mdash;"),
+                [],
+            ),
+            ("a dash under a bare thousand", column_of("1200", "&mdash;"), []),
+            ("a dash under a unit", column_of("12 kg", "&mdash;"), []),
+            ("a dash under another currency", column_of("40 €", "&mdash;"), []),
+            (
+                "text of its own direction",
+                "<tr><td>Anna Reid</td></tr><tr><td dir=auto>&#1513;&#1500;&#1493;&#1501;</td></tr>",
+                [],
+            ),
+            (
+                "an align of center",
+                '<tr><td align="center">4 2</td></tr><tr><td style="text-align: center">4 2</td></tr>',
+                [],
+            ),
+            (
                 "align attributes",
                 '<tr><td align="left">Garden</td><td align="right">£40</td></tr>'
                 "<tr><td>Attic</td><td class=n>£55</td></tr>",
@@ -1583,16 +1647,34 @@ class RecordsOnAPage(unittest.TestCase):
                 "left against start, right to left",
                 "<tr><th class=l>Room</th></tr><tr><td>Attic</td></tr>",
                 ["table#t column 1"],
+                "rtl",
+            ),
+            (
+                "words all set left, right to left",
+                '<tr><td class=l id="c">Attic</td></tr>',
+                ["td#c"],
+                "rtl",
+            ),
+            (
+                "numbers at the end, right to left",
+                "<tr><th class=l>Price</th></tr><tr><td class=l>£40</td></tr><tr><td class=n>£55</td></tr>",
+                [],
+                "rtl",
             ),
         ):
             with self.subTest(name):
-                direction = " dir=rtl" if name.endswith("right to left") else ""
                 _, misses = self.missed(
                     "vault.table-align",
-                    f'<table id="t"{direction}>{body}</table>',
+                    f'<table id="t" dir="{(direction or ["ltr"])[0]}">{body}</table>',
                     css=css,
                 )
                 self.assertEqual(misses, want)
+
+    def test_an_align_attribute_centres_text_as_its_keyword_does_936(self):
+        self.answers(
+            "vault.text-align",
+            {("", '<p align="center">Quiet rooms</p>'): "pass"},
+        )
 
     def answer_and_reads(self, rid, body, css="", *, parts=None):
         got = self.finding(rid, body, css=css, parts=parts, widths=(1024,))

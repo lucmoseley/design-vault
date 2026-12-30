@@ -1,0 +1,12 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated within</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, p, button { padding: 12px }
+  .row { cursor: pointer }
+</style>
+<div class="row">Hostel A <em>Beach</em></div>
+<button>Add a hostel</button>
+<script>document.addEventListener('click', (e) => { if (e.target.matches('.row, .row *')) document.title = 'picked'; });</script>
