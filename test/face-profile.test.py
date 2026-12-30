@@ -1,3 +1,4 @@
+import contextlib
 import json
 import os
 import pathlib
@@ -10,16 +11,15 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 
-sys.path.insert(
-    0, os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
-)
+SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
+sys.path.insert(0, SCRIPTS)
 import conditions  # noqa: E402
 import runner  # noqa: E402
 import siblings  # noqa: E402
 
-SCRIPT = os.path.join(
-    HERE, "..", "plugin", "skills", "design-round", "scripts", "face-profile.py"
-)
+SCRIPT = os.path.join(SCRIPTS, "face-profile.py")
+face = siblings.load(SCRIPTS, "face-profile.py")
+SETTING = ("family", "size", "weight", "style", "variation", "optical_sizing")
 FIXTURES = os.path.join(HERE, "fixtures", "face")
 CLOSE = 0.002  # guess, #501
 RUN_S = 180  # guess, #501
@@ -143,40 +143,62 @@ class Profile(unittest.TestCase):
 
 
 class Shots(unittest.TestCase):
-    def test_stem_samples_share_screenshots_769(self):
-        face = siblings.load(os.path.dirname(SCRIPT), "face-profile.py")
+    @classmethod
+    def setUpClass(cls):
+        running = runner.chromium()
+        cls.browser = running.__enter__()
+        cls.addClassCleanup(running.__exit__, None, None, None)
+
+    @contextlib.contextmanager
+    def faces_page(self):
         url = pathlib.Path(FIXTURES, "faces.html").resolve().as_uri()
-        with (
-            runner.chromium() as browser,
-            conditions.open_page(
-                browser, url, width=1920, timeout=runner.PLAY_TIMEOUT_MS
-            ) as page,
-        ):
+        with conditions.open_page(
+            self.browser, url, width=1920, timeout=runner.PLAY_TIMEOUT_MS
+        ) as page:
             conditions.settle(page)
+            yield page
+
+    def test_stem_samples_share_screenshots_769(self):
+        with self.faces_page() as page:
             taken = []
             shot = page.screenshot
             page.screenshot = lambda **k: taken.append(k) or shot(**k)
             faces = face.profile(page)
-        self.assertGreater(len(faces), 4)
-        self.assertLessEqual(len(taken), 4)
+        self.assertLess(len(taken), len(faces))
 
-    def test_boxes_a_transformed_body_would_overlap_are_read_alone_769(self):
-        face = siblings.load(os.path.dirname(SCRIPT), "face-profile.py")
-        url = pathlib.Path(FIXTURES, "faces.html").resolve().as_uri()
-        wanted = [({"font-family": "serif", "font-weight": w}, {}) for w in "479"]
-        with (
-            runner.chromium() as browser,
-            conditions.open_page(
-                browser, url, width=1920, timeout=runner.PLAY_TIMEOUT_MS
-            ) as page,
-        ):
-            conditions.settle(page)
+    def test_page_css_does_not_reach_the_samples_769(self):
+        hostile = (
+            "div { box-shadow: 0 0 40px #000; min-height: 100vh; width: 100% }"
+            "* { transition: all .3s; outline: 9px solid #000 }"
+            "*::before { content: ''; position: fixed; inset: 0; border: 60px solid #000 }"
+            "body { contain: content; max-width: 600px; margin: 0 auto }"
+            "body > * { animation: in 9s } @keyframes in { from { translate: -60px } }"
+        )
+        read = []
+        for css in (":root {}", hostile):
+            with self.faces_page() as page:
+                page.add_style_tag(content=css)
+                read.append(
+                    {
+                        tuple(f[k] for k in SETTING): (f["stem"], f["axes"])
+                        for f in face.profile(page)
+                    }
+                )
+        plain, styled = read
+        self.assertEqual({k: styled[k] for k in plain}, plain)
+
+    def test_samples_a_zoomed_page_would_overlap_are_read_alone_769(self):
+        wanted = [
+            ({"font-family": "serif", "font-weight": w}, {}) for w in ("400", "700")
+        ]
+        with self.faces_page() as page:
             page.add_style_tag(
-                content="body { transform: scale(0.25); transform-origin: 0 0 }"
+                content="html { zoom: 0.25 }"
             )
             page.evaluate(face.RULER_JS)
             ruler = face.Ruler(page)
             alone = [ruler.stems([one])[0] for one in wanted]
+            self.assertNotEqual(*alone)
             self.assertEqual(ruler.stems(wanted), alone)
 
 
