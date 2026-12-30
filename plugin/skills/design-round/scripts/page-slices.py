@@ -32,7 +32,8 @@ EXITS 0 written / 2 the arguments are wrong, or DIR holds a slices.json this
 script did not write / 3 Playwright, its browser or
 Pillow is missing / 4 the page did not render in time / 5 the browser refused
 the page / 6 the page cannot be sliced: a web face never loaded, it
-answered an HTTP error, it does not stay where it is scrolled, its fixed bars
+answered an HTTP error, it drew nothing at a
+device, it does not stay where it is scrolled, its fixed bars
 leave no room between them, or it never ends / 7 a call hung that would never
 return. Exits 0 and 6 print on stdout; the rest print on stderr.
 """
@@ -307,6 +308,14 @@ def every_place(page, scrollers):
             yield {"scrolls": name, **seen}
 
 
+def one_colour(folder, slices):
+    seen = set()
+    for s in slices:
+        with Image.open(os.path.join(folder, s["file"])) as im:
+            seen.add(im.convert("RGB").getextrema())
+    return len(seen) == 1 and all(low == high for low, high in seen.pop())
+
+
 def shoot(browser, at, device, folder, *, stamp):
     slices = []
     with opened(browser, at, device) as page:
@@ -316,6 +325,10 @@ def shoot(browser, at, device, folder, *, stamp):
             file = f"slice-{named(device)}-{n:02d}-{stamp}.png"
             still = settled_shot(page, os.path.join(folder, file))
             slices.append({"n": n, "file": file, "still": still, **seen})
+    if one_colour(folder, slices):
+        raise UnmeasurableError(
+            [f"drew nothing at {named(device)}: every slice is the same flat colour"]
+        )
     return {"device": named(device), "slices": slices}
 
 
