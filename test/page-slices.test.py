@@ -28,6 +28,8 @@ STRIPE = 4
 RED, BLUE, GREEN = (255, 0, 0), (0, 0, 255), (0, 255, 0)
 HEADER = "<header style='position:sticky;top:0;height:60px;background:#f00;z-index:1'></header>"
 FOOTBAR = "<nav style='position:fixed;bottom:0;left:0;right:0;height:50px;background:#00f'></nav>"
+# A test that reads one flat colour down a column draws this beside it.
+MARK = "<u style='position:fixed;left:100px;top:300px;width:9px;height:9px;background:#fff;z-index:1'></u>"
 
 
 def colour(n):
@@ -103,11 +105,32 @@ class Slices(unittest.TestCase):
     def assert_ground(self, css, cases):
         for flags, ground in cases:
             with self.subTest(flags=flags):
-                shots = self.slice(page("", css), flags=flags)
+                shots = self.slice(page("<p>Open daily</p>", css), flags=flags)
                 file = shots[PHONE]["slices"][0]["file"]
                 self.assertEqual(
                     tuple(pixels(os.path.join(self.out, file))[5, 5]), ground
                 )
+
+    def assert_drew_nothing(self, doc, blank, *devices):
+        self.slice(doc, *devices, code=6)
+        self.assertIn(f"drew nothing at {blank}", self.said)
+        self.assertEqual(os.listdir(self.out), [])
+
+    def test_a_page_that_draws_nothing_is_refused(self):
+        doc = page("<div id=root></div>", script="throw new Error('boot')")
+        self.assert_drew_nothing(doc, PHONE)
+
+    def test_a_page_blank_at_one_device_is_refused_naming_it(self):
+        doc = page("<p>Open daily</p>", "@media (max-width:500px){p{display:none}}")
+        self.assert_drew_nothing(doc, PHONE, LAPTOP, PHONE)
+
+    def test_a_blank_first_screen_above_content_is_sliced(self):
+        got = self.slice(page("<div style='height:700px'></div><p>Open daily</p>"))
+        self.assertGreater(len(got[PHONE]["slices"]), 1)
+
+    def test_one_short_line_on_a_plain_ground_is_sliced(self):
+        got = self.slice(page("<p>Open daily</p>", "body{background:#234;color:#fff}"))
+        self.assertEqual(len(got[PHONE]["slices"]), 1)
 
     def test_a_scheme_shoots_the_page_in_that_theme(self):
         self.assert_ground(
@@ -215,7 +238,7 @@ class Slices(unittest.TestCase):
           const io = new IntersectionObserver((seen) => seen.forEach((s) => s.target.classList.toggle('in', s.isIntersecting)));
           document.querySelectorAll('div').forEach((d) => io.observe(d));
         """
-        got = self.slice(page("<div></div>" * 3, css, script))[PHONE]
+        got = self.slice(page(MARK + "<div></div>" * 3, css, script))[PHONE]
         for column in self.columns(got):
             self.assertTrue((column == GREEN).all())
 
@@ -225,7 +248,7 @@ class Slices(unittest.TestCase):
             "body{height:3000px}"
             "p{position:fixed;top:0;margin:0;width:100%;height:664px;animation:on linear;animation-timeline:scroll()}"
         )
-        got = self.slice(page("<p></p>", css))[PHONE]
+        got = self.slice(page(MARK + "<p></p>", css))[PHONE]
         reds = [int(c[300][0]) for c in self.columns(got)]
         self.assertEqual(reds, sorted(set(reds)))
         self.assertEqual((reds[0], reds[-1]), (0, 200))
@@ -333,7 +356,7 @@ class Slices(unittest.TestCase):
           };
           addEventListener('scroll', () => { from = performance.now(); requestAnimationFrame(draw); });
         """
-        got = self.slice(page("<div></div>", css, script))[PHONE]
+        got = self.slice(page(MARK + "<div></div>", css, script))[PHONE]
         for column in self.columns(got):
             self.assertTrue((column == GREEN).all())
         self.assertTrue(all(s["still"] for s in got["slices"]))
@@ -341,7 +364,7 @@ class Slices(unittest.TestCase):
     def test_a_page_that_never_stops_moving_is_shot_and_reported(self):
         css = "b{display:block;height:664px;animation:hue 1s linear infinite} @keyframes hue{from{background:#f00}to{background:#00f}}"
         with mock.patch.object(slicer, "MOVING_S", 0.5):
-            got = self.slice(page("<b></b>", css))[PHONE]
+            got = self.slice(page(MARK + "<b></b>", css))[PHONE]
         self.assertEqual([s["still"] for s in got["slices"]], [False])
         self.assertIn("still moving when shot: slice 1", self.said)
 
