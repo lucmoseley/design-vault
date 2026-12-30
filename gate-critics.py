@@ -97,7 +97,6 @@ FIELDS = (
     "direction_cards",
 )
 QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+)(?: \([^)]*\))?:")
-EXAMPLES = re.compile(r"^## Critic (\w)\n(.*?)(?=^## Critic |\Z)", re.M | re.S)
 # https://github.com/lucmoseley/design-vault/blob/main/plugin/skills/design-round/scripts/gate.js
 CLASH_QUOTES = 2
 CRITIC = "a"  # ruling:R963-1
@@ -269,9 +268,9 @@ def add_card(folder, inputs, name, out, *, asked):
 def fill(folder, told, inputs, work, *, group, asked, end):
     fill_round(folder, told, inputs, work, asked=asked)
     if inputs["examples"]:
-        dealt = dict(EXAMPLES.findall((folder / inputs["examples"]).read_text()))
-        if CRITIC in dealt:
-            (work / "examples.md").write_text(dealt[CRITIC])
+        dealt = (folder / inputs["examples"]).read_text()
+        if dealt:
+            (work / "examples.md").write_text(dealt)
     reasons = {name: unmade_of(inputs, name, asked) for name in group}
     for name in group:
         fill_candidate(

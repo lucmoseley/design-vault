@@ -82,7 +82,7 @@ Each runs in a confined child that holds one page's shots, a two-line brief nami
 | `H` | `records.md` its only rule file, and no tone lens |
 | `J` | no rule file and no tone lens: after the look, a second walk by the same three steps |
 
-A round also gives its critics the project's rules, the direction, the tone line, phone renders, critic examples, impeccable's assessments, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
+A round also gives its critics the project's rules, the direction, the tone line, phone renders, the gate critic's examples, impeccable's assessments, the answers of the check scripts, and a drawn parts key on which `vault.affordance` is answered part by part. This kit tests none of those.
 
 ## Reading the score
 

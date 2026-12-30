@@ -118,7 +118,7 @@ validate.js         # the library's gate: refuses a malformed data/gallery.json
 bundle.js           # copies the JSON into data/vault-data.js, so index.html opens with no server
 round-log.js        # the round log's gate: refuses a malformed row, or a committed one rewritten
 corrections-log.js  # the corrections log's gate: refuses a malformed row, or a committed one rewritten
-critic-examples.js  # deals each design-round critic its own examples from the corrections log
+critic-examples.js  # deals a design round's gate critic its examples from the corrections log
 calibration-packet.js # writes the folder a calibration run's critics read, refusing one that holds a verdict
 calibration-critic.js # runs a calibration run's three critics, each a headless claude held to one round's folder, after a canary proves the hold
 calibration-score.js # scores the critics against the founder's verdicts and writes the run's calibration-log row
@@ -164,7 +164,7 @@ The same check runs before every commit that stages `data/gallery.json`, `data/s
 
 `node calibration-packet.js --manifest <file> --out <dir>` writes the packet a calibration run's critics read: each logged round's brief, gate list and candidates, and the principles of the corrections entries naming one. It refuses a packet holding a verdict field, a line of either log, a packed round's reason or entry's words, or a symbolic link; its header gives the manifest's shape.
 
-`node corrections-log.js` checks `data/corrections-log.jsonl`, the founder's corrections in his own words (design-round §3), and refuses any change to a row HEAD holds except answering its `pending` ruling or adding a missing `case`. It also refuses a `rejected` web-surface row with no `case` (`kits/recall/README.md` §Adding a case). Each row names its asset class and its `stance`, `kept` or `rejected`, by which `node critic-examples.js` deals each critic its own examples. A commit that stages the log runs `node corrections-log.js --staged` from `.husky/pre-commit.local`.
+`node corrections-log.js` checks `data/corrections-log.jsonl`, the founder's corrections in his own words (design-round §3), and refuses any change to a row HEAD holds except answering its `pending` ruling or adding a missing `case`. It also refuses a `rejected` web-surface row with no `case` (`kits/recall/README.md` §Adding a case). Each row names its asset class and its `stance`, `kept` or `rejected`, by which `node critic-examples.js` deals a round's gate critic its examples. A commit that stages the log runs `node corrections-log.js --staged` from `.husky/pre-commit.local`.
 
 `node plain-critic-log.mts` checks `data/plain-critic-log.jsonl`, one row per candidate per design round (#943), and refuses a malformed row and any change to a row HEAD holds. `python3 plain-critic.py log` writes the rows (design-round's `references/gate-check.md` §4a), and a commit that stages the log runs `node plain-critic-log.mts --staged` from `.husky/pre-commit.local`.
 
