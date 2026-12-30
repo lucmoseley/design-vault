@@ -1,4 +1,3 @@
-import functools
 import json
 import os
 import sys
@@ -144,13 +143,15 @@ def run(browser, at):
             with conditions.open_page(
                 browser, at.url, pointer=pointer, width=width, timeout=at.timeout
             ) as page:
-                looping = max(looping, conditions.settle(page))
+                looping = max(looping, conditions.settle_drawn(page))
                 states = [judged(page, pointer, script)]
                 if prelude.details.has_shut(page):
-                    opened, unread = prelude.details.read_each_scoped(
-                        page,
-                        functools.partial(judged, pointer=pointer, script=script),
-                    )
+
+                    def read(page, pointer=pointer, script=script):
+                        conditions.refuse_failed_faces(page)
+                        return judged(page, pointer, script)
+
+                    opened, unread = prelude.details.read_each_scoped(page, read)
                     states += [*opened, answering.Judged([], unread, [], [])]
                 for state in states:
                     for into, got in zip(mine, state, strict=True):

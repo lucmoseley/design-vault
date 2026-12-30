@@ -54,12 +54,15 @@ READS, one value per element:
                        where it finds none
   text, tag, lang      the element's text, its tag name, the nearest lang
   letters              how many letters its text holds, in any script
-  drawn-text           the text of it that is drawn: none of what a hidden or
-                       clipped-away element holds, as SELECTS reads those, and
-                       no character that draws nothing, such as a zero-width
-                       space or a soft hyphen
+  drawn-text           the text of it that is drawn: none of what a hidden,
+                       clipped-away or closed element holds, nothing set at no
+                       size or, in left-to-right text, off the page's left, and no character that
+                       draws nothing, such as a zero-width space or soft hyphen
   text-edge            where its text-align puts its lines: left or right for
-                       start and end by its direction, else the value itself
+                       start and end, by the direction of the table it sits in
+                       where its text has a letter, else its own; any other
+                       value as it is
+  text-side            text-edge as that table's start or end
   column-share:REGEX   of the other one-column td cells in its table column
                        that draw a letter or a digit, the share whose
                        drawn-text matches REGEX, the least over the columns it
@@ -209,9 +212,9 @@ or reads a page it has already driven (an overlay open, a field hovered):
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
-the page did not render in time / 5 the browser refused the page / 7 a call hung
-that would never return. Exits 0 and 1 print on stdout; the rest print on
-stderr.
+the page did not render in time / 5 the browser refused the page / 6 a web face
+the page uses never loaded / 7 a call hung that would never return. Exits 0, 1
+and 6 print on stdout; the rest print on stderr.
 """
 
 import argparse
@@ -270,6 +273,7 @@ KEYWORD_READS = (
     "text",
     "drawn-text",
     "text-edge",
+    "text-side",
     "letters",
     "tag",
     "lang",
@@ -326,6 +330,7 @@ TEXT_READS = (
     "text",
     "drawn-text",
     "text-edge",
+    "text-side",
     "tag",
     "lang",
     "media",
@@ -1179,14 +1184,25 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     const [lo, hi = lo] = String(range).split(/\s+/).map(parseFloat);
     return want >= lo && want <= hi;
   };
+  const texts = new Map(), tallies = new Map();
+  const onPage = (node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    const reachable = r.right + scrollX > 0 || getComputedStyle(node.parentElement).direction === 'rtl';
+    return r.width > 0 && r.height > 0 && reachable;
+  };
   const drawnText = (el) => {
+    if (texts.has(el)) return texts.get(el);
     let out = '';
     const walk = (parent) => {
       let box = parent;
       while (box !== el && getComputedStyle(box).display === 'contents') box = box.parentElement;
       const shown = drawn(box);
+      const shut = parent.localName === 'details' && !parent.open;
       for (const node of parent.childNodes) {
-        if (node.nodeType === Node.TEXT_NODE && shown) out += node.data;
+        if (shut && node.localName !== 'summary') continue;
+        if (node.nodeType === Node.TEXT_NODE && shown && (!/\S/.test(node.data) || onPage(node))) out += node.data;
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
         const apart = flowOf(node, getComputedStyle(node)) !== 'inline';
         if (apart) out += ' ';
@@ -1195,24 +1211,51 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       }
     };
     walk(el);
-    return out.replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/g, ' ').trim();
+    texts.set(el, out.replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/g, ' ').trim());
+    return texts.get(el);
   };
   const plainAlign = (value) => value.replace(/^-webkit-(?=(left|right|center)$)/, '');
-  const textEdge = (cs) => {
+  const sidesOf = (direction) => (direction === 'rtl' ? ['right', 'left'] : ['left', 'right']);
+  const tableSides = (el, cs) => {
+    const table = el.closest('table');
+    return sidesOf((table ? getComputedStyle(table) : cs).direction);
+  };
+  const textEdge = (el, cs) => {
     const value = plainAlign(cs.textAlign);
-    const [start, end] = cs.direction === 'rtl' ? ['right', 'left'] : ['left', 'right'];
+    const [start, end] = /\p{L}/u.test(drawnText(el)) ? tableSides(el, cs) : sidesOf(cs.direction);
     return { start, end }[value] ?? value;
+  };
+  const textSide = (el, cs) => {
+    const edge = textEdge(el, cs);
+    const [start, end] = tableSides(el, cs);
+    return { [start]: 'start', [end]: 'end' }[edge] ?? edge;
+  };
+  const tallyOf = (table, pattern) => {
+    const kept = tallies.get(table) ?? tallies.set(table, new Map()).get(table);
+    if (kept.has(pattern)) return kept.get(pattern);
+    const matches = new RegExp(pattern, 'u');
+    const columns = new Map(), cells = new Map();
+    for (const cell of [...table.rows].flatMap((row) => [...row.cells])) {
+      if (cell.localName !== 'td' || cell.colSpan !== 1 || !/[\p{L}\p{N}]/u.test(drawnText(cell))) continue;
+      const matched = matches.test(drawnText(cell)) ? 1 : 0;
+      cells.set(cell, matched);
+      for (const [id] of columnsOf(cell)) {
+        const [m, n] = columns.get(id) ?? [0, 0];
+        columns.set(id, [m + matched, n + 1]);
+      }
+    }
+    kept.set(pattern, { columns, cells });
+    return kept.get(pattern);
   };
   const columnShare = (el, pattern) => {
     const cell = el.closest('td, th');
-    const matches = new RegExp(pattern);
-    const others = cell ? [...cell.closest('table').rows].flatMap((row) => [...row.cells])
-      .filter((c) => c !== cell && c.localName === 'td' && c.colSpan === 1 && drawn(c))
-      .map((c) => ({ ids: columnsOf(c).map(([id]) => id), text: drawnText(c) }))
-      .filter((c) => /[\p{L}\p{N}]/u.test(c.text)) : [];
+    if (!cell) return 0;
+    const { columns, cells } = tallyOf(cell.closest('table'), pattern);
+    const own = cells.get(cell);
     const shares = columnsOf(cell).map(([id]) => {
-      const column = others.filter((c) => c.ids.includes(id));
-      return column.length ? column.filter((c) => matches.test(c.text)).length / column.length : 0;
+      const [matched, count] = columns.get(id) ?? [0, 0];
+      const others = count - (own === undefined ? 0 : 1);
+      return others ? (matched - (own ?? 0)) / others : 0;
     });
     return shares.length ? fixed(Math.min(...shares)) : 0;
   };
@@ -1235,7 +1278,8 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       case 'xheight': return { value: xheight(tcs) };
       case 'text': return { value: (target.innerText ?? target.textContent ?? '').replace(/\s+/g, ' ').trim() };
       case 'drawn-text': return { value: drawnText(target) };
-      case 'text-edge': return { value: textEdge(tcs) };
+      case 'text-edge': return { value: textEdge(target, tcs) };
+      case 'text-side': return { value: textSide(target, tcs) };
       case 'column-share': return { value: columnShare(target, read.name) };
       case 'letters': return { value: ((target.innerText ?? target.textContent ?? '').match(/\p{L}/gu) ?? []).length };
       case 'tag': return { value: target.tagName.toLowerCase() };
@@ -2465,7 +2509,7 @@ def pages(browser, url, *, widths, heights, timeout, given):
                 )
                 open_[key] = page, page.context.new_cdp_session(page)
             page, devtools = open_[key]
-            loops = layout.load(page, url, width, heights)
+            loops = layout.load_drawn(page, url, width, heights)
             # #833
             devtools.send("HeapProfiler.collectGarbage")
             yield width, page, loops
@@ -2688,7 +2732,9 @@ def main(argv):
             )
 
     try:
-        got, code = runner.run_browser(run, at.timeout, at.url)
+        got, code = runner.run_browser(
+            run, at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except ProbeError as exc:
         p.print_usage(sys.stderr)
         print(f"probe.py: error: {exc}", file=sys.stderr)

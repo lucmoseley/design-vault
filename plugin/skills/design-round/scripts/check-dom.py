@@ -291,8 +291,9 @@ run's is deleted.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments, the table or a
 selector is wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 a page did not
-render in time / 5 the browser refused the page / 7 a call hung that would never
-return. Exits 0 and 1 print on stdout; the rest print on stderr.
+render in time / 5 the browser refused the page / 6 a web face a page uses never
+loaded / 7 a call hung that would never return. Exits 0, 1 and 6 print on stdout;
+the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -2021,7 +2022,7 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                 if load == ORIENTED:
                     load_turned(page, target, (width, ORIENTATIONS[width]))
                 else:
-                    layout.load(page, target, width, conditions.HEIGHTS)
+                    layout.load_drawn(page, target, width, conditions.HEIGHTS)
                 stamp(page, parts, icon_sizes(blocks))
                 if load == PAGE:
                     stamp_head(page, served)
@@ -2076,9 +2077,9 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
 def load_turned(page, url, view):
     width, height = view
     square = width - 1 if height > width else width + 1
-    layout.load(page, url, width, None, view=(width, square))
+    layout.load_drawn(page, url, width, None, view=(width, square))
     other = page.evaluate(TURN_JS)
-    layout.load(page, url, width, None, view=view)
+    layout.load_drawn(page, url, width, None, view=view)
     page.evaluate(STAMP_ROOT_JS, turned_facts(page.evaluate(TURN_JS), other))
 
 
@@ -2207,7 +2208,9 @@ def main(argv):
             )
 
     try:
-        swept, code = runner.run_browser(go, at.timeout, at.url)
+        swept, code = runner.run_browser(
+            go, at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except probe.ProbeError as exc:
         p.print_usage(sys.stderr)
         print(f"check-dom.py: error: --table: {exc}", file=sys.stderr)

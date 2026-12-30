@@ -1019,7 +1019,6 @@ def record_args(at, width, rec):
 
 
 def read_lines(page, rec):  # ruling:R927-1
-    """Each text block's lines and their facts, a closed <details>'s among them."""
 
     def read(page, opened=None):
         blocks = page.evaluate(rec.measure.LINES_JS, opened)
@@ -1249,8 +1248,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
                     },
                     timeout=at.timeout,
                 ) as page:
-                    conditions.settle(page)
-                    conditions.refuse_failed_faces(page)
+                    conditions.settle_drawn(page)
                     read.append(
                         page.evaluate(
                             rec.scripts["mirror"], [at.parts.get("logo"), records.EDGE]

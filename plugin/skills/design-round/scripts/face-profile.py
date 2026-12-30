@@ -28,7 +28,7 @@ letter-spacing, word-spacing or text-transform:
             stops moving; null where opsz moves the ink alone
 
 Each setting also gives the faces DevTools says drew its first element's
-text (`rendered`, a fallback face showing where a web font failed) and its
+text (`rendered`) and its
 characters by role: heading (h1–h6, role=heading), code (code, kbd, samp,
 pre), control (button, input, select, textarea, label) and body, the rest.
 The body setting is the one holding the most body characters at a width; a
@@ -40,7 +40,8 @@ profile(page).
 
 EXITS 0 the profile is written / 2 the arguments are wrong / 3 Playwright or its
 browser is missing / 4 the page did not render in time / 5 the browser refused
-the page / 6 the page draws no text at any width / 7 a call hung that would never
+the page / 6 the page draws no text at any width, or a web face it uses never
+loaded / 7 a call hung that would never
 return. Exits 0 and 6 print on stdout; the rest on stderr.
 """
 
@@ -484,7 +485,7 @@ def run(at):
             ) as page:
                 if at.wait:
                     page.wait_for_selector(at.wait, timeout=at.timeout)
-                conditions.settle(page)
+                conditions.settle_drawn(page)
                 found[w] = profile(page)
     return found
 
@@ -494,7 +495,12 @@ def main(argv):
     path = os.path.join(at.out, "face-profile.json")
     if os.path.exists(path):
         os.remove(path)
-    found, code = runner.run_browser(lambda: run(at), at.timeout, at.url)
+    found, code = runner.run_browser(
+        lambda: run(at),
+        at.timeout,
+        at.url,
+        (f"cannot profile {at.url}, because this page:", "No profile is written."),
+    )
     if code:
         return code
     os.makedirs(at.out, exist_ok=True)

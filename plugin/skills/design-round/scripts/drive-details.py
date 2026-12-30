@@ -110,7 +110,6 @@ RECORD_OPENED_JS = (
   const giveUp = (d, why) => state.done.add(d) && state.unread.set(d, `${named(d)} ${why}`);
   const lone = state.taken.some((d) => state.alone.has(d));
   let opened = settled || lone ? showing(state).filter((d) => !state.done.has(d)) : [];
-  // Panels lying over one another, as two dropdown menus' do, are each read alone, so neither is judged under the other.
   if (!lone) {
     const over = (a, b) => panelOf(a).some((p) => panelOf(b).some((q) =>
       Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1));
@@ -185,8 +184,6 @@ def read_each_opened(page, read):
 
 
 def read_each_scoped(page, read):
-    """read_each_opened, with window.__scope holding the <details> each state newly
-    opened, so what read(page) judges is only what those hold."""
 
     def scoped(page, opened):
         return read(page) if page.evaluate(SCOPE_JS, opened) else None

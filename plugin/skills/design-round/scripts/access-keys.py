@@ -477,7 +477,6 @@ def kept(colours, uses):
 
 
 def walked(page, readings, unseen):
-    """readings holds every walk's so far, so one focus colour is held across them."""
     out = {qid: answering.unjudged() for qid in WALKED}
     full = {str(r["i"]): r["full"] for r in readings if r["main"]}
     pointer.blur(page)

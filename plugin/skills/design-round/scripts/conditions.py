@@ -283,3 +283,13 @@ def refuse_failed_faces(page):
     failed = failed_faces(page)
     if failed:
         raise runner.UnmeasurableError(failed)
+
+
+def settle_drawn(page):
+    looping = settle(page)
+    refuse_failed_faces(page)
+    return looping
+
+
+def cannot_check(url):
+    return (f"cannot check {url}, because this page:", "No question is answered.")

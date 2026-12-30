@@ -200,7 +200,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 
 ### vault.table-align
 - applies-when: web-surface; every table
-- question: Are a table's text cells left-aligned (start-aligned), never centred or justified, its compared or summed numbers right-aligned at one precision (decimal-aligned where precision must vary), its numbers that cannot be totalled (phone numbers, postcodes, dates) aligned as text, and each column heading aligned as its column's data?
+- question: Are a table's text cells left-aligned (start-aligned), never centred or justified, its compared or summed numbers right-aligned at one precision (decimal-aligned where precision must vary), its numbers that cannot be totalled (phone numbers, postcodes, dates) aligned as text, a dash, N/A or label in a column of numbers aligned as those numbers, and each column heading aligned as its column's data?
 - answered-by: script
 - writes: table cell alignment
 - yields-to: level 2

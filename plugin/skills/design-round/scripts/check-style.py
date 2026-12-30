@@ -73,8 +73,9 @@ the whole device range, prints NOT A GATING SWEEP.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments, the table or a
 selector is wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not
-render in time / 5 the browser refused the page / 7 a call hung that would never
-return. Exits 0 and 1 print on stdout; the rest print on stderr.
+render in time / 5 the browser refused the page / 6 a web face the page uses never
+loaded / 7 a call hung that would never return. Exits 0, 1 and 6 print on stdout;
+the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -653,7 +654,9 @@ def main(argv):
             )
 
     try:
-        got, code = runner.run_browser(go, at.timeout, at.url)
+        got, code = runner.run_browser(
+            go, at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except probe.ProbeError as exc:
         p.print_usage(sys.stderr)
         print(f"check-style.py: error: {exc}", file=sys.stderr)
