@@ -111,14 +111,17 @@ conditions.py does, and measures each question at both:
   colours of its own: a filled mark against the ground, the stroke round it
   and every filled mark beside it, a line only against the ground, at the
   table's figure. A shape whose fill encloses no area is a line. The box
-  holding every other mark is the plot's ground. A mark matching the
+  holding every other mark is the plot's ground, unless it is an open line or
+  curve. A mark matching the
   declaration's unneeded-mark, or inside an element matching it, is measured
   and, where it falls short, listed as exempt, not faulted; every other mark
   is read in a shot with it hidden, against what is there without it. An
   unneeded-mark matching no mark of the chart, or declared with no chart, is
   a note. Whether a visitor needs each exempt mark is vault.chart-carried's. A
-  chart on a canvas or image, or a mark painted with a gradient or pattern,
-  cannot be measured. With no chart declared, each canvas, and each outermost
+  chart on a canvas or image, a mark painted with a gradient or pattern, or a
+  chart whose marks show in none of its shots or are replaced by the page
+  between them, cannot be measured. Each chart and its box keep their size
+  while it is shot. With no chart declared, each canvas, and each outermost
   SVG holding a polyline or three or more paths, rects, lines, circles,
   ellipses or polygons, longer than an icon and not hidden as decoration,
   cannot be measured, and its reason says no chart was declared;

@@ -933,6 +933,58 @@ class ChartMarks(unittest.TestCase):  # #505
             self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
 
 
+class MovingCharts(unittest.TestCase):  # #848
+    @classmethod
+    def setUpClass(cls):
+        out, _ = measured(
+            "contrast-tier01-redrawn.html", {"chart": "figure"}, {"carousel"}
+        )
+        found = out["vault.chart-contrast"]
+        cls.faults = {f["subject"]: f["detail"] for f in found.faults}
+        cls.unmeasured = sorted(found.unmeasured)
+
+    def test_marks_replaced_or_never_shown_cannot_be_measured_and_do_not_pass(self):
+        self.assertEqual(
+            self.unmeasured,
+            [
+                "figure#gone shows none of its marks in its shots, so they were not read",
+                "figure#swapped had marks replaced by the page between its shots, so they were not read",
+            ],
+        )
+
+    def test_a_line_whose_box_holds_the_others_is_no_ground(self):
+        self.assertNotIn("line#level", self.faults)
+
+    def test_a_held_chart_keeps_its_marks_in_a_shrunk_window_and_gets_its_style_back(
+        self,
+    ):
+        from playwright.sync_api import sync_playwright
+
+        url = pathlib.Path(FIXTURES, "contrast-tier01-redrawn.html").resolve().as_uri()
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(url)
+                mark = page.evaluate_handle(
+                    "() => { document.querySelector('#redrawn').setAttribute('data-contrast-chart', '');"
+                    " return document.querySelector('#pale'); }"
+                )
+                page.evaluate(contrasts.prelude.labelled_js(contrasts.PIN_JS))
+                page.set_viewport_size({"width": 1, "height": 1})
+                page.wait_for_timeout(200)  # guess, #848
+                self.assertTrue(mark.evaluate("(m) => m.isConnected"))
+                page.evaluate(contrasts.prelude.labelled_js(contrasts.UNPIN_JS))
+                self.assertEqual(
+                    page.evaluate(
+                        "() => [...document.querySelectorAll('figure, svg')].filter((e) => e.getAttribute('style')).length"
+                    ),
+                    0,
+                )
+            finally:
+                browser.close()
+
+
 class Unneeded(unittest.TestCase):  # #507
     def chart(self, key):
         code, out, err, found = DONE[key]

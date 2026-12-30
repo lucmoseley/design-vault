@@ -5,7 +5,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 ### vault.high-stakes
 - applies-when: has-payment-control; every control at the step where a visitor pays or books, its error states included
 - question: At the step where a visitor pays or books, does every control keep its conventional look: a field an edged box with its label outside it, a button a filled or edged shape with a verb on it, a link underlined or in the link colour, a checkbox or radio close to the browser's own?
-- answered-by: look
+- answered-by: builder
 - writes: high-stakes signifier
 - yields-to: none
 - source: Norman, "Emotion and design" (2002), on use under stress; Google's M3 Expressive research (2025); strength: published research and design-system guidance
