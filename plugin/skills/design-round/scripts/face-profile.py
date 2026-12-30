@@ -91,7 +91,7 @@ LADDER = (  # guess, #501
     1000,
 )
 STEM_PX = 200  # guess, #501
-WIDTH_PX = 1000  # measured 1% rounding at 100 px, #501
+WIDTH_PX = 1000  # measured under 0.01% rounding at 100 and 1000 px, #861
 MOVED_PX = 0.5  # guess, #501
 AT_END_PX = MOVED_PX / 10  # guess, #501
 INKED = 0.5  # guess, #501

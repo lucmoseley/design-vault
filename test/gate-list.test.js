@@ -236,3 +236,14 @@ test("a project question writing what a vault builder record writes is still lis
   assert.equal(found.length, 1, clashLines(out).join("\n"));
   assert.match(found[0], /\d+\. demo\.action/);
 });
+
+test("a vault question writing what a vault builder record writes is no clash (#1016)", () => {
+  const { writeText } = gateScratch("gate-list-vault-builder-");
+  const rule = (id, by) => [`### ${id}`, "- applies-when: any; each view", `- question: Does ${id} hold?`, `- answered-by: ${by}`,
+    "- writes: made-up property", "- yields-to: none", "- source: a made-up rule; strength: client brief", "- era: timeless", "- owner: vault",
+    "- stage: treatment", `- target: Build to ${id}.`, "- reasons: design-critique/references/house-principles.md#the-function-walk", "- ledger: none", "- status: live"].join("\n");
+  const file = writeText("vault.md", `# Vault records\n\n${rule("vault.asked", "look")}\n\n${rule("vault.built", "builder")}\n`);
+  const { status, out } = list(["--asset", "web-surface"], [file]);
+  assert.equal(status, 0, out);
+  assert.deepEqual(clashLines(out).filter((l) => l.includes("vault.built")), [], out);
+});
