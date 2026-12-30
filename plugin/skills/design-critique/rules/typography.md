@@ -387,7 +387,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.face-roles
 - applies-when: web-surface; every typeface the page loads
-- question: Does each typeface hold one job kept across the site (body, headings or display, interface, code), a monospace face setting only code and sample text, and outside code only what `vault.mono-scope` names, with an app's working surfaces in its interface face and a brand or display face kept to marketing and editorial surfaces?
+- question: Does each typeface hold one job kept across the site (body, headings or display, interface, code), a monospace face setting only code, keys and sample output, and outside those only what `vault.mono-scope` names, with an app's working surfaces in its interface face and a brand or display face kept to marketing and editorial surfaces?
 - answered-by: whole-page
 - writes: typeface per text role
 - yields-to: vault.face-count, vault.brand-layer, level 2
