@@ -146,7 +146,7 @@ A split re-check answer goes to a settle critic as in §4, given both renders, a
 
 **At the reveal** (design-round §3 step 4), the round record gives these beside the gate each belongs to, under the question's number and id:
 
-- each fault left, and the stop signal or the cap that ended its fixing;
+- each fault left, with why it was not fixed and the stop signal or the cap that ended its fixing;
 - each founder question, with every critic's answer and evidence, the settle critic's included, from `gate/tally.txt` or `gate/recheck-<n>.txt`;
 - each minor case the tally reports, which the round does not fix;
 - each clash a critic named, the whole-page critic's included, quoting both rules; a clash that touches no question on the list goes under the gate list as a whole;
