@@ -77,6 +77,8 @@ def attached(page):
         ]
     finally:
         devtools.detach()
+        # #929
+        page.emulate_media()
 
 
 def as_loaded(page, hrefs):

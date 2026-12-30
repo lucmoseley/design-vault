@@ -3139,6 +3139,60 @@ class ScrollReveals(unittest.TestCase):  # #929
                         self.assertTrue(held["subject"].endswith("feed.html"))
                         self.assertIn("not read: runs past 5 screens", held["why"])
 
+    def test_a_linked_page_that_never_ends_still_has_its_links_followed(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            unittest.mock.patch.object(conditions, "SCREENS_MOST", 5),
+        ):
+            for name, body in {
+                "index": '<p>Home <a href="feed.html">Feed</a></p>',
+                "feed": '<p><a href="deep.html">Deep</a></p><script>addEventListener('
+                "'scroll', () => { const more = document.createElement('div');"
+                " more.style.height = '9000px'; document.body.append(more); })</script>"
+                '<div style="height: 3000px"></div>',
+                "deep": '<p style="font-size: 40px">Deep words</p>',
+            }.items():
+                pathlib.Path(folder, f"{name}.html").write_text(paged(body), "utf8")
+            home = pathlib.Path(folder, "index.html").as_uri()
+            ((_, (f,)),), _ = style.run(
+                BROWSER,
+                home,
+                style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
+                widths=[320],
+                heights=conditions.HEIGHTS,
+                parts={},
+                brief={},
+                timeout=runner.LOAD_TIMEOUT_MS,
+            )
+        self.assertEqual(f["answer"], "fail")
+        self.assertIn("deep.html", f["misses"][0]["subject"])
+        self.assertIn("feed.html", f["unjudged"][0]["subject"])
+
+    def test_a_linked_page_with_a_failed_face_is_judged_whether_or_not_it_scrolls(self):
+        for script in ("", "<script>addEventListener('scroll', () => {})</script>"):
+            with self.subTest(script), tempfile.TemporaryDirectory() as folder:
+                home = pathlib.Path(folder, "index.html")
+                home.write_text(paged('<p>Home <a href="two.html">Two</a></p>'), "utf8")
+                pathlib.Path(folder, "two.html").write_text(
+                    paged(
+                        '<p id="big">Some big text</p>' + script,
+                        "@font-face { font-family: Gone; src: url(gone.woff2) }"
+                        " #big { font: 40px Gone }",
+                    ),
+                    "utf8",
+                )
+                ((_, (f,)),), _ = style.run(
+                    BROWSER,
+                    home.as_uri(),
+                    style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
+                    widths=[320],
+                    heights=conditions.HEIGHTS,
+                    parts={},
+                    brief={},
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+                self.assertEqual(f["answer"], "fail")
+
     def test_a_compare_lists_text_drawn_only_while_in_view_on_either_side(self):
         table = "compare scheme={} scheme={}\nA | css:p | style:color | same"
         for first, second in (("light", "dark"), ("dark", "light")):
