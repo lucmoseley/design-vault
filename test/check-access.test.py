@@ -130,10 +130,7 @@ def setUpModule():
         )
     wall, prelude.CLOCK = prelude.CLOCK, page_clock.PageClock()
     try:
-        granted = os.environ.get("VAULT_SUITE_MB")
-        lanes = lane_width.width(
-            runner.free_mb(), granted and int(granted), os.cpu_count()
-        )
+        lanes = lane_width.width(os.environ, runner.free_mb())
         with concurrent.futures.ThreadPoolExecutor(lanes) as pool:
             runs = [pool.submit(check, name) for name in RUNS]
             for read in READS:
