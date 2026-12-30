@@ -751,6 +751,10 @@
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
 		],
+		"test/detect-page.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/drive-form.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
