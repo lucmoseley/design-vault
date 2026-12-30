@@ -279,7 +279,7 @@ MARK_JS = (
       : SIDES.some((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`])) ? 'border' : null;
     el.setAttribute('data-contrast-glyph', '');
     if (kind) el.setAttribute('data-contrast-box', kind);
-    photo.push({ subject: label(el), rect, box: !!kind, why: null });
+    photo.push({ subject: label(el), rect, box: kind, why: null });
   }
 
   const dotRows = (root) => {
@@ -862,16 +862,16 @@ Shots = collections.namedtuple("Shots", "drawn glyph boxed taken")
 
 
 def _shots(page, photo, icons=(), *, cache):
-    read = [c for c in [*photo, *icons] if not c.get("why")]
-    rects = [c["rect"] for c in read]
+    measurable = [c for c in [*photo, *icons] if not c.get("why")]
+    rects = [c["rect"] for c in measurable]
     drawn = shoot(page, rects, RING_REACH)
     # #841
-    state = (
+    key = (
         drawn.digest(),
-        tuple((c["subject"], tuple(c["rect"]), bool(c.get("box"))) for c in read),
+        tuple((c["subject"], c.get("box")) for c in measurable),
     )
-    if state in cache:
-        return cache[state]
+    if key in cache:
+        return Shots(drawn, *cache[key])
     glyph = _recoloured(page, GLYPH_CSS, rects)
     boxed = (
         _recoloured(page, BOX_CSS, rects) if any(c.get("box") for c in photo) else None
@@ -883,8 +883,8 @@ def _shots(page, photo, icons=(), *, cache):
     ):
         return None
     taken = glyph if boxed is None else glyph.paired(boxed, np.logical_or)
-    cache[state] = Shots(drawn, glyph, boxed, taken)
-    return cache[state]
+    cache[key] = glyph, boxed, taken
+    return Shots(drawn, glyph, boxed, taken)
 
 
 Measured = collections.namedtuple("Measured", "subject where figure")
