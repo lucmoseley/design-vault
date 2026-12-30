@@ -147,3 +147,5 @@
 {"id":"R849-1","issue":849,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/849#issuecomment-8219529707","governs":[]}
 {"id":"R1016-1","issue":1016,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1016#issuecomment-8218697367","governs":["plugin/skills/design-round/SKILL.md","plugin/skills/design-round/references/gate-check.md"],"supersedes":["R941-1"]}
 {"id":"R1019-1","issue":1019,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1019#issuecomment-8220989338","governs":[]}
+{"id":"R856-1","issue":856,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/856#issuecomment-8220634539","governs":[]}
+{"id":"R854-1","issue":854,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/854#issuecomment-8220778249","governs":[]}
