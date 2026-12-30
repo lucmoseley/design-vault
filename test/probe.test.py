@@ -448,6 +448,62 @@ class Reads(unittest.TestCase):
                 )
                 self.assertEqual(got["div#w"][0], want)
 
+    def test_a_passage_is_the_longest_text_a_block_sets_itself_932(self):
+        wraps = "aaaa bbbb cccc dddd eeee"
+        style = "div{width:10ch;font:16px monospace}section,i{width:10ch}i{display:inline-block}"
+        style += "q{float:left}q::before,q::after{content:none}"
+        for name, body, lines, text in (
+            ("its own text", wraps, 3, wraps),
+            ("text in an inline child", f"<b>{wraps}</b>", 3, wraps),
+            ("text in a block", f"<section>{wraps}</section>", None, None),
+            ("text in an inline block", f"<i>{wraps}</i>", None, None),
+            ("its own beside a block's", f"aa<section>{wraps}</section>", 1, "aa"),
+            ("the longer of two", f"aa<br>{wraps}", 3, wraps),
+            ("lines ended by br", "aa<br>bb<br>cc", 1, "aa"),
+            (
+                "text on either side of a float",
+                "aaaa <q>b</q>cccc dddd eeee",
+                2,
+                "aaaa cccc dddd eeee",
+            ),
+            ("a nested paragraph", f"<p>{wraps}</p>", None, None),
+        ):
+            with self.subTest(name):
+                got = values(
+                    f"data:text/html,<style>{style}</style><div id=w>{body}</div>",
+                    "A | css:#w | passage-lines | >= 0\nB | css:#w | passage-text | present",
+                )
+                self.assertEqual([g["div#w"][0] for g in got], [lines, text])
+
+    def test_an_inline_element_sets_no_passage_932(self):
+        (got,) = values(
+            "data:text/html,<div>aa <b id=w>bb</b></div>",
+            "A | css:#w | passage-lines | >= 0",
+        )
+        self.assertIsNone(got["b#w"][0])
+
+    def test_a_small_word_beside_a_large_one_is_on_its_line_932(self):
+        small = "<small style='font-size:12px'>a night</small>"
+        cap = "<style>div{width:10ch}div::first-letter{float:left;font-size:60px;line-height:1}</style>"
+        for name, body, passage, own in (
+            ("beside", f"<b style='font-size:28px'>90</b> {small}", 1, 2),
+            ("under", f"<b style='font-size:28px'>90</b> <div>{small}</div>", 1, 2),
+            ("lines beside a drop cap", f"{cap}aaaa bbb ccc ddd eee fff ggg", 6, 6),
+            (
+                "lines closer than their letters are tall",
+                "aaaaaaaa bbbbbbbb cccccccc",
+                3,
+                3,
+            ),
+        ):
+            with self.subTest(name):
+                got = values(
+                    "data:text/html,<style>div{font:16px/0.8 monospace;width:14ch}</style>"
+                    f"<div id=w>{body}</div>",
+                    "A | css:#w | passage-lines | >= 1\nB | css:#w | own-lines | >= 1",
+                )
+                self.assertEqual([g["div#w"][0] for g in got], [passage, own])
+
     def test_a_line_read_of_the_parent_is_not_the_elements_own_874(self):
         for read in ("lines", "own-lines"):
             with self.subTest(read):

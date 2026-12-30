@@ -1132,7 +1132,7 @@ class RecordsOnAPage(unittest.TestCase):
             f'<div class="card"><p id="{n}">{text * 6}</p></div>' for n in "abc"
         )
         with open(TABLE, encoding="utf8") as fh:
-            narrow = re.search(r"vault\.hyphens-body .* measure < (\d+)", fh.read())[1]
+            narrow = re.search(r"define \$hyphenate-under = < (\d+)", fh.read())[1]
         css = (
             "body { margin: 0; font: 16px/1.5 monospace } p { margin: 0; hyphens: manual }"
             " .row { display: grid } .card { container-type: inline-size }"
@@ -1476,7 +1476,8 @@ class RecordsOnAPage(unittest.TestCase):
                 ("three lines in the band", TALE, 1.5, "en", False),
                 ("two tight lines", two, 1.2, "en", True),
                 ("two lines", two, 1.35, "en", False),
-                ("two lines of German", two, 1.35, "de", False),
+                ("two lines of German", two, 1.35, "de", True),
+                ("two open lines of German", two, 1.45, "de", False),
                 ("three lines of German", TALE, 1.5, "de", True),
                 ("three open lines of German", TALE, 1.6, "de", False),
                 ("one tight line", "Quiet rooms", 1, "en", False),
@@ -1488,6 +1489,110 @@ class RecordsOnAPage(unittest.TestCase):
                         css=f"{UNDER_40_A_LINE} dd {{ line-height: 1.6 }} #in {{ line-height: {height} }}",
                     )
                     self.assertEqual(set(got), {f"{tag}#in"} if missed else set())
+
+    def test_a_wide_cells_line_height_takes_the_band_of_its_measure_932(self):
+        for tag in ("dt", "td", "th"):
+            for width, height, want in (
+                (500, 1.35, {f"{tag}#in"}),
+                (500, 1.5, set()),
+                (500, 1.65, {f"{tag}#in"}),
+                (800, 1.35, {f"{tag}#in"}),
+                (800, 1.65, set()),
+                (800, 1.75, {f"{tag}#in"}),
+            ):
+                with self.subTest(tag, width=width, height=height):
+                    got = self.finding(
+                        "vault.type-leading",
+                        HELD_IN[tag] % f"{TALE} {TALE}",
+                        css=f"{UNDER_40_A_LINE} #in {{ line-height: {height} }}",
+                        widths=(width,),
+                    )
+                    self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_the_block_that_sets_a_cells_text_is_the_one_judged_932(self):
+        for rid, outer, inner in (
+            ("vault.centred-text", "text-align: center", "text-align: left"),
+            ("vault.hyphens-body", "hyphens: manual", "hyphens: auto"),
+            ("vault.type-leading", "line-height: 1.1", "line-height: 1.5"),
+        ):
+            for name, on_cell, on_block, want in (
+                ("a block set right in a cell set wrong", outer, inner, set()),
+                ("a block set wrong in a cell set right", inner, outer, {"div#set"}),
+            ):
+                with self.subTest(rid, case=name):
+                    block = f'<div id="set" style="{on_block}"><b>{TALE}</b></div>'
+                    got = self.finding(
+                        rid,
+                        HELD_IN["td"] % block,
+                        css=f"{UNDER_40_A_LINE} #in {{ {on_cell} }}",
+                    )
+                    self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_short_lines_stacked_in_a_cell_are_no_passage_932(self):
+        stacks = {
+            "blocks": "<div>12</div><div>£90</div><div>2 nights</div><div>3 left</div>",
+            "breaks": "Mon<br>Tue<br>Wed<br>Thu<br>Fri",
+        }
+        css = f"{UNDER_40_A_LINE} #in {{ text-align: center; line-height: 1.1 }}"
+        for tag in ("dt", "td", "th"):
+            for name, text in stacks.items():
+                for rid in ("vault.centred-text", "vault.type-leading"):
+                    with self.subTest(tag, text=name, rid=rid):
+                        got = self.finding(rid, HELD_IN[tag] % text, css=css)
+                        self.assertEqual(got["misses"], [])
+
+    def test_a_cells_own_text_and_its_block_are_each_judged_932(self):
+        for own, inner, want in ((1.1, 1.5, {"td#in"}), (1.5, 1.1, {"div#set"})):
+            with self.subTest(own=own, inner=inner):
+                block = f'{TALE}<div id="set" style="line-height: {inner}">{TALE} {TALE}</div>'
+                got = self.finding(
+                    "vault.type-leading",
+                    HELD_IN["td"] % block,
+                    css=f"{UNDER_40_A_LINE} #in {{ line-height: {own} }}",
+                )
+                self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_two_short_passages_in_a_cell_are_not_one_long_one_932(self):
+        two = "We rose at dawn and walked the long road down"
+        css = f"{UNDER_40_A_LINE} #in {{ line-height: 1.7; hyphens: manual }}"
+        for tag in ("dt", "td", "th"):
+            for rid in ("vault.type-leading", "vault.hyphens-body"):
+                with self.subTest(tag, rid=rid):
+                    got = self.finding(rid, HELD_IN[tag] % f"{two}<br>{two}", css=css)
+                    self.assertEqual(got["misses"], [])
+
+    def test_text_a_cell_holds_under_another_name_is_not_the_cells_932(self):
+        css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center }}"
+        for held in ("h3", "button", "pre"):
+            for rid in (
+                "vault.type-leading",
+                "vault.centred-text",
+                "vault.hyphens-body",
+            ):
+                with self.subTest(held, rid=rid):
+                    block = f'<{held} style="white-space: normal">{TALE}</{held}>'
+                    _, got = self.missed(rid, HELD_IN["td"] % block, css=css)
+                    heading = held == "h3" and rid == "vault.type-leading"
+                    self.assertEqual(got, ["td#in > h3"] if heading else [])
+
+    def test_a_cell_with_no_words_to_hyphenate_is_not_asked_to_932(self):
+        for name, text in (
+            (
+                "an email address",
+                "bookings@harbour-rooms.example " * 5,
+            ),
+            ("a word after an address", "bookings@harbour-rooms.example tel " * 5),
+            ("account numbers", "GB29 NWBK 6016 1331 9268 19 " * 5),
+            ("Japanese", "朝食は七時から十時まで食堂で出します。" * 6),
+            ("Arabic", "يقدم الإفطار حتى الظهر في القاعة " * 6),
+        ):
+            with self.subTest(name):
+                got = self.finding(
+                    "vault.hyphens-body",
+                    HELD_IN["td"] % text,
+                    css=f"{UNDER_40_A_LINE} #in {{ overflow-wrap: anywhere }}",
+                )
+                self.assertEqual(got["misses"], [])
 
     def test_a_caption_of_many_lines_keeps_the_caption_line_height_932(self):
         for tag in ("figcaption", "caption"):

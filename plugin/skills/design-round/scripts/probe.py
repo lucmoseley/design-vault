@@ -78,6 +78,12 @@ READS, one value per element:
                        caption, td, th, pre or h1-h6 nested in it and is not
                        clipped to nothing; text in a nested div or inline
                        element is its own
+  passage-lines, passage-measure, passage-text  the most lines that run on
+                       from one to the next in text it sets itself, straight
+                       in it or in inline elements, with their measure and
+                       their text; a br or a block ends them, and a word on
+                       the line of a larger one is on that line; absent on an
+                       inline element and where it sets none
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
   ground, backdrop     the colour painted behind its text, every ancestor's
@@ -241,12 +247,11 @@ import re
 import sys
 import threading
 
-import numpy as np
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
+import numpy as np  # noqa: E402
 from fail_open import expected, fail_open  # noqa: E402
 
 
@@ -294,6 +299,9 @@ KEYWORD_READS = (
     "lines",
     "own-lines",
     "measure",
+    "passage-lines",
+    "passage-measure",
+    "passage-text",
     "hyphen-run",
     "screens",
     "height",
@@ -343,6 +351,7 @@ TEXT_READS = (
     "face",
     "text",
     "drawn-text",
+    "passage-text",
     "text-edge",
     "text-side",
     "tag",
@@ -1127,7 +1136,8 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     return why ? { value: null, why } : { pair: [colour, under] };
   };
   const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
-  const textRuns = (el, own) => {
+  const unreadAsOwn = (node, cs) => node.matches(HOLDS_OWN_TEXT) || clipRectGone(cs, node.getBoundingClientRect()) || insetGone(node, cs);
+  const textRuns = (el, unreadIn) => {
     const runs = [];
     const open = () => runs[runs.push([]) - 1];
     const walk = (parent, into) => {
@@ -1139,8 +1149,7 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
         const cs = getComputedStyle(node);
         const flow = flowOf(node, cs);
-        const unread = own && (node.matches(HOLDS_OWN_TEXT) || clipRectGone(cs, node.getBoundingClientRect()) || insetGone(node, cs));
-        const end = unread ? run : walk(node, flow === 'inline' ? run : open());
+        const end = unreadIn(node, cs) ? run : walk(node, flow === 'inline' ? run : open());
         if (flow === 'inline') run = end;
         if (flow === 'block') run = open();
       }
@@ -1149,10 +1158,10 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     walk(el, open());
     return runs;
   };
-  const lineInfo = (el, own) => {
+  const linesIn = (runs, half, joins = () => false) => {
     const lines = new Map();
+    const boxAt = new Map();
     const breaks = new Set();
-    const runs = textRuns(el, own);
     const topsOf = runs.map(() => new Set());
     const range = document.createRange();
     for (const [n, nodes] of runs.entries()) for (const node of nodes) {
@@ -1163,6 +1172,10 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
         const boxes = [...range.getClientRects()].filter((b) => b.width > 0);
         if (!boxes.length) continue;
         const tops = [...new Set(boxes.map((b) => Math.round(b.top)))];
+        for (const b of boxes) {
+          const t = Math.round(b.top), at = boxAt.get(t) ?? { top: t, low: b.bottom, end: b.bottom };
+          boxAt.set(t, { top: t, low: Math.min(at.low, b.bottom), end: Math.max(at.end, b.bottom) });
+        }
         for (const t of tops) {
           topsOf[n].add(t);
           if (!lines.has(t)) lines.set(t, 0);
@@ -1171,13 +1184,17 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
         for (const t of tops.slice(0, -1)) breaks.add(t);
       }
     }
-    const half = parseFloat(getComputedStyle(el).fontSize) / 2;
     const merged = [];
     const lineAt = new Map();
     for (const t of [...lines.keys()].sort((a, b) => a - b)) {
       const last = merged[merged.length - 1];
-      if (last && t - last.top < half) { last.chars += lines.get(t); last.broken ||= breaks.has(t); }
-      else merged.push({ top: t, chars: lines.get(t), broken: breaks.has(t) });
+      const box = boxAt.get(t);
+      if (last && (t - last.top < half || joins(box, last))) {
+        last.chars += lines.get(t);
+        last.broken ||= breaks.has(t);
+        last.low = Math.min(last.low, box.low);
+        last.end = Math.max(last.end, box.end);
+      } else merged.push({ ...box, chars: lines.get(t), broken: breaks.has(t) });
       lineAt.set(t, merged.length - 1);
     }
     const full = new Set(topsOf.flatMap((tops) => {
@@ -1188,6 +1205,20 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     let run = 0, best = 0;
     for (const l of merged) { run = l.broken ? run + 1 : 0; best = Math.max(best, run); }
     return { lines: merged.length, measure: counts.length ? counts[Math.floor(counts.length / 2)] : null, run: best };
+  };
+  const halfEm = (el) => parseFloat(getComputedStyle(el).fontSize) / 2;
+  const lineInfo = (el, own) => linesIn(textRuns(el, own ? unreadAsOwn : () => false), halfEm(el));
+  const INLINE = /^(inline|ruby|ruby-base|contents|none)$/;
+  const besideLarger = (box, line) => (box.top + box.low) / 2 < line.low && box.end <= line.end;
+  const passageOf = (el) => {
+    if (INLINE.test(getComputedStyle(el).display)) return null;
+    const setElsewhere = (node, cs) => !INLINE.test(cs.display) || unreadAsOwn(node, cs);
+    let longest = null;
+    for (const run of textRuns(el, setElsewhere)) {
+      const { lines, measure } = linesIn([run], halfEm(el), besideLarger);
+      if (lines > (longest?.lines ?? 0)) longest = { lines, measure, text: run.map((node) => node.data).join('').replace(/\s+/g, ' ').trim() };
+    }
+    return longest;
   };
   const loadedFaces = () => [...document.fonts].filter((f) => f.status === 'loaded');
   const family = (cs) => cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
@@ -1275,6 +1306,11 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     if (!target) return { value: null };
     const tcs = target === el ? cs : getComputedStyle(target);
     const lines = () => (info[`${read.scope} lines`] ??= lineInfo(target, false));
+    const passage = () => {
+      const key = `${read.scope} passage`;
+      if (!(key in info)) info[key] = passageOf(target);
+      return info[key];
+    };
     const ownLines = () => (info[`${read.scope} own-lines`] ??= lineInfo(target, true));
     switch (read.kind) {
       case 'style': {
@@ -1298,6 +1334,9 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
       case 'lines': return { value: lines().lines };
       case 'own-lines': return { value: ownLines().lines };
       case 'measure': return { value: ownLines().measure };
+      case 'passage-lines': return { value: passage()?.lines ?? null };
+      case 'passage-measure': return { value: passage()?.measure ?? null };
+      case 'passage-text': return { value: passage()?.text ?? null };
       case 'hyphen-run': return { value: lines().run };
       case 'screens': return { value: fixed(target.getBoundingClientRect().height / innerHeight) };
       case 'height': return { value: `${fixed(target.getBoundingClientRect().height)}px` };

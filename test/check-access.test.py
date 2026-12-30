@@ -226,6 +226,13 @@ class Arithmetic(unittest.TestCase):
     def read(self, shot, text):
         return text_contrast(shot, np.ones(shot.shape[:2], dtype=bool), text, FLOORS)
 
+    def test_a_stroke_3_px_thick_either_way_is_not_read_as_what_is_behind_974(self):
+        text = {**self.text([0, 0, 0]), "rects": [[0, 0, 40, 30]]}
+        for stroke in (np.s_[5:25, 18:21], np.s_[14:17, 5:35]):
+            shot = solid(255, h=30)
+            shot[stroke] = 0
+            self.assertEqual(self.read(shot, text), (None, None), stroke)
+
     def test_large_text_is_24_px_or_18_66_px_bold(self):
         self.assertTrue(maths.large(24, 400, FLOORS))
         self.assertTrue(maths.large(23.99, 400, FLOORS))
