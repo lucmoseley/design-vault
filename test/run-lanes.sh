@@ -3,7 +3,7 @@
 # Each suite's output prints whole once it ends, under `== <suite> (<s> s)`. Exits 0 when every suite passes, 1 when
 # any is red or the run is refused, 2 on a malformed setting. Each red prints on stderr one `FAIL <path>` line per
 # failing test file (those the suite wrote to the file VAULT_FAILED_FILES names, else the one `.test.` file its
-# command names), or `RED  <suite>`. A suite reads in VAULT_SUITE_MB the MiB its lane was charged (#770).
+# command names), or `RED  <suite>`.
 # VAULT_SUITE_LANES caps the run's lanes (1 runs one suite at a time). VAULT_LANE_WAIT_S is how long a first suite
 # waits for the machine to free up before the run is refused (600 by default). VAULT_SUITE_TIMES names the directory
 # each suite's last green seconds and peak PSS, swap included, are kept in; VAULT_SUITE_BUDGET, in seconds, refuses the run before any
