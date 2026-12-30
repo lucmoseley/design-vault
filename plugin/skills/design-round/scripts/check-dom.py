@@ -314,8 +314,8 @@ import re  # noqa: E402
 import secrets  # noqa: E402
 import urllib.parse  # noqa: E402
 
-import numpy as np  # noqa: E402
 import siblings  # noqa: E402
+import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 

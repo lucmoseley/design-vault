@@ -1,3 +1,5 @@
+import ast
+import glob
 import importlib.util
 import os
 import subprocess
@@ -102,6 +104,40 @@ class Load(unittest.TestCase):
         )
         self.assertEqual(run.returncode, 0, run.stderr)
         self.assertEqual(run.stdout.strip(), "True True")
+
+
+class NumpyThreads(unittest.TestCase):
+    def test_numpy_loaded_after_siblings_starts_no_threads_974(self):
+        run = subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import siblings, numpy, os; print(len(os.listdir('/proc/self/task')))",
+            ],
+            cwd=os.path.dirname(SCRIPT),
+            env={k: v for k, v in os.environ.items() if k != "OPENBLAS_NUM_THREADS"},
+            capture_output=True,
+            text=True,
+            timeout=PROGRAM_RUN_S,
+        )
+        self.assertEqual((run.stdout.strip(), run.stderr), ("1", ""))
+
+    def test_every_program_imports_siblings_before_numpy_974(self):
+        read = []
+        for path in glob.glob(os.path.join(os.path.dirname(SCRIPT), "*.py")):
+            with open(path, encoding="utf8") as fh:
+                source = fh.read()
+            names = [
+                a.name
+                for node in ast.parse(source).body
+                if isinstance(node, ast.Import)
+                for a in node.names
+            ]
+            if "__main__" not in source or "numpy" not in names:
+                continue
+            read.append(os.path.basename(path))
+            self.assertIn("siblings", names[: names.index("numpy")], path)
+        self.assertIn("check-access.py", read)
 
 
 if __name__ == "__main__":
