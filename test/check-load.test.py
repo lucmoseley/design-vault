@@ -1,3 +1,4 @@
+import base64
 import os
 import shutil
 import sys
@@ -38,7 +39,7 @@ class Pages(unittest.TestCase):
         proc = run("at-once.html")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertIn("the median of 3 run(s); limit 2500 ms", proc.stdout)
-        ms = [int(line.split()[0]) for line in proc.stdout.splitlines()[2:]]
+        ms = [int(line.split()[0]) for line in proc.stdout.splitlines()[2:5]]
         self.assertEqual(len(ms), 3)
         self.assertTrue(all(ROUND_TRIP_MS < m < 2500 for m in ms), ms)
         self.assertIn(" ms, h1#w412-h823-x175-moto", proc.stdout)
@@ -56,7 +57,9 @@ class Pages(unittest.TestCase):
         self.addCleanup(shutil.rmtree, scratch)
         shutil.copy(os.path.join(FIXTURES, "after-load.html"), scratch)
         with open(os.path.join(scratch, "big.js"), "w") as f:
-            f.write("//" + "x" * SLOW_LOAD_BYTES + "\n")
+            # Random, so the file stays this size when served compressed.
+            noise = base64.b85encode(os.urandom(SLOW_LOAD_BYTES)).decode()
+            f.write("//" + noise + "\n")
         proc = child.run(
             [
                 sys.executable,

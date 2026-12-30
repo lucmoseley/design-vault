@@ -62,6 +62,7 @@ python3 test/parts-map.test.py	images chromium
 python3 test/look.test.py	images chromium
 python3 test/check-load.test.py	chromium
 python3 test/check-load-files.test.py	chromium
+python3 test/check-load-vitals.test.py	chromium
 python3 test/drive-overlay.test.py	chromium openssl
 python3 test/conditions.test.py	chromium
 python3 test/web-face.test.py	images chromium

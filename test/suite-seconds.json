@@ -14,6 +14,7 @@
   "test/check-frames.test.py": 188,
   "test/check-layout.test.py": 392,
   "test/check-load-files.test.py": 66,
+  "test/check-load-vitals.test.py": 190,
   "test/check-load.test.py": 58,
   "test/check-logo.test.py": 33,
   "test/check-markup.test.py": 11,
