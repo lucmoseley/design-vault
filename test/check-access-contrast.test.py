@@ -305,7 +305,9 @@ class Figures(unittest.TestCase):
 
 class RepeatedState(unittest.TestCase):  # #841
     def test_a_state_drawn_as_one_already_read_is_not_recoloured_again(self):
-        photo = [{"subject": "a#go", "rect": [10, 5, 30, 15], "box": False, "why": None}]
+        photo = [
+            {"subject": "a#go", "rect": [10, 5, 30, 15], "box": False, "why": None}
+        ]
         drawn, recoloured = [0], []
 
         def shoot(page, rects, pad=0):
