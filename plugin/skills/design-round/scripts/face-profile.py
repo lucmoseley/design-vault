@@ -128,7 +128,8 @@ TEXT_JS = r"""
 RULER_JS = r"""
 () => {
   const base = 'position:absolute;left:0;top:0;margin:0;padding:0;border:0;letter-spacing:normal;' +
-    'word-spacing:normal;text-transform:none;line-height:normal;white-space:pre;';
+    'word-spacing:normal;text-transform:none;line-height:normal;white-space:pre;' +
+    'transition:none!important;animation:none!important;';
   const box = document.createElement('div');
   const line = document.createElement('span');
   box.style.cssText = base + 'visibility:hidden;height:0;width:1000ex';
@@ -144,15 +145,25 @@ RULER_JS = r"""
     line.textContent = __PANGRAM__;
     return { ex: box.getBoundingClientRect().width / 1000, line: line.getBoundingClientRect().width };
   };
-  const shown = () => document.querySelectorAll('[data-face-shot]');
+  // A shadow root keeps the page's selectors off the samples, and the top layer its clipping boxes:
+  // https://drafts.csswg.org/css-scoping/#shadow-cascading https://html.spec.whatwg.org/multipage/popover.html
+  const host = document.createElement('div');
+  host.popover = 'manual';
+  const root = host.attachShadow({ mode: 'open' });
+  const own = document.createElement('style');
+  own.textContent = ':host{all:initial!important;display:block!important;position:fixed!important;' +
+    'left:0!important;top:0!important;width:100%!important;height:100%!important}' +
+    ':host::before,:host::after,:host::backdrop{display:none!important}';
   window.__faceShow = (wanted) => {
-    shown().forEach((e) => e.remove());
+    host.style.fontSynthesis = getComputedStyle(document.body).fontSynthesis;
+    root.replaceChildren(own);
+    document.documentElement.append(host);
+    host.showPopover();
     const rects = [];
     let x = 0, y = 0, below = 0;
     for (const [setting, extra] of wanted) {
       const shot = document.createElement('div');
-      shot.setAttribute('data-face-shot', '');
-      document.body.append(shot);
+      root.append(shot);
       shot.style.cssText = base + 'position:fixed;z-index:2147483647;background:#fff;color:#000;' +
         'text-shadow:none;-webkit-text-stroke:0;filter:none;transform:none;opacity:1;padding:8px 40px'; // guess, #501
       apply(shot, setting, extra);
@@ -183,7 +194,7 @@ RULER_JS = r"""
   window.__faceDone = () => {
     box.remove();
     line.remove();
-    shown().forEach((e) => e.remove());
+    host.remove();
   };
 }
 """.replace("__PANGRAM__", json.dumps(PANGRAM))
@@ -245,7 +256,14 @@ class Ruler:
             for b in boxes:
                 x, y = b["x"] - left, b["y"] - top
                 edges = (x, y, x + b["width"], y + b["height"])
-                found.append(stem_of(shot.crop([int(e) for e in edges])))
+                limits = (*shot.size, *shot.size)
+                found.append(
+                    stem_of(
+                        shot.crop(
+                            [min(int(e), m) for e, m in zip(edges, limits, strict=True)]
+                        )
+                    )
+                )
         return found
 
     def width_at(self, setting, axes):
@@ -258,18 +276,26 @@ class Ruler:
         )["line"]
 
     def axes(self, settings):
-        stems = iter(
-            self.stems(
-                [
-                    (s, {"font-variation-settings": variation(s, **{tag: v})})
-                    for s in settings
-                    for tag in AXES
-                    for v in BEYOND[tag]
-                ]
-            )
+        ends = [
+            (n, tag, {tag: value})
+            for n in range(len(settings))
+            for tag in AXES
+            for value in BEYOND[tag]
+        ]
+        stems = self.stems(
+            [
+                (
+                    settings[n],
+                    {"font-variation-settings": variation(settings[n], **end)},
+                )
+                for n, _, end in ends
+            ]
         )
+        inked = {}
+        for (n, tag, _), stem in zip(ends, stems, strict=True):
+            inked.setdefault((n, tag), []).append(stem)
         out = []
-        for setting in settings:
+        for n, setting in enumerate(settings):
             found = {}
             for tag in AXES:
                 low, high = ({tag: v} for v in BEYOND[tag])
@@ -277,8 +303,8 @@ class Ruler:
                     abs(self.width_at(setting, low) - self.width_at(setting, high))
                     > MOVED_PX
                 )
-                moved_ink = abs(next(stems) - next(stems)) > MOVED_PX
-                found[tag] = moved_width or moved_ink
+                low_stem, high_stem = inked[n, tag]
+                found[tag] = moved_width or abs(low_stem - high_stem) > MOVED_PX
             out.append(found)
         return out
 
@@ -331,8 +357,7 @@ def profile(page):
         g["roles"][t["role"]] += t["chars"]
     page.evaluate(RULER_JS)
     ruler = Ruler(page)
-    out = []
-    pinned = []
+    read = []
     try:
         fonts = {}
         for g in groups.values():
@@ -356,6 +381,12 @@ def profile(page):
             pin = {"font-optical-sizing": "none"}
             if in_use is not None:
                 pin["font-variation-settings"] = variation(s, opsz=in_use)
+            read.append((g, s, size, axes, span, in_use, pin))
+        out = []
+        stems = ruler.stems([(s, pin) for _, s, *_, pin in read])
+        for (g, s, size, axes, span, in_use, pin), stem in zip(
+            read, stems, strict=True
+        ):
             line = ruler.line(s)
             pangram = ruler.line(s, **{"font-size": f"{WIDTH_PX}px", **pin})["line"]
             out.append(
@@ -371,7 +402,7 @@ def profile(page):
                     "size_adjust": s["font-size-adjust"],
                     "xheight": round(line["ex"] / size, 4),
                     "width": round(pangram / len(PANGRAM) / WIDTH_PX, 4),
-                    "stem": None,
+                    "stem": round(stem / STEM_PX, 4),
                     "axes": [tag for tag in AXES if axes[tag]],
                     "opsz": {"in_use": in_use, "range": span} if axes["opsz"] else None,
                     "roles": g["roles"],
@@ -379,9 +410,6 @@ def profile(page):
                     "elements": len(g["marks"]),
                 }
             )
-            pinned.append((s, pin))
-        for f, stem in zip(out, ruler.stems(pinned), strict=True):
-            f["stem"] = round(stem / STEM_PX, 4)
     finally:
         page.evaluate(
             "() => { window.__faceDone?.(); document.querySelectorAll('[data-face-profile]').forEach((e) => e.removeAttribute('data-face-profile')); }"
