@@ -295,6 +295,25 @@ class LookFirst(unittest.TestCase):
         self.assertIn("opened records.md before writing its list", out)
         self.assertEqual(calls, 2)
 
+    # #1014
+    def test_a_gate_plant_critic_looks_first_and_gets_the_motion_sheets(self):
+        sheets = self.folder.parent / "sheets"
+        sheets.mkdir()
+        for name in self.runner.SHEET_FILES:
+            (sheets / name).write_text("x")
+        cid = next(c for c, name in self.runner.NAME.items() if name == "r1-v5g")
+        with (
+            mock.patch.object(self.runner, "motion_sheet", return_value=sheets),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            self.runner.critic_job(1, "WE1", cid, packet=self.folder)
+        self.assertIn("opened records.md before writing its list", out.getvalue())
+        shots = pathlib.Path(self.runner.WORK, f"runs/r1/WE1/{cid}/shots")
+        self.assertEqual(
+            {f.name for f in shots.glob("sheet*")},
+            {"sheet-desktop.png", "sheet-phone.png"},
+        )
+
     def test_only_a_look_first_critic_is_held_to_the_order(self):
         self.assertEqual(self.run_critic("WB")[1], 1)
 
@@ -336,7 +355,7 @@ class WholePrompts(unittest.TestCase):
         self.assertNotIn("sections.md", prompt)
 
     # #1014
-    def test_only_a_gate_set_critic_on_a_moving_page_is_told_of_motion_sheets(self):
+    def test_only_a_gate_plant_critic_on_a_moving_page_is_told_of_motion_sheets(self):
         runner = load_runner(tempfile.gettempdir())
         for critic, page, told in (
             ("WE0", "r1-v5g", True),

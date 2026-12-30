@@ -15,9 +15,9 @@ KEY = os.path.join(HERE, "..", "kits/planted-faults/fixtures/key.json")
 META = os.path.join(HERE, "..", "kits/planted-faults/packets/meta.json")
 
 
-def tally(work, cands):
+def tally(work, cands, critics="G-old"):
     return subprocess.run(
-        [sys.executable, SCORE, "tally", "--critics", "G-old", "--runs", "1"]
+        [sys.executable, SCORE, "tally", "--critics", critics, "--runs", "1"]
         + ["--cands", cands],
         env={**os.environ, "KIT_WORK": str(work)},
         capture_output=True,
@@ -58,6 +58,19 @@ class Tally(unittest.TestCase):
         self.assertIn("no clean page in this run", p.stdout)
         res = json.loads((self.work / "results.json").read_text())
         self.assertEqual(res["judged"], {})
+
+    # #1014
+    def test_a_whole_page_critic_run_on_the_gate_plants_is_scored_on_them(self):
+        for s in (1, 2, 3):
+            seed(
+                self.work / f"runs/score/match/plot-g-r1-s{s}",
+                {"matches": {}},
+                {"faults": {}, "findings": {}},
+            )
+        for critics, scored in (("WE0", True), ("WM", False)):
+            p = tally(self.work, "plot-g", critics)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual("gate all=0 of" in p.stdout, scored, critics)
 
     # #720
     def test_a_script_plant_is_left_out_of_the_critics_recall(self):
