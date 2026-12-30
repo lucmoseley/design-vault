@@ -145,19 +145,21 @@ RULER_JS = r"""
     line.textContent = __PANGRAM__;
     return { ex: box.getBoundingClientRect().width / 1000, line: line.getBoundingClientRect().width };
   };
-  // A shadow root keeps the page's selectors off the samples, and the top layer its clipping boxes:
-  // https://drafts.csswg.org/css-scoping/#shadow-cascading https://html.spec.whatwg.org/multipage/popover.html
   const host = document.createElement('div');
   host.popover = 'manual';
   const root = host.attachShadow({ mode: 'open' });
-  const own = document.createElement('style');
-  own.textContent = ':host{all:initial!important;display:block!important;position:fixed!important;' +
-    'left:0!important;top:0!important;width:100%!important;height:100%!important}' +
-    ':host::before,:host::after,:host::backdrop{display:none!important}';
+  const own = new CSSStyleSheet();
+  const boxless = { display: 'block', position: 'fixed', left: '0', top: '0', width: '100%', height: '100%',
+    margin: '0', border: '0', padding: '0', background: 'none', overflow: 'visible', transform: 'none',
+    translate: 'none', scale: 'none', rotate: 'none', zoom: '1', opacity: '1', filter: 'none', contain: 'none',
+    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', outline: 'none', animation: 'none',
+    transition: 'none', 'writing-mode': 'horizontal-tb', direction: 'ltr', visibility: 'visible' };
+  own.replaceSync(':host{' + Object.entries(boxless).map(([p, v]) => `${p}:${v}!important`).join(';') + '}' +
+    ':host::before,:host::after,:host::backdrop{display:none!important}');
+  root.adoptedStyleSheets = [own];
   window.__faceShow = (wanted) => {
-    host.style.fontSynthesis = getComputedStyle(document.body).fontSynthesis;
-    root.replaceChildren(own);
-    document.documentElement.append(host);
+    root.replaceChildren();
+    document.body.append(host);
     host.showPopover();
     const rects = [];
     let x = 0, y = 0, below = 0;
