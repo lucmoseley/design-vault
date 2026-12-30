@@ -219,7 +219,7 @@ def missing(mode, parts, brief):
     for need in CHECKS[mode].needs:
         kind, _, name = need.partition(":")
         if kind == "part" and name not in parts:
-            return f"no {name} part declared with a selector (--parts)"
+            return f"no {name} part declared, by selector or null (--parts)"
         if kind == "brief" and name not in brief:
             return f"no --brief {name}= given"
     return None
