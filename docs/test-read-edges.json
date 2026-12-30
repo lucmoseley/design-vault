@@ -1494,6 +1494,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/flow/scroll-timer-drift.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/flow/scrolljack-keys.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3681,10 +3685,6 @@
 			"test/select-suites.test.js"
 		],
 		"test/web-face.test.py": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/worker_browser.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
