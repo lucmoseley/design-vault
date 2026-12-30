@@ -2,6 +2,7 @@ import collections
 import contextlib
 import dataclasses
 import functools
+import importlib.metadata
 import io
 import json
 import os
@@ -15,7 +16,11 @@ import time
 import traceback
 import unittest
 
-SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "child-site")
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.append(os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts"))
+import crash_exit  # noqa: E402
+
+SITE = os.path.join(HERE, "child-site")
 # guess, #430
 DUMP_S, GRACE_S = 2, 10
 # guess, #431
@@ -28,7 +33,7 @@ SLACK_S = 1
 JOURNAL_S = 10
 # guess, #742
 STDERR_TAIL_LINES = 40
-# What `playwright==1.61.0` raises once a page's renderer dies, SIGTERM or SIGKILL alike, measured in #439.
+# What `playwright==1.66.1` raises once a page's renderer dies, SIGTERM or SIGKILL alike, measured in #984.
 CRASHED = ("Target crashed", "Page crashed", "Navigation failed because page crashed!")
 RENDERER = b"--type=renderer"
 EARLYOOM = "earlyoom"
@@ -513,12 +518,31 @@ def spread(module, workers, tests):
     return 1 if failed else 0
 
 
+def say_off_pin():
+    pin = re.search(
+        r"^playwright==(\S+)$", crash_exit.REQUIREMENTS.read_text(), re.MULTILINE
+    )[1]
+    try:
+        installed = importlib.metadata.version("playwright")
+    except importlib.metadata.PackageNotFoundError:
+        return
+    if installed != pin:
+        print(
+            f"test/child.py: Playwright {installed} is installed, not the pinned {pin} the lander runs, "
+            f"so a browser test may differ there; to match it: {crash_exit.PIP_INSTALL} && "
+            "python3 -m playwright install chromium",
+            file=sys.stderr,
+        )
+
+
 def main(*, workers=1, tests=None, **kwargs):
     module = sys.modules["__main__"]
     try:
         if os.environ.get(WORKER):
             serve(module)
-        elif workers > 1 and len(sys.argv) == 1:
+            return
+        say_off_pin()
+        if workers > 1 and len(sys.argv) == 1:
             if tests is None:
                 tests = unittest.TestLoader().loadTestsFromModule(module)
             sys.exit(spread(module, workers, tests))

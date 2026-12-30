@@ -1,6 +1,5 @@
 import argparse
 import asyncio
-import inspect
 import concurrent.futures
 import contextlib
 import datetime
@@ -23,17 +22,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import browser_room  # noqa: E402
-import call_owner  # noqa: E402
 import crash_exit  # noqa: E402
 import proc_tree  # noqa: E402
 
 PLAY_TIMEOUT_MS = 60000  # guess, #141
 LOAD_TIMEOUT_MS = 30000  # measured: Playwright's own default, #141
-RENDERER_GONE_S = 10  # guess, #432
 UNTIMED_CALLS = frozenset(
     {"Page.set_viewport_size", "CDPSession.send", "CDPSession._sync"}
 )
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
+# measured: what playwright 1.66.1 raises once a page's renderer dies, #984
+CRASHED = ("Target crashed", "Page crashed", "Navigation failed because page crashed!")
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
 UNWOUND_S = 10  # guess above a measured ~1 s unwind, #729
@@ -43,7 +42,6 @@ RECORD_BROWSER_MB = 350
 SPARE_MB = 2048  # guess, #833
 JOBS_MOST = 3  # measured: 3 browsers swept 40 widths 2x faster than 1, #833
 EXTRA_SLOTS = 2  # guess: the extra browsers every sweep on the machine shares, #833
-LAUNCHING = threading.Lock()
 # #861
 HINTING_ARGS = ("--font-render-hinting=none",) if sys.platform == "linux" else ()
 # a `playwright` full_page shot of a page taller than the viewport resets
@@ -117,7 +115,9 @@ def page_url(p, url):
     return path.resolve().as_uri()
 
 
-def kill_and_wait(pids):
+def kill_browsers():
+    browsers = proc_tree.browsers_under(os.getpid())
+    pids = [p for b in browsers for p in (b, *proc_tree.descendants(b))]
     for p in pids:
         with contextlib.suppress(ProcessLookupError):
             os.kill(p, signal.SIGKILL)
@@ -127,21 +127,11 @@ def kill_and_wait(pids):
         time.sleep(WATCH_POLL_S)
 
 
-def kill_browsers():
-    browsers = proc_tree.browsers_under(os.getpid())
-    kill_and_wait([p for b in browsers for p in (b, *proc_tree.descendants(b))])
-
-
-def end_hung(why, driver, unwound, wait_s):
+def end_hung(why, unwound, wait_s):
     # #729
     kill_browsers()
     if unwound.wait(wait_s):
         return
-    if driver:
-        # #464
-        kill_and_wait([driver])
-        if unwound.wait(wait_s):
-            return
     sys.stdout.flush()
     print(why, file=sys.stderr, flush=True)
     os._exit(7)
@@ -151,23 +141,10 @@ class WaitingCall(typing.NamedTuple):
     name: str
     where: str
     frame: object
-    receiver: object
 
 
-def playwright_call(stack, package_dir):
-    for (caller, line), (frame, _) in itertools.pairwise(stack):
-        if frame.f_code.co_filename.startswith(package_dir):
-            owner = frame.f_locals.get("self")
-            name = frame.f_code.co_name
-            if owner is not None:
-                name = f"{type(owner).__name__}.{name}"
-            return WaitingCall(
-                name,
-                f"{os.path.basename(caller.f_code.co_filename)}:{line}",
-                frame,
-                owner,
-            )
-    return None
+def line_of(frame, line):
+    return f"{os.path.basename(frame.f_code.co_filename)}:{line}"
 
 
 def waiting_call(main, package_dir):
@@ -177,117 +154,85 @@ def waiting_call(main, package_dir):
         stack.append((frame, frame.f_lineno))
         frame = frame.f_back
     stack.reverse()
-    return playwright_call(stack, package_dir)
-
-
-def raising_call(exc, package_dir):
-    return playwright_call(list(traceback.walk_tb(exc.__traceback__)), package_dir)
+    for caller, (frame, _) in itertools.pairwise(stack):
+        if frame.f_code.co_filename.startswith(package_dir):
+            owner = frame.f_locals.get("self")
+            name = frame.f_code.co_name
+            if owner is not None:
+                name = f"{type(owner).__name__}.{name}"
+            return WaitingCall(name, line_of(*caller), frame)
+    return None
 
 
 class CallWatch:
-    def __init__(self, browser, browser_impl, main, package_dir, *, started_pids):
-        self.browser, self.driver = browser, proc_tree.driver_pid(browser)
-        self.browser_impl = browser_impl
+    def __init__(self, main, package_dir):
         self.main, self.package_dir = main, package_dir
-        self.started_pids = started_pids
         self.fired = None
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, daemon=True)
         self._thread.start()
 
-    def _browser_of(self, call):
-        return call_owner.owning_browser(call.receiver, type(self.browser_impl))
-
-    def _rendering(self, owning):
-        if owning is self.browser_impl:
-            roots = [self.browser]
-        elif owning is None:
-            # #727
-            roots = [self.driver or self.browser]
-        elif owning in self.started_pids:
-            roots = [self.started_pids[owning]]
-        else:
-            roots = [
-                b for b in proc_tree.browsers_under(os.getpid()) if b != self.browser
-            ]
-        return any(
-            "--type=renderer" in proc_tree.process_args(p)
-            for root in roots
-            for p in proc_tree.descendants(root)
-        )
-
-    def _hung(self, call, since, began, now):
-        name, where = call.name, call.where
-        if since is not None and now - since >= RENDERER_GONE_S:
-            return (
-                f"{name} at {where} waited {RENDERER_GONE_S} s with the browser "
-                "running no renderer, so it would never have returned; an "
-                "out-of-memory kill of the page's renderer causes this (#430), "
-                "so run it again once memory is free"
-            )
-        if name in UNTIMED_CALLS and now - began >= UNANSWERED_S:
-            return (
-                f"{name} at {where} waited {UNANSWERED_S} s for a renderer that is "
-                "alive but never answered, and Playwright gives it no timeout, so "
-                "it would never have returned (#459, #464); run it again"
-            )
-        return None
-
     def _run(self):
-        since = held = began = None
+        held = began = None
         while not self._stop.wait(WATCH_POLL_S):
             call = waiting_call(self.main, self.package_dir)
-            # `playwright` times a launch out itself
-            if call is None or call.name == "BrowserType.launch":
-                since = held = None
+            if call is None or call.name not in UNTIMED_CALLS:
+                held = None
                 continue
             now = time.monotonic()
-            if held is None or call.frame is not held:
-                since, held, began = None, call.frame, now
-            if self._rendering(self._browser_of(call)):
-                since = None
-            else:
-                since = now if since is None else since
-            if why := self._hung(call, since, began, now):
-                self.fired = why
-                end_hung(why, self.driver, self._stop, UNWOUND_S)
+            if call.frame is not held:
+                held, began = call.frame, now
+            if now - began >= UNANSWERED_S:
+                self.fired = (
+                    f"{call.name} at {call.where} waited {UNANSWERED_S} s for a renderer "
+                    "that never answered, and Playwright gives it no timeout, so it would "
+                    "never have returned (#459, #464); run it again"
+                )
+                end_hung(self.fired, self._stop, UNWOUND_S)
                 return
-
-    def renderer_death(self, exc):
-        call = raising_call(exc, self.package_dir)
-        if call is None or self._rendering(owning := self._browser_of(call)):
-            return None
-        page_open = any(c.pages for c in (owning or self.browser_impl).contexts)
-        if not page_open and not call.name.endswith(".new_page"):
-            return None
-        return (
-            f"{call.name} at {call.where} raised {first_line(exc)!r} with the "
-            "browser running no renderer; an out-of-memory kill of the page's "
-            "renderer causes this (#430), so run it again once memory is free"
-        )
 
     def stop(self):
         self._stop.set()
         self._thread.join()
 
 
+def crashed(page):
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        # a crashed page refuses the wait, a live one's busy renderer never delays it (#984)
+        page.wait_for_timeout(1)
+    except PlaywrightError as exc:
+        return says_crashed(exc)
+    return False
+
+
+def says_crashed(exc):
+    return any(wording in first_line(exc) for wording in CRASHED)
+
+
+def renderer_death(exc, launch, package_dir):
+    # a load cut before its page commits raises only net::ERR_ABORTED (#984)
+    if not says_crashed(exc) and not any(map(crashed, launch.pages())):
+        return None
+    *_, caller = itertools.takewhile(
+        lambda at: not at[0].f_code.co_filename.startswith(package_dir),
+        traceback.walk_tb(exc.__traceback__),
+    )
+    return (
+        f"{line_of(*caller)} raised {first_line(exc)!r} as its page's renderer died; "
+        "an out-of-memory kill of the renderer causes this (#430), so run it again "
+        "once memory is free"
+    )
+
+
 def start_browser(browser_type, args):
     from playwright.sync_api import Error as PlaywrightError
 
-    with LAUNCHING:
-        before = set(proc_tree.descendants(os.getpid()))
-        try:
-            browser = browser_type.launch(args=[*args, *HINTING_ARGS])
-        except PlaywrightError as exc:
-            raise NoBrowserError(first_line(exc)) from exc
-        pids = proc_tree.browser_pids(set(proc_tree.descendants(os.getpid())) - before)
-    if len(pids) != 1:
-        print(
-            f"no call watch: /proc shows {len(pids)} new browser processes, "
-            "not one, so a hung call can wait for ever (#432, #459)",
-            file=sys.stderr,
-        )
-    return browser, pids[0] if len(pids) == 1 else None
+    try:
+        return browser_type.launch(args=[*args, *HINTING_ARGS])
+    except PlaywrightError as exc:
+        raise NoBrowserError(first_line(exc)) from exc
 
 
 NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
@@ -343,20 +288,18 @@ TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() 
 
 
 class Launch:
-    def __init__(self, browser, pid, args, date=None):
-        self.browser, self.pid, self.args, self.hung = browser, pid, args, False
+    def __init__(self, browser, args, date=None):
+        self.browser, self.args, self.hung = browser, args, False
         self.date = date
-        self.touch, self.started_pids = None, {}
+        self.touch = None
         LAUNCHES[browser] = self
 
     def for_touch(self):
         if self.touch is None:
-            self.touch, pid = start_browser(
+            self.touch = start_browser(
                 self.browser.browser_type, (*self.args, TOUCH_ARG)
             )
             LAUNCHES[self.touch] = self
-            if pid is not None:
-                self.started_pids[self.touch._impl_obj] = pid
         return self.touch
 
     @functools.cached_property
@@ -364,8 +307,14 @@ class Launch:
         with contextlib.closing(self.browser.new_page()) as page:
             return page.evaluate(NOON_JS, self.date.isoformat()) / 1000
 
+    def browsers(self):
+        return [b for b in (self.touch, self.browser) if b]
+
+    def pages(self):
+        return [p for b in self.browsers() for c in b.contexts for p in c.pages]
+
     def close(self):
-        for browser in filter(None, (self.touch, self.browser)):
+        for browser in self.browsers():
             del LAUNCHES[browser]
             # #464
             if not self.hung:
@@ -378,7 +327,7 @@ def launched(args=(), date=None):
 
     browser_room.rerun_when_room()
     with sync_playwright() as play:
-        launch = Launch(*start_browser(play.chromium, args), tuple(args), date)
+        launch = Launch(start_browser(play.chromium, args), tuple(args), date)
         try:
             yield launch
         finally:
@@ -433,39 +382,26 @@ def guarded(launch):
     from playwright.sync_api import Error as PlaywrightError
     from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
-    watch = None
-    if launch.pid is not None:
-        watch = CallWatch(
-            launch.pid,
-            launch.browser._impl_obj,
-            greenlet.getcurrent(),
-            os.path.dirname(playwright.__file__) + os.sep,
-            started_pids=launch.started_pids,
-        )
+    package_dir = os.path.dirname(playwright.__file__) + os.sep
+    watch = CallWatch(greenlet.getcurrent(), package_dir)
     try:
         yield launch.browser
     except Exception as exc:
-        if watch and watch.fired:
+        if watch.fired:
             raise HungCallError(watch.fired) from exc
-        if (
-            watch
-            and isinstance(exc, PlaywrightError)
-            and not isinstance(exc, PlaywrightTimeout)
-            and (why := watch.renderer_death(exc))
-        ):
-            raise HungCallError(why) from exc
         if isinstance(exc, PlaywrightTimeout):
             raise PageTimeoutError(first_line(exc)) from exc
         if isinstance(exc, PlaywrightError):
+            if why := renderer_death(exc, launch, package_dir):
+                raise HungCallError(why) from exc
             raise RefusedError(first_line(exc)) from exc
         raise
     else:
-        if watch and watch.fired:
+        if watch.fired:
             raise HungCallError(watch.fired)
     finally:
-        if watch:
-            watch.stop()
-            launch.hung = launch.hung or bool(watch.fired)
+        watch.stop()
+        launch.hung = launch.hung or bool(watch.fired)
 
 
 @contextlib.contextmanager
@@ -573,12 +509,10 @@ def spread_records(browser, items, work, *, jobs, args=(), tick=None):
 
 def send_all(session, method, asked):
     send = session._impl_obj.send
-    takes_timeout = "timeout" in inspect.signature(send).parameters
-    unbounded = {"timeout": None} if takes_timeout else {}
 
     async def all_sent():
         return await asyncio.gather(
-            *(send(method, params, **unbounded) for params in asked)
+            *(send(method, params, timeout=None) for params in asked)
         )
 
     return session._sync(all_sent())

@@ -12,14 +12,14 @@ SCALE_DENOMINATOR = 100
 SHOTS = 2  # guess, #136 ruling:R757-1
 UNCAPTURED = "Unable to capture screenshot"
 
-# Playwright 1.61's own measure of the page for full_page:
-# https://github.com/microsoft/playwright/blob/v1.61.0/packages/playwright-core/src/server/screenshotter.ts
+# Playwright's own measure of the page for full_page:
+# https://github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/screenshotter.ts
 SIZE_JS = """() => {
   const b = document.body, d = document.documentElement;
-  if (!b || !d) return null;
+  if (!d) return null;
   return {
-    width: Math.max(b.scrollWidth, d.scrollWidth, b.offsetWidth, d.offsetWidth, b.clientWidth, d.clientWidth),
-    height: Math.max(b.scrollHeight, d.scrollHeight, b.offsetHeight, d.offsetHeight, b.clientHeight, d.clientHeight),
+    width: Math.max(b?.scrollWidth ?? 0, d.scrollWidth, b?.offsetWidth ?? 0, d.offsetWidth ?? 0, b?.clientWidth ?? 0, d.clientWidth),
+    height: Math.max(b?.scrollHeight ?? 0, d.scrollHeight, b?.offsetHeight ?? 0, d.offsetHeight ?? 0, b?.clientHeight ?? 0, d.clientHeight),
     scale: devicePixelRatio,
   };
 }"""

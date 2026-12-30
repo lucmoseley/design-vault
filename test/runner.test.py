@@ -2,10 +2,10 @@
 import base64
 import contextlib
 import datetime
-import importlib.util
 import io
 import os
 import pathlib
+import re
 import shutil
 import signal
 import subprocess
@@ -30,7 +30,6 @@ RUNNER = os.path.join(
 SCRIPTS = os.path.dirname(RUNNER)
 REQUIREMENTS = os.path.join(HERE, "..", "plugin", "requirements.txt")
 sys.path.insert(0, SCRIPTS)
-import call_owner  # noqa: E402
 import proc_tree  # noqa: E402
 import siblings  # noqa: E402
 
@@ -102,21 +101,18 @@ class Spread(unittest.TestCase):
 
     def test_each_browser_sweeps_every_jobsth_item_and_all_come_back_in_order_833(self):
         mine, ticks = object(), []
-        err = io.StringIO()
-        with contextlib.redirect_stderr(err):
-            got = runner.spread(
-                mine,
-                list(range(7)),
-                lambda browser, share, step: [
-                    (browser is mine, item, step()) for item in share
-                ],
-                jobs=3,
-                tick=lambda width: ticks.append(width),
-            )
+        got = runner.spread(
+            mine,
+            list(range(7)),
+            lambda browser, share, step: [
+                (browser is mine, item, step()) for item in share
+            ],
+            jobs=3,
+            tick=lambda width: ticks.append(width),
+        )
         self.assertEqual([item for _, item, _ in got], list(range(7)))
         self.assertEqual([item for own, item, _ in got if own], [0, 3, 6])
         self.assertEqual(sorted(ticks), [(n, 7) for n in range(1, 8)])
-        self.assertNotIn("no call watch", err.getvalue())
 
     def test_a_queued_browser_takes_the_next_item_when_it_is_free_901(self):
         mine, rest_done = object(), threading.Event()
@@ -178,7 +174,6 @@ class GoneProcess(unittest.TestCase):
         gone.wait()
         self.assertEqual(proc_tree.process_args(gone.pid), [])
         self.assertEqual(proc_tree.descendants(gone.pid), [])
-        self.assertIsNone(proc_tree.driver_pid(gone.pid))
 
 
 class BrowserPids(unittest.TestCase):
@@ -342,13 +337,6 @@ def renderers_ended(root=None):
         time.sleep(KILL_POLL_S)
 
 
-def with_second_browser(browser, folder):
-    (first,) = proc_tree.browsers_under(os.getpid())
-    other = browser.browser_type.launch_persistent_context(folder)
-    (second,) = {*proc_tree.browsers_under(os.getpid())} - {first}
-    return first, second, other
-
-
 def renderers_frozen():
     for pid in renderer_pids():
         os.kill(pid, signal.SIGSTOP)
@@ -365,7 +353,6 @@ class HungCalls(unittest.TestCase):
         thread = threading.Thread(target=run, daemon=True)
         with mock.patch.multiple(
             runner,
-            RENDERER_GONE_S=TEST_WINDOW_S,
             UNANSWERED_S=TEST_WINDOW_S,
             UNWOUND_S=TEST_UNWOUND_S,
         ):
@@ -386,11 +373,13 @@ class HungCalls(unittest.TestCase):
         with renderers_killed():
             got, err = self.exits(work)
         self.assertEqual(got, (None, 7), err)
+        self.assert_names_the_call(err, r"\d+", "BrowserContext.new_page")
+
+    def assert_names_the_call(self, err, line, raised):
         self.assertRegex(
             err,
-            r"^BrowserContext\.new_page at runner\.test\.py:\d+ "
-            rf"(waited {TEST_WINDOW_S} s|raised .*) "
-            "with the browser running no renderer",
+            rf"^runner\.test\.py:{line} raised '{re.escape(raised)}: .*' "
+            "as its page's renderer died; .* run it again once memory is free$",
         )
 
     def ran_server(self):
@@ -406,14 +395,10 @@ class HungCalls(unittest.TestCase):
 
         return self.enterContext(localhost.served(Seen)), ran
 
-    def assert_waited_as_renderers_died(self, work, call):
+    def assert_renderer_died(self, work, call, raised):
         got, err = self.exits(work)
         self.assertEqual(got, (None, 7), err)
-        self.assertRegex(
-            err,
-            rf"^Page\.evaluate at runner\.test\.py:{call['line']} "
-            rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
-        )
+        self.assert_names_the_call(err, call["line"], raised)
 
     def test_a_call_waiting_as_its_renderer_dies_exits_7_naming_the_call_432_472(self):
         url, ran = self.ran_server()
@@ -431,74 +416,78 @@ class HungCalls(unittest.TestCase):
                 page.evaluate(f"fetch('{url}/ran'); new Promise(() => {{}})")
 
         call = {}
-        self.assert_waited_as_renderers_died(work, call)
+        self.assert_renderer_died(work, call, "Page.evaluate")
 
-    def test_a_call_in_the_first_browser_exits_7_as_its_renderer_dies_with_the_seconds_alive_739(
+    def test_984_a_load_its_renderer_dies_under_exits_7_whichever_browser_holds_it(
         self,
     ):
-        self.waits_in_one_browser_as_its_renderers_die(second_waits=False)
+        for touch in (False, True):
+            with self.subTest(touch=touch):
+                self.assert_renderer_died(*self.load_cut_short(touch), "Page.goto")
 
-    def test_a_call_in_the_second_browser_exits_7_as_its_renderer_dies_with_the_firsts_alive_739(
-        self,
-    ):
-        self.waits_in_one_browser_as_its_renderers_die(second_waits=True)
+    def load_cut_short(self, touch):
+        asked, answer = threading.Event(), threading.Event()
+        self.addCleanup(answer.set)
 
-    def waits_in_one_browser_as_its_renderers_die(self, second_waits):
-        url, ran = self.ran_server()
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+        class Held(localhost.Quiet):
+            @typing.override
+            def do_GET(self):
+                asked.set()
+                answer.wait(CASE_LIMIT_S)
 
-        def kill(dying, alive):
-            if ran.wait(CASE_LIMIT_S):
-                renderers_ended(dying)
-                renderer_pids(alive) or masked_by_none.set()
+        url = self.enterContext(localhost.served(Held))
+
+        def kill():
+            if asked.wait(CASE_LIMIT_S):
+                renderers_ended()
 
         def work():
             with runner.chromium() as browser:
-                first_page = browser.new_page()
-                first, second, other = with_second_browser(browser, folder)
-                second_page = other.new_page()
-                page, dying, alive = (
-                    (second_page, second, first)
-                    if second_waits
-                    else (first_page, first, second)
-                )
-                page.goto(f"{url}/")
-                threading.Thread(target=kill, args=(dying, alive), daemon=True).start()
+                page = runner.new_context(browser, has_touch=touch).new_page()
+                threading.Thread(target=kill, daemon=True).start()
                 call["line"] = sys._getframe().f_lineno + 1
-                page.evaluate(f"fetch('{url}/ran'); new Promise(() => {{}})")
-
-        call, masked_by_none = {}, threading.Event()
-        self.assert_waited_as_renderers_died(work, call)
-        self.assertFalse(masked_by_none.is_set(), "the other browser ran no renderer")
-
-    def test_860_a_touch_page_whose_renderer_dies_exits_7_with_a_third_browsers_alive(
-        self,
-    ):
-        url, ran = self.ran_server()
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
-
-        def kill(dying):
-            if ran.wait(CASE_LIMIT_S):
-                renderers_ended(dying)
-
-        def work():
-            with runner.chromium() as browser:
-                _, _, other = with_second_browser(browser, folder)
-                other.new_page()
-                before = {*proc_tree.browsers_under(os.getpid())}
-                page = runner.new_context(browser, has_touch=True).new_page()
-                (touch,) = {*proc_tree.browsers_under(os.getpid())} - before
                 page.goto(f"{url}/")
-                threading.Thread(target=kill, args=(touch,), daemon=True).start()
-                call["line"] = sys._getframe().f_lineno + 1
-                page.evaluate(f"fetch('{url}/ran'); new Promise(() => {{}})")
 
         call = {}
-        self.assert_waited_as_renderers_died(work, call)
+        return work, call
 
-    def test_860_a_browser_slow_to_launch_is_left_to_finish(self):
+    def test_984_a_load_aborted_with_its_renderer_alive_exits_5(self):
+        class Empty(localhost.Quiet):
+            @typing.override
+            def do_GET(self):
+                self.send_response(204)
+                self.end_headers()
+
+        url = self.enterContext(localhost.served(Empty))
+
+        def work():
+            with runner.chromium() as browser:
+                browser.new_page().goto(f"{url}/")
+
+        got, err = self.exits(work)
+        self.assertEqual(got, (None, 5), err)
+        self.assertRegex(
+            err, r"^the browser could not draw Page\.goto: net::ERR_ABORTED"
+        )
+
+    def test_984_a_screenshot_its_renderer_dies_under_exits_7(self):
+        def kill():
+            time.sleep(KILL_POLL_S)
+            for pid in renderer_pids():
+                os.kill(pid, signal.SIGKILL)
+
+        def work():
+            with runner.chromium() as browser:
+                page = browser.new_page()
+                renderers_frozen()
+                threading.Thread(target=kill, daemon=True).start()
+                call["line"] = sys._getframe().f_lineno + 1
+                page.screenshot()
+
+        call = {}
+        self.assert_renderer_died(work, call, "Page.screenshot")
+
+    def test_984_a_persistent_browser_slow_to_launch_is_left_to_finish(self):
         def work():
             with runner.chromium() as browser:
                 (pid,) = proc_tree.browsers_under(os.getpid())
@@ -509,7 +498,9 @@ class HungCalls(unittest.TestCase):
                         f'exec "{os.readlink(f"/proc/{pid}/exe")}" "$@"\n'
                     )
                 os.chmod(slow, 0o755)
-                other = browser.browser_type.launch(executable_path=slow)
+                other = browser.browser_type.launch_persistent_context(
+                    os.path.join(folder, "profile"), executable_path=slow
+                )
                 got = other.new_page().evaluate("1 + 1")
                 other.close()
                 return got
@@ -517,69 +508,6 @@ class HungCalls(unittest.TestCase):
         folder = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         self.assertEqual(self.exits(work), ((2, None), ""))
-
-    def test_short_calls_never_add_up_to_a_hang_unlike_one_waiting_call_813(self):
-        calls, short_ms = 5, TEST_WINDOW_S * 400  # guess, #813
-        opened = threading.Event()
-
-        def work():
-            with runner.chromium() as browser:
-                page = browser.new_page()
-                opened.set()
-                for _ in range(calls):
-                    page.evaluate(f"new Promise(done => setTimeout(done, {short_ms}))")
-
-        # #813
-        with mock.patch.object(
-            runner.CallWatch, "_rendering", side_effect=lambda _: not opened.is_set()
-        ):
-            got, err = self.exits(work)
-        self.assertEqual(got, (None, None), err)
-
-    def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
-        answer, asked = threading.Event(), threading.Event()
-
-        class Held(localhost.Quiet):
-            @typing.override
-            def do_GET(self):
-                if self.path == "/held":
-                    asked.set()
-                    answer.wait(CASE_LIMIT_S)
-                    return
-                # #813
-                answer.wait(PAST_WINDOW_S)
-                self.send_response(200)
-                self.send_header("content-type", "text/html")
-                self.end_headers()
-                self.wfile.write(b'<a href="/held">held</a>')
-
-        origin = self.enterContext(localhost.served(Held))
-        self.addCleanup(answer.set)
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
-
-        def work():
-            with runner.chromium() as browser:
-                second = browser.browser_type.launch_persistent_context(folder)
-                page = second.new_page()
-                page.goto(f"{origin}/")
-                call["line"] = sys._getframe().f_lineno + 1
-                with page.expect_navigation():
-                    page.click("a", no_wait_after=True)
-
-        call = {}
-        # #729
-        with mock.patch.object(
-            runner.CallWatch, "_rendering", side_effect=lambda _: not asked.is_set()
-        ):
-            got, err = self.exits(work)
-        self.assertEqual(got, (None, 7), err)
-        self.assertRegex(
-            err,
-            rf"^EventContextManager\.__exit__ at runner\.test\.py:{call['line']} "
-            rf"waited {TEST_WINDOW_S} s with the browser running no renderer",
-        )
-        self.assertEqual(proc_tree.browsers_under(os.getpid()), [])
 
     def test_a_call_on_a_page_whose_renderer_died_exits_7_naming_the_call_472(self):
         def work():
@@ -591,49 +519,7 @@ class HungCalls(unittest.TestCase):
                 page.evaluate("1 + 1")
 
         call = {}
-        got, err = self.exits(work)
-        self.assertEqual(got, (None, 7), err)
-        self.assertRegex(
-            err,
-            rf"^Page\.evaluate at runner\.test\.py:{call['line']} raised .* "
-            "with the browser running no renderer",
-        )
-
-    def test_a_call_raising_as_its_renderer_died_with_a_second_browsers_alive_exits_7_739(
-        self,
-    ):
-        self.raises_in_one_browser_as_its_renderers_die(second_raises=False)
-
-    def test_a_call_raising_in_a_second_browser_with_no_first_page_open_exits_7_739(
-        self,
-    ):
-        self.raises_in_one_browser_as_its_renderers_die(second_raises=True)
-
-    def raises_in_one_browser_as_its_renderers_die(self, second_raises):
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
-
-        def work():
-            with runner.chromium() as browser:
-                first_page = None if second_raises else browser.new_page()
-                first, second, other = with_second_browser(browser, folder)
-                second_page = other.new_page()
-                page, dying = (
-                    (second_page, second) if second_raises else (first_page, first)
-                )
-                with page.expect_event("crash"):
-                    renderers_ended(dying)
-                call["line"] = sys._getframe().f_lineno + 1
-                page.evaluate("1 + 1")
-
-        call = {}
-        got, err = self.exits(work)
-        self.assertEqual(got, (None, 7), err)
-        self.assertRegex(
-            err,
-            rf"^Page\.evaluate at runner\.test\.py:{call['line']} raised .* "
-            "with the browser running no renderer",
-        )
+        self.assert_renderer_died(work, call, "Page.evaluate")
 
     def test_a_refused_load_with_its_renderer_alive_exits_5_naming_the_call(self):
         def work():
@@ -682,35 +568,6 @@ class HungCalls(unittest.TestCase):
 
         self.assertEqual(self.exits(work), ((2, None), ""))
 
-    def test_a_call_rendering_in_a_second_browser_is_left_to_finish_unlike_a_dying_renderer_727(
-        self,
-    ):
-        def work():
-            with runner.chromium() as browser:
-                folder = tempfile.mkdtemp()
-                try:
-                    other = browser.browser_type.launch_persistent_context(folder)
-                    page = other.new_page()
-                    page.wait_for_timeout(PAST_WINDOW_S * 1000)
-                    got = page.evaluate("1 + 1")
-                    other.close()
-                    return got
-                finally:
-                    shutil.rmtree(folder, ignore_errors=True)
-
-        self.assertEqual(self.exits(work), ((2, None), ""))
-
-    def test_with_no_browser_found_in_proc_it_says_no_watch_runs(self):
-        def work():
-            # #741
-            with mock.patch.object(proc_tree, "browser_pids", return_value=[]):
-                with runner.chromium() as browser:
-                    return browser.new_page().evaluate("1 + 1")
-
-        got, err = self.exits(work)
-        self.assertEqual(got, (2, None))
-        self.assertRegex(err, r"^no call watch: /proc shows 0 new browser processes")
-
     def test_a_resize_its_live_renderer_never_answers_exits_7_naming_the_call_459(self):
         def work():
             with runner.chromium() as browser:
@@ -723,7 +580,7 @@ class HungCalls(unittest.TestCase):
         self.assertRegex(
             err,
             r"^Page\.set_viewport_size at runner\.test\.py:\d+ "
-            rf"waited {TEST_WINDOW_S} s for a renderer that is alive but never answered",
+            rf"waited {TEST_WINDOW_S} s for a renderer that never answered",
         )
 
     def test_resizes_one_after_another_past_the_window_are_left_to_finish(self):
@@ -754,7 +611,7 @@ class HungCalls(unittest.TestCase):
         self.assertRegex(
             err,
             r"^CDPSession\.send at runner\.test\.py:\d+ "
-            rf"waited {TEST_WINDOW_S} s for a renderer that is alive but never answered",
+            rf"waited {TEST_WINDOW_S} s for a renderer that never answered",
         )
 
     def test_cdp_sends_made_together_that_are_never_answered_exit_7_901(self):
@@ -771,7 +628,7 @@ class HungCalls(unittest.TestCase):
         self.assertRegex(
             err,
             r"^CDPSession\._sync at runner\.py:\d+ "
-            rf"waited {TEST_WINDOW_S} s for a renderer that is alive but never answered",
+            rf"waited {TEST_WINDOW_S} s for a renderer that never answered",
         )
 
     def test_cdp_sends_made_together_answer_in_the_order_asked_901(self):
@@ -1010,145 +867,56 @@ class UnhintedText(unittest.TestCase):
                     self.assertNotEqual(self.fraction(context.new_page()), 0)
 
 
-class OwningBrowser(unittest.TestCase):
-    def test_each_kind_of_waiting_object_names_the_browser_it_hangs_from_739(self):
-        from playwright.sync_api import sync_playwright
-
-        folder = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
-        with sync_playwright() as play:
-            browser = play.chromium.launch()
-            other = browser.browser_type.launch_persistent_context(folder)
-            try:
-                kind = type(browser._impl_obj)
-                for owner in (browser, other):
-                    page = owner.new_page()
-                    waiting = page.expect_event("console")
-                    for obj in (
-                        page,
-                        page.context,
-                        page.locator("body"),
-                        page.main_frame,
-                        page.mouse,
-                        page.keyboard,
-                        page.touchscreen,
-                        page.context.clock,
-                        page.context.new_cdp_session(page),
-                        waiting,
-                    ):
-                        with self.subTest(owner=owner, obj=type(obj).__name__):
-                            self.assertIs(
-                                call_owner.owning_browser(obj, kind),
-                                page.context.browser._impl_obj,
-                            )
-                    with waiting:
-                        page.evaluate("console.log(1)")
-                self.assertIsNot(other.browser, browser)
-                self.assertIsNone(call_owner.owning_browser(play.chromium, kind))
-            finally:
-                other.close()
-                browser.close()
-
-
 END_HUNG = """
 import sys, threading
 sys.path.insert(0, sys.argv[1])
 import siblings
 runner = siblings.load(sys.argv[1], "runner.py")
 unwound = threading.Event()
-if sys.argv[3] == "unwound":
+if sys.argv[2] == "unwound":
     unwound.set()
 print("printed before")
-runner.end_hung("Page.evaluate at x.py:1 waited", int(sys.argv[2]) or None, unwound, 0)
+runner.end_hung("CDPSession.send at x.py:1 waited", unwound, 0)
 """
 
 
 class EndHung(unittest.TestCase):
-    def ends(self, driver, unwound=""):
+    def ends(self, unwound=""):
         return subprocess.run(
-            [sys.executable, "-c", END_HUNG, SCRIPTS, str(driver), unwound],
+            [sys.executable, "-c", END_HUNG, SCRIPTS, unwound],
             capture_output=True,
             text=True,
             timeout=CASE_LIMIT_S,
         )
 
-    def assert_exits_7(self, got):
-        self.assertEqual(got.returncode, 7, got.stderr)
-        self.assertEqual(got.stdout, "printed before\n")
-        self.assertEqual(got.stderr, "Page.evaluate at x.py:1 waited\n")
-
-    def test_a_call_still_waiting_once_the_driver_is_killed_exits_7_naming_it_729(
+    def test_a_call_still_waiting_once_the_browsers_are_killed_exits_7_naming_it_729(
         self,
     ):
-        driver = subprocess.Popen(["sleep", str(CASE_LIMIT_S)])
-        self.addCleanup(driver.wait)
-        self.addCleanup(driver.kill)
-        self.assert_exits_7(self.ends(driver.pid))
-        self.assertEqual(driver.wait(CASE_LIMIT_S), -signal.SIGKILL)
-
-    def test_a_call_still_waiting_with_no_driver_found_exits_7_naming_it_729(self):
-        self.assert_exits_7(self.ends(0))
+        got = self.ends()
+        self.assertEqual(got.returncode, 7, got.stderr)
+        self.assertEqual(got.stdout, "printed before\n")
+        self.assertEqual(got.stderr, "CDPSession.send at x.py:1 waited\n")
 
     def test_a_call_that_unwound_is_left_to_its_own_exit_729(self):
-        got = self.ends(0, "unwound")
+        got = self.ends("unwound")
         self.assertEqual((got.returncode, got.stderr), (0, ""))
 
 
-class RendererDeath(unittest.TestCase):
-    def death(self, method, page_open):
-        import greenlet
-
-        package = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, package)
-        path = os.path.join(package, "api.py")
-        with open(path, "w") as f:
-            f.write(
-                f"class BrowserContext:\n    def {method}(self):\n"
-                "        raise RuntimeError('Target page, context or browser has been closed')\n"
+class WordBreaks(unittest.TestCase):
+    def test_984_a_long_word_hyphenates_in_a_narrow_column(self):
+        height = """(hyphens) => {
+          const p = document.createElement('p');
+          p.style.cssText = `width: 90px; font: 16px/23px serif; hyphens: ${hyphens}`;
+          p.textContent = 'accommodation responsibilities';
+          document.body.replaceChildren(p);
+          return p.clientHeight;
+        }"""
+        with runner.chromium() as browser:
+            page = browser.new_page()
+            page.set_content("<!doctype html><html lang='en-GB'><body>")
+            self.assertGreater(
+                page.evaluate(height, "auto"), page.evaluate(height, "manual")
             )
-        # #606
-        spec = importlib.util.spec_from_file_location("api", path)
-        api = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(api)
-        browser = subprocess.Popen(
-            [sys.executable, "-c", f"import time; time.sleep({CASE_LIMIT_S})"]
-        )
-        self.addCleanup(browser.wait)
-        self.addCleanup(browser.kill)
-        try:
-            getattr(api.BrowserContext(), method)()
-        except RuntimeError as exc:
-            raised = exc
-        pages = [types.SimpleNamespace(pages=[object()])] if page_open else []
-        watch = runner.CallWatch(
-            browser.pid,
-            types.SimpleNamespace(contexts=pages),
-            greenlet.getcurrent(),
-            package + os.sep,
-            started_pids={},
-        )
-        try:
-            return watch.renderer_death(raised)
-        finally:
-            watch.stop()
-
-    def test_new_page_raising_with_no_page_open_is_a_renderer_death_472(self):
-        self.assertRegex(
-            self.death("new_page", page_open=False) or "",
-            r"^BrowserContext\.new_page at runner\.test\.py:\d+ raised "
-            "'Target page, context or browser has been closed' with the browser running no renderer",
-        )
-
-    def test_another_call_raising_with_no_page_open_is_not(self):
-        self.assertIsNone(self.death("new_cdp_session", page_open=False))
-
-    def test_another_call_raising_with_a_page_open_is_a_renderer_death_naming_the_call(
-        self,
-    ):
-        self.assertRegex(
-            self.death("new_cdp_session", page_open=True) or "",
-            r"^BrowserContext\.new_cdp_session at runner\.test\.py:\d+ raised ",
-        )
 
 
 if __name__ == "__main__":

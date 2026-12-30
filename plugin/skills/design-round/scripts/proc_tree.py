@@ -60,10 +60,3 @@ def browser_pids(pids):
 
 def browsers_under(pid):
     return browser_pids(descendants(pid))
-
-
-def driver_pid(browser):
-    parent = parent_pid(browser)
-    if parent is None:
-        return None
-    return parent if "run-driver" in process_args(parent) else None

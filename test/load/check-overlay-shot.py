@@ -149,7 +149,7 @@ def loop(call, expected, runs, busy):
             with contextlib.redirect_stdout(out), contextlib.redirect_stderr(out):
                 code = call()
             codes[code] += 1
-            if code != expected:
+            if code not in expected:
                 print(
                     f"run {i}: exit {code}: {' '.join(out.getvalue().split())[-240:]}",
                     flush=True,
@@ -160,7 +160,7 @@ def loop(call, expected, runs, busy):
     print("exits", dict(sorted(codes.items())), "| screenshots:")
     for key, n in sorted(calls.items()):
         print(f"  {n:4}  {key}")
-    return 1 if set(codes) - {expected} else 0
+    return 1 if set(codes) - expected else 0
 
 
 def main(runs=RUNS, busy=BUSY):
@@ -172,7 +172,7 @@ def main(runs=RUNS, busy=BUSY):
         for path, svg in zip(pair, (tests.ARCH.format(dx=1), on_white), strict=True):
             with open(path, "w", encoding="utf8") as fh:
                 fh.write(svg)
-        return loop(lambda: overlay.main(pair), 1, runs, busy)
+        return loop(lambda: overlay.main(pair), {1}, runs, busy)
 
 
 if __name__ == "__main__":
