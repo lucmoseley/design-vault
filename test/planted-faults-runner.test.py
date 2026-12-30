@@ -518,6 +518,10 @@ told = g.read_round(folder)
 inputs = g.read_inputs(folder, told)
 asked = g.entries_of((folder / "gate/look-3.txt").read_text())
 left = g.by_hand(asked, {}, [])
+assert sorted(asked[q].split()[1].rstrip(":") for q in left) == [
+    "vault.child-indent", "vault.display-step", "vault.grid-across-pages",
+    "vault.grid-coarseness", "vault.heading-numbering", "vault.link-hue",
+    "vault.link-span", "vault.list-style-kept", "vault.marquee"]
 asked = {q: e for q, e in asked.items() if q not in left}
 assert asked
 work = folder / "work"
