@@ -71,6 +71,10 @@ EXTRAS = {
 @font-face {{ font-family: Night; src: url(/gone.ttf) }}
 @media (prefers-color-scheme: dark) {{ body {{ background: #000; color: #fff; font-family: Night }} }}
 </style>""",
+    "turned": """<style>
+@font-face {{ font-family: Turned; src: url(/gone.ttf) }}
+@media (orientation: landscape) and (max-width: 500px) {{ body {{ font-family: Turned }} }}
+</style>""",
 }
 LOCAL_CSS = """@media all {
   @font-face { font-family: "Slow Fallback"; src: local("No Such Font"); size-adjust: 98% }
@@ -216,7 +220,9 @@ CLOSING = {
     "check-flow": "Check this page's flow by hand",
     "check-logo": "Compare it with the file by eye.",
     "check-flow --records": "No motion record is answered.",
-    **dict.fromkeys(REFUSERS.keys() - {"check-flow --records"}, "No question is answered."),
+    **dict.fromkeys(
+        REFUSERS.keys() - {"check-flow --records"}, "No question is answered."
+    ),
     "face-profile": "No profile is written.",
 }
 
@@ -249,9 +255,22 @@ class WebFace(unittest.TestCase):  # #865
 
     def test_a_face_only_the_dark_scheme_draws_is_named(self):  # #926
         for flags in ((), ("--schemes",)):
-            with self.subTest(flags), self.ran(checked("check-access.py", *flags), "block&night") as (r, _):
+            with (
+                self.subTest(flags),
+                self.ran(checked("check-access.py", *flags), "block&night") as (r, _),
+            ):
                 self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
-                self.assertIn("the web face Night never loaded", r.stdout)
+                self.assertIn(
+                    NAMED.replace("Slow 400", "Night") + CLOSING["check-access"],
+                    r.stdout,
+                )
+
+    def test_a_face_only_a_turned_phone_draws_is_named(self):  # #926
+        with self.ran(checked("check-dom.py"), "block&turned") as (r, _):
+            self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
+            self.assertIn(
+                NAMED.replace("Slow 400", "Turned") + CLOSING["check-dom"], r.stdout
+            )
 
     def test_a_failed_face_leaves_no_layout_json(self):
         with tempfile.TemporaryDirectory() as out:

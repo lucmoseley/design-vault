@@ -1226,8 +1226,7 @@ def _in_views(browser, at, rec, page_as, *, tick):
                     },
                     timeout=at.timeout,
                 ) as page:
-                    conditions.settle(page)
-                    conditions.refuse_failed_faces(page)
+                    conditions.settle_drawn(page)
                     read.append(
                         page.evaluate(
                             rec.scripts["mirror"], [at.parts.get("logo"), records.EDGE]
