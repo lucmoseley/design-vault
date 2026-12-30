@@ -8,6 +8,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 import unittest.mock
 
@@ -1548,6 +1549,30 @@ class Filmed(unittest.TestCase):
             flow.apart(checks),
             ([flow.flash_check], [flow.motion_base_check, flow.drag_check]),
         )
+
+    def test_a_page_with_no_flashing_passes_with_or_without_a_late_paint_922(self):
+        late = "<script>setTimeout(() => { document.body.style.background = 'silver' }, 500)</script>"
+        values = {"flash": V["flash"], "flicker": V["flash"]}
+        lines = [
+            records.Line("vault.flash-limit", "flash", None, ""),
+            records.Line("vault.flicker-contrast", "flicker", None, ""),
+        ]
+        with flow.runner.chromium() as browser:
+            for paint in ("", late):
+                with self.subTest(paint=paint):
+                    at = types.SimpleNamespace(
+                        url=f"data:text/html,<p>still</p>{paint}", timeout=30000
+                    )
+                    open_page = flow.Opener(browser, at)
+                    got = flow.flash_check(open_page, at, values, None)
+                    open_page.close()
+                    self.assertEqual(
+                        records.answers(lines, got),
+                        {
+                            "vault.flash-limit": "pass",
+                            "vault.flicker-contrast": "pass",
+                        },
+                    )
 
 
 if __name__ == "__main__":
