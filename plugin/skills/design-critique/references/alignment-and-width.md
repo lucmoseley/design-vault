@@ -100,8 +100,16 @@ Records: `vault.alignment-lines`, `vault.alignment-break`, `vault.alignment-line
 Records: `vault.optical-alignment`, `vault.optical-icon`.
 
 - **Why.** The eye aligns what it sees, not the boxes: a padded column's text sits lower than its box, and an icon's shape rarely fills its frame (Refactoring UI, Krehel).
-- **Trade-off.** Optical fixes are by eye, so no script can check them; this record is answered by look, on the render.
+- **Trade-off.** A script reads only the padded column's text offset; an icon's balance is by eye, so `vault.optical-icon` is answered by look, on the render.
 - **Clash.** None: `vault.alignment-lines` places top-level containers on the grid, and this record aligns the content inside them.
+
+### The top line of side-by-side panes
+
+Records: `vault.pane-top-line`.
+
+- **Why.** Panes set side by side are read as one row, so a pane level with its neighbour's page title reads as belonging to the title, not to the content it describes (Refactoring UI moves a sidebar down to the list's content; Apple HIG titles a split view once, above the whole).
+- **Trade-off.** A title spanning both panes takes height from the pane, which may then scroll sooner.
+- **Clash.** No design system read states the rule itself, so its strength is expert craft. No source read says the rules between columns must end level.
 
 ### Table alignment
 

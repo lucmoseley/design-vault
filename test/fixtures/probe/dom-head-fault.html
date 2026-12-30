@@ -1,0 +1,31 @@
+<!doctype html>
+<!-- fault: vault.served-html: the h1 is there only once script has run -->
+<!-- fault: vault.canonical: script points the served canonical address elsewhere -->
+<html lang="en" data-fault="vault.served-html:1 vault.canonical:3">
+<head>
+<meta charset="utf-8">
+<title>Sea Hostel rooms</title>
+<!-- fault: vault.meta-description: two descriptions -->
+<!-- fault: vault.meta-description: an empty one -->
+<meta name="description" content="Dorms and private rooms by the sea." data-fault="vault.meta-description:1">
+<meta name="description" content="" data-fault="vault.meta-description:2">
+<!-- fault: vault.canonical: two canonical links -->
+<!-- fault: vault.canonical: a relative address -->
+<link id="moved" rel="canonical" href="https://sea.example/rooms" data-fault="vault.canonical:1">
+<link rel="canonical" href="rooms" data-fault="vault.canonical:2">
+<!-- fault: vault.share-tags: no og:title -->
+<!-- fault: vault.share-tags: no og:type -->
+<!-- fault: vault.share-tags: no og:url -->
+<!-- fault: vault.share-tags: an og:image that does not load -->
+<meta property="og:image" content="dom-icons/no-such.png" data-fault="vault.share-tags:5">
+<!-- fault: vault.json-ld: an item with no @type -->
+<script type="application/ld+json" data-fault="vault.json-ld:1">{"@context":"https://schema.org","name":"Sea Hostel"}</script>
+</head>
+<body data-fault-absent="vault.share-tags:1 vault.share-tags:2 vault.share-tags:4">
+<main id="main"><p>Six beds to a dorm.</p></main>
+<script>
+document.getElementById('main').insertAdjacentHTML('afterbegin', '<h1>Rooms</h1>');
+document.getElementById('moved').href = 'https://sea.example/other';
+</script>
+</body>
+</html>

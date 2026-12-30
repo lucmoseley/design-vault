@@ -231,7 +231,7 @@ class CallWatch:
                 continue
             now = time.monotonic()
             if held is None or call.frame is not held:
-                held, began = call.frame, now
+                since, held, began = None, call.frame, now
             if self._rendering(self._browser_of(call)):
                 since = None
             else:

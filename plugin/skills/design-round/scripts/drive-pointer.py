@@ -282,6 +282,10 @@ def click(page, target, at=CENTRE, button="left"):
     return _resting(page)
 
 
+def tap(page, target, at=CENTRE):
+    page.touchscreen.tap(*_point(page, target, at))
+
+
 def drag(page, source, to, at=CENTRE, *, duration_ms=DRAG_MS, hold=False, wait=True):
     x0, y0 = _point(page, source, at)
     if isinstance(to, tuple):

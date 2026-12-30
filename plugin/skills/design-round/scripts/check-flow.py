@@ -258,7 +258,7 @@ COLLECTOR_JS = r"""
         const log = morphs.get(m.target) || [];
         const last = log[log.length - 1];
         if (last && last.frame === state.frame) last.value = value;
-        else log.push({ frame: state.frame, at: performance.now(), frameAt: state.frameAt, prevFrameAt: state.prevFrameAt, old: m.oldValue, value });
+        else log.push({ frame: state.frame, at: performance.now(), frameAt: state.frameAt, prevFrameAt: state.prevFrameAt, link, old: m.oldValue, value });
         morphs.set(m.target, log);
         state.lastNew = performance.now();
         continue;
@@ -362,11 +362,13 @@ STATUS_JS = (
   }
   const now = performance.now();
   const timers = [...f.pending.values()].map((t) => Math.max(0, t.due - now));
-  const morphed = [...f.morphs.values()].some(loop);
+  const morphLogs = [...f.morphs.values()];
+  const morphed = morphLogs.some(loop);
   // #469
-  const logs = [...f.rewrites.values()];
-  const looped = logs.some(loop);
-  const rewriting = logs.some((log) => {
+  const rewriteLogs = [...f.rewrites.values()];
+  const looped = rewriteLogs.some(loop);
+  // #812
+  const rewriting = [...rewriteLogs, ...morphLogs].some((log) => {
     const [last, prev] = log.slice(-2).reverse();
     return last.frame === f.frame && (!prev || prev.frame === last.frame - 1);
   });

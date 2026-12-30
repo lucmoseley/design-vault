@@ -19,7 +19,7 @@
   .hero .peek { position: absolute; right: 24px; bottom: -40px; }
   .page { display: grid; grid-template-columns: 1fr; }
   .page > * { min-width: 0; }
-  @media (min-width: 840px) { .page { grid-template-columns: 7fr 3fr; } }
+  @media (min-width: 840px) { .page { grid-template-columns: 7fr 3fr; } .page > aside { margin-top: calc(100vh - 56px); } }
   main section { padding: 16px 0; }
   p { max-width: 36em; }
   .rtl { display: flex; gap: 8px; padding: 0; list-style: none; }

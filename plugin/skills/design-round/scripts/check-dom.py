@@ -258,6 +258,25 @@ are written onto it as attributes, for attr: lines to read:
                          round, one to turn it at all or that names an
                          orientation, a mode or sideways
   data-vault-status      on the root, on the missing page: the HTTP status
+  data-vault-jsonld      on a JSON-LD script: typed where it parses and every
+                         item, or every item of an @graph, has an @type; else
+                         what is wrong
+  data-vault-loaded      on an og:image tag too: 1 or 0 as on an icon, or words
+                         (so not judged) where an image on another host than
+                         the page does not load; an image still loading after
+                         IMAGE_WAIT_MS has not loaded
+  data-vault-unlisted    on the root: 1 where the page is not meant to be found
+                         by search or share: a robots noindex, or a drawn
+                         current password, one-time code or card number field
+                         outside
+                         the header, footer, navigation, asides and dialogs
+  data-vault-js-only     on the root: the head tags and h1 that scripts add
+                         and the server does not send
+  data-vault-canonical-moved  on the root: the canonical address as served and
+                         as it stands, where scripts changed a served one
+
+data-vault-js-only and data-vault-canonical-moved compare the page with the
+HTML its server sends, which is read once with scripts off.
 
 --parts is the building session's parts declaration, {"declared": {<part>:
 <its CSS selector, or null>}} (design-round §1c); --part gives one
@@ -311,6 +330,7 @@ page_icons = siblings.load(HERE, "page-icons.py")
 TABLE = os.path.join(HERE, "check-dom.table")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 EDGE = 1  # guess, #949
+IMAGE_WAIT_MS = 10_000  # guess, #803
 GREY_CHROMA = 0.05  # guess, #949
 SAME_ROW = 0.5  # guess, #949
 DOT_MOST = 1.5  # guess, #958
@@ -807,15 +827,69 @@ STAMP_JS = (
 """
 )
 
-ICON_FILES_JS = r"""
-async () => {
-  const links = [...document.querySelectorAll('link[rel~=icon i], link[rel~=apple-touch-icon i]')];
-  await Promise.all(links.map((link) => new Promise((done) => {
+IMAGES_JS = r"""
+async (waitMs) => {
+  const load = (src) => new Promise((done) => {
+    if (!src) return done(null);
     const img = new Image();
-    img.onload = () => { link.setAttribute('data-vault-loaded', '1'); link.setAttribute('data-vault-size', `${img.naturalWidth}x${img.naturalHeight}`); done(); };
-    img.onerror = () => { link.setAttribute('data-vault-loaded', '0'); done(); };
-    img.src = link.href;
-  })));
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    setTimeout(() => done(null), waitMs);
+    img.src = src;
+  });
+  const icons = [...document.querySelectorAll('link[rel~=icon i], link[rel~=apple-touch-icon i]')].map(async (link) => {
+    const img = await load(link.href);
+    link.setAttribute('data-vault-loaded', img ? '1' : '0');
+    if (img) link.setAttribute('data-vault-size', `${img.naturalWidth}x${img.naturalHeight}`);
+  });
+  const shares = [...document.querySelectorAll('meta[property="og:image" i]')].map(async (tag) => {
+    const named = (tag.getAttribute('content') || '').trim();
+    const url = named ? URL.parse(named, document.baseURI) : null;
+    const img = await load(url && url.href);
+    const elsewhere = url && /^https?:$/.test(url.protocol) && url.host !== location.host;
+    tag.setAttribute('data-vault-loaded', img ? '1' : elsewhere ? 'not loaded from another host' : '0');
+  });
+  await Promise.all([...icons, ...shares]);
+}
+"""
+
+HEAD_FACTS_JS = r"""
+() => {
+  const all = (selector) => [...document.querySelectorAll(selector)];
+  const filled = (selector) => all(selector).some((el) => (el.getAttribute('content') || '').trim());
+  const has = {
+    h1: all('h1').some((el) => el.textContent.trim() || el.querySelector('img[alt]:not([alt=""]), [aria-label]')),
+    title: !!document.title.trim(),
+    'meta description': filled('meta[name=description i]'),
+  };
+  for (const tag of ['og:title', 'og:type', 'og:image', 'og:url']) has[tag] = filled(`meta[property="${tag}" i]`);
+  return { has, canonical: all('link[rel~=canonical i]').map((el) => el.getAttribute('href') || '') };
+}
+"""
+
+HEAD_JS = r"""
+({ served, live }) => {
+  const root = document.documentElement;
+  const all = (selector) => [...document.querySelectorAll(selector)];
+  const noindex = all('meta[name=robots i], meta[name=googlebot i]').some((el) => el.content.split(',').some((d) => ['noindex', 'none'].includes(d.trim().toLowerCase())));
+  const secret = all('input[type=password i], [autocomplete~=current-password i], [autocomplete~=one-time-code i], [autocomplete~=cc-number i]')
+    .some((el) => !el.closest('header, nav, aside, footer, dialog, [role=dialog]') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  if (noindex || secret) root.setAttribute('data-vault-unlisted', '1');
+  const late = Object.keys(live.has).filter((what) => live.has[what] && !served.has[what]);
+  if (late.length) root.setAttribute('data-vault-js-only', late.join(', '));
+  const said = (hrefs) => hrefs.join(' and ') || 'none';
+  if (served.canonical.length && said(served.canonical) !== said(live.canonical))
+    root.setAttribute('data-vault-canonical-moved', `served ${said(served.canonical)}, now ${said(live.canonical)}`);
+  const typed = (data) => {
+    const top = Array.isArray(data) ? data : [data];
+    const items = top.flatMap((node) => (node && node['@graph'] !== undefined ? [node['@graph']].flat() : [node]));
+    return items.length > 0 && items.every((node) => node && typeof node === 'object' && [node['@type']].flat().every((t) => typeof t === 'string' && t.trim()));
+  };
+  for (const script of all('script[type="application/ld+json" i]')) {
+    let verdict;
+    try { verdict = typed(JSON.parse(script.textContent)) ? 'typed' : 'an item has no @type'; } catch { verdict = 'does not parse'; }
+    script.setAttribute('data-vault-jsonld', verdict);
+  }
 }
 """
 
@@ -1845,7 +1919,7 @@ def stamp(page, parts, sizes=()):
             "iconMeasures": page_icons.measures(parts),
         },
     )
-    page.evaluate(ICON_FILES_JS)
+    page.evaluate(IMAGES_JS, IMAGE_WAIT_MS)
     shots = page.locator("[data-vault-ink-want]")
     for i in range(shots.count()):
         icon = shots.nth(i)
@@ -1885,6 +1959,29 @@ def ink(png):
     return round(float(distance.mean() / top), probe.PLACES) if top else 0
 
 
+def served_head(browser, url, *, timeout):
+    with conditions.open_page(
+        browser, "about:blank", scripts_off=True, timeout=timeout
+    ) as page:
+        sent = []
+
+        def first_document_only(route):
+            if route.request.is_navigation_request():
+                if sent and route.request.frame == page.main_frame:
+                    return route.abort("aborted")
+                sent.append(route.request.url)
+            route.continue_()
+
+        page.route("**/*", first_document_only)
+        page.goto(url, wait_until="load")
+        return page.evaluate(HEAD_FACTS_JS)
+
+
+def stamp_head(page, served):
+    live = page.evaluate(HEAD_FACTS_JS)
+    page.evaluate(HEAD_JS, {"served": served, "live": live})
+
+
 def missing_url(url):
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in ("http", "https"):
@@ -1905,6 +2002,10 @@ def run(browser, url, blocks, *, parts, timeout):
         for load in dict.fromkeys(b.load for b in blocks)
         if loads[load] is not None
     ]
+    served = None
+    if PAGE in to_load:
+        served = served_head(browser, url, timeout=timeout)
+        tick(served=(1, 1))
     for k, load in enumerate(to_load, 1):
         target = loads[load]
         with conditions.open_page(
@@ -1921,6 +2022,8 @@ def run(browser, url, blocks, *, parts, timeout):
                 else:
                     layout.load(page, target, width, conditions.HEIGHTS)
                 stamp(page, parts, icon_sizes(blocks))
+                if load == PAGE:
+                    stamp_head(page, served)
                 if load == MISSING:
                     page.evaluate(
                         "(s) => document.documentElement.setAttribute('data-vault-status', s)",

@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>blocks-while-loading</title></head>
+<body>
+<h1 id="title">Opening hours</h1>
+<button id="book" type="button">Book a table</button>
+<a href="sized-image.html">Directions</a>
+<img src="photo.svg" alt="The shop front" width="400" height="300">
+<script>addEventListener("load", () => setTimeout(() => { const end = performance.now() + 600; while (performance.now() < end); }, 0));</script>
+</body>
+</html>

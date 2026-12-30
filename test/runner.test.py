@@ -482,15 +482,36 @@ class HungCalls(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         self.assertEqual(self.exits(work), ((2, None), ""))
 
+    def test_short_calls_never_add_up_to_a_hang_unlike_one_waiting_call_813(self):
+        calls, short_ms = 5, TEST_WINDOW_S * 400  # guess, #813
+        opened = threading.Event()
+
+        def work():
+            with runner.chromium() as browser:
+                page = browser.new_page()
+                opened.set()
+                for _ in range(calls):
+                    page.evaluate(f"new Promise(done => setTimeout(done, {short_ms}))")
+
+        # #813
+        with mock.patch.object(
+            runner.CallWatch, "_rendering", side_effect=lambda _: not opened.is_set()
+        ):
+            got, err = self.exits(work)
+        self.assertEqual(got, (None, None), err)
+
     def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
-        answer = threading.Event()
+        answer, asked = threading.Event(), threading.Event()
 
         class Held(localhost.Quiet):
             @typing.override
             def do_GET(self):
                 if self.path == "/held":
+                    asked.set()
                     answer.wait(CASE_LIMIT_S)
                     return
+                # #813
+                answer.wait(PAST_WINDOW_S)
                 self.send_response(200)
                 self.send_header("content-type", "text/html")
                 self.end_headers()
@@ -512,7 +533,9 @@ class HungCalls(unittest.TestCase):
 
         call = {}
         # #729
-        with mock.patch.object(runner.CallWatch, "_rendering", return_value=False):
+        with mock.patch.object(
+            runner.CallWatch, "_rendering", side_effect=lambda _: not asked.is_set()
+        ):
             got, err = self.exits(work)
         self.assertEqual(got, (None, 7), err)
         self.assertRegex(

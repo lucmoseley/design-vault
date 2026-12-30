@@ -1106,3 +1106,18 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - reasons: design-critique/references/markup-and-navigation.md#controls-fields-images-and-frames-have-names
 - ledger: OTH-63
 - status: live
+
+### vault.image-space
+- applies-when: web-surface; each img and video in the page's flow
+- question: Is the space of every image and video reserved before its file loads, by width and height or by CSS?
+- answered-by: script
+- writes: image space
+- yields-to: level 2
+- source: web.dev, "Optimize Cumulative Layout Shift": always include width and height on images and video, or reserve the space with CSS aspect-ratio (design-vault#804, R804-1); strength: platform guidance
+- era: dated 2027-10-14
+- owner: vault
+- stage: value
+- script: check-load.py <page> --files --out <dir>
+- reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
+- ledger: IMG-134
+- status: live
