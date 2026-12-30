@@ -851,6 +851,7 @@ def without_pause(script):
 
 
 PAST_MS = 500  # guess, #628
+LATE_PAINT_MS = 500  # guess, #922
 LATE_MS = access.prelude.LONG_MS + PAST_MS
 PAST_ROTATE_MS = access.PAUSE_WINDOW[1] + PAST_MS
 LATER_MS = access.prelude.LONG_MS + access.keys.ROTATE_MS + 4 * PAST_MS
@@ -1550,29 +1551,36 @@ class Filmed(unittest.TestCase):
             ([flow.flash_check], [flow.motion_base_check, flow.drag_check]),
         )
 
-    def test_a_page_with_no_flashing_passes_with_or_without_a_late_paint_922(self):
-        late = "<script>setTimeout(() => { document.body.style.background = 'silver' }, 500)</script>"
-        values = {"flash": V["flash"], "flicker": V["flash"]}
-        lines = [
-            records.Line("vault.flash-limit", "flash", None, ""),
-            records.Line("vault.flicker-contrast", "flicker", None, ""),
-        ]
+    def still_answers(self, browser, paint=""):
+        at = types.SimpleNamespace(
+            url=f"data:text/html,<p>still</p>{paint}",
+            timeout=flow.runner.LOAD_TIMEOUT_MS,
+        )
+        lines = [line for line in LINES if line.mode in ("flash", "flicker")]
+        open_page = flow.Opener(browser, at)
+        got = flow.flash_check(open_page, at, V, None)
+        open_page.close()
+        return records.answers(lines, got)
+
+    def test_a_page_with_no_flashing_passes_with_or_without_a_late_paint_922_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        late = f"<script>setTimeout(() => {{ document.body.style.background = 'silver' }}, {LATE_PAINT_MS})</script>"
         with flow.runner.chromium() as browser:
             for paint in ("", late):
                 with self.subTest(paint=paint):
-                    at = types.SimpleNamespace(
-                        url=f"data:text/html,<p>still</p>{paint}", timeout=30000
-                    )
-                    open_page = flow.Opener(browser, at)
-                    got = flow.flash_check(open_page, at, values, None)
-                    open_page.close()
                     self.assertEqual(
-                        records.answers(lines, got),
-                        {
-                            "vault.flash-limit": "pass",
-                            "vault.flicker-contrast": "pass",
-                        },
+                        set(self.still_answers(browser, paint).values()), {"pass"}
                     )
+
+    def test_a_screen_that_gave_no_frame_is_not_judged_922_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        unfilmed = unittest.mock.patch.object(
+            flow._Film, "read", lambda film, seconds: (np.zeros((0,)), [])
+        )
+        with flow.runner.chromium() as browser, unfilmed:
+            self.assertEqual(set(self.still_answers(browser).values()), {"not judged"})
 
 
 if __name__ == "__main__":
