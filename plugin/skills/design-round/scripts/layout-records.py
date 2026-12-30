@@ -732,7 +732,7 @@ READ_JS = (
 
   const linesIn = (el) => lineCount(textBoxes(el));
   const LANDMARK = 'nav, aside, [role="navigation"], [role="complementary"]';
-  const landmarkOnly = (el) => el.matches(LANDMARK) || (Boolean(el.querySelector(LANDMARK)) && !el.querySelector('table') &&
+  const landmarkOnly = (el) => el.matches(LANDMARK) || (Boolean(el.querySelector(LANDMARK)) && !el.querySelector('table') && // ruling:R884-4
     !textNodes(el).some((n) => !n.parentElement.closest(LANDMARK) && /[.!?]\s*$/.test(n.data)));
   const takerOf = (t, need) => {
     for (let e = t; e !== document.body; e = e.parentElement) {
@@ -778,7 +778,7 @@ READ_JS = (
       const need = needs(t);
       if (!scroller(t) && r.right > vw + EDGE) fault('table-width', label(t), `runs ${px(r.right - vw)} past the screen's edge, widening the page, with no scrolling box of its own`);
       else if (r.width < need - EDGE && room > r.width + EDGE) fault('table-width', label(t), `is held to ${px(r.width)}, under the ${px(need)} its columns need, with ${px(room)} free`);
-      else if (!(scroller(t) && scroller(t).scrollWidth > scroller(t).clientWidth + EDGE)) {
+      else if (!(scroller(t) && scroller(t).scrollWidth > scroller(t).clientWidth + EDGE)) { // ruling:R884-3
         const s = squeezeOf(t);
         if (s) fault('table-width', label(t), `wraps ${s.wrapped} cells, its rows ${Math.round(s.low)}–${px(s.high)} tall, beside ${label(s.by)}, though they need ${px(s.need)} on one line and the page has ${px(s.room)}`);
       }
