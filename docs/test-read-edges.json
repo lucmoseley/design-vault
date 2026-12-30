@@ -3313,6 +3313,14 @@
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
 		],
+		"test/lane-width.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/lane_width.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/late-edge.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
