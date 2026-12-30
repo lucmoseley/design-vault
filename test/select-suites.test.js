@@ -1,3 +1,4 @@
+// full-sweep-only: #917
 "use strict";
 require("./no-git-env");
 // #348 #457

@@ -39,13 +39,13 @@ function build(rounds, { roundLog = fixture("round-log.jsonl"), correctionsLog =
   return { ...result, out, dir };
 }
 const rules = (stderr) => [...stderr.matchAll(/^ {2}([\w-]+):/gm)].map((m) => m[1]);
-const listing = (dir) => fs.readdirSync(dir, { recursive: true }).map((p) => p.split(path.sep).join("/")).sort();
+const readListing = (dir) => fs.readdirSync(dir, { recursive: true }).map((p) => p.split(path.sep).join("/")).sort();
 
 test("a clean round packs its brief, gate list, copy bans, candidates and the entries naming one, and nothing else (#167)", () => {
   const { status, stderr, stdout, out } = build([round()]);
   assert.equal(status, 0, stderr);
   assert.match(stdout, /1 round\(s\), 1 corrections entry/);
-  assert.deepEqual(listing(out), [
+  assert.deepEqual(readListing(out), [
     "mmm-infra.hero-r1",
     "mmm-infra.hero-r1/brief.md",
     "mmm-infra.hero-r1/candidates",

@@ -45,7 +45,7 @@ function makeVault(edit) {
     const image = prompt.match(/^Read the image at this exact path: (.+)$/m)?.[1] ?? null;
     return { model: args[args.indexOf("--model") + 1], prompt, image, imageExisted: named[image] === true, onDisk: JSON.parse(watched).entries.map((entry) => entry.id) };
   };
-  const calls = () => (fs.existsSync(callsPath) ? fs.readFileSync(callsPath, "utf8").split("\n").filter(Boolean).map((line) => call(JSON.parse(line))) : []);
+  const readCalls = () => (fs.existsSync(callsPath) ? fs.readFileSync(callsPath, "utf8").split("\n").filter(Boolean).map((line) => call(JSON.parse(line))) : []);
   const answer = (answers) => {
     fs.writeFileSync(answersPath, JSON.stringify(answers.map((a) => (a.fail || a.kill ? a : { structured: a }))));
     fs.rmSync(callsPath, { force: true });
@@ -56,13 +56,13 @@ function makeVault(edit) {
     imagesDir,
     env,
     answer,
-    calls,
+    calls: readCalls,
     read: () => JSON.parse(fs.readFileSync(galleryPath, "utf8")),
     images: () => fs.readdirSync(imagesDir).sort(),
     run: (args, answers = [extraction("Shot")]) => {
       answer(answers);
       const result = runInProcess(path.join(dir, "ingest.js"), args, { cwd: dir, env });
-      return { ...result, calls: calls() };
+      return { ...result, calls: readCalls() };
     },
     validate: () => runInProcess(path.join(dir, "validate.js"), [], { cwd: dir }),
   };

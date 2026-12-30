@@ -84,7 +84,7 @@ test("a settle file that leaves a No or an Unsure open, answers what the tally s
 });
 
 test("a critic whose candidates or questions were split across dispatches is tallied from its files comma-joined, each question once", () => {
-  const whole = JSON.parse(fs.readFileSync(CRITIC, "utf8"));
+  const whole = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "gate", "tally", "critic-a.json"), "utf8"));
   const half = (candidate, clashes) => buildBrokenCopy(CRITIC, (d) => {
     d.answers = { [candidate]: whole.answers[candidate] };
     d.clashes = clashes;

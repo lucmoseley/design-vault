@@ -1,5 +1,6 @@
 import collections
 import contextlib
+import functools
 import io
 import glob
 import hashlib
@@ -55,9 +56,6 @@ HEAD_RECORDS = [
 ]
 BODY_RECORDS = [r for r in RECORDS if r not in HEAD_RECORDS]
 MARKED = ("data-fault", "data-fault-absent")
-OPEN = contextlib.ExitStack()
-BROWSER = None
-SITES = {}
 SWEPT = {}
 # measured: 5.1-5.3 s a fault-page run at load 9.9, #454
 PROGRAM_S = 60
@@ -77,23 +75,27 @@ def site(page, missing, status):
             self.end_headers()
             self.wfile.write(body)
 
-    return OPEN.enter_context(localhost.served(Handler, FIXTURES)) + "/"
+    return localhost.served(Handler, FIXTURES)
 
 
-def setUpModule():
-    global BROWSER
-    BROWSER = OPEN.enter_context(runner.chromium())
-    SITES["fault"] = site(FAULT, MISSING_FAULT, 200)
-    SITES["clean"] = site(CLEAN, MISSING_CLEAN, 404)
-    SITES["fault-one"] = site(FAULT_ONE, MISSING_CLEAN, 404)
-    SITES["clean-one"] = site(CLEAN_ONE, MISSING_CLEAN, 404)
-    SITES["head-fault"] = site(HEAD_FAULT, MISSING_CLEAN, 404)
-    SITES["head-clean"] = site(HEAD_CLEAN, MISSING_CLEAN, 404)
-    SITES["head-fault-one"] = site(HEAD_FAULT_ONE, MISSING_CLEAN, 404)
+SITE_PAGES = {
+    "fault": (FAULT, MISSING_FAULT, 200),
+    "clean": (CLEAN, MISSING_CLEAN, 404),
+    "fault-one": (FAULT_ONE, MISSING_CLEAN, 404),
+    "clean-one": (CLEAN_ONE, MISSING_CLEAN, 404),
+    "head-fault": (HEAD_FAULT, MISSING_CLEAN, 404),
+    "head-clean": (HEAD_CLEAN, MISSING_CLEAN, 404),
+    "head-fault-one": (HEAD_FAULT_ONE, MISSING_CLEAN, 404),
+}
+SITES = {
+    name: child.per_process(functools.partial(site, *pages))
+    for name, pages in SITE_PAGES.items()
+}
+browser = child.per_process(runner.chromium)
 
 
-def tearDownModule():
-    OPEN.close()
+def served(name):
+    return SITES[name]() + "/"
 
 
 def found(url, blocks=BLOCKS, parts=PARTS):
@@ -110,7 +112,7 @@ def sweep(url, blocks, parts):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             swept = dom.run(
-                BROWSER,
+                browser(),
                 url,
                 blocks,
                 parts=parts,
@@ -192,7 +194,7 @@ def landings(url):
             )
             inventory[dom.block_line(block, block.rules[0]).line] = (block, attr)
     swept = dom.run(
-        BROWSER,
+        browser(),
         url,
         picks + [block for block, _ in inventory.values()],
         parts=PARTS,
@@ -249,7 +251,7 @@ def stamped(body, parts=None, head=""):
     with tempfile.TemporaryDirectory() as d:
         url = local(d, body, head)
         with dom.conditions.open_page(
-            BROWSER, url, init_scripts=(dom.LISTEN_JS,)
+            browser(), url, init_scripts=(dom.LISTEN_JS,)
         ) as page:
             dom.layout.load(
                 page, url, dom.conditions.PHONE_WIDTH, dom.conditions.HEIGHTS
@@ -299,7 +301,7 @@ class TheFixtures(unittest.TestCase):
     def test_every_table_line_misses_on_the_element_its_fault_marks(self):
         landed = collections.defaultdict(set)
         for site in ("fault", "fault-one", "head-fault", "head-fault-one"):
-            for line, got in landings(SITES[site]).items():
+            for line, got in landings(served(site)).items():
                 landed[line] |= got
         self.assertEqual(
             [
@@ -315,7 +317,7 @@ class TheFixtures(unittest.TestCase):
             (BODY_RECORDS, "fault"),
             (HEAD_RECORDS, "head-fault"),
         ):
-            got = found(SITES[site_name])
+            got = found(served(site_name))
             self.assertEqual(
                 {r: got[r]["answer"] for r in records}, dict.fromkeys(records, "fail")
             )
@@ -325,7 +327,7 @@ class TheFixtures(unittest.TestCase):
             (BODY_RECORDS, "clean"),
             (HEAD_RECORDS, "head-clean"),
         ):
-            got = found(SITES[site_name])
+            got = found(served(site_name))
             self.assertEqual(
                 {r: got[r]["answer"] for r in records}, dict.fromkeys(records, "pass")
             )
@@ -335,7 +337,7 @@ class TheFixtures(unittest.TestCase):
     def test_each_load_and_width_prints_one_stderr_line_834(self):
         loads = list(dict.fromkeys(b.load for b in BLOCKS))
         self.assertEqual(
-            ticked(SITES["clean-one"]),
+            ticked(served("clean-one")),
             [f"dom: served {n}" for n in counted(1)]
             + [
                 f"dom: load {k}, width {n}"
@@ -345,7 +347,7 @@ class TheFixtures(unittest.TestCase):
         )
 
     def test_the_clean_one_question_page_reports_nothing(self):
-        got = found(SITES["clean-one"])
+        got = found(served("clean-one"))
         self.assertEqual({r for r, f in got.items() if f["answer"] == "fail"}, set())
         self.assertEqual(got["vault.question-heading"]["answer"], "pass")
         self.assertEqual(got["vault.favicon"]["answer"], "pass")
@@ -353,7 +355,7 @@ class TheFixtures(unittest.TestCase):
             self.assertEqual((f["misses"], f["unjudged"]), ([], []))
 
     def test_a_miss_names_its_element_and_both_widths(self):
-        miss = found(SITES["fault"])["vault.paste-allowed"]["misses"]
+        miss = found(served("fault"))["vault.paste-allowed"]["misses"]
         self.assertEqual(
             [(m["subject"], m["from"], m["to"]) for m in miss],
             [("input#pass", *dom.WIDTHS)],
@@ -361,7 +363,7 @@ class TheFixtures(unittest.TestCase):
         self.assertTrue(miss[0]["line"].startswith("[page] vault.paste-allowed |"))
         self.assertIn(
             "390 and 1920 px",
-            dom.report("u", [found(SITES["fault"])["vault.paste-allowed"]]),
+            dom.report("u", [found(served("fault"))["vault.paste-allowed"]]),
         )
 
     def test_the_program_exits_1_on_a_miss_and_writes_its_findings_over_the_last(self):
@@ -2610,7 +2612,7 @@ class TheLinks(unittest.TestCase):
         self.assertEqual(got["bare"]["external-mark"], "none")
 
     def test_a_mark_drawn_by_css_counts_and_a_subdomain_is_the_same_site_960(self):
-        page = BROWSER.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.route(
             "**/*",
@@ -2789,7 +2791,7 @@ class TheStamps(unittest.TestCase):
                 "",
                 '<link id="t" rel="apple-touch-icon" href="t.png"><link id="g" rel="icon" href="gone.png">',
             )
-            with dom.conditions.open_page(BROWSER, url) as page:
+            with dom.conditions.open_page(browser(), url) as page:
                 dom.stamp(page, {})
                 got = page.evaluate(
                     "[t.dataset.vaultLoaded, t.dataset.vaultSize, g.dataset.vaultLoaded]"
@@ -2882,4 +2884,4 @@ class TheStamps(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

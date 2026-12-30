@@ -22,4 +22,4 @@ The saving #376 counted, about 100 s, comes almost all from the driver start. On
 
 The one form of sharing that saves time loses that isolation, which #376 itself counted a regression.
 
-Running a script's logic in the test's own process stays the core-and-shell rule (lucmoseley/workflow-core#2186), reaching design-vault only for new and changed code (lucmoseley/workflow-core#2243), with its own browser per case.
+Running a script's logic in the test's own process stays the core-and-shell rule (lucmoseley/workflow-core-tracker#2186), reaching design-vault only for new and changed code (lucmoseley/workflow-core-tracker#2243), with its own browser per case.
