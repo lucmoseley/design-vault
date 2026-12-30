@@ -49,6 +49,7 @@ SPACING_MODES = (
     "sibling-gap",
     "control-padding",
     "box-padding",
+    "text-tracks",
     "gutter-width",
     "side-margin",
     "column-span",

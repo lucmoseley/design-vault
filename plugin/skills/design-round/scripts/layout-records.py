@@ -173,6 +173,7 @@ CHECKS = {
         ),
         (),
     ),
+    "text-tracks": Check(r"none", _none, ()),
     "side-margin": Check(
         rf"{NUMBER}-{NUMBER} under {NUMBER}, {NUMBER}-{NUMBER} under {NUMBER}, else from {NUMBER}",
         _numbers(
