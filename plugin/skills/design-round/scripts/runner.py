@@ -226,7 +226,7 @@ class CallWatch:
         while not self._stop.wait(WATCH_POLL_S):
             call = waiting_call(self.main, self.package_dir)
             # `playwright` times a launch out itself
-            if call is None or call.name.startswith("BrowserType.launch"):
+            if call is None or call.name == "BrowserType.launch":
                 since = held = None
                 continue
             now = time.monotonic()
