@@ -10,6 +10,7 @@ h1, h2, p { margin: 0 0 8px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; margin-bottom: 24px; }
 .wide { grid-column: 1 / -1; }
 .tall { height: 200px; }
+@media (max-width: 2000px) { .narrow { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -26,6 +27,14 @@ h1, h2, p { margin: 0 0 8px; }
 <div style="display: flex; gap: 24px; align-items: flex-start">
 <nav aria-label="App"><a href="#a">Today</a><br><a href="#b">Log</a><p class="tall"></p></nav>
 <div><header><h1>Log</h1><p>Tuesday</p></header><p class="tall">Nothing logged yet</p></div>
+</div>
+<div class="two narrow">
+<section><h2>Moves</h2><p>Wall slide</p></section>
+<aside><h2>About</h2><p>One column at this width</p></aside>
+</div>
+<div class="two">
+<article><h2>One</h2><p>Short row</p><p>Price</p></article>
+<article><h2>Two</h2><p>A row that runs onto<br>a second line</p><p>Price</p></article>
 </div>
 </main>
 </body>
