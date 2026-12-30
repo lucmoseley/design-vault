@@ -1580,9 +1580,7 @@ class Filmed(unittest.TestCase):
             flow._Film, "read", lambda film, seconds: (np.zeros((0,)), [])
         )
         with flow.runner.chromium() as browser, unfilmed:
-            self.assertEqual(
-                set(self.still_answers(browser).values()), {"not judged"}
-            )
+            self.assertEqual(set(self.still_answers(browser).values()), {"not judged"})
 
 
 if __name__ == "__main__":
