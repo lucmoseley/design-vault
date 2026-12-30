@@ -90,6 +90,6 @@ Record: `vault.marquee`.
 
 Record: `vault.entrance-visible`.
 
-- **Why.** Content hidden until script reveals it is lost when the script fails, and people who scroll into the gap take the page as finished (NN/g 2023).
+- **Why.** Content hidden until script reveals it is lost when the script fails, and people who scroll into the gap take the page as finished (NN/g 2023). A visitor who asks for reduced motion loses it too where the code that skips the entrance never shows it.
 - **Trade-off.** The hidden start must be set before the first paint, or the part shows, vanishes and enters. `@starting-style`, a CSS animation with a backwards fill, or a class a small script in the head adds, each does it.
 - **Clash.** None known.

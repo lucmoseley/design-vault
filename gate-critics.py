@@ -9,7 +9,7 @@ The first form asks one critic the questions of gate/look.txt, or gate/look-<n>.
 
 Before any child starts, it puts in the folder what the pass's questions need, and refuses the run where one is missing:
 gate_needs.py's NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
-and state shots itself (critic-facts.py), and copies the rest from <candidate>/: the images gate/plain-round.json lists,
+and state shots itself (critic-facts.py), and copies the rest from <candidate>/: the images gate/plain-round.json lists bar slices-reduced/'s,
 parts/key*, sheet/, look/*/, exempt.txt and hidden-text.txt.
 
 It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose paths are from the round folder:
@@ -144,7 +144,12 @@ def is_shot(folder, name, image):
         if image.is_relative_to(folder / name)
         else ""
     )
-    return top not in ("sheet", "look", "parts") and not top.startswith("facts")
+    return top not in (
+        "sheet",
+        "look",
+        "parts",
+        "slices-reduced",
+    ) and not top.startswith("facts")
 
 
 def by_hand(questions, counts, named):
@@ -165,10 +170,11 @@ def sheets_of(folder, name, listed):
     count = 0
     for entry in listed:
         path = folder / entry
-        if path.name == "slices.json":
-            count += sum(d["sheets"] for d in read(path)["devices"])
-        elif is_shot(folder, name, path):
-            count += 1
+        if is_shot(folder, name, path):
+            if path.name == "slices.json":
+                count += sum(d["sheets"] for d in read(path)["devices"])
+            else:
+                count += 1
     return count + sum(1 for d in ("sheet", "look") for _ in _pngs(folder / name / d))
 
 
