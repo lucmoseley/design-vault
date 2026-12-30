@@ -22,7 +22,7 @@
   "test/check-overlay.test.py": 100,
   "test/check-render.test.py": 23,
   "test/check-seams.test.py": 129,
-  "test/check-state.test.py": 208,
+  "test/check-state.test.py": 336,
   "test/check-style.test.py": 154,
   "test/check-text.test.py": 33,
   "test/child.test.py": 13,
