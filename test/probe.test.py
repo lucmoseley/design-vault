@@ -448,6 +448,39 @@ class Reads(unittest.TestCase):
                 )
                 self.assertEqual(got["div#w"][0], want)
 
+    def test_the_longest_passage_is_the_lines_that_run_on_and_their_block_932(self):
+        wraps = "aaaa bbbb cccc dddd eeee"
+        style = "div,p{width:10ch;margin:0;font:16px monospace}section{width:10ch}"
+        for name, body, lines, block in (
+            ("its own text", wraps, 3, "div"),
+            ("text in an inline child", f"<b>{wraps}</b>", 3, "div"),
+            ("text in a block", f"<section>{wraps}</section>", 3, "section"),
+            ("the longer of two", f"aa<section>{wraps}</section>", 3, "section"),
+            ("lines ended by br", "aa<br>bb<br>cc", 1, "div"),
+            ("a nested paragraph", f"<p>{wraps}</p>", 0, None),
+        ):
+            with self.subTest(name):
+                got = values(
+                    f"data:text/html,<style>{style}</style><div id=w>{body}</div>",
+                    "A | css:#w | passage-lines | >= 0\nB | css:#w | passage tag | present",
+                )
+                self.assertEqual([g["div#w"][0] for g in got], [lines, block])
+
+    def test_a_small_word_beside_a_large_one_is_on_its_line_932(self):
+        small = "<small style='font-size:12px'>a night</small>"
+        for name, body, want in (
+            ("beside", f"<b style='font-size:28px'>90</b> {small}", 1),
+            ("under", f"<b style='font-size:28px'>90</b><br>{small}", 2),
+            ("tight lines of one size", "aa<br>bb<br>cc", 3),
+        ):
+            with self.subTest(name):
+                (got,) = values(
+                    "data:text/html,<style>div{font:16px/0.8 monospace}</style>"
+                    f"<div id=w>{body}</div>",
+                    "A | css:#w | own-lines | >= 1",
+                )
+                self.assertEqual(got["div#w"][0], want)
+
     def test_a_line_read_of_the_parent_is_not_the_elements_own_874(self):
         for read in ("lines", "own-lines"):
             with self.subTest(read):
