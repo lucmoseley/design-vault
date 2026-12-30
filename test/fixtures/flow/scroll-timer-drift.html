@@ -11,14 +11,12 @@
 </style>
 </head>
 <body>
-<!-- vault.parallax: a heading that drifts at 0.4 of the scroll, moved by a debounced handler. -->
 <h2 class="drift" data-record="vault.parallax">A drifting heading</h2>
 <div class="spacer"></div>
 <script>
   const drift = document.querySelector('.drift');
   let timer;
-  // guess, #762: two 100 ms timers, each outlasting the two frames a settle watches for new ones; the
-  // second is set from the first's callback, as a debounce re-arms itself.
+  // guess, #762
   addEventListener('scroll', () => {
     clearTimeout(timer);
     timer = setTimeout(() => {

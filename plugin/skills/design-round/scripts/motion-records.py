@@ -692,52 +692,55 @@ async ([still, cap]) => {
 }
 """
 
-# Detox waits for setTimeouts of up to 1.5 s and ignores setInterval, #762:
-# https://wix.github.io/Detox/docs/troubleshooting/synchronization
-TIMER_MS = 1500
+TIMER_MS = 500  # guess, #762
 
 TIMERS_INIT = r"""
 (() => {
-  const set = window.setTimeout, clear = window.clearTimeout;
+  const set = window.setTimeout, every = window.setInterval;
   const pending = new Set();
-  let until = 0, open = false, tracked = false;
+  let until = 0, open = false, inside = null;
+  const run = (fn, ours, id) => function (...got) {
+    pending.delete(id());
+    const outer = inside;
+    inside = ours;
+    try { fn.apply(this, got); } finally { inside = outer; }
+  };
   window.setTimeout = function (fn, ms, ...args) {
-    if (typeof fn !== 'function' || !(open || tracked) || performance.now() + (Number(ms) || 0) > until)
-      return set.call(this, fn, ms, ...args);
-    const id = set.call(this, function (...got) {
-      pending.delete(id);
-      tracked = true;
-      try { fn.apply(this, got); } finally { tracked = false; }
-    }, ms, ...args);
-    pending.add(id);
+    if (typeof fn !== 'function') return set.call(this, fn, ms, ...args);
+    const ours = (inside ?? open) && performance.now() + (Number(ms) || 0) <= until;
+    const id = set.call(this, run(fn, ours, () => id), ms, ...args);
+    if (ours) pending.add(id);
     return id;
   };
-  window.clearTimeout = function (id) {
-    pending.delete(id);
-    clear.call(this, id);
+  window.setInterval = function (fn, ms, ...args) {
+    return every.call(this, typeof fn === 'function' ? run(fn, false, () => null) : fn, ms, ...args);
   };
+  for (const name of ['clearTimeout', 'clearInterval']) {
+    const clear = window[name];
+    window[name] = function (id) {
+      pending.delete(id);
+      clear.call(this, id);
+    };
+  }
   window.__timers = {
     watch() { pending.clear(); until = performance.now() + TIMER_MS; open = true; },
-    close() { open = false; },
-    pending: () => pending.size,
+    async wait(end, frame) {
+      open = false;
+      if (!pending.size) return;
+      while (pending.size && performance.now() < end) await frame();
+      await frame(); await frame();
+    },
   };
 })();
 """.replace("TIMER_MS", str(TIMER_MS))
 
 # #750
 SETTLE_JS = r"""
-async (cap, before) => {
+async (cap, before, after) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-  const end = performance.now() + cap;
-  if (before) window.__timers.watch();
   await frame(); await frame();
-  if (before) {
-    window.__timers.close();
-    if (window.__timers.pending()) {
-      while (window.__timers.pending() && performance.now() < end) await frame();
-      await frame(); await frame();
-    }
-  }
+  const end = performance.now() + cap;
+  if (after) await after(end, frame);
   const started = before && document.getAnimations().filter((a) => !before.has(a));
   while (performance.now() < end) {
     const busy = (started || document.getAnimations()).some((a) => a.playState === 'running' &&
@@ -804,9 +807,10 @@ SWEEP_JS = (
   const out = [];
   for (const y of ys) {
     const before = new Set(document.getAnimations());
+    window.__timers.watch();
     scrollTo({ top: y, behavior: 'instant' });
-    await settle(cap, before);
-    out.push(tops());
+    await settle(cap, before, window.__timers.wait);
+    out.push({ y: scrollY, tops: tops() });
   }
   return out;
 }"""

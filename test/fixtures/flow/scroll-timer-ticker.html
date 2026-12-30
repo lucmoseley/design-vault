@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A ticker its own timer moves</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+  .news { position: fixed; top: 0; right: 0; margin: 0; }
+  .spacer { height: 400vh; }
+</style>
+</head>
+<body>
+<p class="news" data-record="vault.parallax">News</p>
+<div class="spacer"></div>
+<script>
+  const news = document.querySelector('.news');
+  let line = 0;
+  // guess, #762
+  (function tick() {
+    line = (line + 4) % 8000;
+    news.style.transform = `translateY(${line / 4}px)`;
+    setTimeout(tick, 30);
+  })();
+</script>
+</body>
+</html>
