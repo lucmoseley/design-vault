@@ -43,8 +43,9 @@ earlier run's is deleted.
 
 EXITS 0 no miss / 1 a miss / 2 the arguments, the table or the word lists are
 wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not render in
-time / 5 the browser refused the page / 7 a call hung that would never return.
-Exits 0 and 1 print on stdout; the rest print on stderr.
+time / 5 the browser refused the page / 6 a web face the page uses never loaded /
+7 a call hung that would never return. Exits 0, 1 and 6 print on stdout; the
+rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -367,7 +368,7 @@ def sweep(browser, url, *, values, words, parts, timeout):
         with conditions.open_page(
             browser, url, width=width, timeout=timeout, **given
         ) as page:
-            conditions.settle(page)
+            conditions.settle_drawn(page)
             data = read_page(page, values)
             if condition.startswith("locale="):
                 asks = sorted(
@@ -502,7 +503,9 @@ def main(argv):
                 timeout=at.timeout,
             )
 
-    loads, code_ = runner.run_browser(run, at.timeout, at.url)
+    loads, code_ = runner.run_browser(
+        run, at.timeout, at.url, conditions.cannot_check(at.url)
+    )
     if code_:
         return code_
     unjudged = (

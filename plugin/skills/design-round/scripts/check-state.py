@@ -167,8 +167,9 @@ earlier run's is deleted.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not load in time
-/ 5 the browser refused the page / 7 a call hung that would never return. Exits
-0 and 1 print on stdout; the rest print on stderr.
+/ 5 the browser refused the page / 6 a web face the page uses never loaded / 7 a
+call hung that would never return. Exits 0, 1 and 6 print on stdout; the rest
+print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -3677,8 +3678,9 @@ def main(argv):
         with runner.chromium() as browser:
             with conditions.open_page(
                 browser, at.url, viewport=VIEWPORT, timeout=at.timeout
-            ):
-                pass
+            ) as page:
+                pointer.settle(page)
+                conditions.refuse_failed_faces(page)
 
             def share(own, lines, step):
                 run = Run(
@@ -3706,7 +3708,9 @@ def main(argv):
                 ),
             )
 
-    found, code = runner.run_browser(work, at.timeout, at.url)
+    found, code = runner.run_browser(
+        work, at.timeout, at.url, conditions.cannot_check(at.url)
+    )
     if code:
         return code
     answers_file.write(

@@ -752,7 +752,7 @@ class Schemes:
             init_scripts=self.scripts,
             **options,
         ) as page:
-            self.looping = max(self.looping, conditions.settle(page))
+            self.looping = max(self.looping, conditions.settle_drawn(page))
             yield page
 
     def answer(self):

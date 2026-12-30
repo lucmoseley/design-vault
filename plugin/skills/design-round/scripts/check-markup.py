@@ -26,8 +26,9 @@ finding; an earlier run's is deleted.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 a page did not render in time
-/ 5 the browser refused the page / 7 a call hung that would never return. Exits
-0 and 1 print on stdout; the rest print on stderr.
+/ 5 the browser refused the page / 6 a web face a page uses never loaded / 7 a
+call hung that would never return. Exits 0, 1 and 6 print on stdout; the rest
+print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -148,7 +149,7 @@ def sweep(browser, url, *, table, source, timeout):
     out = {}
     tick = progress.Progress("markup").tick
     for n, width in enumerate(WIDTHS, 1):
-        layout.load(page, url, width, conditions.HEIGHTS)
+        layout.load_drawn(page, url, width, conditions.HEIGHTS)
         page.evaluate(source)
         missing = sorted({r for line in table.lines for r in line.rules} - known(page))
         if missing:
@@ -232,7 +233,9 @@ def main(argv):
             )
 
     try:
-        got, code = runner.run_browser(run, at.timeout, at.url)
+        got, code = runner.run_browser(
+            run, at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except TableError as exc:
         p.print_usage(sys.stderr)
         print(f"check-markup.py: error: --table: {exc}", file=sys.stderr)

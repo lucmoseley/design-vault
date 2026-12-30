@@ -67,6 +67,10 @@ EXTRAS = {
     "local": """<link rel="stylesheet" href="/local.css">
 <style>body {{ font-family: Slow, "Slow Fallback", monospace }}</style>
 <b>illicitly willing</b>""",
+    "night": """<style>
+@font-face {{ font-family: Night; src: url(/gone.ttf) }}
+@media (prefers-color-scheme: dark) {{ body {{ background: #000; color: #fff; font-family: Night }} }}
+</style>""",
 }
 LOCAL_CSS = """@media all {
   @font-face { font-family: "Slow Fallback"; src: local("No Such Font"); size-adjust: 98% }
@@ -167,6 +171,33 @@ def placed(url, out):
     return r, lambda: r.stdout.replace(url, "").replace(str(out), "")
 
 
+def checked(name, *args):
+    def reader(url, out):
+        return script(name, url, "--out", out, *args), None
+
+    return reader
+
+
+def probed(url, out):
+    table = out / "probe.table"
+    table.write_text("A | css:p | style:margin-top | = 0px\n")
+    return checked("probe.py", "--table", table)(url, out)
+
+
+REFUSERS = {
+    "check-flow --records": recorded,
+    "face-profile": checked("face-profile.py"),
+    "parts-map": checked("parts-map.py"),
+    "check-text": checked("check-text.py"),
+    "check-access": checked("check-access.py"),
+    "check-access --pointer": checked("check-access.py", "--pointer"),
+    "check-access --schemes": checked("check-access.py", "--schemes"),
+    "check-state": checked("check-state.py"),
+    "probe": probed,
+    "check-style": checked("check-style.py"),
+    "check-dom": checked("check-dom.py"),
+    "check-markup": checked("check-markup.py"),
+}
 READERS = {
     "check-measure": measured,
     "look zoom": zoomed,
@@ -185,6 +216,8 @@ CLOSING = {
     "check-flow": "Check this page's flow by hand",
     "check-logo": "Compare it with the file by eye.",
     "check-flow --records": "No motion record is answered.",
+    **dict.fromkeys(REFUSERS.keys() - {"check-flow --records"}, "No question is answered."),
+    "face-profile": "No profile is written.",
 }
 
 
@@ -209,10 +242,16 @@ class WebFace(unittest.TestCase):  # #865
                 self.assertEqual(got["optional"], got["block"])
 
     def test_a_face_that_never_loads_is_named_and_never_passes(self):
-        for name, reader in {**READERS, "check-flow --records": recorded}.items():
+        for name, reader in {**READERS, **REFUSERS}.items():
             with self.subTest(name), self.ran(reader, "gone") as (r, _):
                 self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
                 self.assertIn(NAMED + CLOSING[name], r.stdout)
+
+    def test_a_face_only_the_dark_scheme_draws_is_named(self):  # #926
+        for flags in ((), ("--schemes",)):
+            with self.subTest(flags), self.ran(checked("check-access.py", *flags), "block&night") as (r, _):
+                self.assertEqual(r.returncode, 6, r.stdout + r.stderr)
+                self.assertIn("the web face Night never loaded", r.stdout)
 
     def test_a_failed_face_leaves_no_layout_json(self):
         with tempfile.TemporaryDirectory() as out:

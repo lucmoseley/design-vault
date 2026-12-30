@@ -137,7 +137,7 @@ def run(browser, at):
             with conditions.open_page(
                 browser, at.url, pointer=pointer, width=width, timeout=at.timeout
             ) as page:
-                looping = max(looping, conditions.settle(page))
+                looping = max(looping, conditions.settle_drawn(page))
                 for into, got in zip(mine, judged(page, pointer, script), strict=True):
                     into.extend(got)
         found.append((name, {QUESTION[0]: mine}))
