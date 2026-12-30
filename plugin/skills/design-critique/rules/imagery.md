@@ -1074,6 +1074,39 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - ledger: NEW3-79
 - status: live
 
+### vault.image-alt
+- applies-when: web-surface; every image, inline or embedded
+- question: Does every image give a text alternative, or an empty `alt` where it is decoration?
+- answered-by: script
+- writes: image text alternative presence
+- yields-to: none
+- source: WCAG 2.2 success criterion 1.1.1 Non-text Content; strength: WCAG 2.2 A
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give every `img` an `alt`, empty only where the image is decoration, and every SVG, object or `role="img"` element that shows a picture a name.
+- script: check-markup.py
+- reasons: design-critique/references/markup-and-navigation.md#controls-fields-images-and-frames-have-names
+- ledger: IMG-27, IMG-93, IMG-170
+- status: live
+
+### vault.frame-title
+- applies-when: web-surface; every embedded frame
+- question: Does every embedded frame have an accessible name?
+- answered-by: script
+- writes: frame title presence
+- yields-to: none
+- source: WCAG 2.2 success criterion 4.1.2 Name, Role, Value, Understanding page: a frame's name, by its `title`; strength: WCAG 2.2 A
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give every `iframe` a `title` saying what it holds.
+- script: check-markup.py
+- parts: iframe
+- reasons: design-critique/references/markup-and-navigation.md#controls-fields-images-and-frames-have-names
+- ledger: OTH-63
+- status: live
+
 ### vault.image-space
 - applies-when: web-surface; each img and video in the page's flow
 - question: Is the space of every image and video reserved before its file loads, by width and height or by CSS?

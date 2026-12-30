@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """USAGE
   python3 page-slices.py <url or file> --device WxH [--device WxH …] --out DIR
-        [--scheme light|dark] [--wait SEL] [--timeout MS]
+        [--scheme light|dark] [--reduced-motion] [--wait SEL] [--timeout MS]
 
 A device is a browser window in CSS px, one the brief's Devices line names. At
 each it loads the page as a plain desktop Chrome and scrolls it once to the end
@@ -11,7 +11,8 @@ shot taken once two in a row match. The next slice starts where the last one's
 clear view ended. Fixed parts at the top or bottom edge, and sticky ones that
 reach across it, hide the page under them, so where they take up to BAR_SHARE of
 the window the slices overlap by their height. The last slice overlaps the one
-before. --scheme loads the page as a visitor whose device asks for that theme.
+before. --scheme loads the page as a visitor whose device asks for that theme,
+and --reduced-motion as one whose device asks for reduced motion.
 Each panel that scrolls inside the window and fills PANEL_SHARE of it is sliced
 first, then the page. A CSS or Web Animations animation that ends is shot at its
 end, and one driven by the scroll where the scroll puts it.
@@ -269,6 +270,7 @@ def opened(browser, at, device):
         timeout=at.timeout,
         user_agent=conditions.PLAIN_UA,
         scheme=at.scheme,
+        reduced_motion="reduce" if at.reduced_motion else "no-preference",
     ) as page:
         status = page.evaluate(STATUS_JS)
         if status >= HTTP_ERROR:
@@ -426,6 +428,11 @@ def parse(argv):
         "--scheme",
         choices=conditions.SCHEMES,
         help="the theme the visitor's device asks for",
+    )
+    p.add_argument(
+        "--reduced-motion",
+        action="store_true",
+        help="shoot the page's reduced-motion version",
     )
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 check-markup.py <page> --out DIR [--table FILE] [--parts FILE] [--part NAME=SELECTOR]
+"""python3 check-markup.py <page> --out DIR [--table FILE]
 
 Runs the vendored axe-core in a rendered page and answers each rule record its
 table maps to axe rule ids. The page is loaded afresh at phone and desktop
@@ -8,10 +8,7 @@ width, and axe runs on it at each.
 THE TABLE, by default check-markup.table beside this script, gives each line
 as fields split by " | ". Blank lines and lines starting with # are skipped.
 
-  <record id> | <axe rule id>, … [| part:<name>]
-                      with part:<name>, axe reads only that
-                      declared part's elements and the link or button that
-                      holds each, the control whose name the part gives
+  <record id> | <axe rule id>, …
   off | <axe rule id>, …
                       rules the vault answers by its own scripts: no record
                       line may name one
@@ -19,13 +16,8 @@ as fields split by " | ". Blank lines and lines starting with # are skipped.
 A rule id axe does not know is refused before any record is answered. Rules axe
 tags experimental run where a line names them.
 
---parts is the building session's parts declaration (design-round §1c); --part gives one
-part's selector and wins. A part declared null is one the page has none of, so
-a part: line on it has no match. A part: line whose part is not named is not
-judged, and goes to the look critics.
-
 Each record id's finding is fail where a rule finds a violation at either
-width, else not judged where its part is not named, else no match where
+width, else no match where
 none of its rules passed or failed anything on the page, else pass. What axe
 could not decide ("incomplete", its needs-review list) is printed under its
 record as review and kept in the JSON, and never changes an answer and
@@ -63,7 +55,6 @@ progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 conditions = siblings.load(HERE, "conditions.py")
 layout = siblings.load(HERE, "check-layout.py")
-probe = siblings.load(HERE, "probe.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 
 TABLE = os.path.join(HERE, "check-markup.table")
@@ -71,12 +62,10 @@ SEP = " | "
 OFF = "off"
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 RULE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
-PART = re.compile(r"part:(\S+)")
 
 HTML_CHARS = 200  # guess, #501
-NO_PART = object()
 
-Line = collections.namedtuple("Line", "id rules part text")
+Line = collections.namedtuple("Line", "id rules text")
 Table = collections.namedtuple("Table", "lines off")
 
 
@@ -95,21 +84,13 @@ def parse(text):
     lines, off = [], ()
     for n, line in rule_table.lines(text):
         fields = [f.strip() for f in line.split(SEP)]
-        if len(fields) not in (2, 3) or not all(fields):
-            raise TableError(f"line {n}: want ID | RULE, … [| part:NAME], got {line!r}")
+        if len(fields) != 2 or not all(fields):
+            raise TableError(f"line {n}: want ID | RULE, …, got {line!r}")
         rules = _rule_ids(n, fields[1])
         if fields[0] == OFF:
-            if len(fields) == 3:
-                raise TableError(f"line {n}: the off line takes no part, got {line!r}")
             off += rules
             continue
-        part = None
-        if len(fields) == 3:
-            m = PART.fullmatch(fields[2])
-            if not m:
-                raise TableError(f"line {n}: want part:NAME, got {fields[2]!r}")
-            part = m[1]
-        lines.append(Line(fields[0], rules, part, line))
+        lines.append(Line(fields[0], rules, line))
     if not lines:
         raise TableError("the table has no record lines")
     named = sorted({r for line in lines for r in line.rules} & set(off))
@@ -124,10 +105,7 @@ RUN_JS = r"""
 async ({ rules, selector, htmlChars }) => {
   let context = document;
   if (selector !== null) {
-    const held = [...document.querySelectorAll(selector)]
-      .flatMap((el) => [el, el.closest("a[href], button, [role=link], [role=button]")])
-      .filter(Boolean);
-    context = { include: [...new Set(held)] };
+    context = { include: [...document.querySelectorAll(selector)] };
     if (!context.include.length) return null;
   }
   const r = await axe.run(context, {
@@ -164,7 +142,7 @@ def axe_on(page, rules, selector):
     return run_axe(page, rules, selector)
 
 
-def sweep(browser, url, *, table, parts, source, timeout):
+def sweep(browser, url, *, table, source, timeout):
     page = browser.new_page()
     page.set_default_timeout(timeout)
     out = {}
@@ -175,15 +153,7 @@ def sweep(browser, url, *, table, parts, source, timeout):
         missing = sorted({r for line in table.lines for r in line.rules} - known(page))
         if missing:
             raise TableError(f"axe knows no rule {', '.join(missing)}")
-        out[width] = {}
-        for line in table.lines:
-            if line.part is not None and line.part not in parts:
-                out[width][line.id] = NO_PART
-                continue
-            selector = None
-            if line.part is not None:
-                selector = parts[line.part] or probe.NOTHING
-            out[width][line.id] = run_axe(page, line.rules, selector)
+        out[width] = {line.id: run_axe(page, line.rules, None) for line in table.lines}
         tick(width=(n, len(WIDTHS)))
     version = page.evaluate("axe.version")
     page.close()
@@ -193,32 +163,14 @@ def sweep(browser, url, *, table, parts, source, timeout):
 def findings(table, swept):
     out = []
     for line in table.lines:
-        f = {
-            "id": line.id,
-            "answer": "no match",
-            "misses": [],
-            "review": [],
-            "unjudged": [],
-        }
+        f = {"id": line.id, "answer": "no match", "misses": [], "review": []}
         applied = False
         for width, results in swept.items():
             got = results[line.id]
-            if got is NO_PART:
-                f["unjudged"].append(
-                    {
-                        "width": width,
-                        "what": f"no declaration names the part {line.part}",
-                    }
-                )
-                continue
-            if got is None:
-                continue
             f["misses"] += [{"width": width, **n} for n in got["violations"]]
             f["review"] += [{"width": width, **n} for n in got["incomplete"]]
             applied = applied or bool(set(got["applied"]) & set(line.rules))
-        f["answer"] = rule_table.answer(
-            misses=f["misses"], unjudged=f["unjudged"], judged=applied
-        )
+        f["answer"] = rule_table.answer(misses=f["misses"], unjudged=[], judged=applied)
         out.append(f)
     return out
 
@@ -229,8 +181,6 @@ def report(url, found):
         lines.append(f"{f['id']}: {f['answer']}")
         for m in f["misses"]:
             lines.append(f"  - [{m['rule']}] {m['width']} px {m['target']}: {m['why']}")
-        for m in f["unjudged"]:
-            lines.append(f"  ? {m['width']} px: {m['what']}")
         for m in f["review"]:
             lines.append(
                 f"  review [{m['rule']}] {m['width']} px {m['target']}: {m['why']}"
@@ -245,7 +195,6 @@ def parse_args(argv):
     )
     p.add_argument("url", help="an http(s) URL, or a local HTML file")
     p.add_argument("--out", required=True, metavar="DIR", help="where markup.json goes")
-    probe.part_arguments(p)
     p.add_argument("--table", default=TABLE, metavar="FILE", help="the rule table")
     p.add_argument(
         "--timeout",
@@ -255,8 +204,6 @@ def parse_args(argv):
         help="for each load",
     )
     at = p.parse_args(argv)
-    at.parts, nulls = probe.part_options(p, at)
-    at.parts.update(nulls)
     try:
         with open(at.table, encoding="utf8") as fh:
             at.table = parse(fh.read())
@@ -280,7 +227,6 @@ def main(argv):
                 browser,
                 at.url,
                 table=at.table,
-                parts=at.parts,
                 source=source,
                 timeout=at.timeout,
             )
@@ -300,7 +246,6 @@ def main(argv):
         at.url,
         when,
         axe=version,
-        parts=at.parts,
         answers={f["id"]: f["answer"] for f in found},
         findings=found,
     )
