@@ -1657,6 +1657,7 @@ def entrance_check(open_page, at, values, phone):
         return {"entrance": records.Answer([], False, None)}
     faults, why = [], []
     shown = "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start"
+    replays = []
     for when, how, fix in (
         ("with script off", {"extra": {"java_script_enabled": False}}, shown),
         (
@@ -1676,7 +1677,11 @@ def entrance_check(open_page, at, values, phone):
         def read(page, got=got, asked=asked):
             got[:] = page.evaluate(motion_access.MATCHED_JS, asked)
 
-        motion_access.sweep(open_page(at.viewport_size, **how), SETTLE_MS, read)
+        replays.append((open_page(at.viewport_size, **how), read, got, when, fix))
+    motion_access.sweep_together(
+        [(page, read) for page, read, *_ in replays], SETTLE_MS
+    )
+    for _, _, got, when, fix in replays:
         short, absent = motion_access.entrance_faults(entered, got, when, fix)
         faults += short
         if absent:
