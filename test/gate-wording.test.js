@@ -56,11 +56,10 @@ const END = Symbol("end");
 const tries = [];
 const indexed = new Set();
 function index(questions) {
-  const added = questions.filter((q) => !indexed.has(q.wording));
-  if (!added.length) return;
+  const added = new Map(questions.filter((q) => !indexed.has(q.wording)).map((q) => [q.wording, q]));
+  if (!added.size) return;
   const root = new Map();
-  for (const { words, size, wording } of added) {
-    if (indexed.has(wording)) continue;
+  for (const { words, size, wording } of added.values()) {
     indexed.add(wording);
     for (let i = 0; i + size <= words.length; i++) {
       let node = root;
@@ -88,9 +87,9 @@ function search(words, trie, first) {
   }
 }
 
-function upToDate(of, read) {
+function upToDate(of, searchInto) {
   of.first ??= new Map();
-  for (of.read ??= 0; of.read < tries.length; of.read++) read(tries[of.read], of.first);
+  for (of.searched ??= 0; of.searched < tries.length; of.searched++) searchInto(tries[of.searched], of.first);
   return of.first;
 }
 const inChunk = (chunk) => upToDate(chunk, (trie, first) => search(wordsOf(chunk), trie, first));
@@ -100,8 +99,7 @@ const inFile = (f) =>
     for (const chunk of f.chunks) {
       const words = wordsOf(chunk);
       if (before.length) search(before.concat(words.slice(0, RUN - 1)), trie, first);
-      inChunk(chunk);
-      for (const [wording, i] of chunk.first) note(first, wording, i);
+      for (const [wording, i] of inChunk(chunk)) note(first, wording, i);
       before = (words.length < RUN - 1 ? before.concat(words) : words).slice(1 - RUN);
     }
   });
@@ -121,12 +119,12 @@ function ask(gates) {
   return asked;
 }
 
-function copiesIn(f, asked) {
-  if (f.asked !== asked) {
-    f.asked = asked;
+function copiesIn(f, lookup) {
+  if (f.foundFor !== lookup) {
+    f.foundFor = lookup;
     f.copies = [];
     for (const [wording, i] of inFile(f)) {
-      for (const { n, id, gate, words, size } of asked.byWording.get(wording) ?? []) {
+      for (const { n, id, gate, words, size } of lookup.byWording.get(wording) ?? []) {
         if (f.file !== gate) f.copies.push({ n, copy: { file: f.file, id, gate, words: words.slice(i, i + size).join(" ") } });
       }
     }
@@ -135,8 +133,8 @@ function copiesIn(f, asked) {
 }
 
 function copies(files) {
-  const asked = ask(files.filter(isGate));
-  const found = files.flatMap((f) => copiesIn(f, asked));
+  const lookup = ask(files.filter(isGate));
+  const found = files.flatMap((f) => copiesIn(f, lookup));
   return found.sort((a, b) => a.n - b.n).map((hit) => hit.copy);
 }
 
@@ -168,13 +166,15 @@ const plant = (file, added) => changed(file, (f) => [...f.chunks, { text: added 
 
 const MARK = "\0planted\0";
 const cuts = new Map();
+const inNever = (gallery, mark) => gallery.dna.never.push(mark);
+const inNewKey = (styles, mark) => (styles.vaultQuestionCopy = mark);
 function plantJson(file, put, added) {
-  if (!cuts.has(file)) {
+  if (!cuts.has(put)) {
     const value = JSON.parse(fs.readFileSync(path.join(ROOT, file), "utf8"));
     put(value, MARK);
-    cuts.set(file, readable(file, JSON.stringify(value)).split(MARK).map((text) => ({ text })));
+    cuts.set(put, readable(file, JSON.stringify(value)).split(MARK).map((text) => ({ text })));
   }
-  return changed(file, () => cuts.get(file).flatMap((cut, n) => (n ? [{ text: added }, cut] : [cut])));
+  return changed(file, () => cuts.get(put).flatMap((cut, n) => (n ? [{ text: added }, cut] : [cut])));
 }
 
 for (const q of vaultQuestions) {
@@ -183,7 +183,7 @@ for (const q of vaultQuestions) {
     const inSkill = copies(plant("plugin/skills/design-round/SKILL.md", `\nAlways ask: *${wording}*\n`));
     assert.deepEqual(fileAndId(inSkill), [["plugin/skills/design-round/SKILL.md", q.id]]);
     const line = `"${wording.replace(/ /g, "\n")}"`;
-    const inData = copies(plantJson("data/gallery.json", (gallery, mark) => gallery.dna.never.push(mark), line));
+    const inData = copies(plantJson("data/gallery.json", inNever, line));
     assert.deepEqual(fileAndId(inData), [["data/gallery.json", q.id]]);
   });
 
@@ -192,8 +192,7 @@ for (const q of vaultQuestions) {
     const middle = all.slice(Math.floor((all.length - RUN) / 2)).slice(0, RUN).join(" ");
     const inScript = copies(plant("plugin/skills/design-round/scripts/check-layout.py", `# Fails when ${middle}.\n`));
     assert.deepEqual(fileAndId(inScript), [["plugin/skills/design-round/scripts/check-layout.py", q.id]]);
-    const put = (styles, mark) => (styles.vaultQuestionCopy = mark);
-    const inData = copies(plantJson("data/styles.json", put, `Ask: ${middle}`));
+    const inData = copies(plantJson("data/styles.json", inNewKey, `Ask: ${middle}`));
     assert.deepEqual(fileAndId(inData), [["data/styles.json", q.id]]);
   });
 }
@@ -246,9 +245,28 @@ test("a template's `<…>` slot is not its question's wording, so the step that 
 });
 
 test("a copy that runs across the pieces a file is read in, short ones too, is refused (#919)", () => {
-  const split = {
-    file: "plugin/demo-split.md",
-    chunks: [{ text: "Keep a single quiet accent" }, { text: "colour" }, { text: "against its white ground." }],
-  };
-  assert.deepEqual(fileAndId(copies([split, CALM_GATE])), [["plugin/demo-split.md", "demo.calm"]]);
+  const run = "a single quiet accent colour against its white".split(" ");
+  const cuts = [[1], [7], [4, 5]];
+  for (const at of cuts) {
+    const chunks = [0, ...at].map((from, n) => ({ text: run.slice(from, at[n]).join(" ") }));
+    const split = { file: "plugin/demo-split.md", chunks };
+    assert.deepEqual(fileAndId(copies([split, CALM_GATE])), [["plugin/demo-split.md", "demo.calm"]], `cut at ${at}`);
+  }
+});
+
+test("copies are listed question by question, and a wording two gates share is reported for each (#919)", () => {
+  const gate = (name, question) => ({ file: `plugin/${name}-gate.md`, chunks: [{ text: `### demo.${name}\n- question: ${question}\n` }] });
+  const gates = [gate("one", "Is the logo upright?"), gate("two", "Is the mark centred?"), gate("twin", "Is the logo upright?")];
+  const copy = (name, text) => ({ file: `plugin/demo-${name}.md`, chunks: [{ text }] });
+  const found = copies([copy("first", "Is the mark centred?"), copy("second", "Is the logo upright?"), ...gates]);
+  assert.deepEqual(
+    fileAndId(found.filter((c) => c.id.startsWith("demo."))),
+    [
+      ["plugin/demo-second.md", "demo.one"],
+      ["plugin/twin-gate.md", "demo.one"],
+      ["plugin/demo-first.md", "demo.two"],
+      ["plugin/demo-second.md", "demo.twin"],
+      ["plugin/one-gate.md", "demo.twin"],
+    ],
+  );
 });
