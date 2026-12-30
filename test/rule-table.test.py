@@ -33,6 +33,27 @@ class Lines(unittest.TestCase):
         )
 
 
+class Absorbed(unittest.TestCase):
+    def test_answers_taken_from_each_line_alone_match_one_run_over_all_901(self):
+        table = rule_table.parse(
+            "a | order\na | order\nb | order\nc | order\n", CHECKS, _value
+        )
+        whole = rule_table.Answers(table, "where", review=True)
+        parts = rule_table.Answers(table, "where", review=True)
+        for n, line in enumerate(table):
+            alone = rule_table.Answers(table, "where", review=True)
+            for ans in (whole, alone):
+                if n == 0:
+                    ans.miss(line, "p", "missed")
+                elif n == 1:
+                    ans.unjudged(line, "q", "not read")
+                    ans.review(line, "r", "look")
+                elif n == 2:
+                    ans.met(line)
+            parts.absorb(alone)
+        self.assertEqual(parts.done(), whole.done())
+
+
 class Parse(unittest.TestCase):
     def test_gives_each_line_its_check_and_the_hooks_value(self):
         table = rule_table.parse("a | order\nb | ways | >= 3\n", CHECKS, _value)

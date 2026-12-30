@@ -1541,5 +1541,14 @@ class Pause(unittest.TestCase):
         )
 
 
+class Filmed(unittest.TestCase):
+    def test_a_filmed_record_is_kept_from_the_ones_run_side_by_side_901(self):
+        checks = [flow.motion_base_check, flow.flash_check, flow.drag_check]
+        self.assertEqual(
+            flow.apart(checks),
+            ([flow.flash_check], [flow.motion_base_check, flow.drag_check]),
+        )
+
+
 if __name__ == "__main__":
     child.main()

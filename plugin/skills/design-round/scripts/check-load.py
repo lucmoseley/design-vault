@@ -1049,15 +1049,19 @@ def _platform_fonts(cdp, attribute, count):
     cdp.send("DOM.enable")
     cdp.send("CSS.enable")
     root = cdp.send("DOM.getDocument")["root"]["nodeId"]
-    fonts = []
-    for n in range(count):
-        node = cdp.send(
-            "DOM.querySelector",
-            {"nodeId": root, "selector": f'[{attribute}="{n}"]'},
-        )["nodeId"]
-        got = cdp.send("CSS.getPlatformFontsForNode", {"nodeId": node})
-        fonts.append(got["fonts"])
-    return fonts
+    marked = cdp.send(
+        "DOM.querySelectorAll", {"nodeId": root, "selector": f"[{attribute}]"}
+    )["nodeIds"]
+    held = runner.send_all(
+        cdp, "DOM.getAttributes", [{"nodeId": node} for node in marked]
+    )
+    nodes = {}
+    for node, got in zip(marked, held, strict=True):
+        pairs = got["attributes"]
+        nodes[int(dict(zip(pairs[::2], pairs[1::2], strict=True))[attribute])] = node
+    asked = [{"nodeId": nodes[n]} for n in range(count)]
+    got = runner.send_all(cdp, "CSS.getPlatformFontsForNode", asked)
+    return [answer["fonts"] for answer in got]
 
 
 def _first_views(context, url, timeout):

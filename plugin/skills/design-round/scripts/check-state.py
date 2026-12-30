@@ -5,7 +5,7 @@ passing of time, and answers the rule records about what each state shows.
 
 USAGE
   python3 check-state.py <page> --out DIR [--parts FILE] [--part NAME=SELECTOR]…
-        [--handover SELECTOR]… [--table FILE] [--timeout MS]
+        [--handover SELECTOR]… [--table FILE] [--timeout MS] [--jobs N]
 
 The page is a URL or a local HTML file. Every check opens it afresh at the
 desktop viewport, under any condition its rule names (no hover, right to
@@ -210,6 +210,7 @@ markup = siblings.load(HERE, "check-markup.py")
 probe = siblings.load(HERE, "probe.py")
 sheets = siblings.load(HERE, "sheets.py")
 page_shot = siblings.load(HERE, "page-shot.py")
+progress = siblings.load(HERE, "progress.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -3570,16 +3571,26 @@ def check_time_limit(run, line, ans):
 RUNS = {name: globals()["check_" + name.replace("-", "_")] for name in CHECKS}
 
 
-def findings(run, table):
+def _answers(table):
+    return rule_table.Answers(table, "where", "fault", review=True)
+
+
+def judge(run, table, line):
     from playwright.sync_api import Error as PlaywrightError
 
-    ans = rule_table.Answers(table, "where", "fault", review=True)
-    for line in table:
-        try:
-            RUNS[line.check](run, line, ans)
-        except (PlaywrightError, form.FormError, overlay.OverlayError) as exc:
-            fail_open(exc, f"{line.check} is said as not judged")
-            ans.unjudged(line, None, f"the check stopped: {runner.first_line(exc)}")
+    ans = _answers(table)
+    try:
+        RUNS[line.check](run, line, ans)
+    except (PlaywrightError, form.FormError, overlay.OverlayError) as exc:
+        fail_open(exc, f"{line.check} is said as not judged")
+        ans.unjudged(line, None, f"the check stopped: {runner.first_line(exc)}")
+    return ans
+
+
+def gathered(table, judged):
+    ans = _answers(table)
+    for one in judged:
+        ans.absorb(one)
     return ans.done()
 
 
@@ -3630,6 +3641,7 @@ def parse_args(argv):
         metavar="MS",
         help="for each load, and for a link to reach the site it leaves for",
     )
+    runner.jobs_argument(p, "check the records")
     at = p.parse_args(argv)
     at.parts, at.absent = {}, {}
     if at.declaration:
@@ -3666,15 +3678,32 @@ def main(argv):
                 browser, at.url, viewport=VIEWPORT, timeout=at.timeout
             ):
                 pass
-            run = Run(
-                browser,
-                at.url,
-                parts=at.parts,
-                absent=at.absent,
-                handover=at.handover,
-                timeout=at.timeout,
+
+            def share(own, lines, step):
+                run = Run(
+                    own,
+                    at.url,
+                    parts=at.parts,
+                    absent=at.absent,
+                    handover=at.handover,
+                    timeout=at.timeout,
+                )
+                judged = []
+                for line in lines:
+                    judged.append(judge(run, at.lines, line))
+                    step()
+                return judged
+
+            return gathered(
+                at.lines,
+                runner.spread_records(
+                    browser,
+                    at.lines,
+                    share,
+                    jobs=at.jobs,
+                    tick=progress.Progress("state").tick,
+                ),
             )
-            return findings(run, at.lines)
 
     found, code = runner.run_browser(work, at.timeout, at.url)
     if code:
