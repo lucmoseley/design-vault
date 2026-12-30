@@ -103,22 +103,17 @@ Where the candidate has an `exempt.txt`, write that again from the last re-run. 
 
 Where the fix added or removed a part, mend `not_made` and `by_hand` in `gate/gate-round.json` before §3's script runs again.
 
-The re-check critics get those renders, and `exempt.txt` where §3's critics got it, from both `<candidate>/before-<n>/` and the re-run, each as §3's critics got it, the dispatch naming `before-<n>/` as renders from before the fix, and for a `vault.affordance` fault, that fault's lines from `gate/tally.txt`.
+**Three fresh critics re-check** (design-vault#193). Once a pass's fixes and by-eye edits land, run `python3 ~/design-vault/gate-critics.py <round folder> --recheck <n> --fault <candidate>:<id>…`, one `--fault` for each fault fixed. Three confined children answer at once, each getting every fixed candidate before and after, and each writes `gate/recheck-<n>-a.json`, `-b` or `-c` (§7).
 
-**Three fresh critics re-check** (design-vault#193). Once a pass's fixes and by-eye edits land, dispatch three at once, given `gate/look.txt`, each fixed candidate before and after, at most 6 candidates and 30 sheets a dispatch as in §3, both sets of renders counted, and each fault's question id and wording. Each answers, Yes, No or Unsure with one line of evidence:
+A `vault.affordance` fault also takes `--note <file>`: that fault's lines from `gate/tally.txt`, then one line for each part a `hidden`, `false`, `dead` or off-the-key line names, and each part only on the new key: whether a visitor can act on it now, which you read from both parts maps, matching parts by text and place.
 
-- "Is this fault gone?", for each fault that is a look question or that its re-run could not measure;
-- "Does the change leave every other question on the list no worse than before?", once for each fixed candidate, as `others`, naming any question it made worse.
-
-**A `vault.affordance` fault is judged against both keys** (design-vault#320). Its lines number parts as the before key does, and the re-run numbers them afresh, so the critic finds each part on the new key by its text and place. The dispatch adds one line for each part a `hidden`, `false`, `dead` or off-the-key line names, and each part only on the new key: whether a visitor can act on it now, which the building session reads from both parts maps, matching parts by text and place. The critic answers Yes only where each of those parts looks as its line says, and every other part looks as actable, or not, as it did on the before key. A named part the fix removed counts as mended, and its evidence says so.
-
-Each writes its answers to `gate/recheck-<n>-a.json`, `-b` or `-c`, in the form §7 gives, a critic split over dispatches comma-joined in its `--critic` as in §4. Then:
+Then:
 
 `node gate.js recheck --asset <class> [--fact <fact>]… --before gate/before-<n>.json --answered gate/answered.json --fault <candidate>:<id>… --critic gate/recheck-<n>-a.json --critic gate/recheck-<n>-b.json --critic gate/recheck-<n>-c.json [--parts <candidate>=<candidate>/parts/parts.json --before-parts <candidate>=<candidate>/before-<n>/parts/parts.json]… <gate files> > gate/recheck-<n>.txt`, with one `--parts`, the re-run map, and one `--before-parts` for each fixed candidate where `vault.affordance` is on the list. A link the re-run map marks dead keeps a `vault.affordance` fault whatever the critics answer.
 
 A split re-check answer goes to a settle critic as in §4, given both renders, and the recheck runs again with each `--settle gate/recheck-<n>-settle-<m>.json`. A fault clears only on Yes to both its questions, three Yes or a settle critic's, or on its re-run's pass and Yes to `others`, and only where no script or code question that passed in `gate/before-<n>.json` fails now and, for a fault but `vault.affordance`'s, no link is dead in the re-run parts map that was not in `<candidate>/before-<n>/parts/parts.json`. Exit 1 is a broken file, as in §4. Every other fault prints `stop, for the reveal or the look request` with the stop signals it met.
 
-**A question the by-eye edit made worse, not a fix, is no stop signal**, though `recheck` prints it as one. Undo that part of the edit and commit, re-run and make the renders again as after a fix, then have three fresh critics answer this re-check once more, outside the count: `<n>` stays, and each new file's name adds `-again`, such as `gate/recheck-<n>-again-a.json`.
+**A question the by-eye edit made worse, not a fix, is no stop signal**, though `recheck` prints it as one. Undo that part of the edit and commit, re-run and make the renders again as after a fix, then run this re-check's critics once more with `--again`, outside the count: `<n>` stays, and each new file's name adds `-again`, such as `gate/recheck-<n>-again-a.json`.
 
 **Stop fixing a fault on the first stop signal.** The fault goes to the reveal:
 
