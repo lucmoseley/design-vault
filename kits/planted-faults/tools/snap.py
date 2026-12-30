@@ -14,7 +14,7 @@ sys.path.insert(
     0,
     str(pathlib.Path(__file__).parents[3] / "plugin/skills/design-round/scripts"),
 )
-from runner import HINTING_ARGS  # noqa: E402
+from runner import HINTING_ARGS
 
 
 def url_of(x):
