@@ -43,6 +43,11 @@ RUNS = (
     "delegated-menu",
     "delegated-above",
     "delegated-leaves",
+    "delegated-reads",
+    "delegated-logger",
+    "delegated-within",
+    "delegated-back",
+    "delegated-redrawn",
 )
 SERVED = ("held", "late", "tall", "idle-listener")
 PARALLEL = 4  # guess, #863
@@ -408,6 +413,36 @@ class Delegated(unittest.TestCase):  # #925
         self.assertEqual(
             self.actable("delegated-above"),
             {"on the map": True, "Book a bed": True},
+        )
+
+    def test_a_child_a_listener_reads_wherever_the_click_is_is_no_part(self):
+        self.assertEqual(
+            self.actable("delegated-reads"),
+            {"Hostel A Beach": True, "Add a hostel": True},
+        )
+
+    def test_reading_an_element_s_class_or_id_is_no_test_of_it(self):
+        self.assertEqual(
+            self.actable("delegated-logger"),
+            {"Breakfast is included.": False, "Add a hostel": True},
+        )
+
+    def test_a_selector_reaching_into_a_row_makes_only_the_row_a_part(self):
+        self.assertEqual(
+            self.actable("delegated-within"),
+            {"Hostel A Beach": True, "Add a hostel": True},
+        )
+
+    def test_a_handler_that_goes_back_leaves_the_map_whole(self):
+        self.assertEqual(
+            self.actable("delegated-back"),
+            dict.fromkeys(["Back", "Earlier", "Hostel A", "Add a hostel"], True),
+        )
+
+    def test_rows_a_handler_draws_anew_are_still_found(self):
+        self.assertEqual(
+            self.actable("delegated-redrawn"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Add a hostel"], True),
         )
 
     def test_a_handler_that_navigates_leaves_the_map_whole_and_unclicked(self):
