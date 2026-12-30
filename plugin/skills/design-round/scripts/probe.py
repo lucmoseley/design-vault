@@ -193,13 +193,14 @@ It loads the page afresh at check-layout.py's widths, every --step px (5)
 from 320 to 1920 and once at 2560, at check-layout.py's screen heights, and
 settles it as check-layout.py does: fonts loaded, entrance animations
 finished. Where the page watches its scrolling, by a scroll listener, an
-IntersectionObserver or a scroll-driven animation, it is first scrolled through
-once, each panel that scrolls included, then read from its top, so what a
-scroll reveals is judged. An element that holds text and is drawn only while in
-view is listed as not judged under every line that selects it, whatever the
-line's filters say; so is one still hidden in its place where the page's timers
-may have outlasted the scroll. Text the page takes out of the document once
-passed is neither judged nor listed.
+IntersectionObserver, a scroll-driven animation or a poll, it is first scrolled
+through once, each panel that scrolls included, then read from its top once
+what the scroll set off has finished. Text, or an element that holds it, that
+the scroll drew but the read finds gone, that an observed block still hides, or
+that still moves is listed as not judged under every line that selects it,
+whatever the line's filters say. Text the page adds more than a second after a
+scroll asks for it, or below a panel's first 20 screens, is neither judged nor
+listed.
 
 Each record id's finding is fail where any line misses at any width, else not
 judged where any value could not be compared, else pass, or no match where no
@@ -222,8 +223,9 @@ or reads a page it has already driven (an overlay open, a field hovered):
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
 the page did not render in time / 5 the browser refused the page / 6 a web face
-the page uses never loaded / 7 a call hung that would never return. Exits 0, 1
-and 6 print on stdout; the rest print on stderr.
+the page uses never loaded, or the page never ends as it is scrolled / 7 a call
+hung that would never return. Exits 0, 1 and 6 print on stdout; the rest print
+on stderr.
 """
 
 import argparse
@@ -255,6 +257,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 progress = siblings.load(HERE, "progress.py")
 sheets = siblings.load(HERE, "sheets.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -400,13 +403,6 @@ UNITS = {
 }
 STASH = "__vaultProbe"
 EXPOSED = "__vaultExposed"
-# guess, #929: a section up to half a screen tall is wholly in view at one stop
-SCROLL_SHARE = 0.5
-STOPS_A_CALL = 50  # guess, #929: keeps one call well under runner.UNANSWERED_S
-TIMER_MOST_MS = 1000  # guess, #929
-ONLY_IN_VIEW = "drawn only while scrolled into view, so not read"
-STILL_HIDDEN = "still hidden after the page was scrolled through, so not read"
-UNREAD = (ONLY_IN_VIEW, STILL_HIDDEN)
 
 Select = collections.namedtuple("Select", "source value all text where")
 Read = collections.namedtuple(
@@ -417,6 +413,9 @@ Ref = collections.namedtuple("Ref", "select read text any")
 Rule = collections.namedtuple("Rule", "id select read must line")
 Subject = collections.namedtuple(
     "Subject", "subject value verdict why values", defaults=((),)
+)
+Found = collections.namedtuple(
+    "Found", "subject group value why unread", defaults=(False,)
 )
 Result = collections.namedtuple("Result", "rule subjects")
 Sweep = collections.namedtuple("Sweep", "widths given answer")
@@ -711,28 +710,9 @@ const flowOf = (el, cs) => {
 };
 """
 
-DRAWN_JS = (
-    flow.CLIP_JS
-    + r"""
-const placedTest = () => {
-  const { clippedAway } = clipTests({ flatHides: true });
-  return (el) => {
-    const r = el.getBoundingClientRect();
-    if (r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;
-    return !clippedAway(el);
-  };
-};
-const visible = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
-const drawnTest = () => {
-  const placed = placedTest();
-  return (el) => visible(el) && placed(el);
-};
-"""
-)
-
 ROWS_JS = (
     flow.LABEL_JS
-    + DRAWN_JS
+    + reveal.DRAWN_JS
     + RGBA_JS
     + FLOW_OF_JS
     + r"""
@@ -1742,166 +1722,10 @@ def _by_size(value):
     return (0, float(m[1]), str(value)) if m else (1, 0, str(value))
 
 
-SCROLL_WATCH_JS = r"""
-(() => {
-  const held = window.__vaultScroll = { watched: false, passing: false, timed: false, due: 0 };
-  const { observe } = IntersectionObserver.prototype;
-  IntersectionObserver.prototype.observe = function (...given) {
-    held.watched = true;
-    return observe.apply(this, given);
-  };
-  const listen = EventTarget.prototype.addEventListener;
-  EventTarget.prototype.addEventListener = function (kind, ...given) {
-    if (kind === 'scroll' || kind === 'scrollend') held.watched = true;
-    return listen.call(this, kind, ...given);
-  };
-  const { setTimeout: once, setInterval: every } = window;
-  held.dueTimersFired = () => new Promise((done) => once(done));
-  window.setTimeout = function (run, ms = 0, ...given) {
-    if (held.passing) {
-      held.timed = true;
-      if (ms <= %d) held.due = Math.max(held.due, performance.now() + Number(ms));
-    }
-    return once.call(this, run, ms, ...given);
-  };
-  window.setInterval = function (run, ms = 0, ...given) {
-    if (ms <= %d) held.timed = true;
-    return every.call(this, run, ms, ...given);
-  };
-})();
-""" % (TIMER_MOST_MS, TIMER_MOST_MS)
-
-SCROLL_WATCHED_JS = r"""
-() => !!window.__vaultScroll && (window.__vaultScroll.watched || !!window.onscroll || !!document.onscroll
-  || !!document.querySelector('[onscroll]') || document.getAnimations().some((a) => a.timeline !== document.timeline))
-"""
-
-SCROLL_THROUGH_JS = (
-    "async ([stopsACall, share, screensMost, timerMost]) => {"
-    + DRAWN_JS
-    + conditions.EVERY_JS
-    + r"""
-  const held = window.__vaultScroll;
-  const root = document.scrollingElement ?? document.documentElement;
-  const frame = () => new Promise(requestAnimationFrame);
-  const observed = () => new Promise((done) => {
-    const last = new IntersectionObserver(() => { last.disconnect(); done(); });
-    last.observe(document.documentElement);
-  });
-  const look = async () => {
-    await observed();
-    await frame();
-    for (const a of document.getAnimations()) {
-      if (a.timeline !== document.timeline || !a.playbackRate || a.effect?.getComputedTiming().endTime === Infinity) continue;
-      a.finish();
-    }
-    const drawn = drawnTest();
-    for (const el of every(document)) if (!held.shown.has(el) && drawn(el)) held.shown.add(el);
-  };
-  const timersRun = async () => {
-    const until = performance.now() + timerMost;
-    while (performance.now() <= Math.min(held.due, until)) await frame();
-    await held.dueTimersFired();
-  };
-  const SIDES = [['top', 'scrollTop', 'scrollHeight', 'clientHeight', 'overflowY'], ['left', 'scrollLeft', 'scrollWidth', 'clientWidth', 'overflowX']];
-  const moves = (el, [side, at]) => {
-    const was = el[at];
-    for (const by of [1, -1]) {
-      el.scrollTo({ [side]: was + by, behavior: 'instant' });
-      const moved = el[at] !== was;
-      el.scrollTo({ [side]: was, behavior: 'instant' });
-      if (moved) return true;
-    }
-    return false;
-  };
-  const along = async function* (el, [side, , whole, shown]) {
-    const way = side === 'left' && getComputedStyle(el).direction === 'rtl' ? -1 : 1;
-    for (let to = 0; ; ) {
-      if (to > screensMost * el[shown]) return 'endless';
-      el.scrollTo({ [side]: way * to, behavior: 'instant' });
-      yield await look();
-      const end = el[whole] - el[shown];
-      if (to >= end) return null;
-      to = Math.min(end, to + Math.max(1, el[shown] * share));
-    }
-  };
-  const pass = async function* () {
-    if (yield* along(root, SIDES[0])) return 'endless';
-    await timersRun();
-    await look();
-    if (moves(root, SIDES[1]) && (yield* along(root, SIDES[1]))) return 'endless';
-    const drawn = drawnTest();
-    const panels = every(document).filter((el) => el !== root && drawn(el));
-    for (const el of panels) {
-      for (const side of SIDES) {
-        const [, , whole, shown, overflow] = side;
-        if (el[whole] <= el[shown] + 1 || !/auto|scroll/.test(getComputedStyle(el)[overflow]) || !moves(el, side)) continue;
-        const [left, top] = [el.scrollLeft, el.scrollTop];
-        el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-        if (yield* along(el, side)) return 'endless';
-        el.scrollTo({ left, top, behavior: 'instant' });
-      }
-    }
-    root.scrollTo({ top: 0, left: 0, behavior: 'instant' });
-    await observed();
-    await frame();
-    await timersRun();
-    held.passing = false;
-    return 'done';
-  };
-  if (!held.pass) {
-    held.shown = new Set();
-    const drawn = drawnTest();
-    for (const el of every(document)) if (drawn(el)) held.shown.add(el);
-    held.pass = pass();
-    held.passing = true;
-  }
-  for (let n = 0; n < stopsACall; n++) {
-    const { done, value } = await held.pass.next();
-    if (done) return value;
-  }
-  return 'more';
-}
-"""
-)
-
-UNREAD_JS = (
-    "([onlyInView, stillHidden]) => {"
-    + DRAWN_JS
-    + conditions.EVERY_JS
-    + r"""
-  const { shown, timed } = window.__vaultScroll;
-  const placed = placedTest();
-  const inFlow = (el) => {
-    for (let at = el; at; at = at.assignedSlot ?? at.parentElement ?? at.getRootNode().host) if (/absolute|fixed/.test(getComputedStyle(at).position)) return false;
-    return true;
-  };
-  const waiting = (el) => timed && el.checkVisibility() && placed(el) && inFlow(el);
-  window.__vaultUnread = new Map();
-  for (const el of every(document.body ?? document)) {
-    if (!/\S/.test(el.textContent) || (visible(el) && placed(el))) continue;
-    if (shown.has(el)) window.__vaultUnread.set(el, onlyInView);
-    else if (waiting(el)) window.__vaultUnread.set(el, stillHidden);
-  }
-}
-"""
-)
-
-UNREAD_TEXTS_JS = (
-    "() => {"
-    + flow.LABEL_JS
-    + r"""
-  const owns = (el) => [...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && /\S/.test(n.data));
-  return [...(window.__vaultUnread ?? [])].filter(([el]) => owns(el)).map(([el, why]) => [label(el), why]);
-}
-"""
-)
-
-
 class Rows:
     def __init__(self, page, rules, parts):
         self.page, self.parts, self.plan, self.got = page, parts, {}, {}
-        self.filtered, self.tried_together = {}, False
+        self.filtered, self.tried_together, self.any_lost = {}, False, None
         for rule in rules:
             self._want(rule.select, _wanted(rule.select, rule.read, rule.must))
             if rule.read.within:
@@ -1918,10 +1742,27 @@ class Rows:
         key = _key(select)
         if not self.tried_together:
             self.tried_together = True
-            self.got.update(_fetch_together(self.page, self.plan, self.parts))
+            for fetched, rows in _fetch_together(
+                self.page, self.plan, self.parts
+            ).items():
+                self.got[fetched] = rows + self.lost(self.plan[fetched].select)
         if key not in self.got:
-            self.got[key] = _fetch(self.page, self.plan[key], self.parts)
+            self.got[key] = _fetch(self.page, self.plan[key], self.parts) + self.lost(
+                select
+            )
         return self.got[key]
+
+    def lost(self, select):
+        if self.any_lost is None:
+            self.any_lost = bool(reveal.lost(self.page, "*"))
+        if not self.any_lost or select.source in ("fonts", "sheet"):
+            return []
+        found = (
+            reveal.lost_with_role(self.page, select.value)
+            if select.source == "role"
+            else reveal.lost(self.page, _selector(self.page, select, self.parts))
+        )
+        return [{"subject": subject, "unread": why} for subject, why in found]
 
     def kept(self, select):
         return _kept(select, self.get(select), self.memo(select))
@@ -1935,14 +1776,12 @@ class Rows:
     def values(self, rules):
         out = []
         for rule in rules:
-            got = []
-            for row, (_, group) in _grouped(rule, self.kept(rule.select)):
-                value, why = (
-                    (None, row["unread"])
-                    if row.get("unread")
-                    else _value(rule.read, row)
-                )
-                got.append((row["subject"], group, value, why))
+            rows, unread = _parted(self.kept(rule.select))
+            got = [
+                Found(row["subject"], group, *_value(rule.read, row))
+                for row, (_, group) in _grouped(rule, rows)
+            ]
+            got += [Found(s.subject, None, None, s.why, unread=True) for s in unread]
             out.append(got)
         return out
 
@@ -2711,48 +2550,27 @@ def unpassed(results):
     return out
 
 
-def scroll_through(page):
-    if not page.evaluate(SCROLL_WATCHED_JS):
-        return 0
-    how_far = "more"
-    while how_far == "more":
-        how_far = page.evaluate(
-            SCROLL_THROUGH_JS,
-            [STOPS_A_CALL, SCROLL_SHARE, conditions.SCREENS_MOST, TIMER_MOST_MS],
-        )
-    if how_far == "endless":
-        raise conditions.endless()
-    looping = conditions.settle_drawn(page)
-    page.evaluate(UNREAD_JS, UNREAD)
-    return looping
-
-
-def unread_texts(page):
-    return page.evaluate(UNREAD_TEXTS_JS)
-
-
 def pages(browser, url, *, widths, heights, timeout, given):
     with contextlib.ExitStack() as stack:
         open_ = {}
         for width in widths:
             key = tuple(sorted(conditions.device(width).items()))
             if key not in open_:
-                page = stack.enter_context(
+                open_[key] = stack.enter_context(
                     conditions.open_page(
                         browser,
                         url,
                         width=width,
                         timeout=timeout,
-                        init_scripts=(SCROLL_WATCH_JS,),
+                        init_scripts=(reveal.WATCH_JS,),
                         **given,
                     )
                 )
-                open_[key] = page, page.context.new_cdp_session(page)
-            page, devtools = open_[key]
+            page = open_[key]
             loops = layout.load_drawn(page, url, width, heights)
-            loops = max(loops, scroll_through(page))
+            loops = max(loops, reveal.through(page))
             # #833
-            devtools.send("HeapProfiler.collectGarbage")
+            page.request_gc()
             yield width, page, loops
 
 
