@@ -417,7 +417,10 @@ class TheHeadTags(unittest.TestCase):
             ('<meta name="robots" content="noindex">', "<main><h1>Account</h1></main>"),
             ("", '<main><h1>Sign in</h1><input type="password"></main>'),
             ("", '<main><h1>Pay</h1><input autocomplete="cc-number"></main>'),
-            ('<meta name="googlebot" content="index, NONE">', "<main><h1>A</h1></main>"),
+            (
+                '<meta name="googlebot" content="index, NONE">',
+                "<main><h1>A</h1></main>",
+            ),
         ):
             with self.subTest(head=head, body=body):
                 got = answered(self.page(head, body))
