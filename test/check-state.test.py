@@ -675,6 +675,13 @@ class RedrawnMenus(unittest.TestCase):  # #868
                 )
 
 
+def undisclosed(*shown):
+    return [
+        (button, f"shows and hides {panel} with no aria-expanded")
+        for button, panel in shown
+    ]
+
+
 class ASecondClickThatEmpties(PageRun, unittest.TestCase):  # #889
     page = FIXTURES / "second-click-empties.html"
     records = ("vault.expanded-state",)
@@ -684,20 +691,14 @@ class ASecondClickThatEmpties(PageRun, unittest.TestCase):  # #889
         self.assertEqual(self.code, 1, self.printed)
         self.assertEqual(
             [(m["where"], m["what"]) for m in f["misses"]],
-            [
-                (
-                    f'button{at} "{name}"',
-                    f"shows and hides {what} with no aria-expanded",
-                )
-                for at, name, what in (
-                    ("", "Guides", 'div#plain "Every guide"'),
-                    ("", "Library", 'div#current "Every book"'),
-                    ("", "Opening hours", 'div#announced "Nine to five"'),
-                    ("#make", "Contact", 'div "Write to us"'),
-                    ("#all", "Show all moves", 'li "Row"'),
-                    ("#more", "Show more stretches", 'li "Chin tuck"'),
-                )
-            ],
+            undisclosed(
+                ('button "Guides"', 'div#plain "Every guide"'),
+                ('button "Library"', 'div#current "Every book"'),
+                ('button "Opening hours"', 'div#announced "Nine to five"'),
+                ('button#make "Contact"', 'div "Write to us"'),
+                ('button#all "Show all moves"', 'li "Row"'),
+                ('button#more "Show more stretches"', 'li "Chin tuck"'),
+            ),
         )
         self.assertEqual(f["review"], [])
 
@@ -726,19 +727,16 @@ class AButtonWithNoFormToSubmit(PageRun, unittest.TestCase):  # #934
     page = FIXTURES / "submits-nothing.html"
     records = ("vault.expanded-state",)
 
-    def test_only_a_button_that_would_submit_a_form_is_left_unpressed(self):
+    def test_only_a_button_that_submits_or_leaves_goes_unjudged(self):
         f = self.found["vault.expanded-state"]
         self.assertEqual(self.code, 1, self.printed)
         self.assertEqual(
             [(m["where"], m["what"]) for m in f["misses"]],
-            [
-                (f'button "{name}"', f"shows and hides {what} with no aria-expanded")
-                for name, what in (
-                    ("More", 'div#untyped "Every guide"'),
-                    ("Hours", 'div#typed "Nine to five"'),
-                    ("Sizes", 'div#inside "Small and large"'),
-                )
-            ],
+            undisclosed(
+                ('button "More"', 'div#untyped "Every guide"'),
+                ('button "Hours"', 'div#typed "Nine to five"'),
+                ('button "Sizes"', 'div#inside "Small and large"'),
+            ),
         )
 
 

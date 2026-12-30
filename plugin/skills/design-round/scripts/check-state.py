@@ -485,6 +485,7 @@ TAP_JS = r"""
       marked = new WeakSet(all().filter(drawn));
       dialogs0 = new WeakSet(dialogsInView());
     },
+    isMarked: () => !!marked,
     revealed() {
       const fresh = new Set(all().filter((el) => drawn(el) && !marked.has(el)));
       return [...fresh].filter((el) => !fresh.has(el.parentElement));
@@ -722,6 +723,18 @@ def gone(page, url0):
         return True
 
 
+def left_since_mark(page):
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        return not page.evaluate("() => !!window.__st?.isMarked()")
+    except PlaywrightError as exc:
+        if "context was destroyed" not in str(exc):
+            raise
+        expected(exc, "the page has left")
+        return True
+
+
 def rgb(css):
     nums = [float(n) for n in re.findall(r"-?\d+(?:\.\d+)?", css)]
     if "srgb" in css:
@@ -747,6 +760,8 @@ def undrawn(page, els):
 
 
 def trial(run, page, *, keep=None, before=None, after=None):
+    from playwright.sync_api import Error as PlaywrightError
+
     find = (
         "(keep) => __st.controls(['button']).filter((b) => (b.type !== 'submit' || !b.form) && !b.disabled"
         " && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')"
@@ -766,6 +781,11 @@ def trial(run, page, *, keep=None, before=None, after=None):
             got = after(page, button, drawn) if after else drawn
         except pointer.PointerError as exc:
             expected(exc, "nothing to judge")
+            continue
+        except PlaywrightError as exc:
+            if not left_since_mark(page):
+                raise
+            expected(exc, "the press left the page, so nothing to judge")
             continue
         yield button, at, got
 
