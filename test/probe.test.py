@@ -8,6 +8,7 @@ import pathlib
 import shutil
 import sys
 import tempfile
+import time
 import unittest
 import unittest.mock
 import urllib.parse
@@ -766,6 +767,25 @@ class Reads(unittest.TestCase):
 
 
 class Sweep(unittest.TestCase):
+    def test_every_width_of_a_print_read_is_read_in_print(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>p { width: 100px }"
+                " @media print { p { width: 50px } }</style><p>One</p>",
+                encoding="utf8",
+            )
+            swept, _ = probe.sweep(
+                BROWSER,
+                page.as_uri(),
+                probe.parse("print-width | css:p | style:width | = 50px"),
+                widths=[600, 1200, 1400],
+                print_media=True,
+            )
+        self.assertEqual(
+            [s.verdict for _, (first,) in swept for s in first.subjects], ["pass"] * 3
+        )
+
     def test_conditions_reach_the_page_and_phone_widths_touch(self):
         rules = probe.parse(
             "BG | css:body | style:background-color | = rgb(17, 17, 17)\n"
@@ -1430,7 +1450,7 @@ class Sweep(unittest.TestCase):
                 "B | css:p where style:margin-top >= 1px | text | present\n"
                 "C | css:p | count | >= 1\n"
             ),
-            (3, 0, 1),
+            (3, 1, 1),
         )
 
     def test_selections_read_together_read_as_each_does_alone_924(self):
@@ -1489,7 +1509,7 @@ class Sweep(unittest.TestCase):
             self.calls(
                 "A | css:p | style:color | present\nB | css:div | style:color | present"
             ),
-            (2, 1, 0),
+            (2, 2, 0),
         )
 
     def test_rules_that_share_a_selection_keep_their_own_filters_847(self):
@@ -1585,6 +1605,8 @@ class ScrollReveals(unittest.TestCase):  # #929
         for name, listen in {
             "addEventListener": "addEventListener('scroll', show)",
             "onscroll": "onscroll = show",
+            "a slow poll": "setInterval(show, 90)",
+            "a poll at every frame": "(function poll() { show(); requestAnimationFrame(poll); })()",
             "after a throttle": "let t; addEventListener('scroll', () => {"
             " t ??= setTimeout(() => { t = null; show(); }, 100); })",
         }.items():
@@ -1606,6 +1628,137 @@ class ScrollReveals(unittest.TestCase):  # #929
                 SECTIONS,
                 OBSERVED_JS
                 % "if (s.isIntersecting) setTimeout(() => s.target.classList.add('in'), 800);",
+            ),
+        )
+
+    def test_a_section_a_poll_reveals_only_while_in_view_is_judged(self):
+        self.every_width(
+            ALL_PASS,
+            revealing(
+                SECTIONS,
+                OBSERVED_JS
+                % (
+                    "if (s.isIntersecting) setInterval(() => { const at = s.target.getBoundingClientRect();"
+                    " if (at.top < innerHeight && at.bottom > 0) s.target.classList.add('in'); }, 100);"
+                ),
+            ),
+        )
+
+    def test_a_section_an_observer_reveals_only_at_mid_screen_is_judged(self):
+        for name, options, css in (
+            (
+                "a line",
+                "{ rootMargin: '-50% 0px -50% 0px' }",
+                "section { height: 40px }",
+            ),
+            ("most of it", "{ threshold: 0.9 }", "section { height: 600px }"),
+        ):
+            with self.subTest(name):
+                self.every_width(
+                    ALL_PASS,
+                    revealing(
+                        SECTIONS + "<section></section>",
+                        ONCE_JS.replace("} });", f"}} }}, {options});"),
+                        css,
+                    ),
+                )
+
+    def test_a_section_drawn_frame_by_frame_is_read_once_it_stops(self):
+        for name, late in {"at once": 0, "after a wait": 600}.items():
+            with self.subTest(name):
+                self.every_width(
+                    ALL_PASS,
+                    revealing(
+                        SECTIONS,
+                        OBSERVED_JS
+                        % (
+                            "if (!s.isIntersecting || s.target.began) continue;"
+                            " const began = s.target.began = performance.now();"
+                            " (function grow() { const done = Math.min(1, Math.max(0,"
+                            f" (performance.now() - began - {late}) / 700));"
+                            " s.target.style.cssText = `opacity: ${done}; transform: scale(${(1 + done) / 2})`;"
+                            " if (done < 1) requestAnimationFrame(grow); })();"
+                        ),
+                        "p { height: 40px }",
+                    ),
+                    "A | css:p | height | = 40px",
+                )
+
+    def test_text_that_never_stops_is_listed_unless_it_moved_from_the_start(self):
+        moving = (
+            "const move = (el) => { let at = 0; (function on() { el.style.marginLeft ="
+            " `${at = (at + 1) % 90}px`; requestAnimationFrame(on); })(); };"
+        )
+        with unittest.mock.patch.object(probe.reveal, "MOVING_MOST_MS", 200):
+            self.every_width(
+                {**ALL_PASS, "p#p2": "unjudged"},
+                revealing(
+                    SECTIONS,
+                    ONCE_JS
+                    + moving
+                    + "move(document.querySelector('#top'));"
+                    + "new IntersectionObserver(([s], self) => { if (!s.isIntersecting) return;"
+                    " self.disconnect(); move(s.target); }).observe(document.querySelector('#p2'))",
+                ),
+            )
+
+    def test_text_a_slow_request_brings_is_judged(self):
+        class Slow(localhost.Quiet):
+            def do_GET(self):  # noqa: N802
+                late = self.path == "/late"
+                if late:
+                    time.sleep(0.4)
+                self.send_response(200)
+                self.send_header("content-type", "text/html")
+                self.end_headers()
+                self.wfile.write(b"<p id=p1>Late</p>" if late else html.encode())
+
+        for name, ask in {
+            "fetch": "fetch('/late').then((r) => r.text()).then(show)",
+            "XMLHttpRequest": "const r = new XMLHttpRequest(); r.open('GET', '/late');"
+            " r.onload = () => show(r.responseText); r.send()",
+        }.items():
+            html = revealing(
+                "<section></section>",
+                "new IntersectionObserver(([s], self) => { if (!s.isIntersecting) return;"
+                f" self.disconnect(); const show = (t) => {{ s.target.innerHTML = t; }}; {ask};"
+                " }).observe(document.querySelector('section'))",
+            )
+            with self.subTest(name), localhost.served(Slow) as url:
+                swept, _ = probe.sweep(BROWSER, url, probe.parse(EVERY_P), widths=[320])
+                ((_, (first,)),) = swept
+                self.assertEqual(
+                    [(s.subject.split(" ")[-1], s.verdict) for s in first.subjects],
+                    [("p#top", "pass"), ("p#p1", "pass")],
+                )
+
+    def test_text_the_page_removes_once_passed_is_listed(self):
+        removes = (
+            "addEventListener('scroll', () => { if (scrollY > 900)"
+            " document.querySelector('#away')?.remove(); })"
+        )
+        body = (
+            '<main><div id="away"><p id="gone">Gone</p><button id="go">Go</button></div></main>'
+            "<section></section><section></section>"
+        )
+        for table, wanted in {
+            EVERY_P: {"p#top": "pass", "p#gone": "unjudged"},
+            "A | css:main > #away p | style:display | = none": {"p#gone": "unjudged"},
+            "A | css:header p | style:display | = none": {},
+            "A | css:p | count | = 2": {"p#gone": "unjudged"},
+            "A | role:button | height | > 900px": {"button#go": "unjudged"},
+            "A | role:link | height | > 900px": {},
+        }.items():
+            with self.subTest(table):
+                self.every_width(wanted, revealing(body, removes), table)
+
+    def test_text_the_page_draws_again_as_it_was_is_not_listed(self):
+        self.every_width(
+            {"p#top": "pass", "p#again": "pass"},
+            revealing(
+                '<main><p id="again">Again</p></main><section></section>',
+                "addEventListener('scroll', () => { const at = document.querySelector('main');"
+                " at.innerHTML = at.innerHTML; })",
             ),
         )
 
@@ -1631,6 +1784,18 @@ class ScrollReveals(unittest.TestCase):  # #929
                     revealing(f'<div id="panel">{SECTIONS}</div>', ONCE_JS, css),
                 )
 
+    def test_a_section_a_panels_own_handler_reveals_is_judged(self):
+        self.every_width(
+            ALL_PASS,
+            revealing(
+                f'<div id="panel">{SECTIONS}</div>',
+                "document.querySelector('#panel').onscroll = () => {"
+                " for (const el of document.querySelectorAll('.late'))"
+                " if (el.getBoundingClientRect().top < 300) el.classList.add('in'); }",
+                "#panel { height: 300px; overflow-y: auto }",
+            ),
+        )
+
     def test_a_section_drawn_only_while_in_view_is_listed_as_not_judged(self):
         for name, css in {
             "opacity": "",
@@ -1644,7 +1809,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                     for n in (1, 2, 3):
                         held = first[f"p#p{n}"]
                         self.assertEqual(held.verdict, "unjudged")
-                        self.assertIn("only while scrolled into view", held.why)
+                        self.assertEqual(held.why, probe.reveal.SEEN_ONCE)
 
     def test_a_filter_or_a_role_keeps_no_undrawn_section_off_the_list(self):
         buttons = "".join(
@@ -1684,7 +1849,60 @@ class ScrollReveals(unittest.TestCase):  # #929
                     revealing(SECTIONS, OBSERVED_JS % f"if (s.isIntersecting) {late};")
                 ):
                     self.assertEqual(first["p#p3"].verdict, "unjudged")
-                    self.assertIn("still hidden", first["p#p3"].why)
+                    self.assertEqual(first["p#p3"].why, probe.reveal.STILL_HIDDEN)
+
+    def test_an_observed_section_still_hidden_is_listed(self):
+        late = "setTimeout(() => s.target.classList.add('in'), 60000)"
+        for name, script, css in (
+            (
+                "over the page",
+                OBSERVED_JS % f"if (s.isIntersecting) {late};",
+                "main { position: fixed; inset: 0; overflow-y: auto }",
+            ),
+            (
+                "by a scroll-driven animation",
+                "",
+                "@keyframes pass { 0%, 100% { opacity: 0 } 50% { opacity: 1 } }"
+                " .late { animation: pass linear both; animation-timeline: view() }",
+            ),
+        ):
+            with self.subTest(name):
+                for first in self.asked(
+                    revealing(f"<main>{SECTIONS}</main>", script, css)
+                ):
+                    self.assertEqual(first["p#p2"].why, probe.reveal.STILL_HIDDEN)
+
+    def test_a_panel_is_scrolled_only_so_far_and_the_rest_listed(self):
+        with unittest.mock.patch.object(probe.reveal, "PANEL_SCREENS_MOST", 8):
+            self.every_width(
+                {**ALL_PASS, "p#p2": "unjudged", "p#p3": "unjudged"},
+                revealing(
+                    f'<div id="panel">{SECTIONS}</div>',
+                    "for (const el of document.querySelectorAll('.late')) el.parentElement"
+                    ".addEventListener('scroll', () => { if (el.getBoundingClientRect().top"
+                    " < innerHeight) setTimeout(() => el.classList.add('in')); });"
+                    "addEventListener('scroll', () => setTimeout(() => {}, 60000));",
+                    "#panel { height: 300px; overflow-y: auto }",
+                ),
+            )
+
+    def test_a_message_hidden_in_its_place_by_no_scroll_stays_left_out(self):
+        for name, script in {
+            "a throttled listener": "let t; addEventListener('scroll', () => {"
+            " t ??= setTimeout(() => { t = null; }, 100); })",
+            "a clock": "addEventListener('scroll', () => {}); setInterval(() => {}, 1000)",
+            "an observer of the block it is in": "new IntersectionObserver(() => {})"
+            ".observe(document.querySelector('form'))",
+        }.items():
+            with self.subTest(name):
+                self.every_width(
+                    {"p#top": "pass"},
+                    revealing(
+                        '<form><p id="error" style="visibility: hidden">No</p></form>'
+                        "<section></section><section></section>",
+                        script,
+                    ),
+                )
 
     def test_text_a_page_with_no_reveal_hides_stays_left_out(self):
         hidden = (
@@ -1702,8 +1920,9 @@ class ScrollReveals(unittest.TestCase):  # #929
         self.every_width(
             {"p#top": "pass"},
             revealing(
-                '<div style="position: absolute; opacity: 0"><p id="menu">Menu</p></div>',
-                "addEventListener('scroll', () => {}); setInterval(() => {}, 50);",
+                '<div style="position: absolute; opacity: 0"><p id="menu">Menu</p></div>'
+                "<section></section>",
+                "addEventListener('scroll', () => setTimeout(() => {}, 60000));",
             ),
         )
 
@@ -1771,6 +1990,19 @@ class ScrollReveals(unittest.TestCase):  # #929
             self.assertRaisesRegex(runner.UnmeasurableError, "runs past 20 screens"),
         ):
             self.asked(grows)
+
+    def test_a_long_page_that_ends_is_judged_to_its_end(self):
+        with unittest.mock.patch.object(conditions, "SCREENS_MOST", 2):
+            self.every_width(ALL_PASS, revealing(SECTIONS, ONCE_JS))
+
+    def test_a_page_opened_unwatched_is_refused(self):
+        with (
+            conditions.open_page(
+                BROWSER, CASCADE, width=320, timeout=runner.LOAD_TIMEOUT_MS
+            ) as page,
+            self.assertRaisesRegex(probe.reveal.UnwatchedError, "WATCH_JS"),
+        ):
+            probe.reveal.through(page)
 
 
 class Memory(unittest.TestCase):
