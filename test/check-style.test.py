@@ -1,6 +1,5 @@
 import collections
 import concurrent.futures
-import contextlib
 import json
 import os
 import pathlib
@@ -54,6 +53,7 @@ conditions = siblings.load(SCRIPTS, "conditions.py")
 RAN = {}
 KEYS = {}
 WORK = []
+BROWSER = None
 
 
 def check(page, out):
@@ -90,6 +90,8 @@ def setUpModule():
             got = json.load(fh)
         RAN[name] = (proc, got["findings"])
         KEYS[name] = list(got)
+    global BROWSER
+    BROWSER = unittest.enterModuleContext(runner.chromium())
 
 
 def tearDownModule():
@@ -268,15 +270,19 @@ AT_THE_CUT_OFF = {
     "japanese": "朝食は7時から10時まで食堂で出します",
 }
 UNDER_40_A_LINE = "body { font: 16px/1.5 monospace }"
+HELD_IN = {
+    "figcaption": '<figure><figcaption id="in">%s</figcaption></figure>',
+    "caption": '<table style="width: 100%%"><caption id="in">%s</caption><tr><td>Loft</td></tr></table>',
+    "dt": '<dl><dt id="in">%s</dt><dd>Loft</dd></dl>',
+    "td": '<table><tr><td id="in">%s</td></tr></table>',
+    "th": '<table><tr><th id="in">%s</th></tr></table>',
+}
 
 
 class RecordsOnAPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        stack = contextlib.ExitStack()
-        cls.addClassCleanup(stack.close)
-        cls.browser = stack.enter_context(style.runner.chromium())
-        cls.folder = pathlib.Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        cls.folder = pathlib.Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
 
     def finding(
         self,
@@ -301,7 +307,7 @@ class RecordsOnAPage(unittest.TestCase):
             if headers is None or b.header in headers
         ]
         ran, _ = style.run(
-            self.browser,
+            BROWSER,
             page.as_uri(),
             [b for b in blocks if b.rules],
             widths=list(widths),
@@ -1288,8 +1294,8 @@ class RecordsOnAPage(unittest.TestCase):
                 "a captioned figure and table",
                 f'<ul><li id="w">Now<figure><figcaption>{TALE}</figcaption></figure>'
                 f"<table><caption>{TALE}</caption><tr><th>{TALE}</th></tr>"
-                f"<tr><td>{TALE}</td></tr></table></li></ul>",
-                [],
+                f'<tr><td id="in">{TALE}</td></tr></table></li></ul>',
+                ["td#in"],
             ),
             (
                 "a quotation nested in an item",
@@ -1405,6 +1411,94 @@ class RecordsOnAPage(unittest.TestCase):
                     self.missed("vault.centred-text", body, css=css),
                     ("fail" if want else "pass", want),
                 )
+
+    def test_centred_text_is_judged_in_a_caption_a_term_and_a_cell_932(self):
+        short = "Quiet rooms by the sea"
+        for tag, body in HELD_IN.items():
+            for text, align, want in (
+                (TALE, "center", ("fail", [f"{tag}#in"])),
+                (short, "center", ("pass", [])),
+                (TALE, "start", ("pass", [])),
+            ):
+                with self.subTest(tag, text=text, align=align):
+                    got = self.missed(
+                        "vault.centred-text",
+                        f'<p style="text-align: center">{short}</p>{body % text}',
+                        css=f"#in {{ text-align: {align} }}",
+                    )
+                    self.assertEqual(got, want)
+        for tag in ("caption", "th"):
+            with self.subTest(tag, align="the browser's own"):
+                got = self.missed("vault.centred-text", HELD_IN[tag] % TALE)
+                self.assertEqual(got, ("fail", [f"{tag}#in"]))
+
+    def test_hyphens_are_judged_in_a_cell_of_text_and_no_caption_or_term_932(self):
+        cell = HELD_IN["td"]
+        narrow = cell % TALE
+        wide = cell % f"{TALE} {TALE}"
+        auto = "hyphens: auto"
+        justify = "text-align: justify"
+        no_lang = "<script>document.documentElement.removeAttribute('lang')</script>"
+        for name, body, css, width, want in (
+            ("a narrow cell", narrow, "", 320, ["td#in"]),
+            ("a narrow hyphenated cell", narrow, auto, 320, []),
+            ("a cell in no language", narrow + no_lang, auto, 320, ["td#in"]),
+            ("a wide hyphenated cell", wide, auto, 640, ["td#in"]),
+            ("a wide cell", wide, "", 640, []),
+            (
+                "a justified phrase",
+                cell % "Quiet rooms by the sea",
+                justify,
+                320,
+                ["td#in"],
+            ),
+            ("a justified figure", cell % "020 7946 0018", justify, 320, []),
+            *(
+                (tag, HELD_IN[tag] % TALE, "", 320, [])
+                for tag in ("figcaption", "caption", "dt", "th")
+            ),
+        ):
+            with self.subTest(name):
+                _, got = self.missed(
+                    "vault.hyphens-body",
+                    body,
+                    css=f"{UNDER_40_A_LINE} #in {{ {css} }}",
+                    widths=(width,),
+                )
+                self.assertEqual(got, want)
+
+    def test_line_height_is_judged_in_a_term_and_a_cell_that_wrap_932(self):
+        two = "Quiet rooms a short walk from the harbour"
+        for tag in ("dt", "td", "th"):
+            for name, text, height, lang, missed in (
+                ("three tight lines", TALE, 0.9, "en", True),
+                ("three loose lines", TALE, 1.7, "en", True),
+                ("three lines in the band", TALE, 1.5, "en", False),
+                ("two tight lines", two, 1.2, "en", True),
+                ("two lines", two, 1.35, "en", False),
+                ("two lines of German", two, 1.35, "de", False),
+                ("three lines of German", TALE, 1.5, "de", True),
+                ("three open lines of German", TALE, 1.6, "de", False),
+                ("one tight line", "Quiet rooms", 1, "en", False),
+            ):
+                with self.subTest(tag, text=name):
+                    _, got = self.missed(
+                        "vault.type-leading",
+                        f'<div lang="{lang}">{HELD_IN[tag] % text}</div>',
+                        css=f"{UNDER_40_A_LINE} dd {{ line-height: 1.6 }} #in {{ line-height: {height} }}",
+                    )
+                    self.assertEqual(set(got), {f"{tag}#in"} if missed else set())
+
+    def test_a_caption_of_many_lines_keeps_the_caption_line_height_932(self):
+        for tag in ("figcaption", "caption"):
+            for height, want in ((1.35, []), (1.5, [f"{tag}#in"])):
+                with self.subTest(tag, height=height):
+                    _, got = self.missed(
+                        "vault.type-leading",
+                        HELD_IN[tag] % TALE,
+                        css=f"#in {{ line-height: {height} }}",
+                    )
+                    self.assertEqual(got, want)
 
     def test_a_wrappers_alignment_is_not_counted_beside_its_paragraphs_874(self):
         for align, want in (("start", "pass"), ("end", "fail")):
@@ -2323,7 +2417,7 @@ class RecordsOnAPage(unittest.TestCase):
         )
         css = "input { appearance: none; width: 44px; height: 24px; background: #555 }"
         rules = style.probe.parse("A | all css:[role=switch] | switch:on | present")
-        page = self.browser.new_page()
+        page = BROWSER.new_page()
         self.addCleanup(page.close)
         page.set_content(paged(body, css))
         state = "[document.body.innerHTML, document.querySelector('input').checked, document.adoptedStyleSheets.length]"
@@ -2780,13 +2874,13 @@ class AcrossPages(unittest.TestCase):
             "across pages\nS | css:p | style:padding-top | multiple of 4px\n"
             "\ntype sizes\nT | site-sizes | <= 9\n"
         )
-        with tempfile.TemporaryDirectory() as folder, runner.chromium() as browser:
+        with tempfile.TemporaryDirectory() as folder:
             pathlib.Path(folder, "index.html").write_text(
                 paged('<p>Own</p><a href="gone.html">Gone</a>'), encoding="utf8"
             )
             with localhost.served(HangsUp, folder) as url:
                 found, _ = style.run(
-                    browser,
+                    BROWSER,
                     f"{url}/index.html",
                     blocks,
                     widths=[],
@@ -2805,7 +2899,7 @@ class AcrossPages(unittest.TestCase):
     def test_a_drawing_and_an_error_page_set_no_sizes_795(self):
         drawing = '<svg xmlns="http://www.w3.org/2000/svg"><text>Map</text></svg>'
         blocks = style.parse("type sizes\nT | site-sizes | <= 1\n")
-        with tempfile.TemporaryDirectory() as folder, runner.chromium() as browser:
+        with tempfile.TemporaryDirectory() as folder:
             site = pathlib.Path(folder)
             (site / "map.svg").write_text(drawing, encoding="utf8")
             (site / "index.html").write_text(
@@ -2815,13 +2909,13 @@ class AcrossPages(unittest.TestCase):
             )
             with localhost.served(directory=folder) as url:
                 pages, unread = style.cross.crawl(
-                    browser,
+                    BROWSER,
                     f"{url}/index.html",
                     read=style.cross.body_sizes,
                     timeout=runner.LOAD_TIMEOUT_MS,
                 )
                 found, _ = style.run(
-                    browser,
+                    BROWSER,
                     f"{url}/index.html",
                     blocks,
                     widths=[],
@@ -2838,10 +2932,6 @@ class AcrossPages(unittest.TestCase):
 
 
 class ScrollReveals(unittest.TestCase):  # #929
-    @classmethod
-    def setUpClass(cls):
-        cls.browser = cls.enterClassContext(runner.chromium())
-
     def answers(self, table, on_seen, css=""):
         blocks = style.parse(table)
         with tempfile.TemporaryDirectory() as folder:
@@ -2858,7 +2948,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                 encoding="utf8",
             )
             found, _ = style.run(
-                self.browser,
+                BROWSER,
                 page.as_uri(),
                 blocks,
                 widths=[320],
@@ -2872,6 +2962,10 @@ class ScrollReveals(unittest.TestCase):  # #929
 
     ONCE = "if (s.isIntersecting) s.target.classList.add('in')"
     WHILE_SEEN = "s.target.classList.toggle('in', s.isIntersecting)"
+    THEN_GONE = (
+        "if (s.isIntersecting) { s.target.classList.add('in');"
+        " setTimeout(() => s.target.remove(), 200) }"
+    )
     TABLES = {
         "at every width": "A | css:p | style:font-size | <= 16px",
         "across pages": "across pages\nA | css:p | style:font-size | <= 16px",
@@ -2893,7 +2987,52 @@ class ScrollReveals(unittest.TestCase):  # #929
                 self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
                 for held in f["unjudged"]:
                     self.assertIn("p#late", held["subject"])
-                    self.assertEqual(held["why"], style.probe.ONLY_IN_VIEW)
+                    self.assertEqual(held["why"], style.reveal.SEEN_ONCE)
+
+    def test_every_block_lists_text_the_page_removes_once_passed(self):
+        for name, table in self.TABLES.items():
+            with self.subTest(name):
+                f = self.answers(table, self.THEN_GONE)
+                self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
+                self.assertIn("p#late", f["unjudged"][0]["subject"])
+
+    def test_a_linked_page_that_never_ends_is_listed_and_the_rest_answered(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            unittest.mock.patch.object(conditions, "SCREENS_MOST", 5),
+        ):
+            home = pathlib.Path(folder, "index.html")
+            home.write_text(paged('<p>Home <a href="feed.html">Feed</a></p>'), "utf8")
+            pathlib.Path(folder, "feed.html").write_text(
+                paged(
+                    "<p>Feed</p><footer>End</footer><script>"
+                    "new IntersectionObserver(([s], self) => { if (!s.isIntersecting) return;"
+                    " const more = document.createElement('div'); more.style.height = '9000px';"
+                    " s.target.before(more); self.unobserve(s.target); self.observe(s.target); })"
+                    ".observe(document.querySelector('footer'))</script>"
+                ),
+                "utf8",
+            )
+            for table in (
+                "across pages\nA | css:p | style:color | present",
+                "type sizes\nA | site-sizes | <= 1",
+            ):
+                with self.subTest(table):
+                    found, _ = style.run(
+                        BROWSER,
+                        home.as_uri(),
+                        style.parse(table),
+                        widths=[320],
+                        heights=conditions.HEIGHTS,
+                        parts={},
+                        brief={},
+                        timeout=runner.LOAD_TIMEOUT_MS,
+                    )
+                    ((_, (f,)),) = found
+                    self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
+                    for held in f["unjudged"]:
+                        self.assertTrue(held["subject"].endswith("feed.html"))
+                        self.assertIn("not read: runs past 5 screens", held["why"])
 
     def test_a_compare_lists_text_drawn_only_while_in_view_on_either_side(self):
         table = "compare scheme={} scheme={}\nA | css:p | style:color | same"
@@ -2906,7 +3045,7 @@ class ScrollReveals(unittest.TestCase):  # #929
                     f = self.answers(table.format(first, second), self.WHILE_SEEN, css)
                     self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
                     (held,) = f["unjudged"]
-                    self.assertEqual(held["why"], style.probe.ONLY_IN_VIEW)
+                    self.assertEqual(held["why"], style.reveal.SEEN_ONCE)
 
 
 class Records(unittest.TestCase):

@@ -748,7 +748,7 @@ def undrawn(page, els):
 
 def trial(run, page, *, keep=None, before=None, after=None):
     find = (
-        "(keep) => __st.controls(['button']).filter((b) => b.type !== 'submit' && !b.disabled"
+        "(keep) => __st.controls(['button']).filter((b) => (b.type !== 'submit' || !b.form) && !b.disabled"
         " && b.getAttribute('aria-disabled') !== 'true' && !b.closest('[inert]')"
         " && (!keep || b.matches(keep)))"
     )
