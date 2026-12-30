@@ -324,10 +324,9 @@ MARK_PROPS = SHAPE_PROPS + [
     "scale",
     "rotate",
 ]
-# measured, #806: an underline drawn outside the box changed 0 pixels clipped to
-# the box and 180 with this margin
+# measured, #806: an outset underline changed 0 pixels at 0 px and 180 at 8
 SHOT_MARGIN_PX = 8
-# the middle of each half of a cycle, so a blink is seen on and off, #806
+# guess, #806
 CYCLE_PARTS = (0.25, 0.75)
 TARGET_PROPS = [
     "background-color",
@@ -973,30 +972,26 @@ def enabled(page, el):
 
 
 def _drawn_alike(page, el, one, other):
-    """Whether states one and other draw el and its margin alike, or None where
-    el moves while it stays in state one."""
     clip = page.evaluate(CLIP_JS, [el, SHOT_MARGIN_PX])
 
-    def shot():
-        # the state just left may still be fading out
+    def settled_shot():
         pointer.settle(page)
         return page.screenshot(clip=clip)
 
     with one():
         if page.evaluate(ENDLESS_JS, el):
             return None
-        first = shot()
+        first = settled_shot()
     with other():
         if page.evaluate(ENDLESS_JS, el):
-            # one shot of a running animation may land where it draws as state one
             seconds = []
             for part in CYCLE_PARTS:
                 el.evaluate(SEEK_JS, part)
-                seconds.append(shot())
+                seconds.append(settled_shot())
         else:
-            seconds = [shot()]
+            seconds = [settled_shot()]
     with one():
-        moved = shot() != first
+        moved = settled_shot() != first
     return None if moved else all(got == first for got in seconds)
 
 
@@ -1024,7 +1019,7 @@ def check_editable(run, line, ans):
                 alike = _drawn_alike(
                     page, el, at_rest, functools.partial(hovered, page, el)
                 )
-                _judge_cue(line, ans, at, "hover", alike)
+                _judge_cue(line, ans, at, state="hover", alike=alike)
             target = page.evaluate_handle("(el) => __st.focusable(el)", el).as_element()
             if target is None:
                 ans.miss(line, at, "nothing in it takes focus")
@@ -1039,11 +1034,11 @@ def check_editable(run, line, ans):
                     alike = _drawn_alike(
                         page, el, at_rest, functools.partial(focused, page, target)
                     )
-                    _judge_cue(line, ans, at, "focus", alike)
+                    _judge_cue(line, ans, at, state="focus", alike=alike)
             ans.met(line)
 
 
-def _judge_cue(line, ans, at, state, alike):
+def _judge_cue(line, ans, at, *, state, alike):
     if alike:
         ans.miss(line, at, f"{state} leaves its look as it was")
     elif alike is None:
