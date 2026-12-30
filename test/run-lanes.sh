@@ -8,8 +8,8 @@
 # waits for the machine to free up before the run is refused (600 by default). VAULT_SUITE_TIMES names the directory
 # each suite's last green seconds and peak PSS are kept in; VAULT_SUITE_BUDGET, in seconds, refuses the run before any
 # suite starts where those seconds, laid longest first on the lanes open now, end past it. WFC_GATE_SEAT names
-# workflow-core's gate seat marker. VAULT_MEMINFO, VAULT_PS and VAULT_CGROUP stand in for /proc/meminfo, ps and the
-# run's cgroup directory.
+# workflow-core's gate seat marker. VAULT_MEMINFO, VAULT_PS, VAULT_CGROUP and VAULT_PROC stand in for /proc/meminfo, ps,
+# the run's cgroup directory and the /proc the PSS samples read.
 
 set -uo pipefail
 ceiling=3
@@ -70,12 +70,12 @@ if [[ -n ${WFC_GATE_SEAT:-} ]]; then
 fi
 
 pss_mb() {
-  local f stat pid p kb key val
+  local f stat pid p kb key val proc=${VAULT_PROC:-/proc}
   local -A parent=() root=() pss=()
   for p in "$@"; do root[$p]=1; done
-  for f in /proc/[0-9]*/stat; do
+  for f in "$proc"/[0-9]*/stat; do
     read -r stat 2>/dev/null <"$f" || continue
-    pid=${f#/proc/} pid=${pid%/stat}
+    pid=${f#"$proc"/} pid=${pid%/stat}
     ppid_from "$stat"
     parent[$pid]=$REPLY
   done
@@ -84,7 +84,8 @@ pss_mb() {
     while ((p > 1)) && [[ -z ${root[$p]:-} ]]; do p=${parent[$p]:-0}; done
     [[ -n ${root[$p]:-} ]] || continue
     kb=0
-    while read -r key val _; do [[ $key == Pss: ]] && kb=$((kb + val)); done 2>/dev/null <"/proc/$pid/smaps_rollup"
+    # Pss counts resident pages alone, so a swapping machine would read a suite low without SwapPss: #773
+    while read -r key val _; do [[ $key == Pss: || $key == SwapPss: ]] && kb=$((kb + val)); done 2>/dev/null <"$proc/$pid/smaps_rollup"
     pss[$p]=$((${pss[$p]:-0} + kb))
   done
   for p in "$@"; do echo "$p $((${pss[$p]:-0} / 1024))"; done

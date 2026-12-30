@@ -391,6 +391,21 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     assert.equal(fs.readFileSync(`${keptFile(kept, lighter)}.mb`, "utf8"), "9999\n");
   });
 
+  test("a suite's swapped-out memory counts towards its kept peak, so a swapping machine reads no low figure (#773)", async () => {
+    const d = path.join(dir, "swapped");
+    const kept = path.join(d, "times");
+    const proc = path.join(d, "proc");
+    fs.mkdirSync(kept, { recursive: true });
+    const suite = path.join(d, "swapped.sh");
+    // exec keeps the pid run-lanes.sh samples; a 3 s hold, past the 1 s sample: guess, #728
+    fs.writeFileSync(suite, `mkdir -p "$1/$$" && echo "$$ (sh) S 1" >"$1/$$/stat" &&
+printf 'Pss:  51200 kB\\nSwapPss:  153600 kB\\n' >"$1/$$/smaps_rollup" && exec sleep 3\n`);
+    const given = `sh ${suite} ${proc}`;
+    const ran = await run([given], { VAULT_SUITE_TIMES: kept, VAULT_PROC: proc });
+    assert.equal(ran.status, 0, ran.stderr + ran.stdout);
+    assert.equal(fs.readFileSync(`${keptFile(kept, given)}.mb`, "utf8"), "200\n");
+  });
+
   test("without VAULT_SUITE_TIMES, suites start in the order given", async () => {
     const d = path.join(dir, "untimed");
     fs.mkdirSync(d);
