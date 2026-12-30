@@ -192,9 +192,7 @@ class Shots(unittest.TestCase):
             ({"font-family": "serif", "font-weight": w}, {}) for w in ("400", "700")
         ]
         with self.faces_page() as page:
-            page.add_style_tag(
-                content="html { zoom: 0.25 }"
-            )
+            page.add_style_tag(content="html { zoom: 0.25 }")
             page.evaluate(face.RULER_JS)
             ruler = face.Ruler(page)
             alone = [ruler.stems([one])[0] for one in wanted]
