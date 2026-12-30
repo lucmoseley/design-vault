@@ -61,7 +61,7 @@ Exit 1 means an answers file breaks the form, each fault printed. Fix your own. 
 
 - **pass**: the critic's Yes, or a script or code pass; any minor case prints under it;
 - **fault**: a script or code fail; fix it (§5);
-- **for a settle critic**: the critic's No or Unsure. Neither is a fault on the critic's word alone. <!-- ruling:R963-1 -->
+- **for a settle critic**: the critic's No or Unsure. <!-- ruling:R963-1 -->
 
 While any question or part is for a settle critic, the tally prints its report and exits 3.
 
