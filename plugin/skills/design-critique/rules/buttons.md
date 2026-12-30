@@ -292,3 +292,35 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 - reasons: design-critique/references/controls-and-feedback.md#button-size-by-place
 - ledger: BTN-52
 - status: live
+
+### vault.control-name
+- applies-when: web-surface; every button, link, summary, tab, toggle, menu item, meter and tooltip
+- question: Does every button, link, summary, tab, toggle, menu item, meter and tooltip have an accessible name?
+- answered-by: script
+- writes: control accessible name presence
+- yields-to: none
+- source: WCAG 2.2 success criteria 1.1.1 Non-text Content, 2.4.4 Link Purpose (In Context) and 4.1.2 Name, Role, Value; strength: WCAG 2.2 A
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give every control a name: its own visible text, or `aria-label` or the image's alt text where it shows only an icon or a logo.
+- script: check-markup.py
+- reasons: design-critique/references/markup-and-navigation.md#controls-fields-images-and-frames-have-names
+- ledger: BTN-57, IMG-27, IMG-170
+- status: live
+
+### vault.nested-control
+- applies-when: web-surface; every control
+- question: Is every control outside every other, with no link or button holding a control?
+- answered-by: script
+- writes: control nesting
+- yields-to: none
+- source: WCAG 2.2 success criterion 4.1.2 Name, Role, Value; HTML Living Standard, the `a` and `button` elements' content models: no interactive content descendant; strength: WCAG 2.2 A
+- era: timeless
+- owner: vault
+- stage: function
+- target: Never put a control inside a link or a button; set the two side by side.
+- script: check-markup.py
+- reasons: design-critique/references/markup-and-navigation.md#aria-and-nesting-are-valid
+- ledger: none
+- status: live

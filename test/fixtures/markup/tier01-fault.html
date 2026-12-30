@@ -10,8 +10,8 @@ body { font: 16px/1.5 sans-serif; }
 </style></head>
 <body>
 <header>
-<!-- fault: vault.logo-link-name: the logo's home link has no name; its part selector names the image, so the link is reached through it -->
-<a href="index.html" data-fault="vault.logo-link-name"><img class="logo" src="logo.svg" alt=""></a>
+<!-- fault: vault.control-name: the logo's home link has no name -->
+<a href="index.html" data-fault="vault.control-name"><img class="logo" src="logo.svg" alt=""></a>
 <nav class="wide-nav" aria-label="Main"><a href="rooms.html">Rooms</a> <a href="about.html">About</a></nav>
 <!-- fault: vault.label-in-name: the link's name leaves out its visible label, at phone width alone -->
 <nav class="phone-nav" aria-label="Phone"><a href="rooms.html" aria-label="Accommodation" data-fault="vault.label-in-name">Rooms</a> <a href="about.html">About</a></nav>
@@ -32,6 +32,74 @@ body { font: 16px/1.5 sans-serif; }
 </table>
 <!-- fault: vault.progress-name: a progress bar with no name -->
 <div role="progressbar" aria-valuenow="40" aria-valuemin="0" aria-valuemax="100" data-fault="vault.progress-name"></div>
+<!-- fault: vault.control-name: an icon-only button with no name -->
+<button data-fault="vault.control-name"><svg width="16" height="16"></svg></button>
+<!-- fault: vault.control-name: an icon-only link with no name -->
+<a href="book.html" data-fault="vault.control-name"><svg width="16" height="16"></svg></a>
+<!-- fault: vault.control-name: a submit input with an empty name -->
+<input type="submit" value="" data-fault="vault.control-name">
+<!-- fault: vault.control-name: an image button with no alt -->
+<input type="image" src="go.png" data-fault="vault.control-name">
+<!-- fault: vault.control-name: a map area with no name -->
+<img src="logo.svg" usemap="#plan" alt="Floor plan" width="40" height="40"><map name="plan"><area shape="rect" coords="0,0,20,20" href="dorm.html" data-fault="vault.control-name"></map>
+<!-- fault: vault.control-name: an empty summary -->
+<details><summary data-fault="vault.control-name"></summary>Lockers.</details>
+<!-- fault: vault.control-name: a role button with no name -->
+<div role="button" tabindex="0" data-fault="vault.control-name"></div>
+<!-- fault: vault.control-name: a toggle with no name -->
+<div role="checkbox" aria-checked="false" tabindex="0" data-fault="vault.control-name"></div>
+<!-- fault: vault.control-name: a tab with no name -->
+<div role="tablist" aria-label="Views"><div role="tab" tabindex="0" aria-selected="true" data-fault="vault.control-name"></div></div>
+<!-- fault: vault.control-name: a meter with no name -->
+<div role="meter" aria-valuenow="1" aria-valuemin="0" aria-valuemax="2" data-fault="vault.control-name"></div>
+<!-- fault: vault.control-name: a tooltip with no name -->
+<div role="tooltip" data-fault="vault.control-name"></div>
+<!-- fault: vault.field-name: a text field with no label -->
+<input type="text" data-fault="vault.field-name">
+<!-- fault: vault.field-name: a select with no label -->
+<select data-fault="vault.field-name"><option>Dorm</option></select>
+<!-- fault: vault.field-name: a role textbox with no label -->
+<div role="textbox" tabindex="0" data-fault="vault.field-name"></div>
+<!-- fault: vault.image-alt: an image with no alt -->
+<img src="logo.svg" width="40" height="40" data-fault="vault.image-alt">
+<!-- fault: vault.image-alt: a role img with no name -->
+<div role="img" style="width:40px;height:40px" data-fault="vault.image-alt"></div>
+<!-- fault: vault.image-alt: an SVG image with no name -->
+<svg role="img" width="40" height="40" data-fault="vault.image-alt"></svg>
+<!-- fault: vault.image-alt: an object with no text alternative -->
+<object data="logo.svg" type="image/svg+xml" width="40" height="40" data-fault="vault.image-alt"></object>
+<!-- fault: vault.frame-title: a frame with no title -->
+<iframe src="about:blank" data-fault="vault.frame-title"></iframe>
+<!-- fault: vault.aria-valid: an attribute its role does not allow -->
+<button aria-checked="true" data-fault="vault.aria-valid">Save</button>
+<!-- fault: vault.aria-valid: a braille role description with no plain one -->
+<button aria-brailleroledescription="btn" data-fault="vault.aria-valid">Share</button>
+<!-- fault: vault.aria-valid: a checked state the checkbox contradicts -->
+<input type="checkbox" aria-label="Late arrival" aria-checked="true" data-fault="vault.aria-valid">
+<!-- fault: vault.aria-valid: a deprecated role -->
+<div role="directory" data-fault="vault.aria-valid">Contents</div>
+<!-- fault: vault.aria-valid: focus inside hidden content -->
+<div aria-hidden="true" data-fault="vault.aria-valid"><button>Close</button></div>
+<!-- fault: vault.aria-valid: a name on an element that may not take one -->
+<div aria-label="Offer" data-fault="vault.aria-valid"></div>
+<!-- fault: vault.aria-valid: a role without the attribute it needs -->
+<div role="checkbox" tabindex="0" aria-label="Breakfast" data-fault="vault.aria-valid"></div>
+<!-- fault: vault.aria-valid: a list whose child is no list item -->
+<div role="list" data-fault="vault.aria-valid"><div role="tabpanel" aria-label="Slide">One</div></div>
+<!-- fault: vault.aria-valid: a list item outside a list -->
+<div role="listitem" data-fault="vault.aria-valid">Two</div>
+<!-- fault: vault.aria-valid: a role that does not exist -->
+<div role="buton" data-fault="vault.aria-valid">Three</div>
+<!-- fault: vault.aria-valid: an aria attribute that does not exist -->
+<div aria-lable="Four" data-fault="vault.aria-valid">Four</div>
+<!-- fault: vault.aria-valid: a value the attribute does not take -->
+<button aria-expanded="yes" data-fault="vault.aria-valid">More</button>
+<!-- fault: vault.aria-valid: a referenced id used twice -->
+<span id="who" data-fault="vault.aria-valid">Guest</span><span id="who" data-fault="vault.aria-valid">Guest</span><input aria-labelledby="who">
+<!-- fault: vault.nested-control: a button inside a link -->
+<a href="book.html" data-fault="vault.nested-control"><button data-fault="vault.nested-control">Book</button></a>
+<!-- fault: vault.nested-control: a link inside a button -->
+<button data-fault="vault.nested-control"><a href="help.html">Help</a></button>
 </main>
 <!-- fault: vault.landmarks: content outside every landmark -->
 <div data-fault="vault.landmarks">Open all year.</div>

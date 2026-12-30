@@ -644,3 +644,19 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - reasons: design-critique/references/edges-and-contrast.md#disabled-controls
 - ledger: COL-65
 - status: live
+
+### vault.field-name
+- applies-when: web-surface; every form field
+- question: Does every form field have an accessible name?
+- answered-by: script
+- writes: field accessible name presence
+- yields-to: none
+- source: WCAG 2.2 success criteria 1.3.1 Info and Relationships and 4.1.2 Name, Role, Value; strength: WCAG 2.2 A
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Label every field with a `label` element, or `aria-labelledby` or `aria-label` where it shows no label.
+- script: check-markup.py
+- reasons: design-critique/references/markup-and-navigation.md#controls-fields-images-and-frames-have-names
+- ledger: none
+- status: live

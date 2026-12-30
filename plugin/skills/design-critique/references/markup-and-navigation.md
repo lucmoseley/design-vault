@@ -16,11 +16,27 @@ Records: `vault.native-html`, `vault.landmarks`, `vault.landmark-elements`.
 
 ### Names match what is shown
 
-Records: `vault.label-in-name`, `vault.logo-link-name`, `vault.logo-link-words`.
+Records: `vault.label-in-name`, `vault.logo-link-words`.
 
 - **Why.** A visitor who controls the page by voice says the words they see; a control whose accessible name does not hold its visible label cannot be reached that way (WCAG 2.2 SC 2.5.3). A logo that links home is a link, so its name says where it goes, not that it is a logo (W3C WAI Images Tutorial).
 - **Trade-off.** Words added to a name to make it clearer must come after the visible label, which limits how the name can be phrased.
 - **Clash.** WCAG's, so it beats every naming preference.
+
+### Controls, fields, images and frames have names
+
+Records: `vault.control-name`, `vault.field-name`, `vault.image-alt`, `vault.frame-title`.
+
+- **Why.** A screen reader reads a control, field, image or frame by its name; without one a visitor hears "button" or a file name and cannot tell what it does or shows (WCAG 2.2 SC 1.1.1 and 4.1.2).
+- **Trade-off.** A name no one sees drifts from the page as it changes, so visible text is the first choice where the design has room.
+- **Clash.** WCAG's, so it beats a bare icon or field look.
+
+### ARIA and nesting are valid
+
+Records: `vault.aria-valid`, `vault.nested-control`.
+
+- **Why.** An unknown or misplaced role or attribute is dropped or misread by assistive technology, and a control inside another has no single thing to focus or press (W3C, Using ARIA; HTML Living Standard, content models).
+- **Trade-off.** A card that is one link cannot also hold a button; the two sit side by side.
+- **Clash.** WCAG's, so it beats every layout preference.
 
 ### Decorative generated content
 

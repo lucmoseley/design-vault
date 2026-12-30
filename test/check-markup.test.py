@@ -36,7 +36,15 @@ RECORDS = [
     for line in pathlib.Path(TABLE_FILE).read_text().splitlines()
     if line.strip() and not line.startswith(("#", "off "))
 ]
-LOGO = ("--part", "logo=header img.logo")
+NAMING = {
+    "vault.control-name": "button-name input-button-name input-image-alt link-name area-alt summary-name aria-command-name aria-toggle-field-name aria-tab-name aria-meter-name aria-tooltip-name",
+    "vault.field-name": "label select-name aria-input-field-name",
+    "vault.image-alt": "image-alt role-img-alt svg-img-alt object-alt",
+    "vault.frame-title": "frame-title",
+    "vault.aria-valid": "aria-allowed-attr aria-conditional-attr aria-deprecated-role aria-hidden-focus aria-prohibited-attr aria-required-attr aria-required-children aria-required-parent aria-roles aria-valid-attr aria-valid-attr-value",
+    "vault.nested-control": "nested-interactive vault-control-in-link",
+}
+REVIEWED = {"aria-braille-equivalent", "duplicate-id-aria"}
 PHONE, DESKTOP = 390, 1920
 RUNS = {}
 CLI_TIMEOUT_S = 300  # guess, #501
@@ -89,7 +97,7 @@ class TheFixtures(unittest.TestCase):
         self.assertEqual(faults(CLEAN), set())
 
     def test_every_record_fails_on_the_fault_page_on_its_marked_element_307(self):
-        code, stdout, _, data = run(FAULT, *LOGO)
+        code, stdout, _, data = run(FAULT)
         self.assertEqual(code, 1)
         self.assertEqual(data["answers"], dict.fromkeys(RECORDS, "fail"))
         for f in data["findings"]:
@@ -99,8 +107,59 @@ class TheFixtures(unittest.TestCase):
                 for miss in f["misses"]:
                     self.assertIn(f'data-fault="{f["id"]}"', miss["html"])
 
+    def test_every_naming_and_aria_rule_is_in_force_801(self):
+        got = found(FAULT)
+        for record, rules in NAMING.items():
+            with self.subTest(record):
+                self.assertEqual(
+                    {m["rule"] for m in got[record]["misses"]}, set(rules.split())
+                )
+
+    def test_the_rules_axe_only_reviews_reach_aria_valid_801(self):
+        review = found(FAULT)["vault.aria-valid"]["review"]
+        self.assertLessEqual(REVIEWED, {r["rule"] for r in review})
+
+    def test_each_control_inside_each_kind_of_link_fails_801(self):
+        held = [
+            '<audio controls id="a"></audio>',
+            '<button id="b">b</button>',
+            '<details id="c"><summary>c</summary></details>',
+            '<embed id="d" src="l.svg" width="9" height="9">',
+            '<iframe id="e" title="e"></iframe>',
+            '<img id="f" src="l.svg" usemap="#m" alt="f" width="9" height="9">',
+            '<input id="g" aria-label="g">',
+            '<label id="h">h</label>',
+            '<select id="i" aria-label="i"></select>',
+            '<textarea id="j" aria-label="j"></textarea>',
+            '<video controls id="k"></video>',
+            '<span id="l" tabindex="0">l</span>',
+        ]
+        for link in ('a href="x.html"', 'div role="link" tabindex="0"'):
+            with self.subTest(link), tempfile.TemporaryDirectory() as d:
+                tag = link.split()[0]
+                body = "".join(f"<{link}>{h}</{tag}>" for h in held)
+                got = found(page_file(d, f"<main>{body}</main>"))
+                self.assertEqual(
+                    {
+                        m["target"]
+                        for m in got["vault.nested-control"]["misses"]
+                        if m["rule"] == "vault-control-in-link"
+                    },
+                    {f"#{i}" for i in "abcdefghijkl"},
+                )
+
+    def test_a_hidden_body_fails_aria_valid_801(self):
+        with tempfile.TemporaryDirectory() as d:
+            page = pathlib.Path(d, "page.html")
+            page.write_text(
+                '<!doctype html><html lang="en"><head><title>t</title></head>'
+                '<body aria-hidden="true"><main><p>x</p></main></body></html>'
+            )
+            got = found(page)["vault.aria-valid"]
+        self.assertEqual({m["rule"] for m in got["misses"]}, {"aria-hidden-body"})
+
     def test_each_page_is_read_at_phone_and_desktop_width(self):
-        got = found(FAULT, *LOGO)
+        got = found(FAULT)
         self.assertEqual(
             {m["width"] for m in got["vault.lang-parts"]["misses"]}, {PHONE, DESKTOP}
         )
@@ -109,61 +168,23 @@ class TheFixtures(unittest.TestCase):
         )
 
     def test_each_width_prints_one_stderr_line_834(self):
-        _, stdout, stderr, _ = run(FAULT, *LOGO)
+        _, stdout, stderr, _ = run(FAULT)
         self.assertEqual(
             ticks(stderr, "markup"), [f"markup: width {n}" for n in counted(2)]
         )
         self.assertEqual(ticks(stdout, "markup"), [])
 
     def test_the_clean_page_passes_every_record(self):
-        code, _, _, data = run(CLEAN, *LOGO)
+        code, _, _, data = run(CLEAN)
         self.assertEqual(code, 0)
         self.assertEqual(data["answers"], dict.fromkeys(RECORDS, "pass"))
         for f in data["findings"]:
-            self.assertEqual((f["misses"], f["unjudged"]), ([], []))
+            self.assertEqual(f["misses"], [])
 
     def test_the_loaded_axe_is_the_vendored_version(self):
-        _, _, _, data = run(CLEAN, *LOGO)
+        _, _, _, data = run(CLEAN)
         with open(AXE_FILE, encoding="utf8") as fh:
             self.assertTrue(fh.readline().startswith(f"/*! axe v{data['axe']}"))
-
-
-class ThePartLine(unittest.TestCase):
-    def test_axe_reads_only_the_part_and_the_link_that_holds_it(self):
-        with tempfile.TemporaryDirectory() as d:
-            page = page_file(
-                d,
-                '<header><a href="/"><img class="logo" src="l.svg" alt="Sea Hostel home"></a>'
-                '<a href="https://social.example"><svg></svg></a></header><main><p>x</p></main>',
-            )
-            got = found(page, *LOGO)["vault.logo-link-name"]
-        self.assertEqual((got["answer"], got["misses"]), ("pass", []))
-
-    def test_a_part_no_declaration_names_is_not_judged(self):
-        got = found(FAULT)["vault.logo-link-name"]
-        self.assertEqual(got["answer"], "not judged")
-        self.assertEqual(
-            {u["what"] for u in got["unjudged"]},
-            {"no declaration names the part logo"},
-        )
-
-    def test_a_part_declared_null_has_no_match_933(self):
-        with tempfile.TemporaryDirectory() as d:
-            parts = pathlib.Path(d, "parts.json")
-            parts.write_text('{"declared": {"logo": null}}')
-            got = found(FAULT, "--parts", str(parts))["vault.logo-link-name"]
-        self.assertEqual((got["answer"], got["unjudged"]), ("no match", []))
-
-    def test_a_parts_declaration_gives_the_part_its_selector(self):
-        with tempfile.TemporaryDirectory() as d:
-            declared = pathlib.Path(d, "parts.json")
-            declared.write_text('{"declared": {"logo": "header img.logo"}}')
-            got = found(FAULT, "--parts", str(declared))["vault.logo-link-name"]
-        self.assertEqual(got["answer"], "fail")
-
-    def test_a_part_the_page_does_not_have_is_no_match(self):
-        got = found(FAULT, "--part", "logo=.no-such-logo")["vault.logo-link-name"]
-        self.assertEqual((got["answer"], got["misses"]), ("no match", []))
 
 
 class NeedsReview(unittest.TestCase):
@@ -190,7 +211,7 @@ class TheTableGivesTheRules(unittest.TestCase):
             with self.subTest(rule):
                 meta = re.search(r'id:"' + rule + r'",[^{}]*?tags:\[([^\]]*)\]', axe)
                 self.assertIn('"experimental"', meta[1])
-        got = found(FAULT, *LOGO)
+        got = found(FAULT)
         self.assertEqual(got["vault.label-in-name"]["answer"], "fail")
         self.assertEqual(got["vault.heading-markup"]["answer"], "fail")
 
@@ -206,8 +227,7 @@ class TheTableGivesTheRules(unittest.TestCase):
         for text, why in (
             ("vault.a\n", "want ID"),
             ("vault.a | Region\n", "not an axe rule id"),
-            ("vault.a | region | logo\n", "want part:NAME"),
-            ("off | region | part:logo\n", "off line takes no part"),
+            ("vault.a | region | logo\n", "want ID"),
             ("off | region\n", "no record lines"),
             (
                 "off | color-contrast\nvault.a | color-contrast, region\n",
@@ -229,14 +249,14 @@ class TheCommand(unittest.TestCase):
     def test_the_command_line_runs_and_exits_1_on_a_miss(self):
         with tempfile.TemporaryDirectory() as out:
             done = child.run(
-                [sys.executable, SCRIPT, str(FAULT), "--out", out, *LOGO],
+                [sys.executable, SCRIPT, str(FAULT), "--out", out],
                 timeout=CLI_TIMEOUT_S,
             )
             data = child.output_json(done, pathlib.Path(out, "markup.json"))
         self.assertEqual(done.returncode, 1)
         self.assertEqual(data["answers"], dict.fromkeys(RECORDS, "fail"))
         self.assertEqual(
-            list(data), ["url", "run_at", "axe", "parts", "answers", "findings"]
+            list(data), ["url", "run_at", "axe", "answers", "findings"]
         )
 
     def test_a_missing_page_exits_2(self):
