@@ -3,6 +3,7 @@ import argparse
 import os
 import subprocess
 import sys
+import urllib.request
 
 HERE = os.path.dirname(os.path.realpath(__file__))
 if HERE not in sys.path:
@@ -16,8 +17,13 @@ def not_scanned(why):
     return 1
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        sys.exit(not_scanned(message))
+
+
 def main():
-    p = argparse.ArgumentParser(
+    p = Parser(
         description="Run impeccable's browser detector on a page, starting no server. "
         "Exit 0: no primary finding. 2: findings. 1: the page was not scanned."
     )
@@ -27,6 +33,12 @@ def main():
     args = p.parse_args()
     url = runner.page_url(p, args.page)
     browser_room.rerun_when_room()
+    if url.startswith(("http://", "https://")):
+        try:
+            with urllib.request.urlopen(url, timeout=runner.LOAD_TIMEOUT_MS / 1000):
+                pass
+        except OSError as exc:
+            sys.exit(not_scanned(f"{url}: {exc}"))
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
@@ -34,13 +46,16 @@ def main():
     with sync_playwright() as play:
         browser = play.chromium.executable_path
     launcher = os.path.join(args.impeccable, "scripts", "impeccable")
-    done = subprocess.run(
-        [launcher, "detect", "--json", "--viewport", args.viewport, url],
-        capture_output=True,
-        text=True,
-        check=False,
-        env={**os.environ, "IMPECCABLE_BROWSER": browser},
-    )
+    try:
+        done = subprocess.run(
+            [launcher, "detect", "--json", "--viewport", args.viewport, url],
+            capture_output=True,
+            text=True,
+            check=False,
+            env={**os.environ, "IMPECCABLE_BROWSER": browser},
+        )
+    except OSError as exc:
+        sys.exit(not_scanned(str(exc)))
     if done.returncode not in (0, 2):
         return not_scanned(done.stderr.strip())
     sys.stdout.write(done.stdout)
