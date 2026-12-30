@@ -820,6 +820,47 @@ class AListLinkThatIsAPhraseOfASentence(PageRun, unittest.TestCase):  # #918
         self.assertEqual(self.code, 0, self.printed)
 
 
+DRAWN = FIXTURES / "drawn-states.html"
+
+
+def missed(finding, field="misses"):
+    ids = {}
+    for m in finding[field]:
+        ident = re.search(r"#([\w-]+)", str(m["where"]))
+        ids.setdefault(ident[1] if ident else str(m["where"]), []).append(m["what"])
+    return ids
+
+
+class AStateDrawnOffTheControlsOwnStyle(PageRun, unittest.TestCase):  # #806
+    page = DRAWN
+    records = ("vault.control-states", "vault.editable-cue", "vault.toggle-state")
+
+    def test_only_the_dead_and_the_alike_states_fail(self):
+        got = missed(self.found["vault.control-states"])
+        self.assertEqual(
+            got,
+            {
+                "dead": ["its hover, press state looks as its rest state"],
+                "disabled-dead": ["its disabled look is its live look"],
+                "press-as-hover": ["its press, as hover state looks as its rest state"],
+            },
+        )
+
+    def test_a_dead_control_that_moves_at_rest_is_not_judged(self):
+        got = missed(self.found["vault.control-states"], "unjudged")
+        self.assertEqual(sorted(got), ["dead-idle", "dead-script", "dead-slow"])
+        for said in got.values():
+            self.assertIn("it moves at rest", said[0])
+
+    def test_an_editable_value_cued_on_a_pseudo_element_passes(self):
+        f = self.found["vault.editable-cue"]
+        self.assertEqual(f["answer"], "pass", f)
+
+    def test_a_toggle_passes_on_a_drawn_mark_and_fails_on_colour_alone(self):
+        got = missed(self.found["vault.toggle-state"])
+        self.assertEqual(sorted(got), ["colour-before", "colour-child"])
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError
