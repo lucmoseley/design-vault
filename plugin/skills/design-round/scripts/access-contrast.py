@@ -597,7 +597,7 @@ def _recoloured(page, css, rects):
     black, white = out
     if black.shape != white.shape:
         return None
-    return maths.ink_mask(black, black, white)
+    return black.paired(white, maths.changed)
 
 
 def _clip(shape, rect, pad=0):

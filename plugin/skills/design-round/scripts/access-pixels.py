@@ -219,6 +219,13 @@ def text_reading(shot, ink, text, floors, *, held=()):
         [pixels(shot, r)[m] for r, m in zip(text["rects"], masks, strict=True)]
     )
     if not len(behind):
+        # guess, #876: a glyph edge pixel half covered
+        if 0 < alpha * 255 <= 2 * PAINT_NOISE:
+            return (
+                None,
+                f"{text['subject']} is drawn too faint for its glyphs to be told from redraw noise",
+                None,
+            )
         return None, None, None
     seen = alpha * np.array(rgb, dtype=float) + (1 - alpha) * behind
     ratios = colour_space.contrast(seen, behind)

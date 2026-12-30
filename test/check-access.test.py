@@ -11,6 +11,7 @@ import tempfile
 import time
 import types
 import unittest
+from unittest import mock
 import urllib.parse
 
 import numpy as np
@@ -444,11 +445,40 @@ class Arithmetic(unittest.TestCase):
         self.assertEqual(int(maths.ink_mask(back, black, white).sum()), 1)
         self.assertTrue(maths.ink_mask(back, black, solid(255, h=21)).all())
 
-    def test_a_corner_redrawn_a_level_or_two_apart_is_not_a_glyph_876(self):
+    def test_a_pixel_within_paint_noise_is_not_a_glyph_876(self):
         back, black, white = solid(40), solid(40), solid(40)
         black[5, 10] = 40 + maths.PAINT_NOISE
         black[5, 11] = 40 + maths.PAINT_NOISE + 1
         ink = maths.ink_mask(back, black, white)
+        self.assertEqual(np.argwhere(ink).tolist(), [[5, 11]])
+
+    def test_text_too_faint_to_clear_paint_noise_is_unmeasured_876(self):
+        shot, ink = solid(255), np.zeros((20, 40), dtype=bool)
+        text = {"subject": "p", "why": None, "rects": [[0, 0, 40, 20]], "size": 16}
+        floors = types.SimpleNamespace(body=4.5, large=3)
+        faint = text_contrast(shot, ink, text | {"color": [0, 0, 0, 0.025]}, floors)
+        self.assertEqual(faint[0], None)
+        self.assertIn("p is drawn too faint", faint[1])
+        for alpha in (0, 1):
+            got = text_contrast(shot, ink, text | {"color": [0, 0, 0, alpha]}, floors)
+            self.assertEqual(got, (None, None))
+
+    def test_a_recoloured_mark_ignores_paint_noise_876(self):
+        def kept(shot):
+            png = io.BytesIO()
+            Image.fromarray(shot).save(png, "PNG")
+            return maths.Frame.tiled([png.getvalue()], [[0, 0, 30, 20]])
+
+        black, white = solid(40), solid(40)
+        black[5, 10] = 40 + maths.PAINT_NOISE
+        black[5, 11] = 40 + maths.PAINT_NOISE + 1
+        shots = [kept(black), kept(white)]
+        with (
+            mock.patch.object(contrasts.sheets, "held_css"),
+            mock.patch.object(contrasts, "shoot", side_effect=shots),
+        ):
+            mask = contrasts._recoloured(None, "{fill}{invert}", [])
+        ink = maths.window(mask, [0, 0, 30, 20])
         self.assertEqual(np.argwhere(ink).tolist(), [[5, 11]])
 
     def test_a_shot_kept_in_regions_reads_as_the_whole_shot_there_842(self):
