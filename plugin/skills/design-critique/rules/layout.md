@@ -316,7 +316,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 
 ### vault.pane-top-line
-- applies-when: web-surface; panes, or sections of a page grid, side by side in one row; not an app's navigation rail, and not the rows inside sibling cards, which `vault.card-alignment` judges
+- applies-when: web-surface; panes, or sections of a page grid, side by side; not an app's navigation rail, and not the rows inside sibling cards, which `vault.card-alignment` judges
 - question: Where panes or page-grid sections sit side by side, does each start on a shared top line with the content it goes with, a page title that serves both spanning the two above them, so that none starts level with such a title inside its neighbour while that content starts lower, a heading that labels only its own column being no such title?
 - answered-by: look
 - writes: pane top edge
