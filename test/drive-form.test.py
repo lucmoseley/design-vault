@@ -99,10 +99,7 @@ class BookFilled(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.page = shared_page(cls)
-        cls.typed = filled(cls.page, "#book", bad=["#tel"])
-
-    def test_a_token_with_section_and_detail_words_gives_its_field_name(self):
-        self.assertEqual(self.typed["#tel"].value, "call me")
+        cls.typed = filled(cls.page, "#book")
 
     def test_types_key_by_key(self):
         self.assertEqual(self.page.locator("#given").get_attribute("data-inputs"), "3")
@@ -408,6 +405,13 @@ class Values(unittest.TestCase):
             ("SW1A", "malformed postal-code"),
         )
         self.assertEqual(self.good["#v-login"].value, "ada.lovelace")
+
+    def test_a_token_with_section_and_detail_words_gives_its_field_name(self):
+        self.assertEqual(self.good["#v-tel"].value, "+44 20 7946 0958")
+        self.assertEqual(
+            (self.bad["#v-tel"].value, self.bad["#v-tel"].planted),
+            ("call me", "malformed tel"),
+        )
 
     def test_a_type_with_its_own_syntax_outranks_the_token(self):
         self.assertEqual(self.good["#v-email"].value, "ada.lovelace@example.com")

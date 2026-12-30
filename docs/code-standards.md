@@ -77,7 +77,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/check-frames.py` | program: proves a motion candidate's frames; also a library that opens a candidate, reads its timeline and seeks it to a time (#67) |
 | `plugin/skills/design-round/scripts/face-profile.py` | program: writes the x-height, width and weight a page's text settings draw at; also a library of that profile, for access-contrast.py (#282) |
 | `plugin/skills/design-round/scripts/look.py` | program: a gate critic's view tools, to zoom into a page, scrub its motion and measure a part or two pixels; also a library of the width look-renders.py renders at (#170) |
-| `plugin/skills/design-round/scripts/gate.js` | program: checks the gate files and lists, tallies and rechecks a round's gate questions; also a library of the critics critic-examples.js reads (#157) |
+| `plugin/skills/design-round/scripts/gate.js` | program: checks the gate files and lists, tallies and rechecks a round's gate questions |
 | `plugin/skills/design-round/scripts/check-access.py` | program: measures a web candidate against the access rule records a script answers, WCAG 2.2 AA among them (#163) |
 | `plugin/skills/design-round/scripts/check-clip.py` | program: checks a generated clip's length against the motion brief's range, and its loop request against its spend-log line (#336) |
 | `plugin/skills/design-round/scripts/check-logo.py` | program: holds the logo a page or artboard draws to the client's lockup file, unchanged and on a ground it reads against (#330) |
