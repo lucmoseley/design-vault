@@ -114,17 +114,19 @@ def sweep(page, cap_ms, read=lambda page: None):
     sweep_together([(page, read)], cap_ms)
 
 
-def sweep_together(pages, cap_ms):
+def sweep_together(pages, cap_ms, clock=time.monotonic):
     dwelling = []
     for page, read in pages:
         settle = _settler(page, cap_ms)
         _scroll_through(page, settle, read)
         dwell_ms = max(DWELL_MS, page.evaluate(TIMERS_JS, TIMER_CAP_MS))
-        dwelling.append((page, read, settle, time.monotonic() + dwell_ms / 1000))
+        dwelling.append((page, read, settle, clock() + dwell_ms / 1000))
+    reads = []
     for page, read, settle, due in dwelling:
-        page.wait_for_timeout(max(0, (due - time.monotonic()) * 1000))
+        page.wait_for_timeout(max(0, (due - clock()) * 1000))
         settle()
-        read(page)
+        reads.append(read(page))
+    return reads
 
 
 def _settler(page, cap_ms):
