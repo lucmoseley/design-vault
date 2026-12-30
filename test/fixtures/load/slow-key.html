@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>slow-key</title></head>
+<body>
+<h1 id="title">Opening hours</h1>
+<input id="search" aria-label="Search">
+<script>document.getElementById("search").addEventListener("keydown", () => { const end = performance.now() + 350; while (performance.now() < end); });</script>
+</body>
+</html>
