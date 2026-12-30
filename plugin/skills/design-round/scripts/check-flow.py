@@ -1375,10 +1375,12 @@ def flash_check(open_page, at, values, phone):
             film.stop()
         films += batch
     point = records.with_label(records.POINT_JS, LABEL_JS)
-    faults, flickers, passed = [], [], []
+    faults, flickers, passed, unseen = [], [], [], []
     for k, film in enumerate(films):
         page = film.page
         rgb, times = film.read(v["watch"])
+        if not times:
+            unseen.append(f"screen {k + 1} gave no frame")
         if len(times) < 2:
             continue
         kinds = records.transitions(rgb, v)
@@ -1407,12 +1409,14 @@ def flash_check(open_page, at, values, phone):
                 passed.append(
                     f"{listed(page.evaluate(under, sliding))} on screen {k + 1}"
                 )
-    out = {"flash": records.Answer(faults, True, None)}
+    out = {"flash": records.Answer(faults, True, "; ".join(unseen) or None)}
     if "flicker" in values:
-        why = None
+        why = list(unseen)
         if passed:
-            why = f"light and dark pass too fast by moving, at {'; '.join(passed)}"
-        out["flicker"] = records.Answer(flickers, True, why)
+            why.append(
+                f"light and dark pass too fast by moving, at {'; '.join(passed)}"
+            )
+        out["flicker"] = records.Answer(flickers, True, "; ".join(why) or None)
     return out
 
 
