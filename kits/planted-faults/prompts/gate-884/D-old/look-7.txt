@@ -1,0 +1,30 @@
+Gate list for web-surface, has-cta, has-motion: 13 question(s).
+
+Look questions, for the critics, pass 7 of 7, treatment and value, once the function and role passes' fixes land: treatment: system, text, typography; value: typography:
+
+97. vault.generated-content-look: Is every `::before` and `::after` symbol a screen reader announces one that carries meaning, a decorative one kept out by an empty alternative (`content: "→" / ""`) or `aria-hidden` on its element?
+   Applies to: every `::before` and `::after` whose `content` holds text or a symbol
+99. vault.heading-numbering: Are nested headings numbered in tiers of plain numerals (1, 1.1, 1.1.1), never in roman numerals or letters, save an appendix lettered to stand apart (A, A.1)?
+   Applies to: a page whose headings are numbered because readers cite its sections by number (terms, a policy, a standard, a manual)
+100. vault.lang-parts-look: Does each passage or phrase in a language other than the page's carry its own `lang`?
+   Applies to: every passage or phrase in a language other than the page's, save proper names, technical terms and words the surrounding language has taken in
+101. vault.kept-breaks: Does text whose line breaks carry meaning, and only that text, keep its typed breaks and repeated spaces, by `pre`, `white-space-collapse: preserve` or `preserve-breaks`?
+   Applies to: code, poetry, addresses and other text whose line breaks carry meaning
+102. vault.link-hue: Do the page's unvisited text links share one hue, the project's action colour or else blue, in a lighter step or white on a dark ground?
+   Applies to: every text link that takes a colour of its own, but not a visited link or a link inside an error or status message
+103. vault.link-span: Does each link inside a sentence cover only the words that name where it goes, never the whole of a longer sentence and never the full stop or comma after it?
+   Applies to: every link inside a sentence
+107. vault.list-style-kept: Does every list inside running text keep its bullets or numbers, indented or hung in the margin, with plain lists kept for items the layout already sets apart (navigation, cards, rows with rules or clear gaps, tags)?
+   Applies to: every list of text items
+108. vault.child-indent: Is each subordinate item indented one step under its parent, every step the same and siblings sharing one edge, the step reaching the parent's label where the parent is a checkbox or a setting with its control in front?
+   Applies to: every item that belongs to the one above it (a nested checkbox, a setting another setting governs, a sub-item in a tree)
+109. vault.text-case: Is each of these in sentence case, capitals kept for the first word, proper nouns, acronyms and a label of the page that running text names, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case that the rules file, this candidate's own card or the brief's ask of it sets, and the title of the client's own published article or work, quoted as published?
+   Applies to: every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
+110. vault.type-width: Is a narrow width kept to labels and dense cells, no condensed width in text read at a glance, and a wide width only in short headings and pull quotes with room for it?
+   Applies to: every face with a width axis or width cuts
+113. vault.display-step: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool, leaving aside big type that its direction card, or the brief for this one design, sets it to show, as in a style tile's type specimen?
+   Applies to: all text larger than the page title's heading size
+111. vault.text-spacing-reveal: Once WCAG 1.4.12's four spacing values are set, can the visitor show the whole of each such text, by the control beside it or on the page its link opens?
+   Applies to: each text `check-layout.py --text spacing` lists as hidden in a link or beside a control
+112. vault.text-style-count: Is every text style on the page (its face, size, weight and colour together) one of the site's named type-scale styles, with no one-off combination outside the scale and the lead or display sizes held to at most two elements a view?
+   Applies to: all visible text on the page

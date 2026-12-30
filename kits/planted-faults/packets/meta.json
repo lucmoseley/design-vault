@@ -15,7 +15,9 @@
   "r1-v2": "c13",
   "r1-v5g": "c14",
   "r2-v7g": "c15",
-  "manta-rank-g": "c16"
+  "manta-rank-g": "c16",
+  "plot-c": "c17",
+  "plot-g": "c18"
  },
  "project": {
   "r1-v1": "mmm1",
@@ -33,20 +35,25 @@
   "manta-rank": "manta",
   "r1-v5g": "mmm1",
   "r2-v7g": "mmm2",
-  "manta-rank-g": "manta"
+  "manta-rank-g": "manta",
+  "plot-c": "ferry",
+  "plot-g": "ferry"
  },
  "persona": {
   "mmm1": "a senior official at a multilateral development bank, looking for an independent legal advisor on a Public-Private Partnership law",
   "mmm2": "a senior official at a multilateral development bank, looking for an independent legal advisor on a Public-Private Partnership law",
-  "manta": "a backpacker in their twenties planning a first trip to Bali and Lombok, deciding where to stay"
+  "manta": "a backpacker in their twenties planning a first trip to Bali and Lombok, deciding where to stay",
+  "ferry": "a resident of a small island who has a hospital appointment on the mainland next month"
  },
  "gate_pages": [
   "manta-rank-g",
+  "plot-g",
   "r1-v5g",
   "r2-v7g"
  ],
  "sources": {
   "manta-rank-g": "manta-rank",
+  "plot-g": "plot-c",
   "r1-v5g": "r1-v5",
   "r2-v7g": "r2-v7"
  },
@@ -110,6 +117,12 @@
   "r2-v7p": [
    "has-cta",
    "has-motion"
+  ],
+  "plot-c": [
+   "has-cta"
+  ],
+  "plot-g": [
+   "has-cta"
   ]
  }
 }

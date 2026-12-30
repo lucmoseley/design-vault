@@ -210,6 +210,36 @@
   "what": "The section headings are styled three ways: 'Vibe' turquoise, italic and underlined; 'What to look for' small tracked capitals; 'Surf' and 'Good for' as before."
  },
  {
+  "candidate": "plot-g",
+  "set": "gate",
+  "id": "plot-axis",
+  "record": "vault.axis-range",
+  "stage": "treatment",
+  "area": "data",
+  "lists": "gate-884",
+  "what": "The cancellation chart's axis runs 0% to 100% though every route's figure and likely range sits under about a third, so the marks crowd into the left and most of the plot is empty; only one long thin interval reaches the right end."
+ },
+ {
+  "candidate": "plot-g",
+  "set": "gate",
+  "id": "plot-format",
+  "record": "vault.column-format",
+  "stage": "treatment",
+  "area": "data",
+  "lists": "gate-884",
+  "what": "The cancellations column of the table mixes a warning icon beside a number on one row with bare numbers on the others."
+ },
+ {
+  "candidate": "plot-g",
+  "set": "gate",
+  "id": "plot-group",
+  "record": "vault.grouped-rows",
+  "stage": "treatment",
+  "area": "data",
+  "lists": "gate-884",
+  "what": "The routes that share one winter boat are not shown as a group: a single table row holds a sentence of links listing them among the ordinary data rows."
+ },
+ {
   "candidate": "r1-v5g",
   "set": "gate",
   "id": "v5g-carousel",

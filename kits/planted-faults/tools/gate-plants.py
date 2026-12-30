@@ -40,7 +40,87 @@ def hearts(filled):
     return f'<span class="rate" role="img" aria-label="{filled} out of 5">{svgs}</span>'
 
 
+ROUTES = [
+    ("Harbour to Inner Isle", 4, 3, 6, 2, 9),
+    ("Harbour to Outer Isle", 12, 9, 15, 6, 19),
+    ("Inner Isle to Outer Isle", 9, 6, 13, 4, 18),
+    ("Harbour to Skerry Light", 27, 21, 33, 15, 44),
+    ("Outer Isle to Skerry Light", 18, 13, 24, 9, 31),
+]
+
+
+def cancellations(top, long):
+    def x(v):
+        return round(230 + 480 * min(v, top) / top, 1)
+
+    rows = []
+    for i, (name, mean, low, high, least, most) in enumerate(ROUTES):
+        y = 30 + 40 * i
+        most = long if i == 3 else most
+        end = f'<path d="M{x(most)} {y - 6}l8 6-8 6z" fill="#0b4f6c"/>' if most > top else ""
+        rows.append(
+            f'<text x="0" y="{y + 5}">{name}</text>'
+            f'<path d="M{x(least)} {y}H{x(most)}" stroke="#0b4f6c" stroke-width="1.5"/>'
+            f'<path d="M{x(low)} {y}H{x(high)}" stroke="#0b4f6c" stroke-width="6"/>'
+            f'<circle cx="{x(mean)}" cy="{y}" r="7" fill="#fff" stroke="#0b4f6c" stroke-width="3"/>'
+            f'<text x="{x(mean)}" y="{y - 11}" text-anchor="middle">{mean}%</text>{end}'
+        )
+    ticks = "".join(
+        f'<text x="{x(t)}" y="232" text-anchor="middle">{t}%</text>'
+        f'<path d="M{x(t)} 10V212" stroke="#ccd6da"/>'
+        for t in range(0, top + 1, top // 5)
+    )
+    return (
+        '<svg class="chart" viewBox="0 0 740 240" role="img" aria-label="Chance that a sailing is cancelled, by route">'
+        + ticks
+        + "".join(rows)
+        + "</svg>"
+    )
+
+
 PAGES = {
+    "plot-g": {
+        "src": "plot-c",
+        "faults": [
+            {
+                "id": "plot-axis",
+                "record": "vault.axis-range",
+                "stage": "treatment",
+                "area": "data",
+                "lists": "gate-884",
+                "what": "The cancellation chart's axis runs 0% to 100% though every route's figure and likely range sits under about a third, so the marks crowd into the left and most of the plot is empty; only one long thin interval reaches the right end.",
+                "edits": [(cancellations(40, 44), cancellations(100, 100))],
+            },
+            {
+                "id": "plot-format",
+                "record": "vault.column-format",
+                "stage": "treatment",
+                "area": "data",
+                "lists": "gate-884",
+                "what": "The cancellations column of the table mixes a warning icon beside a number on one row with bare numbers on the others.",
+                "edits": [
+                    (
+                        '<td class="num">44</td>',
+                        '<td class="num">\u26a0 44</td>',
+                    )
+                ],
+            },
+            {
+                "id": "plot-group",
+                "record": "vault.grouped-rows",
+                "stage": "treatment",
+                "area": "data",
+                "lists": "gate-884",
+                "what": "The routes that share one winter boat are not shown as a group: a single table row holds a sentence of links listing them among the ordinary data rows.",
+                "edits": [
+                    (
+                        '<tbody><tr class="group"><th colspan="4" scope="rowgroup">Share one boat in winter</th></tr><tr><th scope="row">Harbour to Skerry Light</th><td class="num">112</td><td class="num">31</td><td>Swell at the landing</td></tr><tr><th scope="row">Outer Isle to Skerry Light</th><td class="num">96</td><td class="num">17</td><td>Swell at the landing</td></tr></tbody>',
+                        '<tbody><tr><th scope="row">At least one of <a href="#skerry">Harbour to Skerry Light</a>, <a href="#skerry">Outer Isle to Skerry Light</a> and the <a href="#skerry">winter relief sailing</a></th><td class="num">208</td><td class="num">48</td><td>One boat serves all of them</td></tr></tbody>',
+                    )
+                ],
+            },
+        ],
+    },
     "r1-v5g": {
         "src": "r1-v5",
         "faults": [
