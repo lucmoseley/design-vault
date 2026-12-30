@@ -1629,7 +1629,7 @@ CASCADE_JS = (
         for (const m of rule.selectorText.matchAll(STATES)) states.add(m[1]);
         if (rule.selectorText.includes(":state(")) unsure = true;
         const own = new Set([...rule.style]);
-        if (names.some((n) => own.has(n))) {
+        if (names.some((n) => own.has(n) || rule.style.getPropertyValue(n))) {
           selectors.add(rule.selectorText);
           if (/:host|:part|:slotted/.test(rule.selectorText)) coarse = true;
           declaring.push({ rule: declaring.length, selector: rule.selectorText, under });
@@ -1896,9 +1896,10 @@ class Rows:
                 ):
                     rows[at]["by"].update(zip(specs, own, strict=True))
         if authored:
-            self._read_authored(authored)
+            for row, spec, cell in self._cascade_cells(authored):
+                row["by"][spec] = cell
 
-    def _read_authored(self, asks):
+    def _cascade_cells(self, asks):
         stashed = {(n, row["at"]): row for n, _, rows in asks for row in rows}
         self.page.evaluate(
             f"(at) => {{ window.{STASH} = {HELD}.elements(at); }}", list(stashed)
@@ -1906,10 +1907,12 @@ class Rows:
         specs = collections.defaultdict(set)
         for n, spec, rows in asks:
             specs[spec] |= {(n, row["at"]) for row in rows}
-        for spec, column in _cascaded(self.page, list(specs)).items():
-            for at, cell in zip(stashed, column, strict=True):
-                if at in specs[spec]:
-                    stashed[at]["by"][spec] = cell
+        return [
+            (stashed[at], spec, cell)
+            for spec, column in _cascaded(self.page, list(specs)).items()
+            for at, cell in zip(stashed, column, strict=True)
+            if at in specs[spec]
+        ]
 
     def lost(self, select):
         if self.any_lost is None:
@@ -1974,16 +1977,6 @@ def _selector(page, select, parts):
             )
         _accepted.add(selector)
     return selector
-
-
-def wanted(rule):
-    return _wanted(rule.select, rule.read, rule.must)
-
-
-def _wanted(select, read, must):
-    own, beside = _simple_reads(read), _own_reads(read, must)
-    filters = itertools.chain(*map(_filter_reads, select.where))
-    return list(dict.fromkeys(map(_spec, [*own, *filters, *beside])))
 
 
 def _filter_reads(filter_):
@@ -2495,7 +2488,10 @@ def _shade(read, shades, under):
     ), None
 
 
-@functools.lru_cache(maxsize=1 << 16)
+CHROMAS_KEPT = 1 << 16  # guess, #975
+
+
+@functools.lru_cache(maxsize=CHROMAS_KEPT)
 def _packed_chroma(colour):
     return colour_space.oklch(f"#{colour:06x}")[1]
 

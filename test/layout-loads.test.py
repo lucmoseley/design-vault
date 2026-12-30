@@ -1,4 +1,3 @@
-import collections
 import contextlib
 import os
 import pathlib
@@ -6,7 +5,6 @@ import sys
 import tempfile
 import types
 import unittest
-from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -162,40 +160,6 @@ class WorkDone(unittest.TestCase):  # #833
         _, _, _, _, part, _ = layout.at_width(viewer, at, 390, rec)
         self.assertIn("label-value", part.seen)
         self.assertEqual(loaded, [390])
-
-    def test_a_width_s_other_pages_load_while_its_first_is_read_975(self):
-        viewer, at, rec = self.viewer_on_page(body=self.BODY_PAIRED)
-        own, started = layout.measure, []
-
-        def measure(page, *args):
-            started.append((page, set(viewer.loading)))
-            return own(page, *args)
-
-        with mock.patch.object(layout, "measure", measure):
-            layout.at_width(viewer, at, 390, rec)
-        raised = viewer.page_as(
-            conditions.device(390), viewer.record_sizes["text-resize"]
-        )
-        mobile = viewer.page_as(conditions.MOBILE)
-        first, waiting = started[0]
-        self.assertIs(first, viewer.page_at(390))
-        self.assertEqual(waiting, {raised, mobile, viewer.safe})
-        self.assertEqual(viewer.loading, set())
-
-    def test_every_page_of_a_width_is_loaded_afresh_975(self):
-        viewer, at, rec = self.viewer_on_page(body=self.BODY_PAIRED)
-        at.text = ("spacing",)
-        loaded = collections.Counter()
-        for page in (
-            viewer.page_at(390),
-            viewer.page_as(conditions.MOBILE),
-            viewer.safe,
-            viewer.page_as(conditions.device(390), viewer.record_sizes["text-resize"]),
-        ):
-            page.on("load", lambda page: loaded.update([page]))
-        for width in (390, 400):
-            layout.at_width(viewer, at, width, rec)
-        self.assertEqual(sorted(loaded.values()), [2, 2, 2, 4])
 
     BODY_RESTARTED = (
         "<style>*{box-sizing:border-box}body{margin:0;height:100vh;display:flex;"

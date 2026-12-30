@@ -307,6 +307,16 @@ class Reads(unittest.TestCase):
         self.assertEqual(style["p#var-short"][0], "12px")
         self.assertEqual(authored["p#var-short"][0], "var(--gap) 0")
 
+    def test_a_shorthand_reads_as_the_sheet_sets_it_whatever_else_is_read_975(self):
+        line = "A | css:#var-short | authored:margin | present\n"
+        beside = "B | css:#var-short, p | authored:margin-top | present\n"
+        for table in (line, line + beside):
+            self.assertEqual(
+                values(CASCADE, table)[0]["p#var-short"],
+                ("var(--gap) 0", "pass"),
+                table,
+            )
+
     def test_authored_takes_the_declaration_the_cascade_picks(self):
         got = values(
             CASCADE,
@@ -1500,14 +1510,13 @@ class Sweep(unittest.TestCase):
 
     def test_rules_that_select_alike_read_the_page_once(self):
         # #833
-        filtered = "B | css:p where style:margin-top >= 1px | text | present\n"
         self.assertEqual(
             self.calls(
                 "A | css:p | style:color | present\n"
-                f"{filtered}"
+                "B | css:p where style:margin-top >= 1px | text | present\n"
                 "C | css:p | count | >= 1\n"
             ),
-            (3, *self.calls(filtered)[1:]),
+            (3, 4, 0),
         )
 
     def scrolled_to(self, page, table):
@@ -2294,14 +2303,14 @@ class Refusals(unittest.TestCase):
 class Grammar(unittest.TestCase):
     def judge(self, line, got, refs=None):
         rule = probe.parse(line)[0]
-        self.assertEqual(len(got), len(probe.wanted(rule)))
+        (wanted, *_) = probe.Rows(None, [rule], {}).plan.values()
         row = {
             "subject": "x",
             "uid": 1,
             "groups": {},
             "fontSize": 16,
             "rootSize": 16,
-            "by": dict(zip(probe.wanted(rule), got, strict=True)),
+            "by": dict(zip(wanted.specs, got, strict=True)),
         }
         found = probe.judged(rule, [row], refs, {})
         return (found[0].verdict, found[0].value) if found else None
@@ -2319,9 +2328,9 @@ class Grammar(unittest.TestCase):
         line = "A | css:p where style:font-size < 16px | style:color | = rgb(0, 0, 0)"
         black = {"value": "rgb(0, 0, 0)"}
         self.assertEqual(
-            self.judge(line, [black, {"value": "14px"}]), ("pass", "rgb(0, 0, 0)")
+            self.judge(line, [{"value": "14px"}, black]), ("pass", "rgb(0, 0, 0)")
         )
-        self.assertIsNone(self.judge(line, [black, {"value": "16px"}]))
+        self.assertIsNone(self.judge(line, [{"value": "16px"}, black]))
 
     def test_two_reads_combine(self):
         size, height = {"value": "16px"}, {"value": "24px"}

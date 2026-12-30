@@ -165,19 +165,19 @@ async (opened) => {
         continue;
       }
       const after = (i) => i + (n.data.codePointAt(i) > 0xffff ? 2 : 1);
-      const leftOf = (i) => rects(n, i, i + 1)[0].left;
-      const add = (text, r, left, leftAtEnd) => {
-        if (!line || r.top >= prev.bottom - 1 || (r.top > prev.top + 1 && left() < prev.left() - 1)) {
+      const add = (text, first, last) => {
+        if (!line || first.top >= prev.bottom - 1 || (first.left < prev.left - 1 && first.top > prev.top + 1)) {
           line = { text: '', ended: false };
           lines.push(line);
         }
         line.text += text;
-        prev = { top: r.top, bottom: r.bottom, left: leftAtEnd };
+        prev = last;
       };
       const read = (from, to) => {
         const boxes = rects(n, from, to);
         const text = n.data.slice(from, to);
-        if (boxes.length === 1 && boxes[0].width > 0) add(text, boxes[0], () => leftOf(from), () => leftOf(to - 1));
+        const [first, last] = boxes.length === 1 && boxes[0].width > 0 ? [rects(n, from, from + 1)[0], rects(n, to - 1, to)[0]] : [];
+        if (first && first.top === last.top) add(text, first, last);
         else if (text.includes(' ')) {
           const half = text.indexOf(' ', text.length / 2);
           const at = from + (half < 0 ? text.lastIndexOf(' ') : half);
@@ -193,7 +193,7 @@ async (opened) => {
           const r = boxes[boxes.length - 1];
           const ch = n.data.slice(i, end);
           i = end;
-          if (r && r.width !== 0) add(/\s/.test(ch) ? ' ' : ch === '­' ? '-' : ch, r, () => r.left, () => r.left);
+          if (r && r.width !== 0) add(/\s/.test(ch) ? ' ' : ch === '­' ? '-' : ch, r, r);
         }
       };
       for (let i = 0; i < n.data.length; ) {
