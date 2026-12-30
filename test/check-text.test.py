@@ -716,4 +716,4 @@ class Sweep(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main(verbosity=2)
+    child.main(workers=child.CHROMIUM_WORKERS, verbosity=2)
