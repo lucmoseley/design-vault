@@ -366,7 +366,8 @@ STATUS_JS = (
   // #469
   const logs = [...f.rewrites.values()];
   const looped = logs.some(loop);
-  const rewriting = logs.some((log) => {
+  // #812
+  const rewriting = [...logs, ...f.morphs.values()].some((log) => {
     const [last, prev] = log.slice(-2).reverse();
     return last.frame === f.frame && (!prev || prev.frame === last.frame - 1);
   });

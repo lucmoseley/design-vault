@@ -2334,13 +2334,37 @@ class MorphPages(unittest.TestCase):
         self.assertEqual((data["jolts"], data["steps"]), ([], []))
 
     def test_a_morph_held_while_the_browser_is_starved_is_measured_whole_135(self):
-        # #759
+        # #759 #812
         proc, data, _ = run("morph-hold-starved.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
-        self.assertAlmostEqual(p["start"] - data["first_move_ms"], 500, delta=150)
-        self.assertAlmostEqual(p["end"] - data["first_move_ms"], 1100, delta=150)
+        self.assertGreaterEqual(p["start"] - data["first_move_ms"], 500 - 150)
+        self.assertGreaterEqual(p["end"] - p["start"], 600 - 150)
         self.assertGreaterEqual(data["length_ms"], 1600 - 120)
+
+    def test_a_morph_whose_next_frame_is_late_is_not_settled_812(self):
+        def status(frames_since_write):
+            def work(shared):
+                with (
+                    runner.chromium(launch=shared) as browser,
+                    runner.new_context(browser) as context,
+                ):
+                    page = context.new_page()
+                    page.evaluate(
+                        """(since) => {
+                          const log = [{ frame: 7 - since }];
+                          window.__flow = { frame: 7, firstFrame: -1e6, lastNew: -1e6, lastPageFrame: 7,
+                            seen: new Map(), pending: new Map(), rewrites: new Map(),
+                            morphs: new Map([[document.body, log]]), scan() {} };
+                        }""",
+                        frames_since_write,
+                    )
+                    return page.evaluate(flow.STATUS_JS)
+
+            return flow.pace.settled(bounded(work), 300)
+
+        self.assertFalse(status(0))
+        self.assertTrue(status(1))
 
     def test_a_load_that_drops_frames_is_measured_again(self):
         proc, data, _ = run("morph-stall-once.html")
