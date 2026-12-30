@@ -341,7 +341,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Show rows the data cannot split as a group: a short heading, the members under it as their own rows, more space around the group than inside it and no blank row, with the group's value drawn like the others. A bracket is allowed, never required.
+- target: Show rows the data cannot split as a group: a short heading, the members under it as their own rows, more space around the group than inside it and no blank row, with the group's value drawn like the others.
 - parts: table
 - reasons: design-critique/references/layout-and-data.md#grouped-rows
 - ledger: LAY-185
