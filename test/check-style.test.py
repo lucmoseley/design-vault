@@ -1585,7 +1585,7 @@ class RecordsOnAPage(unittest.TestCase):
         held = "".join(
             inside.get(name, "%s")
             % f'<{name} id="own-{name}">{TALE} {TALE}<span id="set-{name}">{TALE} {TALE}</span></{name}>'
-            for name in sorted(prose | headings | captions | cells | {"pre", "button"})
+            for name in sorted(prose | headings | captions | cells | {"pre", "code", "button"})
         )
         held += f'<div role="button" id="own-role">{TALE}<span id="set-role">{TALE}</span></div>'
         css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center; white-space: normal }}"
@@ -1611,6 +1611,8 @@ class RecordsOnAPage(unittest.TestCase):
             ),
             ("a word after an address", "bookings@harbour-rooms.example tel " * 5),
             ("account numbers", "GB29 NWBK 6016 1331 9268 19 " * 5),
+            ("a command", f"<code>{TALE}</code>"),
+            ("a command after a word", f"Type <code>{TALE}</code> here"),
             ("Japanese", "朝食は七時から十時まで食堂で出します。" * 6),
             ("Arabic", "يقدم الإفطار حتى الظهر في القاعة " * 6),
         ):

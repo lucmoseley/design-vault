@@ -81,7 +81,8 @@ READS, one value per element:
   passage-lines, passage-measure, passage-text  the most lines that run on
                        from one to the next in text it sets itself, straight
                        in it or in inline elements, with their measure and
-                       their text; a br or a block ends them, and a word on
+                       their text, each piece of code in it read as U+FFFC;
+                       a br or a block ends them, and a word on
                        the line of a larger one is on that line; absent on an
                        inline element, where it sets none, and where the
                        text is vertical or turned
@@ -1227,7 +1228,7 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     let longest = null;
     for (const run of textRuns(el, setElsewhere)) {
       const { lines, measure } = linesIn([run], halfEm(el), besideLarger);
-      if (lines > (longest?.lines ?? 0)) longest = { lines, measure, text: run.map((node) => node.data).join('').replace(/\s+/g, ' ').trim() };
+      if (lines > (longest?.lines ?? 0)) longest = { lines, measure, text: run.map((node) => (node.parentElement.closest('code, kbd, samp') ? '\ufffc' : node.data)).join('').replace(/\s+/g, ' ').trim() };
     }
     return longest;
   };
