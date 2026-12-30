@@ -19,3 +19,36 @@ available_mb() {
   line="$(grep -m1 '^MemAvailable:' "$meminfo" 2>/dev/null)" && [[ $line =~ ([0-9]+)\ kB ]] || return 1
   echo $((BASH_REMATCH[1] / 1024))
 }
+
+ppid_from() {
+  # comm may hold spaces and parentheses: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+  read -r _ REPLY _ <<<"${1##*) }"
+}
+
+pss_mb() {
+  local f stat pid p kb swapped key val proc=${VAULT_PROC:-/proc}
+  local -A parent=() root=() pss=() swap=()
+  for p in "$@"; do root[$p]=1; done
+  for f in "$proc"/[0-9]*/stat; do
+    read -r stat 2>/dev/null <"$f" || continue
+    pid=${f#"$proc"/} pid=${pid%/stat}
+    ppid_from "$stat"
+    parent[$pid]=$REPLY
+  done
+  for pid in "${!parent[@]}"; do
+    p=$pid
+    while ((p > 1)) && [[ -z ${root[$p]:-} ]]; do p=${parent[$p]:-0}; done
+    [[ -n ${root[$p]:-} ]] || continue
+    kb=0 swapped=0
+    # Pss leaves out swapped pages; SwapPss counts them, shmem objects' aside: https://www.kernel.org/doc/html/latest/filesystems/proc.html
+    while read -r key val _; do
+      case $key in
+      Pss:) kb=$val ;;
+      SwapPss:) swapped=$val ;;
+      esac
+    done 2>/dev/null <"$proc/$pid/smaps_rollup"
+    pss[$p]=$((${pss[$p]:-0} + kb))
+    swap[$p]=$((${swap[$p]:-0} + swapped))
+  done
+  for p in "$@"; do echo "$p $(((${pss[$p]:-0} + ${swap[$p]:-0}) / 1024)) $((${pss[$p]:-0} / 1024))"; done
+}
