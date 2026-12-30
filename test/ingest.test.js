@@ -56,7 +56,7 @@ function makeVault(edit) {
     imagesDir,
     env,
     answer,
-    calls,
+    calls: readCalls,
     read: () => JSON.parse(fs.readFileSync(galleryPath, "utf8")),
     images: () => fs.readdirSync(imagesDir).sort(),
     run: (args, answers = [extraction("Shot")]) => {
