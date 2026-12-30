@@ -49,7 +49,8 @@ test("a part the settle critic confirms cannot be acted on but looks as if it ca
   assert.deepEqual(verdict(r.out, "pill", "vault.affordance"), ["look, part by part", "fault"]);
   assert.match(block(r.out, "pill"), /^ {5}p2 "Free breakfast": false, it cannot be acted on and looks as if it can \(1 Yes; settled by \S*settle\.json: Yes\)\n {7}\S*critic-a\.json: Yes\. [^\n]*\n {7}\S*settle\.json: Yes\. settle on p2: Yes$/m);
   assert.deepEqual(verdict(r.out, "hidden", "vault.affordance"), ["look, part by part", "fault"]);
-  assert.match(block(r.out, "hidden"), /p2 "[^"]*": hidden, it can be acted on and does not look it/);
+  assert.match(block(r.out, "hidden"), /^ {5}p2 "Read more": hidden, it can be acted on and does not look it \(1 No; settled by \S*settle\.json: No\)$/m);
+  assert.match(r.out, /^pill: 1 fault\(s\), 0 to settle, 0 for the founder, 2 pass\.$/m);
 });
 
 test("a part that looks as it is, actable or not, passes and is not printed", () => {
