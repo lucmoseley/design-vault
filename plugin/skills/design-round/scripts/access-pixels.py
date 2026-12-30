@@ -185,7 +185,7 @@ def pixels(shot, rect):
 def ink_mask(back, black, white):
     if not back.shape == black.shape == white.shape:
         return _paired(back, back, lambda a, _: np.ones(a.shape[:2], dtype=bool))
-    return _paired(black, white, lambda a, b: (a != b).any(axis=-1))
+    return _paired(black, white, changed)
 
 
 def _paired(a, b, f):

@@ -444,6 +444,13 @@ class Arithmetic(unittest.TestCase):
         self.assertEqual(int(maths.ink_mask(back, black, white).sum()), 1)
         self.assertTrue(maths.ink_mask(back, black, solid(255, h=21)).all())
 
+    def test_a_corner_redrawn_a_level_or_two_apart_is_not_a_glyph_876(self):
+        back, black, white = solid(40), solid(40), solid(40)
+        black[5, 10] = 40 + maths.PAINT_NOISE
+        black[5, 11] = 40 + maths.PAINT_NOISE + 1
+        ink = maths.ink_mask(back, black, white)
+        self.assertEqual(np.argwhere(ink).tolist(), [[5, 11]])
+
     def test_a_shot_kept_in_regions_reads_as_the_whole_shot_there_842(self):
         whole = np.random.default_rng(842).integers(0, 256, (90, 60, 3), np.uint8)
         png = io.BytesIO()
