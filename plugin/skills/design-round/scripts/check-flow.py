@@ -6,7 +6,7 @@ between sudden jolts.
 USAGE
   python3 check-flow.py <url or file> --out DIR [--fps N] [--pause-ms MS]
         [--jolt-ratio R] [--view-cm CM] [--quiet MS] [--wait SEL]
-        [--timeout MS] [--viewport WxH] [--reduced-motion]
+        [--timeout MS] [--viewport WxH]
   python3 check-flow.py <url or file> --out DIR --records [--parts FILE]
         [--brief loop=SELECTOR] [--table FILE] [--timeout MS] [--viewport WxH]
 
@@ -107,9 +107,11 @@ loop=SELECTOR names may go on, but not off screen nor once document.hidden is
 true. A loop drawn frame by frame, or inside the declared carousel, is not read
 (vault.loop-end). Each part that
 animates in on load or scroll must reach the same opacity and place with
-script off, and again with every animation and transition removed; a part that
-is on the page only once script has run is not judged, nor is a property that
-comes to rest off its zero, such as a margin of 16px (vault.entrance-visible).
+script off, again with every animation and transition removed, and again under
+reduced motion; a part that is on the page only once script has run, or not
+under reduced motion, or there gives way to a twin showing its text, is not
+judged there, nor is a property that comes to rest off its zero, such as a
+margin of 16px (vault.entrance-visible).
 A record whose part the declaration does not give is not judged. It prints
 each fault with its fix, writes DIR/motion.json and exits 0 with no fault, 1
 with one.
@@ -848,7 +850,6 @@ def measure(at, launch=None):
         runner.new_context(
             browser,
             viewport=at.viewport_size,
-            reduced_motion="reduce" if at.reduced_motion else "no-preference",
         ) as context,
     ):
         context.set_default_timeout(at.timeout)
@@ -1653,20 +1654,28 @@ def entrance_check(open_page, at, values, phone):
     if not entered:
         return {"entrance": records.Answer([], False, None)}
     faults, why = [], []
-    for when, how in (
-        ("with script off", {"extra": {"java_script_enabled": False}}),
+    shown = "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start"
+    for when, how, fix in (
+        ("with script off", {"extra": {"java_script_enabled": False}}, shown),
         (
             "with every animation and transition removed",
             {"init": [motion_access.NO_MOTION_INIT, motion_access.LOG_INIT]},
+            shown,
+        ),
+        (
+            "under reduced motion",
+            {"extra": {"reduced_motion": "reduce"}, "init": [motion_access.LOG_INIT]},
+            "show the part when the entrance is skipped",
         ),
     ):
         got = []
+        asked = [entered, "reduced_motion" in how.get("extra", {})]
 
-        def read(page, got=got):
-            got[:] = page.evaluate(motion_access.MATCHED_JS, entered)
+        def read(page, got=got, asked=asked):
+            got[:] = page.evaluate(motion_access.MATCHED_JS, asked)
 
         motion_access.sweep(open_page(at.viewport_size, **how), SETTLE_MS, read)
-        short, absent = motion_access.entrance_faults(entered, got, when)
+        short, absent = motion_access.entrance_faults(entered, got, when, fix)
         faults += short
         if absent:
             why.append(f"{listed(absent)} cannot be found on the page {when}")
@@ -1800,11 +1809,6 @@ def parse(argv):
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
     p.add_argument("--viewport", default=conditions.DESKTOP, metavar="WxH")
-    p.add_argument(
-        "--reduced-motion",
-        action="store_true",
-        help="measure the page's reduced-motion version",
-    )
     p.add_argument(
         "--records",
         action="store_true",

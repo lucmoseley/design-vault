@@ -292,6 +292,17 @@ class Run(Round):
             work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
             self.assertTrue((work / "motion/sheet-desktop.png").exists(), asset)
 
+    def test_the_reduced_versions_slices_reach_no_gate_critic(self):
+        self.write(f"{NAME}/slices-reduced/slice-1.png", "still")
+        shown = {"devices": [{"show": ["slice-1.png"], "sheets": 40}]}
+        self.write(f"{NAME}/slices-reduced/slices.json", shown)
+        listed = {NAME: [f"{NAME}/shots/art.png", f"{NAME}/slices-reduced/slices.json"]}
+        self.write("gate/plain-round.json", PLAIN | {"candidates": listed})
+        self.call(said({NAME: PAIR}))
+        work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
+        self.assertEqual([p.name for p in (work / "shots").iterdir()], ["01-art.png"])
+        self.assertEqual(gate_critics.sheets_of(self.folder, NAME, listed[NAME]), 1)
+
     def test_a_question_undeclared_or_named_by_hand_goes_to_the_hand_list(self):
         self.write("gate/look-1.txt", LOOK + "6. vault.load (script owed): quick?\n")
         self.write("gate/gate-round.json", GIVEN | {"by_hand": ["vault.colour-look"]})

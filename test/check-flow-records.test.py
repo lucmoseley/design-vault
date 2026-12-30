@@ -421,7 +421,9 @@ class Judgements(unittest.TestCase):
         part = [{"label": "p", "chain": [{"state": whole}]}]
 
         def read(got):
-            return motion_access.entrance_faults(part, [got], "with script off")
+            return motion_access.entrance_faults(
+                part, [got], "with script off", "show it"
+            )
 
         self.assertEqual(read(None), ([], ["p"]))
         self.assertEqual(read({"at": 0, **whole}), ([], []))
@@ -1236,6 +1238,58 @@ class Pages(unittest.TestCase):
         )
         self.assertEqual(code, 0, out + err)
         self.assertIn("vault.entrance-visible: pass", out)
+
+    def reveal(self, script, css=""):
+        return self.run_page(
+            "entrance",
+            "<style>section { height: 900px; } .js .reveal { opacity: 0; } .js .reveal.in { opacity: 1; }"
+            "@media (prefers-reduced-motion: no-preference) { .js .reveal { transition: opacity 0.4s; } }"
+            f"{css}</style><script>document.documentElement.classList.add('js')</script>"
+            "<section><h1>Top</h1></section><p class='reveal'>Hidden</p>"
+            "<script>const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;"
+            "const show = () => { const o = new IntersectionObserver((es) => es.forEach("
+            "(e) => e.isIntersecting && e.target.classList.add('in')));"
+            "document.querySelectorAll('.reveal').forEach((e) => o.observe(e)); };"
+            f"{script}</script>",
+        )
+
+    def test_an_entrance_left_hidden_under_reduced_motion_fails_802(self):
+        code, out, err = self.reveal("if (!reduced) show();")
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("p.reveal", out)
+        self.assertIn("is hidden under reduced motion", out)
+        self.assertIn("show the part when the entrance is skipped", out)
+
+    def test_an_entrance_shown_to_every_visitor_passes_802(self):
+        fade = (
+            "@media (prefers-reduced-motion: reduce) { .js .reveal, .js .reveal.in"
+            " { opacity: 1; animation: fade 0.3s; } } @keyframes fade { from { opacity: 0; } }"
+        )
+        for name, script, css in (
+            ("observer", "show();", ""),
+            ("fade", "if (!reduced) show();", fade),
+        ):
+            with self.subTest(name):
+                code, out, err = self.reveal(script, css)
+                self.assertEqual(code, 0, out + err)
+                self.assertIn("vault.entrance-visible: pass", out)
+
+    def test_a_part_absent_under_reduced_motion_is_not_judged_802(self):
+        code, out, err = self.reveal(
+            "if (reduced) document.querySelector('.reveal').remove(); else show();"
+        )
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("cannot be found on the page under reduced motion", out)
+
+    def test_a_part_swapped_for_a_still_twin_is_not_judged_802(self):
+        gone = "@media (prefers-reduced-motion: reduce) { .reveal { display: none !important; } }"
+        twin = "if (reduced) document.body.insertAdjacentHTML('beforeend', '<p>Hidden</p>'); else show();"
+        code, out, err = self.reveal(twin, gone)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("cannot be found on the page under reduced motion", out)
+        code, out, err = self.reveal("if (!reduced) show();", gone)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("is hidden under reduced motion", out)
 
     def test_a_part_hidden_without_script_is_named_beside_a_shown_sibling_955(self):
         style = (

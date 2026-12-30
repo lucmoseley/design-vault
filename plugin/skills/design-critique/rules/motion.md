@@ -480,7 +480,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 
 ### vault.entrance-visible
 - applies-when: web-surface and has-motion; every part that animates in on load or on scroll
-- question: With script off, and again with script on, every animation and transition removed and the page scrolled to its end, is each part that animates in shown in full, at its final place and full opacity?
+- question: With script off, and again with script on, every animation and transition removed and the page scrolled to its end, and again with script on under reduced motion, is each part that animates in shown in full, at its final place and full opacity?
 - answered-by: script
 - writes: state before the entrance
 - yields-to: none
@@ -488,7 +488,7 @@ Animation: brand motion's pace, length and end frame, pausing motion that starts
 - era: dated 2027-12-27
 - owner: vault
 - stage: function
-- target: Leave every part visible in the base styles, and let only the code that plays an entrance set its hidden start.
+- target: Leave every part visible in the base styles, let only the code that plays an entrance set its hidden start, and show the part when the entrance is skipped.
 - script: check-flow.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/motion-access.md#content-shows-without-its-entrance
 - ledger: NEW2-59
