@@ -412,7 +412,9 @@ def listed_in(gate, stem):
 
 
 def owed_of(folder, fixed, entries, driven):
-    answered = read(folder / "gate/answered.json")["answers"]
+    answered = read(folder / "gate/answered.json").get("answers")
+    if answered is None:
+        raise RefusedError("gate/answered.json has no answers object")
     owed, hand = {}, {}
     for name, ids in fixed.items():
         given = answered.get(name, {})
@@ -422,7 +424,10 @@ def owed_of(folder, fixed, entries, driven):
                 f"--fault {name}:{unknown[0]} is on no list of the round"
             )
         asked = [
-            q for q in ids if q not in given or given[q].get("answer") == CANNOT_MEASURE
+            q
+            for q in ids
+            if q not in given
+            or str(given[q].get("answer")).strip().lower() == CANNOT_MEASURE
         ]
         hand[name] = [q for q in asked if q in driven]
         owed[name] = [q for q in asked if q not in driven] + [OTHERS]
@@ -433,11 +438,11 @@ def before_listing(folder, listed, name, n):
     outside = [e for e in listed if not e.startswith(f"{name}/")]
     if outside:
         raise RefusedError(f"{outside[0]} is not in {name}/, so has no before render")
-    kept = [f"before-{n}/{e.removeprefix(f'{name}/')}" for e in listed]
-    kept = [e for e in kept if (folder / name / e).is_file()]
+    every = [f"before-{n}/{e.removeprefix(f'{name}/')}" for e in listed]
+    kept = [e for e in every if (folder / name / e).is_file()]
     if not kept:
         raise RefusedError(f"{name} has no image in before-{n}/")
-    return kept
+    return kept, [f"{name}: no {e}" for e in every if e not in kept]
 
 
 def facts_ends(source):
@@ -448,7 +453,7 @@ def fill_recheck(folder, told, inputs, work, *, group, asked, driven, owed, n, n
     fill_round(folder, told, inputs, work, asked=asked)
     reasons = {name: unmade_of(inputs, name, asked) for name in group}
     checked = {q: text for q, text in asked.items() if q not in driven}
-    lines = []
+    lines, gaps = [], []
     for name in group:
         listed = told["candidates"][name]
         sides = (
@@ -456,9 +461,10 @@ def fill_recheck(folder, told, inputs, work, *, group, asked, driven, owed, n, n
             ("after", folder, name),
         )
         for side, root, source in sides:
-            images = (
-                listed if side == "after" else before_listing(folder, listed, name, n)
-            )
+            images = listed
+            if side == "before":
+                images, dropped = before_listing(folder, listed, name, n)
+                gaps += dropped
             out = work / side / name
             fill_candidate(
                 root,
@@ -471,18 +477,18 @@ def fill_recheck(folder, told, inputs, work, *, group, asked, driven, owed, n, n
             )
             copy_globs(root / source, out, ["exempt.txt"])
         add_card(folder, inputs, name, work / "after" / name, asked=asked)
-        lines += [f"- {name} {asked[q]}" for q in owed[name] if q != OTHERS]
+        lines += [f"- {name} {asked.get(q, q)}" for q in owed[name] if q != OTHERS]
     (work / "faults.txt").write_text("".join(f"{line}\n" for line in lines))
     if note:
         shutil.copy(note, work / "note.md")
     known = [q for q in checked if needs_of(q) is not None]
-    missing = [
-        f"{side}: {fault}"
-        for side in ("before", "after")
-        for fault in missing_inputs(work / side, known, reasons, shared=work)
-    ]
+    missing = missing_inputs(work / "after", known, reasons, shared=work)
     if missing:
         raise RefusedError("no critic was run: " + "; ".join(missing))
+    gaps += missing_inputs(work / "before", known, reasons, shared=work)
+    if gaps:
+        (work / "before-gaps.txt").write_text("".join(f"- {gap}\n" for gap in gaps))
+    return gaps
 
 
 def unanswered_recheck(reply, owed):
@@ -520,8 +526,8 @@ def recheck_critic(works, *, model, owed):
     return whole, tokens
 
 
-def write_hand_recheck(gate, n, hand, driven):
-    out = gate / f"hand-recheck-{n}.txt"
+def write_hand_recheck(gate, stem, hand, driven):
+    out = gate / f"hand-{stem}.txt"
     out.unlink(missing_ok=True)
     if hand:
         lines = [f"{name} {driven[q]}\n" for name, ids in hand.items() for q in ids]
@@ -548,8 +554,8 @@ def recheck(folder, n, values, *, note, again):
     if not note and any(runner.PARTS_QUESTION in ids for ids in fixed.values()):
         raise RefusedError(f"a {runner.PARTS_QUESTION} fault needs --note")
     owed, hand = owed_of(folder, fixed, entries, driven)
-    write_hand_recheck(folder / "gate", n, hand, driven)
     stem = f"recheck-{n}{'-again' if again else ''}"
+    write_hand_recheck(folder / "gate", stem, hand, driven)
     wanted = {c: folder / f"gate/{stem}-{c}.json" for c in RECHECKERS}
     wanted = {c: out for c, out in wanted.items() if not out.exists()}
     if not wanted:
@@ -559,15 +565,16 @@ def recheck(folder, n, values, *, note, again):
         + sheets_of(
             folder / name,
             f"before-{n}",
-            before_listing(folder, told["candidates"][name], name, n),
+            before_listing(folder, told["candidates"][name], name, n)[0],
         )
         for name in fixed
     }
     works = {c: [] for c in wanted}
+    gaps = {}
     for group in groups_of(sheets):
         for c in wanted:
             work = child_folder(told, "-".join(group), f"{stem} {c}")
-            fill_recheck(
+            found = fill_recheck(
                 folder,
                 told,
                 inputs,
@@ -579,7 +586,10 @@ def recheck(folder, n, values, *, note, again):
                 n=n,
                 note=note,
             )
+            gaps |= dict.fromkeys(found)
             works[c].append((group, work))
+    for gap in gaps:
+        print(f"before the fix, not there, so the critics are told: {gap}")
     owe_round(folder.resolve(), told)
     ensure_canary(told["model"])
     ask = functools.partial(recheck_critic, model=told["model"], owed=owed)
