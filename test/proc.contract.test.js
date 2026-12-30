@@ -11,7 +11,7 @@ const { fakeProc, smapsLine } = require("./proc-fake");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "proc-contract-"));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-const pssMb = (proc, pid) => spawnSync("bash", ["-c", 'set -u; source "$0"; pss_mb "$1"', path.join(__dirname, "lane-readers.sh"), String(pid)],
+const readPssMb = (proc, pid) => spawnSync("bash", ["-c", 'set -u; source "$0"; pss_mb "$1"', path.join(__dirname, "lane-readers.sh"), String(pid)],
   { encoding: "utf8", env: { ...process.env, VAULT_PROC: proc } });
 
 test("the kernel's stat, Pss and SwapPss lines have the fake's shape, and run-lanes reads each as total then resident MB", async (t) => {
@@ -31,7 +31,7 @@ test("the kernel's stat, Pss and SwapPss lines have the fake's shape, and run-la
   });
   fakeProc(path.join(dir, "fake"), child.pid, { pssKb, swapPssKb });
   for (const proc of ["real", "fake"]) {
-    const r = pssMb(path.join(dir, proc), child.pid);
+    const r = readPssMb(path.join(dir, proc), child.pid);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, `${child.pid} ${Math.floor((pssKb + swapPssKb) / 1024)} ${Math.floor(pssKb / 1024)}\n`, proc);
   }

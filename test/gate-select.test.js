@@ -492,7 +492,7 @@ test("the parts vocabulary is the one rules.md lists, and every part it takes fr
 
 test("design-round §1c's three stage commands run as written on the vault's store, its parts declaration in the form gate.js reads", () => {
   const root = path.join(__dirname, "..", "plugin", "skills");
-  const section = fs.readFileSync(path.join(root, "design-round", "SKILL.md"), "utf8").split("### 1c. The building session")[1].split(/\n##? /)[0];
+  const section = fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-round", "SKILL.md"), "utf8").split("### 1c. The building session")[1].split(/\n##? /)[0];
   const commands = [...section.matchAll(/`node gate\.js list ([^`]*?) > [^`]*`/g)].map((m) => m[1]);
   assert.deepEqual(commands.map((c) => c.match(/--stage (\w+)/)?.[1]), ["direction", "build", "finish"]);
   const form = '{"declared": {<part>: <its CSS selector, or null>}}';

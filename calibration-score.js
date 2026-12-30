@@ -30,7 +30,7 @@ const path = require("path");
 const { readLog, roundFolder, ROUND_LOG, CORRECTIONS_LOG } = require("./calibration-packet.js");
 const roundLog = require("./round-log.js");
 const correctionsLog = require("./corrections-log.js");
-const { roundAsked, answerFaults, questionTexts } = require("./calibration-critic.js");
+const { readRoundAsked, answerFaults, questionTexts } = require("./calibration-critic.js");
 const { checkCalibrationLog, CRITIC_LETTERS } = require("./calibration-log.js");
 const { parseFlags } = require("./log-gate.js");
 
@@ -155,9 +155,9 @@ function main(argv) {
   let options, rounds, row, previous, failedPicks, counted;
   try {
     options = parseArgs(argv);
-    const log = (option, vaultPath, gate) => readLog(path.resolve(options[option] ?? path.join(__dirname, vaultPath)), options[option] !== null, gate);
-    const roundRows = log("round-log", ROUND_LOG, { name: "the round log", check: roundLog.checkRoundLog });
-    const corrections = log("corrections-log", CORRECTIONS_LOG, { name: "the corrections log", check: correctionsLog.checkCorrectionsLog });
+    const readOptionLog = (option, vaultPath, gate) => readLog(path.resolve(options[option] ?? path.join(__dirname, vaultPath)), options[option] !== null, gate);
+    const roundRows = readOptionLog("round-log", ROUND_LOG, { name: "the round log", check: roundLog.checkRoundLog });
+    const corrections = readOptionLog("corrections-log", CORRECTIONS_LOG, { name: "the corrections log", check: correctionsLog.checkCorrectionsLog });
     const calibrationFile = path.resolve(options["calibration-log"] ?? path.join(__dirname, CALIBRATION_LOG));
     previous = options["calibration-log"] || fs.existsSync(calibrationFile) ? fs.readFileSync(calibrationFile, "utf8") : "";
     const canary = readJson(path.join(options.answers, "canary.json"));
@@ -179,7 +179,7 @@ function main(argv) {
       if (!logged) throw new Error(`the round log holds no row for ${name}`);
       const folder = roundFolder(logged.row.project, r.tag);
       if (!folder) throw new Error(`${name}: ${JSON.stringify(logged.row.project)}'s ${JSON.stringify(r.tag)} names no packet folder — build the packet with calibration-packet.js`);
-      const asked = roundAsked(path.join(options.packet, folder));
+      const asked = readRoundAsked(path.join(options.packet, folder));
       let unchanged = [];
       if (typeof r.gate_list_then !== "string")
         faults.push(`${name}: the manifest names no gate_list_then, the look questions of the round's time, which his first pick is scored on (#232)`);

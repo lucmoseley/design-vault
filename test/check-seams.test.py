@@ -375,7 +375,7 @@ class Edges(unittest.TestCase):
     def test_no_node_exits_3_naming_it(self):
         proc = blocked(
             [SCRIPT, fixture("closed"), "--out", self.tmp.name],
-            {**os.environ, "PATH": ""},
+            {**os.environ, "PATH": "", "WFC_NODE": ""},
         )
         self.assertEqual(proc.returncode, 3, proc.stderr)
         self.assertIn("Node is not on PATH", proc.stderr)
@@ -389,7 +389,7 @@ class Edges(unittest.TestCase):
             os.chmod(node, 0o755)
             return blocked(
                 [SCRIPT, fixture("closed"), "--out", self.tmp.name],
-                {**os.environ, "PATH": bin_dir + os.pathsep + os.environ["PATH"]},
+                {**os.environ, "WFC_NODE": node},
             )
 
     def test_872_a_contacts_run_a_signal_kills_exits_2_naming_it_and_memory_for_sigkill_paired_with_a_closed_contact_passes_at_every_scale(

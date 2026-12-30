@@ -1,9 +1,10 @@
+// full-sweep-only: #917
 "use strict";
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
-const { RECORD_COUNT, storeRecords } = require("./rule-store.js");
+const { RECORD_COUNT, readStoreRecords } = require("./rule-store.js");
 
 const ROOT = path.join(__dirname, "..");
 const SKILLS = path.join(ROOT, "plugin", "skills");
@@ -38,7 +39,7 @@ function readSections(file) {
   sections.set(file, bySection);
   return bySection;
 }
-const anchors = (file) => new Set(readSections(file).keys());
+const readAnchors = (file) => new Set(readSections(file).keys());
 const REFERENCE = /\/references\/[^/]+\.md$/;
 
 const OLD_HOME = /(?<![\w-])gate\.md\b/;
@@ -54,20 +55,20 @@ test("no file a round reads names gate.md, the store's old home, save to read it
 });
 
 test("every record's reasons names a heading that exists in a file under the plugin's skills folder", () => {
-  const records = storeRecords();
+  const records = readStoreRecords();
   assert.equal(records.length, RECORD_COUNT);
   for (const q of records) {
     const { file, hash } = parseReasons(q);
     const target = path.join(SKILLS, file);
     assert.ok(fs.existsSync(target), `${q.id}: ${file} does not exist`);
-    assert.ok(hash && anchors(target).has(hash), `${q.id}: ${file} has no heading #${hash}`);
+    assert.ok(hash && readAnchors(target).has(hash), `${q.id}: ${file} has no heading #${hash}`);
   }
 });
 
 test("a reference section names every record whose reasons point at it, on its Records line where it has one, listing each omission", () => {
   const drift = [];
   let checked = 0;
-  for (const q of storeRecords()) {
+  for (const q of readStoreRecords()) {
     const { file, hash } = parseReasons(q);
     if (!REFERENCE.test(file)) continue;
     const section = readSections(path.join(SKILLS, file)).get(hash);
@@ -82,7 +83,7 @@ test("a reference section names every record whose reasons point at it, on its R
 });
 
 test("a reference section's Records line names only records whose reasons point at that section, listing each misplaced id", () => {
-  const reasons = new Map(storeRecords().map((q) => [q.id, parseReasons(q)]));
+  const reasons = new Map(readStoreRecords().map((q) => [q.id, parseReasons(q)]));
   const drift = [];
   let lines = 0;
   for (const file of walk(SKILLS, /\.md$/).filter((f) => REFERENCE.test(f))) {
@@ -109,7 +110,7 @@ test("every link the plugin makes into the store, or to rules.md, lands on a fil
       if (!resolved.startsWith(path.join(SKILLS, "design-critique", "rules"))) continue;
       links++;
       assert.ok(fs.existsSync(resolved), `${path.relative(ROOT, file)} links ${href}, which does not exist`);
-      if (hash) assert.ok(anchors(resolved).has(hash), `${path.relative(ROOT, file)} links ${href}, which has no such heading`);
+      if (hash) assert.ok(readAnchors(resolved).has(hash), `${path.relative(ROOT, file)} links ${href}, which has no such heading`);
     }
   }
   // measured 10 at #265
