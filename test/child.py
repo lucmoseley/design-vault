@@ -20,8 +20,8 @@ SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "child-site")
 DUMP_S, GRACE_S = 2, 10
 # guess, #431
 WATCH_S = 0.1
-# measured: 8 workers run past run-lanes.sh's lane room, #656
-WORKERS = 4
+# guess, #656
+CHROMIUM_WORKERS = 4
 # guess, #431
 SLACK_S = 1
 # guess, #431
@@ -411,14 +411,14 @@ def work_items(suite):
             yield from ([n] for n in names)
 
 
-HELD = contextlib.ExitStack()
+CLOSED_BY_MAIN = contextlib.ExitStack()
 
 
 def per_process(opening):
     # #752
     @functools.cache
     def resource():
-        return HELD.enter_context(opening())
+        return CLOSED_BY_MAIN.enter_context(opening())
 
     return resource
 
@@ -525,4 +525,4 @@ def main(*, workers=1, tests=None, **kwargs):
         else:
             unittest.main(module="__main__", testRunner=Runner, **kwargs)
     finally:
-        HELD.close()
+        CLOSED_BY_MAIN.close()

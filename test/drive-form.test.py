@@ -447,4 +447,4 @@ class Values(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main(workers=child.WORKERS)
+    child.main(workers=child.CHROMIUM_WORKERS)
