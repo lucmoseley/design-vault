@@ -24,6 +24,7 @@ FIXTURES = os.path.join(HERE, "fixtures", "access")
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
 from progress_lines import counted, ticks  # noqa: E402
+import lane_width  # noqa: E402
 import page_clock  # noqa: E402
 import refused_styles  # noqa: E402
 
@@ -32,6 +33,7 @@ REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements
 
 SCRIPTS = os.path.dirname(SCRIPT)
 sys.path.insert(0, SCRIPTS)
+import runner  # noqa: E402
 import siblings  # noqa: E402
 
 maths = siblings.load(SCRIPTS, "access-pixels.py")
@@ -114,7 +116,6 @@ KEYS = {
     "vault.focus-colour-kept": "#focus-colour-kept",
     "vault.focus-visible": "#focus-visible",
 }
-PARALLEL = 4  # guess, #501; 8 measured ~2.2 GiB, past run-lanes.sh's lane room, #656
 SCRATCH = tempfile.TemporaryDirectory()
 REFUSED = ("covered", "resting-faint")
 DONE = {}
@@ -129,7 +130,11 @@ def setUpModule():
         )
     wall, prelude.CLOCK = prelude.CLOCK, page_clock.PageClock()
     try:
-        with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
+        granted = os.environ.get("VAULT_SUITE_MB")
+        lanes = lane_width.width(
+            runner.free_mb(), granted and int(granted), os.cpu_count()
+        )
+        with concurrent.futures.ThreadPoolExecutor(lanes) as pool:
             runs = [pool.submit(check, name) for name in RUNS]
             for read in READS:
                 read.future = pool.submit(read.run)

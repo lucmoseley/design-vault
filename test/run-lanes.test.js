@@ -155,6 +155,15 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     await lanes(5, { peak: 3 });
   });
 
+  test("each suite reads in VAULT_SUITE_MB what its lane was charged (#770)", async () => {
+    const kept = keptFor(2000);
+    const suite = "printenv VAULT_SUITE_MB";
+    const times = keepPeaks(fs.mkdtempSync(path.join(dir, "granted-")), [suite], kept);
+    const proc = await run([suite], { VAULT_SUITE_TIMES: times });
+    assert.equal(proc.status, 0, proc.stderr + proc.stdout);
+    assert.match(proc.stdout, new RegExp(`^${Math.floor((kept * (100 + MARGIN_PCT)) / 100)}$`, "m"));
+  });
+
   test("VAULT_SUITE_LANES=1 runs one suite at a time", async () => {
     await lanes(3, { env: { VAULT_SUITE_LANES: "1" }, peak: 1 });
   });

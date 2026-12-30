@@ -40,6 +40,7 @@ python3 test/check-layout.test.py	chromium
 python3 test/layout-loads.test.py	chromium
 python3 test/layout-spacing.test.py	chromium
 python3 test/check-access.test.py	images chromium
+python3 test/lane-width.test.py
 python3 test/check-access-contrast.test.py	images chromium
 python3 test/check-access-pointer.test.py	images chromium
 python3 test/check-access-schemes.test.py	images chromium
