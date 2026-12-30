@@ -482,15 +482,51 @@ class HungCalls(unittest.TestCase):
         self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
         self.assertEqual(self.exits(work), ((2, None), ""))
 
+    def test_calls_each_shorter_than_the_window_never_add_up_to_a_hang_813(self):
+        def work():
+            with runner.chromium() as browser:
+                page = browser.new_page()
+                for _ in range(5):
+                    page.evaluate("new Promise(done => setTimeout(done, 400))")
+
+        with mock.patch.object(runner.CallWatch, "_rendering", return_value=False):
+            got, err = self.exits(work)
+        self.assertEqual(got, (None, None), err)
+
+    def test_a_persistent_context_slow_to_launch_is_left_to_finish_813(self):
+        folder = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, folder, ignore_errors=True)
+
+        def work():
+            with runner.chromium() as browser:
+                (pid,) = proc_tree.browsers_under(os.getpid())
+                slow = os.path.join(folder, "slow")
+                with open(slow, "w") as f:
+                    f.write(
+                        f"#!/bin/sh\nsleep {PAST_WINDOW_S}\n"
+                        f'exec "{os.readlink(f"/proc/{pid}/exe")}" "$@"\n'
+                    )
+                os.chmod(slow, 0o755)
+                browser.browser_type.launch_persistent_context(
+                    os.path.join(folder, "profile"), executable_path=slow
+                )
+
+        with mock.patch.object(runner.CallWatch, "_rendering", return_value=False):
+            got, err = self.exits(work)
+        self.assertEqual(got, (None, None), err)
+
     def test_a_wait_on_a_second_browser_from_its_driver_exits_7_naming_it_729(self):
-        answer = threading.Event()
+        answer, asked = threading.Event(), threading.Event()
 
         class Held(localhost.Quiet):
             @typing.override
             def do_GET(self):
                 if self.path == "/held":
+                    asked.set()
                     answer.wait(CASE_LIMIT_S)
                     return
+                # #813
+                answer.wait(PAST_WINDOW_S)
                 self.send_response(200)
                 self.send_header("content-type", "text/html")
                 self.end_headers()
@@ -512,7 +548,9 @@ class HungCalls(unittest.TestCase):
 
         call = {}
         # #729
-        with mock.patch.object(runner.CallWatch, "_rendering", return_value=False):
+        with mock.patch.object(
+            runner.CallWatch, "_rendering", side_effect=lambda _: not asked.is_set()
+        ):
             got, err = self.exits(work)
         self.assertEqual(got, (None, 7), err)
         self.assertRegex(
