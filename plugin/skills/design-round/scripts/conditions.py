@@ -90,6 +90,8 @@ SCHEMES = ("light", "dark")
 SCHEME_UNSET = "light"
 POINTERS = ("coarse", "fine")
 BLOCKABLE = ("script", "image")
+# guess, #778: about 130,000 px at a phone's 664, three times the longest page seen (#836)
+SCREENS_MOST = 200
 
 DIRECTION_JS = r"""
 (() => {
@@ -101,6 +103,12 @@ DIRECTION_JS = r"""
     observer.disconnect();
   }).observe(document, { childList: true });
 })();
+"""
+
+
+EVERY_JS = r"""
+  const every = (within) => [...within.querySelectorAll('*')].flatMap((el) =>
+    [el, ...(el.shadowRoot ? every(el.shadowRoot) : [])]);
 """
 
 
@@ -265,6 +273,12 @@ def family_by_failed_face(page):
         return {}
     texts = [text for _, text in sheets.attached(page)]
     return dict(page.evaluate(FAILED_FACES_JS, texts))
+
+
+def endless():
+    return runner.UnmeasurableError(
+        [f"runs past {SCREENS_MOST} screens, so it may never end"]
+    )
 
 
 def never_loaded(name):

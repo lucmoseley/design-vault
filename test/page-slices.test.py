@@ -271,7 +271,7 @@ class Slices(unittest.TestCase):
           });
         """
         self.slice(page(stripes(400), script=script), code=6)
-        self.assertIn(f"runs past {slicer.MAX_SLICES} screens", self.said)
+        self.assertIn(f"runs past {slicer.conditions.SCREENS_MOST} screens", self.said)
 
     def test_phone_slices_share_a_sheet_at_full_size(self):
         got = self.slice(page(stripes(1000)), LAPTOP, PHONE)
