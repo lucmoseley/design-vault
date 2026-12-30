@@ -1,4 +1,5 @@
 import collections
+import hashlib
 import io
 import math
 import os
@@ -127,6 +128,12 @@ class Frame:  # #842
             raise LookupError(f"no region kept of this shot holds {rect}")
         crop, (x, y) = self._crops[hit[0]], b[hit[0], :2]
         return crop[top - y : bottom - y, left - x : right - x]
+
+    def digest(self):  # #841
+        h = hashlib.sha256(repr((self.shape, self._boxes.tolist())).encode())
+        for crop in self._crops:
+            h.update(crop.tobytes())
+        return h.digest()
 
     def paired(self, other, f):
         if not np.array_equal(self._boxes, other._boxes):

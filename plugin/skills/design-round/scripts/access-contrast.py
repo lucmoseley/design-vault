@@ -861,9 +861,17 @@ def mark_parts(page, parts, absent):
 Shots = collections.namedtuple("Shots", "drawn glyph boxed taken")
 
 
-def _shots(page, photo, icons=()):
-    rects = [c["rect"] for c in [*photo, *icons] if not c.get("why")]
+def _shots(page, photo, icons=(), *, cache):
+    read = [c for c in [*photo, *icons] if not c.get("why")]
+    rects = [c["rect"] for c in read]
     drawn = shoot(page, rects, RING_REACH)
+    # #841
+    state = (
+        drawn.digest(),
+        tuple((c["subject"], tuple(c["rect"]), bool(c.get("box"))) for c in read),
+    )
+    if state in cache:
+        return cache[state]
     glyph = _recoloured(page, GLYPH_CSS, rects)
     boxed = (
         _recoloured(page, BOX_CSS, rects) if any(c.get("box") for c in photo) else None
@@ -875,7 +883,8 @@ def _shots(page, photo, icons=()):
     ):
         return None
     taken = glyph if boxed is None else glyph.paired(boxed, np.logical_or)
-    return Shots(drawn, glyph, boxed, taken)
+    cache[state] = Shots(drawn, glyph, boxed, taken)
+    return cache[state]
 
 
 Measured = collections.namedtuple("Measured", "subject where figure")
@@ -915,7 +924,7 @@ def _press(page, handle, *, deck, dot):
     return settled
 
 
-def _slide_pass(fresh, parts, absent):
+def _slide_pass(fresh, parts, absent, cache):
     from playwright.sync_api import Error as PlaywrightError
 
     sightings, unread = [], []
@@ -927,6 +936,7 @@ def _slide_pass(fresh, parts, absent):
             functools.partial(mark_parts, deck_page, parts, absent),
             sightings=sightings,
             unread=unread,
+            cache=cache,
         )
     except PlaywrightError as err:
         first = (str(err).strip().splitlines() or [""])[0]
@@ -940,7 +950,7 @@ def _slide_pass(fresh, parts, absent):
     return sightings, unread
 
 
-def _slide_sightings(page, mark, *, sightings, unread):
+def _slide_sightings(page, mark, *, sightings, unread, cache):
     page.evaluate(STAY_ON_PAGE_JS)
 
     def read(subject, where, held):
@@ -950,7 +960,7 @@ def _slide_sightings(page, mark, *, sightings, unread):
             )
             return
         photo = mark()["photo"]
-        shots = _shots(page, photo) if photo else None
+        shots = _shots(page, photo, cache=cache) if photo else None
         if photo and shots is None:
             unread.append(
                 f"the page changed size between its shots {where}, so its controls were not read"
@@ -1086,9 +1096,10 @@ def measure(page, table, *, parts, absent, texts, fresh):
         for s in got["strayCharts"]
     )
 
+    cache = {}
     glyphs = got["photo"] + got["iconOnly"]
     if glyphs:
-        shots = _shots(page, got["photo"], got["iconOnly"])
+        shots = _shots(page, got["photo"], got["iconOnly"], cache=cache)
         if shots is None:
             for q in (photo, ladder):
                 q.unmeasured.append(
@@ -1210,7 +1221,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
     page.evaluate(STRIP_JS)
 
     if any(d["media"] for d in got["slides"]):
-        more, unread = _slide_pass(fresh, parts, absent)
+        more, unread = _slide_pass(fresh, parts, absent, cache)
         on_photo += more
         photo.unmeasured.extend(unread)
     readings += _photo_verdict(photo, on_photo, table)
