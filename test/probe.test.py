@@ -1704,7 +1704,7 @@ class ScrollReveals(unittest.TestCase):  # #929
 
     def test_text_a_slow_request_brings_is_judged(self):
         class Slow(localhost.Quiet):
-            def do_GET(self):
+            def do_GET(self):  # noqa: N802
                 late = self.path == "/late"
                 if late:
                     time.sleep(0.4)
