@@ -287,7 +287,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.inverse-surface-look
 - applies-when: web-surface; every snackbar and toast that holds an action
 - question: Is the action in each snackbar or toast set in the inverse primary, the theme's primary as it reads on the inverse surface?
-- answered-by: look
+- answered-by: builder
 - writes: passing message action colour
 - yields-to: vault.inverse-surface
 - source: Material 3: the snackbar's container `colorSurfaceInverse`, label `colorOnSurfaceInverse` and action `colorPrimaryInverse` (material-components-android, docs/components/Snackbar.md), and the plain tooltip's `InverseSurface` container with `InverseOnSurface` text (androidx Compose Material 3, PlainTooltipTokens), both as read Oct 2026; strength: design-system guidance
@@ -399,7 +399,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.surface-layers
 - applies-when: web-surface; every container fill: page ground, card, panel, well
 - question: Does every container fill come from a small set of named surface levels (page ground, container, nested container, and a sunken well where one is used), a container nested in another taking the next level rather than its parent's tone, a sunken well used only on the default level as a backdrop that groups content such as a board's columns and never inside a raised or overlay surface, and any border on a level taking the border paired with that level?
-- answered-by: look
+- answered-by: builder
 - writes: surface tone level
 - yields-to: vault.surface-shadow, vault.dark-raise, vault.dark-elevation, vault.border-fill, level 2
 - source: Carbon Design System, Color, Usage (updated Sep 2026): "There are four layers within a theme: base layer, layer 01, layer 02, and layer 03. Layers stack one on top of the other in a set order"; "Border tokens however, pair with its same number"; Material 3 tonal surface container roles, five from lowest to highest, used "instead of elevation overlays" (material-components-android Color.md, as read Oct 2026); Atlassian Design, Elevation (as read Nov 2026), sunken "creates a backdrop (or well) where other content sits", "Only use sunken surfaces on the default surface level. Don't apply sunken elevations on raised or overlay elevations"; strength: design-system guidance
@@ -414,7 +414,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.card-type
 - applies-when: web-surface; every set of like cards: one list, grid or carousel
 - question: Does a card take a treatment unlike the rest of its set only where it is a different kind of thing?
-- answered-by: look
+- answered-by: builder
 - writes: card treatment
 - yields-to: vault.card-treatment, vault.depth, vault.carry-contain, level 2
 - source: Material 3 Cards (material-components-android Card.md, as read Oct 2026): elevated, filled and outlined cards provide "the same legibility and functionality, so the type you use depends on style alone"; NN/g, Harley, "Similarity Principle in Visual Design" (2020): elements that look similar "are perceived as related, while elements that appear dissimilar are perceived as belonging to separate groups"; Polaris, Creating depth: "Use consistent shadow and bevel styles across your interface"; strength: design-system guidance
@@ -446,7 +446,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.glass-dimming
 - applies-when: web-surface; every clear, highly translucent glass layer over photos, video or other bright media
 - question: Where a clear glass layer floats over bright media, does a dark dimming layer of about 35% opacity sit behind it, and is none added over media already dark or with its own dimming?
-- answered-by: look
+- answered-by: builder
 - writes: glass dimming layer
 - yields-to: vault.contrast, vault.glass, level 2
 - source: Apple HIG Materials, Liquid Glass (page updated Sep 2025, as read Oct 2026): for the clear variant, "If the underlying content is bright, consider adding a dark dimming layer of 35% opacity"; "If the underlying content is sufficiently dark ... you don't need to apply a dimming layer"; strength: platform guidance
@@ -627,7 +627,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.region-ground
 - applies-when: web-surface; every persistent region of an app or signed-in tool: sidebar, rail, toolbar, panel, and the frame around the content
 - question: Does the content sit on the default surface, each persistent sidebar, rail, toolbar or panel either sharing it behind a divider or one neutral level apart, and does a region change its ground across screen widths only where it becomes another component, such as a rail turning into a bottom bar or a docked panel into a drawer?
-- answered-by: look
+- answered-by: builder
 - writes: region ground
 - yields-to: vault.region-fill, vault.bar-ground, vault.surface-layers, level 2
 - source: material-components-android component docs (as read Nov 2026), NavigationRail on `colorSurface`, BottomNavigation on `colorSurfaceContainer`, NavigationDrawer on `colorSurfaceContainerLow`; androidx Compose NavigationSuiteScaffold (source, Nov 2026; NavigationSuiteDefaults reference updated 18 Nov 2026): the scaffold swaps a NavigationBar at compact width for a NavigationRail above it, each on its own default, "NavigationSuiteColors with the provided colors for the container color, according to the Material specification", while the content keeps one `containerColor`, "the background of the navigation suite scaffold, including the passed [content] composable", `colorScheme.background` at every width; impeccable 4.5.0 `operate.md`, "A second neutral layer for sidebars, toolbars, and panels"; Shopify Polaris, Creating depth (changed 15 Jan 2024), "Don't use bright or contrasting colors for container backgrounds or borders"; Polaris, Using color, "Multiple background colors can exist in the same viewport only if they exist side by side"; strength: design-system guidance
@@ -706,7 +706,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 ### vault.card-image-tint
 - applies-when: web-surface; every set of repeated cards that each carry an image
 - question: Where repeated cards each take a tint from their own image, is the tint a low-chroma container tone drawn from the image's source colour with the card's text measured on it, used only where the image is the item's identity (an album, a place, a video), and never where a tint could read as a status or a category?
-- answered-by: look
+- answered-by: builder
 - writes: card tint from image
 - yields-to: vault.colour-distance, vault.contrast, vault.surface-layers
 - source: material-components-android Color.md (changed 26 Aug 2024), content-based colour from "album artwork, a brand logo, or a video tile", "Specific tones are mapped into specific color roles"; Shopify Polaris, Creating depth (changed 15 Jan 2024), "Don't use bright or contrasting colors for container backgrounds or borders"; the status and category exclusion is the house's; strength: design-system guidance

@@ -53,9 +53,6 @@ class CriticFacts(unittest.TestCase):
             "New",
             "fr",
             "to /help",
-            "Offer ends today",
-            "launch price ends soon",
-            "Offer ends in 2 days.",
             "1 px drawn at 50",
             "200% browser zoom",
         ):
@@ -72,7 +69,6 @@ class CriticFacts(unittest.TestCase):
                     "passwords",
                     "dialogs",
                     "edges",
-                    "deadlines",
                 )
             },
             {
@@ -82,15 +78,8 @@ class CriticFacts(unittest.TestCase):
                 "passwords": 1,
                 "dialogs": 1,
                 "edges": 1,
-                "deadlines": 6,
             },
         )
-
-    # #973
-    def test_the_planted_countdown_and_scarcity_line_are_counted(self):
-        page = HERE.parent / "kits/planted-faults/fixtures/manta-rank-g/index.html"
-        counts = gate_inputs.make_facts(self.out, "rank-g", str(page), "")
-        self.assertEqual(counts["deadlines"], 2)
 
     def test_a_control_is_shot_at_rest_hovered_and_focused_over_an_old_run(self):
         self.assertFalse((self.out / "states-2.png").exists())

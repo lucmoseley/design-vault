@@ -25,7 +25,7 @@ const clash = (lines, a, b) => {
 };
 const fixtureClashes = () => clashLines(list(["--asset", "web-surface"], FIXTURE_GATES).out);
 
-const BRAND_MOTION_ONLY = ["vault.flow-script", "vault.flow-code", "vault.fall-script", "vault.flow-look", "vault.length-range", "vault.length", "vault.end-frame"];
+const BRAND_MOTION_ONLY = ["vault.flow-script", "vault.flow-code", "vault.fall-script", "vault.length-range", "vault.length", "vault.end-frame"];
 
 test("list keeps the motion questions only for an asset with brand motion, not for interface motion alone (#158, #183)", () => {
   const still = list(["--asset", "web-surface"]);
@@ -58,14 +58,6 @@ test("list keeps the focal box's crop question for brand art and a web surface a
   const { ASSET_CLASSES } = require(FORM);
   const holding = ASSET_CLASSES.filter((asset) => ids(list(["--asset", asset]).out).includes("vault.focal-crop"));
   assert.deepEqual(holding.sort(), ["brand-art", "web-surface"]);
-});
-
-test("list gives the critics the ruled-palette and plain-headline questions for brand art alone (#344)", () => {
-  const { ASSET_CLASSES } = require(FORM);
-  const listed = ASSET_CLASSES.map((asset) => [asset, ids(list(["--asset", asset, "--look"]).out)]);
-  for (const id of ["vault.render-palette-look", "vault.headline-plain-look"]) {
-    assert.deepEqual(listed.filter(([, held]) => held.includes(id)).map(([asset]) => asset), ["brand-art"], id);
-  }
 });
 
 test("list matches an and-joined condition only when every term holds, and an or-joined one when any does", () => {
@@ -231,4 +223,16 @@ test("list refuses bad usage with exit 2, saying why on stderr", () => {
     assert.match(r.err, why);
     assert.match(r.err, /usage: node gate\.js check /);
   }
+});
+
+test("a project question writing what a vault builder record writes is still listed as a clash (#1016)", () => {
+  const { writeText } = gateScratch("gate-list-builder-");
+  const rule = ["### demo.action", "- applies-when: any; each view", "- question: Does demo.action hold?", "- answered-by: look",
+    "- writes: primary action", "- yields-to: none", "- source: a made-up rule; strength: client brief", "- era: timeless", "- owner: demo"];
+  const project = writeText("project.md", `# A project gate\n\n${rule.join("\n")}\n`);
+  const { status, out } = list(["--asset", "web-surface", "--fact", "has-cta"], [VAULT_GATE, project]);
+  assert.equal(status, 0, out);
+  const found = clashLines(out).filter((l) => l.includes("vault.primary-action"));
+  assert.equal(found.length, 1, clashLines(out).join("\n"));
+  assert.match(found[0], /\d+\. demo\.action/);
 });

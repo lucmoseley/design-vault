@@ -51,10 +51,11 @@ function yieldsTo(a, b) {
   return unread ? null : false;
 }
 
-function clashes(questions) {
+function clashes(questions, targets) {
   const found = [];
   questions.forEach((a, i) => {
-    for (const b of questions.slice(i + 1)) {
+    const unasked = a.fields.owner.value === "vault" ? [] : targets;
+    for (const b of [...questions.slice(i + 1), ...unasked]) {
       if (a.fields.writes.value !== b.fields.writes.value) continue;
       const [ab, ba] = [yieldsTo(a, b), yieldsTo(b, a)];
       if (ab !== null && ba !== null && ab !== ba) continue;
@@ -86,12 +87,14 @@ const assetRecords = (files, asset, facts, staged) =>
     .filter((q) => applies(q.fields["applies-when"].value, asset, facts));
 
 function listGates(files, asset, facts, staged = false) {
-  const kept = assetRecords(files, asset, facts, staged).filter((q) => isGateQuestion(q, staged));
+  const records = assetRecords(files, asset, facts, staged);
+  const kept = records.filter((q) => isGateQuestion(q, staged));
+  const targets = records.filter((q) => answererOf(q) === "builder" && q.fields.owner.value === "vault");
   const look = kept.filter((q) => answererOf(q) === "look" || isScriptOwed(q));
   const answered = kept.filter((q) => !look.includes(q));
   const numbered = [...look, ...answered];
   numbered.forEach((q, i) => (q.n = i + 1));
-  return { look, answered, clashes: clashes(numbered) };
+  return { look, answered, clashes: clashes(numbered, targets) };
 }
 
 const hasStage = (q) => STAGES.includes(q.fields.stage?.value);
@@ -643,7 +646,8 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
   console.log("\nClashes, for the reveal or the look request:\n");
   if (!found.length) return console.log("None.");
   for (const { a, b, yielding, reason, winner } of found) {
-    const pair = `${a.n}. ${a.id} and ${b.n}. ${b.id} both write ${a.fields.writes.value} and ${YIELDING[yielding]}`;
+    const named = (q) => (q.n ? `${q.n}. ${q.id}` : q.id);
+    const pair = `${named(a)} and ${named(b)} both write ${a.fields.writes.value} and ${YIELDING[yielding]}`;
     if (winner) console.log(`- Settled by precedence (${SETTLED[reason]}): ${pair}; ${winner.id} stands.`);
     else {
       console.log(`- For the founder (${FOR_FOUNDER[reason].replace("{owner}", a.fields.owner.value)}): ${pair}.`);

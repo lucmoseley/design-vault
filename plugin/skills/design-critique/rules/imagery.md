@@ -170,10 +170,10 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.baked-ui-look
 - applies-when: brand-art; every render
 - question: Is the render free of anything a viewer would read or press painted into it: words or letter-like marks, however small or garbled, logos, buttons, controls and invented figures or data?
-- answered-by: look
+- answered-by: builder
 - writes: baked
 - yields-to: level 2
-- source: design-round §6's rule that copy, controls and data stay live, never baked into an image (spec #324, user stories 3 and 30); a look question rather than a script because PaddleOCR's PP-OCRv4 text detector flagged at least 18 of 64 clean images at every setting that found the text on #262's fixtures (#327, docs/research/baked-text-trial.md); strength: house ruling for the rule, a measurement for not answering it by script
+- source: design-round §6's rule that copy, controls and data stay live, never baked into an image (spec #324, user stories 3 and 30); judged by eye rather than by a script because PaddleOCR's PP-OCRv4 text detector flagged at least 18 of 64 clean images at every setting that found the text on #262's fixtures (#327, docs/research/baked-text-trial.md); strength: house ruling for the rule, a measurement for not answering it by script
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -185,7 +185,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.headline-plain-look
 - applies-when: brand-art; every render whose brief leaves an area plain for a headline
 - question: Inside the area the headline will take, is the art plain at the scale of a letter, with no object, edge or fine texture under it, a smooth gradient counting as plain?
-- answered-by: look
+- answered-by: builder
 - writes: plain area
 - yields-to: level 2
 - source: #338's research (docs/research/render-palette-plain-area.md §2): texture masks letters most in a band of sizes scaled to the strokes (Majaj et al. 2002) and the global masking index (Scharff, Hill & Ahumada 2000) misreads a smooth painted gradient as texture; no study or standard sets a texture limit for text over an image, so the line is the critic's judgement, no number having been found (#339 closed not planned; #350 ruled no look test); strength: published research for what to look at, the critic's judgement for the line
@@ -216,7 +216,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-use
 - applies-when: web-surface; every icon on the page other than a logo
 - question: Does each icon mark an action or a piece of information a visitor looks for (a phone number, a download, a share) rather than decorate, take the conventional symbol for that one meaning and no other, and carry a visible text label, save the few icons nearly everyone knows (home, print, the magnifier for search) and the icon-only controls `vault.carry-act` allows, each with an accessible name?
-- answered-by: look
+- answered-by: builder
 - writes: icon use
 - yields-to: vault.carry-act, level 2
 - source: GOV.UK Design System, Images, Icons (updated March 2023, as read Oct 2026): "Avoid using icons in most cases. People can understand a single icon to mean different things", "helpful to include a visible text label alongside any icons", "Do not use a single icon to represent more than one thing"; USWDS Icon: "Use icons only in a common or conventional way"; Apple HIG Icons (9 Jun 2025): "familiar visual metaphors" and standard symbols for common actions; NN/g, Harley, "Icon Usability" (2014): only home, print and search are near-universal, and "Icons Need a Text Label"; strength: design-system guidance
@@ -231,7 +231,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-market
 - applies-when: web-surface; every icon on a page served in more than one language or market
 - question: Does each icon avoid hand gestures, body parts, flags, religious symbols and objects found in only one country (a US roadside mailbox rather than a letter), and where a mark reads otherwise in a target market (a check mark, which can mean incorrect in Japan), take that market's form or a text label?
-- answered-by: look
+- answered-by: builder
 - writes: icon symbol by market
 - yields-to: vault.icon-use, level 2
 - source: Microsoft Learn, Globalization, Using Images and Icons (26 Mar 2024, as read Nov 2026): "consider whether the symbol has the same meaning in all target markets", "where possible, avoid flags", "Avoid using gestures or anatomical symbols to represent concepts as the meaning might not be conveyed correctly in target markets", the US mailbox "superseded by the letter symbol"; W3C, Ishida, "Designing for International Users" (2007), slide 52: the check mark "In some countries, however, such as Japan, it can indicate 'incorrect'. Japanese often convert check marks to circles", slide 55: gestures "should be used with extreme care"; Apple HIG Right to left (as read Nov 2026): "Don't flip logos or universal signs and marks"; strength: design-system guidance
@@ -246,7 +246,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.rating-star
 - applies-when: web-surface; every rating shown as a row of symbols
 - question: Is each rating drawn as stars, with the star standing for no other meaning on the page, such as a favourite or a save?
-- answered-by: look
+- answered-by: builder
 - writes: rating symbol
 - yields-to: vault.icon-use, level 2
 - source: Apple HIG, Rating indicators (new 23 Sep 2022, as read Nov 2026): "The star is a very recognizable ranking symbol, and people may not associate other symbols with a rating scale"; Microsoft Learn, Globalization, Using Images and Icons (26 Mar 2024, as read Nov 2026): GUIs "have now settled on several symbols that are broadly understood, including ... a star for favorites"; GOV.UK Design System, Images, Icons (updated March 2023, as read Oct 2026): "Do not use a single icon to represent more than one thing"; strength: design-system guidance
@@ -278,7 +278,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-fill
 - applies-when: web-surface; every interface icon with an outline and a filled form
 - question: Does each icon take its outline form by default, beside text, in toolbars and lists, and its filled form only for a selected or current item (the current tab or nav item) or the few statuses that must draw the eye, never filled throughout?
-- answered-by: look
+- answered-by: builder
 - writes: icon fill
 - yields-to: vault.current-icon, vault.carry-select, level 2
 - source: Apple HIG SF Symbols (updated Jul 2025, as read Oct 2026): outline "works well in toolbars, lists, and other places where you display a symbol alongside text"; "use the fill variant to indicate selection"; "an iOS tab bar prefers the fill variant, whereas a toolbar takes the outline variant"; Google for Developers, Material Symbols guide (2024): the fill axis renders "both unfilled and filled states. To convey a state transition, use the fill axis"; Atlassian Lozenge: "Use filled icons intentionally to draw user attention ... Don't overuse filled icons"; strength: design-system guidance
@@ -294,7 +294,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-fill-dark
 - applies-when: web-surface; every interface icon with an outline and a filled form on a page with a dark appearance or dark ground
 - question: On the dark appearance, does each icon keep the outline or filled form its role gives it on the light one, with any change for the dark ground made by colour or a lighter stroke rather than by switching outline icons to filled?
-- answered-by: look
+- answered-by: builder
 - writes: icon fill on dark
 - yields-to: vault.icon-fill, vault.stroke-weight, level 2
 - source: Apple HIG SF Symbols (as read Nov 2026): "the view that displays a symbol determines whether to use outline or fill", symbols "automatically adapt to ... appearance modes like vibrancy and Dark Mode" through system colours; Apple HIG Dark Mode (as read Nov 2026): "Symbols work well in both appearance modes when you use dynamic colors to tint them"; Google for Developers, Material Symbols guide (updated 26 Sep 2024): fill "To convey a state transition", and "To reduce glare for a light symbol on a dark background, use a low grade"; strength: design-system guidance
@@ -327,7 +327,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.image-earns
 - applies-when: web-surface; every photo and illustration on the page that is not an icon or the logo
 - question: Does each image carry information the visitor uses (the product, the place, the real person, the evidence) or a feeling the brief names, none being generic stock or AI filler set to fill space?
-- answered-by: look
+- answered-by: builder
 - writes: image presence
 - yields-to: level 2
 - source: NN/g, Nielsen, "Photos as Web Content" (2010, reviewed 13 Aug 2026, as read Oct 2026): users "pay close attention to photos and other images that contain relevant information", ignore "fluffy pictures used to 'jazz up' web pages", "pure filler", and gave real staff portraits more time than longer bios; strength: domain evidence
@@ -342,7 +342,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.map-list
 - applies-when: web-surface; a results page for things a visitor compares by place (stays, venues, shops), at widths with room for two columns
 - question: Does the results page show the list beside an interactive map in one view on the page itself, not the map in a separate tab or an overlay?
-- answered-by: look
+- answered-by: builder
 - writes: map and list layout
 - yields-to: none
 - source: Baymard, Collins, "The Optimal Layout for Hotel & Property Rental Search Results" (8 Feb 2022, as read Oct 2026): a "'Split View' layout containing the property listings side by side with an interactive map", directly on the results page and never in an overlay; 65% of users on list-default sites did not use a map, 95% used Hilton's split view; mobile not tested; strength: domain evidence
@@ -471,7 +471,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.rtl-icons
 - applies-when: web-surface; every icon on a page in a right-to-left language, rendered with `dir="rtl"`
 - question: In the right-to-left render, are icons showing reading direction or forward and back movement mirrored (back, next, previous, a text-lines icon, a volume slider), while logos, check marks, slashes, clocks and clockwise arrows, right-handed objects such as a search glass, and media playback buttons and their progress bar keep their left-to-right form?
-- answered-by: look
+- answered-by: builder
 - writes: icon mirroring
 - yields-to: vault.rtl-fixed-icons
 - source: Apple HIG, Right to left, Interface icons and Controls (as read Oct 2026): flip icons for text or reading direction and forward or backward motion, "Don't flip logos or universal signs and marks", avoid flipping real-world objects such as clocks, keep a slash; Material Design 1, Bidirectionality (m1.material.io): mirror back and forward buttons and icons showing forward movement, never clocks, refresh, history, right-handed objects or slashes, and "Do not mirror media playback buttons and the media progress indicator"; strength: design-system guidance
@@ -616,7 +616,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.illustration-detail
 - applies-when: any; every illustration the asset draws or commissions
 - question: Does each illustration use as few elements as carry its message, in flat fills from the palette or its tints, with no shadow or gradient save to show depth or a telling feature, and the same line widths, radii and colours across a set?
-- answered-by: look
+- answered-by: builder
 - writes: illustration detail
 - yields-to: level 2
 - source: GOV.UK Design System, Images, "Creating illustrations" (as read Oct 2026): "Use as few visual elements as possible to communicate your message", "Use flat blocks of colour", "Avoid using shadows or gradients, except when needed to show a distinctive feature of an object or to communicate layering or depth", consistent "colours, line widths and border radiuses"; strength: design-system guidance
@@ -664,7 +664,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.card-over-image
 - applies-when: web-surface; every card set over a photograph, video or busy ground
 - question: Does each card over an image take an opaque fill, rather than separating from the image by a hairline, a shadow, a blur or a translucent tint?
-- answered-by: look
+- answered-by: builder
 - writes: card over an image
 - yields-to: vault.text-on-photo, vault.contrast, vault.edge-over-image, level 2
 - source: W3C Understanding SC 1.4.11 (WCAG 2.2, as read Nov 2026): a component whose "visible content (such as text ...)" identifies it needs no boundary, and a varied ground is tested at "the least contrasting area"; Apple HIG Materials (as read Nov 2026): "Thicker materials, which are more opaque, can provide better contrast for text", the regular variant "when background content might create legibility issues", and "a dark dimming layer of 35% opacity" over bright content; strength: design-system guidance, applying WCAG 2.2 SC 1.4.11
@@ -820,7 +820,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-detail
 - applies-when: web-surface; every interface icon, at the size it is shown
 - question: At the size it is shown, does each icon read at a glance from a few simple shapes, with no inner gap closing up and no fine part blurring into a dark patch?
-- answered-by: look
+- answered-by: builder
 - writes: icon detail
 - yields-to: level 2
 - source: Atlassian, Iconography (as read Dec 2026): "the minimum detail required to express a metaphor"; Apple HIG, Icons (as read Dec 2026): "Too many details can make an interface icon confusing or unreadable", with fewer parts in the smaller drawing; Lucide, Icon design principles (as read Dec 2026): at least 2 px between parts on a 24 px canvas, and a blur test for areas "that turn dark"; strength: design-system guidance
@@ -836,7 +836,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-view
 - applies-when: web-surface; every interface icon
 - question: Is each interface icon drawn flat, its object seen straight on or in full profile, with no 3D perspective or depth?
-- answered-by: look
+- answered-by: builder
 - writes: icon viewpoint
 - yields-to: level 2
 - source: Atlassian, Iconography (as read Dec 2026): "straight on or from a full 90 degree profile"; Material Design 3, Icons (as read Dec 2026): "Don't tilt, rotate, or make icons appear dimensional"; strength: design-system guidance
@@ -852,7 +852,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-set
 - applies-when: web-surface; a page with two or more interface icons
 - question: Do all the page's interface icons match in stroke, corners, detail, viewpoint and visual size, none borrowed from a second set that shows?
-- answered-by: look
+- answered-by: builder
 - writes: icon set consistency
 - yields-to: vault.icon-fill, vault.current-icon, vault.icon-size, vault.icon-stroke, vault.icon-ends, level 2
 - source: Apple HIG, Icons (as read Dec 2026): all icons, custom and system, need "a consistent size, level of detail, stroke thickness (or weight), and perspective"; Material Design 3, Icons (as read Dec 2026): "Avoid mixing styles for one icon set"; NN/g, "Using Imagery in Visual Design" (23 Jul 2023): icons share "stroke weight, height, width, type of corners"; strength: design-system guidance
@@ -868,7 +868,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-style
 - applies-when: web-surface; the icon set as a whole, beside the page's type and corners
 - question: Does the icon set's style fit the page's type and corners, rounded icons with round corners or curved letterforms, sharp-cornered ones with square corners?
-- answered-by: look
+- answered-by: builder
 - writes: icon style
 - yields-to: vault.shape-family, level 2
 - source: Material Design 3, Icons (as read Dec 2026): rounded symbols pair "with brands that use heavier typography, curved logos, or circular elements", sharp ones with "rectangular shapes"; Atlassian, Iconography (as read Dec 2026): rounded corners "to align with our typography and other rounded UI elements"; strength: design-system guidance
@@ -884,7 +884,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-source
 - applies-when: web-surface; every mark that does an icon's job
 - question: Is each icon a drawing, with no emoji, arrow character or other text symbol standing in for one?
-- answered-by: look
+- answered-by: builder
 - writes: icon source
 - yields-to: vault.icon-vector, level 2
 - source: Unicode, UTS #51 (as read Dec 2026): an emoji's shape "can vary significantly" between vendors; impeccable 4.5.0 `craft-floor`: "Icons are drawn, from a real library or authored SVG"; Comeau, "Squash and Stretch" (as read Dec 2026), builds an arrow from a Lucide SVG; strength: published standard, for the emoji half; named practitioners for the rest
@@ -965,7 +965,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-gradient
 - applies-when: web-surface; every interface icon, save a logo, a flag and a file-type icon with colours of its own
 - question: Is each interface icon free of gradients, save one shown large as a picture in its own right?
-- answered-by: look
+- answered-by: builder
 - writes: gradient in an icon
 - yields-to: vault.gradient-function, level 2
 - source: Apple HIG, SF Symbols (as read Dec 2026): gradients "look best at larger sizes"; Apple, WWDC25 session 337: they "render great at all scales and sizes, but really stand out in larger instances"; Carbon, Icons usage (as read Dec 2026): icons are "always a solid, monochromatic color"; strength: design-system guidance
@@ -981,7 +981,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-level
 - applies-when: web-surface; an icon that shows a level, such as signal, battery or volume
 - question: Does each level icon show its value by how many of its steps are filled, lowest first, with the unfilled steps still visible, the parts that do not change left alone, and filled told from unfilled by more than hue?
-- answered-by: look
+- answered-by: builder
 - writes: level shown in an icon
 - yields-to: vault.rating-star, level 2
 - source: Apple HIG, SF Symbols (as read Dec 2026): variable colour shows "capacity or strength" as layers fill at thresholds, and a part that does not change stays out; WCAG 2.2 Understanding 1.4.11 (updated 16 Nov 2026): a level shown by "a change of hue alone" is likely to fail Use of color; strength: design-system guidance
@@ -997,7 +997,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-tile
 - applies-when: web-surface; every icon set in a circle, square or tile
 - question: Is each enclosed icon enclosed for a reason (a small icon filling a large space, legibility at a tiny size or over a picture, or a control's own shape), rather than a tile repeated above every heading?
-- answered-by: look
+- answered-by: builder
 - writes: icon enclosure
 - yields-to: vault.ai-look, vault.affordance, level 2
 - source: Refactoring UI, "7 Practical Tips" (20 Feb 2018): icons drawn at 16 to 24 px look "chunky" blown up, so "try enclosing them inside another shape"; Atlassian, Iconography (as read Dec 2026): above 16 px, an icon tile; Apple HIG, SF Symbols (as read Dec 2026): an enclosing shape "can improve legibility at small sizes"; Apple HIG, Toolbars (as read Dec 2026): borders "aren't necessary" where the bar is the container; impeccable.style/slop (as read Dec 2026): "Icon tile stacked above heading"; strength: design-system guidance
@@ -1013,7 +1013,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-badge-align
 - applies-when: web-surface; a column of icons where some carry a badge
 - question: In a column of icons, do the icons themselves line up, with each badge hanging outside that line?
-- answered-by: look
+- answered-by: builder
 - writes: alignment of badged icons
 - yields-to: level 2
 - source: Apple HIG, SF Symbols (as read Dec 2026): negative side margins "help you horizontally align a stack of folder symbols, some of which include a badge"; Fluent 2, Iconography (as read Dec 2026): a modifier is "always" placed "in the bottom right corner of the icon"; strength: design-system guidance
@@ -1029,7 +1029,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 ### vault.icon-prominence
 - applies-when: web-surface; an icon beside a text label
 - question: Do each icon and its label look equally strong, neither drawing the eye first by size, weight or contrast, save where one is meant to lead?
-- answered-by: look
+- answered-by: builder
 - writes: icon prominence beside text
 - yields-to: vault.stroke-weight, vault.icon-label-size, level 2
 - source: Dannaway, "UI design tips" 14 (1 Dec 2026): icon and text need "a similar visual prominence", shown by darkening the text beside a heavy icon; NN/g, "Using Imagery in Visual Design" (23 Jul 2023): match the icons' stroke to the typeface's; Apple HIG, Icons (as read Dec 2026): match weights "Unless you want to emphasize either the icons or the text"; strength: design-system guidance
