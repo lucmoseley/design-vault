@@ -124,7 +124,7 @@ PROMPT = {
 }
 WHOLE_PROMPTS = ("WM", "WO", "WG")
 LOOK_FIRST = ("WM", "WG")
-# #1014: scored on the gate plants, with the motion sheets a round gives
+# #1014
 GATE_SET = ("WE0", "WE1")
 BRIEF = {
     c: "brief-tone.md"
