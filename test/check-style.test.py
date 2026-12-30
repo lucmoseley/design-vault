@@ -1585,7 +1585,9 @@ class RecordsOnAPage(unittest.TestCase):
         held = "".join(
             inside.get(name, "%s")
             % f'<{name} id="own-{name}">{TALE} {TALE}<span id="set-{name}">{TALE} {TALE}</span></{name}>'
-            for name in sorted(prose | headings | captions | cells | {"pre", "code", "button"})
+            for name in sorted(
+                prose | headings | captions | cells | {"pre", "code", "button"}
+            )
         )
         held += f'<div role="button" id="own-role">{TALE}<span id="set-role">{TALE}</span></div>'
         css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center; white-space: normal }}"
