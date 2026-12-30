@@ -7,6 +7,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -300,6 +301,39 @@ class Figures(unittest.TestCase):
             contrasts.state_figure(on, off, [0, 0, 40, 20]), 1.16, places=2
         )
         self.assertIsNone(contrasts.state_figure(off, off, [0, 0, 40, 20]))
+
+
+class RepeatedState(unittest.TestCase):  # #841
+    def test_a_state_drawn_as_one_already_read_is_not_recoloured_again(self):
+        photo = [
+            {"subject": "a#go", "rect": [10, 5, 30, 15], "box": False, "why": None}
+        ]
+        drawn, recoloured = [0], []
+
+        def shoot(page, rects, pad=0):
+            return contrasts.maths.Frame(
+                (20, 40, 3), [[0, 0, 40, 20]], [solid(drawn[0])]
+            )
+
+        def recolour(page, css, rects):
+            recoloured.append(css)
+            return np.full((20, 40), len(recoloured) == 1)
+
+        cache = {}
+        with (
+            mock.patch.object(contrasts, "shoot", shoot),
+            mock.patch.object(contrasts, "_recoloured", recolour),
+        ):
+            first = contrasts._shots(None, photo, cache=cache)
+            again = contrasts._shots(None, photo, cache=cache)
+            self.assertEqual(len(recoloured), 1)
+            self.assertIs(again.glyph, first.glyph)
+            moved = [{**photo[0], "rect": [11, 5, 31, 15]}]
+            contrasts._shots(None, moved, cache=cache)
+            self.assertEqual(len(recoloured), 2)
+            drawn[0] = 9
+            contrasts._shots(None, photo, cache=cache)
+            self.assertEqual(len(recoloured), 3)
 
 
 class FillText(unittest.TestCase):
