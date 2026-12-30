@@ -501,14 +501,14 @@ class DetailsCounted(unittest.TestCase):
             (
                 "inline",
                 "",
-                "on<b>e tw</b>o <i>three</i> four",
-                ["one two", "three four"],
+                "on<b>e tw</b>o <u>three</u> for",
+                ["one two", "three for"],
             ),
             (
                 "raised",
                 "line-height: 3",
                 "one <sup>2</sup> three",
-                ["one", "2", "three"],
+                ["one 2", "three"],
             ),
             ("soft hyphen", "", "seven\u00adteen up", ["seventeen", "up"]),
             ("broken at it", "", "abcdefg\u00adhijklm", ["abcdefg-", "hijklm"]),

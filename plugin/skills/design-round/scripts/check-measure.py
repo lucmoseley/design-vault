@@ -146,12 +146,11 @@ async (opened) => {
     range.setEnd(node, to);
     return range.getClientRects();
   };
-  // Letters that each take a width of their own, so a run of them in one box is one line, read in one measurement.
-  const PLAIN = /(?![\u{10000}-\u{10ffff}])[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\p{P}\p{Sm}\p{Sc}]/u;
-  const RUN = new RegExp(`(?:${PLAIN.source}(?![\\p{M}\\p{Cf}]))+(?: (?:${PLAIN.source}(?![\\p{M}\\p{Cf}]))+)*`, 'uy');
-  const runAt = (text, from) => {
-    RUN.lastIndex = from;
-    return RUN.test(text) ? RUN.lastIndex : from;
+  const OWN_WIDTH_EACH = /(?![\u{10000}-\u{10ffff}])[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\p{P}\p{Sm}\p{Sc}]/u;
+  const LETTERS = new RegExp(`(?:${OWN_WIDTH_EACH.source})+(?: (?:${OWN_WIDTH_EACH.source})+)*`, 'uy');
+  const lettersFrom = (text, from) => {
+    LETTERS.lastIndex = from;
+    return LETTERS.test(text) ? LETTERS.lastIndex : from;
   };
   const out = [];
   const order = new Map([...document.body.querySelectorAll('*')].map((e, i) => [e, i]));
@@ -198,7 +197,7 @@ async (opened) => {
         }
       };
       for (let i = 0; i < n.data.length; ) {
-        const run = runAt(n.data, i);
+        const run = lettersFrom(n.data, i);
         if (run > i) read(i, run);
         else each(i, after(i));
         i = run > i ? run : after(i);

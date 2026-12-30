@@ -1807,7 +1807,7 @@ class Rows:
 
     def _want(self, select, reads):
         wanted = self.plan.setdefault(_key(select), Wanted(select, {}, {}, {}))
-        filters = _filters(select)
+        filters = _cheapest_first(select)
         for n, asked in enumerate([*map(_filter_reads, filters), reads]):
             specs = dict.fromkeys(map(_spec, asked))
             wanted.specs.update(specs)
@@ -1996,8 +1996,7 @@ def _own_reads(read, must):
     return _simple_reads(read) + (_simple_reads(must.ref.read) if beside else [])
 
 
-def _filters(select):
-    # A scroll and a hit test for each element, so it runs on the fewest.
+def _cheapest_first(select):
     return tuple(sorted(select.where, key=lambda f: f[0].kind == "over-image"))
 
 
@@ -2093,7 +2092,7 @@ def _fetch(page, wanted, parts):
 
 
 def _kept(select, rows, memo):
-    return _passing(_filters(select), rows, memo)
+    return _passing(_cheapest_first(select), rows, memo)
 
 
 def _passing(filters, rows, memo):
