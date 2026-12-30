@@ -753,6 +753,21 @@ def page_runs(where):
             "--table",
             table_of(where, "parallax"),
         ),
+        "timer": (
+            os.path.join(FIXTURES, "scroll-timer-drift.html"),
+            "--table",
+            table_of(where, "parallax"),
+        ),
+        "snap": (
+            os.path.join(FIXTURES, "scroll-timer-snap.html"),
+            "--table",
+            table_of(where, "parallax"),
+        ),
+        "ticker": (
+            os.path.join(FIXTURES, "scroll-timer-ticker.html"),
+            "--table",
+            table_of(where, "parallax"),
+        ),
         "rest": (
             os.path.join(FIXTURES, "tier01-fault.html"),
             "--table",
@@ -995,6 +1010,28 @@ class Pages(unittest.TestCase):
         self.assertEqual(code, 1, out)
         faults = got["vault.parallax"]["faults"]
         self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)
+
+    def test_a_drift_a_timer_starts_after_the_scroll_is_read_once_it_has_run_762_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = self.runs["timer"]
+        self.assertEqual(code, 1, out)
+        faults = got["vault.parallax"]["faults"]
+        self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)
+
+    def test_a_snap_a_timer_scrolls_is_no_drift_762_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = self.runs["snap"]
+        self.assertEqual(code, 0, out)
+        self.assertEqual(got["vault.parallax"]["faults"], [], out)
+
+    def test_a_pages_own_timer_loop_is_no_drift_762_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = self.runs["ticker"]
+        self.assertEqual(code, 0, out)
+        self.assertEqual(got["vault.parallax"]["faults"], [], out)
 
     def test_a_part_record_without_parts_is_not_judged(self):
         tmp = os.path.join(SCRATCH.name, "bare")

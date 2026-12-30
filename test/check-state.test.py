@@ -1130,5 +1130,4 @@ class TheTableForm(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    # measured 169 s, #737
-    child.main(workers=4)
+    child.main(workers=child.CHROMIUM_WORKERS)
