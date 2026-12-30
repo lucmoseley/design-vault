@@ -426,7 +426,7 @@ READ_JS = r"""
 
   if (on('text-tracks')) {
     const PANE = 'nav, aside, [role="navigation"], [role="complementary"]';
-    const PICTURE_SHARE = 0.5; // guess, #824
+    const PICTURE_SHARE = 0.5; // guess, #824 ruling:R824-2
     const textBlocksOf = once((k) => {
       if (k.matches(PANE)) return null;
       const tall = box(k).height;
