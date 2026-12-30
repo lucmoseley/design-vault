@@ -157,7 +157,7 @@ CANDS = sorted(runner.CID)
 
 
 def gate_run():
-    return any(c in runner.GATE or c in runner.GATE_SET for c in CRITICS)
+    return any(c in runner.GATE or c in runner.GATE_PLANT_CRITICS for c in CRITICS)
 
 
 def in_play(k):

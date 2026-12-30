@@ -821,6 +821,7 @@ class AListLinkThatIsAPhraseOfASentence(PageRun, unittest.TestCase):  # #918
 
 
 DRAWN = FIXTURES / "drawn-states.html"
+SCRIPTED = FIXTURES / "drawn-script.html"
 
 
 def missed(finding, field="misses"):
@@ -836,21 +837,29 @@ class AStateDrawnOffTheControlsOwnStyle(PageRun, unittest.TestCase):  # #806
     records = ("vault.control-states", "vault.editable-cue", "vault.toggle-state")
 
     def test_only_the_dead_and_the_alike_states_fail(self):
+        self.assertEqual(self.code, 1)
         got = missed(self.found["vault.control-states"])
+        dead = ["its hover, press state looks as its rest state"]
+        alike = ["its press, as hover state looks as its rest state"]
         self.assertEqual(
             got,
             {
-                "dead": ["its hover, press state looks as its rest state"],
+                "dead": dead,
+                "dead-idle": dead,
+                "dead-slow": dead,
+                "dead-row": dead,
+                "dead-tip": dead,
+                "dead-layer": dead,
                 "disabled-dead": ["its disabled look is its live look"],
-                "press-as-hover": ["its press, as hover state looks as its rest state"],
+                "hover-late": alike,
+                "press-as-hover": alike,
             },
         )
 
-    def test_a_dead_control_that_moves_at_rest_is_not_judged(self):
+    def test_a_control_off_screen_is_not_judged(self):
         got = missed(self.found["vault.control-states"], "unjudged")
-        self.assertEqual(sorted(got), ["dead-idle", "dead-script", "dead-slow"])
-        for said in got.values():
-            self.assertIn("it moves at rest", said[0])
+        self.assertEqual(list(got), ["disabled-off"])
+        self.assertIn("sits off the screen", got["disabled-off"][0])
 
     def test_an_editable_value_cued_on_a_pseudo_element_passes(self):
         f = self.found["vault.editable-cue"]
@@ -858,7 +867,19 @@ class AStateDrawnOffTheControlsOwnStyle(PageRun, unittest.TestCase):  # #806
 
     def test_a_toggle_passes_on_a_drawn_mark_and_fails_on_colour_alone(self):
         got = missed(self.found["vault.toggle-state"])
-        self.assertEqual(sorted(got), ["colour-before", "colour-child"])
+        said = ["its on and off states differ only in colour"]
+        colour = ("before", "child", "oklch", "spin")
+        self.assertEqual(got, {f"colour-{name}": said for name in colour})
+
+
+class AControlAScriptMoves(PageRun, unittest.TestCase):  # #806
+    page = SCRIPTED
+    records = ("vault.control-states",)
+
+    def test_it_is_not_judged_on_its_screenshots(self):
+        got = missed(self.found["vault.control-states"], "unjudged")
+        self.assertEqual(list(got), ["dead-script"])
+        self.assertIn("it moves by itself", got["dead-script"][0])
 
 
 class OneCheckStopping(unittest.TestCase):

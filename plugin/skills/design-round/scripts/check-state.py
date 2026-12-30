@@ -42,8 +42,10 @@ starting with # are skipped.
                   control differs from an enabled one: in the control's
                   computed style or, where that is the same, in screenshots of
                   its box and a margin round it, which take in pseudo-elements
-                  and children; a control that moves at rest is not judged on
-                  its screenshots
+                  and children; hover is set against the pointer resting beside
+                  the control, nothing beside it drawn, and an endless animation is held at the same
+                  points in both; a control that still moves by itself, or sits
+                  off the screen, is not judged on its screenshots
   inverse         split luminance N: a tooltip or toast a hover or a button
                   draws sits on the other side of luminance N from the page,
                   and its text's luminance crosses N again against it
@@ -51,7 +53,8 @@ starting with # are skipped.
                   form's Return button, is not named one of the words
   toggle          pressing an aria-pressed button flips it, and its on and
                   off states differ by more than colour, in the button, what it
-                  holds or their ::before and ::after
+                  holds or their ::before and ::after, a part there painted or
+                  moved counting
   release         undone by WORDS: pressing a button or link down, before
                   release, acts on nothing (no markup change, submit, window
                   or page load) that sliding off it and releasing leaves in
@@ -206,6 +209,7 @@ conditions = siblings.load(HERE, "conditions.py")
 markup = siblings.load(HERE, "check-markup.py")
 probe = siblings.load(HERE, "probe.py")
 sheets = siblings.load(HERE, "sheets.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -326,8 +330,9 @@ MARK_PROPS = SHAPE_PROPS + [
 ]
 # measured, #806: an outset underline changed 0 pixels at 0 px and 180 at 8
 SHOT_MARGIN_PX = 8
+UNSEEN = "it moves by itself or sits off the screen"
 # guess, #806
-CYCLE_PARTS = (0.25, 0.75)
+CYCLE_PARTS = (0, 0.25, 0.75)
 TARGET_PROPS = [
     "background-color",
     "background-image",
@@ -917,14 +922,43 @@ CLIP_JS = r"""([el, margin]) => {
   const x = Math.max(0, r.left - margin), y = Math.max(0, r.top - margin);
   return { x, y, width: Math.min(innerWidth, r.right + margin) - x, height: Math.min(innerHeight, r.bottom + margin) - y };
 }"""
-ENDLESS_JS = """(el) => el.getAnimations({ subtree: true }).some(
-  (a) => a.playState === "running" && a.effect.getComputedTiming().endTime === Infinity)"""
-SEEK_JS = """(el, part) => el.getAnimations({ subtree: true }).forEach((a) => {
-  const { endTime, delay, duration } = a.effect.getComputedTiming();
-  if (endTime !== Infinity) return;
-  a.pause();
-  a.currentTime = delay + duration * part;
-})"""
+HOLD_JS = """(el, part) => el.getAnimations({ subtree: true })
+  .filter((a) => a.effect.getComputedTiming().endTime === Infinity)
+  .map((a) => {
+    const { delay, duration } = a.effect.getComputedTiming();
+    a.wasRunning ||= a.playState === "running";
+    a.pause();
+    a.currentTime = delay + duration * part;
+  }).length"""
+RELEASE_JS = """(el) => el.getAnimations({ subtree: true })
+  .filter((a) => a.wasRunning)
+  .forEach((a) => a.play())"""
+BESIDE_JS = """(el) => {
+  const r = el.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  return [[r.left - 2, y], [r.right + 2, y], [x, r.top - 2], [x, r.bottom + 2]].find(([px, py]) => {
+    const hit = document.elementFromPoint(px, py);
+    return hit && hit !== el && hit.contains(el);
+  }) ?? null;
+}"""
+ASIDE_JS = """(el) => {
+  for (let n = el; n.parentElement; n = n.parentElement) {
+    n.parentElement.setAttribute("data-dv-up", "");
+    for (const s of n.parentElement.children) if (s !== n) s.setAttribute("data-dv-aside", "");
+  }
+  if (document.querySelector("[data-dv-sheet]")) return;
+  const sheet = document.head.appendChild(document.createElement("style"));
+  sheet.setAttribute("data-dv-sheet", "");
+  sheet.textContent = `[data-dv-aside] { opacity: 0 !important; transition: none !important }
+    [data-dv-aside], [data-dv-aside] * { pointer-events: none !important }
+    [data-dv-up]::before, [data-dv-up]::after { visibility: hidden !important; transition: none !important }`;
+}"""
+BACK_JS = """() => {
+  document.querySelectorAll("[data-dv-sheet]").forEach((e) => e.remove());
+  ["data-dv-up", "data-dv-aside"].forEach((a) =>
+    document.querySelectorAll(`[${a}]`).forEach((e) => e.removeAttribute(a)));
+}"""
+CENTRE_JS = """(el) => el.scrollIntoView({ block: "center", inline: "nearest", behavior: "instant" })"""
 ENABLE_JS = """(el) => {
   const was = [el.disabled, el.getAttribute("aria-disabled")];
   el.disabled = false;
@@ -935,6 +969,15 @@ DISABLE_JS = """(el, [disabled, aria]) => {
   if (disabled) el.disabled = true;
   if (aria !== null) el.setAttribute("aria-disabled", aria);
 }"""
+
+
+@contextlib.contextmanager
+def beside(page, el):
+    at = page.evaluate(BESIDE_JS, el)
+    if at:
+        page.mouse.move(*at)
+    yield
+    pointer.leave(page, el)
 
 
 @contextlib.contextmanager
@@ -972,27 +1015,33 @@ def enabled(page, el):
 
 
 def _drawn_alike(page, el, one, other):
+    el.evaluate(CENTRE_JS)
     clip = page.evaluate(CLIP_JS, [el, SHOT_MARGIN_PX])
+    if clip["width"] <= 0 or clip["height"] <= 0:
+        return None
 
     def settled_shot():
         pointer.settle(page)
-        return page.screenshot(clip=clip)
+        el.evaluate(ASIDE_JS)
+        return page_shot.shot(page, clip=clip)
 
-    with one():
-        if page.evaluate(ENDLESS_JS, el):
-            return None
-        first = settled_shot()
-    with other():
-        if page.evaluate(ENDLESS_JS, el):
-            seconds = []
+    def frames(state):
+        with state():
+            if not el.evaluate(HOLD_JS, CYCLE_PARTS[0]):
+                return [settled_shot()] * len(CYCLE_PARTS)
+            got = []
             for part in CYCLE_PARTS:
-                el.evaluate(SEEK_JS, part)
-                seconds.append(settled_shot())
-        else:
-            seconds = [settled_shot()]
-    with one():
-        moved = settled_shot() != first
-    return None if moved else all(got == first for got in seconds)
+                el.evaluate(HOLD_JS, part)
+                got.append(settled_shot())
+            return got
+
+    try:
+        first, second = frames(one), frames(other)
+        moved = frames(one) != first  # ruling:R806-1
+    finally:
+        page.evaluate(BACK_JS)
+    el.evaluate(RELEASE_JS)
+    return None if moved else first == second
 
 
 def _differs(page, el, rest, kids):
@@ -1012,12 +1061,14 @@ def check_editable(run, line, ans):
             at = info(page, el)
             pointer.leave(page, el)
             rest, kids = style(page, el), page.evaluate("(el) => __st.shown(el)", el)
-            at_rest = contextlib.nullcontext
             with hovered(page, el):
                 same = not _differs(page, el, rest, kids)
             if same:
                 alike = _drawn_alike(
-                    page, el, at_rest, functools.partial(hovered, page, el)
+                    page,
+                    el,
+                    functools.partial(beside, page, el),
+                    functools.partial(hovered, page, el),
                 )
                 _judge_cue(line, ans, at, state="hover", alike=alike)
             target = page.evaluate_handle("(el) => __st.focusable(el)", el).as_element()
@@ -1032,7 +1083,10 @@ def check_editable(run, line, ans):
                     )
                 if same:
                     alike = _drawn_alike(
-                        page, el, at_rest, functools.partial(focused, page, target)
+                        page,
+                        el,
+                        contextlib.nullcontext,
+                        functools.partial(focused, page, target),
                     )
                     _judge_cue(line, ans, at, state="focus", alike=alike)
             ans.met(line)
@@ -1042,7 +1096,7 @@ def _judge_cue(line, ans, at, *, state, alike):
     if alike:
         ans.miss(line, at, f"{state} leaves its look as it was")
     elif alike is None:
-        ans.unjudged(line, at, f"{state} may change its look: it moves at rest")
+        ans.unjudged(line, at, f"{state} may change its look: {UNSEEN}")
 
 
 BOX_JS = r"""(el) => {
@@ -1092,15 +1146,12 @@ def check_reflow(run, line, ans):
                     line, at, f"hover moves it or its neighbours by {worst:.1f} px"
                 )
             pointer.leave(page, el)
-            page.keyboard.press("Shift")
-            el.focus()
-            pointer.settle(page)
-            worst = _moved(before, page.evaluate(BOX_JS, el), px)
-            if worst:
-                ans.miss(
-                    line, at, f"focus moves it or its neighbours by {worst:.1f} px"
-                )
-            pointer.blur(page)
+            with focused(page, el):
+                worst = _moved(before, page.evaluate(BOX_JS, el), px)
+                if worst:
+                    ans.miss(
+                        line, at, f"focus moves it or its neighbours by {worst:.1f} px"
+                    )
             if page.evaluate(
                 "(el) => el.getAttribute('role') === 'tab' && el.getAttribute('aria-selected') !== 'true'",
                 el,
@@ -1154,7 +1205,7 @@ def check_states(run, line, ans):
                         ans.unjudged(
                             line,
                             at,
-                            "its disabled look may be its live look: it moves at rest",
+                            f"its disabled look may be its live look: {UNSEEN}",
                         )
                 reload(run, page)
                 ans.met(line)
@@ -1165,16 +1216,18 @@ def check_states(run, line, ans):
             }
             if kind != "field":
                 states["press"] = functools.partial(pressed, page, el)
+            pointer_rest = functools.partial(beside, page, el)
+            alike, reached = {}, True
             try:
                 seen = {}
                 for name, state in states.items():
                     with state():
                         seen[name] = style(page, el)
-                alike = {
-                    name: _drawn_alike(page, el, contextlib.nullcontext, states[name])
-                    for name, got in seen.items()
-                    if got == rest
-                }
+                    if seen[name] == rest:
+                        before = (
+                            contextlib.nullcontext if name == "focus" else pointer_rest
+                        )
+                        alike[name] = _drawn_alike(page, el, before, state)
                 if (
                     "press" in seen
                     and seen["press"] == seen["hover"]
@@ -1187,7 +1240,7 @@ def check_states(run, line, ans):
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
-                continue
+                reached = False
             same = [k for k, v in alike.items() if v]
             if same:
                 ans.miss(
@@ -1198,12 +1251,12 @@ def check_states(run, line, ans):
                 ans.unjudged(
                     line,
                     at,
-                    f"its {', '.join(unsure)} state may look as its rest state:"
-                    " it moves at rest",
+                    f"its {', '.join(unsure)} state may look as its rest state: {UNSEEN}",
                 )
-            if gone(page, page.url):
-                reload(run, page)
-            ans.met(line)
+            if reached:
+                if gone(page, page.url):
+                    reload(run, page)
+                ans.met(line)
 
 
 def _inverse(page, el, lum):
@@ -1290,21 +1343,28 @@ def check_default(run, line, ans):
 
 
 SHAPE_JS = r"""([el, props, markProps]) => {
-  const shape = (cs, names) => names.map((p) =>
-    cs.getPropertyValue(p).replace(/rgba?\([^)]*\)|color\([^)]*\)/g, ""));
+  const colours = /\b(rgba?|hsla?|hwb|(ok)?lab|(ok)?lch|color)\([^()]*\)/g;
+  const shape = (cs, names) => names.map((p) => cs.getPropertyValue(p).replace(colours, ""));
+  const painted = (cs) => ["background-color", "fill", "stroke"].map((p) =>
+    !/^(none|transparent)?$|[,/]\s*0\)$/.test(cs.getPropertyValue(p)));
   const pseudo = (e, which) => {
     const cs = getComputedStyle(e, which);
     const none = ["none", "normal"].includes(cs.content) || cs.display === "none" ||
       cs.visibility === "hidden" || cs.opacity === "0";
-    return none ? null : shape(cs, markProps);
+    return none ? null : [shape(cs, markProps), painted(cs)];
   };
   const held = [...el.querySelectorAll("*")].filter(__st.drawn);
+  const from = el.getBoundingClientRect();
+  const part = (e) => {
+    const cs = getComputedStyle(e), r = e.getBoundingClientRect();
+    return [shape(cs, markProps), painted(cs), [r.x - from.x, r.y - from.y].map(Math.round)];
+  };
   return {
     pressed: el.getAttribute("aria-pressed"),
     shape: shape(getComputedStyle(el), props),
     text: __st.text(el),
     shown: __st.shown(el),
-    held: held.map((e) => shape(getComputedStyle(e), markProps)),
+    held: held.map(part),
     pseudo: [el, ...held].map((e) => [pseudo(e, "::before"), pseudo(e, "::after")]),
   };
 }"""
@@ -1320,6 +1380,7 @@ def check_toggle(run, line, ans):
             try:
                 pointer.leave(page, el)
                 pointer.blur(page)
+                el.evaluate(HOLD_JS, 0)
                 off = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS, MARK_PROPS])
                 pointer.click(page, el)
                 pointer.leave(page, el)
@@ -1328,6 +1389,7 @@ def check_toggle(run, line, ans):
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
                 continue
+            el.evaluate(HOLD_JS, 0)
             on = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS, MARK_PROPS])
             if on["pressed"] == off["pressed"]:
                 ans.miss(
