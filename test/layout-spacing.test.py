@@ -345,7 +345,7 @@ class BlockSpace(Spacing):
                     "no match", "block-space", body, "main>*{margin-bottom:12px}"
                 )
 
-    def test_a_button_in_line_between_groups_ends_the_usual_gap(self):
+    def test_a_button_in_line_between_groups_ends_the_usual_gap_993(self):
         button = "<a class=go href=/>Log</a>"
         body = BLOCKS.replace("</h2><p>", f"</h2>{button}<p>")
         css = (
@@ -353,8 +353,10 @@ class BlockSpace(Spacing):
             "main{padding:64px 0}#a{margin-bottom:64px}"
         )
         self.assert_answer("pass", "block-space", body, css)
+        wide = css + "section h2{margin-bottom:64px}.go{margin:64px 0}"
+        self.assert_fault("no more than the 64 px usual", "block-space", body, wide)
 
-    def test_content_in_line_between_blocks_belongs_to_the_nearer_one(self):
+    def test_content_in_line_between_blocks_belongs_to_the_nearer_one_993(self):
         body = BLOCKS.replace("</section><section id=b>", "</section>%s<section id=b>")
         css = (
             ".go{display:inline-block;margin:%dpx 0 %dpx;background:#dde}"
@@ -370,20 +372,27 @@ class BlockSpace(Spacing):
                     "#a and .*#b sit 16 px apart", "block-space", at, css % (12, 16)
                 )
 
-    def test_bare_text_between_blocks_does_not_hold_them_apart(self):
+    def test_a_native_control_between_blocks_leaves_them_judged_993(self):
+        body = BLOCKS.replace(
+            "</section><section id=b>", "</section><input type=checkbox><section id=b>"
+        )
+        css = "input{margin:4px 0;vertical-align:top}main{padding:64px 0}"
+        self.assert_fault("#a and .*#b sit", "block-space", body, css)
+
+    def test_bare_text_between_blocks_does_not_hold_them_apart_993(self):
         body = BLOCKS.replace("</section><section id=b>", "</section>Log<section id=b>")
         self.assert_fault(
             "#a and .*#b sit 0 px apart", "block-space", body, "main{padding:64px 0}"
         )
 
-    def test_a_picture_in_line_across_the_screen_parts_two_blocks_itself(self):
+    def test_a_picture_in_line_across_the_screen_parts_two_blocks_itself_993(self):
         body = BLOCKS.replace(
             "</section><section id=b>",
             "</section><svg width=100% height=200></svg><section id=b>",
         )
         self.assert_answer("pass", "block-space", body, "main{padding:64px 0}")
 
-    def test_content_in_line_under_the_header_is_no_part_of_the_space(self):
+    def test_content_in_line_under_the_header_is_no_part_of_the_space_993(self):
         body = BLOCKS.replace("<main>", "<main><a href=/>Home</a>")
         css = "main{padding:0 0 64px}a{line-height:24px}#a{margin-bottom:64px}"
         self.assert_fault("header.* sit 0 px apart", "block-space", body, css)
@@ -391,9 +400,7 @@ class BlockSpace(Spacing):
         css = "main{padding:64px 0 0}a{line-height:24px}#a{margin-bottom:64px}"
         self.assert_fault("main and footer sit 0 px apart", "block-space", body, css)
 
-    def test_content_in_line_at_a_wrappers_end_sits_between_its_last_block_and_the_next(
-        self,
-    ):
+    def test_content_in_line_at_a_wrappers_end_counts_before_the_next_block_993(self):
         body = BLOCKS.replace("<section id=a>", "<div><section id=a>").replace(
             "<section id=b>",
             "<section id=x><h2>Run</h2></section><a class=go href=/>Log</a></div>"
@@ -404,6 +411,26 @@ class BlockSpace(Spacing):
             "#a{margin-bottom:64px}"
         )
         self.assert_fault("#x and .*#b sit 16 px apart", "block-space", body, css)
+
+    def test_a_floating_header_inside_the_first_block_is_read_without_a_crash_993(self):
+        body = (
+            "<div class=hero><header><a href=/>Log</a></header><h2>Gym</h2></div>"
+            "<section id=b><h2>Food</h2><p>Log each meal.</p></section>"
+        )
+        css = "header{position:absolute;top:0}.hero{padding:100px 0 64px}"
+        self.assert_answer("pass", "block-space", body, css)
+
+    def test_a_blank_box_in_line_beside_a_wrapper_keeps_its_inner_gaps_993(self):
+        body = BLOCKS.replace("<h2>", "<i></i><div><h2>").replace(
+            "</p></section>", "</p></div></section>"
+        )
+        css = "i{display:inline-block;width:1px;height:1px}section h2{margin-bottom:48px}main{padding:48px 0}#a{margin-bottom:48px}"
+        self.assert_fault("no more than the 48 px usual", "block-space", body, css)
+
+    def test_content_in_line_before_a_blank_last_block_is_still_read_993(self):
+        body = BLOCKS.replace("</main>", "<a href=/>Home</a><div class=s></div></main>")
+        css = "a{line-height:24px}.s{height:8px}main{padding:64px 0 0}#a{margin-bottom:64px}"
+        self.assert_fault("main and footer sit 8 px apart", "block-space", body, css)
 
     def test_sections_inside_a_wrapper_are_the_page_blocks(self):
         body = BLOCKS.replace("<section id=a>", "<h1>Log</h1><div><section id=a>")

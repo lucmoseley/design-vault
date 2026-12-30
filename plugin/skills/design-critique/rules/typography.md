@@ -192,7 +192,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Where the family has an opsz axis the page loads, leave optical sizing to the browser; otherwise set each size in the cut whose maker-stated range holds it, Text for body and small text and Display only at heading sizes, and where the maker states no range take Display from about 20 px, never at body size.
 - reasons: design-critique/references/typeface-traits.md#variable-fonts-and-axes
 - ledger: TYF-15
-- status: staged
+- status: live
 
 ### vault.type-width
 - applies-when: web-surface; every face with a width axis or width cuts
@@ -387,7 +387,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.face-roles
 - applies-when: web-surface; every typeface the page loads
-- question: Does each typeface hold one job kept across the site (body, headings or display, interface, code), a monospace face setting only code, sample text and the compared numbers `vault.figure-face` sends it, with an app's working surfaces in its interface face and a brand or display face kept to marketing and editorial surfaces?
+- question: Does each typeface hold one job kept across the site (body, headings or display, interface, code), a monospace face setting only code and sample text, and outside code only what `vault.mono-scope` names, with an app's working surfaces in its interface face and a brand or display face kept to marketing and editorial surfaces?
 - answered-by: whole-page
 - writes: typeface per text role
 - yields-to: vault.face-count, vault.brand-layer, level 2
@@ -395,7 +395,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: role
-- target: Give each face one job across the site, body, headings, interface or code; use two families at most plus a monospace for code alone; set an app's working screens in the interface face and keep a brand or display face to marketing and editorial pages.
+- target: Give each face one job across the site, body, headings, interface or code; use two families at most plus a monospace for code and, outside it, only what `vault.mono-scope` names; set an app's working screens in the interface face and keep a brand or display face to marketing and editorial pages.
 - reasons: design-critique/references/typeface-traits.md#one-job-per-face
 - ledger: TYF-1, TYF-2, TYF-5, TYF-22
 - status: live
@@ -410,7 +410,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: role
-- target: Use two families at most, one for headings and one for running text, plus a monospace for code alone.
+- target: Use two families at most, one for headings and one for running text, plus a monospace for code and, outside it, only what `vault.mono-scope` names.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#one-job-per-face
 - ledger: TYF-1, TYF-2, TYF-22
@@ -767,7 +767,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Build every text size from the body size by one ratio, about 1.2 on a phone and up to 1.333 on a wide marketing page, step down more slowly below the body, round each size, then move any that looks wrong.
 - reasons: design-critique/references/type-scale.md#one-scale-and-its-ratio
 - ledger: TYS-15, TYS-17
-- status: staged
+- status: live
 
 ### vault.size-count
 - applies-when: web-surface; every rendered text size, logos and text inside images aside
@@ -815,7 +815,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Pick each heading's level from the outline and its size from a role class or token, so either can change without the other.
 - reasons: design-critique/references/type-scale.md#heading-level-and-heading-size
 - ledger: TYS-20
-- status: staged
+- status: live
 
 ### vault.long-headline
 - applies-when: web-surface; every page title or hero headline that is a full sentence
@@ -830,7 +830,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Keep display size for a headline of a few words; set a full-sentence headline at the page title's size, or cut it.
 - reasons: design-critique/references/type-scale.md#long-headlines
 - ledger: TYS-22
-- status: staged
+- status: live
 
 ### vault.display-step
 - applies-when: web-surface; all text larger than the page title's heading size
@@ -955,7 +955,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Where a reused component's heading must fit narrow and wide containers, step it by a container query or a `rem` base plus `cqi`; leave body text at the page's size, or let it grow by a quarter at most.
 - reasons: design-critique/references/type-scale.md#type-sized-by-its-container
 - ledger: TYS-28
-- status: staged
+- status: live
 
 ### vault.text-fit
 - applies-when: web-surface; every text too long for its box, and every compact variant of a component
@@ -970,7 +970,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: When text will not fit, shorten it, let it wrap, widen the box or change the layout; make a compact variant by height and padding; never shrink one text below its role's size.
 - reasons: design-critique/references/type-scale.md#text-that-does-not-fit
 - ledger: TYS-31
-- status: staged
+- status: live
 
 ### vault.same-body-size
 - applies-when: web-surface; running body text across the site's pages, and across the slides or steps of one part
@@ -1000,7 +1000,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Set running text in a proportional serif or sans drawn for text; lean to a sans for an interface and to either for long reading, and let the tone decide between them.
 - reasons: design-critique/references/typeface-choice.md#the-body-face
 - ledger: TYF-6
-- status: staged
+- status: live
 
 ### vault.letter-variation
 - applies-when: web-surface; the face running body text is set in
@@ -1015,7 +1015,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Set a real paragraph in each candidate body face and drop any whose odd letters you notice before the words, or whose lines read as one pattern.
 - reasons: design-critique/references/typeface-choice.md#odd-letters-and-even-ones
 - ledger: TYF-17
-- status: staged
+- status: live
 
 ### vault.face-order
 - applies-when: web-surface; a site that sets text in two faces
@@ -1030,7 +1030,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Pick the body face first; pick the heading face first only on a page of few words whose headline does the work; then try second faces against the first in the page's real text.
 - reasons: design-critique/references/typeface-choice.md#which-face-first
 - ledger: TYF-4
-- status: staged
+- status: live
 
 ### vault.face-pairing
 - applies-when: web-surface; two faces that set headings, body or interface text on one page, a monospaced face for code aside
@@ -1045,7 +1045,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Try one family first; for a second face start with the same superfamily or designer, then a serif with a sans of similar x-height; set both in the page's real headline and paragraph, and drop a pair you must study to tell apart.
 - reasons: design-critique/references/typeface-choice.md#pairing-a-second-face
 - ledger: TYF-3
-- status: staged
+- status: live
 
 ### vault.face-quality
 - applies-when: web-surface; every face that sets text, wordmarks and script, handwritten and novelty faces aside
@@ -1060,7 +1060,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Judge a face by its drawing and its files, not its price: before choosing it check the weights, true italic, figures and languages the site needs, then set a real paragraph and headline in it.
 - reasons: design-critique/references/typeface-choice.md#how-good-the-face-is
 - ledger: TYF-8
-- status: staged
+- status: live
 
 ### vault.font-kerning
 - applies-when: web-surface; every proportional face set at heading size or larger
@@ -1075,7 +1075,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Set "TyHMAVA" and the page's real headlines in each candidate face at heading size, and reject a face that leaves uneven gaps.
 - reasons: design-critique/references/typeface-choice.md#built-in-kerning
 - ledger: TYF-18
-- status: staged
+- status: live
 
 ### vault.face-distinct
 - applies-when: web-surface; the display face of a page whose job is to make a brand remembered: a marketing home page, a campaign page, a showcase
@@ -1090,7 +1090,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: On a page that must be remembered, pick the display face from several named candidates for what it says about this brand; a tool, form or service page may keep a common face, within `vault.ai-look`.
 - reasons: design-critique/references/typeface-choice.md#common-faces
 - ledger: TYF-9
-- status: staged
+- status: live
 
 ### vault.font-source
 - applies-when: web-surface; each text role's choice between the device's own face and a downloaded web font
@@ -1107,7 +1107,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Start from the system stack and add a web font only for a role where you can name its job, a design system's own interface face included; on a brand page spend the first one on the display face.
 - reasons: design-critique/references/typeface-choice.md#system-or-web-font
 - ledger: TYF-10
-- status: staged
+- status: live
 
 ### vault.rounded-face
 - applies-when: web-surface; every interface or heading face with rounded stroke ends
@@ -1122,7 +1122,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Match a rounded face with rounded shapes; beside square corners use an ordinary face, unless the tone asks for the softer voice. Rounded shapes do not need a rounded face.
 - reasons: design-critique/references/typeface-choice.md#rounded-faces-and-rounded-shapes
 - ledger: TYF-11
-- status: staged
+- status: live
 
 ### vault.decorative-face
 - applies-when: web-surface; every script, handwritten, novelty or display face, a wordmark aside
@@ -1137,7 +1137,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Leave out stock novelty faces; keep any other decorative face to a few words at heading size or larger, check that every word reads at once, and set everything a visitor reads through or acts on in the body or interface face.
 - reasons: design-critique/references/typeface-choice.md#where-decorative-faces-go
 - ledger: TYF-8, TYF-12
-- status: staged
+- status: live
 
 ### vault.mono-scope
 - applies-when: web-surface; every text in a monospaced face that is not code, keys or sample output
@@ -1152,7 +1152,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Outside code, use a monospaced face only for identifiers people check or copy character by character, and for figure columns whose own face lacks tabular figures.
 - reasons: design-critique/references/typeface-choice.md#monospace-outside-code
 - ledger: TYF-23
-- status: staged
+- status: live
 
 ### vault.wordmark-legible
 - applies-when: identity or web-surface; every wordmark drawn, chosen or resized in the round
@@ -1184,7 +1184,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Load the face the brand depends on with `swap`, or with `optional` if it is preloaded; load body text with `swap` and a matched fallback, or with `optional` if a first visit may show the fallback; load decoration with `optional`.
 - reasons: design-critique/references/typeface-choice.md#while-a-web-font-loads
 - ledger: TYF-47, TYF-48
-- status: staged
+- status: live
 
 ### vault.font-preload
 - applies-when: web-surface; every `<link rel="preload" as="font">` on the page

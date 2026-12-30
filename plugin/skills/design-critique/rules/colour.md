@@ -647,7 +647,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Follow the system setting without a control; add one only to a site people use often or read at length, with System, Light and Dark, System first, the choice stored and set in the head before the CSS.
 - reasons: design-critique/references/colour-schemes.md#a-theme-switch
 - ledger: COL-48
-- status: staged
+- status: live
 
 ### vault.section-scheme
 - applies-when: web-surface; every part of a page drawn dark on a light page, or light on a dark one, a toast or plain tooltip aside
@@ -662,7 +662,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Let every part follow the page's scheme; where one must stay light or dark, set `color-scheme` on it and write its colours with `light-dark()` or tokens redefined on it, so text, controls and scrollbars change together.
 - reasons: design-critique/references/colour-schemes.md#a-part-with-its-own-scheme
 - ledger: COL-54
-- status: staged
+- status: live
 
 ### vault.placed-colours
 - applies-when: web-surface; every component placed on more than one ground: the page, a tinted aside, a coloured or dark part
@@ -677,7 +677,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Set the colours that change with the ground as custom properties on each ground, and let every component placed there read them.
 - reasons: design-critique/references/colour-schemes.md#a-part-with-its-own-scheme
 - ledger: COL-54
-- status: staged
+- status: live
 
 ### vault.more-contrast
 - applies-when: web-surface; a page where any text, or any icon, edge or mark a visitor needs, sits on the lower rung `vault.contrast-ladder` gives its role
@@ -724,7 +724,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Put a `theme-color` meta element for each scheme in the head, matching the header or page ground at the top, repeat it in any web app manifest, and give the root and each fixed bar that is not glass the same solid `background-color`, which Safari 26 reads instead.
 - reasons: design-critique/references/colour-schemes.md#the-browser-toolbar
 - ledger: COL-97
-- status: staged
+- status: live
 
 ### vault.toolbar-change
 - applies-when: web-surface; the browser's toolbar colour while the page is in use
@@ -739,7 +739,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Leave the toolbar colour alone in use; behind a full-page overlay, set `theme-color` once to the overlay mixed over the ground as a solid, and set it back on close; Safari 26 takes no such change outside an installed app.
 - reasons: design-critique/references/colour-schemes.md#the-browser-toolbar
 - ledger: COL-98
-- status: staged
+- status: live
 
 ### vault.brand-hue
 - applies-when: any; a project whose client fixes no brand colour
@@ -754,7 +754,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Take the brand hue from the subject or the feeling the brief states, and note the reason in one line; a trade's usual colour needs a reason of its own.
 - reasons: design-critique/references/palette-building.md#the-brand-hue
 - ledger: COL-28
-- status: staged
+- status: live
 
 ### vault.reflex-palette
 - applies-when: web-surface; the page's ground and accents together
@@ -769,7 +769,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Leave out neon or glows on near-black, and terracotta on cream, unless the brief, a direction card, the rules file or the logo asks for one.
 - reasons: design-critique/references/palette-building.md#palettes-that-read-as-machine-made
 - ledger: COL-29
-- status: staged
+- status: live
 
 ### vault.yellow-accent
 - applies-when: any; every yellow or amber used as an accent
@@ -799,7 +799,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Look up what the lead hue and each status colour mean in each country the brief names, and change the value for a market where it says the opposite.
 - reasons: design-critique/references/palette-building.md#colour-across-cultures
 - ledger: COL-31
-- status: staged
+- status: live
 
 ### vault.random-colours
 - applies-when: any; decorative colours a script picks: confetti, particles, avatars, generated covers
@@ -814,7 +814,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Pick from palette colours, or vary hue alone at one OKLCH lightness and chroma, stepping the hue evenly where only a few colours show.
 - reasons: design-critique/references/palette-building.md#colours-a-script-picks
 - ledger: COL-37
-- status: staged
+- status: live
 
 ### vault.ramp-steps
 - applies-when: any; every ramp in the palette
@@ -831,7 +831,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: List the jobs each ramp fills, give each one fixed step, and set the steps by the lookup, closer together at the light end.
 - reasons: design-critique/references/palette-building.md#steps-in-a-ramp
 - ledger: COL-38
-- status: staged
+- status: live
 
 ### vault.ramp-hue
 - applies-when: any; every coloured ramp
@@ -848,7 +848,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Start each ramp from one hue, move it by the lookup as it darkens, then judge the strip by eye.
 - reasons: design-critique/references/palette-building.md#hue-along-a-ramp
 - ledger: COL-39
-- status: staged
+- status: live
 
 ### vault.ramp-chroma
 - applies-when: any; every coloured ramp
@@ -863,7 +863,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Give the base step, or the step beside it, the ramp's highest chroma, and lower it step by step toward both ends.
 - reasons: design-critique/references/palette-building.md#chroma-along-a-ramp
 - ledger: COL-40
-- status: staged
+- status: live
 
 ### vault.ramp-base
 - applies-when: any; every ramp of a main-action, brand or accent hue
@@ -878,7 +878,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Choose the base step first, as a button fill that passes with its label (dark text on yellow, amber, lime, mint or sky), then build the lighter and darker steps from it.
 - reasons: design-critique/references/palette-building.md#the-base-step
 - ledger: NEW1-1
-- status: staged
+- status: live
 
 ### vault.derived-variants
 - applies-when: web-surface; every tint, shade, hover or pressed version of a palette colour used for a fill, text or a border, scrims, image washes, shadows and glass aside
@@ -893,7 +893,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Use a fixed ramp step for every variant; derive one in the browser only from a colour set at run time or for a state layer over many grounds, with a plain fallback declared before relative colour.
 - reasons: design-critique/references/palette-building.md#fixed-steps-or-derived-ones
 - ledger: COL-43
-- status: staged
+- status: live
 
 ### vault.wide-gamut
 - applies-when: web-surface; a palette with a vivid accent, brand colour or artwork
@@ -908,7 +908,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Finish the palette in sRGB; add a P3 twin only where more vividness serves the accent or brand, in a `color-gamut: p3` query, and leave text and greys alone.
 - reasons: design-critique/references/palette-building.md#colour-beyond-srgb
 - ledger: COL-44
-- status: staged
+- status: live
 
 ### vault.generated-scheme
 - applies-when: web-surface; the page's colour scheme
@@ -923,7 +923,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Fix the scheme; generate one only for a page about a single work or a visitor's own space, for its grounds and decoration alone, with the fixed scheme as fallback, and measure text contrast on the palest and darkest result.
 - reasons: design-critique/references/palette-building.md#a-fixed-scheme-or-a-generated-one
 - ledger: COL-56
-- status: staged
+- status: live
 
 ### vault.font-palette
 - applies-when: web-surface; all text set in a colour font
@@ -938,7 +938,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Set a colour font's palette with `@font-palette-values` in project colours, one per scheme, since `color` does not reach it.
 - reasons: design-critique/references/palette-building.md#colour-fonts
 - ledger: COL-103
-- status: staged
+- status: live
 
 ### vault.palette-cvd
 - applies-when: any; a page or image where two colours carry two meanings: two statuses, a danger colour beside an accent, two chart series
@@ -953,7 +953,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Render the asset under Chrome's protanopia, deuteranopia and tritanopia emulation, and where a pair merges, part the two by lightness first, then check the label or icon carries it.
 - reasons: design-critique/references/palette-building.md#the-palette-through-colour-blind-eyes
 - ledger: COL-106
-- status: staged
+- status: live
 
 ### vault.ambient-light
 - applies-when: web-surface; a page visitors use outdoors or on the move
@@ -968,7 +968,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Check the page under Chrome's reduced-contrast emulation, and give anything lost a stronger tint, a visible edge or darker text.
 - reasons: design-critique/references/palette-building.md#bright-sun
 - ledger: COL-109
-- status: staged
+- status: live
 
 ### vault.dark-room
 - applies-when: web-surface; a page visitors mostly use in a dark room: a film or slide view, a night guide, a bedside page
@@ -983,7 +983,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Give a page used in the dark a dark theme; where it ships light alone, take its largest areas off pure white and off full-chroma colour.
 - reasons: design-critique/references/palette-building.md#dark-rooms
 - ledger: COL-109
-- status: staged
+- status: live
 
 ### vault.text-accent
 - applies-when: web-surface; every piece of coloured text that carries no meaning by its colour, so not a link, a control, a status, a category or a chart label
@@ -1178,7 +1178,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - target: Leave the page's scrollbar alone and set `color-scheme`; on a tinted or dark panel that scrolls, set `scrollbar-color` to a neutral thumb and the panel's own ground.
 - reasons: design-critique/references/role-colours.md#scrollbars
 - ledger: COL-100
-- status: staged
+- status: live
 
 ### vault.selection-colour
 - applies-when: web-surface; every `::selection` rule the page sets
