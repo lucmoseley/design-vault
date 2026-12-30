@@ -111,7 +111,7 @@ class Round(unittest.TestCase):
             self.write(f"{name}/facts{end}/states-1.png", "states")
         return self.counts
 
-    def call(self, *replies, code=0):
+    def call(self, *replies, code=0, args=("--pass", "1")):
         canary = {"held": True, "claude_code": VERSION.split()[0]}
         (WORK / "canary.json").write_text(json.dumps(canary))
         self.log = pathlib.Path(self.tmp.name) / "calls.jsonl"
@@ -131,7 +131,7 @@ class Round(unittest.TestCase):
             contextlib.redirect_stdout(out),
             contextlib.redirect_stderr(out),
         ):
-            got = gate_critics.main([str(self.folder), "--pass", "1"])
+            got = gate_critics.main([str(self.folder), *args])
         self.assertEqual(got, code, out.getvalue())
         return out.getvalue()
 
@@ -329,6 +329,89 @@ class Run(Round):
             work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
             self.assertEqual((work / "direction-card.md").exists(), given)
             (self.folder / "gate/critic-a-1.json").unlink()
+
+
+FAULT = f"{NAME}:vault.colour-look"
+SCRIPTED = f"{NAME}:vault.clip"
+RECHECK = ("--recheck", "1", "--fault", FAULT, "--fault", SCRIPTED)
+GONE = {"vault.colour-look": YES, "others": YES}
+
+
+def mended(answers):
+    return {"text": f"```json\n{json.dumps({'answers': answers})}\n```"}
+
+
+class Recheck(Round):
+    def setUp(self):
+        super().setUp()
+        self.write("gate/look.txt", LOOK)
+        was = {
+            "vault.colour-look": {"answer": "fail", "evidence": "red dots only"},
+            "vault.clip": {"answer": "fail", "evidence": "cut"},
+        }
+        self.write("gate/before-1.json", {NAME: was})
+        now = {"vault.clip": {"answer": "pass", "evidence": "whole"}}
+        self.write("gate/answered.json", {NAME: now})
+        self.write(f"{NAME}/before-1/shots/art.png", "old art")
+        self.facts(self.folder, NAME, "page.html", "")
+
+    def recheck(self, *replies, code=0, args=RECHECK):
+        return self.call(*replies, code=code, args=args)
+
+    def test_three_critics_get_both_renders_and_each_writes_its_file(self):
+        self.recheck(*[mended({NAME: GONE})] * 3)
+        self.assertEqual(len(self.calls()), 3)
+        prompt = self.calls()[0]["prompt"]
+        self.assertIn('"answers": {"v1-arches": {"vault.colour-look"', prompt)
+        work = pathlib.Path(self.calls()[0]["cwd"])
+        self.assertEqual(
+            (work / f"before/{NAME}/shots/01-art.png").read_text(), "old art"
+        )
+        self.assertEqual((work / f"after/{NAME}/shots/01-art.png").read_text(), "art")
+        self.assertEqual(
+            (work / "faults.txt").read_text(),
+            f"- {NAME} vault.colour-look: red dots only\n",
+        )
+        for letter in "abc":
+            got = self.read(f"gate/recheck-1-{letter}.json")
+            self.assertEqual(got["answers"][NAME]["others"]["answer"], "yes")
+
+    def test_a_script_fault_is_asked_only_where_it_cannot_be_measured(self):
+        now = {"vault.clip": {"answer": "cannot measure", "evidence": "no"}}
+        self.write("gate/answered.json", {NAME: now})
+        self.recheck(*[mended({NAME: GONE | {"vault.clip": YES}})] * 3)
+        self.assertEqual(
+            self.read("gate/recheck-1-a.json")["answers"][NAME]["vault.clip"]["answer"],
+            "yes",
+        )
+
+    def test_a_reply_missing_an_owed_answer_writes_no_file(self):
+        short = mended({NAME: {"others": YES}})
+        self.assertIn("failed", self.recheck(*[short] * 6, code=1))
+        self.assertEqual(list(self.folder.glob("gate/recheck-*")), [])
+
+    def test_only_the_missing_files_are_asked_again_and_again_names_its_own(self):
+        for letter in "ab":
+            self.write(f"gate/recheck-1-{letter}.json", {})
+        self.recheck(mended({NAME: GONE}))
+        self.assertEqual(len(self.calls()), 1)
+        self.recheck(*[mended({NAME: GONE})] * 3, args=(*RECHECK, "--again"))
+        self.assertTrue((self.folder / "gate/recheck-1-again-c.json").exists())
+
+    def test_a_missing_render_stops_the_run_unless_its_question_is_driven(self):
+        shutil.rmtree(self.folder / NAME / "facts")
+        self.assertIn("facts/markup.txt", self.recheck(code=1))
+        self.write("gate/hand.txt", LOOK.split("2. ")[1].join(("2. ", "")))
+        self.recheck(*[mended({NAME: GONE})] * 3)
+
+    def test_no_child_runs_without_before_renders_a_known_fault_or_a_note(self):
+        parts = ("--recheck", "1", "--fault", f"{NAME}:vault.affordance")
+        self.assertIn("--note", self.recheck(code=1, args=parts))
+        unknown = ("--recheck", "1", "--fault", f"{NAME}:vault.none")
+        self.assertIn("no list", self.recheck(code=1, args=unknown))
+        shutil.rmtree(self.folder / NAME / "before-1")
+        self.assertIn("no image", self.recheck(code=1))
+        self.assertEqual(self.calls(), [])
 
 
 class Records(unittest.TestCase):
