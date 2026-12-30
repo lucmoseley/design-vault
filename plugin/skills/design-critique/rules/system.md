@@ -12,7 +12,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - era: timeless
 - owner: vault
 - stage: value
-- script: check-frames.py hash, and `git ls-remote --tags` for the tags
+- script: check-frames.py hash <draft> --out <dir> --check <draft>/hashes.json, and `git ls-remote --tags` for the tags
 - reasons: design-round/SKILL.md#where-candidates-live
 - ledger: none
 - status: live

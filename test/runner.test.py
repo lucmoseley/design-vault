@@ -839,6 +839,9 @@ class DatedPages(unittest.TestCase):
       return {
         status: performance.getEntriesByType('navigation')[0].responseStatus,
         marks: performance.getEntriesByName('here').length,
+        young: [performance.timeOrigin, performance.timing.navigationStart]
+          .map((at) => Date.now() - at).every((age) => age >= 0 && age < 60000),
+        unset: performance.timing.unloadEventStart,
       };
     }"""
     DATES_JS = """() => {
@@ -863,6 +866,18 @@ class DatedPages(unittest.TestCase):
         kinds: [now instanceof Date, new Day() instanceof Day, Date.UTC(1970, 0, 2)],
       };
     }"""
+    COOKIES_JS = """() => {
+      const ends = (days) => new Date(Date.now() + days * 86400000).toUTCString();
+      document.cookie = `kept=1; expires=${ends(7)}; path=/`;
+      document.cookie = 'plain=1; path=/';
+      document.cookie = `gone=1; expires=${ends(-1)}; path=/`;
+      return document.cookie;
+    }"""
+    CLOCK_AGE_MS = 200  # guess, #928
+    WORKER_JS = """() => new Promise((told) => {
+      const code = new Blob(['postMessage(new Date().getFullYear())']);
+      new Worker(URL.createObjectURL(code)).onmessage = (e) => told(e.data);
+    })"""
     FRAME_JS = """() => new Promise((done) =>
       requestAnimationFrame((at) => done(at - document.timeline.currentTime)))"""
 
@@ -874,7 +889,10 @@ class DatedPages(unittest.TestCase):
         ):
             page = context.new_page()
             page.goto(url + "/none")
-            self.assertEqual(page.evaluate(self.LOAD_JS), {"status": 404, "marks": 1})
+            self.assertEqual(
+                page.evaluate(self.LOAD_JS),
+                {"status": 404, "marks": 1, "young": True, "unset": 0},
+            )
             self.assertEqual(runner.day_shown(browser), self.DAY)
 
     def test_every_way_a_page_reads_now_is_dated_and_a_given_date_is_kept_928(self):
@@ -893,12 +911,35 @@ class DatedPages(unittest.TestCase):
             },
         )
 
+    def test_a_dated_page_s_cookies_end_by_its_own_date_928(self):
+        for year in (2020, 2040):
+            with (
+                self.subTest(year),
+                localhost.served() as url,
+                runner.chromium(date=datetime.date(year, 6, 1)) as browser,
+                contextlib.closing(runner.new_context(browser)) as context,
+            ):
+                page = context.new_page()
+                page.goto(url + "/none")
+                self.assertEqual(page.evaluate(self.COOKIES_JS), "kept=1; plain=1")
+
+    def test_a_dated_page_s_web_worker_keeps_the_machine_s_date_928(self):
+        with (
+            localhost.served() as url,
+            runner.chromium(date=datetime.date(2040, 6, 1)) as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
+            page = context.new_page()
+            page.goto(url + "/none")
+            year = page.evaluate(self.WORKER_JS)
+        self.assertEqual(year, datetime.datetime.now().astimezone().year)
+
     def test_a_dated_page_s_frames_keep_time_with_its_animations_928(self):
         with (
             runner.chromium(date=self.DAY) as browser,
             contextlib.closing(runner.new_context(browser)) as context,
         ):
-            context.new_page().wait_for_timeout(200)
+            context.new_page().wait_for_timeout(self.CLOCK_AGE_MS)
             apart = context.new_page().evaluate(self.FRAME_JS)
         self.assertAlmostEqual(apart, 0, places=3)
 
