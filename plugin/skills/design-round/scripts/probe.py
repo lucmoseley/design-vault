@@ -238,12 +238,11 @@ import re
 import sys
 import threading
 
-import numpy as np
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
+import numpy as np  # noqa: E402
 from fail_open import expected, fail_open  # noqa: E402
 
 
