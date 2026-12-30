@@ -141,6 +141,17 @@ async (opened) => {
     blocks.get(b).push(n);
   }
   const range = document.createRange();
+  const rects = (node, from, to) => {
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    return range.getClientRects();
+  };
+  const OWN_WIDTH_EACH = /(?![\u{10000}-\u{10ffff}])[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\p{P}\p{Sm}\p{Sc}]/u;
+  const LETTERS = new RegExp(`(?:${OWN_WIDTH_EACH.source})+(?: (?:${OWN_WIDTH_EACH.source})+)*`, 'uy');
+  const lettersFrom = (text, from) => {
+    LETTERS.lastIndex = from;
+    return LETTERS.test(text) ? LETTERS.lastIndex : from;
+  };
   const out = [];
   const order = new Map([...document.body.querySelectorAll('*')].map((e, i) => [e, i]));
   for (const [b, nodes] of blocks) {
@@ -153,21 +164,43 @@ async (opened) => {
         line = null;
         continue;
       }
-      for (let i = 0; i < n.data.length; ) {
-        const end = i + (n.data.codePointAt(i) > 0xffff ? 2 : 1);
-        range.setStart(n, i);
-        range.setEnd(n, end);
-        const boxes = range.getClientRects();
-        const r = boxes[boxes.length - 1];
-        const ch = n.data.slice(i, end);
-        i = end;
-        if (!r || r.width === 0) continue;
-        if (!line || r.top >= prev.bottom - 1 || (r.left < prev.left - 1 && r.top > prev.top + 1)) {
+      const after = (i) => i + (n.data.codePointAt(i) > 0xffff ? 2 : 1);
+      const add = (text, first, last) => {
+        if (!line || first.top >= prev.bottom - 1 || (first.left < prev.left - 1 && first.top > prev.top + 1)) {
           line = { text: '', ended: false };
           lines.push(line);
         }
-        line.text += /\s/.test(ch) ? ' ' : ch === '­' ? '-' : ch;
-        prev = r;
+        line.text += text;
+        prev = last;
+      };
+      const read = (from, to) => {
+        const boxes = rects(n, from, to);
+        const text = n.data.slice(from, to);
+        const [first, last] = boxes.length === 1 && boxes[0].width > 0 ? [rects(n, from, from + 1)[0], rects(n, to - 1, to)[0]] : [];
+        if (first && first.top === last.top) add(text, first, last);
+        else if (text.includes(' ')) {
+          const half = text.indexOf(' ', text.length / 2);
+          const at = from + (half < 0 ? text.lastIndexOf(' ') : half);
+          read(from, at);
+          each(at, at + 1);
+          read(at + 1, to);
+        } else each(from, to);
+      };
+      const each = (from, to) => {
+        for (let i = from; i < to; ) {
+          const end = after(i);
+          const boxes = rects(n, i, end);
+          const r = boxes[boxes.length - 1];
+          const ch = n.data.slice(i, end);
+          i = end;
+          if (r && r.width !== 0) add(/\s/.test(ch) ? ' ' : ch === '­' ? '-' : ch, r, r);
+        }
+      };
+      for (let i = 0; i < n.data.length; ) {
+        const run = lettersFrom(n.data, i);
+        if (run > i) read(i, run);
+        else each(i, after(i));
+        i = run > i ? run : after(i);
       }
     }
     const set = lines.map((l, k) => ({ text: l.text.replace(/\s+/g, ' ').trim(), full: k < lines.length - 1 && !l.ended }))

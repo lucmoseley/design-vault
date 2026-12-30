@@ -307,6 +307,16 @@ class Reads(unittest.TestCase):
         self.assertEqual(style["p#var-short"][0], "12px")
         self.assertEqual(authored["p#var-short"][0], "var(--gap) 0")
 
+    def test_a_shorthand_reads_as_the_sheet_sets_it_whatever_else_is_read_975(self):
+        line = "A | css:#var-short | authored:margin | present\n"
+        beside = "B | css:#var-short, p | authored:margin-top | present\n"
+        for table in (line, line + beside):
+            self.assertEqual(
+                values(CASCADE, table)[0]["p#var-short"],
+                ("var(--gap) 0", "pass"),
+                table,
+            )
+
     def test_authored_takes_the_declaration_the_cascade_picks(self):
         got = values(
             CASCADE,
@@ -481,6 +491,28 @@ class Reads(unittest.TestCase):
             "A | css:#w | passage-lines | >= 0",
         )
         self.assertIsNone(got["b#w"][0])
+
+    def test_text_that_does_not_run_level_is_no_passage_932(self):
+        for style, want in (
+            ("transform:translateX(4px)", 3),
+            ("writing-mode:vertical-rl", None),
+            ("transform:rotate(-90deg)", None),
+            ("rotate:-90deg", None),
+        ):
+            for name, body in (
+                ("on it", "<div id=w style='width:10ch;%s'>%s</div>"),
+                (
+                    "around it",
+                    "<div style='%s'><div id=w style='width:10ch'>%s</div></div>",
+                ),
+            ):
+                with self.subTest(style, where=name):
+                    (got,) = values(
+                        "data:text/html,<body style='font:16px monospace'>"
+                        + body % (style, "aaaa bbbb cccc dddd eeee"),
+                        "A | css:#w | passage-lines | >= 0",
+                    )
+                    self.assertEqual(got["div#w"][0], want)
 
     def test_a_small_word_beside_a_large_one_is_on_its_line_932(self):
         small = "<small style='font-size:12px'>a night</small>"
@@ -1524,8 +1556,59 @@ class Sweep(unittest.TestCase):
                 "B | css:p where style:margin-top >= 1px | text | present\n"
                 "C | css:p | count | >= 1\n"
             ),
-            (3, 1, 1),
+            (3, 4, 0),
         )
+
+    def scrolled_to(self, page, table):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder, "p.html")
+            path.write_text(page, encoding="utf8")
+            with probe.conditions.open_page(BROWSER, path.as_uri(), width=320) as at:
+                at.evaluate("""() => {
+                  const own = document.elementsFromPoint;
+                  window.hit = [];
+                  document.elementsFromPoint = function (...point) {
+                    const under = own.apply(this, point);
+                    hit.push(under[0].id);
+                    return under;
+                  };
+                }""")
+                got = probe.read(at, probe.parse(table))
+                held = at.evaluate(f"'{probe.HELD}' in window")
+                return got, at.evaluate("hit"), held
+
+    def test_only_what_passes_a_line_s_other_filters_is_scrolled_to_975(self):
+        page = (
+            "<!doctype html><style>a { display: block; height: 20px; margin-top: 900px; }</style>"
+            '<a id="narrow" style="width: 40px"></a><a id="wide" style="width: 200px"></a>'
+        )
+        for table in (
+            "A | css:a where over-image = 0 where style:width > 100px | style:width | = 200px",
+            "A | css:a where style:width > 100px | over-image | = 0",
+            "A | css:a where style:width > 100px where over-image = 0 | count | = 1",
+        ):
+            (found,), hit, held = self.scrolled_to(page, table)
+            self.assertEqual([s.verdict for s in found.subjects], ["pass"], table)
+            self.assertEqual(hit, ["wide"], table)
+            self.assertFalse(held, table)
+
+    def test_the_same_length_is_judged_against_each_elements_own_text_size_975(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                '<!doctype html><p id="small" style="font-size: 10px; margin: 15px">One</p>'
+                '<p id="large" style="font-size: 20px; margin: 15px">Two</p>',
+                encoding="utf8",
+            )
+            judged, kept = values(
+                page.as_uri(),
+                "A | css:p | style:margin-top | <= 1em\n"
+                "B | css:p where style:margin-top <= 1em | style:margin-top | present",
+            )
+        self.assertEqual(
+            judged, {"p#small": ("15px", "miss"), "p#large": ("15px", "pass")}
+        )
+        self.assertEqual(set(kept), {"p#large"})
 
     def test_selections_read_together_read_as_each_does_alone_924(self):
         lines = [
@@ -1534,6 +1617,8 @@ class Sweep(unittest.TestCase):
             "C | css:p, div | contrast | >= 1",
             "D | all css:* | tag | present",
             "E | css:* | tag | present",
+            "F | css:p where authored:color matches . | resolved:color | present",
+            "G | css:p, div where text matches \\S where resolved:color matches . | authored:color | present",
         ]
         for url in (CASCADE, SHADOW_ROOT):
             self.assertEqual(
@@ -2383,14 +2468,14 @@ class Refusals(unittest.TestCase):
 class Grammar(unittest.TestCase):
     def judge(self, line, got, refs=None):
         rule = probe.parse(line)[0]
-        self.assertEqual(len(got), len(probe.wanted(rule)))
+        (wanted, *_) = probe.Rows(None, [rule], {}).plan.values()
         row = {
             "subject": "x",
             "uid": 1,
             "groups": {},
             "fontSize": 16,
             "rootSize": 16,
-            "by": dict(zip(probe.wanted(rule), got, strict=True)),
+            "by": dict(zip(wanted.specs, got, strict=True)),
         }
         found = probe.judged(rule, [row], refs, {})
         return (found[0].verdict, found[0].value) if found else None
@@ -2408,9 +2493,9 @@ class Grammar(unittest.TestCase):
         line = "A | css:p where style:font-size < 16px | style:color | = rgb(0, 0, 0)"
         black = {"value": "rgb(0, 0, 0)"}
         self.assertEqual(
-            self.judge(line, [black, {"value": "14px"}]), ("pass", "rgb(0, 0, 0)")
+            self.judge(line, [{"value": "14px"}, black]), ("pass", "rgb(0, 0, 0)")
         )
-        self.assertIsNone(self.judge(line, [black, {"value": "16px"}]))
+        self.assertIsNone(self.judge(line, [{"value": "16px"}, black]))
 
     def test_two_reads_combine(self):
         size, height = {"value": "16px"}, {"value": "24px"}
