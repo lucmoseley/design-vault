@@ -619,6 +619,30 @@ MODULE_FIXTURE = """
 def tearDownModule():
     note("tearDownModule")
 """
+HOLDS = """
+import contextlib
+@contextlib.contextmanager
+def noting():
+    note("opened")
+    yield
+    note("closed")
+held = child.per_process(noting)
+class Holds(unittest.TestCase):
+    def test_it(self):
+        held()
+        held()
+"""
+UNCLOSABLE = """
+import contextlib
+@contextlib.contextmanager
+def unclosable():
+    yield
+    raise OSError("planted close fault")
+held = child.per_process(unclosable)
+class Holds(unittest.TestCase):
+    def test_it(self):
+        held()
+"""
 
 
 # guess, #725
@@ -720,6 +744,25 @@ class Workers(unittest.TestCase):
             code = child.spread(sys.modules[__name__], 2, unittest.TestSuite())
         self.assertEqual(code, 5)
         self.assertIn("NO TESTS RAN", err.getvalue())
+
+    def test_a_resource_opens_on_first_use_and_closes_before_exit_764(self):
+        for names in (("Holds",), ()):
+            with self.subTest(names=names):
+                done, noted = self.spread(HOLDS, *names)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(noted.count("opened"), 1, noted)
+                self.assertEqual(noted.count("closed"), 1, noted)
+
+    def test_a_resource_that_fails_to_close_fails_the_run_764(self):
+        for names, said in (
+            (("Holds",), "OK"),
+            ((), "a worker exited 1 after its last case"),
+        ):
+            with self.subTest(names=names):
+                done, _ = self.spread(UNCLOSABLE, *names)
+                self.assertEqual(done.returncode, 1, done.stderr)
+                self.assertIn("OSError: planted close fault", done.stderr)
+                self.assertIn(said, done.stderr)
 
     def test_named_cases_run_in_one_process_725(self):
         done, noted = self.spread("", "Held")
