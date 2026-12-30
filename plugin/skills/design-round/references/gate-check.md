@@ -30,7 +30,7 @@ Dispatch every critic at once. The gate critics and the plain critic are confine
 
 **The page's slices** (design-round §4). On a web surface, every critic below, impeccable's two assessments included, gets each candidate's slices, and the dispatch lists the devices and each candidate's slice count at each. A critic that opens the page opens it at those windows.
 
-**The gate critic's examples** (design-vault#193) are the founder's own words on earlier work. Run `node ~/design-vault/critic-examples.js --project <key> --asset <class> --brief <brief file> > gate/critic-examples.txt`. Where it exits 0 and the file comes out empty there are none; on any other exit, fix what it names and run it again.
+**The gate critic's examples** (design-vault#193): run `node ~/design-vault/critic-examples.js --project <key> --asset <class> --brief <brief file> > gate/critic-examples.txt`. Where it exits 0 and the file comes out empty there are none; on any other exit, fix what it names and run it again.
 
 **One gate critic a pass.** <!-- ruling:R963-1 --> It sees only its own folder (design-vault#962). Before the script runs, write these into the round folder:
 
