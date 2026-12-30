@@ -123,7 +123,7 @@ calibration-packet.js # writes the folder a calibration run's critics read, refu
 calibration-critic.js # runs a calibration run's three critics, each a headless claude held to one round's folder, after a canary proves the hold
 calibration-score.js # scores the critics against the founder's verdicts and writes the run's calibration-log row
 plain-critic.py     # runs a design round's blind plain critic, has a blind matcher say what only it found, and logs that
-gate-critics.py     # runs a design round's gate critic as a confined child, given what its questions need
+gate-critics.py     # runs a design round's gate and re-check critics as confined children
 gate_inputs.py      # makes a page's markup facts and state shots for the gate critics
 gate_needs.py       # what each gate question needs, and which stay with subagents
 critic_round.py     # what plain-critic.py and gate-critics.py share: a round's file, its images, its children's folders

@@ -48,15 +48,15 @@ def kill(pid):
         os.kill(pid, signal.SIGKILL)
 
 
+def kill_started(pid, start):
+    if child.started(pid) == start:
+        kill(pid)
+
+
 # guess, #438
 RENDERER_S, HELD_S = 30, 10 * child.WATCH_S
 # guess, #690
-BEFORE_S, WALL_OFF_S, SPAWN_IN_WAIT_S, SETTLE_S = (
-    child.SLACK_S / 2,
-    0.25,
-    child.DUMP_S / 2,
-    0.1,
-)
+BEFORE_S, WALL_OFF_S, SPAWN_IN_WAIT_S = child.SLACK_S / 2, 0.25, child.DUMP_S / 2
 # What `playwright==1.61.0` raised for a killed renderer, measured in #439; the trailing space is its own.
 SAID = {
     "Page.evaluate: Target crashed ": "Target crashed",
@@ -311,6 +311,8 @@ sys.stdin.readline()
 late = subprocess.Popen(["sleep", "{FOREVER_S}"], start_new_session=True)
 print(late.pid, flush=True)
 sys.stdin.readline()
+late.terminate()
+print(late.wait(), flush=True)
 """
 
 
@@ -334,7 +336,7 @@ class KillTree(unittest.TestCase):
         root.stdin.write("\n")
         root.stdin.flush()
         late = int(root.stdout.readline())
-        self.addCleanup(kill, late)
+        self.addCleanup(kill_started, late, child.started(late))
         return root, began, first, late
 
     def test_a_descendant_begun_after_the_first_read_is_killed_690(self):
@@ -342,7 +344,13 @@ class KillTree(unittest.TestCase):
         self.assertNotIn(late, first)
         child.kill_tree(root.pid, began, first)
         self.assertTrue(dies(late), "the late descendant outlived the kill")
-        self.assertTrue(alive(root.pid), "the root is the caller's to kill")
+        # #761
+        root.terminate()
+        self.assertEqual(
+            root.wait(timeout=child.GRACE_S),
+            -signal.SIGTERM,
+            "the root is the caller's to kill",
+        )
 
     def test_a_late_descendant_is_killed_when_the_first_read_held_nothing_690(self):
         root, began, _, late = self.spawns_late()
@@ -354,8 +362,11 @@ class KillTree(unittest.TestCase):
     ):
         root, began, first, late = self.spawns_late()
         child.kill_tree(root.pid, began - 1, first)
-        time.sleep(SETTLE_S)
-        self.assertTrue(alive(late), "a descendant of a reused root pid was killed")
+        # #761
+        said, _ = root.communicate("\n", timeout=child.GRACE_S)
+        self.assertEqual(
+            int(said), -signal.SIGTERM, "a descendant of a reused root pid was killed"
+        )
 
     def test_a_recorded_pid_whose_start_time_differs_is_not_killed_690_paired_with_test_a_recorded_pid_that_left_the_tree_is_killed_by_its_start_time_690(
         self,
@@ -364,14 +375,20 @@ class KillTree(unittest.TestCase):
         child.kill_tree(
             root.pid, child.started(root.pid), {other.pid: child.started(other.pid) - 1}
         )
-        time.sleep(SETTLE_S)
-        self.assertTrue(alive(other.pid), "a reused pid was killed")
+        # #761
+        other.terminate()
+        self.assertEqual(
+            other.wait(timeout=child.GRACE_S),
+            -signal.SIGTERM,
+            "a reused pid was killed",
+        )
 
     def test_a_recorded_pid_that_left_the_tree_is_killed_by_its_start_time_690(self):
         root, other = self.sleeper(), self.sleeper()
         child.kill_tree(
             root.pid, child.started(root.pid), {other.pid: child.started(other.pid)}
         )
+        # #690
         self.assertEqual(other.wait(timeout=child.GRACE_S), -signal.SIGKILL)
 
     def test_a_process_named_in_bytes_that_are_not_utf8_is_read_690(self):

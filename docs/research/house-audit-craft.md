@@ -204,7 +204,7 @@ Every constant below was set by a building agent. None had a founder ruling of i
 | `MAX_SIDE = 4096` | `check-overlay.py:73` | memory ceiling | Peak memory of one run at 4096 px, against the machine's limit. |
 | `NEAR = 2` | `check-overlay.py:76` | search radius for a raster's strongest ink | The offset error against NEAR on real raster sources of different blur and upscale. |
 | `FLOOR = 0.1` | `check-overlay.py:80` | weakest ink counted | The noise amplitude in real sources' grounds (JPEG) against the contrast of their lightest ink part. |
-| `SHOTS = 2` | `check-overlay.py:85` | screenshot retries | Measured on #136: the second shot drew. |
+| `SHOTS = 2` | `page-shot.py:12` | screenshot retries | Measured on #136: the second shot drew. |
 
 Confidence for the table: high (0.85) that each knob is engineering, not taste. A knob moves to "design claim" only if a test shows it changes what a viewer would see, as `STILL_FRACTION` does.
 
