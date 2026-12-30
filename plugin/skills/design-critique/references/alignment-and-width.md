@@ -105,7 +105,7 @@ Records: `vault.optical-alignment`, `vault.optical-icon`.
 
 ### The top line of side-by-side panes
 
-Records: `vault.pane-top-line`.
+Record: `vault.pane-top-line`.
 
 - **Why.** Panes set side by side are read as one row, so a pane level with its neighbour's page title reads as belonging to the title, not to the content it describes (Refactoring UI moves a sidebar down to the list's content; Apple HIG titles a split view once, above the whole).
 - **Trade-off.** A title spanning both panes takes height from the pane, which may then scroll sooner.
