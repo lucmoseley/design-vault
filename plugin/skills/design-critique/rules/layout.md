@@ -1007,7 +1007,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 
 ### vault.text-tracks
-- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane, which `vault.gutter-width` and `vault.pane-split` space; columns stacked into one are no row, and a row in a sideways scroller, CSS multi-column text and a subgrid's tracks are not read
+- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane; a row in a sideways scroller, CSS multi-column text and a subgrid's tracks are not read
 - question: In each row of text columns, is the gap from one column's text to the next's no wider than the page's side margin, and is each column's track no wider than its measure plus its indent?
 - answered-by: script
 - writes: text column track width
