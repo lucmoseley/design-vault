@@ -11,7 +11,7 @@
  *
  * Each critic gets as many kept entries as rejected: `--count` (10) halved, or fewer where one stance holds fewer
  * entries. Each critic takes its own window of the most relevant entries of each stance: disjoint sets once each
- * stance holds three critics' share. Each set alternates kept and rejected, the stance it opens with alternating by
+ * stance holds every critic's share. Each set alternates kept and rejected, the stance it opens with alternating by
  * critic.
  *
  * Prints one section per critic, `## Critic a` and on, each entry his words quoted beside its principle, ready to
@@ -25,7 +25,7 @@ const { parseArgs } = require("node:util");
 const { parseRows } = require("./log-gate.js");
 const { checkCorrectionsLog, STANCES } = require("./corrections-log.js");
 const { ASSET_CLASSES } = require("./plugin/skills/design-round/scripts/gate-form.js");
-const { CRITIC_COUNT } = require("./plugin/skills/design-round/scripts/gate.js");
+const { TALLY_CRITICS } = require("./plugin/skills/design-round/scripts/gate.js");
 
 const LOG = "data/corrections-log.jsonl";
 const LETTERS = "abcdefghijklmnopqrstuvwxyz";
@@ -90,7 +90,7 @@ function main(argv) {
   try {
     ({ values } = parseArgs({
       args: argv,
-      options: { project: { type: "string" }, asset: { type: "string" }, brief: { type: "string" }, count: { type: "string", default: "10" }, critics: { type: "string", default: String(CRITIC_COUNT) }, log: { type: "string" } },
+      options: { project: { type: "string" }, asset: { type: "string" }, brief: { type: "string" }, count: { type: "string", default: "10" }, critics: { type: "string", default: String(TALLY_CRITICS + 1) }, log: { type: "string" } },
     }));
   } catch (err) {
     console.error(`${err.message}\n${USAGE}`);

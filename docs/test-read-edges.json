@@ -1670,14 +1670,6 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/gate/affordance/critic-b.json": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/gate/affordance/critic-c.json": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
 		"test/fixtures/gate/affordance/gate.md": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1855,14 +1847,6 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/gate/tally/critic-a.json": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/gate/tally/critic-b.json": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/gate/tally/critic-c.json": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

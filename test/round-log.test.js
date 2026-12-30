@@ -50,6 +50,17 @@ test("a round dated after #170's landing day must carry the settle counts, so a 
   assert.deepEqual(rules(checkRoundLog(log({ ...picked, date: "2026-10-16", settled: 0 }))), ["settle"]);
 });
 
+test("a round dated after #994 keeps the gate critic's answer beside the settle critic's", () => {
+  const row = { ...settled, date: "2026-12-31", first_settle: { no: { yes: 1, no: 1 }, unsure: { unsure: 1 } } };
+  assert.deepEqual(checkRoundLog(log(row)), []);
+  assert.deepEqual(checkRoundLog(log({ ...row, first_settle: {} })), []);
+  assert.deepEqual(checkRoundLog(log({ ...settled, date: "2026-12-30" })), []);
+  const { first_settle, ...without } = row;
+  assert.deepEqual(rules(checkRoundLog(log(without))), ["settle"]);
+  for (const bad of [[], { maybe: { no: 1 } }, { no: 1 }, { no: { No: 1 } }, { no: { no: 0 } }, { no: { no: 5 } }, { no: { yes: 4 } }])
+    assert.deepEqual(rules(checkRoundLog(log({ ...row, first_settle: bad }))), ["settle"], JSON.stringify(bad));
+});
+
 test("each malformed row draws its own rule", () => {
   const cases = [
     [{ ...picked, date: "2026-02-30" }, "date"],

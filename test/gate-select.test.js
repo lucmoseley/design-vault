@@ -101,7 +101,7 @@ test("tally reads the list --staged gives, so the critics answer a staged look q
   ]);
   const said = (answer) => ({ answer, evidence: `said ${answer}` });
   const answered = writeText("answered.json", JSON.stringify({ answers: { c1: {} } }));
-  const critics = [1, 2, 3].flatMap(() => ["--critic", writeText("critic.json", JSON.stringify({ answers: { c1: { "vault.walk-look": said("Yes") } }, clashes: [] }))]);
+  const critics = ["--critic", writeText("critic.json", JSON.stringify({ answers: { c1: { "vault.walk-look": said("Yes") } }, clashes: [] }))];
   assert.match(ok(run("tally", "--asset", "web-surface", "--answered", answered, ...critics, gate)), /on 1 question\(s\)/);
   const r = run("tally", "--asset", "web-surface", "--staged", "--answered", answered, ...critics, gate);
   assert.equal(r.status, 1, r.out + r.err);
@@ -273,7 +273,7 @@ test("a list of 21 look questions runs in 2 passes, its function and role questi
   const project = gateFile("project.md", [["demo.unstaged", { by: "look" }]]);
   const out = ok(list(["--asset", "web-surface", "--look"], [longGate(11, 9), project]));
   assert.match(out, /^Gate list for web-surface: 21 question\(s\)\.$/m);
-  assert.match(out, /^Look questions, for the critics, in 2 passes of at most 20, as there are more than 20, each to a fresh trio:$/m);
+  assert.match(out, /^Look questions, for the critics, in 2 passes of at most 20, as there are more than 20, each to a fresh critic:$/m);
   assert.deepEqual(passesOf(out), [
     { label: "function and role: function: long; role: long; no stage: project", ids: [...passOrder("coarse", 11), "demo.unstaged"] },
     { label: "treatment and value, once the function and role passes' fixes land: treatment: long; value: long", ids: passOrder("fine", 9) },
@@ -363,7 +363,7 @@ test("tally on a split list needs --pass, and tallies that pass's look answers w
   const passIds = (pass) => (pass === 1 ? Array.from({ length: 11 }, (_, i) => `vault.coarse-${i}`) : Array.from({ length: 10 }, (_, i) => `vault.fine-${i}`));
   const critic = (name, questions) => writeText(name, JSON.stringify({ answers: { c1: Object.fromEntries(questions.map((id) => [id, said("Yes")])) }, clashes: [] }));
   const tally = (pass, questions) => {
-    const critics = ["a", "b", "c"].flatMap((c) => ["--critic", critic(`critic-${c}-${pass}.json`, questions)]);
+    const critics = ["--critic", critic(`critic-a-${pass}.json`, questions)];
     return run("tally", "--asset", "web-surface", "--answered", answered, ...critics, ...(pass ? ["--pass", String(pass)] : []), long, scripted);
   };
   const whole = tally(null, [...passIds(1), ...passIds(2)]);
@@ -385,7 +385,7 @@ test("tally tallies any pass of a list of 3 or more, and refuses a pass the list
   const answered = writeText("answered.json", JSON.stringify({ answers: { c1: {} } }));
   const critic = (name, questions) => writeText(name, JSON.stringify({ answers: { c1: Object.fromEntries(questions.map((id) => [id, said("Yes")])) }, clashes: [] }));
   const tally = (pass) => {
-    const critics = ["a", "b", "c"].flatMap((c) => ["--critic", critic(`critic-${c}.json`, named("c", "treatment", 5))]);
+    const critics = ["--critic", critic("critic-a.json", named("c", "treatment", 5))];
     return run("tally", "--asset", "web-surface", "--answered", answered, ...critics, "--pass", String(pass), gate);
   };
   const out = ok(tally(3));
@@ -404,10 +404,12 @@ test("tally counts the questions whose script is owed apart, and the critics ans
   const said = (answer) => ({ answer, evidence: `said ${answer}` });
   const answered = writeText("answered.json", JSON.stringify({ answers: { c1: { "vault.contrast-script": said("pass") } } }));
   const critic = (owed) => writeText("critic.json", JSON.stringify({ answers: { c1: { "vault.walk-look": said("Yes"), "vault.measure-owed": said(owed) } }, clashes: [] }));
-  const critics = [critic("No"), critic("No"), critic("No")].flatMap((c) => ["--critic", c]);
-  const out = ok(run("tally", "--asset", "web-surface", "--answered", answered, ...critics, gate));
+  const critics = ["--critic", critic("No")];
+  const tallied = run("tally", "--asset", "web-surface", "--answered", answered, ...critics, gate);
+  assert.equal(tallied.status, 3, tallied.out + tallied.err);
+  const { out } = tallied;
   assert.match(out, /^Tally of 1 candidate\(s\) on 3 question\(s\), 1 of them script owed, from /m);
-  assert.match(out, /^ {2}2\. vault\.measure-owed \(script owed, so look\): fault, 3 No$/m);
+  assert.match(out, /^ {2}2\. vault\.measure-owed \(script owed, so look\): for a settle critic, 1 No$/m);
   const scripted = writeText("answered.json", JSON.stringify({ answers: { c1: { "vault.contrast-script": said("pass"), "vault.measure-owed": said("pass") } } }));
   const r = run("tally", "--asset", "web-surface", "--answered", scripted, ...critics, gate);
   assert.equal(r.status, 1, r.out + r.err);
@@ -417,11 +419,12 @@ test("tally counts the questions whose script is owed apart, and the critics ans
 test("tally takes a parts map carrying the building session's declaration as it takes the map alone", () => {
   const fixtures = path.join(__dirname, "fixtures", "gate", "affordance");
   const tally = (parts) => run("tally", "--asset", "web-surface", "--answered", path.join(fixtures, "answered.json"),
-    ...["a", "b", "c"].flatMap((c) => ["--critic", path.join(fixtures, `critic-${c}.json`)]),
+    "--critic", path.join(fixtures, "critic-a.json"),
     ...["pill", "hidden", "minor", "split", "clean", "unlisted"].flatMap((c) => ["--parts", `${c}=${parts(path.join(fixtures, `parts-${c}.json`))}`]),
     path.join(fixtures, "gate.md"));
-  const plain = ok(tally((f) => f));
-  assert.equal(ok(tally((f) => buildCopy(f, (data) => (data.declared = { card: ".card" })))), plain);
+  const plain = tally((f) => f);
+  assert.equal(plain.status, 3, plain.out + plain.err);
+  assert.equal(tally((f) => buildCopy(f, (data) => (data.declared = { card: ".card" }))).out, plain.out);
 });
 
 test("list refuses a --parts file that is neither a parts map nor a declaration, or declares a part outside the vocabulary, with exit 1", () => {

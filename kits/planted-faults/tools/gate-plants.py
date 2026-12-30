@@ -2,7 +2,7 @@
 """Usage: python3 kits/planted-faults/tools/gate-plants.py
 
 Writes the gate copies' fixtures, packets, ids, sources and facts, and fixtures/key.json's gate set, as the kit's
-README, Testing the gate trio, gives them.
+README, Testing the gate critic, gives them.
 """
 
 import json

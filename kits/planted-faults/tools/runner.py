@@ -12,7 +12,7 @@
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
 or .claude/tmp/planted-faults/. Each critic runs in its own folder, runs/r<k>/<critic>/<cid>/; a gate critic answers
 for up to 6 candidates at once, in runs/r<k>/<load>/p<pass>-<a|b|c>/g-<ids>/. Finished children are skipped, so a
-rerun resumes. A usage-limit reply stops the run. --jobs counts dispatches for gate, each of three critics at once.
+rerun resumes. A usage-limit reply stops the run. --jobs counts dispatches for gate, each of three repeats at once.
 """
 
 import argparse
@@ -812,8 +812,8 @@ def not_made(load, cid, questions):
     }
 
 
-def round_folder(run, load, n, group):
-    folder = WORK / f"rounds/r{run}/{load}/p{n}/{'-'.join(group)}"
+def round_folder(run, load, n, group, *, critic):
+    folder = WORK / f"rounds/r{run}/{load}/p{n}/{'-'.join(group)}/{critic}"
     gate = folder / "gate"
     gate.mkdir(parents=True, exist_ok=True)
     look = gate / f"look-{n}.txt"
@@ -832,7 +832,7 @@ def round_folder(run, load, n, group):
     questions = gate_questions(look)
     plain = {
         "project": META["project"][NAME[group[0]]],
-        "ticket": f"{load} {'-'.join(group)}",
+        "ticket": f"{load} {'-'.join(group)} {critic}",
         "round": run,
         "asset": "web-surface",
         "model": MODEL,
@@ -873,9 +873,32 @@ def gate_job(run, load, n, *, group):
         return True
     if STOP.is_set():
         return False
-    folder, called = round_folder(run, load, n, group)
     env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
     env.pop("CLAUDE_CODE_SESSION_ID", None)
+    env["PLAIN_CRITIC_WORK"] = str(gate_children(load))
+    owed = {c: f for c, f in folders.items() if not (f / "result.json").exists()}
+    with ThreadPoolExecutor(len(owed)) as pool:
+        jobs = [
+            pool.submit(
+                gate_repeat, run, load, n, group=group, critic=c, out=out, env=env
+            )
+            for c, out in owed.items()
+        ]
+    said = [job.result() for job in jobs]
+    failed = [why for why, _ in said if why is not None]
+    left = sorted({q for _, asked_by_hand in said for q in asked_by_hand})
+    if failed:
+        status = f"FAILED ({failed[0]})"
+    elif left:
+        status = f"done, not asked as they need the page driven: {', '.join(left)};"
+    else:
+        status = "done"
+    log(status, f"r{run} {load} pass {n} {'-'.join(group)}")
+    return not failed
+
+
+def gate_repeat(run, load, n, *, group, critic, out, env):
+    folder, called = round_folder(run, load, n, group, critic=critic)
     p = subprocess.run(
         [
             sys.executable,
@@ -887,45 +910,27 @@ def gate_job(run, load, n, *, group):
         capture_output=True,
         text=True,
         cwd=VAULT,
-        env={**env, "PLAIN_CRITIC_WORK": str(gate_children(load))},
+        env=env,
     )
     (folder / "gate-critics.log").write_text(p.stdout + p.stderr)
     if USAGE_LIMIT in p.stdout:
         STOP.set()
     hand = folder / f"gate/hand-{n}.txt"
     left = list(gate_questions(hand)) if hand.exists() else []
-    ok = p.returncode == 0
-    if ok:
-        all_left = set(left) >= set(gate_questions(folder / f"gate/look-{n}.txt"))
-        for c, out in folders.items():
-            said = (
-                {"answers": {v: {} for v in called.values()}, "clashes": []}
-                if all_left
-                else json.loads((folder / f"gate/critic-{c}-{n}.json").read_text())
-            )
-            answers = {cid: said["answers"][v] for cid, v in called.items()}
-            out.mkdir(parents=True, exist_ok=True)
-            shutil.copy(folder / f"gate/look-{n}.txt", out / "look.txt")
-            (out / "result.json").write_text(
-                json.dumps(
-                    {
-                        "parsed": {
-                            "answers": answers,
-                            "clashes": said["clashes"],
-                            "by_hand": left,
-                        }
-                    },
-                    indent=1,
-                )
-            )
-    if not ok:
-        status = f"FAILED ({(p.stdout + p.stderr).strip()})"
-    elif left:
-        status = f"done, not asked as they need the page driven: {', '.join(left)};"
-    else:
-        status = "done"
-    log(status, f"r{run} {load} pass {n} {'-'.join(group)}")
-    return ok
+    if p.returncode != 0:
+        return (p.stdout + p.stderr).strip(), left
+    all_left = set(left) >= set(gate_questions(folder / f"gate/look-{n}.txt"))
+    said = (
+        {"answers": {v: {} for v in called.values()}, "clashes": []}
+        if all_left
+        else json.loads((folder / f"gate/critic-a-{n}.json").read_text())
+    )
+    answers = {cid: said["answers"][v] for cid, v in called.items()}
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copy(folder / f"gate/look-{n}.txt", out / "look.txt")
+    parsed = {"answers": answers, "clashes": said["clashes"], "by_hand": left}
+    (out / "result.json").write_text(json.dumps({"parsed": parsed}, indent=1))
+    return None, left
 
 
 def script_records():
