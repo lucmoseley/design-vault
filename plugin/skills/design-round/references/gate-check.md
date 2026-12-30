@@ -93,7 +93,7 @@ Once every critic of the first pass has answered, §2's later passes and the set
 
 1. **Match.** `python3 ~/design-vault/plain-critic.py match <round folder>` writes the faults only the plain critic named to `gate/plain-only.json`. Never decide a match yourself, or edit what it wrote but for each `outcome`.
 2. **Fix or decline each one in this round**, as any other critic's finding.
-3. **Give each its `outcome`** in `gate/plain-only.json` after design-round §4's last edit: `fixed`; `not-there`, where the page does not show it; or `declined`, for any other reason, one left open included.
+3. **Give each its `outcome`** in `gate/plain-only.json` after design-round §4's last edit: `fixed`; `not-there`, where the page does not show it; or `declined`, for any other reason, one left open included. A `declined` one also takes its row by [design-round §4](../SKILL.md#4-judging).
 4. **Log.** In [a worktree of the vault](../SKILL.md#the-vaults-logs), `python3 plain-critic.py log <round folder>` adds one row a candidate to `data/plain-critic-log.jsonl`, also where nothing was plain-only. Commit it and land it there; the round record need not wait for the landing. It prints the round-record line for [the round record](../SKILL.md#the-round-record).
 5. **Report each `VAULT FAILURE` line it prints**: comment it, with the round's ticket and the report's link, on the open `lucmoseley/design-vault-tracker` ticket titled "Faults only the plain critic finds in rounds", and file that ticket where none is open.
 
@@ -146,7 +146,7 @@ A split re-check answer goes to a settle critic as in §4, given both renders, a
 
 **At the reveal** (design-round §3 step 4), the round record gives these beside the gate each belongs to, under the question's number and id:
 
-- each fault left, with why it was not fixed and the stop signal or the cap that ended its fixing;
+- each fault left, with its register row's id ([design-round §4](../SKILL.md#4-judging)), why it was not fixed and the stop signal or the cap that ended its fixing;
 - each founder question, with every critic's answer and evidence, the settle critic's included, from `gate/tally.txt` or `gate/recheck-<n>.txt`;
 - each minor case the tally reports, which the round does not fix;
 - each clash a critic named, the whole-page critic's included, quoting both rules; a clash that touches no question on the list goes under the gate list as a whole;
