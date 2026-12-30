@@ -794,10 +794,15 @@ def _carousels(page, carousels):
             _frames(page)
             moved = page.evaluate(prelude.labelled_js(MOVED_JS), [n, k])
             if moved:
+                away = (
+                    f"away from {name}"
+                    if span is not None
+                    else f"from {name} to {moved}"
+                )
                 faults.append(
                     {
                         "subject": c["subject"],
-                        "detail": f"moves focus from {name} to {moved} when it is pressed",
+                        "detail": f"moves focus {away} when it is pressed",
                     }
                 )
     return faults, unmeasured, spans
