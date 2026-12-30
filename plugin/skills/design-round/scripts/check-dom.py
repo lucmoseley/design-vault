@@ -2006,6 +2006,7 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
     if PAGE in to_load:
         served = served_head(browser, url, timeout=timeout)
         tick(served=(1, 1))
+
     def read_load(browser, k, load):
         target, got = loads[load], {}
         with conditions.open_page(
