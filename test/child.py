@@ -17,7 +17,10 @@ import traceback
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.append(os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts"))
+CRASH_EXIT = os.path.join(
+    HERE, "..", "plugin", "skills", "design-round", "scripts", "crash_exit.py"
+)  # #562
+sys.path.append(os.path.dirname(CRASH_EXIT))
 import crash_exit  # noqa: E402
 
 SITE = os.path.join(HERE, "child-site")
@@ -33,8 +36,6 @@ SLACK_S = 1
 JOURNAL_S = 10
 # guess, #742
 STDERR_TAIL_LINES = 40
-# What `playwright==1.66.1` raises once a page's renderer dies, SIGTERM or SIGKILL alike, measured in #984.
-CRASHED = ("Target crashed", "Page crashed", "Navigation failed because page crashed!")
 RENDERER = b"--type=renderer"
 EARLYOOM = "earlyoom"
 # earlyoom v1.7's kill line under `journalctl -o short-unix`: https://github.com/rfjakob/earlyoom
@@ -219,7 +220,8 @@ def earlyoom_kills(since, tag=EARLYOOM):
 
 
 def crash(said):
-    return next((wording for wording in CRASHED if wording in said), None)
+    wordings = (*crash_exit.RENDERER_DIED, crash_exit.DIED)
+    return next((wording for wording in wordings if wording in said), None)
 
 
 def killed_renderers(lives, kills):

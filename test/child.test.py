@@ -13,6 +13,8 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 
+REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements.txt"))
+
 # guess, #430
 STALL_S = 3
 FOREVER_S = STALL_S + 3 * child.GRACE_S
@@ -62,6 +64,7 @@ SAID = {
     "Page.evaluate: Target crashed ": "Target crashed",
     "Page.goto: Page crashed": "Page crashed",
     "Page.wait_for_url: Navigation failed because page crashed!": "Navigation failed because page crashed!",
+    f"'Page.goto: net::ERR_ABORTED' as {child.crash_exit.DIED}; run it again": child.crash_exit.DIED,
 }
 DEFAULT_SAID = next(iter(SAID))
 OTHER_SAID = {said: wording for said, wording in SAID.items() if said != DEFAULT_SAID}
@@ -770,12 +773,12 @@ class Workers(unittest.TestCase):
                 self.assertIn(said, done.stderr)
 
     def test_a_suite_off_the_playwright_pin_says_so_once_and_still_runs_984(self):
-        requirements = child.crash_exit.REQUIREMENTS
-        (pin,) = (
-            line.removeprefix("playwright==")
-            for line in requirements.read_text().splitlines()
-            if line.startswith("playwright==")
-        )
+        with open(REQUIREMENTS, encoding="utf8") as fh:
+            (pin,) = (
+                line.strip().removeprefix("playwright==")
+                for line in fh
+                if line.startswith("playwright==")
+            )
         for names in ((), ("Held",)):
             with self.subTest(names=names):
                 done, _ = self.spread("", *names, playwright="0.0.1")
@@ -787,7 +790,7 @@ class Workers(unittest.TestCase):
                     f"Playwright 0.0.1 is installed, not the pinned {pin}", said
                 )
                 self.assertIn(
-                    f"-r {requirements} && python3 -m playwright install chromium", said
+                    f"-r {REQUIREMENTS} && python3 -m playwright install chromium", said
                 )
         done, _ = self.spread("", "Held", playwright=pin)
         self.assertNotIn("Playwright", done.stderr)

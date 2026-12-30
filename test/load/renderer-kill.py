@@ -2,8 +2,8 @@
     python3 test/load/renderer-kill.py [runs=54] [busy=16]
 
 Opens a page through runner.py and drives it, killing every renderer 0 to 300 ms after the first one starts, by
-SIGKILL and SIGTERM in turn, through check-overlay-shot.py's loop(). Each run ends "7", the runner's exit for a dead
-renderer, or "survived", the page moving to a new renderer; any other exit, or "hung", is printed and fails.
+SIGKILL and SIGTERM in turn, through check-overlay-shot.py's loop(). A run may end "7" or "survived", the page moving
+to a new renderer; any other exit, "waited", the runner's watch ending the call, or "hung", is printed and fails.
 """
 
 import contextlib
@@ -37,11 +37,12 @@ import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, "runner.py")
 
-DELAYS_MS = (0, 2, 5, 10, 20, 40, 80, 150, 300)  # guess, #1025
+DELAYS_MS = (0, 2, 5, 10, 20, 40, 80, 150, 300)  # guess, #984
 SIGNALS = (signal.SIGKILL, signal.SIGTERM)
-RUNS, ROUNDS = 54, 4  # guess, #1025
+RUNS, ROUNDS = 54, 4  # guess, #984
 POLL_S = 0.001  # guess, #472
 HUNG_S = 2 * runner.UNANSWERED_S  # guess, #984
+WAITED = f"waited {runner.UNANSWERED_S} s"
 DRAWN_JS = "document.fonts.ready.then(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => done(1)))))"
 
 
@@ -91,6 +92,8 @@ def main(runs=RUNS, busy=None):
             print(f"{sig.name} at {delay_ms} ms")
             return "hung"
         print(f"{sig.name} at {delay_ms} ms: {done.stderr}")
+        if WAITED in done.stderr:
+            return "waited"
         return "survived" if done.returncode == 0 else str(done.returncode)
 
     return shot.loop(run, {"7", "survived"}, runs, shot.BUSY if busy is None else busy)

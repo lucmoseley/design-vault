@@ -35,6 +35,7 @@ import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 sheets = siblings.load(SCRIPTS, "sheets.py")
+page_shot = siblings.load(SCRIPTS, "page-shot.py")
 
 
 class Spread(unittest.TestCase):
@@ -174,6 +175,7 @@ class GoneProcess(unittest.TestCase):
         gone.wait()
         self.assertEqual(proc_tree.process_args(gone.pid), [])
         self.assertEqual(proc_tree.descendants(gone.pid), [])
+        self.assertIsNone(proc_tree.parent_pid(gone.pid))
 
 
 class BrowserPids(unittest.TestCase):
@@ -194,17 +196,20 @@ class BrowserPids(unittest.TestCase):
         proc.stdout.readline()
         return proc.pid
 
+    def browsers_among(self, *pids):
+        return [pid for pid in proc_tree.browsers_under(os.getpid()) if pid in pids]
+
     def test_a_fork_the_browser_has_not_yet_execd_is_not_a_second_browser_662(self):
         browser = self.alive(
             f"if os.fork() == 0:\n    time.sleep({CASE_LIMIT_S})\n    os._exit(0)\n"
         )
         (fork,) = proc_tree.descendants(browser)
         self.assertIn("--remote-debugging-pipe", proc_tree.process_args(fork))
-        self.assertEqual(proc_tree.browser_pids([browser, fork]), [browser])
+        self.assertEqual(self.browsers_among(browser, fork), [browser])
 
     def test_two_browsers_neither_the_others_child_are_both_kept_662(self):
         browsers = [self.alive(""), self.alive("")]
-        self.assertEqual(proc_tree.browser_pids(browsers), browsers)
+        self.assertCountEqual(self.browsers_among(*browsers), browsers)
 
 
 def raises(exc):
@@ -299,10 +304,10 @@ CASE_LIMIT_S = 60  # guess, #432
 PAUSED_AT_START = ["--renderer-startup-dialog"]
 
 
-def renderer_pids(root=None):
+def renderer_pids():
     return [
         pid
-        for pid in proc_tree.descendants(root or os.getpid())
+        for pid in proc_tree.descendants(os.getpid())
         if "--type=renderer" in proc_tree.process_args(pid)
     ]
 
@@ -326,9 +331,9 @@ def renderers_killed():
         killer.join()
 
 
-def renderers_ended(root=None):
+def renderers_ended():
     end = time.monotonic() + CASE_LIMIT_S
-    while running := renderer_pids(root):
+    while running := renderer_pids():
         if time.monotonic() > end:
             raise AssertionError(f"renderers {running} still running")
         for pid in running:
@@ -421,11 +426,38 @@ class HungCalls(unittest.TestCase):
     def test_984_a_load_its_renderer_dies_under_exits_7_whichever_browser_holds_it(
         self,
     ):
-        for touch in (False, True):
-            with self.subTest(touch=touch):
-                self.assert_renderer_died(*self.load_cut_short(touch), "Page.goto")
+        for options in ({}, FORCED):
+            with self.subTest(options):
+                self.assert_renderer_died(
+                    *self.load_cut_short(
+                        lambda browser, options=options: contextlib.nullcontext(
+                            runner.new_context(browser, **options)
+                        )
+                    ),
+                    "Page.goto",
+                )
 
-    def load_cut_short(self, touch):
+    def test_984_a_load_its_renderer_dies_under_exits_7_once_its_page_is_closed(self):
+        @contextlib.contextmanager
+        def persistent(browser):
+            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+                context = browser.browser_type.launch_persistent_context(folder)
+                runner.note_crashes(context, browser)
+                with contextlib.closing(context):
+                    yield context
+
+        openers = {
+            "plain": lambda browser: contextlib.closing(runner.new_context(browser)),
+            "forced colours": lambda browser: contextlib.closing(
+                runner.new_context(browser, **FORCED)
+            ),
+            "persistent": persistent,
+        }
+        for name, opened in openers.items():
+            with self.subTest(name):
+                self.assert_renderer_died(*self.load_cut_short(opened), "Page.goto")
+
+    def load_cut_short(self, opened):
         asked, answer = threading.Event(), threading.Event()
         self.addCleanup(answer.set)
 
@@ -443,10 +475,11 @@ class HungCalls(unittest.TestCase):
 
         def work():
             with runner.chromium() as browser:
-                page = runner.new_context(browser, has_touch=touch).new_page()
-                threading.Thread(target=kill, daemon=True).start()
-                call["line"] = sys._getframe().f_lineno + 1
-                page.goto(f"{url}/")
+                with opened(browser) as context:
+                    page = context.new_page()
+                    threading.Thread(target=kill, daemon=True).start()
+                    call["line"] = sys._getframe().f_lineno + 1
+                    page.goto(f"{url}/")
 
         call = {}
         return work, call
@@ -650,24 +683,39 @@ class HungCalls(unittest.TestCase):
         self.assertEqual(self.exits(work), ((2, None), ""))
 
 
-class TouchContexts(unittest.TestCase):
-    POINTERS = (
-        "['coarse', 'fine'].filter((p) => matchMedia(`(any-pointer: ${p})`).matches)"
+FORCED = {"forced_colors": "active"}
+
+
+class ForcedColourContexts(unittest.TestCase):
+    TALL = (
+        "<style>body { margin: 0; height: 3000px; background: #ffd400 }</style>"
+        "<p style='color: #111; background: #ffd400'>On</p>"
     )
+    DRAWN = "getComputedStyle(document.body).backgroundColor"
 
-    def pointers(self, browser):
-        page = browser.new_context().new_page()
-        return page.evaluate(self.POINTERS)
+    def test_984_a_shot_past_the_viewport_keeps_forced_colours(self):
+        with runner.chromium() as browser:
+            for scheme, drawn in (("light", 255), ("dark", 0)):
+                with self.subTest(scheme):
+                    page = runner.new_context(
+                        browser, color_scheme=scheme, **FORCED
+                    ).new_page()
+                    page.set_content(self.TALL)
+                    for _ in range(2):
+                        self.assertEqual(
+                            page_shot.rgb(page)[-1, -1].tolist(), [drawn] * 3
+                        )
+                    self.assertEqual(
+                        page.evaluate(self.DRAWN), f"rgb({drawn}, {drawn}, {drawn})"
+                    )
 
-    def test_860_touch_contexts_share_one_coarse_browser_with_the_same_args(self):
+    def test_984_forced_contexts_share_one_browser_with_the_same_args(self):
         with runner.chromium(["--disable-threaded-animation"]) as browser:
-            plain = runner.new_context(browser)
-            self.assertIs(plain.browser, browser)
+            for options in ({}, {"has_touch": True}, {"forced_colors": "none"}):
+                self.assertIs(runner.new_context(browser, **options).browser, browser)
             self.assertEqual(len(proc_tree.browsers_under(os.getpid())), 1)
-            touch = runner.new_context(browser, has_touch=True).browser
-            self.assertIs(runner.new_context(browser, has_touch=True).browser, touch)
-            self.assertEqual(self.pointers(touch), ["coarse"])
-            self.assertEqual(self.pointers(browser), ["fine"])
+            forced = runner.new_context(browser, **FORCED).browser
+            self.assertIs(runner.new_context(browser, **FORCED).browser, forced)
             pids = proc_tree.browsers_under(os.getpid())
             self.assertEqual(len(pids), 2)
             for pid in pids:
@@ -675,18 +723,18 @@ class TouchContexts(unittest.TestCase):
                     "--disable-threaded-animation", proc_tree.process_args(pid)
                 )
         self.assertEqual(proc_tree.browsers_under(os.getpid()), [])
-        for closed in (browser, touch):
+        for closed in (browser, forced):
             with self.assertRaisesRegex(ValueError, "runner.py launched"):
-                runner.new_context(closed, has_touch=True)
+                runner.new_context(closed, **FORCED)
 
-    def test_860_an_untouched_context_asked_of_the_touch_browser_is_a_desktops(self):
+    def test_984_a_plain_context_asked_of_the_forced_browser_is_a_plain_one(self):
         with runner.chromium() as browser:
-            touch = runner.new_context(browser, has_touch=True).browser
-            self.assertIs(runner.new_context(touch).browser, browser)
+            forced = runner.new_context(browser, **FORCED).browser
+            self.assertIs(runner.new_context(forced).browser, browser)
 
-    def test_860_a_touch_context_in_a_browser_runner_never_launched_is_refused(self):
+    def test_984_a_forced_context_in_a_browser_runner_never_launched_is_refused(self):
         with self.assertRaisesRegex(ValueError, "runner.py launched"):
-            runner.new_context(types.SimpleNamespace, has_touch=True)
+            runner.new_context(types.SimpleNamespace, **FORCED)
 
 
 class DatedPages(unittest.TestCase):
@@ -800,15 +848,13 @@ class DatedPages(unittest.TestCase):
             apart = context.new_page().evaluate(self.FRAME_JS)
         self.assertAlmostEqual(apart, 0, places=3)
 
-    def test_the_browsers_a_dated_one_adds_for_touch_or_a_sweep_share_its_date_928(
+    def test_the_browsers_a_dated_one_adds_for_forced_colours_or_a_sweep_share_its_date_928(
         self,
     ):
         roomy.browsers(self)
 
         def days(browser, share, step):
-            with contextlib.closing(
-                runner.new_context(browser, has_touch=True)
-            ) as context:
+            with contextlib.closing(runner.new_context(browser, **FORCED)) as context:
                 seen = context.new_page().evaluate(runner.TODAY_JS)
             return [(runner.day_shown(browser), datetime.date(*seen)) for _ in share]
 
@@ -861,9 +907,9 @@ class UnhintedText(unittest.TestCase):
 
     def test_861_a_glyph_advance_keeps_its_fraction_of_a_pixel(self):
         with runner.chromium() as browser:
-            for touch in (False, True):
-                with self.subTest(touch=touch):
-                    context = runner.new_context(browser, has_touch=touch)
+            for options in ({}, FORCED):
+                with self.subTest(options):
+                    context = runner.new_context(browser, **options)
                     self.assertNotEqual(self.fraction(context.new_page()), 0)
 
 

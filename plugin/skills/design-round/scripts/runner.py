@@ -31,12 +31,11 @@ UNTIMED_CALLS = frozenset(
     {"Page.set_viewport_size", "CDPSession.send", "CDPSession._sync"}
 )
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
-# measured: what playwright 1.66.1 raises once a page's renderer dies, #984
-CRASHED = ("Target crashed", "Page crashed", "Navigation failed because page crashed!")
+CRASH_PROBE_MS = 1  # guess, #984
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
 UNWOUND_S = 10  # guess above a measured ~1 s unwind, #729
-BROWSER_MB = 830  # measured: 700 sweeping a 38,000 px page (#833), 130 for its touch browser, #860
+BROWSER_MB = 830  # measured: 700 sweeping a 38,000 px page (#833), 130 for its second browser, #860
 # measured: 317 one browser at its peak, answering records on a page of 5,800 text nodes (#901)
 RECORD_BROWSER_MB = 350
 SPARE_MB = 2048  # guess, #833
@@ -44,9 +43,8 @@ JOBS_MOST = 3  # measured: 3 browsers swept 40 widths 2x faster than 1, #833
 EXTRA_SLOTS = 2  # guess: the extra browsers every sweep on the machine shares, #833
 # #861
 HINTING_ARGS = ("--font-render-hinting=none",) if sys.platform == "linux" else ()
-# a `playwright` full_page shot of a page taller than the viewport resets
-# touch emulation to the browser's own pointer and hover
-TOUCH_ARG = "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"
+# #984
+FORCED_COLOURS_ARG = "--blink-settings=inForcedColors=true"
 LAUNCHES = {}
 SHIFTS = weakref.WeakKeyDictionary()
 # An optional or fallback face that loads too late is never drawn on that load:
@@ -201,26 +199,27 @@ def crashed(page):
 
     try:
         # #984
-        page.wait_for_timeout(1)
+        page.wait_for_timeout(CRASH_PROBE_MS)
     except PlaywrightError as exc:
         return says_crashed(exc)
     return False
 
 
 def says_crashed(exc):
-    return any(wording in first_line(exc) for wording in CRASHED)
+    return any(wording in first_line(exc) for wording in crash_exit.RENDERER_DIED)
 
 
 def renderer_death(exc, launch, package_dir):
     # #984
-    if not says_crashed(exc) and not any(map(crashed, launch.pages())):
+    probed = any(map(crashed, launch.pages()))
+    if not (says_crashed(exc) or probed or launch.renderer_died):
         return None
     *_, caller = itertools.takewhile(
         lambda at: not at[0].f_code.co_filename.startswith(package_dir),
         traceback.walk_tb(exc.__traceback__),
     )
     return (
-        f"{line_of(*caller)} raised {first_line(exc)!r} as its page's renderer died; "
+        f"{line_of(*caller)} raised {first_line(exc)!r} as {crash_exit.DIED}; "
         "an out-of-memory kill of the renderer causes this (#430), so run it again "
         "once memory is free"
     )
@@ -291,16 +290,27 @@ class Launch:
     def __init__(self, browser, args, date=None):
         self.browser, self.args, self.hung = browser, args, False
         self.date = date
-        self.touch = None
-        LAUNCHES[browser] = self
+        self.forced = None
+        self.renderer_died = False
+        self.hold(browser)
 
-    def for_touch(self):
-        if self.touch is None:
-            self.touch = start_browser(
-                self.browser.browser_type, (*self.args, TOUCH_ARG)
+    def hold(self, browser):
+        LAUNCHES[browser] = self
+        browser.on("context", self.note_crashes)
+
+    def note_crashes(self, context):
+        context.on("page", lambda page: page.on("crash", self._note_crash))
+
+    def _note_crash(self, _page):
+        self.renderer_died = True
+
+    def for_forced_colours(self):
+        if self.forced is None:
+            self.forced = start_browser(
+                self.browser.browser_type, (*self.args, FORCED_COLOURS_ARG)
             )
-            LAUNCHES[self.touch] = self
-        return self.touch
+            self.hold(self.forced)
+        return self.forced
 
     @functools.cached_property
     def noon(self):
@@ -308,7 +318,7 @@ class Launch:
             return page.evaluate(NOON_JS, self.date.isoformat()) / 1000
 
     def browsers(self):
-        return [b for b in (self.touch, self.browser) if b]
+        return [b for b in (self.forced, self.browser) if b]
 
     def pages(self):
         return [p for b in self.browsers() for c in b.contexts for p in c.pages]
@@ -335,11 +345,11 @@ def launched(args=(), date=None):
 
 
 def new_context(browser, *, steps_clock=False, **options):
-    launch, touch = LAUNCHES.get(browser), options.get("has_touch")
+    launch, forced = LAUNCHES.get(browser), options.get("forced_colors") == "active"
     if launch:
-        browser = launch.for_touch() if touch else launch.browser
-    elif touch:
-        raise ValueError("a touch context needs a browser runner.py launched")
+        browser = launch.for_forced_colours() if forced else launch.browser
+    elif forced:
+        raise ValueError("a forced-colours context needs a browser runner.py launched")
     context = browser.new_context(**options)
     context.add_init_script(DRAW_LATE_FACES_JS)
     if not steps_clock:
@@ -352,6 +362,11 @@ def set_date(context, browser):
     if date_of(launch):
         shift = SHIFTS[context] = round((launch.noon - time.time()) * 1000)
         context.add_init_script(SHIFT_DATE_JS.replace("SHIFT_MS", str(shift)))
+
+
+def note_crashes(context, browser):
+    if launch := LAUNCHES.get(browser):
+        launch.note_crashes(context)
 
 
 def shift_ms(context):
