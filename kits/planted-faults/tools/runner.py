@@ -124,11 +124,21 @@ PROMPT = {
 }
 WHOLE_PROMPTS = ("WM", "WO", "WG")
 LOOK_FIRST = ("WM", "WG")
-# #1014
-GATE_SET = ("WE0", "WE1")
+GATE_PLANT_CRITICS = ("WE0", "WE1")
 BRIEF = {
     c: "brief-tone.md"
-    for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1", "WQ0", "WQ1", *GATE_SET)
+    for c in (
+        "WN",
+        "TN",
+        "WO",
+        "WB",
+        "WM",
+        "WV0",
+        "WV1",
+        "WQ0",
+        "WQ1",
+        *GATE_PLANT_CRITICS,
+    )
 }
 GATE = {
     "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
@@ -258,7 +268,7 @@ def prompt_for(critic, cand):
     if name in WHOLE_PROMPTS:
         whole = (ROOT / f"prompts/{name}.md").read_text()
         shots = SHOTS
-        if critic in GATE_SET and "has-motion" in page_facts(cand):
+        if shown_motion(critic, cand):
             shots += MOTION_SHOTS
         return whole.replace("{SHOTS}", shots) + tail
     head = (
@@ -391,7 +401,7 @@ def critic_job(run, critic, cid, *, packet=None, settled=None):
         fill(folder, critic, packet or WORK / "packets" / NAME[cid])
         if settled is not None:
             (folder / "settled.md").write_text(settled)
-        if critic in GATE_SET and "has-motion" in page_facts(NAME[cid]):
+        if shown_motion(critic, NAME[cid]):
             for f in SHEET_FILES:
                 if f.endswith(".png"):
                     shutil.copy(motion_sheet(NAME[cid]) / f, folder / "shots" / f)
@@ -665,6 +675,10 @@ def has_motion(load):
 
 def moves(load, cid):
     return has_motion(load) and "has-motion" in page_facts(NAME[cid])
+
+
+def shown_motion(critic, name):
+    return critic in GATE_PLANT_CRITICS and "has-motion" in page_facts(name)
 
 
 def without_live_checks(record):
@@ -1186,10 +1200,9 @@ def main():
     require_canary()
     with ThreadPoolExecutor(a.jobs) as ex:
         if a.mode == "critics":
-            if set(a.critics.split(",")) & set(GATE_SET):
-                for cid in cands:
-                    if "has-motion" in page_facts(NAME[cid]):
-                        motion_sheet(NAME[cid])
+            for cid in cands:
+                if any(shown_motion(c, NAME[cid]) for c in a.critics.split(",")):
+                    motion_sheet(NAME[cid])
             jobs = [
                 ex.submit(critic_job, r, c, cid)
                 for r in a.runs
