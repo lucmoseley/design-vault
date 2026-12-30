@@ -167,8 +167,7 @@ class Matched(Round):
         }
         listed = "".join(f"{n}. {q}: ?\n" for n, q in enumerate(given, 1))
         self.write("gate/look.txt", f"Look questions, for the critics:\n\n{listed}")
-        for critic in "abc":
-            self.write(f"gate/critic-{critic}.json", answers(**given))
+        self.write("gate/critic-a.json", answers(**given))
         failed = said("fail", "check-layout.py exit 1") | {"fault": "Hero: cut off"}
         passed = said("pass", "exit 0")
         self.write("gate/answered.json", answers(**{"vault.load": passed}))
@@ -218,8 +217,8 @@ class Matched(Round):
         )
 
     def test_a_pass_short_of_a_critic_is_refused(self):
-        (self.folder / "gate/critic-b.json").unlink()
-        self.assertIn("critic-b has not answered vault.grid", self.match(code=1))
+        (self.folder / "gate/critic-a.json").unlink()
+        self.assertIn("critic-a has not answered vault.grid", self.match(code=1))
 
     def test_a_pass_no_critic_has_answered_yet_is_refused(self):
         listed = (self.folder / "gate/look.txt").read_text()

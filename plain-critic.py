@@ -66,7 +66,7 @@ SHOTS = (
     " sheet sets several screens, or a motion's frames in time order, side by side, each labelled."
 )
 PARTS_QUESTION = runner.PARTS_QUESTION
-GATE_CRITICS = tuple(f"critic-{c}" for c in runner.GATE_CRITICS)
+GATE_CRITICS = ("critic-a",)  # ruling:R963-1
 LOOK_QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+):", re.MULTILINE)
 SOURCE_MARKS = (
     (

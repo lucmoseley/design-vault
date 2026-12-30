@@ -20,12 +20,12 @@
     },
     "v2-water": {
       "vault.edge-look": {
-        "answer": "Yes",
-        "evidence": "critic a on vault.edge-look"
+        "answer": "No",
+        "evidence": "critic a on vault.edge-look: a seam shows at 1x"
       },
       "vault.tone-look": {
-        "answer": "Yes",
-        "evidence": "critic a on vault.tone-look"
+        "answer": "Unsure",
+        "evidence": "critic a on vault.tone-look: the still cannot settle it"
       },
       "vault.contrast": {
         "answer": "No",

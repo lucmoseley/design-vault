@@ -26,7 +26,7 @@ Every critic of a run must run on the Claude Code version and model the canary h
 7. **The founder.** Tell him in this session, in plain words, what the score printed:
    - how often the critics agreed with him, on leader picks, on gate questions and on his corrections, each with its likely range: a run of ten rounds cannot tell a good critic from a weak one on picks alone, and a round of one has no pick to count;
    - how often each critic said Unsure;
-   - how often a settle critic settled a split, from the rounds' `splits` and `settled` (design-round's gate check, design-vault#170);
+   - how often a settle critic answered Yes or No, from the rounds' `splits` and `settled`, and how often it overturned the gate critic's No, from `first_settle` (design-round's gate check, design-vault#170);
    - each disagreement: the round, the candidate, what he said, what the critic said, and the question, lens or unlanded rule it turned on;
    - each question added or reworded since its round, and how the critics answered it on his first pick: a No is a pick of his the new rule would fail, a fact about the rule, not a fault in the critics.
 
