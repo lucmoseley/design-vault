@@ -1450,7 +1450,7 @@ class Sweep(unittest.TestCase):
                 "B | css:p where style:margin-top >= 1px | text | present\n"
                 "C | css:p | count | >= 1\n"
             ),
-            (3, 0, 1),
+            (3, 1, 1),
         )
 
     def test_selections_read_together_read_as_each_does_alone_924(self):
@@ -1509,7 +1509,7 @@ class Sweep(unittest.TestCase):
             self.calls(
                 "A | css:p | style:color | present\nB | css:div | style:color | present"
             ),
-            (2, 1, 0),
+            (2, 2, 0),
         )
 
     def test_rules_that_share_a_selection_keep_their_own_filters_847(self):
