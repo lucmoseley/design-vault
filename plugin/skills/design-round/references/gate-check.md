@@ -30,6 +30,8 @@ Dispatch every critic at once. The gate critics and the plain critic are confine
 
 **The page's slices** (design-round §4). On a web surface, every critic below, impeccable's two assessments included, gets each candidate's slices, and the dispatch lists the devices and each candidate's slice count at each. A critic that opens the page opens it at those windows.
 
+**The reduced version's slices.** On a web surface with motion, make each candidate's `slices-reduced/` (design-round §4). Only the whole-page critic gets them: `gate/whole-page.md` lists each image under its `slices.json`'s `show` as the reduced version of the page, to answer `vault.reduced-motion`.
+
 **The gate critic's examples** (design-vault#193): run `node ~/design-vault/critic-examples.js --project <key> --asset <class> --brief <brief file> > gate/critic-examples.txt`. Where it exits 0 and the file comes out empty there are none; on any other exit, fix what it names and run it again.
 
 **One gate critic a pass.** <!-- ruling:R963-1 --> It sees only its own folder (design-vault#962). Before the script runs, write these into the round folder:
@@ -51,7 +53,7 @@ Then, in the background beside the other dispatches, once for each pass: `python
 
 **The findings file.** The whole-page critic's dispatch also asks for every fault in the report, the minor ones included, as JSON: `{ "findings": { <candidate>: [{ "where", "fault", "severity": "P0" | "P1" | "P2" | "P3" }] } }`, with an empty list for a candidate with none. The critic writes it to `gate/whole-page-findings.json`, on this first pass only.
 
-**One plain critic a candidate** (design-vault#943), on its first critic pass and never on a re-check. A script runs it, not a subagent. Write `gate/plain-round.json`, whose form `python3 ~/design-vault/plain-critic.py --help` prints: `brief` is two lines, what the asset is, then who uses it and on what screen, with no rule, direction or ticket in it; each candidate lists every image the whole-page critic gets, its `slices.json` standing for its slices. Then, in the background beside the other dispatches: `python3 ~/design-vault/plain-critic.py run <round folder>`. With no vault on this machine, clone `lucmoseley/design-vault` to `~/design-vault` first.
+**One plain critic a candidate** (design-vault#943), on its first critic pass and never on a re-check. A script runs it, not a subagent. Write `gate/plain-round.json`, whose form `python3 ~/design-vault/plain-critic.py --help` prints: `brief` is two lines, what the asset is, then who uses it and on what screen, with no rule, direction or ticket in it; each candidate lists every image the whole-page critic gets but the reduced version's, its `slices.json` standing for its slices. Then, in the background beside the other dispatches: `python3 ~/design-vault/plain-critic.py run <round folder>`. With no vault on this machine, clone `lucmoseley/design-vault` to `~/design-vault` first.
 
 ## 4. The tally
 
@@ -94,7 +96,7 @@ Fix each fault. **A clash a critic names is never fixed by the building session*
 Where the candidate has an `exempt.txt`, write that again from the last re-run. Then make each of its renders again, into its own folder, as it was first made:
 
 - `layout/`, by the sweep (design-round §4);
-- `slices/`, by `page-slices.py`, at the same devices;
+- `slices/`, by `page-slices.py`, at the same devices, and `slices-reduced/`, by `page-slices.py --reduced-motion`;
 - `sheet/`, by `contact-sheet.py`;
 - `shots/`, each of §3's state shots again, and `hidden-text.txt`, from the re-run `check-layout.py --text spacing`;
 - `facts/`, or `facts-<n>/` by the pass that asked, by `critic-facts.py <page> --out <candidate>/facts-<n>`;

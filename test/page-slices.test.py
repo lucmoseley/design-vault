@@ -114,6 +114,16 @@ class Slices(unittest.TestCase):
                     tuple(pixels(os.path.join(self.out, file))[5, 5]), ground
                 )
 
+    def test_reduced_motion_shoots_the_reduced_version(self):
+        css = "body{height:100vh;background:#00f} @media (prefers-reduced-motion:reduce){body{background:#0f0}}"
+        for flags, ground in (((), BLUE), (("--reduced-motion",), GREEN)):
+            with self.subTest(flags=flags):
+                shots = self.slice(page("", css), flags=flags)
+                file = shots[PHONE]["slices"][0]["file"]
+                self.assertEqual(
+                    tuple(pixels(os.path.join(self.out, file))[5, 5]), ground
+                )
+
     def test_a_page_shorter_than_the_window_is_one_slice(self):
         got = self.slice(page(stripes(20)))
         self.assertEqual([s["n"] for s in got[PHONE]["slices"]], [1])

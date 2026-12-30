@@ -494,7 +494,7 @@ def shortfall(final, got):
     return f"is off its final place ({', '.join(off)})" if off else None
 
 
-def entrance_faults(entered, got, when):
+def entrance_faults(entered, got, when, fix):
     out, absent, told = [], [], set()
     for part, seen in zip(entered, got, strict=True):
         if seen is None:
@@ -504,11 +504,6 @@ def entrance_faults(entered, got, when):
         if short and part["label"] not in told:
             told.add(part["label"])
             out.append(
-                records.fault(
-                    "entrance",
-                    part["label"],
-                    f"{short} {when}",
-                    "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start",
-                )
+                records.fault("entrance", part["label"], f"{short} {when}", fix)
             )
     return out, absent
