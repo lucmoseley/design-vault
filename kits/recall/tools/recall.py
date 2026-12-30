@@ -250,7 +250,9 @@ def shoot(page, html, out):
     page_shot = siblings.load(str(SCRIPTS), "page-shot.py")
     out.mkdir(parents=True, exist_ok=True)
     with sync_playwright() as pw:
-        browser = pw.chromium.launch(args=["--allow-file-access-from-files"])
+        browser = pw.chromium.launch(
+            args=["--allow-file-access-from-files", *runner.HINTING_ARGS]
+        )
         tab = browser.new_page(viewport={"width": width, "height": height})
         if page.get("clock"):
             tab.clock.set_fixed_time(page["clock"])

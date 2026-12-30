@@ -2164,7 +2164,10 @@ def check_visited(run, line, ans):
     try:
         try:
             context = run.browser.browser_type.launch_persistent_context(
-                folder, channel="chromium", viewport=VIEWPORT
+                folder,
+                channel="chromium",
+                viewport=VIEWPORT,
+                args=list(runner.HINTING_ARGS),
             )
         except PlaywrightError as exc:
             fail_open(exc, "visited colours are said as not judged")
