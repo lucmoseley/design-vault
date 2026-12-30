@@ -11,8 +11,8 @@
  * a round whose record named weakest parts adds rejections, how many of them reject a candidate's trait, and
  * on_weakest, how many of those fall on a named weakest part. A round dated from SETTLES_FROM carries splits, how many
  * questions and parts the gate check sent to a settle critic, and settled, how many of those it answered Yes or No; an
- * older one may. A round with splits, dated from FIRST_SETTLE_FROM, carries first_settle, the look questions among them
- * counted by the gate critic's answer and then the settle critic's: {"no": {"yes": 1, "no": 2}}.
+ * older one may. A round with splits, dated from FIRST_SETTLE_FROM, carries first_settle, the look questions among them,
+ * vault.affordance's parts left out, counted by the gate critic's answer and then the settle critic's: {"no": {"yes": 1, "no": 2}}.
  *
  * A clean run, save --staged, also prints "calibration due", giving each reason, once the last row of
  * data/calibration-log.jsonl is out of date: ten rows have landed here since its round_log_rows; --model, the critics'
