@@ -3,7 +3,7 @@
 design-critique's rules/: whether a visitor can act on it, read from the DOM.
 
 USAGE
-  python3 parts-map.py <url or file> --out DIR [--timeout MS]
+  python3 parts-map.py <url or file> --out DIR [--date YYYY-MM-DD] [--timeout MS]
 
 It loads the page at conditions.py's desktop and phone widths, the phone's
 with a touch screen, lets it settle as conditions.py does, and lists each
@@ -242,7 +242,7 @@ MAP_JS = (
     + r"""
 ([delegatedPaths, opened = null]) => {
 PATH_JS_HERE
-  const holds = (d, el) => d.contains(el) && !d.querySelector(':scope > summary')?.contains(el);
+HOLDS_JS_HERE
   const inScope = (el) => !opened || opened.some((d) => holds(d, el));
   const ACTION = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
     '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
@@ -408,12 +408,14 @@ PATH_JS_HERE
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
   const fragments = all.filter((el) => el.localName === 'a' && el.hasAttribute('href') && el.href.split('#')[0] === here && el.hash).map((el) => el.hash);
   const at = (i) => (typeof i === 'number' ? parts[i].path : i);
+  const taker = (i) => (typeof i === 'number' && !inScope(parts[i].el) ? label(parts[i].el) : at(i));
   const listed = parts.filter((p) => inScope(p.el)).map(({ el, ...p }) => ({
-    ...p, takenBy: p.takenBy.map(at), inside: p.inside === null ? null : at(p.inside), enclosedBy: p.enclosedBy === null ? null : at(p.enclosedBy),
+    ...p, takenBy: p.takenBy.map(taker), inside: p.inside === null ? null : at(p.inside), enclosedBy: p.enclosedBy === null ? null : at(p.enclosedBy),
   }));
   return { unread, fragments, parts: listed };
 }
 """.replace("PATH_JS_HERE", PATH_JS)
+    .replace("HOLDS_JS_HERE", details.HOLDS_JS)
     .replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS))
     .replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 )
@@ -434,7 +436,12 @@ KEY_JS = r"""
   document.documentElement.append(layer);
 }
 """
-OPEN_ALL_JS = "() => document.querySelectorAll('details').forEach((d) => { d.removeAttribute('name'); d.open = true; })"
+OPEN_ALL_JS = r"""
+() => {
+  for (const d of document.querySelectorAll('details')) { d.removeAttribute('name'); d.open = true; }
+  for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
+}
+"""
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
 
 SHOWN_JS = (
@@ -583,7 +590,7 @@ class Follower:
 
     @contextlib.contextmanager
     def twins(self):
-        now = time.time()
+        now = runner.start_time(self.browser)
         with contextlib.ExitStack() as opened:
             loads = []
             for _ in range(2):
@@ -593,6 +600,7 @@ class Follower:
                         "about:blank",
                         width=self.width,
                         timeout=self.at.timeout,
+                        steps_clock=True,
                     )
                 )
                 flying = opened.enter_context(form.in_flight(page))
@@ -655,7 +663,7 @@ def with_dead_links_followed(browser, at, width, got):
 
 
 def run(at):
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         found, unopened = mapped(browser, at)
         found = [
             (name, with_dead_links_followed(browser, at, width, got))
@@ -697,22 +705,22 @@ def mapped(browser, at):
         return found, unopened
 
 
+def key_image(viewport, n):
+    return f"key-{viewport}-opened-{n}.png"
+
+
 def map_opened(page, opened, paths):
-    conditions.settle_drawn(page)
+    conditions.settle(page)
     return page.evaluate(MAP_JS, [paths, opened])
 
 
 def listed_in_every_state(page, name, paths):
     got = page.evaluate(MAP_JS, [paths])
-    if not details.has_shut(page):
-        return got, []
     readings, unread = details.read_each_opened(
         page, functools.partial(map_opened, paths=paths)
     )
     for n, more in enumerate((r for r in readings if r["parts"]), 1):
-        got["parts"] += [
-            p | {"image": f"key-{name}-opened-{n}.png"} for p in more["parts"]
-        ]
+        got["parts"] += [p | {"image": key_image(name, n)} for p in more["parts"]]
         got["fragments"] += more["fragments"]
     return got, unread
 
@@ -732,7 +740,7 @@ def draw_keys(page, out, name, listed, *, paths):
 
     def draw_state(page, opened):
         if map_opened(page, opened, paths)["parts"]:
-            image = f"key-{name}-opened-{next(shown)}.png"
+            image = key_image(name, next(shown))
             if image in images:
                 draw(image)
 
@@ -904,6 +912,7 @@ def parse(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
     return at
@@ -932,6 +941,7 @@ def main(argv):
     with open(os.path.join(at.out, "key.txt"), "w", encoding="utf8") as fh:
         fh.write(key(parts))
     print(report({"url": at.url, **found}, at.out))
+    print(conditions.shown_line(at))
     return 1 if answer["answer"] == "fail" else 0
 
 

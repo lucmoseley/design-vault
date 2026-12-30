@@ -20,7 +20,8 @@ It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose
     "examples": <critic-examples.js's output, or null>,
     "pages": { <candidate>: <its page: a path, or a url> },
     "not_made": { <candidate>: { <question id>: <why the candidate has nothing for it> } },
-    "by_hand": [<question id>] }
+    "by_hand": [<question id>],
+    "date": <the day the round shows its pages on, YYYY-MM-DD, or null> }
 
 Three kinds of question stay with subagents, listed in gate/hand[-<n>].txt, and the confined critic is not asked them:
 one BY_HAND_WHERE_COUNTED names, where critic-facts.py counts that part on a candidate's page; one "by_hand" names, for
@@ -93,6 +94,7 @@ FIELDS = (
     "pages",
     "not_made",
     "by_hand",
+    "date",
 )
 QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+)(?: \([^)]*\))?:")
 # https://github.com/lucmoseley/design-vault/blob/main/plugin/skills/design-round/scripts/gate.js
@@ -160,7 +162,7 @@ def by_hand(questions, counts, named):
     ]
 
 
-def sheets_of(folder, name, listed):
+def sheets_of(folder, name, listed, needs=()):
     count = 0
     for entry in listed:
         path = folder / entry
@@ -169,6 +171,8 @@ def sheets_of(folder, name, listed):
                 count += sum(d["sheets"] for d in read(path)["devices"])
             else:
                 count += 1
+    if "parts/key-*.png" in needs:
+        count += sum(1 for _ in (folder / name / "parts").glob("key-*-opened-*.png"))
     return count + sum(1 for d in ("sheet", "look") for _ in _pngs(folder / name / d))
 
 
@@ -552,12 +556,14 @@ def recheck(folder, n, values, *, note, again):
     wanted = {c: out for c, out in wanted.items() if not out.exists()}
     if not wanted:
         return
+    needs = {name: needed(owed[name], {}) for name in fixed}
     sheets = {
-        name: sheets_of(folder, name, told["candidates"][name])
+        name: sheets_of(folder, name, told["candidates"][name], needs[name])
         + sheets_of(
             folder / name,
             f"before-{n}",
             before_listing(folder, told["candidates"][name], name, n)[0],
+            needs[name],
         )
         for name in fixed
     }
@@ -610,7 +616,10 @@ def run(folder, n):
     names = list(told["candidates"])
     counts = {}
     if told["asset"] == "web-surface":
-        counts = {c: make_facts(folder, c, inputs["pages"][c], end) for c in names}
+        counts = {
+            c: make_facts(folder, c, inputs["pages"][c], end, date=inputs["date"])
+            for c in names
+        }
     left = by_hand(entries, counts, inputs["by_hand"])
     asked = {q: text for q, text in entries.items() if q not in left}
     gate = folder / "gate"

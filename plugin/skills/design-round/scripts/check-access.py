@@ -13,10 +13,11 @@ rings are drawn, coloured and triggered.
 
 USAGE
   python3 check-access.py <url or file> --out DIR [--logotype SELECTOR]… [--parts FILE]
-        [--contrast-table FILE] [--timeout MS] [--jobs N]
-  python3 check-access.py <url or file> --out DIR --pointer [--pointer-table FILE] [--timeout MS]
+        [--contrast-table FILE] [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
+  python3 check-access.py <url or file> --out DIR --pointer [--pointer-table FILE]
+        [--date YYYY-MM-DD] [--timeout MS]
   python3 check-access.py <url or file> --out DIR --schemes [--logotype SELECTOR]… [--parts FILE]
-        [--contrast-table FILE] [--timeout MS] [--jobs N]
+        [--contrast-table FILE] [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
 
 It loads the page at conditions.py's desktop and phone widths, the latter
 with a touch screen, each in a browser of its own where --jobs and free
@@ -355,7 +356,7 @@ progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
-details = prelude.details
+details = siblings.load(HERE, "drive-details.py")
 answering = siblings.load(HERE, "access-answers.py")
 pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 keys = siblings.load(HERE, "access-keys.py")
@@ -510,11 +511,14 @@ MEASURE_JS = (
   blank.remove();
   const reach = (t, r) => Math.hypot(Math.max(r.left - t.cx, 0, t.cx - r.right), Math.max(r.top - t.cy, 0, t.cy - r.bottom));
   const targetFaults = [];
-  const under = (o) => !inScope(o.el) && window.__scope.some((d) =>
-    panelOf(d).some((r) => r.left <= o.cx && o.cx <= r.right && r.top <= o.cy && o.cy <= r.bottom));
+  const under = (o, t) => {
+    if (inScope(o.el)) return false;
+    const x = Math.min(Math.max(t.cx, o.r.left), o.r.right), y = Math.min(Math.max(t.cy, o.r.top), o.r.bottom);
+    return window.__scope.some((d) => panelOf(d).some((r) => r.left <= x && x <= r.right && r.top <= y && y <= r.bottom));
+  };
   for (const t of targets) {
     if (!t.small || t.exempt || !inScope(t.el)) continue;
-    const near = targets.find((o) => o !== t && !under(o) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
+    const near = targets.find((o) => o !== t && !under(o, t) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
     if (near) targetFaults.push({ subject: label(t.el), detail: `is ${Math.round(t.r.width)}x${Math.round(t.r.height)} px, and a ${MIN_TARGET} px circle on it reaches ${label(near.el)}` });
   }
 
@@ -1249,8 +1253,7 @@ def stop_at(frame, back, entered):
 SHUT_NOTE = " is closed and holds a part a pointer can work, and the check could not open it: nothing in it was judged, for any question"
 
 
-def tab_walk(page, carousels, readings=None):
-    readings = [] if readings is None else readings
+def tab_walk(page, carousels, rings):
     sheets.add_css(page, "*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
@@ -1279,7 +1282,7 @@ def tab_walk(page, carousels, readings=None):
             if key == "Tab" and not stop["unreadable"]:
                 reading = keys.ring(stop["at"], stop["i"])
                 reading.update(i=stop["i"], main=stop["at"] == page.main_frame)
-                readings.append(reading)
+                rings.append(reading)
             if stop["subject"] in faults or (key != "Tab" and not stop["covered"]):
                 continue
             fault, undrawn = focus_fault(page, stop, key)
@@ -1295,7 +1298,7 @@ def tab_walk(page, carousels, readings=None):
     shut_notes = [
         f"{subject}{SHUT_NOTE}" for subject in page.evaluate("() => window.__shut")
     ]
-    walked = keys.walked(page, readings, unseen)
+    walked = keys.walked(page, rings, unseen)
     for judged in walked.values():
         judged.unmeasured.extend(cut)
     return {
@@ -1715,7 +1718,7 @@ def contrast_answers(page, at, texts, table):
     return found, readings
 
 
-OPENED_UNREAD = ("vault.contrast", "vault.target-size", "vault.keyboard", "vault.focus")
+NAME_AT_LOAD_JS = "() => document.querySelectorAll('details').forEach((d) => { d.__label = label(d); })"
 
 
 def opened_states(browser, at, width, read, **options):
@@ -1728,9 +1731,10 @@ def opened_states(browser, at, width, read, **options):
         **options,
     ) as page:
         conditions.settle_drawn(page)
+        page.evaluate(prelude.labelled_js(NAME_AT_LOAD_JS))
 
         def settled(page):
-            conditions.settle_drawn(page)
+            conditions.settle(page)
             return read(page)
 
         return details.read_each_scoped(page, settled)
@@ -1742,12 +1746,12 @@ def read_opened(page, at, rings):  # ruling:R927-3
     merge(measured, tab_walk(page, at.carousels, rings))
     answered, readings = judge(got, shots, measured, at.table)
     opened = page.evaluate(
-        prelude.labelled_js("() => window.__scope.map((d) => label(d))")
+        prelude.labelled_js("() => window.__scope.map((d) => d.__label ?? label(d))")
     )
     return answered, readings + contrast_readings, opened
 
 
-def read_opened_scheme(page, at, table):
+def read_scheme(page, at, table):
     got, shots = read_texts(page, at.logotype)
     judged, readings = judge(got, shots, {}, table)
     measured, contrast_readings = contrast_answers(page, at, None, table)
@@ -1770,17 +1774,14 @@ def theme_answer(browser, at, width, *, light, answered, readings):
                 continue
             shipped.append(name)
             table = contrasts.scheme_table(name, at.table)
-            got, shots = read_texts(page, at.logotype)
-            judged, judge_readings = judge(got, shots, {}, table)
-            measured, contrast_readings = contrast_answers(page, at, None, table)
+            judged, measured, dark = read_scheme(page, at, table)
             found = [contrasts.scheme(name, judged, measured, answered)]
-            dark = judge_readings + contrast_readings
             if details.has_shut(page):
                 opened, unread = opened_states(
                     browser,
                     at,
                     width,
-                    functools.partial(read_opened_scheme, at=at, table=table),
+                    functools.partial(read_scheme, at=at, table=table),
                     **options,
                 )
                 out.unmeasured.extend(unread)
@@ -1851,6 +1852,7 @@ def viewport_answers(browser, at, name, width):
         shut = details.has_shut(page)
         rings = []
         merge(measured, tab_walk(page, at.carousels, rings))
+        standing = set(measured)
         driven, measured["vault.pause"] = motion_answers(
             page.context, at.url, at.carousels, mouse=name == "desktop"
         )
@@ -1868,8 +1870,10 @@ def viewport_answers(browser, at, name, width):
             shown.update(labels)
         notes = answered["vault.keyboard"].notes
         notes[:] = [n for n in notes if n.removesuffix(SHUT_NOTE) not in shown]
-        for qid in OPENED_UNREAD:
-            answered[qid].unmeasured.extend(unread)
+        for qid, judged in answered.items():
+            closed_only = {*driven, "vault.pause"} - standing | {"vault.skip-link"}
+            if qid not in closed_only:
+                judged.unmeasured.extend(unread)
     answered["vault.theme-contrast"] = theme_answer(
         browser,
         at,
@@ -1889,7 +1893,7 @@ def run(at, answer=viewport_answers):
             step()
         return got
 
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         got = runner.spread(
             browser,
             list(conditions.VIEWPORTS),
@@ -1980,6 +1984,7 @@ def parse(argv):
         metavar="FILE",
         help="the contrast figures, one line per record value",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
     if at.mode == "pointer":
@@ -2014,7 +2019,7 @@ def parse(argv):
 
 def pointer_run(at):
     # #317
-    with runner.chromium(("--allow-file-access-from-files",)) as browser:
+    with conditions.chromium(at, ("--allow-file-access-from-files",)) as browser:
         return pointing.run(browser, at)
 
 
@@ -2065,6 +2070,7 @@ def main(argv):
             questions=mode.questions,
         )
     )
+    print(conditions.shown_line(at))
 
     verdicts = {r["answer"] for r in result.values()}
     return 1 if "fail" in verdicts else 6 if "cannot measure" in verdicts else 0

@@ -67,6 +67,11 @@ const PARTS_MAP = writeText("parts.json", JSON.stringify({
   ],
 }));
 const builder = (stage, ...args) => ["--asset", "web-surface", "--reader", "builder", "--stage", stage, ...args];
+const refused = (args, pattern) => {
+  const r = list(args);
+  assert.equal(r.status, 2, r.out + r.err);
+  assert.match(r.err, pattern);
+};
 
 test("the gate list keeps its look, script and code split, and a record whose script is owed joins the look questions marked script owed (#273)", () => {
   const out = ok(list(["--asset", "web-surface"]));
@@ -182,6 +187,36 @@ test("each sweep the finish stage lists, check-style.py's and check-layout.py's,
   ]);
 });
 
+test("the finish stage passes the round's date to each script that takes one, and to no other (#928)", () => {
+  const dated = gateFile("dated.md", [
+    ["vault.style-script", { by: "script", stage: "value", script: "check-style.py <page> --out <dir>" }],
+    ["vault.text-script", { by: "script", stage: "value", script: "check-text.py <page> --out <dir>" }],
+    ["vault.curves-script", { by: "script", stage: "value", script: "check-curves.js <file>" }],
+    ["vault.size-script", { by: "script", stage: "value", script: "check-render.py <render>" }],
+    ["vault.time-script", { by: "script", stage: "value", script: "check-state.py, its time-limit line" }],
+    ["vault.energy-script", { by: "script", stage: "value", script: "check-dom.py <page> --brief energy=<calm, or loud>" }],
+    ["vault.focal-script", { by: "script", stage: "value", script: "check-access.py <page> --focal <selector>=x,y,w,h, its focal line" }],
+    ["vault.drafts-script", { by: "script", stage: "value", script: "check-frames.py hash <draft> --check <draft>/hashes.json" }],
+  ]);
+  const out = ok(list(builder("finish", "--devices", "1332-1536", "--date", "2026-12-20"), [dated]));
+  assert.deepEqual([...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]).sort(), [
+    "check-access.py <page> --focal <selector>=x,y,w,h --date 2026-12-20, its focal line",
+    "check-curves.js <file>",
+    "check-dom.py <page> --brief energy=<calm, or loud> --date 2026-12-20",
+    "check-frames.py hash <draft> --check <draft>/hashes.json",
+    "check-render.py <render>",
+    "check-state.py --date 2026-12-20, its time-limit line",
+    "check-style.py <page> --out <dir> --devices 1332-1536 --date 2026-12-20",
+    "check-text.py <page> --out <dir> --date 2026-12-20",
+  ]);
+  assert.match(out, /^The page is shown on 2026-12-20 by each script that takes a --date\.$/m);
+});
+
+test("the round's date is refused where it is no day, and outside the finish stage (#928)", () => {
+  for (const day of ["2026-13-01", "2026-02-30", "tomorrow"]) refused(builder("finish", "--date", day), /--date wants a day as YYYY-MM-DD/);
+  refused(builder("direction", "--date", "2026-12-20"), /--date is the finish stage's alone/);
+});
+
 test("the finish stage gives each sweep one line, every option its records owe, a required option over its optional copy, answering all their records (#846)", () => {
   const sweeps = gateFile("sweeps.md", [
     ["vault.reflow-plain", { by: "script", stage: "value", script: "check-layout.py" }],
@@ -221,11 +256,6 @@ test("the finish stage gives each sweep the device range the rules file or the b
 });
 
 test("a device range off the sweep's 320-2560 px, unread, or given outside the finish stage is refused (#835)", () => {
-  const refused = (args, pattern) => {
-    const r = list(args);
-    assert.equal(r.status, 2, r.out + r.err);
-    assert.match(r.err, pattern);
-  };
   refused(builder("finish", "--devices", "200-1536"), /--devices wants <low>-<high> within 320-2560, not 200-1536/);
   refused(builder("finish", "--devices", "1536-1332"), /--devices wants/);
   refused(builder("finish", "--rules", writeText("bad.md", "Widths: a laptop\n")), /Widths: line reads "a laptop", not <low>-<high> px within 320-2560/);
@@ -504,6 +534,7 @@ test("design-round §1c's three stage commands run as written on the vault's sto
       .replace("<asset>", "--asset web-surface")
       .replace("<round folder>/<candidate>/parts-declared.json", declared)
       .replace("<the project's rules file>", writeText("brand-sheet.md", "- **Widths:** 1332-1536 px\n"))
+      .replace("<the round's date>", "2026-12-20")
       .replace(/ \[[^\]]*\]/g, "")
       .replace("<gate files>", path.join(root, "design-critique", "rules"));
     const r = run("list", ...args.split(" "));

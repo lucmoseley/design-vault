@@ -37,6 +37,8 @@ RUNS = (
     "details-closed",
     "details-open",
     "details-nested",
+    "details-opening",
+    "details-refuses",
     "details-route",
     "delegated-table",
     "delegated-pane",
@@ -470,6 +472,10 @@ class ClosedDetails(unittest.TestCase):  # #927
     def test_a_link_in_a_closed_details_is_a_part_drawn_in_a_key_image_of_its_own(self):
         code, out, err, found, folder = DONE["details-closed"]
         self.assertEqual(code, 0, out + err)
+        self.assertEqual(
+            sorted(by_text(found)), ["How to do it", "Wall slide", "Watch"]
+        )
+        self.assertEqual(found["answers"]["vault.one-target"]["answer"], "pass")
         watch = by_text(found)["Watch"]
         self.assertTrue(watch["actable"])
         with open(os.path.join(folder, "key.txt"), encoding="utf8") as fh:
@@ -483,6 +489,21 @@ class ClosedDetails(unittest.TestCase):  # #927
                     {c for _, c in png.convert("RGB").getcolors(1 << 24)},
                     width,
                 )
+
+    def test_what_opening_draws_outside_and_what_fades_in_inside_leave_the_map_whole(
+        self,
+    ):
+        code, out, err, found, _ = DONE["details-opening"]
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("Show the season", by_text(found))
+        self.assertIn("Next season", by_text(found))
+        week = by_text(found)["A week for six nights"]
+        self.assertIn("button.bar", str(week["at"]["desktop"]["taken_by"]))
+
+    def test_a_details_the_page_shuts_again_is_named_unopened(self):
+        code, out, err, found, _ = DONE["details-refuses"]
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("was shut or hidden", str(found["unopened"]), out + err)
 
     def test_two_actions_in_a_closed_details_fail_one_target(self):
         code, out, err, found, _ = DONE["details-nested"]

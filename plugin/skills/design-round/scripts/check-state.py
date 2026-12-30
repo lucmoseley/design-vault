@@ -5,7 +5,8 @@ passing of time, and answers the rule records about what each state shows.
 
 USAGE
   python3 check-state.py <page> --out DIR [--parts FILE] [--part NAME=SELECTOR]…
-        [--handover SELECTOR]… [--table FILE] [--timeout MS] [--jobs N]
+        [--handover SELECTOR]… [--table FILE]
+        [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
 
 The page is a URL or a local HTML file. Every check opens it afresh at the
 desktop viewport, under any condition its rule names (no hover, right to
@@ -2179,6 +2180,7 @@ def check_visited(run, line, ans):
             return
         try:
             guard(context, run.url)
+            runner.set_date(context, run.browser)
             context.add_init_script(pointer.WATCH_JS)
             context.add_init_script(TAP_JS)
             page = context.new_page()
@@ -3421,7 +3423,11 @@ def _timed(run, run_for, press=None, then=0, *, stops=()):
     docs, shown = collections.defaultdict(lambda: {"leaving": {}}), None
     source = {}
     with conditions.open_page(
-        run.browser, "about:blank", viewport=VIEWPORT, timeout=run.timeout
+        run.browser,
+        "about:blank",
+        viewport=VIEWPORT,
+        timeout=run.timeout,
+        steps_clock=True,
     ) as page:
 
         def heard(src, told):
@@ -3484,7 +3490,7 @@ def _timed(run, run_for, press=None, then=0, *, stops=()):
         page.context.expose_binding("__stTime", heard)
         page.context.add_init_script(TIME_JS)
         guard(page.context, run.url)
-        page.clock.install()
+        page.clock.install(time=runner.start_time(run.browser))
         page.on("request", redirected)
         page.on("download", downloaded)
         page.goto(run.url)
@@ -3644,6 +3650,7 @@ def parse_args(argv):
         help="for each load, and for a link to reach the site it leaves for",
     )
     runner.jobs_argument(p, "check the records")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.parts, at.absent = {}, {}
     if at.declaration:
@@ -3675,7 +3682,7 @@ def main(argv):
     when, json_path = answers_file.start(at.out, "state.json")
 
     def work():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             with conditions.open_page(
                 browser, at.url, viewport=VIEWPORT, timeout=at.timeout
             ) as page:
@@ -3721,6 +3728,7 @@ def main(argv):
         findings=found,
     )
     print(report(at.url, found))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

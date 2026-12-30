@@ -53,6 +53,7 @@ GIVEN = {
     "pages": {NAME: "page.html"},
     "not_made": {},
     "by_hand": [],
+    "date": None,
 }
 LOOK = """1. manta.cue: is colour never the only cue?
    Applies to: every candidate
@@ -82,6 +83,7 @@ class Round(unittest.TestCase):
         self.folder = pathlib.Path(self.tmp.name) / "r2"
         self.counts = dict.fromkeys(gate_needs.BY_HAND_WHERE_COUNTED.values(), 0)
         self.states = True
+        self.dates = []
         self.write("gate/plain-round.json", PLAIN)
         self.write("gate/gate-round.json", GIVEN)
         self.write("gate/look-1.txt", LOOK)
@@ -99,7 +101,8 @@ class Round(unittest.TestCase):
     def read(self, name):
         return json.loads((self.folder / name).read_text())
 
-    def facts(self, folder, name, page, end):
+    def facts(self, folder, name, page, end, *, date=None):
+        self.dates.append(date)
         self.write(f"{name}/facts{end}/markup.txt", "Tables: none")
         if self.states:
             self.write(f"{name}/facts{end}/states-1.png", "states")
@@ -199,6 +202,11 @@ class Refused(Round):
         self.write("gate/gate-round.json", GIVEN | {"project_rules": []})
         told = self.call(said({}), code=1)
         self.assertIn("mmm-infra.task-first needs project-rules.md", told)
+
+    def test_the_facts_are_made_on_the_rounds_date_928(self):
+        self.write("gate/gate-round.json", GIVEN | {"date": "2026-12-20"})
+        self.call(said({NAME: PAIR}))
+        self.assertEqual(self.dates, ["2026-12-20"])
 
     def test_a_page_the_facts_script_cannot_read_stops_the_run(self):
         self.write("gate/gate-round.json", GIVEN | {"pages": {NAME: "gone.html"}})
@@ -302,6 +310,12 @@ class Run(Round):
         work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
         self.assertEqual([p.name for p in (work / "shots").iterdir()], ["01-art.png"])
         self.assertEqual(gate_critics.sheets_of(self.folder, NAME, listed[NAME]), 1)
+        self.write(f"{NAME}/parts/key-desktop-opened-1.png", "key")
+        keys = {"parts/key.txt", "parts/key-*.png"}
+        self.assertEqual(gate_critics.sheets_of(self.folder, NAME, listed[NAME]), 1)
+        self.assertEqual(
+            gate_critics.sheets_of(self.folder, NAME, listed[NAME], keys), 2
+        )
 
     def test_a_question_undeclared_or_named_by_hand_goes_to_the_hand_list(self):
         self.write("gate/look-1.txt", LOOK + "6. vault.load (script owed): quick?\n")

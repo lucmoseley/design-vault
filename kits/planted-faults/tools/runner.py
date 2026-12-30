@@ -900,6 +900,7 @@ def round_folder(run, load, n, group, *, critic):
         },
         "not_made": {v: not_made(load, c, questions) for c, v in called.items()},
         "by_hand": [],
+        "date": None,
     }
     (gate / "plain-round.json").write_text(json.dumps(plain, indent=1))
     (gate / "gate-round.json").write_text(json.dumps(given, indent=1))

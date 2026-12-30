@@ -471,7 +471,9 @@ class WhatLeavesThePage(unittest.TestCase):  # #868
             LEAVE_TIMEOUT_MS,
         )
         self.assertEqual(code, exits, printed + err)
-        return printed.split("\n", 1)[1].strip()
+        answer, shown = printed.split("\n", 1)[1].strip().rsplit("\n", 1)
+        self.assertRegex(shown, "^shown on ")
+        return answer
 
     def test_a_redirect_fails_at_its_own_time_whatever_the_address_did_before(self):
         for query in (

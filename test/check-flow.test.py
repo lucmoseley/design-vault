@@ -1,6 +1,7 @@
 # #1009
 import bisect
 import contextlib
+import datetime
 import io
 import itertools
 import json
@@ -1696,6 +1697,14 @@ class GivenBrowser(unittest.TestCase):
         with (
             self.assertRaisesRegex(ValueError, "already carries its args"),
             runner.chromium(["--mute-audio"], launch=shared_launch()),
+        ):
+            pass
+
+    def test_a_given_browser_with_a_date_is_refused_928(self):
+        day = datetime.date(2027, 1, 20)
+        with (
+            self.assertRaisesRegex(ValueError, "already carries its args and date"),
+            runner.chromium(launch=shared_launch(), date=day),
         ):
             pass
 

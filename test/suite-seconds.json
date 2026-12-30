@@ -50,6 +50,7 @@
   "test/page-shot.test.py": 17,
   "test/page-slices.test.py": 51,
   "test/palette.test.py": 3,
+  "test/page-date.test.py": 125,
   "test/parts-map.test.py": 170,
   "test/plain-critic.test.py": 1,
   "test/round-owed.test.py": 1,
