@@ -40,6 +40,7 @@
   "test/layout-loads.test.py": 86,
   "test/layout-spacing.test.py": 88,
   "test/load-timeout.test.py": 21,
+  "test/lane-width.test.py": 0,
   "test/localhost.test.py": 3,
   "test/look-renders.test.py": 115,
   "test/look.test.py": 109,
