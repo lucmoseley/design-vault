@@ -539,6 +539,18 @@ class WebPages(unittest.TestCase):
         )
 
 
+class Redrawn(unittest.TestCase):
+    def test_text_gone_before_its_font_is_asked_is_a_browser_error_901(self):
+        from playwright.sync_api import Error
+
+        with load.runner.chromium() as browser:
+            page = browser.new_page()
+            page.set_content("<p data-n=0>kept</p>")
+            cdp = page.context.new_cdp_session(page)
+            with self.assertRaisesRegex(Error, "redrew its text"):
+                load._platform_fonts(cdp, "data-n", 2)
+
+
 class Arguments(unittest.TestCase):
     def test_files_without_out_is_a_usage_error(self):
         # guess, #501

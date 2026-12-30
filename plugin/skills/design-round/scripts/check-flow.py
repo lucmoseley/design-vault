@@ -1708,7 +1708,7 @@ RUNS = {
 }
 
 
-# measured: filmed beside other browsers, flash answered wrongly 1 run in 6 (#901)
+# #901
 FILMED = {flash_check}
 
 

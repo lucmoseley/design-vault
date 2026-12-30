@@ -1046,6 +1046,8 @@ def _boxes(page, pending):
 
 
 def _platform_fonts(cdp, attribute, count):
+    from playwright.sync_api import Error as PlaywrightError
+
     cdp.send("DOM.enable")
     cdp.send("CSS.enable")
     root = cdp.send("DOM.getDocument")["root"]["nodeId"]
@@ -1059,6 +1061,8 @@ def _platform_fonts(cdp, attribute, count):
     for node, got in zip(marked, held, strict=True):
         pairs = got["attributes"]
         nodes[int(dict(zip(pairs[::2], pairs[1::2], strict=True))[attribute])] = node
+    if not nodes.keys() >= set(range(count)):
+        raise PlaywrightError("the page redrew its text while it was read")
     asked = [{"nodeId": nodes[n]} for n in range(count)]
     got = runner.send_all(cdp, "CSS.getPlatformFontsForNode", asked)
     return [answer["fonts"] for answer in got]
