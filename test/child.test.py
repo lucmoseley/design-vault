@@ -51,12 +51,7 @@ def kill(pid):
 # guess, #438
 RENDERER_S, HELD_S = 30, 10 * child.WATCH_S
 # guess, #690
-BEFORE_S, WALL_OFF_S, SPAWN_IN_WAIT_S, SETTLE_S = (
-    child.SLACK_S / 2,
-    0.25,
-    child.DUMP_S / 2,
-    0.1,
-)
+BEFORE_S, WALL_OFF_S, SPAWN_IN_WAIT_S = child.SLACK_S / 2, 0.25, child.DUMP_S / 2
 # What `playwright==1.61.0` raised for a killed renderer, measured in #439; the trailing space is its own.
 SAID = {
     "Page.evaluate: Target crashed ": "Target crashed",
@@ -311,6 +306,8 @@ sys.stdin.readline()
 late = subprocess.Popen(["sleep", "{FOREVER_S}"], start_new_session=True)
 print(late.pid, flush=True)
 sys.stdin.readline()
+late.terminate()
+print(late.wait(), flush=True)
 """
 
 
@@ -354,8 +351,11 @@ class KillTree(unittest.TestCase):
     ):
         root, began, first, late = self.spawns_late()
         child.kill_tree(root.pid, began - 1, first)
-        time.sleep(SETTLE_S)
-        self.assertTrue(alive(late), "a descendant of a reused root pid was killed")
+        # #761
+        said, _ = root.communicate("\n", timeout=child.GRACE_S)
+        self.assertEqual(
+            int(said), -signal.SIGTERM, "a descendant of a reused root pid was killed"
+        )
 
     def test_a_recorded_pid_whose_start_time_differs_is_not_killed_690_paired_with_test_a_recorded_pid_that_left_the_tree_is_killed_by_its_start_time_690(
         self,
@@ -364,8 +364,12 @@ class KillTree(unittest.TestCase):
         child.kill_tree(
             root.pid, child.started(root.pid), {other.pid: child.started(other.pid) - 1}
         )
-        time.sleep(SETTLE_S)
-        self.assertTrue(alive(other.pid), "a reused pid was killed")
+        other.terminate()
+        self.assertEqual(
+            other.wait(timeout=child.GRACE_S),
+            -signal.SIGTERM,
+            "a reused pid was killed",
+        )
 
     def test_a_recorded_pid_that_left_the_tree_is_killed_by_its_start_time_690(self):
         root, other = self.sleeper(), self.sleeper()
