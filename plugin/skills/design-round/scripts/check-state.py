@@ -33,19 +33,25 @@ starting with # are skipped.
   click-opens     every overlay a navigation landmark holds opens on a click
                   and on Enter, and nothing hover opens there lacks one
   editable        part NAME: each declared editable value changes its look,
-                  or draws a cue, on hover and on focus
+                  or draws a cue, on hover and on focus; a look is compared as
+                  states compares it
   reflow          shift px <= N: hover, focus and a tab's selection move no
                   text part's box, nor its neighbours', by more than N px
-  states          the computed style of hover, focus and, for buttons and
-                  links, :active differs from rest and from one another; a
-                  disabled control's differs from an enabled one's
+  states          hover, focus and, for buttons and links, :active differ
+                  from rest, :active differs from hover, and a disabled
+                  control differs from an enabled one: in the control's
+                  computed style or, where that is the same, in screenshots of
+                  its box and a margin round it, which take in pseudo-elements
+                  and children; a control that moves at rest is not judged on
+                  its screenshots
   inverse         split luminance N: a tooltip or toast a hover or a button
                   draws sits on the other side of luminance N from the page,
                   and its text's luminance crosses N again against it
   default         not WORD, …: the button a dialog focuses, or else its
                   form's Return button, is not named one of the words
   toggle          pressing an aria-pressed button flips it, and its on and
-                  off states differ by more than colour
+                  off states differ by more than colour, in the button, what it
+                  holds or their ::before and ::after
   release         undone by WORDS: pressing a button or link down, before
                   release, acts on nothing (no markup change, submit, window
                   or page load) that sliding off it and releasing leaves in
@@ -177,6 +183,7 @@ import argparse  # noqa: E402
 import collections  # noqa: E402
 import colorsys  # noqa: E402
 import contextlib  # noqa: E402
+import functools  # noqa: E402
 import io  # noqa: E402
 import math  # noqa: E402
 import re  # noqa: E402
@@ -307,6 +314,21 @@ LOOK_PROPS = SHAPE_PROPS + [
     "opacity",
     "filter",
 ]
+MARK_PROPS = SHAPE_PROPS + [
+    "content",
+    "width",
+    "height",
+    "left",
+    "top",
+    "translate",
+    "scale",
+    "rotate",
+]
+# measured, #806: an underline drawn outside the box changed 0 pixels clipped to
+# the box and 180 with this margin
+SHOT_MARGIN_PX = 8
+# the middle of each half of a cycle, so a blink is seen on and off, #806
+CYCLE_PARTS = (0.25, 0.75)
 TARGET_PROPS = [
     "background-color",
     "background-image",
@@ -891,6 +913,93 @@ def check_click_opens(run, line, ans):
                 ans.met(line)
 
 
+CLIP_JS = r"""([el, margin]) => {
+  const r = el.getBoundingClientRect();
+  const x = Math.max(0, r.left - margin), y = Math.max(0, r.top - margin);
+  return { x, y, width: Math.min(innerWidth, r.right + margin) - x, height: Math.min(innerHeight, r.bottom + margin) - y };
+}"""
+ENDLESS_JS = """(el) => el.getAnimations({ subtree: true }).some(
+  (a) => a.playState === "running" && a.effect.getComputedTiming().endTime === Infinity)"""
+SEEK_JS = """(el, part) => el.getAnimations({ subtree: true }).forEach((a) => {
+  const { endTime, delay, duration } = a.effect.getComputedTiming();
+  if (endTime !== Infinity) return;
+  a.pause();
+  a.currentTime = delay + duration * part;
+})"""
+ENABLE_JS = """(el) => {
+  const was = [el.disabled, el.getAttribute("aria-disabled")];
+  el.disabled = false;
+  el.removeAttribute("aria-disabled");
+  return was;
+}"""
+DISABLE_JS = """(el, [disabled, aria]) => {
+  if (disabled) el.disabled = true;
+  if (aria !== null) el.setAttribute("aria-disabled", aria);
+}"""
+
+
+@contextlib.contextmanager
+def hovered(page, el):
+    pointer.hover(page, el)
+    yield
+    pointer.leave(page, el)
+
+
+@contextlib.contextmanager
+def focused(page, el):
+    page.keyboard.press("Shift")
+    el.focus()
+    pointer.settle(page)
+    yield
+    pointer.blur(page)
+
+
+@contextlib.contextmanager
+def pressed(page, el):
+    pointer.hover(page, el)
+    pointer.press(page, el)
+    yield
+    pointer.leave(page, el)
+    pointer.release(page)
+    pointer.blur(page)
+
+
+@contextlib.contextmanager
+def enabled(page, el):
+    was = page.evaluate(ENABLE_JS, el)
+    pointer.settle(page)
+    yield
+    el.evaluate(DISABLE_JS, was)
+
+
+def _drawn_alike(page, el, one, other):
+    """Whether states one and other draw el and its margin alike, or None where
+    el moves while it stays in state one."""
+    clip = page.evaluate(CLIP_JS, [el, SHOT_MARGIN_PX])
+
+    def shot():
+        # the state just left may still be fading out
+        pointer.settle(page)
+        return page.screenshot(clip=clip)
+
+    with one():
+        if page.evaluate(ENDLESS_JS, el):
+            return None
+        first = shot()
+    with other():
+        if page.evaluate(ENDLESS_JS, el):
+            # one shot of a running animation may land where it draws as state one
+            seconds = []
+            for part in CYCLE_PARTS:
+                el.evaluate(SEEK_JS, part)
+                seconds.append(shot())
+        else:
+            seconds = [shot()]
+    with one():
+        moved = shot() != first
+    return None if moved else all(got == first for got in seconds)
+
+
 def _differs(page, el, rest, kids):
     return (
         style(page, el) != rest or page.evaluate("(el) => __st.shown(el)", el) != kids
@@ -908,22 +1017,37 @@ def check_editable(run, line, ans):
             at = info(page, el)
             pointer.leave(page, el)
             rest, kids = style(page, el), page.evaluate("(el) => __st.shown(el)", el)
-            pointer.hover(page, el)
-            if not _differs(page, el, rest, kids):
-                ans.miss(line, at, "hover leaves its look as it was")
-            pointer.leave(page, el)
+            at_rest = contextlib.nullcontext
+            with hovered(page, el):
+                same = not _differs(page, el, rest, kids)
+            if same:
+                alike = _drawn_alike(
+                    page, el, at_rest, functools.partial(hovered, page, el)
+                )
+                _judge_cue(line, ans, at, "hover", alike)
             target = page.evaluate_handle("(el) => __st.focusable(el)", el).as_element()
             if target is None:
                 ans.miss(line, at, "nothing in it takes focus")
             else:
                 page.keyboard.press("Shift")
                 own = style(page, target)
-                target.focus()
-                pointer.settle(page)
-                if not (_differs(page, el, rest, kids) or style(page, target) != own):
-                    ans.miss(line, at, "focus leaves its look as it was")
-                pointer.blur(page)
+                with focused(page, target):
+                    same = not (
+                        _differs(page, el, rest, kids) or style(page, target) != own
+                    )
+                if same:
+                    alike = _drawn_alike(
+                        page, el, at_rest, functools.partial(focused, page, target)
+                    )
+                    _judge_cue(line, ans, at, "focus", alike)
             ans.met(line)
+
+
+def _judge_cue(line, ans, at, state, alike):
+    if alike:
+        ans.miss(line, at, f"{state} leaves its look as it was")
+    elif alike is None:
+        ans.unjudged(line, at, f"{state} may change its look: it moves at rest")
 
 
 BOX_JS = r"""(el) => {
@@ -1020,47 +1144,67 @@ def check_states(run, line, ans):
                 continue
             rest = style(page, el)
             if disabled:
-                page.evaluate(
-                    "(el) => { el.disabled = false; el.removeAttribute('aria-disabled'); }",
-                    el,
-                )
-                pointer.settle(page)
-                if style(page, el) == rest:
-                    ans.miss(line, at, "its disabled look is its live look")
+                with enabled(page, el):
+                    same = style(page, el) == rest
+                if same:
+                    alike = _drawn_alike(
+                        page,
+                        el,
+                        contextlib.nullcontext,
+                        functools.partial(enabled, page, el),
+                    )
+                    if alike:
+                        ans.miss(line, at, "its disabled look is its live look")
+                    elif alike is None:
+                        ans.unjudged(
+                            line,
+                            at,
+                            "its disabled look may be its live look: it moves at rest",
+                        )
                 reload(run, page)
                 ans.met(line)
                 continue
-            seen = {}
+            states = {
+                "hover": functools.partial(hovered, page, el),
+                "focus": functools.partial(focused, page, el),
+            }
+            if kind != "field":
+                states["press"] = functools.partial(pressed, page, el)
             try:
-                pointer.hover(page, el)
-                seen["hover"] = style(page, el)
-                pointer.leave(page, el)
-                page.keyboard.press("Shift")
-                el.focus()
-                pointer.settle(page)
-                seen["focus"] = style(page, el)
-                pointer.blur(page)
-                if kind != "field":
-                    pointer.hover(page, el)
-                    pointer.press(page, el)
-                    seen["press"] = style(page, el)
-                    pointer.leave(page, el)
-                    pointer.release(page)
-                    pointer.blur(page)
+                seen = {}
+                for name, state in states.items():
+                    with state():
+                        seen[name] = style(page, el)
+                alike = {
+                    name: _drawn_alike(page, el, contextlib.nullcontext, states[name])
+                    for name, got in seen.items()
+                    if got == rest
+                }
+                if (
+                    "press" in seen
+                    and seen["press"] == seen["hover"]
+                    and alike.get("hover", False) is False
+                    and alike.get("press", False) is False
+                ):
+                    alike["press, as hover"] = _drawn_alike(
+                        page, el, states["hover"], states["press"]
+                    )
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
                 continue
-            same = [k for k, s in seen.items() if s == rest]
-            if (
-                "press" in seen
-                and seen["press"] == seen["hover"]
-                and "hover" not in same
-            ):
-                same.append("press, as hover")
+            same = [k for k, v in alike.items() if v]
             if same:
                 ans.miss(
                     line, at, f"its {', '.join(same)} state looks as its rest state"
+                )
+            unsure = [k for k, v in alike.items() if v is None]
+            if unsure:
+                ans.unjudged(
+                    line,
+                    at,
+                    f"its {', '.join(unsure)} state may look as its rest state:"
+                    " it moves at rest",
                 )
             if gone(page, page.url):
                 reload(run, page)
@@ -1150,13 +1294,25 @@ def check_default(run, line, ans):
             _shut(page, ov)
 
 
-SHAPE_JS = r"""([el, props]) => ({
-  pressed: el.getAttribute("aria-pressed"),
-  shape: Object.fromEntries(Object.entries(__st.style(el, props)).map(([k, v]) =>
-    [k, v.replace(/rgba?\([^)]*\)|color\([^)]*\)/g, "")])),
-  text: __st.text(el),
-  shown: __st.shown(el),
-})"""
+SHAPE_JS = r"""([el, props, markProps]) => {
+  const shape = (cs, names) => names.map((p) =>
+    cs.getPropertyValue(p).replace(/rgba?\([^)]*\)|color\([^)]*\)/g, ""));
+  const pseudo = (e, which) => {
+    const cs = getComputedStyle(e, which);
+    const none = ["none", "normal"].includes(cs.content) || cs.display === "none" ||
+      cs.visibility === "hidden" || cs.opacity === "0";
+    return none ? null : shape(cs, markProps);
+  };
+  const held = [...el.querySelectorAll("*")].filter(__st.drawn);
+  return {
+    pressed: el.getAttribute("aria-pressed"),
+    shape: shape(getComputedStyle(el), props),
+    text: __st.text(el),
+    shown: __st.shown(el),
+    held: held.map((e) => shape(getComputedStyle(e), markProps)),
+    pseudo: [el, ...held].map((e) => [pseudo(e, "::before"), pseudo(e, "::after")]),
+  };
+}"""
 
 
 def check_toggle(run, line, ans):
@@ -1169,7 +1325,7 @@ def check_toggle(run, line, ans):
             try:
                 pointer.leave(page, el)
                 pointer.blur(page)
-                off = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS])
+                off = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS, MARK_PROPS])
                 pointer.click(page, el)
                 pointer.leave(page, el)
                 pointer.blur(page)
@@ -1177,14 +1333,12 @@ def check_toggle(run, line, ans):
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
                 continue
-            on = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS])
+            on = page.evaluate(SHAPE_JS, [el, SHAPE_PROPS, MARK_PROPS])
             if on["pressed"] == off["pressed"]:
                 ans.miss(
                     line, at, f"pressing it leaves aria-pressed at {off['pressed']}"
                 )
-            elif {k: on[k] for k in ("shape", "text", "shown")} == {
-                k: off[k] for k in ("shape", "text", "shown")
-            }:
+            elif {**on, "pressed": None} == {**off, "pressed": None}:
                 ans.miss(line, at, "its on and off states differ only in colour")
             pointer.click(page, el)
             ans.met(line)
