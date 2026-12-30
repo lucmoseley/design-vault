@@ -102,8 +102,8 @@ tall, right to left beside left to right (layout-loads.py), each popover
 or menu opened, at phone width beside desktop width, and in each language the
 page links with hreflang (layout-spacing.py). --parts is the round's parts
 declaration, which names the card, the logo, the empty state, the category
-tile, the badge, the tag and the dialog; --brief gives the brief's facts a
-check reads: density=dense says the view is a dense working one. A record
+tile, the badge, the tag and the dialog, a part it gives null being one the
+page has none of; --brief gives the brief's facts a check reads: density=dense says the view is a dense working one. A record
 answers fail where any of its checks found a fault at any width, not judged
 where a check lacks a part or fact, pass where a check found something it
 applies to, else no match; layout.json's "records" holds the answers, what
