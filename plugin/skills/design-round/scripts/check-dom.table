@@ -205,10 +205,10 @@ vault.served-html | css::root:not([data-vault-unlisted]) | attr:data-vault-js-on
 when css::root:not([data-vault-unlisted])
 vault.meta-description | all css:meta[name=description i] | count | = 1
 vault.meta-description | all css:meta[name=description i] | attr:content | matches \S
-vault.share-tags | all css:meta[property="og:title" i]:not([content=""]) | count | >= 1
-vault.share-tags | all css:meta[property="og:type" i]:not([content=""]) | count | >= 1
-vault.share-tags | all css:meta[property="og:image" i]:not([content=""]) | count | >= 1
-vault.share-tags | all css:meta[property="og:url" i]:not([content=""]) | count | >= 1
+vault.share-tags | all css:meta[property="og:title" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:type" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:image" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:url" i] where attr:content matches \S | count | >= 1
 vault.share-tags | all css:meta[property="og:image" i] | attr:data-vault-loaded | >= 1
 end
 
@@ -221,4 +221,3 @@ end
 when all css:script[type="application/ld+json" i]
 vault.json-ld | all css:script[type="application/ld+json" i] | attr:data-vault-jsonld | = typed
 end
-

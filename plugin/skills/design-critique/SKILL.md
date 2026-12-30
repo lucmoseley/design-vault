@@ -78,7 +78,7 @@ Report absent social proof as a finding. Never fix it by inventing proof: `vault
 - **No** where a candidate or a trial with the constraint kept clears them, or where the constraint stands behind none of them.
 - Leave out a constraint the dispatch marks as kept by the founder. Where it lists none, write "none given".
 
-**SEO.** Whether the title and meta description are good, internal linking, and above all **whether the `h1`'s promise matches what the page actually contains**. Scripts answer whether the tags and headings are there. Skip this lens for an asset that is not a page, and say that you skipped it.
+**SEO.** Title and meta description, internal linking, and above all **whether the `h1`'s promise matches what the page actually contains**. Where the gate's scripts have answered whether the tags and headings are there, judge only how good they are; where none has, check that too, with the heading outline. Skip this lens for an asset that is not a page, and say that you skipped it.
 
 **Headings.** For `vault.heading-describes`, look up in the glossary what each section is about before you judge its heading. For each that fails, quote it, say what a visitor would take it to mean, name the glossary's term for the section's subject or write "no entry", and give a replacement. Report it even where the task may not change the page's words.
 

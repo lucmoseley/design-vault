@@ -364,7 +364,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 
 ### vault.page-title
 - applies-when: web-surface; every page
-- question: Does the page have a `<title>` that is not empty?
+- question: Does the page have a title element whose text is not empty?
 - answered-by: script
 - writes: page title presence
 - yields-to: none
@@ -372,7 +372,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - era: dated 2027-12-30
 - owner: vault
 - stage: value
-- script: check-markup.py <page> --out <dir> [--parts <declaration>]
+- script: check-markup.py
 - reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
 - ledger: none
 - status: live
