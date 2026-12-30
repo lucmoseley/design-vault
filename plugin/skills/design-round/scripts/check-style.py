@@ -65,8 +65,8 @@ page as it loads:
 
 `define $NAME = TEXT` lines name text the lines below use as $NAME.
 
-Text a page reveals on scroll is judged, or listed as not judged, in every
-block, as probe.py says. A linked page that never ends as it is scrolled is
+Text a page reveals on scroll is judged, listed as not judged or left out, in
+every block, as probe.py says. A linked page that never ends as it is scrolled is
 listed as not read.
 
 Each record id's finding is fail where any line misses in any block, else
@@ -436,10 +436,10 @@ def _across(browser, url, block, *, parts, timeout, one_page):
         pooled = collections.defaultdict(dict)
         judged = False
         for page_url, got in cross.readings(pages, next(iter(pages))).items():
-            for subject, group, value, why, undrawn in got[n]:
+            for subject, group, value, why, withheld in got[n]:
                 judged = True
                 where = f"{subject} on {page_url}"
-                if rule.read.distinct and not undrawn:
+                if rule.read.distinct and not withheld:
                     if not why and value is not None and value not in rule.read.excepts:
                         pooled[group].setdefault(value, page_url)
                     continue

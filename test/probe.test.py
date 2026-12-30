@@ -786,6 +786,24 @@ class Sweep(unittest.TestCase):
             [s.verdict for _, (first,) in swept for s in first.subjects], ["pass"] * 3
         )
 
+    def test_what_is_read_after_a_written_style_is_still_read_in_print(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                "<!doctype html><style>button { width: 100px }"
+                " @media print { button { width: 50px } }</style><button>One</button>",
+                encoding="utf8",
+            )
+            with conditions.open_page(
+                BROWSER,
+                page.as_uri(),
+                width=600,
+                timeout=runner.LOAD_TIMEOUT_MS,
+                print_media=True,
+            ) as opened:
+                conditions.sheets.attached(opened)
+                self.assertTrue(opened.evaluate("matchMedia('print').matches"))
+
     def test_conditions_reach_the_page_and_phone_widths_touch(self):
         rules = probe.parse(
             "BG | css:body | style:background-color | = rgb(17, 17, 17)\n"
@@ -1606,6 +1624,9 @@ class ScrollReveals(unittest.TestCase):  # #929
             "addEventListener": "addEventListener('scroll', show)",
             "onscroll": "onscroll = show",
             "a slow poll": "setInterval(show, 90)",
+            "a poll of how far the page is scrolled": "setInterval(() => {"
+            " if (scrollY > 0) document.querySelectorAll('.late').forEach("
+            "(el) => el.classList.add('in')); }, 90)",
             "a poll at every frame": "(function poll() { show(); requestAnimationFrame(poll); })()",
             "after a throttle": "let t; addEventListener('scroll', () => {"
             " t ??= setTimeout(() => { t = null; show(); }, 100); })",
@@ -1641,6 +1662,46 @@ class ScrollReveals(unittest.TestCase):  # #929
                     "if (s.isIntersecting) setInterval(() => { const at = s.target.getBoundingClientRect();"
                     " if (at.top < innerHeight && at.bottom > 0) s.target.classList.add('in'); }, 100);"
                 ),
+            ),
+        )
+
+    def test_a_section_missed_on_a_page_that_reveals_others_is_listed(self):
+        in_view = (
+            "const seen = () => { for (const el of document.querySelectorAll('.late')) {"
+            " const at = el.getBoundingClientRect();"
+            " if (at.top < innerHeight && at.bottom > 0) el.classList.add('in'); } };"
+        )
+        for name, script in {
+            "a debounce": "let t; addEventListener('scroll', () => {"
+            " clearTimeout(t); t = setTimeout(seen, 150); })",
+            "a slow poll": "setInterval(seen, 250)",
+        }.items():
+            with self.subTest(name):
+                for first in self.asked(revealing(SECTIONS, in_view + script)):
+                    self.assertEqual(set(first), set(ALL_PASS))
+                    self.assertIn("pass", {first[p].verdict for p in ALL_PASS})
+                    self.assertIn(
+                        probe.reveal.STILL_HIDDEN, {s.why for s in first.values()}
+                    )
+
+    def test_a_section_a_timer_that_sets_itself_again_reveals_is_judged(self):
+        self.every_width(
+            ALL_PASS,
+            revealing(
+                SECTIONS,
+                "const poll = () => { for (const el of document.querySelectorAll('.late'))"
+                " if (el.getBoundingClientRect().top < innerHeight) el.classList.add('in');"
+                " setTimeout(poll, 100); }; poll();",
+            ),
+        )
+
+    def test_a_section_a_timer_over_a_second_reveals_is_judged(self):
+        self.every_width(
+            ALL_PASS,
+            revealing(
+                SECTIONS,
+                OBSERVED_JS
+                % "if (s.isIntersecting) setTimeout(() => s.target.classList.add('in'), 1500);",
             ),
         )
 
@@ -1753,14 +1814,73 @@ class ScrollReveals(unittest.TestCase):  # #929
                 self.every_width(wanted, revealing(body, removes), table)
 
     def test_text_the_page_draws_again_as_it_was_is_not_listed(self):
+        for name, redraw in {
+            "at once": "at.innerHTML = at.innerHTML;",
+            "after it is emptied": "const was = at.innerHTML; at.replaceChildren(); at.innerHTML = was;",
+        }.items():
+            with self.subTest(name):
+                self.every_width(
+                    {"p#top": "pass", "p#again": "pass"},
+                    revealing(
+                        '<main><p id="again">Again</p></main><section></section>',
+                        "addEventListener('scroll', () => {"
+                        f" const at = document.querySelector('main'); {redraw} }})",
+                    ),
+                )
+
+    def test_text_redrawn_with_other_words_is_not_listed(self):
         self.every_width(
-            {"p#top": "pass", "p#again": "pass"},
+            {"p#top": "pass", "p.count": "pass"},
             revealing(
-                '<main><p id="again">Again</p></main><section></section>',
-                "addEventListener('scroll', () => { const at = document.querySelector('main');"
-                " at.innerHTML = at.innerHTML; })",
+                "<main></main><section></section>",
+                "let n = 0; const draw = () => { document.querySelector('main').innerHTML"
+                " = `<p class=count>${n++}</p>`; }; draw(); addEventListener('scroll', draw);",
             ),
         )
+
+    def test_removed_text_is_listed_only_under_the_role_it_had(self):
+        removes = "addEventListener('scroll', () => document.querySelector('#gone')?.remove())"
+        for gone, wanted in {
+            '<p id="gone">Gone</p>': "pass",
+            '<nav id="gone" role="navigation">Gone</nav>': "unjudged",
+        }.items():
+            with self.subTest(gone):
+                for first in self.asked(
+                    revealing(gone + "<section></section>", removes),
+                    "A | role:navigation | count | = 0",
+                ):
+                    self.assertIn(wanted, {s.verdict for s in first.values()})
+
+    def test_a_page_whose_timers_never_read_its_place_is_not_scrolled(self):
+        for name, script in {
+            "a ticker": "setInterval(() => { document.title = Date.now(); }, 90)",
+            "a chain": "(function next() { setTimeout(next, 50); })()",
+            "one late measurement": "setTimeout(() => scrollY, 50)",
+        }.items():
+            with (
+                self.subTest(name),
+                unittest.mock.patch.object(
+                    probe.reveal, "THROUGH_JS", "() => { throw Error('scrolled'); }"
+                ),
+            ):
+                self.every_width({"p#top": "pass"}, revealing("", script))
+
+    def test_text_a_slow_ticker_moves_is_judged(self):
+        move = (
+            "let x = 0; addEventListener('scroll', () => {}); const move = () => {"
+            " x = (x + 1) % 200; document.querySelector('#m').style.translate = `${-x}px`; };"
+        )
+        for name, tick in {
+            "an interval": "setInterval(move, 90)",
+            "a chain": "(function next() { move(); setTimeout(next, 90); })()",
+        }.items():
+            with self.subTest(name):
+                self.every_width(
+                    {"p#top": "pass", "p#m": "pass"},
+                    revealing(
+                        '<p id="m">Free delivery</p><section></section>', move + tick
+                    ),
+                )
 
     def test_text_added_once_its_place_is_scrolled_to_is_judged(self):
         self.every_width(
@@ -1873,24 +1993,35 @@ class ScrollReveals(unittest.TestCase):  # #929
                     self.assertEqual(first["p#p2"].why, probe.reveal.STILL_HIDDEN)
 
     def test_a_panel_is_scrolled_only_so_far_and_the_rest_listed(self):
-        with unittest.mock.patch.object(probe.reveal, "PANEL_SCREENS_MOST", 8):
-            self.every_width(
-                {**ALL_PASS, "p#p2": "unjudged", "p#p3": "unjudged"},
-                revealing(
-                    f'<div id="panel">{SECTIONS}</div>',
-                    "for (const el of document.querySelectorAll('.late')) el.parentElement"
-                    ".addEventListener('scroll', () => { if (el.getBoundingClientRect().top"
-                    " < innerHeight) setTimeout(() => el.classList.add('in')); });"
-                    "addEventListener('scroll', () => setTimeout(() => {}, 60000));",
-                    "#panel { height: 300px; overflow-y: auto }",
-                ),
-            )
+        for screens, judged in {8: {"p#top", "p#p1"}, 1: {"p#top"}}.items():
+            with (
+                self.subTest(screens=screens),
+                unittest.mock.patch.object(probe.reveal, "PANEL_SCREENS_MOST", screens),
+            ):
+                self.every_width(
+                    {p: "pass" if p in judged else "unjudged" for p in ALL_PASS},
+                    revealing(
+                        f'<div id="panel">{SECTIONS}</div>',
+                        "for (const el of document.querySelectorAll('.late')) el.parentElement"
+                        ".addEventListener('scroll', () => { if (el.getBoundingClientRect().top"
+                        " < innerHeight) setTimeout(() => el.classList.add('in')); });",
+                        "#panel { height: 300px; overflow-y: auto }",
+                    ),
+                )
 
     def test_a_message_hidden_in_its_place_by_no_scroll_stays_left_out(self):
         for name, script in {
             "a throttled listener": "let t; addEventListener('scroll', () => {"
             " t ??= setTimeout(() => { t = null; }, 100); })",
             "a clock": "addEventListener('scroll', () => {}); setInterval(() => {}, 1000)",
+            "a timer the scroll sets again": "let t; addEventListener('scroll', () => {"
+            " clearTimeout(t); t = setTimeout(() => {}, 1500); })",
+            "a chain of long timers": "addEventListener('scroll', () => {});"
+            " const next = () => setTimeout(next, 60000); setTimeout(() => { next();"
+            " setInterval(next, 50); }, 0)",
+            "a poll slower than any reveal": "addEventListener('scroll', () => {});"
+            " setInterval(() => scrollY, 1200); addEventListener('scroll', () => {"
+            " setTimeout(() => {}, 1400); })",
             "an observer of the block it is in": "new IntersectionObserver(() => {})"
             ".observe(document.querySelector('form'))",
         }.items():
@@ -2000,9 +2131,21 @@ class ScrollReveals(unittest.TestCase):  # #929
             conditions.open_page(
                 BROWSER, CASCADE, width=320, timeout=runner.LOAD_TIMEOUT_MS
             ) as page,
-            self.assertRaisesRegex(probe.reveal.UnwatchedError, "WATCH_JS"),
+            self.assertRaisesRegex(probe.reveal.UnwatchedError, "WATCH_JS") as refused,
         ):
             probe.reveal.through(page)
+        self.assertEqual(refused.exception.url, CASCADE)
+
+    def test_a_face_only_revealed_text_asks_for_is_refused_where_it_fails(self):
+        with self.assertRaisesRegex(runner.UnmeasurableError, "Gone"):
+            self.asked(
+                revealing(
+                    "<main></main><section></section>",
+                    "addEventListener('scroll', () => { document.querySelector('main')"
+                    ".innerHTML = '<p style=\"font-family: Gone\">Late</p>'; })",
+                    "@font-face { font-family: Gone; src: url(gone.woff2) }",
+                )
+            )
 
 
 class Memory(unittest.TestCase):

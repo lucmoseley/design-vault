@@ -194,14 +194,15 @@ It loads the page afresh at check-layout.py's widths, every --step px (5)
 from 320 to 1920 and once at 2560, at check-layout.py's screen heights, and
 settles it as check-layout.py does: fonts loaded, entrance animations
 finished. Where the page watches its scrolling, by a scroll listener, an
-IntersectionObserver, a scroll-driven animation or a poll, it is first scrolled
-through once, each panel that scrolls included, then read from its top once
-what the scroll set off has finished. Text, or an element that holds it, that
-the scroll drew but the read finds gone, that an observed block still hides, or
-that still moves is listed as not judged under every line that selects it,
-whatever the line's filters say. Text the page adds more than a second after a
-scroll asks for it, or below a panel's first 20 screens, is neither judged nor
-listed.
+IntersectionObserver, a scroll-driven animation or a poll of a second or less, it
+is first scrolled through once, each panel that scrolls included, then read from
+its top once what the scroll set off has finished. Text, or an element that holds
+it, that the scroll drew but the read finds gone, that an observed block still
+hides, or that still moves is listed as not judged under every line that selects
+it, whatever the line's filters say; so is text still hidden in its place on a
+page whose scroll drew other hidden text. Neither judged nor listed: text the page
+adds more than a second after a scroll asks for it or below a panel's first 20
+screens, and hidden text laid over the page, as a closed menu is.
 
 Each record id's finding is fail where any line misses at any width, else not
 judged where any value could not be compared, else pass, or no match where no
@@ -714,10 +715,10 @@ const flowOf = (el, cs) => {
 ROWS_JS = (
     flow.LABEL_JS
     + reveal.DRAWN_JS
+    + reveal.UNREAD_OF_JS
     + RGBA_JS
     + FLOW_OF_JS
     + r"""
-const unreadOf = (el) => window.__vaultUnread?.get(el);
 const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
   (all ? els : els.filter((el) => unreadOf(el) || ((!exposed || window[exposed].has(el)) && drawn(el))));
 const overImages = new Map();
@@ -1889,10 +1890,6 @@ def _fetch_together(page, plan, parts):
     }
 
 
-def _any_unread(page):
-    return page.evaluate("() => !!window.__vaultUnread?.size")
-
-
 def _fetch(page, wanted, parts):
     select, specs = wanted.select, list(wanted.specs)
     if select.source == "fonts":
@@ -1905,7 +1902,7 @@ def _fetch(page, wanted, parts):
         rows = json.loads(got["rows"])
     else:
         cascaded = [s for s in specs if s[0] in CASCADE_READS]
-        unread = select.source == "role" and not select.all and _any_unread(page)
+        unread = select.source == "role" and not select.all and reveal.any_unread(page)
         if unread:
             _locator(page, select, parts).evaluate_all(
                 f"(els) => {{ window.{EXPOSED} = new Set(els); }}"
@@ -2570,6 +2567,7 @@ def pages(browser, url, *, widths, heights, timeout, given):
             page = open_[key]
             loops = layout.load_drawn(page, url, width, heights)
             loops = max(loops, reveal.through(page))
+            conditions.refuse_failed_faces(page)
             # #833
             page.request_gc()
             yield width, page, loops

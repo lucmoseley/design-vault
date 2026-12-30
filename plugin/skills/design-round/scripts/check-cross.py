@@ -278,6 +278,10 @@ def crawl(
                 else:
                     unread.append((url, reason))
                 continue
+            for link in got["links"] if follow else ():
+                if link["href"] not in seen and on_site(home, link["href"]):
+                    seen.add(link["href"])
+                    queue.append(link["href"])
             if read is not None:
                 try:
                     got["read"] = read(page)
@@ -287,10 +291,6 @@ def crawl(
                     unread.append((url, "; ".join(exc.args[0])))
                     continue
             pages.setdefault(got["url"], got)
-            for link in got["links"] if follow else ():
-                if link["href"] not in seen and on_site(home, link["href"]):
-                    seen.add(link["href"])
-                    queue.append(link["href"])
     finally:
         ctx.close()
     return pages, unread

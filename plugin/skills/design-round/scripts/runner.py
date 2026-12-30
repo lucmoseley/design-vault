@@ -31,7 +31,12 @@ PLAY_TIMEOUT_MS = 60000  # guess, #141
 LOAD_TIMEOUT_MS = 30000  # measured: Playwright's own default, #141
 RENDERER_GONE_S = 10  # guess, #432
 UNTIMED_CALLS = frozenset(
-    {"Page.set_viewport_size", "CDPSession.send", "CDPSession._sync"}
+    {
+        "Page.set_viewport_size",
+        "Page.request_gc",
+        "CDPSession.send",
+        "CDPSession._sync",
+    }
 )
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
 WATCH_POLL_S = 0.25  # guess, #432
