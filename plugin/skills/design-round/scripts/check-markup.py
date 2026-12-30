@@ -143,8 +143,8 @@ async ({ rules, selector, htmlChars }) => {
 """
 
 
-# axe's nested-interactive passes a control inside a link, which HTML's content
-# model for `a` forbids, so the page's axe is given this rule beside its own.
+# https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element
+# bars interactive content in a link; axe 4.13.0 nested-interactive passes it.
 OWN_RULE_JS = r"""
 ({ id, selector }) => axe.configure({
   checks: [{
@@ -161,7 +161,9 @@ OWN_RULE_JS = r"""
 
 def load_axe(page, source):
     page.evaluate(source)
-    selector = ", ".join(f"{link} {held}" for link in ("a[href]", "[role=link]") for held in IN_LINK)
+    selector = ", ".join(
+        f"{link} {held}" for link in ("a[href]", "[role=link]") for held in IN_LINK
+    )
     page.evaluate(OWN_RULE_JS, {"id": OWN_RULE, "selector": selector})
 
 
@@ -194,9 +196,7 @@ def sweep(browser, url, *, table, source, timeout):
         missing = sorted({r for line in table.lines for r in line.rules} - known(page))
         if missing:
             raise TableError(f"axe knows no rule {', '.join(missing)}")
-        out[width] = {
-            line.id: run_axe(page, line.rules, None) for line in table.lines
-        }
+        out[width] = {line.id: run_axe(page, line.rules, None) for line in table.lines}
         tick(width=(n, len(WIDTHS)))
     version = page.evaluate("axe.version")
     page.close()

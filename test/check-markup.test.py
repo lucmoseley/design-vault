@@ -255,9 +255,7 @@ class TheCommand(unittest.TestCase):
             data = child.output_json(done, pathlib.Path(out, "markup.json"))
         self.assertEqual(done.returncode, 1)
         self.assertEqual(data["answers"], dict.fromkeys(RECORDS, "fail"))
-        self.assertEqual(
-            list(data), ["url", "run_at", "axe", "answers", "findings"]
-        )
+        self.assertEqual(list(data), ["url", "run_at", "axe", "answers", "findings"])
 
     def test_a_missing_page_exits_2(self):
         code, _, err, _ = run(FIXTURES / "nowhere.html")
