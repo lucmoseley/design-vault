@@ -269,7 +269,7 @@ The round, corrections and plain-critic logs are written in a worktree of the va
 - `critic_pick` is the whole-page critic's leader, or null where it answered "none". `agree` is whether the two picks match, or null where either is null.
 - `final_pick` is added only where his brief delta leads with another candidate than `first_pick`, a no-leader round's included.
 - `splits` and `settled`, on every row from 16 Oct 2026 (design-vault#234): how many questions and parts the gate check sent to a settle critic, and how many of those it answered Yes or No (gate-check §4); 0 and 0 where it sent none.
-- `first_settle`, beside them from 31 Dec 2026: the look questions among them, counted by the gate critic's answer and then the settle critic's, `{}` where none; the share of Noes overturned is read from it. <!-- ruling:R963-1 -->
+- `first_settle`, beside them from 31 Dec 2026: the look questions among them, `vault.affordance`'s parts left out, counted by the gate critic's answer and then the settle critic's, `{}` where none; the share of Noes overturned is read from it. <!-- ruling:R963-1 -->
 - `rejections` and `on_weakest` are added together, once his notes are logged, only where the round record named weakest parts: how many of the round's `rejected` corrections there are, and how many of those fall on a part named weakest (design-vault#193).
 
 With no vault on this machine, put the row in the revealed round record and tell the founder it is not logged.

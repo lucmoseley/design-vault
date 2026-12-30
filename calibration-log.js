@@ -19,8 +19,8 @@
  *   new_questions: { <gate question id>: { yes, no, unsure } }, the critics' answers on his first picks to a question
  *     added or reworded since the round;
  *   critics: three { unsure, answers }, how often each critic answered Unsure;
- *   settles: { splits, settled }, summed over the rounds' round-log rows that count them: how many gate-critic splits
- *     a settle critic answered Yes or No;
+ *   settles: { splits, settled }, summed over the rounds' round-log rows that count them: how many questions sent to a
+ *     settle critic it answered Yes or No;
  *   disagreements: one per critic answer against his verdict, of a kind in KINDS: "pick", "question" or "entry", an
  *     entry's rule "unlanded" or his "rule: …" ruling and its founder Yes where he kept the trait, No where he rejected
  *     it;
