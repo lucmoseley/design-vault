@@ -1037,7 +1037,7 @@ def _drawn_alike(page, el, one, other):
 
     try:
         first, second = frames(one), frames(other)
-        moved = frames(one) != first
+        moved = frames(one) != first  # ruling:R806-1
     finally:
         page.evaluate(BACK_JS)
     el.evaluate(RELEASE_JS)
