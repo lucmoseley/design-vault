@@ -11,7 +11,7 @@
 		"test": "bash test/all.sh",
 		"testCanary": "test/verdict-canary.test.js"
 	},
-	"fullTestShards": 5,
+	"fullTestShards": 10,
 	"worktreeLinks": ["plugin/node_modules"],
 	"ciSetup": [
 		"python3 -m pip install -r plugin/requirements.txt",
@@ -462,6 +462,7 @@
 		"plugin/skills/design-round/scripts/check-cross.py": "program",
 		"plugin/skills/design-round/scripts/check-dom.py": "program",
 		"plugin/skills/design-round/scripts/check-load.py": "program",
+		"plugin/skills/design-round/scripts/shift-window.py": "library",
 		"plugin/skills/design-round/scripts/sheets.py": "library",
 		"plugin/skills/design-round/scripts/font-file.py": "library",
 		"plugin/skills/design-round/scripts/spend-log.py": "library",

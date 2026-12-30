@@ -1,0 +1,9 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>slow-control</title></head>
+<body>
+<h1 id="title">Opening hours</h1>
+<button id="slow" type="button">Check availability</button>
+<script>document.getElementById("slow").addEventListener("pointerup", () => { const end = performance.now() + 350; while (performance.now() < end); });</script>
+</body>
+</html>

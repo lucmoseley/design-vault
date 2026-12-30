@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>shift-on-scroll</title></head>
+<body>
+<h1 id="title">Opening hours</h1>
+<p id="below">Open every day from nine to five, and until eight on Thursdays.</p>
+<p>Table 1: bookings are held for fifteen minutes, then offered to whoever is waiting at the door. Ask at the counter about the room upstairs.</p>
+<p>Table 2: bookings are held for fifteen minutes, then offered to whoever is waiting at the door. Ask at the counter about the room upstairs.</p>
+<p>Table 3: bookings are held for fifteen minutes, then offered to whoever is waiting at the door. Ask at the counter about the room upstairs.</p>
+<p>Table 4: bookings are held for fifteen minutes, then offered to whoever is waiting at the door. Ask at the counter about the room upstairs.</p>
+<p>Table 5: bookings are held for fifteen minutes, then offered to whoever is waiting at the door. Ask at the counter about the room upstairs.</p>
+<p>Table 6: bookings are held for fifteen minutes, then offered to whoever is waiting at the door. Ask at the counter about the room upstairs.</p>
+<p>Table 7: bookings are held for fifteen minutes, then offered to whoever is waiting at the door. Ask at the counter about the room upstairs.</p>
+<div style="height:1500px"></div>
+<h2 id="map">Where we are</h2>
+<p>Find us on the corner, opposite the station.</p>
+<p>Route 1: the bus stops outside, and the walk from the station takes a little under ten minutes on level pavement.</p>
+<p>Route 2: the bus stops outside, and the walk from the station takes a little under ten minutes on level pavement.</p>
+<p>Route 3: the bus stops outside, and the walk from the station takes a little under ten minutes on level pavement.</p>
+<p>Route 4: the bus stops outside, and the walk from the station takes a little under ten minutes on level pavement.</p>
+<p>Route 5: the bus stops outside, and the walk from the station takes a little under ten minutes on level pavement.</p>
+<div style="height:200px"></div>
+<script>
+addEventListener("scroll", () => {
+  if (window.shown || scrollY + innerHeight < document.documentElement.scrollHeight - 10) return;
+  window.shown = true;
+  setTimeout(() => { const d = document.createElement("div"); d.style.height = "400px"; document.getElementById("map").before(d); }, 100);
+});
+</script>
+</body>
+</html>
