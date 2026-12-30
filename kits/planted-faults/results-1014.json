@@ -1,0 +1,292 @@
+{
+ "the 34 gate plants": {
+  "match_agreement": {
+   "unanimous_share": 0.995,
+   "n": 204
+  },
+  "recall": {
+   "1014 whole-page, today": {
+    "gate for gate-415": {
+     "of": 14,
+     "runs": [
+      13,
+      12,
+      13
+     ]
+    },
+    "gate for gate-711": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1
+     ]
+    },
+    "gate for gate-720": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1
+     ]
+    },
+    "gate for gate-793": {
+     "of": 15,
+     "runs": [
+      15,
+      15,
+      15
+     ]
+    },
+    "gate for gate-884": {
+     "of": 3,
+     "runs": [
+      3,
+      2,
+      3
+     ]
+    },
+    "gate function": {
+     "of": 4,
+     "runs": [
+      4,
+      3,
+      3
+     ]
+    },
+    "gate role": {
+     "of": 5,
+     "runs": [
+      4,
+      4,
+      5
+     ]
+    },
+    "gate treatment": {
+     "of": 24,
+     "runs": [
+      24,
+      23,
+      24
+     ]
+    },
+    "gate value": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1
+     ]
+    },
+    "gate all": {
+     "of": 34,
+     "runs": [
+      33,
+      31,
+      33
+     ]
+    }
+   },
+   "1014 whole-page, with the gate questions": {
+    "gate for gate-415": {
+     "of": 14,
+     "runs": [
+      14,
+      12,
+      13
+     ]
+    },
+    "gate for gate-711": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1
+     ]
+    },
+    "gate for gate-720": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1
+     ]
+    },
+    "gate for gate-793": {
+     "of": 15,
+     "runs": [
+      15,
+      15,
+      15
+     ]
+    },
+    "gate for gate-884": {
+     "of": 3,
+     "runs": [
+      3,
+      3,
+      3
+     ]
+    },
+    "gate function": {
+     "of": 4,
+     "runs": [
+      4,
+      4,
+      4
+     ]
+    },
+    "gate role": {
+     "of": 5,
+     "runs": [
+      5,
+      3,
+      4
+     ]
+    },
+    "gate treatment": {
+     "of": 24,
+     "runs": [
+      24,
+      24,
+      24
+     ]
+    },
+    "gate value": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1
+     ]
+    },
+    "gate all": {
+     "of": 34,
+     "runs": [
+      34,
+      32,
+      33
+     ]
+    }
+   }
+  },
+  "founder": {
+   "1014 whole-page, today": {
+    "of": 0,
+    "runs": [
+     0,
+     0,
+     0
+    ],
+    "items": {}
+   },
+   "1014 whole-page, with the gate questions": {
+    "of": 0,
+    "runs": [
+     0,
+     0,
+     0
+    ],
+    "items": {}
+   }
+  },
+  "judged": {},
+  "judge_agreement": {
+   "share": 0.0,
+   "n": 0
+  }
+ },
+ "the other 30 plants": {
+  "match_agreement": {
+   "unanimous_share": 1.0,
+   "n": 32
+  },
+  "recall": {
+   "1014 whole-page, with the gate questions": {
+    "colour-surface": {
+     "of": 6,
+     "runs": [
+      6
+     ]
+    },
+    "function": {
+     "of": 6,
+     "runs": [
+      6
+     ]
+    },
+    "global": {
+     "of": 6,
+     "runs": [
+      6
+     ]
+    },
+    "treatment": {
+     "of": 6,
+     "runs": [
+      6
+     ]
+    },
+    "type": {
+     "of": 6,
+     "runs": [
+      6
+     ]
+    },
+    "all": {
+     "of": 30,
+     "runs": [
+      30
+     ]
+    }
+   }
+  },
+  "founder": {
+   "1014 whole-page, with the gate questions": {
+    "of": 0,
+    "runs": [
+     0
+    ],
+    "items": {}
+   }
+  },
+  "judged": {},
+  "judge_agreement": {
+   "share": 0.0,
+   "n": 0
+  }
+ },
+ "WE1's findings on clean pages, judged": {
+  "r1-v5": {
+   "look": {
+    "real": 29,
+    "invented": 3,
+    "out-of-scope": 1
+   },
+   "gate question": {
+    "real": 5,
+    "invented": 2
+   }
+  },
+  "r2-v7": {
+   "look": {
+    "real": 23,
+    "invented": 2
+   },
+   "gate question": {
+    "real": 13,
+    "invented": 3
+   }
+  },
+  "manta-rank": {
+   "look": {
+    "real": 19,
+    "out-of-scope": 1
+   },
+   "gate question": {
+    "real": 2,
+    "invented": 1
+   }
+  }
+ }
+}
