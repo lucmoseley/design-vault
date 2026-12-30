@@ -11,6 +11,8 @@
   details[open] .box { animation: fade 30s }
   @keyframes fade { 0%, 60% { opacity: 0 } }
   .box { padding: 24px }
+  .slide { padding: 24px; opacity: 0; animation: show 12s infinite }
+  @keyframes show { 0%, 90% { opacity: 1 } }
 </style>
 <main>
   <h1>Rooms</h1>
@@ -19,9 +21,10 @@
     <p><a href="https://example.com/week">A week for six nights</a></p>
     <div class="box">Show the season</div>
   </details>
+  <div class="slide">Next season</div>
   <button class="bar">Close</button>
   <script>
-    document.addEventListener('click', (e) => { if (e.target.closest('.box')) e.target.textContent = 'Twelve pounds'; });
+    document.addEventListener('click', (e) => { if (e.target.closest('.box, .slide')) e.target.textContent = 'Twelve pounds'; });
   </script>
 </main>
 </html>

@@ -439,7 +439,7 @@ KEY_JS = r"""
 OPEN_ALL_JS = r"""
 () => {
   for (const d of document.querySelectorAll('details')) { d.removeAttribute('name'); d.open = true; }
-  for (const a of document.getAnimations()) { try { a.finish(); } catch (e) { a.cancel(); } }
+  for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
 }
 """
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
@@ -715,8 +715,6 @@ def map_opened(page, opened, paths):
 
 def listed_in_every_state(page, name, paths):
     got = page.evaluate(MAP_JS, [paths])
-    if not details.has_shut(page):
-        return got, []
     readings, unread = details.read_each_opened(
         page, functools.partial(map_opened, paths=paths)
     )

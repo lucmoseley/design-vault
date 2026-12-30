@@ -496,11 +496,13 @@ class ClosedDetails(unittest.TestCase):  # #927
         code, out, err, found, _ = DONE["details-opening"]
         self.assertEqual(code, 0, out + err)
         self.assertIn("Show the season", by_text(found))
+        self.assertIn("Next season", by_text(found))
         week = by_text(found)["A week for six nights"]
         self.assertIn("button.bar", str(week["at"]["desktop"]["taken_by"]))
 
     def test_a_details_the_page_shuts_again_is_named_unopened(self):
         code, out, err, found, _ = DONE["details-refuses"]
+        self.assertEqual(code, 0, out + err)
         self.assertIn("was shut or hidden", str(found["unopened"]), out + err)
 
     def test_two_actions_in_a_closed_details_fail_one_target(self):

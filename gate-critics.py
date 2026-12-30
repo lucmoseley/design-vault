@@ -160,7 +160,7 @@ def by_hand(questions, counts, named):
     ]
 
 
-def sheets_of(folder, name, listed):
+def sheets_of(folder, name, listed, needs=()):
     count = 0
     for entry in listed:
         path = folder / entry
@@ -169,7 +169,8 @@ def sheets_of(folder, name, listed):
                 count += sum(d["sheets"] for d in read(path)["devices"])
             else:
                 count += 1
-    count += sum(1 for _ in (folder / name / "parts").glob("key-*-opened-*.png"))
+    if "parts/key-*.png" in needs:
+        count += sum(1 for _ in (folder / name / "parts").glob("key-*-opened-*.png"))
     return count + sum(1 for d in ("sheet", "look") for _ in _pngs(folder / name / d))
 
 
@@ -553,12 +554,14 @@ def recheck(folder, n, values, *, note, again):
     wanted = {c: out for c, out in wanted.items() if not out.exists()}
     if not wanted:
         return
+    needs = {name: needed(owed[name], {}) for name in fixed}
     sheets = {
-        name: sheets_of(folder, name, told["candidates"][name])
+        name: sheets_of(folder, name, told["candidates"][name], needs[name])
         + sheets_of(
             folder / name,
             f"before-{n}",
             before_listing(folder, told["candidates"][name], name, n)[0],
+            needs[name],
         )
         for name in fixed
     }

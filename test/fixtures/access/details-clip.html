@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>details-clip</title>
+<style>
+body{font:16px/1.5 sans-serif;color:#222;background:#fff;margin:16px}
+.row{display:flex;gap:4px;align-items:flex-start}
+details{width:260px}
+summary{padding:12px 0;min-height:48px;box-sizing:border-box}
+.window{overflow:hidden;width:260px;height:120px;position:relative}
+.track{display:flex;width:1300px}.slide{flex:none;width:260px;height:120px;background:#dde6f0}
+.next{position:absolute;right:0;top:20px;width:16px;height:16px;padding:0;border:1px solid #222;background:#fff}
+.side{margin:68px 0 0}.pin{display:block;width:16px;height:16px;padding:0;border:1px solid #222;background:#fff}
+</style></head><body><main><h1>Rooms</h1>
+<div class="row"><details><summary>Photos</summary><div class="window"><div class="track"><div class="slide">Dorm</div><div class="slide">Twin</div><div class="slide">Suite</div><div class="slide">Bar</div><div class="slide">Roof</div></div><button class="next" aria-label="Next" onclick="this.title='n'"></button></div></details>
+<div class="side"><button class="pin" aria-label="Pin" onclick="this.title='p'"></button></div></div>
+</main></body></html>

@@ -822,9 +822,11 @@ class Detectors(unittest.TestCase):
     def test_927_a_face_only_a_closed_details_uses_that_never_loads_is_refused(self):
         code, stdout, stderr, _, _ = DONE["details-face"]
         self.assertEqual(code, 6, stdout + stderr)
+        self.assertIn("the web face Gone never loaded", stdout)
 
     def test_927_a_details_the_page_shuts_again_leaves_line_length_unjudged(self):
-        _, stdout, stderr, found, _ = DONE["details-refuses"]
+        code, stdout, stderr, found, _ = DONE["details-refuses"]
+        self.assertEqual(code, 0, stdout + stderr)
         self.assertNotEqual(
             found["records"]["answers"]["vault.line-length"],
             "pass",

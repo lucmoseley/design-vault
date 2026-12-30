@@ -1029,12 +1029,10 @@ def read_lines(page, rec):  # ruling:R927-1
         return blocks, facts
 
     blocks, facts = read(page)
-    unread = []
-    if details.has_shut(page):
-        readings, unread = details.read_each_opened(page, read)
-        for more, more_facts in readings:
-            blocks += more
-            facts += more_facts
+    readings, unread = details.read_each_opened(page, read)
+    for more, more_facts in readings:
+        blocks += more
+        facts += more_facts
     return blocks, facts, unread
 
 
