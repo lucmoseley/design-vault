@@ -230,7 +230,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 ### vault.offer-deadline
 - applies-when: web-surface; every offer, price or availability shown as ending at a time
 - question: Is each deadline real, and shown as a plain end date and time with its time zone, with no ticking countdown, no timer that resets or reappears, and no urgency styling (flashing, red, scarcity badges) on it?
-- answered-by: look
+- answered-by: builder
 - writes: deadline display
 - yields-to: vault.offer-end-date
 - source: Digital Markets, Competition and Consumers Act 2024, Schedule 20, paragraph 7 (in force 6 Apr 2025): "Falsely stating that a product will only be available for a limited time" is banned; the house's no-urgency-theatre line, design-rules-census B49 (design-vault#104 W8); strength: the house's no-urgency line, over law for a false deadline

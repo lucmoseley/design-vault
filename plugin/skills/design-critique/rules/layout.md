@@ -287,7 +287,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.alignment-break
 - applies-when: web-surface; a full-bleed part or centred section among sections that share the page's alignment lines
 - question: Does each part or section that leaves the page's shared alignment lines show why it does: it leads the page, sets one block apart, or is an image band?
-- answered-by: look
+- answered-by: builder
 - writes: grid break
 - yields-to: vault.alignment-lines
 - source: NN/g, "Using Grids in Interface Designs" (2022, modified Jun 2025): "It is okay to break the grid every so often, as long as you have a valid reason for it", and "Breaking the grid produces a chaotic browsing experience"; NN/g, "Why Does a Design Look Good?" (2021, modified Nov 2025): "Any alignment inconsistencies should be purposeful"; Atlassian Design System, "Grid" (as read Oct 2026): headers "may break out of the grid to span across the page"; strength: design-system guidance
@@ -318,7 +318,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.pane-top-line
 - applies-when: web-surface; panes, or sections of a page grid, side by side; not an app's navigation rail, and not the rows inside sibling cards, which `vault.card-alignment` judges
 - question: Where panes or page-grid sections sit side by side, does each start on a shared top line with the content it goes with, a page title that serves both spanning the two above them, so that none starts level with such a title inside its neighbour while that content starts lower, a heading that labels only its own column being no such title?
-- answered-by: look
+- answered-by: builder
 - writes: pane top edge
 - yields-to: level 2
 - source: Wathan and Schoger, Refactoring UI, "Redesigning Laravel.io" (Oct 2017), a sidebar button aligned to the top of a padded list's box "feels a bit 'off'", moved down to the list's content; Apple HIG, Split views (updated Jun 2025), under tvOS, an analogue: "Display a single title above a split view, helping people understand the content as a whole"; Atlassian Design System, "Grid" (as read Oct 2026): headers "may break out of the grid to span across the page"; strength: expert craft range
@@ -333,7 +333,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.optical-icon
 - applies-when: web-surface; an icon beside text: in a button, a link, a list item or a label
 - question: Does each icon beside text look aligned with it, its drawn shape centred on the text's line and balanced in its box, the padding on a button's icon side trimmed, rather than aligned by its box alone?
-- answered-by: look
+- answered-by: builder
 - writes: optical alignment of icons
 - yields-to: vault.optical-alignment, level 2
 - source: Krehel, "Optical Alignment" (jakub.kr, archived Oct 2025): "there are instances where it just looks off. When that happens, it is best to align items optically instead", less padding on a button's icon side; Butterick, Practical Typography, "Grids": "the eye must always be the final judge"; impeccable 4.5.0, layout.md: "Make optical corrections only after inspecting the rendered result"; strength: expert craft range
@@ -398,7 +398,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.header-footer-place
 - applies-when: web-surface; the site header and site footer at each width the round renders
 - question: At every width, does the site header span the window across the top of the page and the site footer close its bottom, with the main content and any panes between them, neither moved to a side or into the middle, save that where this candidate is drawn, by its card or its own part of the brief, as one sheet, pad or panel, the header may sit inside its top edge, and a style tile with no footer among the parts it is to build needs none?
-- answered-by: look
+- answered-by: builder
 - writes: header and footer position
 - yields-to: vault.panes-by-width, vault.nav-wide, vault.footer-narrow, level 2
 - source: GOV.UK Design System, Header (as read Nov 2026; changed Jun 2026): "You must use the GOV.UK header component at the top of every page"; GOV.UK Design System, Footer (as read Nov 2026; changed Feb 2026): "Use the footer at the bottom of every page of your service"; Carbon, UI shell header (updated 2 Oct 2026): "The header spans the full width of the viewport and is the topmost element in the browser window", "The header is persistent throughout the product experience"; Material 3, App bars (as read Nov 2026): "It should always span 100% of the window width", "Avoid changing the position or shape of the container"; strength: design-system guidance
@@ -413,7 +413,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.pane-split
 - applies-when: web-surface; a page whose main and supporting panes sit side by side, at each width from 840 px the round renders
 - question: Where two panes sit side by side, does the main pane take about 70% and the supporting pane about 30%, and does each keep its minimum content width, the page showing one pane wherever both cannot?
-- answered-by: look
+- answered-by: builder
 - writes: pane split
 - yields-to: vault.panes-by-width, level 2
 - source: Android Developers, "Canonical layouts" (as read Nov 2026): supporting pane "For expanded width, give 70% of the space to the main content, 30% to the supporting content"; Apple HIG, Split views (updated 9 Jun 2025): "it's difficult to display multiple panes without wrapping or truncating the content"; strength: platform guidance
@@ -477,7 +477,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.component-swap
 - applies-when: web-surface; each part that changes component as the window narrows or widens
 - question: Where a part changes component with width, is it swapped only for one doing the same job with the same items in the same order: a bottom navigation bar for a rail, tabs for stacked sections, a wide table for stacked rows, a side pane for a sheet?
-- answered-by: look
+- answered-by: builder
 - writes: component swap by width
 - yields-to: vault.popover-sheet, vault.nav-by-width, vault.tabs-narrow, vault.table-narrow, vault.side-pane, level 2
 - source: Android Developers, "Adaptive apps" overview (as read Nov 2026): "adaptive apps replace layout components and show or hide content", "a bottom navigation bar, but on large screens, a navigation rail"; GOV.UK Design System, Tabs (changed Aug 2024): on small screens the tabbed content shows "on a single page, in order from first to last"; the same items in the same order is the house's (#208's research question 8); strength: platform guidance with a house condition
@@ -540,7 +540,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.grid-ornament
 - applies-when: web-surface; every visible page frame, column rule, grid line or crosshair mark
 - question: Is each visible page frame, grid line or crosshair mark either one called for by this candidate's direction card, the brief's request for this candidate or the project's rules file, or else the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look; and is it kept off working areas, save a ground so asked for that lies beneath them?
-- answered-by: look
+- answered-by: builder
 - writes: grid ornament
 - yields-to: vault.brand-layer, vault.ai-look, vault.decoration-place, level 2
 - source: Rauno Freiberg, "What will you ship?" (the Vercel homepage, October 2023), "showing a literal frame on every page", "a consistent grid position across all pages", crosshairs "to help guide the eye at certain points"; impeccable 4.5.0 `new-work.md`, generated interfaces clustering on "broadsheet-editorial hairlines", and engine 0.1.11 rule codex-grid-background; strength: expert writing and impeccable "AI look" ban
@@ -1063,7 +1063,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.grid-across-pages
 - applies-when: web-surface; a candidate of two or more pages of one site, seen at the same width
 - question: At one width, do the header, the side margins and the content's left edge sit in the same place on every page, save where a page's role gives it another container width?
-- answered-by: look
+- answered-by: builder
 - writes: grid position across pages
 - yields-to: vault.content-width, vault.alignment-break, level 2
 - source: Freiberg, "What will you ship?" (rauno.me, as read Dec 2026): "Having a consistent grid position across all pages as a user navigates through helps the user see what content swaps out"; Material 3, "Grids & spacing", Spacing (as read Dec 2026): "Carousel images, categories, and titles should appear in a consistent location across pages"; NN/g, "Why Does a Design Look Good?" (2021, modified Nov 2025): "keep alignment consistent across different pages and elements"; strength: design-system guidance
@@ -1078,7 +1078,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.grid-coarseness
 - applies-when: web-surface; the main content of a page at desktop width, laid in columns
 - question: Do the page's side-by-side blocks use at most three different splits of the width, such as halves, thirds, and two thirds with one third, a split and its mirror counting once?
-- answered-by: look
+- answered-by: builder
 - writes: number of column splits
 - yields-to: vault.content-columns, vault.pane-split, level 2
 - source: Butterick, Practical Typography, "Grids" (as read Dec 2026): "A coarser, simpler grid encourages more consistency, because there are fewer ways to align items. A complicated grid, by contrast, might as well be no grid at all"; the limit of three is the house's; strength: expert guidance

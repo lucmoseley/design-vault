@@ -274,7 +274,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.heading-length
 - applies-when: web-surface; every heading but a question (a form's, an FAQ's), a quotation, or a published work's own title
 - question: Does each heading run to about 65 characters or fewer, spaces included, longer only where a shorter wording would be unclear?
-- answered-by: look
+- answered-by: builder
 - writes: heading length
 - yields-to: level 2
 - source: GOV.UK, "Clear titles" (as read Dec 2026): "Your title should be 65 characters or less (including spaces)", with more allowed where it is essential; Atlassian, Applying typography (as read Dec 2026): "Use shorter titles that can be viewed easily on all screen sizes"; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): "Shorter headlines require less cognitive effort"; holding section headings to the page title's limit is the house's; strength: design-system guidance
@@ -304,7 +304,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.heading-numbering
 - applies-when: web-surface; a page whose headings are numbered because readers cite its sections by number (terms, a policy, a standard, a manual)
 - question: Are nested headings numbered in tiers of plain numerals (1, 1.1, 1.1.1), never in roman numerals or letters, save an appendix lettered to stand apart (A, A.1)?
-- answered-by: look
+- answered-by: builder
 - writes: heading numbering scheme
 - yields-to: level 2
 - source: Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026): "Roman numerals and romanettes stink"; strength: expert craft range
@@ -620,7 +620,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.link-hue
 - applies-when: web-surface; every text link that takes a colour of its own, but not a visited link or a link inside an error or status message
 - question: Do the page's unvisited text links share one hue, the project's action colour or else blue, in a lighter step or white on a dark ground?
-- answered-by: look
+- answered-by: builder
 - writes: link hue
 - yields-to: vault.logo-anchors, level 2
 - source: NN/g, "Beyond Blue Links" (2015): "While blue is still the safest link color, other colors work just as well as long as the links stand out clearly from the body text"; GOV.UK Design System, Links (as read Dec 2026): blue, and white on dark grounds; strength: design-system guidance
@@ -704,7 +704,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.link-span
 - applies-when: web-surface; every link inside a sentence
 - question: Does each link inside a sentence cover only the words that name where it goes, never the whole of a longer sentence and never the full stop or comma after it?
-- answered-by: look
+- answered-by: builder
 - writes: linked words
 - yields-to: vault.link-text, vault.new-tab-mark, vault.file-link, vault.login-link
 - source: Atlassian, Link usage (as read Dec 2026): "Only link the words that are necessary to clarify where the link goes. Don't link the entire sentence", a verb included only where it tells links apart; GOV.UK Design System, Links (as read Dec 2026): "make sure that the linked text does not include the full stop"; strength: design-system guidance
@@ -861,7 +861,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.related-links
 - applies-when: web-surface; every long article, guide or reference page with links to further or related reading
 - question: Does optional further reading sit in one block at the end of the article, never in boxes or asides between its paragraphs?
-- answered-by: look
+- answered-by: builder
 - writes: related link placement
 - yields-to: level 2
 - source: USWDS, Link, research findings (2021): "Users expect to find reference links at the bottom of the page", and "Links can be a distraction when users read blocks of text"; GOV.UK, "Write effective links" (as read Dec 2026), on the other side: links go "at the point in the content at which they're useful", never all "together at the bottom of the page" or in "unsorted lists like 'Further reading'"; splitting needed links from optional ones is the house's; strength: design-system guidance
@@ -969,7 +969,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.sibling-emphasis
 - applies-when: web-surface; one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
 - question: Does an item set apart from its equal siblings differ by the step named for it by its direction card, by what the brief asks of this candidate or by the project's rules file or, where none names one, by a step a glance catches (bold or heavier against regular, never semibold against regular; a fill on the item itself; its size or its position), and in either case not by a hue that marks links or actions, nor by a tag where buttons sit?
-- answered-by: look
+- answered-by: builder
 - writes: sibling emphasis
 - yields-to: vault.primary-action, level 2
 - source: USWDS Tag, "To call attention to new or updated content, consider changing the background color of the object itself or experiment with changing the font weight" and "Avoid tags if they might appear in the same area of the page as buttons" (as read Oct 2026); Google Fonts Knowledge, "Avoid using semibold for emphasis in regular text. Use bold or extrabold" (as read Oct 2026); Apple HIG Color, an interactive colour on noninteractive text "is confusing" (16 Dec 2025); strength: design-system guidance
@@ -1000,7 +1000,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.list-type
 - applies-when: web-surface; every list with bullets or numbers
 - question: Is a list numbered only where its order or count matters or its items are cited by number, and bulleted everywhere else?
-- answered-by: look
+- answered-by: builder
 - writes: list type
 - yields-to: none
 - source: NN/g, Loranger, "7 Tips for Presenting Bulleted Lists" (2017): "Use numbered lists only when the sequence or count of items are important"; GOV.UK Design System, Lists (as read Dec 2026): numbered "when the order of the items is relevant"; USWDS, List (as read Dec 2026), ordered for "some ranking, hierarchy, or series of steps"; strength: domain evidence
@@ -1077,7 +1077,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.list-style-kept
 - applies-when: web-surface; every list of text items
 - question: Does every list inside running text keep its bullets or numbers, indented or hung in the margin, with plain lists kept for items the layout already sets apart (navigation, cards, rows with rules or clear gaps, tags)?
-- answered-by: look
+- answered-by: builder
 - writes: list styling kept or removed
 - yields-to: level 2
 - source: MDN, "CSS and JavaScript accessibility best practices" (as read Dec 2026): "Your lists should look like lists"; USWDS, List (as read Dec 2026), an unstyled variant to "Remove list styles"; GOV.UK Frontend, list styles (as read Dec 2026): "Lists without numbers or bullets should always have extra space between list items"; strength: design-system guidance
@@ -1192,7 +1192,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.child-indent
 - applies-when: web-surface; every item that belongs to the one above it (a nested checkbox, a setting another setting governs, a sub-item in a tree)
 - question: Is each subordinate item indented one step under its parent, every step the same and siblings sharing one edge, the step reaching the parent's label where the parent is a checkbox or a setting with its control in front?
-- answered-by: look
+- answered-by: builder
 - writes: subordinate item indent
 - yields-to: level 2
 - source: Apple HIG, Layout (9 Sep 2026): people "perceive indented items as subordinate to the item they follow"; Apple HIG, Toggles (29 Mar 2024), alignment and indentation "show dependencies, such as when the state of a checkbox governs the state of subordinate checkboxes"; NN/g, "Checkboxes: Design Guidelines" (2024), "a sublist of indented child checkboxes"; GOV.UK Frontend, checkboxes (as read Dec 2026), revealed content set "inline with the label"; strength: platform guidance
@@ -1303,7 +1303,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.text-case
 - applies-when: web-surface; every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
 - question: Is each of these in sentence case, capitals kept for the first word, proper nouns, acronyms and a label of the page that running text names, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case that the rules file, this candidate's own card or the brief's ask of it sets, and the title of the client's own published article or work, quoted as published?
-- answered-by: look
+- answered-by: builder
 - writes: letter case by element
 - yields-to: vault.label-case, vault.badge-case, vault.caps-extent, level 2
 - source: GOV.UK Design System, Headings (as read Nov 2026): "Write all headings in sentence case"; GOV.UK style guide, A to Z, Capitalisation (as read Nov 2026): "Always use sentence case, even in page titles and service names"; GOV.UK Button: "Write button text in sentence case"; GOV.UK Tag, changed in GOV.UK Frontend v5.0.0 (Dec 2023) from uppercase bold to sentence case, since "uppercase text can be harder to read, particularly for longer tag text"; Atlassian Button and Lozenge (as read Nov 2026): "Use sentence-case capitalization. Don't use title case capitalization or all caps"; Atlassian Empty state: "Always use sentence case for titles and headings"; USWDS Button: "Use sentence-case capitalization for button labels", and USWDS List: "Use sentence case and begin lists with a capital letter"; Butterick, "Headings": "Always Avoid Title Case, Because Your Headings Aren't Titles"; Apple HIG, Writing (as read Nov 2026): "Choose a style for each UI element type and use it consistently"; NN/g, Nielsen and Tahir 2001, homepage guideline: "Use consistent capitalization", as an odd item "gives that one item undue emphasis"; strength: design-system guidance

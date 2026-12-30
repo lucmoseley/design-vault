@@ -477,13 +477,14 @@ class Judgements(unittest.TestCase):
 
 
 class Sweeps(unittest.TestCase):
-    def test_pages_swept_together_wait_out_their_dwells_at_once_849(self):
+    def test_each_page_opens_at_its_own_scroll_and_the_dwells_overlap_849(self):
         clock, log = [0.0], []
         timer_ms = 4000
 
         class Page:
             def __init__(self, name):
                 self.name = name
+                log.append(("open " + name, clock[0]))
 
             def evaluate(self, js, arg=None):
                 if js == motion_access.TIMERS_JS:
@@ -497,15 +498,19 @@ class Sweeps(unittest.TestCase):
 
         def read(page):
             log.append((page.name, clock[0]))
+            return page.name.upper()
 
-        with unittest.mock.patch.object(
-            motion_access.time, "monotonic", lambda: clock[0]
-        ):
-            motion_access.sweep_together(
-                [(Page(name), read) for name in "abc"], cap_ms=1000
-            )
+        got = motion_access.sweep_together(
+            ((Page(name), read) for name in "abc"),
+            cap_ms=1000,
+            clock=lambda: clock[0],
+        )
+        self.assertEqual(got, ["A", "B", "C"])
+        self.assertEqual(
+            [event for event, _ in log],
+            ["open a", "a", "open b", "b", "open c", "c", "a", "b", "c"],
+        )
         stop, dwell = motion_access.POLL_MS / 1000, timer_ms / 1000
-        self.assertEqual([name for name, _ in log], list("abcabc"))
         for name in "abc":
             stopped, dwelt = [at for seen, at in log if seen == name]
             self.assertGreaterEqual(dwelt - stopped, dwell)
