@@ -1532,9 +1532,11 @@ class RecordsOnAPage(unittest.TestCase):
             return f'{head}{price}<tr><td>Attic</td><td class="{side}" id="c">{text}</td></tr>'
 
         column = ["table#t column 2"]
+
         def column_of(*cells, side="n"):
             return head + "".join(
-                f'<tr><td>Attic</td><td class="{side}">{text}</td></tr>' for text in cells
+                f'<tr><td>Attic</td><td class="{side}">{text}</td></tr>'
+                for text in cells
             )
 
         for name, body, want, *direction in (
@@ -1602,10 +1604,14 @@ class RecordsOnAPage(unittest.TestCase):
             ("numbers in two blocks", cell("<div>4</div><div>0</div>", ""), column),
             (
                 "a text column with one number",
-                f'<tr><td class=n id="a">Gas</td></tr><tr><td class=n>3</td></tr><tr><td class=n id="b">Yes</td></tr>',
+                '<tr><td class=n id="a">Gas</td></tr><tr><td class=n>3</td></tr><tr><td class=n id="b">Yes</td></tr>',
                 ["td#a", "td#b"],
             ),
-            ("two numbers beside Free and N/A", column_of("£40", "£50", "Free", "N/A"), []),
+            (
+                "two numbers beside Free and N/A",
+                column_of("£40", "£50", "Free", "N/A"),
+                [],
+            ),
             ("two dashes under one price", column_of("£40", "&mdash;", "&mdash;"), []),
             (
                 "a word across a number column",
@@ -1614,7 +1620,8 @@ class RecordsOnAPage(unittest.TestCase):
             ),
             (
                 "two heading rows over a number column",
-                "<tr><th>Stay</th><th class=n>Per night</th></tr>" + column_of("£40", "&mdash;"),
+                "<tr><th>Stay</th><th class=n>Per night</th></tr>"
+                + column_of("£40", "&mdash;"),
                 [],
             ),
             ("a dash under a bare thousand", column_of("1200", "&mdash;"), []),
@@ -1622,10 +1629,14 @@ class RecordsOnAPage(unittest.TestCase):
             ("a dash under another currency", column_of("40 €", "&mdash;"), []),
             (
                 "text of its own direction",
-                '<tr><td>Anna Reid</td></tr><tr><td dir=auto>&#1513;&#1500;&#1493;&#1501;</td></tr>',
+                "<tr><td>Anna Reid</td></tr><tr><td dir=auto>&#1513;&#1500;&#1493;&#1501;</td></tr>",
                 [],
             ),
-            ("an align of center", '<tr><td align="center">4 2</td></tr><tr><td style="text-align: center">4 2</td></tr>', []),
+            (
+                "an align of center",
+                '<tr><td align="center">4 2</td></tr><tr><td style="text-align: center">4 2</td></tr>',
+                [],
+            ),
             (
                 "align attributes",
                 '<tr><td align="left">Garden</td><td align="right">£40</td></tr>'
@@ -1646,7 +1657,7 @@ class RecordsOnAPage(unittest.TestCase):
             ),
             (
                 "numbers at the end, right to left",
-                '<tr><th class=l>Price</th></tr><tr><td class=l>£40</td></tr><tr><td class=n>£55</td></tr>',
+                "<tr><th class=l>Price</th></tr><tr><td class=l>£40</td></tr><tr><td class=n>£55</td></tr>",
                 [],
                 "rtl",
             ),
