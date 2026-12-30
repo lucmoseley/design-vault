@@ -1519,6 +1519,81 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(misses, want)
 
+    def test_a_column_is_judged_on_the_text_it_draws_and_the_edge_it_sits_at_936(self):
+        sr = "position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"
+        css = (
+            ":where(th, td:not([align])) { text-align: start } .n { text-align: end }"
+            f" .r {{ text-align: right }} .l {{ text-align: left }} .sr {{ {sr} }}"
+        )
+        head = "<tr><th>Room</th><th class=n>Price</th></tr>"
+        price = "<tr><td>Garden</td><td class=n>£40</td></tr>"
+
+        def cell(text, side="n"):
+            return f'{head}{price}<tr><td>Attic</td><td class="{side}" id="c">{text}</td></tr>'
+
+        column = ["table#t column 2"]
+        for name, body, want in (
+            ("a zero-width space", cell("&#8203;", ""), []),
+            ("a soft hyphen", cell("&shy;", ""), []),
+            ("visually-hidden text", cell('<span class="sr">none</span>', ""), []),
+            (
+                "hidden text",
+                cell('<span style="visibility: hidden">none</span>', ""),
+                [],
+            ),
+            (
+                "a number beside visually-hidden text",
+                cell('£55<span class="sr"> a night</span>', ""),
+                ["td#c", *column],
+            ),
+            ("a dash", cell("&mdash;"), []),
+            ("N/A", cell("N/A"), []),
+            ("a word", cell("Free"), []),
+            ("a dash set against its numbers", cell("&mdash;", ""), column),
+            (
+                "a label in a number column",
+                "<tr><th>Item</th><th>Note</th><th class=n>Rate</th><th class=n>Amount</th></tr>"
+                "<tr><td>Bed</td><td>Twin</td><td class=n>£40</td><td class=n>£80</td></tr>"
+                "<tr><td colspan=2></td><td class=n>Total</td><td class=n>£80</td></tr>",
+                [],
+            ),
+            (
+                "a text cell right-aligned in a text column",
+                f'{head}{price}<tr><td class="n" id="c">Attic</td><td class=n>£40</td></tr>',
+                ["td#c", "table#t column 1"],
+            ),
+            (
+                "a word across a text and a number column",
+                f'{head}{price}<tr><td class="n" colspan="2" id="c">Attic</td></tr>',
+                ["td#c"],
+            ),
+            (
+                "a left heading over cells at the start",
+                "<tr><th class=l>Room</th></tr><tr><td>Attic</td></tr>",
+                [],
+            ),
+            ("right and end", cell("£55", "r"), []),
+            (
+                "align attributes",
+                '<tr><td align="left">Garden</td><td align="right">£40</td></tr>'
+                "<tr><td>Attic</td><td class=n>£55</td></tr>",
+                [],
+            ),
+            (
+                "left against start, right to left",
+                "<tr><th class=l>Room</th></tr><tr><td>Attic</td></tr>",
+                ["table#t column 1"],
+            ),
+        ):
+            with self.subTest(name):
+                direction = " dir=rtl" if name.endswith("right to left") else ""
+                _, misses = self.missed(
+                    "vault.table-align",
+                    f'<table id="t"{direction}>{body}</table>',
+                    css=css,
+                )
+                self.assertEqual(misses, want)
+
     def answer_and_reads(self, rid, body, css="", *, parts=None):
         got = self.finding(rid, body, css=css, parts=parts, widths=(1024,))
         return got["answer"], {m["read"] for m in got["misses"] + got["unjudged"]}

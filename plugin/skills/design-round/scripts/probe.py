@@ -31,6 +31,8 @@ READS, one value per element:
   style:<property>     the computed value, var() resolved; a custom property too.
                        style:a+b reads several, joined " / "; `of ::marker`
                        reads a pseudo-element's
+                       text-align's -webkit-left, -right and -center, which
+                       the align attribute computes to, read without the prefix
   authored:<property>  what the page's own CSS sets it to on the element, as
                        written (var(--gap), clamp(…)): the winning
                        declaration, inline style included and the browser's
@@ -52,6 +54,16 @@ READS, one value per element:
                        where it finds none
   text, tag, lang      the element's text, its tag name, the nearest lang
   letters              how many letters its text holds, in any script
+  drawn-text           the text of it that is drawn: none of what a hidden or
+                       clipped-away element holds, as SELECTS reads those, and
+                       no character that draws nothing, such as a zero-width
+                       space or a soft hyphen
+  text-edge            where its text-align puts its lines: left or right for
+                       start and end by its direction, else the value itself
+  column-share:REGEX   of the other one-column td cells in its table column
+                       that draw a letter or a digit, the share whose
+                       drawn-text matches REGEX, the least over the columns it
+                       spans; 0 where there is none
   lines, hyphen-run    the line boxes of all the text under it: how many, and
                        the longest run of them ending in a word broken across
                        two
@@ -249,12 +261,15 @@ NAMED_READS = (
     "shade",
     "switch",
     "underline",
+    "column-share",
 )
 CASCADE_READS = ("authored", "resolved")
 KEYWORD_READS = (
     "count",
     "xheight",
     "text",
+    "drawn-text",
+    "text-edge",
     "letters",
     "tag",
     "lang",
@@ -309,6 +324,8 @@ TEXT_READS = (
     "selection-set",
     "face",
     "text",
+    "drawn-text",
+    "text-edge",
     "tag",
     "lang",
     "media",
@@ -1162,6 +1179,43 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     const [lo, hi = lo] = String(range).split(/\s+/).map(parseFloat);
     return want >= lo && want <= hi;
   };
+  const drawnText = (el) => {
+    let out = '';
+    const walk = (parent) => {
+      let box = parent;
+      while (box !== el && getComputedStyle(box).display === 'contents') box = box.parentElement;
+      const shown = drawn(box);
+      for (const node of parent.childNodes) {
+        if (node.nodeType === Node.TEXT_NODE && shown) out += node.data;
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        const apart = flowOf(node, getComputedStyle(node)) !== 'inline';
+        if (apart) out += ' ';
+        walk(node);
+        if (apart) out += ' ';
+      }
+    };
+    walk(el);
+    return out.replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/g, ' ').trim();
+  };
+  const plainAlign = (value) => value.replace(/^-webkit-(?=(left|right|center)$)/, '');
+  const textEdge = (cs) => {
+    const value = plainAlign(cs.textAlign);
+    const [start, end] = cs.direction === 'rtl' ? ['right', 'left'] : ['left', 'right'];
+    return { start, end }[value] ?? value;
+  };
+  const columnShare = (el, pattern) => {
+    const cell = el.closest('td, th');
+    const matches = new RegExp(pattern);
+    const others = cell ? [...cell.closest('table').rows].flatMap((row) => [...row.cells])
+      .filter((c) => c !== cell && c.localName === 'td' && c.colSpan === 1 && drawn(c))
+      .map((c) => ({ ids: columnsOf(c).map(([id]) => id), text: drawnText(c) }))
+      .filter((c) => /[\p{L}\p{N}]/u.test(c.text)) : [];
+    const shares = columnsOf(cell).map(([id]) => {
+      const column = others.filter((c) => c.ids.includes(id));
+      return column.length ? column.filter((c) => matches.test(c.text)).length / column.length : 0;
+    });
+    return shares.length ? fixed(Math.min(...shares)) : 0;
+  };
   const one = (el, read, cs, info) => {
     const target = { parent: el.parentElement, prev: el.previousElementSibling, next: el.nextElementSibling, body: document.body, root: document.documentElement }[read.scope] ?? (read.scope === 'self' ? el : null);
     if (!target) return { value: null };
@@ -1171,12 +1225,18 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     switch (read.kind) {
       case 'style': {
         const s = read.pseudo ? getComputedStyle(target, read.pseudo) : tcs;
-        const value = read.name.split('+').map((p) => s.getPropertyValue(p).trim()).join(' / ');
+        const value = read.name.split('+').map((p) => {
+          const v = s.getPropertyValue(p).trim();
+          return p === 'text-align' ? plainAlign(v) : v;
+        }).join(' / ');
         return { value, rgba: read.lens ? rgba(value) : null };
       }
       case 'attr': return { value: target.getAttribute(read.name) };
       case 'xheight': return { value: xheight(tcs) };
       case 'text': return { value: (target.innerText ?? target.textContent ?? '').replace(/\s+/g, ' ').trim() };
+      case 'drawn-text': return { value: drawnText(target) };
+      case 'text-edge': return { value: textEdge(tcs) };
+      case 'column-share': return { value: columnShare(target, read.name) };
       case 'letters': return { value: ((target.innerText ?? target.textContent ?? '').match(/\p{L}/gu) ?? []).length };
       case 'tag': return { value: target.tagName.toLowerCase() };
       case 'lang': return { value: target.closest('[lang]')?.getAttribute('lang') ?? null };
