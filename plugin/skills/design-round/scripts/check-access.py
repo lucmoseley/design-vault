@@ -112,7 +112,8 @@ conditions.py does, and measures each question at both:
   and every filled mark beside it, a line only against the ground, at the
   table's figure. A shape whose fill encloses no area is a line. The box
   holding every other mark is the plot's ground, unless it is an open line or
-  curve. A mark matching the
+  curve. Ground outside the chart's own box is read only where a mark has none
+  inside it. A mark matching the
   declaration's unneeded-mark, or inside an element matching it, is measured
   and, where it falls short, listed as exempt, not faulted; every other mark
   is read in a shot with it hidden, against what is there without it. An

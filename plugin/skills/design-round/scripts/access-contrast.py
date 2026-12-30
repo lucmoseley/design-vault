@@ -392,7 +392,7 @@ MARK_JS = (
     const held = marks.length > 1 ? marks : patterned;
     const holdsAll = (k) => held.length > 0 && held.every((o) => o === marks[k] ||
       (marks[k].rect[0] <= o.rect[0] && marks[k].rect[1] <= o.rect[1] && marks[k].rect[2] >= o.rect[2] && marks[k].rect[3] >= o.rect[3]));
-    const isLine = (m) => !m.bounded && m.el.matches('line, polyline, path');
+    const isLine = (m) => !m.bounded && m.el.matches('line, polyline, path') && !/z\s*$/i.test(m.el.getAttribute('d') ?? '');
     const kept = marks.filter((m, k) => isLine(m) || !holdsAll(k));
     c.setAttribute('data-contrast-chart', '');
     const first = window.__contrastMarks.length;
@@ -489,16 +489,19 @@ STATE_JS = r"""
 }
 """
 
+RESTORE_JS = r"""
+  const restore = (el, style, declared) => {
+    if (style === null) return el.removeAttribute('style');
+    el.style.cssText = declared; // #939
+    if (el.getAttribute('style') !== style) el.setAttribute('style', style);
+  };
+"""
 MARKS_JS = r"""
 (mode) => {
+RESTORE_JS
   const id = (n) => `rgb(${(n + 1) & 255}, ${((n + 1) >> 8) & 255}, ID_BLUE)`;
   window.__contrastMarks.forEach((m, k) => {
-    if (mode === null) {
-      if (m.style === undefined || m.style === null) return m.el.removeAttribute('style');
-      m.el.style.cssText = m.declared; // #939
-      if (m.el.getAttribute('style') !== m.style) m.el.setAttribute('style', m.style);
-      return;
-    }
+    if (mode === null) return restore(m.el, m.style ?? null, m.declared);
     m.style = m.el.getAttribute('style');
     m.declared = m.el.style.cssText;
     const s = m.el.style, set = (p, v) => s.setProperty(p, v, 'important');
@@ -512,7 +515,7 @@ MARKS_JS = r"""
     else { set('background-image', 'none'); set('box-shadow', 'none'); }
   });
 }
-""".replace("ID_BLUE", str(ID_BLUE))
+""".replace("ID_BLUE", str(ID_BLUE)).replace("RESTORE_JS", RESTORE_JS)
 # #848
 PIN_JS = r"""
 () => {
@@ -535,13 +538,10 @@ PIN_JS = r"""
 """
 UNPIN_JS = r"""
 () => {
-  for (const { el, style, declared } of window.__contrastPinned) {
-    if (style === null) { el.removeAttribute('style'); continue; }
-    el.style.cssText = declared;
-    if (el.getAttribute('style') !== style) el.setAttribute('style', style);
-  }
+RESTORE_JS
+  for (const { el, style, declared } of window.__contrastPinned) restore(el, style, declared);
 }
-"""
+""".replace("RESTORE_JS", RESTORE_JS)
 ATTACHED_JS = "() => window.__contrastMarks.map((m) => m.el.isConnected)"
 CHART_CSS = "[data-contrast-chart], [data-contrast-chart] * { opacity: 1 !important; }"
 LABEL_CSS = (
@@ -747,6 +747,9 @@ def _chart_faults(chart, shots, table):
     if marks and not any((owner >= 0).any() for owner, _ in (every, needed)):
         return None
     ground_px = ground_px.astype(float)
+    left, top, right, bottom = _clip(shots.ground.shape, chart["rect"])
+    inside = np.zeros(ground_px.shape[:2], bool)
+    inside[top - box[1] : bottom - box[1], left - box[0] : right - box[0]] = True
     out, exempt, readings = [], [], []
     for k, mark in marks.items():
         owner, part = every if mark.get("unneeded") else needed
@@ -762,6 +765,9 @@ def _chart_faults(chart, shots, table):
         edge = _dilate(region, CHART_EDGE) & ~region
         nexts = []
         bare = edge & (owner < 0)
+        # #848
+        if (bare & inside).sum() >= ADJ_PX:
+            bare &= inside
         if bare.sum() >= ADJ_PX:
             ratios = colour_space.contrast(colour, ground_px[bare])
             i = int(np.argmin(ratios))
