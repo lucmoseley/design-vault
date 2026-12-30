@@ -28,7 +28,8 @@ conditions.py does, and measures each question at both:
   placeholder, against what is drawn behind it, read
   from a screenshot taken with the text made invisible, so a photo, gradient
   or overlapping box counts as it is drawn. Only the pixels a glyph covers are
-  read, found by drawing the text black and then white, and the worst of them
+  read, found by drawing the text black and then white and keeping those that
+  differ by more than access-pixels.py's PAINT_NOISE, and the worst of them
   is the figure, as WCAG F83 asks of the background behind each letter. On a
   page whose size changes between those shots, even when they are taken
   again, each text's whole box is read, and a note says so. A

@@ -35,6 +35,8 @@ SPARE_MB = 2048  # guess, #833
 JOBS_MOST = 3  # measured: 3 browsers swept 40 widths 2x faster than 1, #833
 EXTRA_SLOTS = 2  # guess: the extra browsers every sweep on the machine shares, #833
 LAUNCHING = threading.Lock()
+# #861
+HINTING_ARGS = ("--font-render-hinting=none",) if sys.platform == "linux" else ()
 # a `playwright` full_page shot of a page taller than the viewport resets
 # touch emulation to the browser's own pointer and hover
 TOUCH_ARG = "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"
@@ -265,7 +267,7 @@ def start_browser(browser_type, args):
     with LAUNCHING:
         before = set(proc_tree.descendants(os.getpid()))
         try:
-            browser = browser_type.launch(args=list(args))
+            browser = browser_type.launch(args=[*args, *HINTING_ARGS])
         except PlaywrightError as exc:
             raise NoBrowserError(first_line(exc)) from exc
         pids = proc_tree.browser_pids(set(proc_tree.descendants(os.getpid())) - before)
