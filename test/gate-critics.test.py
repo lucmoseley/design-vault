@@ -409,6 +409,7 @@ class Recheck(Round):
         work = pathlib.Path(self.calls()[0]["cwd"])
         self.assertEqual(len(list((work / f"before/{NAME}/shots").iterdir())), 1)
         self.assertEqual(len(list((work / f"after/{NAME}/shots").iterdir())), 2)
+        self.assertIn("menu.png", (work / "before-gaps.txt").read_text())
 
     def test_a_fault_needing_the_page_driven_is_left_to_subagents(self):
         self.write("gate/hand.txt", LOOK.split("2. ")[0])
@@ -420,15 +421,26 @@ class Recheck(Round):
     def test_the_answered_file_gate_js_takes_is_read(self):
         fixture = VAULT / "test/fixtures/gate/recheck/answered.json"
         (self.folder / "gate/answered.json").write_bytes(fixture.read_bytes())
-        out = self.recheck(
-            args=("--recheck", "1", "--fault", "v2-water:vault.contrast"), code=1
+        self.write("gate/look.txt", LOOK + "3. vault.focus: is it ringed?\n")
+        args = ("--recheck", "1", "--fault", f"{NAME}:vault.focus")
+        self.recheck(
+            *[mended({NAME: {"others": YES, "vault.focus": YES}})] * 3, args=args
         )
-        self.assertNotIn("on no list", out)
+        got = self.read("gate/recheck-1-a.json")["answers"][NAME]
+        self.assertIn("vault.focus", got)
 
-    def test_an_input_missing_before_the_fix_stops_the_run(self):
+    def test_a_fault_the_fix_made_unmeasurable_is_asked_though_unlisted(self):
+        self.answered("Cannot measure")
+        self.recheck(*[mended({NAME: GONE | {"vault.clip": YES}})] * 3)
+        work = pathlib.Path(self.calls()[0]["cwd"])
+        self.assertIn(f"- {NAME} vault.clip", (work / "faults.txt").read_text())
+
+    def test_what_before_lacks_is_printed_and_told_to_the_critics(self):
         shutil.rmtree(self.folder / NAME / "before-1/facts")
-        self.assertIn("before: v1-arches", self.recheck(code=1))
-        self.assertEqual(self.calls(), [])
+        out = self.recheck(*[mended({NAME: GONE})] * 3)
+        self.assertIn("v1-arches: vault.focus-colour needs facts/markup.txt", out)
+        work = pathlib.Path(self.calls()[0]["cwd"])
+        self.assertIn("facts/markup.txt", (work / "before-gaps.txt").read_text())
 
     def test_the_two_forms_flags_are_not_mixed(self):
         for args in (("--fault", FAULT), (*RECHECK, "--pass", "1")):
