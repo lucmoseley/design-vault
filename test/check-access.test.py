@@ -2027,7 +2027,7 @@ class Questions(unittest.TestCase):
                 "spin",
                 "vault.carousel-focus",
                 "div#spin-on",
-                "moves focus from div#spin-on > button.next:nth-of-type(1) to",
+                "moves focus away from div#spin-on > button.next:nth-of-type(1) when it is pressed",  # #851
             ),
         ):
             with self.subTest(name, qid=qid, said=said):
