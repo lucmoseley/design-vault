@@ -78,13 +78,13 @@ function fakeApi({ usd = "0.094", estimate, estimates = [], statuses = ["in_prog
 }
 
 const job = (dir, stem = "v1-dusk", extra = {}) => ({ out: path.join(dir, stem), model: MODEL, prompt: "a manta over an ink sea", aspect_ratio: "16:9", ...extra });
-const ledger = (dir) =>
+const readLedger = (dir) =>
   fs
     .readFileSync(path.join(dir, LEDGER), "utf8")
     .split("\n")
     .filter(Boolean)
     .map((line) => JSON.parse(line));
-const outcomes = (dir) => ledger(dir).filter((entry) => entry.status !== "submitting" && entry.status !== "submitted");
+const readOutcomes = (dir) => readLedger(dir).filter((entry) => entry.status !== "submitting" && entry.status !== "submitted");
 const stopFields = (error) => ({ stoppedAt: error.stoppedAt, ran: error.ran, notSubmitted: error.notSubmitted, mayBeCharged: error.mayBeCharged });
 
 test("a job is priced, submitted, polled, saved under its sniffed type and charged to the round's ledger (#18)", async () => {
@@ -100,7 +100,7 @@ test("a job is priced, submitted, polled, saved under its sniffed type and charg
   assert.deepEqual(submit.body, { prompt: "a manta over an ink sea", aspect_ratio: "16:9" });
   assert.equal(submit.headers.Authorization, `Key ${KEY}`);
   assert.match(submit.headers["Idempotency-Key"], /^[0-9a-f-]{36}$/);
-  const [submitting, submitted, entry] = ledger(dir);
+  const [submitting, submitted, entry] = readLedger(dir);
   assert.deepEqual([submitting.status, submitting.usd, submitting.request_id], ["submitting", 0.094, null]);
   assert.deepEqual([submitted.status, submitted.usd, submitted.request_id], ["submitted", 0.094, "req-1"]);
   assert.match(entry.idempotency_key, /^[0-9a-f-]{36}$/);
@@ -140,7 +140,7 @@ test("a batch that fits under the ceiling with what the round has spent runs", a
   const api = fakeApi();
   assert.equal(await render([job(dir, "v1-dusk"), job(dir, "v2-tide")], api.options()), 0);
   assert.equal(api.submissions().length, 2);
-  assert.equal(outcomes(dir).length, 3);
+  assert.equal(readOutcomes(dir).length, 3);
 });
 
 test("generation refuses to run with no ceiling set; --estimate runs without one and submits nothing", async () => {
@@ -166,7 +166,7 @@ test("a failed request is not charged, and the batch carries on to the next job"
   assert.equal(fs.existsSync(path.join(dir, "v1-dusk.png")), false);
   assert.ok(fs.existsSync(path.join(dir, "v2-tide.png")));
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.candidate, entry.status, entry.usd]),
+    readLedger(dir).map((entry) => [entry.candidate, entry.status, entry.usd]),
     [
       ["r1/v1-dusk", "submitting", 0.094],
       ["r1/v1-dusk", "submitted", 0.094],
@@ -183,7 +183,7 @@ test("a request still running at the timeout is recorded at its estimate, since 
   const api = fakeApi({ statuses: ["in_progress"] });
   assert.equal(await render([job(dir)], api.options({ timeoutMs: 30000 })), 1);
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.status, entry.usd]),
+    readLedger(dir).map((entry) => [entry.status, entry.usd]),
     [["submitting", 0.094], ["submitted", 0.094], ["timed-out", 0.094]],
   );
 });
@@ -195,7 +195,7 @@ test("a submitted job whose status poll fails is recorded at its estimate, the b
   assert.equal(failing.submissions().length, 2);
   assert.equal(failing.calls.filter((call) => new URL(call.url).pathname.startsWith("/requests/")).length, 2, "a 4xx status read ends its job's polling at once (#589)");
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.status, entry.usd, entry.request_id]),
+    readLedger(dir).map((entry) => [entry.status, entry.usd, entry.request_id]),
     [
       ["submitting", 0.25, null],
       ["submitted", 0.25, "req-1"],
@@ -220,7 +220,7 @@ test("a run abandoned mid-poll leaves its charge on the ledger, so a rerun's cei
     await new Promise(setImmediate);
   }
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.status, entry.usd, entry.request_id]),
+    readLedger(dir).map((entry) => [entry.status, entry.usd, entry.request_id]),
     [["submitting", 0.2, null], ["submitted", 0.2, "req-1"]],
   );
   assert.ok(lines.includes("r1/v1-dusk: accepted as request req-1"), "the request id is printed before polling");
@@ -264,7 +264,7 @@ test("a submission answered with an empty request_id is recorded at its estimate
   const dir = roundDir();
   await assert.rejects(render([job(dir)], fakeApi({ submit: [reply(200, { status: "queued", request_id: "" })] }).options()), /may have reached Higgsfield/);
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.status, entry.usd]),
+    readLedger(dir).map((entry) => [entry.status, entry.usd]),
     [["submitting", 0.094], ["unanswered", 0.094]],
   );
 });
@@ -273,11 +273,11 @@ test("a submission refused at its first try is recorded at $0, so its estimate l
   const dir = roundDir();
   await assert.rejects(render([job(dir)], fakeApi({ usd: "0.20", submit: [reply(422, { detail: "aspect_ratio is invalid" })] }).options({ ceiling: "0.30" })), /422/);
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.status, entry.usd]),
+    readLedger(dir).map((entry) => [entry.status, entry.usd]),
     [["submitting", 0.2], ["refused", 0]],
   );
-  assert.equal(ledger(dir)[1].http_status, 422);
-  assert.equal(ledger(dir)[1].error, undefined, "the API's text stays off the ledger");
+  assert.equal(readLedger(dir)[1].http_status, 422);
+  assert.equal(readLedger(dir)[1].error, undefined, "the API's text stays off the ledger");
   assert.equal(await render([job(dir, "v2-tide")], fakeApi({ usd: "0.20" }).options({ ceiling: "0.30" })), 0);
 });
 
@@ -309,7 +309,7 @@ test("a ledger write that fails once the API accepts a job leaves its request id
   assert.ok(lines.includes("r1/v1-dusk: accepted as request req-1"));
   assert.ok(lines.some((line) => /^r1\/v1-dusk: its submitted line could not be written.*request req-1 is polled on/.test(line)), lines.join("\n"));
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.status, entry.usd]),
+    readLedger(dir).map((entry) => [entry.status, entry.usd]),
     [["submitting", 0.094]],
     "the submitting line still counts the charge at its estimate",
   );
@@ -330,7 +330,7 @@ test("a submitted line that cannot be written leaves the job polled on, saved an
   assert.ok(lines.some((line) => /^r1\/v1-dusk: its submitted line could not be written/.test(line)), lines.join("\n"));
   assert.ok(fs.existsSync(path.join(dir, "v1-dusk.png")) && fs.existsSync(path.join(dir, "v2-tide.png")));
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.candidate, entry.status]),
+    readLedger(dir).map((entry) => [entry.candidate, entry.status]),
     [
       ["r1/v1-dusk", "submitting"],
       ["r1/v1-dusk", "completed"],
@@ -339,7 +339,7 @@ test("a submitted line that cannot be written leaves the job polled on, saved an
       ["r1/v2-tide", "completed"],
     ],
   );
-  assert.equal(ledger(dir)[1].request_id, "req-1");
+  assert.equal(readLedger(dir)[1].request_id, "req-1");
 });
 
 test("a ledger write that fails once a request completes still saves its outputs, names its request id, every output URL and the files saved, and stops the batch naming what ran (#575)", async () => {
@@ -361,7 +361,7 @@ test("a ledger write that fails once a request completes still saves its outputs
   assert.ok(fs.existsSync(path.join(dir, "v1-dusk.png")) && fs.existsSync(path.join(dir, "v1-dusk-2.png")), "the paid outputs are saved");
   assert.equal(fs.existsSync(path.join(dir, "higgsfield.lock")), false, "the round's lock is released");
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.status, entry.usd]),
+    readLedger(dir).map((entry) => [entry.status, entry.usd]),
     [
       ["submitting", 0.094],
       ["submitted", 0.094],
@@ -412,7 +412,7 @@ test("a ledger write cut off part-way is cut back, so the next line lands whole 
   });
   assert.equal(await render([job(dir)], fakeApi().options()), 0);
   assert.deepEqual(
-    ledger(dir).map((entry) => entry.status),
+    readLedger(dir).map((entry) => entry.status),
     ["submitting", "completed"],
   );
 });
@@ -436,7 +436,7 @@ test("a torn ledger line, as a run killed mid-write leaves, is refused naming th
 test("a failed request's $0 outcome takes its submitted charge off the ceiling (#571)", async () => {
   const dir = roundDir();
   assert.equal(await render([job(dir, "v1-dusk")], fakeApi({ usd: "0.20", statuses: ["failed"] }).options({ ceiling: "0.30" })), 1);
-  assert.equal(ledger(dir).at(-1).error, undefined, "the API's text stays off the ledger");
+  assert.equal(readLedger(dir).at(-1).error, undefined, "the API's text stays off the ledger");
   const rerun = fakeApi({ usd: "0.20" });
   assert.equal(await render([job(dir, "v2-tide")], rerun.options({ ceiling: "0.30" })), 0);
   assert.equal(rerun.submissions().length, 1);
@@ -484,7 +484,7 @@ test("each estimate, submission and status read's answer time, in ms, is on the 
   const options = slowOptions({ estimate: [100, 300], submit: [900, 700], status: [150, 250] }, fakeApi({ estimates: [reply(502, {})], submit: [reply(502, { detail: "Bad gateway" })] }));
   assert.equal(await render([job(dir)], options), 0);
   assert.deepEqual(
-    ledger(dir).map((entry) => [entry.status, entry.estimate_ms, entry.submit_ms, entry.status_ms]),
+    readLedger(dir).map((entry) => [entry.status, entry.estimate_ms, entry.submit_ms, entry.status_ms]),
     [
       ["submitting", [100, 300], undefined, undefined],
       ["submitted", [100, 300], [900, 700], undefined],
@@ -497,21 +497,21 @@ test("a ledger line's at is the injected wall-clock date, apart from the clock t
   const dir = roundDir();
   const api = fakeApi();
   await render([job(dir)], api.options({ date: () => new Date("2026-11-27T06:00:00.000Z") }));
-  assert.deepEqual([...new Set(ledger(dir).map((entry) => entry.at))], ["2026-11-27T06:00:00.000Z"]);
+  assert.deepEqual([...new Set(readLedger(dir).map((entry) => entry.at))], ["2026-11-27T06:00:00.000Z"]);
 });
 
 test("a submission whose try gives no answer records only the tries answered (#590)", async () => {
   const dir = roundDir();
   const { options } = hangingSubmits(1);
   assert.equal(await render([job(dir)], options), 0);
-  assert.deepEqual(outcomes(dir)[0].submit_ms, [0]);
+  assert.deepEqual(readOutcomes(dir)[0].submit_ms, [0]);
 });
 
 test("a refused submission's answer time is on its $0 line (#590)", async () => {
   const dir = roundDir();
   const options = slowOptions({ submit: [400] }, fakeApi({ submit: [reply(422, { detail: "bad prompt" })] }));
   await assert.rejects(render([job(dir)], options), /answered 422: bad prompt/);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd, entry.submit_ms]), [["refused", 0, [400]]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd, entry.submit_ms]), [["refused", 0, [400]]]);
 });
 
 test("a 5xx submission is tried three times, 2 s then 4 s apart (#583)", async () => {
@@ -548,7 +548,7 @@ test("a status read whose every try fails, to a network fault or a 5xx, leaves t
   const { options, reads } = failingStatusReads(["network", reply(503, { detail: "Service unavailable" }), "network"]);
   assert.equal(await render([job(dir)], options), 0);
   assert.equal(reads(), 3 + 2);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.request_id]), [["completed", "req-1"]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.request_id]), [["completed", "req-1"]]);
   assert.ok(fs.existsSync(path.join(dir, "v1-dusk.png")));
 });
 
@@ -556,7 +556,7 @@ test("a status read whose every try hangs to its share of the retry deadline lea
   const dir = roundDir();
   const { options } = failingStatusReads(["hang", "hang", "hang"], { options: abortingAtOnce });
   assert.equal(await render([job(dir)], options), 0);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.request_id]), [["completed", "req-1"]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.request_id]), [["completed", "req-1"]]);
 });
 
 for (const status of [408, 429]) {
@@ -564,7 +564,7 @@ for (const status of [408, 429]) {
     const dir = roundDir();
     const { options } = failingStatusReads([reply(status, { detail: "Try again later" })]);
     assert.equal(await render([job(dir)], options), 0);
-    assert.deepEqual(outcomes(dir).map((entry) => entry.status), ["completed"]);
+    assert.deepEqual(readOutcomes(dir).map((entry) => entry.status), ["completed"]);
   });
 }
 
@@ -574,7 +574,7 @@ for (const status of [408, 429]) {
     const api = fakeApi({ estimates: [reply(status, { detail: "Try again later" })] });
     assert.equal(await render([job(dir)], api.options()), 0);
     assert.equal(api.calls.filter((call) => new URL(call.url).pathname.startsWith("/estimate/")).length, 2);
-    assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd]), [["completed", 0.094]]);
+    assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd]), [["completed", 0.094]]);
   });
 }
 
@@ -593,7 +593,7 @@ test("a submission answered 429 waits its Retry-After and is submitted again und
   assert.equal(keys.length, 2);
   assert.equal(keys[0], keys[1]);
   assert.equal(waits[0], 30000);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd]), [["completed", 0.094]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd]), [["completed", 0.094]]);
 });
 
 test("a submission answered 429 at every try is recorded refused at $0 (#591)", async () => {
@@ -612,7 +612,7 @@ test("a submission answered 429 at every try is recorded refused at $0 (#591)", 
       return true;
     });
     assert.equal(api.submissions().length, tries, what);
-    assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd, entry.http_status]), [["refused", 0, status]], what);
+    assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd, entry.http_status]), [["refused", 0, status]], what);
   }
 });
 
@@ -635,7 +635,7 @@ test("a try after a Retry-After wait keeps a whole share of the retry deadline, 
   await assert.rejects(render([job(dir)], options), /answered 429/);
   assert.equal(api.submissions().length, 2);
   assert.deepEqual(tryTimeouts.slice(-2), [20000, 20000]);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd]), [["refused", 0]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd]), [["refused", 0]]);
 });
 
 test("a submission whose tries end on a 408, or on a 429 after one that may have reached it, is recorded at its estimate as maybe charged (#591)", async () => {
@@ -652,7 +652,7 @@ test("a submission whose tries end on a 408, or on a 429 after one that may have
       return true;
     });
     assert.equal(api.submissions().length, 3, what);
-    assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd]), [["unanswered", 0.094]], what);
+    assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd]), [["unanswered", 0.094]], what);
   }
 });
 
@@ -660,7 +660,7 @@ test("a status read answered 200 with no status leaves the job polled on to its 
   const dir = roundDir();
   const { options } = failingStatusReads([reply(200, "<html>bad gateway</html>"), reply(200, null)]);
   assert.equal(await render([job(dir)], options), 0);
-  assert.deepEqual(outcomes(dir).map((entry) => entry.status), ["completed"]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => entry.status), ["completed"]);
 });
 
 test("status reads failing to the poll's own deadline record the job unpolled at its estimate, naming the last fault (#589)", async () => {
@@ -669,7 +669,7 @@ test("status reads failing to the poll's own deadline record the job unpolled at
   const { api, options } = failingStatusReads(Array(1000).fill(reply(503, { detail: "Service unavailable" })), { options: { log: (line) => lines.push(line) } });
   assert.equal(await render([job(dir)], options), 1);
   assert.ok(api.clock() >= 10 * 60 * 1000, `polling gave up at ${api.clock()} ms, before its 10-minute deadline`);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd, entry.request_id]), [["unpolled", 0.094, "req-1"]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd, entry.request_id]), [["unpolled", 0.094, "req-1"]]);
   assert.ok(lines.some((line) => /^✗ r1\/v1-dusk: its status could not be read \(.*answered 503: Service unavailable/.test(line)), lines.join("\n"));
 });
 
@@ -677,7 +677,7 @@ test("a job read again after a failed status read, then still running at the dea
   const dir = roundDir();
   const { options } = failingStatusReads(Array(3).fill("network"), { statuses: ["in_progress"] });
   assert.equal(await render([job(dir)], options), 1);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd]), [["timed-out", 0.094]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd]), [["timed-out", 0.094]]);
 });
 
 test("polling waits 2 s, then half as long again each time, to 10 s at most", async () => {
@@ -756,7 +756,7 @@ test("a download that fails after the charge is logged as failed, keeps its ledg
   assert.equal(fs.existsSync(path.join(dir, "v1-dusk.png")), false);
   assert.ok(fs.existsSync(path.join(dir, "v2-tide.png")));
   assert.deepEqual(
-    outcomes(dir).map((entry) => entry.urls),
+    readOutcomes(dir).map((entry) => entry.urls),
     [[CDN], [CDN]],
   );
 });
@@ -766,7 +766,7 @@ test("a request that completes with no image is counted as failed", async () => 
   const api = fakeApi({ statuses: ["completed"], images: [] });
   assert.equal(await render([job(dir)], api.options()), 1);
   assert.deepEqual(
-    ledger(dir).map((entry) => entry.status),
+    readLedger(dir).map((entry) => entry.status),
     ["submitting", "submitted", "completed"],
   );
 });
@@ -776,7 +776,7 @@ test("a completed reply whose outputs are not objects with a URL is charged and 
   const api = fakeApi({ statuses: ["completed"], images: [null] });
   assert.equal(await render([job(dir, "v1-dusk"), job(dir, "v2-tide")], api.options()), 2);
   assert.deepEqual(
-    outcomes(dir).map((entry) => [entry.candidate, entry.status, entry.usd, entry.urls, entry.unreadable]),
+    readOutcomes(dir).map((entry) => [entry.candidate, entry.status, entry.usd, entry.urls, entry.unreadable]),
     [
       ["r1/v1-dusk", "completed", 0.094, [], 1],
       ["r1/v2-tide", "completed", 0.094, [], 1],
@@ -789,16 +789,16 @@ test("a completed reply with one output unreadable saves the rest and is counted
   const api = fakeApi({ statuses: ["completed"], images: ["not-an-object", { url: CDN }] });
   assert.equal(await render([job(dir)], api.options()), 1);
   assert.deepEqual(fs.readFileSync(path.join(dir, "v1-dusk.png")), PNG);
-  assert.deepEqual(outcomes(dir)[0].urls, [CDN]);
+  assert.deepEqual(readOutcomes(dir)[0].urls, [CDN]);
 });
 
 test("a completed reply whose images is one object rather than a list keeps its URL; one that is a string is unreadable (#559)", async () => {
   const single = roundDir();
   assert.equal(await render([job(single)], fakeApi({ statuses: ["completed"], images: { url: CDN } }).options()), 0);
-  assert.deepEqual(outcomes(single)[0].urls, [CDN]);
+  assert.deepEqual(readOutcomes(single)[0].urls, [CDN]);
   const text = roundDir();
   assert.equal(await render([job(text)], fakeApi({ statuses: ["completed"], images: CDN }).options()), 1);
-  assert.deepEqual([outcomes(text)[0].urls, outcomes(text)[0].unreadable], [[], 1]);
+  assert.deepEqual([readOutcomes(text)[0].urls, readOutcomes(text)[0].unreadable], [[], 1]);
 });
 
 test("a job with an unreadable output whose download then fails is counted failed once (#559)", async () => {
@@ -885,7 +885,7 @@ test("a round behind a symlink to a folder only a later job of the batch makes i
   fs.symlinkSync(path.join(base, "real"), path.join(base, "alias"));
   const behindTheSymlink = path.join(base, "alias", "r2");
   assert.equal(await render([job(behindTheSymlink), job(path.join(base, "real", "r1"))], fakeApi().options()), 0);
-  assert.equal(outcomes(behindTheSymlink).length, 1);
+  assert.equal(readOutcomes(behindTheSymlink).length, 1);
 });
 
 test("a round behind a symlink to a folder no job of the batch makes refuses the batch, submitting nothing (#574)", async () => {
@@ -1029,7 +1029,7 @@ test("--estimate prices two case spellings of a round not yet made as one round,
 test("a video answered as a list keeps its URL (#559)", async () => {
   const dir = roundDir();
   assert.equal(await render([job(dir)], fakeApi({ statuses: ["completed"], video: [{ url: CDN }] }).options()), 0);
-  assert.deepEqual(outcomes(dir)[0].urls, [CDN]);
+  assert.deepEqual(readOutcomes(dir)[0].urls, [CDN]);
 });
 
 test("a lock that cannot be released is logged, and the batch's other locks and outcome stand (#559)", async () => {
@@ -1072,7 +1072,7 @@ test("a submission whose every try ends on a network fault is recorded at its es
     },
   );
   assert.deepEqual(
-    outcomes(dir).map((entry) => [entry.candidate, entry.status, entry.usd, entry.request_id]),
+    readOutcomes(dir).map((entry) => [entry.candidate, entry.status, entry.usd, entry.request_id]),
     [["r1/v1-dusk", "completed", 0.25, "req-1"], ["r1/v2-tide", "unanswered", 0.25, null]],
   );
   const rerun = fakeApi({ usd: "0.25" });
@@ -1098,7 +1098,7 @@ test("a submission that may have reached the API is recorded at its estimate and
       },
     );
     assert.deepEqual(
-      ledger(dir).map((entry) => [entry.status, entry.usd, entry.request_id]),
+      readLedger(dir).map((entry) => [entry.status, entry.usd, entry.request_id]),
       [["submitting", 0.094, null], ["unanswered", 0.094, null]],
       what,
     );
@@ -1148,7 +1148,7 @@ test("a 5xx the deadline leaves unretried is recorded at its estimate as maybe c
     return true;
   });
   assert.equal(api.submissions().length, 1);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd]), [["unanswered", 0.094]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd]), [["unanswered", 0.094]]);
 });
 
 function hangingSubmits(hangs) {
@@ -1180,7 +1180,7 @@ test("a try hanging to its share of the deadline is aborted and retried, so the 
   const { options, tryTimeouts } = hangingSubmits(1);
   assert.equal(await render([job(dir)], options), 0);
   assert.deepEqual(tryTimeouts, [20000, 20000]);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.request_id]), [["completed", "req-1"]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.request_id]), [["completed", "req-1"]]);
 });
 
 test("a submission whose every try hangs stops at the total deadline, naming it, recorded at its estimate as maybe charged (#587)", async () => {
@@ -1192,7 +1192,7 @@ test("a submission whose every try hangs stops at the total deadline, naming it,
     return true;
   });
   assert.deepEqual(tryTimeouts, [20000, 20000, 14000]);
-  assert.deepEqual(outcomes(dir).map((entry) => [entry.status, entry.usd]), [["unanswered", 0.094]]);
+  assert.deepEqual(readOutcomes(dir).map((entry) => [entry.status, entry.usd]), [["unanswered", 0.094]]);
 });
 
 test("a refusal that lands as its try times out keeps the API's message (#587)", async () => {
@@ -1251,7 +1251,7 @@ test("a job priced by a rule runs under its max_usd and is charged to the ledger
   assert.equal(await render([job(dir, "v1-dusk", { max_usd: 0.25 })], api.options({ log: (line) => lines.push(line) })), 0);
   const [submit] = api.submissions();
   assert.equal(submit.body.max_usd, undefined, "max_usd is ours, not the API's");
-  const [entry] = outcomes(dir);
+  const [entry] = readOutcomes(dir);
   assert.equal(entry.usd, 0.25);
   assert.deepEqual(entry.rule, RULE);
   assert.ok(lines.some((line) => line.includes("at most $0.250") && line.includes("first output megapixel")));
@@ -1261,7 +1261,7 @@ test("a job whose estimate carries a usd figure is charged at that figure, whate
   const dir = roundDir();
   const api = fakeApi();
   assert.equal(await render([job(dir, "v1-dusk", { max_usd: 0.01 })], api.options()), 0);
-  assert.equal(outcomes(dir)[0].usd, 0.094);
+  assert.equal(readOutcomes(dir)[0].usd, 0.094);
 });
 
 test("a max_usd that is not a positive number is refused before any call", async () => {
@@ -1326,7 +1326,7 @@ test("a job priced by a rule that times out is recorded at its max_usd, with the
   const dir = roundDir();
   const api = fakeApi({ estimate: RULE, statuses: ["in_progress"] });
   assert.equal(await render([job(dir, "v1-dusk", { max_usd: 0.25 })], api.options({ timeoutMs: 30000 })), 1);
-  const [entry] = outcomes(dir);
+  const [entry] = readOutcomes(dir);
   assert.equal(entry.status, "timed-out");
   assert.equal(entry.usd, 0.25);
   assert.deepEqual(entry.rule, RULE);
@@ -1392,7 +1392,7 @@ test("a completed video is saved under its sniffed type, with its URL in the led
     const lines = [];
     assert.equal(await render([job(dir, "v1-drift")], api.options({ log: (line) => lines.push(line) })), 0);
     assert.deepEqual(fs.readFileSync(path.join(dir, `v1-drift.${type}`)), bytes);
-    assert.deepEqual(outcomes(dir)[0].urls, [CLIP]);
+    assert.deepEqual(readOutcomes(dir)[0].urls, [CLIP]);
     assert.ok(lines.some((line) => line.startsWith(`saved r1/v1-drift.${type}`)));
   }
 });
@@ -1403,7 +1403,7 @@ test("a video whose download fails keeps its URL in the ledger, counted as faile
   const lines = [];
   assert.equal(await render([job(dir, "v1-drift")], api.options({ log: (line) => lines.push(line) })), 1);
   assert.deepEqual(fs.readdirSync(dir), [LEDGER]);
-  assert.deepEqual(outcomes(dir)[0].urls, [CLIP]);
+  assert.deepEqual(readOutcomes(dir)[0].urls, [CLIP]);
   assert.ok(lines.some((line) => line.includes("charged, but not saved") && line.includes("The ledger keeps its URL")));
 });
 
@@ -1431,7 +1431,7 @@ test("the estimate's discount is recorded on the ledger line beside the usd, whi
   const discount = { percentage: 15, credits: "1.008", usd: "0.063" };
   const api = fakeApi({ video: { url: CLIP }, cdn: () => reply(200, MP4), estimate: { credits: "5.712", usd: "0.357", discount } });
   assert.equal(await render([job(dir, "v1-drift")], api.options()), 0);
-  const [entry] = outcomes(dir);
+  const [entry] = readOutcomes(dir);
   assert.equal(entry.usd, 0.357);
   assert.deepEqual(entry.discount, discount);
 });
@@ -1459,7 +1459,7 @@ test("a refusal at the first try part-way through a batch, a 403 or any other, k
     );
     assert.equal(api.submissions().length, 2, what);
     assert.deepEqual(
-      outcomes(dir).map((entry) => [entry.candidate, entry.status, entry.usd]),
+      readOutcomes(dir).map((entry) => [entry.candidate, entry.status, entry.usd]),
       [["r1/v1-dusk", "completed", 0.094], ["r1/v2-tide", "refused", 0]],
       what,
     );
@@ -1470,7 +1470,7 @@ test("a completed video answer with no url is counted as failed, with nothing do
   const dir = roundDir();
   const api = fakeApi({ statuses: ["completed"], video: {} });
   assert.equal(await render([job(dir, "v1-drift")], api.options()), 1);
-  assert.deepEqual(outcomes(dir)[0].urls, []);
+  assert.deepEqual(readOutcomes(dir)[0].urls, []);
   assert.equal(api.calls.filter((call) => call.url.startsWith("https://cdn.example.com/")).length, 0);
 });
 
