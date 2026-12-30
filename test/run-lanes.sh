@@ -84,7 +84,7 @@ pss_mb() {
     while ((p > 1)) && [[ -z ${root[$p]:-} ]]; do p=${parent[$p]:-0}; done
     [[ -n ${root[$p]:-} ]] || continue
     kb=0
-    # Pss counts resident pages alone, so a swapping machine would read a suite low without SwapPss: #773
+    # Pss leaves out swapped pages, which SwapPss counts: https://www.kernel.org/doc/html/latest/filesystems/proc.html
     while read -r key val _; do [[ $key == Pss: || $key == SwapPss: ]] && kb=$((kb + val)); done 2>/dev/null <"$proc/$pid/smaps_rollup"
     pss[$p]=$((${pss[$p]:-0} + kb))
   done
