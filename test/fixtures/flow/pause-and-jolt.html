@@ -1,9 +1,5 @@
 <!doctype html>
-<!-- A known pause and a known jolt (design-vault#60). #glide goes out and back
-     with ease-in-out over 0–600 ms and ends where it began, fill none, so it
-     drops out of getAnimations() before the sampler looks. Nothing moves from
-     600 to 1000 ms. #dash moves at one linear speed from 1000 to 1500 ms: it
-     starts and stops at full speed, two jolts. -->
+<!-- #60 -->
 <html><head><style>div { position: absolute; width: 40px; height: 40px; background: #333; }</style></head>
 <body>
 <div id="glide" style="top: 20px"></div>

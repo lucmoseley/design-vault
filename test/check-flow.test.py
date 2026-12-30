@@ -1364,7 +1364,6 @@ title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards
         self.assertIsNotNone(data, proc.stdout + proc.stderr)
 
     def test_forward_animations_that_end_between_two_frames_are_measured_369(self):
-        # #839
         proc, data, _ = run("forward-gap.html")
         self.assertIsNotNone(data, proc.stdout + proc.stderr)
         self.assertEqual(
@@ -1533,6 +1532,7 @@ class Refused(unittest.TestCase):
         self.assertIn(why, proc.stdout)
         self.assertNotIn("pauses,", proc.stdout)
         self.assertIsNone(data)
+        return proc
 
     def test_a_canvas(self):
         self.refuses("canvas.html", "canvas#stage")
@@ -1561,12 +1561,12 @@ class Refused(unittest.TestCase):
     def test_an_animation_a_script_seeks_by_hand(self):
         self.refuses("hand-seek.html", "seeks by hand")
 
-    def test_a_script_moving_an_element_frame_by_frame(self):
-        self.refuses("script-loop.html", "from a script, frame by frame (div#loop)")
-
-    def test_a_frame_loop_is_refused_before_the_page_is_scrolled(self):  # #469
-        proc, _, _ = run("script-loop.html")
-        self.assertEqual(proc.returncode, 6, proc.stdout + proc.stderr)
+    def test_a_script_moving_an_element_frame_by_frame_is_refused_before_scrolling(
+        self,
+    ):  # #469
+        proc = self.refuses(
+            "script-loop.html", "from a script, frame by frame (div#loop)"
+        )
         self.assertNotIn("when the page is scrolled", proc.stdout)
 
     def test_a_script_moving_an_element_frame_by_frame_at_11_fps(self):
@@ -1577,7 +1577,6 @@ class Refused(unittest.TestCase):
     def test_a_clock_bound_frame_loop_a_stall_cuts_under_rewrite_frames(
         self,
     ):  # #617
-        # #839
         self.refuses(
             "script-loop-stalled.html", "from a script, frame by frame (div#loop)"
         )
@@ -1718,8 +1717,8 @@ class GivenBrowser(unittest.TestCase):
 
         for work in (never, answered):
             stuck = shared_launch()
-            with self.assertRaisesRegex(AssertionError, "ran past 0.5 s"):
-                bounded(work, seconds=0.5)
+            with self.assertRaisesRegex(AssertionError, "ran past 1 s"):
+                bounded(work, seconds=1)
             self.assertIsNot(shared_launch(), stuck, work.__name__)
             self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
 
@@ -1762,6 +1761,8 @@ class EarlierRun(unittest.TestCase):
     def test_a_measure_that_cannot_measure_leaves_no_earlier_flow_files_669(self):
         self.plant_then_fail(
             os.path.join(FIXTURES, "still.html"),
+            "--quiet",
+            "300",
             outputs=["flow.json", "speed.svg", "morph.svg"],
             code=6,
             why="cannot measure",

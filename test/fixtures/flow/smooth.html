@@ -1,11 +1,5 @@
 <!doctype html>
-<!-- Motion with no pause and no jolt (design-vault#60): a CSS animation eases
-     #first across over 0–500 ms, then a script waits 500 ms from its start
-     and eases #second across over 500 ms. The second starts 500 ms after the
-     first only because of the script's wait, so measuring 1000 ms or more with
-     no pause proves each animation is placed at its real start. The heading's
-     colour is set three times during setup, as a framework might, which is not
-     a script loop. -->
+<!-- #60 -->
 <html><head><style>
 div { position: absolute; width: 40px; height: 40px; background: #333; }
 #first { top: 20px; animation: across 500ms ease-in-out forwards; }
