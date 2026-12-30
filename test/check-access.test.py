@@ -1357,25 +1357,6 @@ class LateTimerRead(Browsed):  # #730
         self.assertEqual(self.unseen(0), [])
 
 
-class StillCarouselFocus(Browsed):
-    def test_a_carousel_that_never_rotates_names_where_its_button_sends_focus_851(self):
-        page = (
-            "<div class=c><button onclick=\"document.querySelector('a').focus()\">Next</button>"
-            "<a href=%23s>Pool</a></div>"
-        )
-        context = self.browser.new_context()
-        try:
-            got = keys.driven(
-                context, "data:text/html," + page, [".c"], mouse=False
-            ).answers["vault.carousel-focus"]
-            self.assertEqual(
-                [f["detail"] for f in got.faults],
-                ["moves focus from div.c > button to div.c > a when it is pressed"],
-            )
-        finally:
-            context.close()
-
-
 class PauseClick(Browsed):
     def test_a_clean_page_passes_when_every_actionability_wait_outruns_its_budget_536(
         self,
@@ -2046,7 +2027,7 @@ class Questions(unittest.TestCase):
                 "spin",
                 "vault.carousel-focus",
                 "div#spin-on",
-                "moves focus away from div#spin-on > button.next:nth-of-type(1) when it is pressed",
+                "moves focus away from div#spin-on > button.next:nth-of-type(1) when it is pressed",  # #851
             ),
         ):
             with self.subTest(name, qid=qid, said=said):
