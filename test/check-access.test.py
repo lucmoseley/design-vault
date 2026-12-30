@@ -213,6 +213,15 @@ class OneCopy(unittest.TestCase):  # #606
 
 
 class Arithmetic(unittest.TestCase):
+    def test_a_sliding_square_joins_what_numpys_own_windows_hold_974(self):
+        cells = np.random.default_rng(974).random((23, 31)) < 0.5
+        for k in (1, 3, 4):
+            windows = np.lib.stride_tricks.sliding_window_view(cells, (k, k))
+            for join, whole in ((np.logical_and, np.all), (np.logical_or, np.any)):
+                np.testing.assert_array_equal(
+                    maths._slide(cells, k, join), whole(windows, axis=(-2, -1))
+                )
+
     def text(self, rgb, size=16, weight=400, alpha=1.0):
         return {
             "subject": "p",
