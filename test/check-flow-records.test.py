@@ -476,6 +476,42 @@ class Judgements(unittest.TestCase):
         )
 
 
+class Sweeps(unittest.TestCase):
+    def test_pages_swept_together_wait_out_their_dwells_at_once_849(self):
+        clock, log = [0.0], []
+        timer_ms = 4000
+
+        class Page:
+            def __init__(self, name):
+                self.name = name
+
+            def evaluate(self, js, arg=None):
+                if js == motion_access.TIMERS_JS:
+                    return timer_ms
+                if js == motion_access.BUSY_JS:
+                    return False
+                return [0, 700]
+
+            def wait_for_timeout(self, ms):
+                clock[0] += ms / 1000
+
+        def read(page):
+            log.append((page.name, clock[0]))
+
+        with unittest.mock.patch.object(
+            motion_access.time, "monotonic", lambda: clock[0]
+        ):
+            motion_access.sweep_together(
+                [(Page(name), read) for name in "abc"], cap_ms=1000
+            )
+        stop, dwell = motion_access.POLL_MS / 1000, timer_ms / 1000
+        self.assertEqual([name for name, _ in log], list("abcabc"))
+        for name in "abc":
+            stopped, dwelt = [at for seen, at in log if seen == name]
+            self.assertGreaterEqual(dwelt - stopped, dwell)
+        self.assertLess(clock[0], 2 * dwell + 6 * stop)
+
+
 def strobe(hz, *, seconds=2, size=(48, 64), fps=60, colours=((0, 0, 0), (1, 1, 1))):
     t = np.arange(0, seconds, 1 / fps)
     on = (t * hz * 2).astype(int) % 2
