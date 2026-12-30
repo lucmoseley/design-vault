@@ -358,7 +358,6 @@ test("a live record outside the pinned gate map that is not the builder's or the
     "vault.image-alt": "script",
     "vault.frame-title": "script",
     "vault.aria-valid": "script",
-    "vault.nested-control": "script",
     "vault.logo-link-words": "script",
     "vault.native-html": "script",
     "vault.generated-content": "script",

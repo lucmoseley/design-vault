@@ -12,4 +12,3 @@ vault.field-name | label, select-name, aria-input-field-name
 vault.image-alt | image-alt, role-img-alt, svg-img-alt, object-alt
 vault.frame-title | frame-title
 vault.aria-valid | aria-allowed-attr, aria-braille-equivalent, aria-conditional-attr, aria-deprecated-role, aria-hidden-body, aria-hidden-focus, aria-prohibited-attr, aria-required-attr, aria-required-children, aria-required-parent, aria-roles, aria-valid-attr, aria-valid-attr-value, duplicate-id-aria
-vault.nested-control | nested-interactive, vault-control-in-link

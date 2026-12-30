@@ -96,10 +96,6 @@ body { font: 16px/1.5 sans-serif; }
 <button aria-expanded="yes" data-fault="vault.aria-valid">More</button>
 <!-- fault: vault.aria-valid: a referenced id used twice -->
 <span id="who" data-fault="vault.aria-valid">Guest</span><span id="who" data-fault="vault.aria-valid">Guest</span><input aria-labelledby="who">
-<!-- fault: vault.nested-control: a button inside a link -->
-<a href="book.html" data-fault="vault.nested-control"><button data-fault="vault.nested-control">Book</button></a>
-<!-- fault: vault.nested-control: a link inside a button -->
-<button data-fault="vault.nested-control"><a href="help.html">Help</a></button>
 </main>
 <!-- fault: vault.landmarks: content outside every landmark -->
 <div data-fault="vault.landmarks">Open all year.</div>

@@ -1092,7 +1092,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 
 ### vault.frame-title
 - applies-when: web-surface; every embedded frame
-- question: Does every embedded frame have a name?
+- question: Does every embedded frame have an accessible name?
 - answered-by: script
 - writes: frame title presence
 - yields-to: none
@@ -1102,6 +1102,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - stage: treatment
 - target: Give every `iframe` a `title` saying what it holds.
 - script: check-markup.py
+- parts: iframe
 - reasons: design-critique/references/markup-and-navigation.md#controls-fields-images-and-frames-have-names
 - ledger: OTH-63
 - status: live

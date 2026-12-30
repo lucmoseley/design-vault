@@ -30,12 +30,12 @@ Records: `vault.control-name`, `vault.field-name`, `vault.image-alt`, `vault.fra
 - **Trade-off.** A name no one sees drifts from the page as it changes, so visible text is the first choice where the design has room.
 - **Clash.** WCAG's, so it beats a bare icon or field look.
 
-### ARIA and nesting are valid
+### ARIA is valid
 
-Records: `vault.aria-valid`, `vault.nested-control`.
+Records: `vault.aria-valid`.
 
-- **Why.** An unknown or misplaced role or attribute is dropped or misread by assistive technology, and a control inside another has no single thing to focus or press (W3C, Using ARIA; HTML Living Standard, content models).
-- **Trade-off.** A card that is one link cannot also hold a button; the two sit side by side.
+- **Why.** An unknown or misplaced role or attribute is dropped or misread by assistive technology (W3C, Using ARIA).
+- **Trade-off.** A widget WAI-ARIA has no role for is built from the parts it does have.
 - **Clash.** WCAG's, so it beats every layout preference.
 
 ### Decorative generated content

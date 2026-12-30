@@ -396,6 +396,6 @@ Rules for the full site and the round: function codes, one look per function, th
 - stage: function
 - target: Use only roles and attributes WAI-ARIA defines, on elements that allow them, with the values, parents and children each needs.
 - script: check-markup.py
-- reasons: design-critique/references/markup-and-navigation.md#aria-and-nesting-are-valid
+- reasons: design-critique/references/markup-and-navigation.md#aria-is-valid
 - ledger: none
 - status: live

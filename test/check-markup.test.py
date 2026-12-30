@@ -36,13 +36,12 @@ RECORDS = [
     for line in pathlib.Path(TABLE_FILE).read_text().splitlines()
     if line.strip() and not line.startswith(("#", "off "))
 ]
-NAMING = {
+RULES_BY_RECORD = {
     "vault.control-name": "button-name input-button-name input-image-alt link-name area-alt summary-name aria-command-name aria-toggle-field-name aria-tab-name aria-meter-name aria-tooltip-name",
     "vault.field-name": "label select-name aria-input-field-name",
     "vault.image-alt": "image-alt role-img-alt svg-img-alt object-alt",
     "vault.frame-title": "frame-title",
     "vault.aria-valid": "aria-allowed-attr aria-conditional-attr aria-deprecated-role aria-hidden-focus aria-prohibited-attr aria-required-attr aria-required-children aria-required-parent aria-roles aria-valid-attr aria-valid-attr-value",
-    "vault.nested-control": "nested-interactive vault-control-in-link",
 }
 REVIEWED = {"aria-braille-equivalent", "duplicate-id-aria"}
 PHONE, DESKTOP = 390, 1920
@@ -50,8 +49,8 @@ RUNS = {}
 CLI_TIMEOUT_S = 300  # guess, #501
 
 
-def run(page, *argv, table=None):
-    key = (str(page), argv, table)
+def run(page, table=None):
+    key = (str(page), table)
     if key in RUNS:
         return RUNS[key]
     with tempfile.TemporaryDirectory() as out:
@@ -63,7 +62,7 @@ def run(page, *argv, table=None):
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
             try:
-                code = markup.main([str(page), "--out", out, *argv, *extra])
+                code = markup.main([str(page), "--out", out, *extra])
             except SystemExit as exc:
                 code = exc.code
         written = pathlib.Path(out, "markup.json")
@@ -73,8 +72,8 @@ def run(page, *argv, table=None):
     return RUNS[key]
 
 
-def found(page, *argv, table=None):
-    _, _, _, data = run(page, *argv, table=table)
+def found(page, table=None):
+    _, _, _, data = run(page, table=table)
     return {f["id"]: f for f in data["findings"]}
 
 
@@ -109,7 +108,7 @@ class TheFixtures(unittest.TestCase):
 
     def test_every_naming_and_aria_rule_is_in_force_801(self):
         got = found(FAULT)
-        for record, rules in NAMING.items():
+        for record, rules in RULES_BY_RECORD.items():
             with self.subTest(record):
                 self.assertEqual(
                     {m["rule"] for m in got[record]["misses"]}, set(rules.split())
@@ -118,35 +117,6 @@ class TheFixtures(unittest.TestCase):
     def test_the_rules_axe_only_reviews_reach_aria_valid_801(self):
         review = found(FAULT)["vault.aria-valid"]["review"]
         self.assertLessEqual(REVIEWED, {r["rule"] for r in review})
-
-    def test_each_control_inside_each_kind_of_link_fails_801(self):
-        held = [
-            '<audio controls id="a"></audio>',
-            '<button id="b">b</button>',
-            '<details id="c"><summary>c</summary></details>',
-            '<embed id="d" src="l.svg" width="9" height="9">',
-            '<iframe id="e" title="e"></iframe>',
-            '<img id="f" src="l.svg" usemap="#m" alt="f" width="9" height="9">',
-            '<input id="g" aria-label="g">',
-            '<label id="h">h</label>',
-            '<select id="i" aria-label="i"></select>',
-            '<textarea id="j" aria-label="j"></textarea>',
-            '<video controls id="k"></video>',
-            '<span id="l" tabindex="0">l</span>',
-        ]
-        for link in ('a href="x.html"', 'div role="link" tabindex="0"'):
-            with self.subTest(link), tempfile.TemporaryDirectory() as d:
-                tag = link.split()[0]
-                body = "".join(f"<{link}>{h}</{tag}>" for h in held)
-                got = found(page_file(d, f"<main>{body}</main>"))
-                self.assertEqual(
-                    {
-                        m["target"]
-                        for m in got["vault.nested-control"]["misses"]
-                        if m["rule"] == "vault-control-in-link"
-                    },
-                    {f"#{i}" for i in "abcdefghijkl"},
-                )
 
     def test_a_hidden_body_fails_aria_valid_801(self):
         with tempfile.TemporaryDirectory() as d:

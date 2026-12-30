@@ -13,9 +13,6 @@ as fields split by " | ". Blank lines and lines starting with # are skipped.
                       rules the vault answers by its own scripts: no record
                       line may name one
 
-vault-control-in-link is the script's own rule, a control inside a link, which a
-line names as it names axe's.
-
 A rule id axe does not know is refused before any record is answered. Rules axe
 tags experimental run where a line names them.
 
@@ -67,22 +64,6 @@ WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 RULE_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 
 HTML_CHARS = 200  # guess, #501
-OWN_RULE = "vault-control-in-link"
-IN_LINK = (
-    "a[href]",
-    "audio[controls]",
-    "button",
-    "details",
-    "embed",
-    "iframe",
-    "img[usemap]",
-    "input:not([type=hidden])",
-    "label",
-    "select",
-    "textarea",
-    "video[controls]",
-    "[tabindex]",
-)
 
 Line = collections.namedtuple("Line", "id rules text")
 Table = collections.namedtuple("Table", "lines off")
@@ -143,30 +124,6 @@ async ({ rules, selector, htmlChars }) => {
 """
 
 
-# https://html.spec.whatwg.org/multipage/text-level-semantics.html#the-a-element
-# bars interactive content in a link; axe 4.13.0 nested-interactive passes it.
-OWN_RULE_JS = r"""
-({ id, selector }) => axe.configure({
-  checks: [{
-    id, evaluate: () => false,
-    metadata: { impact: "serious", messages: { fail: "A link holds a control" } },
-  }],
-  rules: [{
-    id, selector, any: [id],
-    metadata: { help: "A link must hold no other control" },
-  }],
-})
-"""
-
-
-def load_axe(page, source):
-    page.evaluate(source)
-    selector = ", ".join(
-        f"{link} {held}" for link in ("a[href]", "[role=link]") for held in IN_LINK
-    )
-    page.evaluate(OWN_RULE_JS, {"id": OWN_RULE, "selector": selector})
-
-
 def known(page):
     return set(page.evaluate("axe.getRules().map((r) => r.ruleId)"))
 
@@ -181,7 +138,7 @@ def run_axe(page, rules, selector):
 def axe_on(page, rules, selector):
     if not page.evaluate("() => !!window.axe"):
         with open(AXE, encoding="utf8") as fh:
-            load_axe(page, fh.read())
+            page.evaluate(fh.read())
     return run_axe(page, rules, selector)
 
 
@@ -192,7 +149,7 @@ def sweep(browser, url, *, table, source, timeout):
     tick = progress.Progress("markup").tick
     for n, width in enumerate(WIDTHS, 1):
         layout.load(page, url, width, conditions.HEIGHTS)
-        load_axe(page, source)
+        page.evaluate(source)
         missing = sorted({r for line in table.lines for r in line.rules} - known(page))
         if missing:
             raise TableError(f"axe knows no rule {', '.join(missing)}")
