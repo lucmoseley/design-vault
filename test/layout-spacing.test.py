@@ -1127,7 +1127,7 @@ class TextTracks(Spacing):
         self.verdict("pass", css=self.FULL.format(32))
         (fault,) = self.verdict("fail", css=self.FULL.format(24))
         self.assertIn("32 px apart, over the 24 px side margin", fault[2])
-        self.assertIn("0 px of its track unused", fault[2])
+        self.assertIn("0 px of the track of div.cols > section:nth-of-type(1) unused", fault[2])
 
     def test_a_lists_indent_counts_in_the_gap_and_the_margin(self):
         indent = "ul{padding-left:20px}"
@@ -1144,7 +1144,7 @@ class TextTracks(Spacing):
         self.assertEqual(
             fault[2],
             "sets their text 106 px apart, against a 190 px side margin, "
-            "with 74 px of its track unused",
+            "with 74 px of the track of div.cols > section:nth-of-type(1) unused",
         )
 
     def test_the_last_columns_unused_track_fails(self):
@@ -1154,10 +1154,44 @@ class TextTracks(Spacing):
     def test_a_capped_column_in_a_wider_track_fails(self):
         css = self.CAPPED.replace("li{max-width", "section{max-width")
         (fault,) = self.verdict("fail", css=css)
-        self.assertIn("74 px of its track unused", fault[2])
+        self.assertIn("74 px of the track of div.cols > section:nth-of-type(1) unused", fault[2])
+
+    def test_named_grid_lines_leave_the_track_readable(self):
+        css = self.CAPPED.replace("li{max-width", "section{max-width")
+        self.verdict("fail", css=css.replace("1fr 1fr", "[a] 1fr [b] 1fr [c]"))
+
+    def test_safe_justification_packs_as_the_plain_one_does(self):
+        css = ".cols{display:grid;grid-template-columns:360px 360px;justify-content:safe center;column-gap:32px;padding:0 240px}"
+        self.verdict("pass", css=css)
 
     def test_a_columns_own_end_padding_is_no_unused_track(self):
         self.verdict("pass", css=self.FULL.format(64) + "section{padding:0 12px}")
+
+    def test_auto_fit_tracks_packed_to_their_text_pass(self):
+        css = (
+            ".cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),max-content));"
+            "justify-content:center;column-gap:32px}li{max-width:360px}"
+        )
+        self.verdict("pass", css=css, widths=(1332, 2560))
+
+    def test_a_capped_column_spanning_tracks_fails(self):
+        css = (
+            ".cols{display:grid;grid-template-columns:repeat(12,1fr);column-gap:32px;padding:0 200px}"
+            "section{grid-column:span 6;max-width:300px}"
+        )
+        (fault,) = self.verdict("fail", css=css)
+        self.assertIn("124 px of the track of", fault[2])
+
+    def test_a_pane_wrapped_in_its_column_is_no_row_of_text(self):
+        body = f'<div class="cols"><div><aside>{self.COLUMN}</aside></div>{self.COLUMN}</div>'
+        self.verdict("no match", body, self.CAPPED)
+
+    def test_a_columns_end_border_is_no_unused_track(self):
+        self.verdict("pass", css=self.FULL.format(80) + "section{border-right:4px solid}")
+
+    def test_text_in_inline_elements_is_measured_by_its_block(self):
+        body = self.PAIR.replace("<li>", "<li><span>").replace("</li>", "</span></li>")
+        self.verdict("pass", body, self.FULL.format(32))
 
     def test_packed_tracks_pass(self):
         css = (
@@ -1179,7 +1213,7 @@ class TextTracks(Spacing):
         self.verdict("pass", css=css.format(20, 60))
         capped = self.CAPPED
         (fault,) = self.verdict("fail", rtl, capped)
-        self.assertIn("74 px of its track unused", fault[2])
+        self.assertIn("74 px of the track of div.cols > section:nth-of-type(2) unused", fault[2])
 
     def test_cards_show_where_their_columns_end(self):
         css = self.CAPPED + "section{border:1px solid;padding:16px}li{max-width:200px}"

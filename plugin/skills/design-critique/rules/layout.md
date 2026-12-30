@@ -1008,17 +1008,17 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 
 ### vault.text-tracks
-- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane, which `vault.gutter-width` and `vault.pane-split` space; columns stacked into one are no row
+- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane, which `vault.gutter-width` and `vault.pane-split` space; columns stacked into one are no row, and a row in a sideways scroller, CSS multi-column text and a subgrid's tracks are not read
 - question: In each row of text columns, is the gap from one column's text to the next's no wider than the page's side margin, and is each column's track no wider than its measure plus its indent?
 - answered-by: script
 - writes: text column track width
 - yields-to: level 2
-- source: the margin limit is the founder's ruling (health-and-fitness#1011), which no source read sets: Material Design 2, "Responsive layout grid" (read Dec 2026), "gutter and margin widths can be different from each other"; IBM Carbon, "2x Grid" (25 Sep 2026), sizes both and orders neither; a track no wider than its text follows from that ruling; strength: the founder's ruling
+- source: the margin limit is the founder's ruling (health-and-fitness#1011), which covers both the gap and the track and no source read sets: Material Design 2, "Responsive layout grid" (read Dec 2026), "gutter and margin widths can be different from each other"; IBM Carbon, "2x Grid" (25 Sep 2026), sizes both and orders neither; strength: the founder's ruling
 - era: timeless
 - owner: vault
 - stage: treatment
 - inputs: viewport width; each column's text box, capped by its measure, not its longest line; its indent; the margin from the viewport's edge to the row's first text
-- output: gap between two columns' text boxes ≤ side margin; track width ≤ measure + indent
+- output: gap between two columns' text boxes ≤ side margin; track width ≤ measure + indent + the column's own end padding and border
 - target: Size text columns to their text: pack the tracks to the measure plus indent (`repeat(auto-fit, minmax(min(100%, <measure>), max-content))` or fixed tracks, centred), add a column where one fits, or give the spare room to the outer margins; a long page of like items still fills the window, as `vault.content-width` asks.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#gaps-between-text-columns
