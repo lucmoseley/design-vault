@@ -229,7 +229,9 @@ PATH_JS_HERE
     return [...found].filter(([key, selector]) => !elsewhere.has(key) && !nested(key, selector)).map(([key]) => key.split(' ').map(Number));
   };
 })();
-""".replace("PATH_JS_HERE", PATH_JS).replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
+""".replace("PATH_JS_HERE", PATH_JS).replace(
+    "ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS)
+)
 
 MAP_JS = (
     flow.LABEL_JS
