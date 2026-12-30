@@ -314,8 +314,7 @@ def rendered(page, mark):
 
 def font_of(setting):
     return tuple(
-        setting[k]
-        for k in ("font-family", "font-weight", "font-style", "font-stretch")
+        setting[k] for k in ("font-family", "font-weight", "font-style", "font-stretch")
     )
 
 
