@@ -1446,7 +1446,13 @@ class RecordsOnAPage(unittest.TestCase):
             ("a cell in no language", narrow + no_lang, auto, 320, ["td#in"]),
             ("a wide hyphenated cell", wide, auto, 640, ["td#in"]),
             ("a wide cell", wide, "", 640, []),
-            ("a justified phrase", cell % "Quiet rooms by the sea", justify, 320, ["td#in"]),
+            (
+                "a justified phrase",
+                cell % "Quiet rooms by the sea",
+                justify,
+                320,
+                ["td#in"],
+            ),
             ("a justified figure", cell % "020 7946 0018", justify, 320, []),
             *(
                 (tag, HELD_IN[tag] % TALE, "", 320, [])
