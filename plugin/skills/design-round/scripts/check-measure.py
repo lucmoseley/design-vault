@@ -249,10 +249,10 @@ def words(text, n=8):  # guess, #501
     return head if head == text else head + " …"
 
 
-def report(at, shown, breaks, results):
+def report(at, breaks, results):
     lines = [
         f"check-measure: {at.url}",
-        f"  shown on {shown}; --date {shown} shows that day again",
+        f"  {conditions.shown_line(at)}",
         f"  range {at.min}–{at.max} characters a line, spaces included",
     ]
     if at.widths:
@@ -320,11 +320,7 @@ def parse(argv):
         metavar="PX",
         help="the viewport height; the default is a guess",
     )
-    p.add_argument(
-        "--date",
-        metavar="YYYY-MM-DD",
-        help="the day to show the page on, at noon; the machine's own time if not given",
-    )
+    conditions.add_date(p)
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
     at = p.parse_args(argv)
@@ -337,8 +333,6 @@ def parse(argv):
             p.error(f"--widths wants whole px, e.g. 390,1440 — got {at.widths!r}")
         if at.widths[0] <= 0:
             p.error("--widths wants widths above 0")
-    if at.date is not None:
-        at.date = conditions.date_arg(p, "--date", at.date)
     at.url = runner.page_url(p, at.url)
     return at
 
@@ -358,7 +352,7 @@ def count(page, lo, hi):
 
 
 def run(at):
-    with runner.chromium() as browser, contextlib.ExitStack() as opened:
+    with conditions.chromium(at) as browser, contextlib.ExitStack() as opened:
         page_if_phone = {}
 
         def page_at(width):
@@ -373,7 +367,6 @@ def run(at):
                         timeout=at.timeout,
                         viewport=viewport,
                         user_agent=conditions.PLAIN_UA,
-                        date=at.date,
                     )
                 )
                 if at.wait:
@@ -384,7 +377,6 @@ def run(at):
             return page
 
         page = page_at(WIDEST)
-        shown = conditions.date_shown(page)
         found = page.evaluate(MEDIA_JS)
         media, unread = found["media"], []
         for href in found["unread"]:
@@ -404,7 +396,7 @@ def run(at):
             )
             results.append((w, count(page, at.min, at.max)))
             tick(width=(n, len(sweeping)))
-        return shown, breaks, results
+        return breaks, results
 
 
 def main(argv):
@@ -420,8 +412,8 @@ def main(argv):
     )
     if code:
         return code
-    shown, breaks, results = got
-    print(report(at, shown, breaks, results))
+    breaks, results = got
+    print(report(at, breaks, results))
     code, why = verdict(at, breaks, results)
     if why:
         print(why)

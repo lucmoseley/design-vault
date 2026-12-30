@@ -4,7 +4,8 @@ against the rule records its table names.
 
 USAGE
   python3 check-text.py <page> --out DIR [--parts FILE] [--part NAME=SELECTOR]…
-        [--words FILE]… [--own-case] [--table FILE] [--timeout MS]
+        [--words FILE]… [--own-case] [--table FILE] [--date YYYY-MM-DD]
+        [--timeout MS]
 
 The page loads at conditions.py's phone and desktop widths, and
 every text check runs at both. It loads again at desktop width right to
@@ -15,11 +16,13 @@ also takes the browser's as the visitor's choice. The checks themselves are
 text-checks.py's.
 
 Text inside code, pre, kbd and samp is code: only vault.code-quotes reads it.
-Text in script, style, svg and hidden elements is read by none. Alt, title,
-aria-label and placeholder text, and an input button's value, are read as
-text of their element; a title as a tooltip. The labels of the page's
-headings and controls, those not drawn included, are what vault.label-case
-reads as names where a text names one.
+Text in script, style, svg and hidden elements is read by none; a note, which
+changes no verdict, names each element whose text is hidden at both widths,
+such as a row the page shows only on some days: run again with a --date that
+shows it. Alt, title, aria-label and placeholder text, and an input button's
+value, are read as text of their element; a title as a tooltip. The labels of
+the page's headings and controls, those not drawn included, are what
+vault.label-case reads as names where a text names one.
 
 THE TABLE, by default check-text.table beside this script, gives each line
 as `<record id> | <key> | <value>`; blank lines and lines starting with #
@@ -60,6 +63,7 @@ import crash_exit  # noqa: E402
 crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
+import textwrap  # noqa: E402
 
 import siblings  # noqa: E402
 
@@ -75,6 +79,7 @@ checks = siblings.load(HERE, "text-checks.py")
 TABLE = os.path.join(HERE, "check-text.table")
 WORDS = os.path.join(HERE, "check-text.words")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
+HIDDEN_TEXT_MAX = 80  # guess, #928
 PAGE, RTL, Load = checks.PAGE, checks.RTL, checks.Load
 
 
@@ -86,9 +91,15 @@ const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
 const MENU_ITEM = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]';
 const LABELLED = `${HEADING}, ${CONTROL}, ${MENU_ITEM}, a[href], [role=link], [role=tab], [role=switch], [role=checkbox],
   [role=radio], input[type=checkbox], input[type=radio], summary, label, legend`;
+const boxOf = (el) => {
+  while (getComputedStyle(el).display === 'contents') el = el.parentElement;
+  return el;
+};
+const shown = (el) => boxOf(el).checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  && getComputedStyle(el).visibility === 'visible';
 const drawn = (el) => {
-  if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-  const r = el.getBoundingClientRect();
+  if (!shown(el)) return false;
+  const r = boxOf(el).getBoundingClientRect();
   return r.width > 0 && r.height > 0;
 };
 const place = (el) => {
@@ -118,11 +129,11 @@ const lines = (nodes) => {
   }
   return rows.length;
 };
-const textNodes = function* () {
+const pageText = function* () {
   const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = walk.nextNode()); ) {
     const p = n.parentElement;
-    if (p && !p.closest(SKIP) && drawn(p)) yield [n, p];
+    if (p && !p.closest(SKIP)) yield [n, p, drawn(p)];
   }
 };
 """
@@ -160,12 +171,23 @@ READ_JS = (
     italic: cs.fontStyle !== 'normal', code: !!p.closest(CODE), cite: !!p.closest('cite, q'),
     plain: !!p.closest('time, a[href^="tel:"]'), link: !!p.closest('a[href]'),
   });
+  const hiddenRoot = (el) => {
+    let root = el;
+    while (root.parentElement && root.parentElement !== document.body && !shown(root.parentElement)) root = root.parentElement;
+    return root;
+  };
   const byBlock = new Map();
   const capsUnits = new Set();
   const fractions = [], rtl = [];
   const fractionRe = feature && new RegExp(fraction, 'g');
   const digitRe = digits && new RegExp(`\\p{Nd}{${digits},}`, 'gu');
-  for (const [n, p] of textNodes()) {
+  const read = new Set(), hidden = [];
+  for (const [n, p, isDrawn] of pageText()) {
+    if (n.data.trim()) {
+      if (isDrawn) read.add(place(p));
+      else hidden.push({ place: place(p), under: place(hiddenRoot(p)), text: n.data.trim().replace(/\s+/g, ' ') });
+    }
+    if (!isDrawn) continue;
     const block = blockOf(p);
     if (!byBlock.has(block)) byBlock.set(block, []);
     const cs = getComputedStyle(p);
@@ -325,7 +347,7 @@ READ_JS = (
   for (const lang of new Set([...blocks.map((b) => b.lang), ...calendars.map((c) => c.lang)])) {
     locales[lang] = lang ? safe(lang) : browser;
   }
-  return { blocks, labels, caps, fractions, rtl, calendars, locales, browser };
+  return { blocks, labels, caps, fractions, rtl, calendars, locales, browser, read: [...read], hidden };
 }
 """
 )
@@ -430,6 +452,31 @@ def read_offer(page, v, parts):
     return first
 
 
+def never_read(loads):
+    pages = [load.data for load in loads if load.condition == PAGE]
+    read = {place for data in pages for place in data["read"]}
+    left_out = {}
+    for data in pages:
+        for h in data["hidden"]:
+            if h["place"] not in read:
+                texts = left_out.setdefault(h["under"], [])
+                if h["text"] not in texts:
+                    texts.append(h["text"])
+    return [{"place": at, "text": " ".join(texts)} for at, texts in left_out.items()]
+
+
+def hidden_note(hidden):
+    if not hidden:
+        return []
+    return [
+        "note: hidden at every width, so its text went unread:",
+        *(
+            f"  {h['place']} “{textwrap.shorten(h['text'], HIDDEN_TEXT_MAX, placeholder=' …')}”"
+            for h in hidden
+        ),
+    ]
+
+
 def report(url, found):
     lines = [f"check-text: {url}"]
     for f in found:
@@ -470,6 +517,7 @@ def parse_args(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.parts, _ = probe.part_options(p, at)
     try:
@@ -493,7 +541,7 @@ def main(argv):
     when, json_path = answers_file.start(at.out, "text.json")
 
     def run():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return sweep(
                 browser,
                 at.url,
@@ -516,6 +564,7 @@ def main(argv):
     found = checks.findings(
         at.values, loads, at.lists, conditions.DESKTOP_WIDTH, unjudged=unjudged
     )
+    hidden = never_read(loads)
     answers_file.write(
         json_path,
         at.url,
@@ -523,8 +572,10 @@ def main(argv):
         parts=at.parts,
         answers={f["id"]: f["answer"] for f in found},
         findings=found,
+        hidden=hidden,
     )
-    print(report(at.url, found))
+    print("\n".join([report(at.url, found), *hidden_note(hidden)]))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

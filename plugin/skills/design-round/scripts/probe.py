@@ -2,7 +2,8 @@
 """USAGE
   python3 probe.py <url or file> --table FILE --out DIR [--parts FILE]
         [--part NAME=SELECTOR]… [--step PX] [--devices LOW-HIGH]
-        [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N] [--timeout MS]
+        [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N]
+        [--date YYYY-MM-DD] [--timeout MS]
 
 A table line is four fields split by " | ", the record id first; blank lines
 and lines starting with # are skipped. Several lines may share an id.
@@ -2908,6 +2909,7 @@ def parse_args(argv):
         metavar="PHONE,TABLET,DESKTOP",
         help="the screen's height in each band",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     nulls = page_options(p, at)
     at.parts.update(nulls)
@@ -2959,7 +2961,7 @@ def main(argv):
     tick = progress.Progress("probe").tick
 
     def run():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return sweep(
                 browser,
                 at.url,
@@ -3013,6 +3015,7 @@ def main(argv):
         ],
     )
     print(report(at, widths, found, looping=looping, json_path=json_path))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

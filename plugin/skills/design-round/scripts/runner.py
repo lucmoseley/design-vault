@@ -3,7 +3,9 @@ import asyncio
 import inspect
 import concurrent.futures
 import contextlib
+import datetime
 import fcntl
+import functools
 import itertools
 import os
 import pathlib
@@ -286,9 +288,45 @@ def start_browser(browser_type, args):
     return browser, pids[0] if len(pids) == 1 else None
 
 
+NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
+SHIFT_DATE_JS = """(() => {
+  const { now: realNow } = Date;
+  const now = () => realNow.call(Date) + SHIFT_MS;
+  const dated = new Proxy(Date, {
+    construct: (real, args, made) => Reflect.construct(real, args.length ? args : [now()], made),
+    apply: (real) => new real(now()).toString(),
+  });
+  Date.now = now;
+  Date.prototype.constructor = dated;
+  globalThis.Date = dated;
+  const shown = Intl.DateTimeFormat.prototype;
+  const { get: formatOf } = Object.getOwnPropertyDescriptor(shown, 'format');
+  const { formatToParts } = shown;
+  Object.defineProperty(shown, 'format', {
+    configurable: true,
+    get() {
+      const format = formatOf.call(this);
+      return (day = now()) => format(day);
+    },
+  });
+  shown.formatToParts = function (day = now()) { return formatToParts.call(this, day); };
+  const { Temporal } = globalThis;
+  if (!Temporal) return;
+  const clock = Temporal.Now;
+  const { instant, timeZoneId } = clock;
+  clock.instant = () => instant().add({ milliseconds: SHIFT_MS });
+  clock.zonedDateTimeISO = (zone = timeZoneId()) => clock.instant().toZonedDateTimeISO(zone);
+  clock.plainDateTimeISO = (zone) => clock.zonedDateTimeISO(zone).toPlainDateTime();
+  clock.plainDateISO = (zone) => clock.zonedDateTimeISO(zone).toPlainDate();
+  clock.plainTimeISO = (zone) => clock.zonedDateTimeISO(zone).toPlainTime();
+})()"""
+TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
+
+
 class Launch:
-    def __init__(self, browser, pid, args):
+    def __init__(self, browser, pid, args, date=None):
         self.browser, self.pid, self.args, self.hung = browser, pid, args, False
+        self.date = date
         self.touch, self.started_pids = None, {}
         LAUNCHES[browser] = self
 
@@ -302,6 +340,11 @@ class Launch:
                 self.started_pids[self.touch._impl_obj] = pid
         return self.touch
 
+    @functools.cached_property
+    def noon(self):
+        with contextlib.closing(self.browser.new_page()) as page:
+            return page.evaluate(NOON_JS, self.date.isoformat()) / 1000
+
     def close(self):
         for browser in filter(None, (self.touch, self.browser)):
             del LAUNCHES[browser]
@@ -311,19 +354,19 @@ class Launch:
 
 
 @contextlib.contextmanager
-def launched(args=()):
+def launched(args=(), date=None):
     from playwright.sync_api import sync_playwright
 
     browser_room.rerun_when_room()
     with sync_playwright() as play:
-        launch = Launch(*start_browser(play.chromium, args), tuple(args))
+        launch = Launch(*start_browser(play.chromium, args), tuple(args), date)
         try:
             yield launch
         finally:
             launch.close()
 
 
-def new_context(browser, **options):
+def new_context(browser, *, steps_clock=False, **options):
     launch, touch = LAUNCHES.get(browser), options.get("has_touch")
     if launch:
         browser = launch.for_touch() if touch else launch.browser
@@ -331,7 +374,33 @@ def new_context(browser, **options):
         raise ValueError("a touch context needs a browser runner.py launched")
     context = browser.new_context(**options)
     context.add_init_script(DRAW_LATE_FACES_JS)
+    if not steps_clock:
+        set_date(context, browser)
     return context
+
+
+def set_date(context, browser):
+    launch = LAUNCHES.get(browser)
+    if date_of(launch):
+        shift = round((launch.noon - time.time()) * 1000)
+        context.add_init_script(SHIFT_DATE_JS.replace("SHIFT_MS", str(shift)))
+
+
+def date_of(launch):
+    return launch.date if launch else None
+
+
+def start_time(browser):
+    launch = LAUNCHES.get(browser)
+    return launch.noon if date_of(launch) else time.time()
+
+
+def day_shown(browser):
+    context = new_context(browser)
+    try:
+        return datetime.date(*context.new_page().evaluate(TODAY_JS))
+    finally:
+        context.close()
 
 
 @contextlib.contextmanager
@@ -377,11 +446,13 @@ def guarded(launch):
 
 
 @contextlib.contextmanager
-def chromium(args=(), launch=None):
-    if launch is not None and args:
-        raise ValueError("a launch given to chromium() already carries its args")
+def chromium(args=(), launch=None, date=None):
+    if launch is not None and (args or date):
+        raise ValueError(
+            "a launch given to chromium() already carries its args and date"
+        )
     with contextlib.ExitStack() as stack:
-        launch = launch or stack.enter_context(launched(args))
+        launch = launch or stack.enter_context(launched(args, date))
         yield stack.enter_context(guarded(launch))
 
 
@@ -561,8 +632,10 @@ def _spread(browser, items, work, *, jobs, args, tick, unit, queued):
             with counting:
                 tick(**{unit: (next(done), len(items))})
 
+    date = date_of(LAUNCHES.get(browser))
+
     def other(share):
-        with chromium(args) as own:
+        with chromium(args, date=date) as own:
             return work(own, share, step)
 
     answered = [[] for _ in browsers]

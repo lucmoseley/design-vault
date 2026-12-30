@@ -595,6 +595,15 @@ class GateFacts(unittest.TestCase):
         folder, (still,), _ = self.round_of("B1-new", "manta-rank-g", n=3)
         self.assertFalse((folder / still / "sheet").exists())
 
+    def test_a_rounds_file_holds_every_field_the_gate_critics_read_928(self):
+        _, _, given = self.round_of("B1-new", "manta-rank-g")
+        script = pathlib.Path(SCRIPT).resolve().parents[3] / "gate-critics.py"
+        spec = importlib.util.spec_from_file_location("gate_critics", script)
+        gate_critics = importlib.util.module_from_spec(spec)
+        with mock.patch.object(sys, "path", [str(script.parent), *sys.path]):
+            spec.loader.exec_module(gate_critics)
+        self.assertLessEqual(set(gate_critics.FIELDS), set(given))
+
     def test_a_rounds_brief_says_what_each_candidate_is_and_names_no_plant(self):
         folder, names, _ = self.round_of("B1-new", "manta-rank-g", "manta-home-p")
         brief = (folder / "gate/brief.md").read_text()

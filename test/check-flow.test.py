@@ -1699,6 +1699,14 @@ class GivenBrowser(unittest.TestCase):
         ):
             pass
 
+    def test_a_given_browser_with_a_date_is_refused_928(self):
+        day = runner.datetime.date(2027, 1, 20)
+        with (
+            self.assertRaisesRegex(ValueError, "already carries its args and date"),
+            runner.chromium(launch=shared_launch(), date=day),
+        ):
+            pass
+
     def test_a_run_past_its_bound_is_failed_and_the_next_gets_a_fresh_browser_749(
         self,
     ):

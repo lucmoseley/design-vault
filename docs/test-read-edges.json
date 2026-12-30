@@ -3110,6 +3110,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/text/dated-row.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/text/label-names.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3625,6 +3629,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/page-clock.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/page-date.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

@@ -1,6 +1,7 @@
 # #432 #733
 import base64
 import contextlib
+import datetime
 import importlib.util
 import io
 import os
@@ -34,6 +35,7 @@ import proc_tree  # noqa: E402
 import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
+sheets = siblings.load(SCRIPTS, "sheets.py")
 
 
 class Spread(unittest.TestCase):
@@ -828,6 +830,119 @@ class TouchContexts(unittest.TestCase):
     def test_860_a_touch_context_in_a_browser_runner_never_launched_is_refused(self):
         with self.assertRaisesRegex(ValueError, "runner.py launched"):
             runner.new_context(types.SimpleNamespace, has_touch=True)
+
+
+class DatedPages(unittest.TestCase):
+    DAY = datetime.date(2027, 1, 20)
+    LOAD_JS = """() => {
+      performance.mark('here');
+      return {
+        status: performance.getEntriesByType('navigation')[0].responseStatus,
+        marks: performance.getEntriesByName('here').length,
+      };
+    }"""
+    DATES_JS = """() => {
+      class Day extends Date {}
+      const now = new Date(), format = new Intl.DateTimeFormat('en', { year: 'numeric' });
+      return {
+        years: [
+          now.getFullYear(),
+          new Date(Date.now()).getFullYear(),
+          new now.constructor().getFullYear(),
+          new Day().getFullYear(),
+          Number(Date().split(' ')[3]),
+          Number(format.format()),
+          Number(format.formatToParts()[0].value),
+          Temporal.Now.instant().toZonedDateTimeISO('UTC').year,
+          Temporal.Now.zonedDateTimeISO().year,
+          Temporal.Now.plainDateTimeISO('Asia/Tokyo').year,
+          Temporal.Now.plainDateISO().year,
+        ],
+        noon: Temporal.Now.plainTimeISO().hour,
+        given: [new Date(2020, 1, 2).getFullYear(), Number(format.format(new Date(2020, 1, 2)))],
+        kinds: [now instanceof Date, new Day() instanceof Day, Date.UTC(1970, 0, 2)],
+      };
+    }"""
+    FRAME_JS = """() => new Promise((done) =>
+      requestAnimationFrame((at) => done(at - document.timeline.currentTime)))"""
+
+    def test_a_dated_page_is_on_its_date_and_keeps_the_record_of_its_own_load_928(self):
+        with (
+            localhost.served() as url,
+            runner.chromium(date=self.DAY) as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
+            page = context.new_page()
+            page.goto(url + "/none")
+            self.assertEqual(page.evaluate(self.LOAD_JS), {"status": 404, "marks": 1})
+            self.assertEqual(runner.day_shown(browser), self.DAY)
+
+    def test_every_way_a_page_reads_now_is_dated_and_a_given_date_is_kept_928(self):
+        with (
+            runner.chromium(date=self.DAY) as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
+            read = context.new_page().evaluate(self.DATES_JS)
+        self.assertEqual(
+            read,
+            {
+                "years": [2027] * 11,
+                "noon": 12,
+                "given": [2020, 2020],
+                "kinds": [True, True, 86400000],
+            },
+        )
+
+    def test_a_dated_page_s_frames_keep_time_with_its_animations_928(self):
+        with (
+            runner.chromium(date=self.DAY) as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
+            context.new_page().wait_for_timeout(200)
+            apart = context.new_page().evaluate(self.FRAME_JS)
+        self.assertAlmostEqual(apart, 0, places=3)
+
+    def test_the_browsers_a_dated_one_adds_for_touch_or_a_sweep_share_its_date_928(
+        self,
+    ):
+        roomy.browsers(self)
+
+        def days(browser, share, step):
+            with contextlib.closing(
+                runner.new_context(browser, has_touch=True)
+            ) as context:
+                seen = context.new_page().evaluate(runner.TODAY_JS)
+            return [(runner.day_shown(browser), datetime.date(*seen)) for _ in share]
+
+        with runner.chromium(date=self.DAY) as browser:
+            got = runner.spread(browser, [0, 1], days, jobs=2)
+        self.assertEqual(got, [(self.DAY, self.DAY)] * 2)
+
+    def test_a_dated_page_s_linked_sheet_is_read_until_it_is_edited_928(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page, sheet = pathlib.Path(folder, "p.html"), pathlib.Path(folder, "p.css")
+            page.write_text('<!doctype html><meta charset="utf-8">', encoding="utf8")
+            href = sheet.as_uri()
+            for year in (2020, 2040):
+                sheet.write_text("p { color: red }", encoding="utf8")
+                with (
+                    self.subTest(year),
+                    runner.chromium(date=datetime.date(year, 6, 1)) as browser,
+                    contextlib.closing(runner.new_context(browser)) as context,
+                ):
+                    opened = context.new_page()
+                    opened.goto(page.as_uri())
+                    held = sheets.as_loaded(opened, [href])
+                    self.assertEqual(held, {href: "p { color: red }"})
+                    sheet.write_text("p { color: blue }", encoding="utf8")
+                    self.assertEqual(sheets.as_loaded(opened, [href]), {href: None})
+
+    def test_an_undated_page_is_on_today_928(self):
+        with runner.chromium() as browser:
+            before = datetime.datetime.now().astimezone().date()
+            shown = runner.day_shown(browser)
+            after = datetime.datetime.now().astimezone().date()
+            self.assertIn(shown, (before, after))
 
 
 class UnhintedText(unittest.TestCase):
