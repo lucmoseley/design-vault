@@ -839,9 +839,27 @@ class DatedPages(unittest.TestCase):
       return {
         status: performance.getEntriesByType('navigation')[0].responseStatus,
         marks: performance.getEntriesByName('here').length,
-        opened: new Date(performance.timeOrigin).getFullYear(),
       };
     }"""
+    DATES_JS = """() => {
+      class Day extends Date {}
+      const now = new Date(), format = new Intl.DateTimeFormat('en', { year: 'numeric' });
+      return {
+        years: [
+          now.getFullYear(),
+          new Date(Date.now()).getFullYear(),
+          new now.constructor().getFullYear(),
+          new Day().getFullYear(),
+          Number(Date().split(' ')[3]),
+          Number(format.format()),
+          Number(format.formatToParts()[0].value),
+        ],
+        given: [new Date(2020, 1, 2).getFullYear(), Number(format.format(new Date(2020, 1, 2)))],
+        kinds: [now instanceof Date, new Day() instanceof Day, Date.UTC(1970, 0, 2)],
+      };
+    }"""
+    FRAME_JS = """() => new Promise((done) =>
+      requestAnimationFrame((at) => done(at - document.timeline.currentTime)))"""
 
     def test_a_dated_page_is_on_its_date_and_keeps_the_record_of_its_own_load_928(self):
         with (
@@ -851,10 +869,32 @@ class DatedPages(unittest.TestCase):
         ):
             page = context.new_page()
             page.goto(url + "/none")
-            self.assertEqual(
-                page.evaluate(self.LOAD_JS), {"status": 404, "marks": 1, "opened": 2027}
-            )
+            self.assertEqual(page.evaluate(self.LOAD_JS), {"status": 404, "marks": 1})
             self.assertEqual(runner.day_shown(browser), self.DAY)
+
+    def test_every_way_a_page_reads_now_is_dated_and_a_given_date_is_kept_928(self):
+        with (
+            runner.chromium(date=self.DAY) as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
+            read = context.new_page().evaluate(self.DATES_JS)
+        self.assertEqual(
+            read,
+            {
+                "years": [2027] * 7,
+                "given": [2020, 2020],
+                "kinds": [True, True, 86400000],
+            },
+        )
+
+    def test_a_dated_page_s_frames_keep_time_with_its_animations_928(self):
+        with (
+            runner.chromium(date=self.DAY) as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
+            context.new_page().wait_for_timeout(200)
+            apart = context.new_page().evaluate(self.FRAME_JS)
+        self.assertAlmostEqual(apart, 0, places=3)
 
     def test_the_browsers_a_dated_one_adds_for_touch_or_a_sweep_share_its_date_928(
         self,
@@ -891,17 +931,12 @@ class DatedPages(unittest.TestCase):
                     sheet.write_text("p { color: blue }", encoding="utf8")
                     self.assertEqual(sheets.as_loaded(opened, [href]), {href: None})
 
-    def test_an_undated_page_is_on_today_with_the_browsers_own_clock_928(self):
-        with (
-            runner.chromium() as browser,
-            contextlib.closing(runner.new_context(browser)) as context,
-        ):
-            faked = context.new_page().evaluate("() => '__pwClock' in window")
+    def test_an_undated_page_is_on_today_928(self):
+        with runner.chromium() as browser:
             before = datetime.datetime.now().astimezone().date()
             shown = runner.day_shown(browser)
             after = datetime.datetime.now().astimezone().date()
             self.assertIn(shown, (before, after))
-        self.assertFalse(faked)
 
 
 class UnhintedText(unittest.TestCase):

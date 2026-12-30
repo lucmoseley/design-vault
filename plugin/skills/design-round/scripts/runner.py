@@ -289,26 +289,28 @@ def start_browser(browser_type, args):
 
 
 NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
-REAL_PERFORMANCE_JS = """(() => {
-  const clock = globalThis.__pwClock, real = clock ? clock.builtins?.performance : performance;
-  if (!real) throw new Error("a dated page needs Playwright's globalThis.__pwClock.builtins.performance, which this Playwright lacks");
-  return real;
+SHIFT_DATE_JS = """(() => {
+  const { now: realNow } = Date;
+  const now = () => realNow.call(Date) + SHIFT_MS;
+  const dated = new Proxy(Date, {
+    construct: (real, args, made) => Reflect.construct(real, args.length ? args : [now()], made),
+    apply: (real) => new real(now()).toString(),
+  });
+  Date.now = now;
+  Date.prototype.constructor = dated;
+  globalThis.Date = dated;
+  const shown = Intl.DateTimeFormat.prototype;
+  const { get: formatOf } = Object.getOwnPropertyDescriptor(shown, 'format');
+  const { formatToParts } = shown;
+  Object.defineProperty(shown, 'format', {
+    configurable: true,
+    get() {
+      const format = formatOf.call(this);
+      return (day = now()) => format(day);
+    },
+  });
+  shown.formatToParts = function (day = now()) { return formatToParts.call(this, day); };
 })()"""
-# `playwright`'s page clock empties the page's record of its own load, so a page
-# that reads its navigation entry would break on a dated run alone.
-PAGE_RECORD_JS = f"""((real) => {{
-  const clock = performance;
-  const dated = {{ now: () => clock.now(), timeOrigin: () => Date.now() - clock.now() }};
-  globalThis.performance = new Proxy(real, {{
-    get(_, key) {{
-      if (key === 'now') return dated.now;
-      if (key === 'timeOrigin') return dated.timeOrigin();
-      const value = Reflect.get(real, key, real);
-      return typeof value === 'function' ? value.bind(real) : value;
-    }},
-    set: (_, key, value) => Reflect.set(real, key, value, real),
-  }});
-}})({REAL_PERFORMANCE_JS})"""
 TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
 
 
@@ -355,7 +357,7 @@ def launched(args=(), date=None):
             launch.close()
 
 
-def new_context(browser, **options):
+def new_context(browser, *, steps_clock=False, **options):
     launch, touch = LAUNCHES.get(browser), options.get("has_touch")
     if launch:
         browser = launch.for_touch() if touch else launch.browser
@@ -363,15 +365,16 @@ def new_context(browser, **options):
         raise ValueError("a touch context needs a browser runner.py launched")
     context = browser.new_context(**options)
     context.add_init_script(DRAW_LATE_FACES_JS)
-    set_date(context, browser)
+    if not steps_clock:
+        set_date(context, browser)
     return context
 
 
 def set_date(context, browser):
     launch = LAUNCHES.get(browser)
     if date_of(launch):
-        context.clock.install(time=launch.noon)
-        context.add_init_script(PAGE_RECORD_JS)
+        shift = round((launch.noon - time.time()) * 1000)
+        context.add_init_script(SHIFT_DATE_JS.replace("SHIFT_MS", str(shift)))
 
 
 def date_of(launch):

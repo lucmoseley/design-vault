@@ -1031,7 +1031,9 @@ class Opener:
         self.browser, self.at, self.contexts = browser, at, []
 
     def __call__(self, viewport, *, extra=None, init=(), clock=False):
-        ctx = runner.new_context(self.browser, viewport=viewport, **(extra or {}))
+        ctx = runner.new_context(
+            self.browser, viewport=viewport, steps_clock=clock, **(extra or {})
+        )
         self.contexts.append(ctx)
         if clock:
             start = runner.start_time(self.browser)

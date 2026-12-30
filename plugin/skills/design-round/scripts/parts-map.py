@@ -593,6 +593,7 @@ class Follower:
                         "about:blank",
                         width=self.width,
                         timeout=self.at.timeout,
+                        steps_clock=True,
                     )
                 )
                 flying = opened.enter_context(form.in_flight(page))

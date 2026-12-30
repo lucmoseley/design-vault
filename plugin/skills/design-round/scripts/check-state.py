@@ -3423,7 +3423,11 @@ def _timed(run, run_for, press=None, then=0, *, stops=()):
     docs, shown = collections.defaultdict(lambda: {"leaving": {}}), None
     source = {}
     with conditions.open_page(
-        run.browser, "about:blank", viewport=VIEWPORT, timeout=run.timeout
+        run.browser,
+        "about:blank",
+        viewport=VIEWPORT,
+        timeout=run.timeout,
+        steps_clock=True,
     ) as page:
 
         def heard(src, told):
