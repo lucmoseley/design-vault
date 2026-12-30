@@ -86,9 +86,9 @@ and its id beside it), deleting any an earlier run left there.
 
 EXITS 0 vault.one-target passes / 1 it fails (each fault printed) / 2 the
 arguments are wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4
-the page did not render in time / 5 the browser refused the page / 7 a call hung
-that would never return. Exits 0 and 1 print on stdout; the rest print on
-stderr.
+the page did not render in time / 5 the browser refused the page / 6 a web face
+the page uses never loaded / 7 a call hung that would never return. Exits 0, 1
+and 6 print on stdout; the rest print on stderr.
 """
 
 import argparse
@@ -669,7 +669,9 @@ def mapped(browser, at):
                 )
             )
             conditions.settle(page)
-            paths = delegated(browser, at, width) if page.evaluate(ABOVE_JS) else []
+            above = page.evaluate(ABOVE_JS)
+            conditions.refuse_failed_faces(page)
+            paths = delegated(browser, at, width) if above else []
             pages.append(page)
             found.append((name, page.evaluate(MAP_JS, paths)))
         parts = number(found)
@@ -853,7 +855,9 @@ def parse(argv):
 def main(argv):
     at = parse(argv)
     when, json_path = answers_file.start(at.out, "parts.json", *KEY_FILES)
-    got, code = runner.run_browser(lambda: run(at), at.timeout, at.url)
+    got, code = runner.run_browser(
+        lambda: run(at), at.timeout, at.url, conditions.cannot_check(at.url)
+    )
     if code:
         return code
     parts, unread = got

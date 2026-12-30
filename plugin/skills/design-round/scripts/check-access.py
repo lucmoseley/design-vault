@@ -313,7 +313,8 @@ wrong, a --logotype or --parts selector that is no CSS selector, a --parts file
 that is not a declaration and a --contrast-table or --pointer-table line it
 cannot run included / 3 Playwright, its browser, numpy or Pillow is missing / 4
 the page did not render in time / 5 the browser refused the page / 6 no fault,
-but a question cannot be measured / 7 a call hung that would never return. Exits
+but a question cannot be measured, or a web face the page uses never loaded, so
+none is answered / 7 a call hung that would never return. Exits
 0, 1 and 6 print on stdout; the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
@@ -1712,7 +1713,7 @@ def theme_answer(browser, at, width, *, light, answered, readings):
             init_scripts=(LISTEN_JS,),
             **options,
         ) as page:
-            conditions.settle(page)
+            conditions.settle_drawn(page)
             if contrasts.signature(page) == light:
                 continue
             shipped.append(name)
@@ -1779,7 +1780,7 @@ def viewport_answers(browser, at, name, width):
         timeout=at.timeout,
         init_scripts=(LISTEN_JS,),
     ) as page:
-        looping = conditions.settle(page)
+        looping = conditions.settle_drawn(page)
         got, shots = read_texts(page, at.logotype)
         measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
         light = contrasts.signature(page)
@@ -1954,7 +1955,9 @@ def main(argv):
     mode = MODES[at.mode]
     when, json_path = answers_file.start(at.out, mode.report)
     try:
-        got, code = runner.run_browser(lambda: mode.run(at), at.timeout, at.url)
+        got, code = runner.run_browser(
+            lambda: mode.run(at), at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except BadSelectorError as exc:
         print(
             f"check-access.py: {exc.option} is not a CSS selector: {', '.join(exc.selectors)}",

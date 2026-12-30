@@ -212,9 +212,9 @@ or reads a page it has already driven (an overlay open, a field hovered):
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
-the page did not render in time / 5 the browser refused the page / 7 a call hung
-that would never return. Exits 0 and 1 print on stdout; the rest print on
-stderr.
+the page did not render in time / 5 the browser refused the page / 6 a web face
+the page uses never loaded / 7 a call hung that would never return. Exits 0, 1
+and 6 print on stdout; the rest print on stderr.
 """
 
 import argparse
@@ -2509,7 +2509,7 @@ def pages(browser, url, *, widths, heights, timeout, given):
                 )
                 open_[key] = page, page.context.new_cdp_session(page)
             page, devtools = open_[key]
-            loops = layout.load(page, url, width, heights)
+            loops = layout.load_drawn(page, url, width, heights)
             # #833
             devtools.send("HeapProfiler.collectGarbage")
             yield width, page, loops
@@ -2732,7 +2732,9 @@ def main(argv):
             )
 
     try:
-        got, code = runner.run_browser(run, at.timeout, at.url)
+        got, code = runner.run_browser(
+            run, at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except ProbeError as exc:
         p.print_usage(sys.stderr)
         print(f"probe.py: error: {exc}", file=sys.stderr)
