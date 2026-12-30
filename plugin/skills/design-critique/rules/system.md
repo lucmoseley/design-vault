@@ -152,18 +152,49 @@ Rules for the full site and the round: function codes, one look per function, th
 - ledger: none
 - status: live
 
-### vault.web-vitals
-- applies-when: web-surface; the page on a phone
-- question: Does the page respond to input within 200 ms (INP) and shift its layout by under 0.1 (CLS)?
-- answered-by: whole-page
-- writes: responsiveness and stability
+### vault.layout-shift
+- applies-when: web-surface; the page on a phone, as it loads and is scrolled to its foot
+- question: Does the page's Cumulative Layout Shift stay at 0.1 or less on the throttled phone?
+- answered-by: script
+- writes: layout stability
 - yields-to: vault.load, level 2
-- source: web.dev Core Web Vitals; strength: platform guidance
+- source: web.dev, "Cumulative Layout Shift (CLS)": 0.1 or less is good; strength: platform guidance
 - era: dated 2027-10-14
 - owner: vault
 - stage: value
+- script: check-load.py
 - reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
-- ledger: IMG-134, LAY-101, NAV-46
+- ledger: LAY-101
+- status: live
+
+### vault.input-delay
+- applies-when: web-surface; each control of the page on a phone, tapped and keyed while the page loads and after
+- question: Does every tap and key press get its next frame within 200 ms on the throttled phone?
+- answered-by: script
+- writes: input response
+- yields-to: vault.load, level 2
+- source: web.dev, "Interaction to Next Paint (INP)": 200 ms or less is good; this is a lab reading of the interactions driven alone, with a tap during load as web.dev "Manually diagnose slow interactions in the lab" asks; strength: platform guidance
+- era: dated 2027-10-14
+- owner: vault
+- stage: value
+- script: check-load.py
+- reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
+- ledger: NAV-46
+- status: live
+
+### vault.page-weight
+- applies-when: web-surface; the page's first load
+- question: Does the first load transfer 5,000 KiB or less, with every web font it fetches in WOFF2?
+- answered-by: script
+- writes: page weight
+- yields-to: vault.load, level 2
+- source: Lighthouse, "Avoid enormous network payloads": it flags over 5,000 KiB (design-vault#804, R804-2); web.dev "Font best practices"; strength: platform guidance
+- era: dated 2027-10-14
+- owner: vault
+- stage: value
+- script: check-load.py <page> --files --out <dir>
+- reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
+- ledger: none
 - status: live
 
 ### vault.ai-look

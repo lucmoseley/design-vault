@@ -80,6 +80,7 @@ RECORD_FACTS = [
 ]
 PHONE_AND_DESK = ["--widths", "320-1280", "--step", "960", "--records"]
 FOCAL_BOX = "1100,350,200,200"
+WIDE = ["--widths", "1200-1200", "--records"]
 RUNS = {
     "overflow": ("overflow.html", ["--widths", "320-620"]),
     "nested": ("nested.html", ["--widths", "320-620"]),
@@ -210,6 +211,9 @@ RUNS = {
         [*RECORDS, "--parts", os.path.join(FIXTURES, "tier01-gaps-parts.json")],
     ),
     "hidden-labels": ("hidden-labels.html", PHONE),
+    "pane-top-fault": ("pane-top-fault.html", WIDE),
+    "pane-top-passes": ("pane-top-passes.html", WIDE),
+    "pane-top-none": ("pane-top-none.html", WIDE),
     "cut-labels": ("cut-labels.html", PHONE),
     "hidden-headings": (
         "hidden-headings.html",
@@ -1605,6 +1609,18 @@ class Records(unittest.TestCase):
         for record, answer in answers.items():
             self.assertEqual(found["records"]["answers"][record], answer, record)
             self.assertIn(f"\n{record}: {answer}\n", stdout)
+
+    def test_a_pane_level_with_a_title_or_off_its_neighbours_top_fails_822(self):
+        got = self.assert_each_plant_fails(
+            "pane-top-fault",
+            {"vault.pane-top-line": ["f-title-pane", "f-offset-section"]},
+        )
+        self.assertEqual(len([r for r in got["ranges"] if r["kind"] == "pane-top"]), 2)
+
+    def test_panes_on_one_top_line_pass_and_none_side_by_side_is_no_match_822(self):
+        for run, answer in (("pane-top-passes", "pass"), ("pane-top-none", "no match")):
+            found = DONE[run][3]
+            self.assertEqual(found["records"]["answers"]["vault.pane-top-line"], answer)
 
     def test_a_label_hidden_for_a_screen_reader_is_in_no_pair_or_row_896(self):
         self.assert_answers(

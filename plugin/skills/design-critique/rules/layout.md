@@ -315,6 +315,22 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - ledger: LAY-88
 - status: live
 
+### vault.pane-top-line
+- applies-when: web-surface; panes, or sections of a page grid, side by side in one row; not an app's navigation rail, and not the rows inside sibling cards, which `vault.card-alignment` judges
+- question: Does each pane or page-grid section set beside another start on a shared top line with the content it belongs to, so that none is level with a page title held inside the neighbouring column while that column's content starts lower?
+- answered-by: script
+- writes: pane top edge
+- yields-to: level 2
+- source: Wathan and Schoger, Refactoring UI, "Redesigning Laravel.io" (Oct 2017), a sidebar button aligned to the top of a padded list's box "feels a bit 'off'", moved down to the list's content; Apple HIG, Split views (updated Jun 2025), under tvOS, an analogue: "Display a single title above a split view, helping people understand the content as a whole"; Atlassian Design System, "Grid" (as read Oct 2026): headers "may break out of the grid to span across the page"; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Set a title that serves both panes across the two above them, and start each pane on the top line of the content it belongs to.
+- script: check-layout.py <page> --out <dir> --records
+- reasons: design-critique/references/alignment-and-width.md#the-top-line-of-side-by-side-panes
+- ledger: LAY-194
+- status: staged
+
 ### vault.optical-icon
 - applies-when: web-surface; an icon beside text: in a button, a link, a list item or a label
 - question: Does each icon beside text look aligned with it, its drawn shape centred on the text's line and balanced in its box, the padding on a button's icon side trimmed, rather than aligned by its box alone?
