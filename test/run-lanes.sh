@@ -6,10 +6,10 @@
 # command names), or `RED  <suite>`.
 # VAULT_SUITE_LANES caps the run's lanes (1 runs one suite at a time). VAULT_LANE_WAIT_S is how long a first suite
 # waits for the machine to free up before the run is refused (600 by default). VAULT_SUITE_TIMES names the directory
-# each suite's last green seconds and peak PSS are kept in; VAULT_SUITE_BUDGET, in seconds, refuses the run before any
+# each suite's last green seconds and peak PSS, swap included, are kept in; VAULT_SUITE_BUDGET, in seconds, refuses the run before any
 # suite starts where those seconds, laid longest first on the lanes open now, end past it. WFC_GATE_SEAT names
-# workflow-core's gate seat marker. VAULT_MEMINFO, VAULT_PS and VAULT_CGROUP stand in for /proc/meminfo, ps and the
-# run's cgroup directory.
+# workflow-core's gate seat marker. VAULT_MEMINFO, VAULT_PS, VAULT_CGROUP and VAULT_PROC stand in for /proc/meminfo, ps,
+# the run's cgroup directory and the /proc the PSS samples read.
 
 set -uo pipefail
 ceiling=3
@@ -41,11 +41,6 @@ charge_mb() {
   echo $((mb * (100 + margin_pct) / 100))
 }
 
-ppid_from() {
-  # comm may hold spaces and parentheses: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
-  read -r _ REPLY _ <<<"${1##*) }"
-}
-
 ancestor() {
   local p=$$ stat
   while ((p > 1)); do
@@ -69,35 +64,11 @@ if [[ -n ${WFC_GATE_SEAT:-} ]]; then
   [[ -n ${seat:-} ]] && read -r seat_pid seat_charge <<<"$seat" && ancestor "$seat_pid" && seat_mb=$seat_charge
 fi
 
-pss_mb() {
-  local f stat pid p kb key val
-  local -A parent=() root=() pss=()
-  for p in "$@"; do root[$p]=1; done
-  for f in /proc/[0-9]*/stat; do
-    read -r stat 2>/dev/null <"$f" || continue
-    pid=${f#/proc/} pid=${pid%/stat}
-    ppid_from "$stat"
-    parent[$pid]=$REPLY
-  done
-  for pid in "${!parent[@]}"; do
-    p=$pid
-    while ((p > 1)) && [[ -z ${root[$p]:-} ]]; do p=${parent[$p]:-0}; done
-    [[ -n ${root[$p]:-} ]] || continue
-    kb=0
-    while read -r key val _; do [[ $key == Pss: ]] && kb=$((kb + val)); done 2>/dev/null <"/proc/$pid/smaps_rollup"
-    pss[$p]=$((${pss[$p]:-0} + kb))
-  done
-  for p in "$@"; do echo "$p $((${pss[$p]:-0} / 1024))"; done
-}
-
 lanes_draw() {
-  local pid mb charged=0 short=0
-  while read -r pid mb; do
-    if ((mb >= floor[$pid])); then
-      charged=$((charged + mb))
-    else
-      charged=$((charged + floor[$pid])) short=$((short + floor[$pid] - mb))
-    fi
+  local pid mb resident charged=0 short=0
+  while read -r pid mb resident; do
+    charged=$((charged + (mb > floor[$pid] ? mb : floor[$pid])))
+    ((resident < floor[$pid])) && short=$((short + floor[$pid] - resident))
   done < <(pss_mb "${!lane[@]}")
   echo "$charged $short"
 }
@@ -105,7 +76,7 @@ lanes_draw() {
 sample_peak() {
   local peak=0 mb
   while kill -0 "$1" 2>/dev/null; do
-    read -r _ mb < <(pss_mb "$1")
+    read -r _ mb _ < <(pss_mb "$1")
     ((mb > peak)) && peak=$mb && echo "$peak" >"$2.new" && mv -f "$2.new" "$2"
     sleep "$sample_s"
   done 2>/dev/null

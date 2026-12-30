@@ -1,5 +1,4 @@
 # #839
-import atexit
 import bisect
 import contextlib
 import io
@@ -1054,7 +1053,7 @@ def shared_launch():
     return SHARED[1]
 
 
-atexit.register(lambda: SHARED and SHARED[0].close())
+child.CLOSED_BY_MAIN.callback(lambda: SHARED and SHARED[0].close())
 
 
 def bounded(work, seconds=RUN_S):
@@ -2391,4 +2390,4 @@ class Naming(unittest.TestCase):  # #631
 
 
 if __name__ == "__main__":
-    child.main(workers=4)  # measured 27 s, #749
+    child.main(workers=child.CHROMIUM_WORKERS)
