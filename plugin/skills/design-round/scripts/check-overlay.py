@@ -64,6 +64,7 @@ from scipy.spatial import cKDTree  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
+page_shot = siblings.load(HERE, "page-shot.py")
 first_line, PageTimeoutError, RefusedError = (
     runner.first_line,
     runner.PageTimeoutError,
@@ -79,8 +80,6 @@ MAX_SCALE, MIN_SCALE = 8, 4  # measured 0.05 px high at 8x, 0.30 at 1x, #73
 MAX_SIDE = 4096  # guess, #501
 NEAR = 2  # guess, #501
 FLOOR = 0.1  # guess, #501
-SHOTS = 2  # guess, #136
-UNCAPTURED = "Unable to capture screenshot"
 
 
 def px(value):
@@ -143,21 +142,13 @@ def read(path):
 
 
 def draw(page, f, box):
-    from playwright.sync_api import Error as PlaywrightError
-
     src = f"data:{f['mime']};base64,{base64.b64encode(f['data']).decode()}"
     page.set_content(
         '<body style="margin:0;background:transparent">'
         f'<img style="display:block;width:{box[0]}px;height:{box[1]}px" src="{src}"></body>'
     )
     page.evaluate("document.images[0].decode()")
-    for shot in range(1, SHOTS + 1):
-        try:
-            png = page.screenshot(omit_background=True)
-            break
-        except PlaywrightError as exc:
-            if UNCAPTURED not in str(exc) or shot == SHOTS:
-                raise
+    png = page_shot.shot(page, omit_background=True)
     return np.asarray(Image.open(io.BytesIO(png)).convert("RGBA"))
 
 
