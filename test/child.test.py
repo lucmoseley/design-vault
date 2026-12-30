@@ -48,6 +48,11 @@ def kill(pid):
         os.kill(pid, signal.SIGKILL)
 
 
+def kill_started(pid, start):
+    if child.started(pid) == start:
+        kill(pid)
+
+
 # guess, #438
 RENDERER_S, HELD_S = 30, 10 * child.WATCH_S
 # guess, #690
@@ -331,7 +336,7 @@ class KillTree(unittest.TestCase):
         root.stdin.write("\n")
         root.stdin.flush()
         late = int(root.stdout.readline())
-        self.addCleanup(kill, late)
+        self.addCleanup(kill_started, late, child.started(late))
         return root, began, first, late
 
     def test_a_descendant_begun_after_the_first_read_is_killed_690(self):
@@ -339,7 +344,13 @@ class KillTree(unittest.TestCase):
         self.assertNotIn(late, first)
         child.kill_tree(root.pid, began, first)
         self.assertTrue(dies(late), "the late descendant outlived the kill")
-        self.assertTrue(alive(root.pid), "the root is the caller's to kill")
+        # #761
+        root.terminate()
+        self.assertEqual(
+            root.wait(timeout=child.GRACE_S),
+            -signal.SIGTERM,
+            "the root is the caller's to kill",
+        )
 
     def test_a_late_descendant_is_killed_when_the_first_read_held_nothing_690(self):
         root, began, _, late = self.spawns_late()
@@ -364,6 +375,7 @@ class KillTree(unittest.TestCase):
         child.kill_tree(
             root.pid, child.started(root.pid), {other.pid: child.started(other.pid) - 1}
         )
+        # #761
         other.terminate()
         self.assertEqual(
             other.wait(timeout=child.GRACE_S),
@@ -376,6 +388,7 @@ class KillTree(unittest.TestCase):
         child.kill_tree(
             root.pid, child.started(root.pid), {other.pid: child.started(other.pid)}
         )
+        # #690
         self.assertEqual(other.wait(timeout=child.GRACE_S), -signal.SIGKILL)
 
     def test_a_process_named_in_bytes_that_are_not_utf8_is_read_690(self):
