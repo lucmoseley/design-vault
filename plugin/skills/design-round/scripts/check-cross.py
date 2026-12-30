@@ -279,7 +279,13 @@ def crawl(
                     unread.append((url, reason))
                 continue
             if read is not None:
-                got["read"] = read(page)
+                try:
+                    got["read"] = read(page)
+                except runner.UnmeasurableError as exc:
+                    if url == _bare(home):
+                        raise
+                    unread.append((url, "; ".join(exc.args[0])))
+                    continue
             pages.setdefault(got["url"], got)
             for link in got["links"] if follow else ():
                 if link["href"] not in seen and on_site(home, link["href"]):

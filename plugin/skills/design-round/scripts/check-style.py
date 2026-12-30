@@ -65,8 +65,9 @@ page as it loads:
 
 `define $NAME = TEXT` lines name text the lines below use as $NAME.
 
-Text a page reveals on scroll is judged, and text it draws only while in view
-listed as not judged, in every block, as probe.py says.
+Text a page reveals on scroll is judged, or listed as not judged, in every
+block, as probe.py says. A linked page that never ends as it is scrolled is
+listed as not read.
 
 Each record id's finding is fail where any line misses in any block, else
 not judged where any could not be compared, else pass, else no match. DIR/style.json
@@ -77,7 +78,7 @@ the whole device range, prints NOT A GATING SWEEP.
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments, the table or a
 selector is wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not
 render in time / 5 the browser refused the page / 6 a web face the page uses never
-loaded / 7 a call hung that would never return. Exits 0, 1 and 6 print on stdout;
+loaded, or the page never ends as it is scrolled / 7 a call hung that would never return. Exits 0, 1 and 6 print on stdout;
 the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
@@ -102,6 +103,7 @@ import siblings  # noqa: E402
 
 
 probe = siblings.load(HERE, "probe.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 cross = siblings.load(HERE, "check-cross.py")
 type_sizes = siblings.load(HERE, "type-sizes.py")
 conditions = siblings.load(HERE, "conditions.py")
@@ -416,7 +418,7 @@ def _entry(subject, value, why, *, line, read, at):
 def _across(browser, url, block, *, parts, timeout, one_page):
 
     def read(page):
-        probe.scroll_through(page)
+        reveal.through(page)
         return probe.values(page, block.rules, parts)
 
     pages, unread = cross.crawl(
@@ -425,7 +427,7 @@ def _across(browser, url, block, *, parts, timeout, one_page):
         read=read,
         timeout=timeout,
         follow=not one_page,
-        init_scripts=(probe.SCROLL_WATCH_JS,),
+        init_scripts=(reveal.WATCH_JS,),
         viewport={"width": ACROSS_WIDTH, "height": conditions.HEIGHTS[-1]},
     )
     out = {}
@@ -434,10 +436,10 @@ def _across(browser, url, block, *, parts, timeout, one_page):
         pooled = collections.defaultdict(dict)
         judged = False
         for page_url, got in cross.readings(pages, next(iter(pages))).items():
-            for subject, group, value, why in got[n]:
+            for subject, group, value, why, undrawn in got[n]:
                 judged = True
                 where = f"{subject} on {page_url}"
-                if rule.read.distinct and why not in probe.UNREAD:
+                if rule.read.distinct and not undrawn:
                     if not why and value is not None and value not in rule.read.excepts:
                         pooled[group].setdefault(value, page_url)
                     continue
@@ -459,7 +461,7 @@ def _across(browser, url, block, *, parts, timeout, one_page):
                     _held(rule, s.subject, len(found), s.why, at=ACROSS_WIDTH)
                 )
         f["unjudged"] += [
-            _held(rule, page, None, f"did not load: {why}", at=ACROSS_WIDTH)
+            _held(rule, page, None, f"not read: {why}", at=ACROSS_WIDTH)
             for page, why in unread
         ]
         if judged:
@@ -472,9 +474,9 @@ def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
     reads, homes = {}, {}
 
     def read(page):
-        probe.scroll_through(page)
+        reveal.through(page)
         got = type_sizes.read(page, hero=parts.get("hero"), logo=parts.get("logo"))
-        return {**got, "unread": probe.unread_texts(page)}
+        return {**got, "unread": reveal.unread_texts(page)}
 
     out = {line.id: _finding(line.id) for line in block.rules}
     for want in (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH):
@@ -487,7 +489,7 @@ def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
             read=read,
             timeout=timeout,
             follow=not one_page,
-            init_scripts=(probe.SCROLL_WATCH_JS,),
+            init_scripts=(reveal.WATCH_JS,),
             viewport={
                 "width": width,
                 "height": conditions.height_at(width, conditions.HEIGHTS),
@@ -499,7 +501,7 @@ def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
         for line in block.rules:
             if line.check == "site-sizes":
                 out[line.id]["unjudged"] += [
-                    _sized(line, page, None, f"did not load: {why}", at=width)
+                    _sized(line, page, None, f"not read: {why}", at=width)
                     for page, why in unread
                 ]
             for page, got in reads[width].items():
@@ -527,31 +529,30 @@ def _compared(block, one, other):
             f = out.setdefault(rule.id, _finding(rule.id))
             under = collections.defaultdict(list)
             for b in second[n]:
-                under[b[0]].append(b)
+                under[b.subject].append(b)
             for a in first[n]:
                 f["_judged"] = True
-                b = under[a[0]].pop(0) if under[a[0]] else None
-                if b is None and a[3] not in probe.UNREAD:
-                    why = f"{a[2]} under {names[0]}, absent under {names[1]}"
-                    f["misses"].append(_held(rule, a[0], a[2], why, at=width))
-                elif b is None or a[3] or b[3]:
+                b = under[a.subject].pop(0) if under[a.subject] else None
+                if b is None and not a.unread:
+                    why = f"{a.value} under {names[0]}, absent under {names[1]}"
+                    f["misses"].append(_held(rule, a.subject, a.value, why, at=width))
+                elif b is None or a.why or b.why:
                     f["unjudged"].append(
-                        _held(rule, a[0], a[2], a[3] or b[3], at=width)
+                        _held(rule, a.subject, a.value, a.why or b.why, at=width)
                     )
-                elif probe.plain(a[2]) != probe.plain(b[2]):
-                    why = f"{a[2]} under {names[0]}, {b[2]} under {names[1]}"
-                    f["misses"].append(_held(rule, a[0], a[2], why, at=width))
+                elif probe.plain(a.value) != probe.plain(b.value):
+                    why = f"{a.value} under {names[0]}, {b.value} under {names[1]}"
+                    f["misses"].append(_held(rule, a.subject, a.value, why, at=width))
             for rest in under.values():
                 for b in rest:
                     f["_judged"] = True
-                    unread = b[3] in probe.UNREAD
                     why = (
-                        b[3]
-                        if unread
-                        else f"absent under {names[0]}, {b[2]} under {names[1]}"
+                        b.why
+                        if b.unread
+                        else f"absent under {names[0]}, {b.value} under {names[1]}"
                     )
-                    f["unjudged" if unread else "misses"].append(
-                        _held(rule, b[0], b[2], why, at=width)
+                    f["unjudged" if b.unread else "misses"].append(
+                        _held(rule, b.subject, b.value, why, at=width)
                     )
     return _answered(out)
 
