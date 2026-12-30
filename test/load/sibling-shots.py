@@ -3,8 +3,9 @@
 
 Runs the script's own main() in-process on a fixture from its suite, beside <busy> CPU busy loops at the
 lowest priority, with check-overlay-shot.py's stall on every page.screenshot() call. Prints the exit counts
-and each screenshot line's outcomes. An exit 5 with "Unable to capture screenshot" means that call needs
-page-shot.py's retake; none, over the stalled first shots the counts show, means it is not exposed.
+and each screenshot line's outcomes. A "failed:" outcome with "Unable to capture screenshot" means that line
+is exposed, and needs page-shot.py's retake where it has none; none, over the stalled first shots the counts
+show, means it is not. An exit 5 on a line with the retake means the retake was refused too.
 """
 
 import importlib.util

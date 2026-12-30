@@ -1,4 +1,3 @@
-import io
 import os
 import re
 import subprocess
@@ -18,6 +17,7 @@ SCRIPT = os.path.join(
 )
 sys.path.insert(0, os.path.dirname(SCRIPT))
 import siblings  # noqa: E402
+from refused_capture import RefusingPage  # noqa: E402
 
 NAVY, RED, CREAM = (20, 40, 120), (220, 60, 40), (245, 240, 230)
 BOX = (300, 140, 200, 120)
@@ -598,33 +598,11 @@ class OnAPage(Fixtures):
 
 
 class UncapturedScreenshot(unittest.TestCase):
-    class Page:
-        shots = 0
-
-        def set_content(self, html):
-            pass
-
-        def evaluate(self, script):
-            pass
-
-        def close(self):
-            pass
-
-        def screenshot(self, **options):
-            self.shots += 1
-            if self.shots == 1:
-                from playwright.sync_api import Error
-
-                raise Error(
-                    "Protocol error (Page.captureScreenshot): Unable to capture screenshot"
-                )
-            png = io.BytesIO()
-            Image.new("RGBA", (4, 4), NAVY).save(png, "PNG")
-            return png.getvalue()
-
-    def test_an_svg_the_browser_could_not_capture_is_drawn_again_811(self):
+    def test_an_svg_the_browser_could_not_capture_is_drawn_again_811_paired_with_test_a_screenshot_never_captured_still_raises(
+        self,
+    ):
         logo_check = siblings.load(os.path.dirname(SCRIPT), "check-logo.py")
-        page = self.Page()
+        page = RefusingPage(size=(4, 4), colour=NAVY)
         browser = types.SimpleNamespace(new_page=lambda **options: page)
         drawn = logo_check.render_svg(browser, "<svg/>", (4, 4), 1)
         self.assertEqual(drawn.getpixel((0, 0)), (*NAVY, 255))
