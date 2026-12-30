@@ -10,7 +10,8 @@ The first form asks one critic the questions of gate/look.txt, or gate/look-<n>.
 Before any child starts, it puts in the folder what the pass's questions need, and refuses the run where one is missing:
 gate_needs.py's NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
 and state shots itself (critic-facts.py), and copies the rest from <candidate>/: the images gate/plain-round.json lists bar slices-reduced/'s,
-parts/key*, sheet/, look/*/, exempt.txt and hidden-text.txt.
+parts/key*, look/*/, exempt.txt and hidden-text.txt, and sheet/ where a project's own question is asked or there is
+no other image.
 
 It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose paths are from the round folder:
 
@@ -19,12 +20,11 @@ It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose
     "examples": <critic-examples.js's output, or null>,
     "pages": { <candidate>: <its page: a path, or a url> },
     "not_made": { <candidate>: { <question id>: <why the candidate has nothing for it> } },
-    "by_hand": [<question id>],
-    "direction_cards": { <candidate>: <its direction card, where it has one> } }
+    "by_hand": [<question id>] }
 
 Three kinds of question stay with subagents, listed in gate/hand[-<n>].txt, and the confined critic is not asked them:
 one BY_HAND_WHERE_COUNTED names, where critic-facts.py counts that part on a candidate's page; one "by_hand" names, for
-what the page builds by script or shows only while it plays; and one neither NEEDS nor IMAGES_ALONE names.
+what the page builds by script or shows only while it plays; and a vault question NEEDS does not name.
 
 It writes gate/critic-a[-<n>].json for gate.js tally.
 
@@ -67,7 +67,6 @@ from critic_round import (
 from gate_inputs import make_facts
 from gate_needs import (
     BY_HAND_WHERE_COUNTED,
-    CARD_SETS,
     FACTS,
     IMAGES,
     MOTION,
@@ -94,7 +93,6 @@ FIELDS = (
     "pages",
     "not_made",
     "by_hand",
-    "direction_cards",
 )
 QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+)(?: \([^)]*\))?:")
 # https://github.com/lucmoseley/design-vault/blob/main/plugin/skills/design-round/scripts/gate.js
@@ -127,7 +125,7 @@ def read_inputs(folder, told):
     named = [inputs[f] for f in (*SHARED, "examples") if inputs[f]]
     gone = [
         f
-        for f in (*named, *inputs["project_rules"], *inputs["direction_cards"].values())
+        for f in (*named, *inputs["project_rules"])
         if not (folder / f).is_file()
     ]
     if gone:
@@ -211,14 +209,14 @@ def fill_candidate(folder, name, listed, out, *, needs, reasons, ends):
     for n, image in enumerate(images, 1):
         shutil.copy(image, out / "shots" / f"{n:02d}-{image.name}")
     source = folder / name
-    copy_globs(source, out, [n for n in needs if not n.startswith((MOTION, FACTS))])
+    copy_globs(source, out, [n for n in needs if not n.startswith(FACTS)])
     for need in needs:
         if need.startswith(FACTS):
             for end in ends:
                 copy_globs(
                     source / f"facts{end}", out / "facts", [need.removeprefix(FACTS)]
                 )
-    if MOTION in needs or not images:
+    if RULES in needs or not images:
         for f in sorted(source.glob("sheet/sheet-*.png")):
             (out / "motion").mkdir(exist_ok=True)
             shutil.copy(f, out / "motion" / f.name)
@@ -229,7 +227,7 @@ def fill_candidate(folder, name, listed, out, *, needs, reasons, ends):
 
 def missing_inputs(work, questions, reasons, shared=None):
     return [
-        f"{name}: {q} needs {need.replace('motion/', 'sheet/')}"
+        f"{name}: {q} needs {need}"
         for name, not_made in reasons.items()
         for q in questions
         if q not in not_made
@@ -265,12 +263,6 @@ def needed(asked, reasons):
     return {n for q in asked if q not in reasons for n in needs_of(q) or ()}
 
 
-def add_card(folder, inputs, name, out, *, asked):
-    if name in inputs["direction_cards"] and CARD_SETS & asked.keys():
-        card = folder / inputs["direction_cards"][name]
-        shutil.copy(card, out / "direction-card.md")
-
-
 def fill(folder, told, inputs, work, *, group, asked, end):
     fill_round(folder, told, inputs, work, asked=asked)
     if inputs["examples"]:
@@ -288,7 +280,6 @@ def fill(folder, told, inputs, work, *, group, asked, end):
             reasons=reasons[name],
             ends=(end,),
         )
-        add_card(folder, inputs, name, work / name, asked=asked)
     missing = missing_inputs(work, asked, reasons)
     if missing:
         raise RefusedError("no critic was run: " + "; ".join(missing))
@@ -481,7 +472,6 @@ def fill_recheck(folder, told, inputs, work, *, group, asked, driven, owed, n, n
                 ends=facts_ends(root / source),
             )
             copy_globs(root / source, out, ["exempt.txt"])
-        add_card(folder, inputs, name, work / "after" / name, asked=asked)
         lines += [f"- {name} {asked.get(q, q)}" for q in owed[name] if q != OTHERS]
     (work / "faults.txt").write_text("".join(f"{line}\n" for line in lines))
     if note:

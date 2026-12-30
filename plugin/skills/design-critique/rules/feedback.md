@@ -162,7 +162,7 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 ### vault.badge-kind
 - applies-when: web-surface; every small label beside or on an item: a count, a status, a category or other metadata
 - question: Does each small label take the part its content asks for: a count or metric in a badge, a status or other attribute that changes what a visitor does in a status label, descriptive metadata that only classifies or filters in a tag, with none of them made a link or a button and each status label an adjective, not a verb?
-- answered-by: look
+- answered-by: builder
 - writes: small label kind
 - yields-to: vault.function-code, level 2
 - source: Atlassian Design System, Badge (as read Nov 2026): "Use badges to represent numerical data such as counts and metrics"; Atlassian Lozenge (as read Nov 2026): "Use lozenges for workflow status, system state, priority, permissions", "Don't use lozenges for descriptive metadata that only classifies or categorizes — use a tag instead", "For tallies or scores, use a badge"; GOV.UK Design System, Tag (updated Feb 2026): "Tags are only used to indicate a status. Do not make a tag interactive", "Use adjectives (descriptive words) and not verbs"; strength: design-system guidance
@@ -177,7 +177,7 @@ Telling the visitor what happened or is happening: status, errors, loading, conf
 ### vault.count-badge
 - applies-when: web-surface; every mark of new or waiting items (unread, new, pending), and every count shown beside an item it describes (comments, replies, items)
 - question: Does each mark of new or waiting items show a number where the visitor needs the count, and a plain dot only where the count does not matter and the control's label already says what the dot marks, and does a count that describes its item sit as a plain number beside an icon naming what it counts?
-- answered-by: look
+- answered-by: builder
 - writes: count indicator form
 - yields-to: vault.tag-fill, level 2
 - source: MUI, React Badge (as read Nov 2026): "A dot badge does not show text or a number, so use it only when the surrounding UI makes the state clear, such as Online or Unread"; Red Hat Design System, Badge guidelines (as read Nov 2026): "Use a badge to reflect counts like number of objects, events, or unread items"; Android Developers, Badges (updated 10 Nov 2026): a badge for "the number of unread notifications" and to "highlight new content", and material-components-android BadgeDrawable (updated 8 Aug 2025), a small badge with no label and a large badge carrying a number; Refactoring UI, "Redesigning Laravel.io" (4 Oct 2017): "de-emphasize the comment count a bit by removing the dark background, and … add an icon to make it a little more clear what the number means"; strength: design-system guidance

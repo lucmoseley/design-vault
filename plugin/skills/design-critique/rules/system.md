@@ -35,7 +35,7 @@ Rules for the full site and the round: function codes, one look per function, th
 ### vault.borrowing
 - applies-when: web-surface; every part, against every other part on the page
 - question: Does each part show its function only by that function's own look, never one another kind of part keeps for itself (a static label shaped and filled like the button, a heading in the link colour, a fact in the filter chip's shape), with each distinct look meaning one function across the page?
-- answered-by: look
+- answered-by: builder
 - writes: look meaning
 - yields-to: none
 - source: GOV.UK Design System, Tag; Apple HIG, Color; NN/g, "Beyond Blue Links" (2015); WCAG 2.2 success criterion 3.2.4; the function walk's questions 4 and 5; strength: design-system guidance

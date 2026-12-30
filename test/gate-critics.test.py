@@ -48,14 +48,13 @@ GIVEN = {
     "brief_delta": None,
     "motion_kinds": None,
     "copy_bans": None,
-    "project_rules": [],
+    "project_rules": ["rules.md"],
     "examples": "examples.txt",
     "pages": {NAME: "page.html"},
     "not_made": {},
     "by_hand": [],
-    "direction_cards": {},
 }
-LOOK = """1. vault.colour-look: is colour never the only cue?
+LOOK = """1. manta.cue: is colour never the only cue?
    Applies to: every candidate
 2. vault.focus-colour (one-step-up): is the focus shown?
    Applies to: every candidate
@@ -66,15 +65,9 @@ SIGN_IN = """3. vault.sign-in: can it be signed in to?
 PARTS = """4. vault.affordance: does each part look as it acts?
    Applies to: every candidate
 """
-STYLES = """5. vault.text-style-count: is every style on the scale?
-   Applies to: every candidate
-"""
-MOVES = """6. vault.flow-look: does it flow?
-   Applies to: every motion
-"""
 DEALT = '1. The founder rejected: "too loud" — a\n2. The founder kept: "calm" — b\n'
 YES = {"answer": "Yes", "evidence": "the header, every window"}
-PAIR = {"vault.colour-look": YES, "vault.focus-colour": YES}
+PAIR = {"manta.cue": YES, "vault.focus-colour": YES}
 
 
 def said(answers, clashes=()):
@@ -93,6 +86,7 @@ class Round(unittest.TestCase):
         self.write("gate/gate-round.json", GIVEN)
         self.write("gate/look-1.txt", LOOK)
         self.write("brief.md", "the brief")
+        self.write("rules.md", "the scale")
         self.write("examples.txt", DEALT)
         self.write("page.html", "<p>page</p>")
         self.write(f"{NAME}/shots/art.png", "art")
@@ -162,13 +156,6 @@ class Refused(Round):
         )
         self.assertFalse((told.parent / "facts").exists())
 
-    def test_the_type_scale_question_needs_the_projects_rules(self):
-        self.write("gate/look-1.txt", STYLES)
-        self.assertIn("needs project-rules.md", self.call(said({}), code=1))
-        self.write("rules.md", "the scale")
-        self.write("gate/gate-round.json", GIVEN | {"project_rules": ["rules.md"]})
-        self.call(said({NAME: {"vault.text-style-count": YES}}))
-
     def test_a_round_file_missing_a_field_or_naming_no_such_file_is_refused(self):
         part = {k: v for k, v in GIVEN.items() if k != "copy_bans"}
         self.write("gate/gate-round.json", part)
@@ -204,11 +191,12 @@ class Refused(Round):
         told = self.call(said({NAME: PAIR}, clashes), code=1)
         self.assertIn("['clash 1', 'clash 2', 'clash 3']", told)
         two = {"answer": "yes", "evidence": "one\ntwo"}
-        told = self.call(said({NAME: PAIR | {"vault.colour-look": two}}), code=1)
+        told = self.call(said({NAME: PAIR | {"manta.cue": two}}), code=1)
         self.assertIn("critic a failed", told)
 
     def test_a_projects_own_question_needs_its_rules(self):
         self.write("gate/look-1.txt", "7. mmm-infra.task-first: is the task first?\n")
+        self.write("gate/gate-round.json", GIVEN | {"project_rules": []})
         told = self.call(said({}), code=1)
         self.assertIn("mmm-infra.task-first needs project-rules.md", told)
 
@@ -244,6 +232,7 @@ class Run(Round):
                 "brief.md",
                 "stand-ins.md",
                 "examples.md",
+                "project-rules.md",
                 f"{NAME}/shots/01-art.png",
                 f"{NAME}/facts/states-1.png",
                 f"{NAME}/facts/markup.txt",
@@ -253,7 +242,7 @@ class Run(Round):
         for flag in ("--restricted", "--safe-mode", "--strict-mcp-config"):
             self.assertIn(flag, self.calls()[0]["args"])
         got = self.read("gate/critic-a-1.json")
-        self.assertEqual(got["answers"][NAME]["vault.colour-look"]["answer"], "yes")
+        self.assertEqual(got["answers"][NAME]["manta.cue"]["answer"], "yes")
 
     def test_a_question_needing_the_page_driven_goes_to_a_hand_list(self):
         self.counts["passwords"] = 1
@@ -277,20 +266,27 @@ class Run(Round):
         self.call(said({NAME: PAIR}))
         self.assertEqual(self.calls(), [])
 
-    def test_a_motions_frames_reach_its_critic_with_or_without_stills(self):
-        self.write("gate/look-1.txt", MOVES)
+    def test_a_motion_with_no_still_images_reaches_its_critic_as_frames(self):
+        self.write("gate/look-1.txt", "1. manta.cue: is there a second cue?\n")
         self.write(f"{NAME}/sheet/sheet-desktop.png", "frames")
-        for asset, image in (
-            ("web-surface", "shots/art.png"),
-            ("motion", "sheet/sheet-desktop.png"),
+        listed = {NAME: [f"{NAME}/sheet/sheet-desktop.png"]}
+        told = PLAIN | {"asset": "motion", "candidates": listed, "ticket": "motion"}
+        self.write("gate/plain-round.json", told)
+        self.call(said({NAME: {"manta.cue": YES}}))
+        work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
+        self.assertTrue((work / "motion/sheet-desktop.png").exists())
+
+    def test_the_frames_reach_a_projects_own_question_beside_stills(self):
+        self.write(f"{NAME}/sheet/sheet-desktop.png", "frames")
+        for look, answers, given in (
+            (LOOK, PAIR, True),
+            ("1. vault.focus-colour: is the focus shown?\n", {"vault.focus-colour": YES}, False),
         ):
-            listed = {NAME: [f"{NAME}/{image}"]}
-            told = PLAIN | {"asset": asset, "candidates": listed, "ticket": asset}
-            self.write("gate/plain-round.json", told)
-            self.call(said({NAME: {"vault.flow-look": YES}}))
-            (self.folder / "gate/critic-a-1.json").unlink()
+            self.write("gate/look-1.txt", look)
+            self.call(said({NAME: answers}))
             work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
-            self.assertTrue((work / "motion/sheet-desktop.png").exists(), asset)
+            self.assertEqual((work / "motion/sheet-desktop.png").exists(), given)
+            (self.folder / "gate/critic-a-1.json").unlink()
 
     def test_the_reduced_versions_slices_reach_no_gate_critic(self):
         self.write(f"{NAME}/slices-reduced/slice-1.png", "still")
@@ -305,11 +301,11 @@ class Run(Round):
 
     def test_a_question_undeclared_or_named_by_hand_goes_to_the_hand_list(self):
         self.write("gate/look-1.txt", LOOK + "6. vault.load (script owed): quick?\n")
-        self.write("gate/gate-round.json", GIVEN | {"by_hand": ["vault.colour-look"]})
+        self.write("gate/gate-round.json", GIVEN | {"by_hand": ["manta.cue"]})
         self.call(said({NAME: {"vault.focus-colour": YES}}))
         hand = (self.folder / "gate/hand-1.txt").read_text()
         self.assertIn("vault.load", hand)
-        self.assertIn("vault.colour-look", hand)
+        self.assertIn("manta.cue", hand)
 
     def test_candidates_split_at_six_and_at_thirty_sheets(self):
         for counts, sizes in (([1] * 7, [6, 1]), ([20, 10, 1], [2, 1])):
@@ -331,26 +327,14 @@ class Run(Round):
             self.assertEqual(sorted(answers), sorted(names))
             (self.folder / "gate/critic-a-1.json").unlink()
 
-    def test_a_direction_card_reaches_only_the_questions_that_read_it(self):
-        self.write("card.md", "the card")
-        cards = {"direction_cards": {NAME: "card.md"}}
-        self.write("gate/gate-round.json", GIVEN | cards)
-        reading = [
-            (f"8. {q}: does it hold?\n", {q: YES}, True)
-            for q in sorted(gate_needs.CARD_SETS)
-        ]
-        for asked, answers, given in ((LOOK, PAIR, False), *reading):
-            self.write("gate/look-1.txt", asked)
-            self.call(said({NAME: answers}))
-            work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
-            self.assertEqual((work / "direction-card.md").exists(), given)
-            (self.folder / "gate/critic-a-1.json").unlink()
+def mended(answers):
+    return {"text": f"```json\n{json.dumps({'answers': answers})}\n```"}
 
 
-FAULT = f"{NAME}:vault.colour-look"
+FAULT = f"{NAME}:manta.cue"
 SCRIPTED = f"{NAME}:vault.clip"
 RECHECK = ("--recheck", "1", "--fault", FAULT, "--fault", SCRIPTED)
-GONE = {"vault.colour-look": YES, "others": YES}
+GONE = {"manta.cue": YES, "others": YES}
 
 
 def mended(answers):
@@ -377,7 +361,7 @@ class Recheck(Round):
         self.recheck(*[mended({NAME: GONE})] * 3)
         self.assertEqual(len(self.calls()), 3)
         prompt = self.calls()[0]["prompt"]
-        self.assertIn('"answers": {"v1-arches": {"vault.colour-look"', prompt)
+        self.assertIn('"answers": {"v1-arches": {"manta.cue"', prompt)
         work = pathlib.Path(self.calls()[0]["cwd"])
         self.assertEqual(
             (work / f"before/{NAME}/shots/01-art.png").read_text(), "old art"
@@ -432,7 +416,7 @@ class Recheck(Round):
         out = self.recheck(*[mended({NAME: {"others": YES}})] * 3)
         self.assertIn("subagents", out)
         hand = (self.folder / "gate/hand-recheck-1.txt").read_text()
-        self.assertIn(f"{NAME} 1. vault.colour-look", hand)
+        self.assertIn(f"{NAME} 1. manta.cue", hand)
 
     def test_the_answered_file_gate_js_takes_is_read(self):
         fixture = VAULT / "test/fixtures/gate/recheck/answered.json"
@@ -505,7 +489,7 @@ class Records(unittest.TestCase):
         self.assertEqual(
             [q for q in looks if gate_needs.needs_of(q) is None],
             [],
-            "give each its input in gate_needs.py's NEEDS or IMAGES_ALONE",
+            "give each its input in gate_needs.py's NEEDS",
         )
 
     def test_every_question_with_a_need_is_a_record_of_the_rules(self):
@@ -513,8 +497,6 @@ class Records(unittest.TestCase):
         records = {r.split("\n", 1)[0]: r for r in rules.split("\n### ")}
         for q in (
             *gate_needs.NEEDS,
-            *gate_needs.IMAGES_ALONE,
-            *gate_needs.CARD_SETS,
             *gate_needs.BY_HAND_WHERE_COUNTED,
         ):
             self.assertIn(q, records)

@@ -197,7 +197,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.type-width
 - applies-when: web-surface; every face with a width axis or width cuts
 - question: Is a narrow width kept to labels and dense cells, no condensed width in text read at a glance, and a wide width only in short headings and pull quotes with room for it?
-- answered-by: look
+- answered-by: builder
 - writes: font width
 - yields-to: vault.prose-width, level 2
 - source: Material 3 typography, Editorial treatments, width (28 Aug 2026); Google Fonts Knowledge, "Exploring width in type" and "How type influences readability" (2025); strength: design-system guidance
@@ -741,7 +741,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.text-style-count
 - applies-when: web-surface; all visible text on the page
 - question: Is every text style on the page (its face, size, weight and colour together) one of the site's named type-scale styles, with no one-off combination outside the scale and the lead or display sizes held to at most two elements a view?
-- answered-by: look
+- answered-by: builder
+- target: Set every text in one of the site's named type-scale styles (face, size, weight and colour together), with no one-off combination, and hold the lead and display sizes to at most two elements a view.
 - writes: text style set
 - yields-to: vault.face-roles, vault.weight-count, vault.text-steps, vault.heading-step, level 2
 - source: Apple HIG, Typography (alert date 16 Dec 2025), "Minimize the number of typefaces" and use the built-in text styles; GOV.UK Design System, Type scale (as read Nov 2026), "always start by using the existing typography styles. If you need to create a new style, align it with one of the points on the type scale", two of its eight points "Only used in exceptional circumstances"; GOV.UK Design System styles (as read Nov 2026), bold "sparingly", the lead paragraph "only use it once per page"; Android Developers, Material Design 3 in Compose (10 Nov 2026), "Your product will likely not need all 15 default styles from the Material Design type scale"; USWDS Typography (2024), other sizes "sparingly"; NN/g, Gordon, "Visual Hierarchy in UX" (2021), "Use no more than 3 sizes" and "Limit how many elements are big to a maximum of 2"; NN/g, Nielsen, homepage guideline 63 (2001), "Limit font styles and other text formatting"; Polaris, Using type (2024), the same body size everywhere hides key elements; strength: design-system and expert guidance, no study sets a count
@@ -835,7 +836,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.display-step
 - applies-when: web-surface; all text larger than the page title's heading size
 - question: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool, leaving aside big type that its direction card, or the brief for this one design, sets it to show, as in a style tile's type specimen?
-- answered-by: look
+- answered-by: builder
 - writes: display size use
 - yields-to: vault.brand-layer, vault.emphasis-cues, vault.text-style-count, level 2
 - source: IBM Carbon, Type sets (29 Sep 2026), display styles: "Do not use these styles inside a container", and Style strategies (as read Dec 2026), "Home pages and page headers or banners are two possibilities"; GOV.UK Design System, Type scale (as read Dec 2026), its 80 px point "Only used in exceptional circumstances"; Wear OS, Apply typography (27 Nov 2025), "short, highly glanceable hero information, significant metrics, confidence or expressive brand moments"; Red Hat, Choosing type (as read Dec 2026), "extremely limited use of extra large heading sizes"; strength: design-system guidance
@@ -1157,7 +1158,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.wordmark-legible
 - applies-when: identity or web-surface; every wordmark drawn, chosen or resized in the round
 - question: Can someone who has never met the name read every letter of the wordmark at the smallest size it is shown, whatever its style?
-- answered-by: look
+- answered-by: builder
 - writes: wordmark legibility
 - yields-to: vault.logo-unchanged, level 2
 - source: Whitenton, NN/g, "Website Logo Placement for Maximum Brand Recall" (21 Feb 2016), hotel names "written in difficult-to-decipher script were much less likely to be remembered at all", noticed while preparing a study and given without figures; Google Fonts Knowledge, "A checklist for choosing type" (as read Dec 2026), an elaborate script "might look great for a brand's logo"; asking that every letter be read at the smallest size is the house's reading; strength: expert observation

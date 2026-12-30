@@ -5,7 +5,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 ### vault.primary-action
 - applies-when: web-surface and has-cta; each view: the first screen and every screen below it, at desktop and phone width
 - question: Does each view hold at most one part that looks like its main action, with no other part matching or outweighing it?
-- answered-by: look
+- answered-by: builder
 - writes: primary action
 - yields-to: vault.action-colour
 - source: Apple HIG, Buttons; GOV.UK Design System, Button; NN/g, "Visual Hierarchy in UX" (2021); the function walk's question 6; strength: design-system guidance
@@ -118,7 +118,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 ### vault.button-icon
 - applies-when: web-surface; every button that carries an icon and a label
 - question: Does each button carry an icon only where the icon's meaning is well established, always beside a visible label?
-- answered-by: look
+- answered-by: builder
 - writes: button icon meaning
 - yields-to: vault.button-icon-side, vault.carry-act, level 2
 - source: Atlassian Button usage (as read Oct 2026): an icon "before or after the label", and "Most buttons don't need an icon. Use an icon … where the icon has a clear and well-established meaning"; material-components-android `CommonButton.md`: icons "on the leading side of the button, before the label text"; IBM Carbon Button usage (15 Oct 2026): icons in a labelled button are "right-aligned"; GOV.UK Design System, the start button's arrow after "Start now"; NN/g, Harley, "Icon Usability" (2014): "a text label must be present alongside an icon"; strength: design-system guidance
@@ -216,7 +216,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 ### vault.destructive-action
 - applies-when: web-surface; every button that deletes data or does what a visitor cannot easily undo
 - question: Does each destructive button take a secondary or text rung wherever it sits beside other actions, never the primary style even where it is the likeliest choice, with the danger hue on a filled button kept for the final confirmation of the loss, and a label naming that loss so the red is never its only cue?
-- answered-by: look
+- answered-by: builder
 - writes: destructive action style
 - yields-to: vault.destructive-fill, vault.dialog-default, level 2
 - source: Apple HIG, Buttons (updated 16 Dec 2025): "Don't assign the primary role to a button that performs a destructive action, even if that action is the most likely choice", since "people sometimes choose a primary button without reading it first", and "a destructive button uses the system red color"; GOV.UK Design System, Button, Warning buttons (as read Nov 2026): "Only use warning buttons for actions with serious destructive consequences that cannot be easily undone", "use another style of button for the initial call to action, and a warning button for the final confirmation", "Do not only rely on the red colour"; Refactoring UI, "7 Practical Tips for Cheating at Design" (20 Feb 2018), tip 7: a destructive action that is not the primary one takes "a secondary or tertiary button treatment", the "big, red, and bold styling" kept for a confirmation dialog; strength: design-system guidance
@@ -231,7 +231,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 ### vault.action-rung
 - applies-when: web-surface; every button that is not the view's main action: an alternative, a Cancel or Back, a same-page sub-task, an action inside a card, row, toolbar, dialog or side panel
 - question: Does each such button sit below the filled rung — an alternative on the tonal or outlined rung, a Cancel or Back beside a main action on the outlined rung (Cancel on the text rung where Back already holds it), a same-page sub-task on the outlined or text rung, and an action inside a card, row or toolbar on the text rung — with a filled button inside a dialog or side panel only for that surface's one main action?
-- answered-by: look
+- answered-by: builder
 - writes: emphasis rung per action kind
 - yields-to: vault.primary-action, vault.destructive-action, vault.carry-act
 - source: Carbon, Button usage (updated 15 Oct 2026, as read Nov 2026): secondary is "the negative action of the set, such as "Cancel" or "Back"", tertiary for "sub-tasks on a page where a primary button for the main and final action is present", ghost "ideal for supplementary actions" and "work well as a cancel button in progressive flows", "Primary buttons should only appear once per screen (not including the application header, modal dialog, or side panel)"; Atlassian, Button (as read Nov 2026): "Use a subtle button with a primary button for secondary actions", "Primary buttons should only appear once per area"; Material 3 via Material Web, Button (as read Nov 2026): outlined for "actions that are important, but aren't the primary action", text for "the lowest priority actions, especially when presenting multiple options"; Apple HIG, Buttons (updated 16 Dec 2025): "a less prominent style for the remaining ones"; strength: design-system guidance
@@ -279,7 +279,7 @@ Action controls: emphasis, size, labels, and how many a view holds. The form is 
 ### vault.button-place
 - applies-when: web-surface; every button, and every link styled as one
 - question: Does each button take the size its place gives it: a larger size only for a standalone key action (a start or hero call to action, a floating action), and a compact size only in dense rows and tight spaces?
-- answered-by: look
+- answered-by: builder
 - writes: button size
 - yields-to: vault.button-size, vault.target-size, vault.button-group-size, level 2
 - source: GOV.UK Design System, Button, Start buttons, "for the main call to action on your service's Start page", and govuk-frontend `button/_mixin.scss` (as read Nov 2026), the start button set at 24 px bold against the default 19 px; USWDS Button (as read Nov 2026): "Give an important action a distinctive style … Try using the usa-button--big variant"; Atlassian Button, "Consider button sizes in context" (as read Nov 2026): "large enough to interact with but not visually overwhelming. There is a compact button for tight spaces"; Material 3 Expressive buttons, five sizes from extra small to extra large (material-components-android CommonButton.md, as read Nov 2026); strength: design-system guidance
