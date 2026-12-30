@@ -69,10 +69,10 @@ down again: an element moving at a rate neither the page's nor none for the
 table's run of steps is parallax, a fault on text or a control, and a parallax
 layer whose animation or transition runs again on the second way down replays,
 unless it also runs with the page at rest (vault.parallax). Each stop is read
-once what its scroll started has ended, or 3 s later, and rated by where the
-page then stands: its animations, and each setTimeout due within 0.5 s of the
-scroll that is set in the two frames after it, outside any timer's callback, or
-from the callback of another such timeout. Motion from a later timer, a
+once what its scroll started has ended, or 3 s later: its animations, and each
+setTimeout due within 0.5 s of the scroll that is set in the two frames after
+it, outside any timer's callback, or from the callback of another such timeout.
+It is rated by where the page then stands. Motion from a later timer, a
 setInterval or a promise the callback awaits is not waited for. The declared
 carousel is watched on the page's clock, which moves only by the check's
 own steps: it must not advance at phone width, under the record's, and at

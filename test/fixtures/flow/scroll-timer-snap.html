@@ -23,7 +23,7 @@
   addEventListener('scroll', () => {
     clearTimeout(timer);
     if (snapped) { snapped = false; return; }
-    // guess, #762: a 120 px grid puts three 100 px steps in a row at 1.2 times the step
+    // guess, #762
     timer = setTimeout(() => {
       const top = Math.round(scrollY / 120) * 120;
       if (top === scrollY) return;
