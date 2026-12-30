@@ -141,6 +141,7 @@
 {"id":"R824-2","issue":824,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/824#issuecomment-8216704392","governs":["plugin/skills/design-round/scripts/layout-spacing.py"]}
 {"id":"R1014-1","issue":1014,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1014#issuecomment-8218345732","governs":["plugin/skills/design-round/references/gate-check.md"]}
 {"id":"R841-1","issue":841,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/841#issuecomment-8218367300","governs":[]}
+{"id":"R855-1","issue":855,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/855#issuecomment-8219325940","governs":[]}
 {"id":"R806-1","issue":806,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/806#issuecomment-8218969801","governs":[]}
 {"id":"R851-1","issue":851,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/851#issuecomment-8218450157","governs":[]}
 {"id":"R1016-1","issue":1016,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1016#issuecomment-8218697367","governs":["plugin/skills/design-round/SKILL.md","plugin/skills/design-round/references/gate-check.md"],"supersedes":["R941-1"]}
