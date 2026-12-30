@@ -1,1 +1,54 @@
-{}
+{
+	"library": [
+		"inspiration library",
+		"gallery.json",
+		"reference tags"
+	],
+	"image-generation": [
+		"image model",
+		"Higgsfield",
+		"render credits",
+		"GPT Image"
+	],
+	"spend": [
+		"spend ceiling",
+		"paid plan",
+		"subscription",
+		"real money"
+	],
+	"research-coverage": [
+		"coverage ledger",
+		"research survey",
+		"re-scan"
+	],
+	"client-work": [
+		"client review",
+		"client assets",
+		"client questions"
+	],
+	"design-theory": [
+		"design principles",
+		"design rules",
+		"House DNA",
+		"rule precedence"
+	],
+	"founder-attention": [
+		"ask the founder",
+		"founder's judgement",
+		"rating time",
+		"review link"
+	],
+	"critics": [
+		"critic",
+		"gate question",
+		"gate check",
+		"planted-fault"
+	],
+	"page-standards": [
+		"thresholds",
+		"call to action",
+		"text size",
+		"motion",
+		"viewport"
+	]
+}
