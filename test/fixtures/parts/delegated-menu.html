@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated menu</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  td, .row, p, button { padding: 12px }
+  .row { cursor: pointer }
+</style>
+<div id="menu"><span>Where to</span> <a href="#rooms">Rooms</a></div>
+<p id="rooms">Open every day.</p>
+<button>Book a bed</button>
+<script>document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) document.getElementById('menu').hidden = true; });</script>

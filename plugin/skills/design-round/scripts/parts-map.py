@@ -17,15 +17,29 @@ part:
   element holding every other part a visitor can act on, or on one that holds
   any such part and itself shows no pointer cursor, as a pane does that hands
   its clicks to the buttons in it. A clickable card that holds a button and
-  shows no pointer cursor reads the same, so it passes vault.one-target. What
-  only a delegated listener acts on, such as a table's clickable rows, is not
-  seen as actable;
+  shows no pointer cursor reads the same, so it passes vault.one-target. What a
+  listener above it acts on, such as a table's clickable row, is found by
+  probe clicks (below) and counted as if the listener were its own;
 - every part a visitor cannot act on that could look as if they can: an
   element holding text and no actable part that sets `cursor: pointer`, draws
   its own box (a fill unlike what is behind it, an edge on all four sides, or
   a shadow) narrower than the page, is underlined, is matched by a `:hover`
   rule, or sets text in a colour a link on the page has that is not the
   page's commonest text colour.
+
+Where the page listens on the window, the document or an element with others
+inside it, each width is loaded once more, its requests refused and the
+measured load left alone, and each shown element outside the native controls
+is sent the events that count as acting. An element is acted on by delegation
+where a handler tests it and the test comes out true: `closest` returns it,
+`matches` or `classList.contains` is true of it, or a `dataset`,
+`getAttribute` or `hasAttribute` read finds a value on it. It counts only
+where it holds or is the event's target and sits strictly inside what is
+listening, never the body or the root. The handler is stopped there, before it
+acts. Not seen: a handler that identifies its element another way (`tagName`,
+`id`, `parentNode`, jQuery's delegated matching of a class). Read as acting:
+an element a handler matches only to ignore, where it holds no other part. A
+handler that matches nothing runs to its end in that load.
 
 What a closed <details> holds, all but its first <summary>, is not drawn, so
 it is no part.
@@ -117,7 +131,87 @@ LISTEN_JS = r"""
   const add = EventTarget.prototype.addEventListener;
   EventTarget.prototype.addEventListener = function (type, ...rest) {
     if (TYPES.has(type) && this instanceof Element) this.__partsMapClick = true;
+    if (TYPES.has(type) && (this === window || this === document)) window.__partsMapAbove = true;
     return add.call(this, type, ...rest);
+  };
+})();
+""".replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
+
+ABOVE_JS = r"""
+() => !!window.__partsMapAbove || [window, document, ...document.querySelectorAll('*')].some((n) =>
+  (!(n instanceof Element) || n.firstElementChild) && (n.__partsMapClick || ACT_EVENTS_JSON.some((k) => typeof n['on' + k] === 'function')))
+""".replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
+
+PROBE_JS = r"""
+(() => {
+  const STOP = {};
+  const contains = Node.prototype.contains;
+  const lists = new WeakMap();
+  const found = new Set();
+  let target = null;
+  const acted = (el) => {
+    const by = window.event?.currentTarget;
+    if (!target || !by || el === document.body || el === document.documentElement || !contains.call(el, target)) return;
+    if (by !== window && by !== document && (by === el || !contains.call(by, el))) return;
+    found.add(el);
+    throw STOP;
+  };
+  const watch = (name, test) => {
+    const real = Element.prototype[name];
+    Element.prototype[name] = function (...args) {
+      const got = real.apply(this, args);
+      if (test(got)) acted(name === 'closest' ? got : this);
+      return got;
+    };
+  };
+  watch('closest', (got) => got !== null);
+  watch('matches', (got) => got);
+  watch('getAttribute', (got) => got !== null);
+  watch('hasAttribute', (got) => got);
+  const has = DOMTokenList.prototype.contains;
+  DOMTokenList.prototype.contains = function (token) {
+    const got = has.call(this, token);
+    if (got && lists.has(this)) acted(lists.get(this));
+    return got;
+  };
+  const wrap = (proto, name, give) => {
+    const real = Object.getOwnPropertyDescriptor(proto, name);
+    Object.defineProperty(proto, name, { ...real, get() { return give(this, real.get.call(this)); } });
+  };
+  wrap(Element.prototype, 'classList', (el, list) => { lists.set(list, el); return list; });
+  const reading = (el, data) => new Proxy(data, {
+    get: (all, key) => {
+      const got = Reflect.get(all, key);
+      if (got !== undefined && Object.hasOwn(all, key)) acted(el);
+      return got;
+    },
+  });
+  wrap(HTMLElement.prototype, 'dataset', reading);
+  wrap(SVGElement.prototype, 'dataset', reading);
+  for (const [type, key] of [['error', 'error'], ['unhandledrejection', 'reason']]) {
+    addEventListener(type, (e) => {
+      if (e[key] !== STOP) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+  }
+  const kindOf = (type) => (type.startsWith('pointer') ? PointerEvent : type.startsWith('touch') ? window.TouchEvent || Event : MouseEvent);
+  window.__partsMapProbe = () => {
+    window.open = () => null;
+    const NATIVE = 'a[href], button, input, select, textarea, summary, iframe';
+    const pathOf = (el) => { const p = []; for (let e = el; e.parentElement; e = e.parentElement) p.unshift([...e.parentElement.children].indexOf(e)); return p; };
+    const paths = new Map([...document.body.querySelectorAll('*')]
+      .filter((el) => !el.closest(NATIVE) && !el.closest('svg') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map((el) => [el, pathOf(el)]));
+    for (const el of paths.keys()) {
+      for (const type of ACT_EVENTS_JSON) {
+        const event = new (kindOf(type))(type, { bubbles: true, cancelable: true, composed: true });
+        target = el;
+        el.dispatchEvent(event);
+        target = null;
+      }
+    }
+    return [...found].map((el) => paths.get(el)).filter(Boolean);
   };
 })();
 """.replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
@@ -145,7 +239,8 @@ MAP_JS = (
   };
   const all = [...document.body.querySelectorAll('*')].filter((el) => !el.closest('svg') || el.localName === 'svg');
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
-  const marked = all.filter((el) => (el.matches(ACTION) || listened(el)) && !disabled(el) && shown(el));
+  const delegated = new Set((window.__partsMapDelegated || []).map((path) => path.reduce((e, i) => e?.children[i], document.documentElement)));
+  const marked = all.filter((el) => (el.matches(ACTION) || listened(el) || delegated.has(el)) && !disabled(el) && shown(el)); // ruling:R925-1
   const showsPointer = (el) => /(^|\s)pointer$/.test(css(el).cursor);
   const holdsPart = (el) => marked.some((o) => o !== el && el.contains(o));
   const holdsEveryPart = (el) => marked.every((o) => el.contains(o));
@@ -561,6 +656,11 @@ def mapped(browser, at):
                 )
             )
             conditions.settle(page)
+            if page.evaluate(ABOVE_JS):
+                page.evaluate(
+                    "(paths) => { window.__partsMapDelegated = paths; }",
+                    delegated(browser, at, width),
+                )
             pages.append(page)
             found.append((name, page.evaluate(MAP_JS)))
         parts = number(found)
@@ -570,6 +670,19 @@ def mapped(browser, at):
             page_shot.save(page, os.path.join(at.out, f"key-{name}.png"))
             page.evaluate(UNKEY_JS)
         return found
+
+
+def delegated(browser, at, width):
+    with conditions.open_page(
+        browser,
+        at.url,
+        width=width,
+        timeout=at.timeout,
+        init_scripts=(PROBE_JS,),
+    ) as page:
+        conditions.settle(page)
+        page.route("**/*", lambda route: route.abort())
+        return page.evaluate("() => window.__partsMapProbe()")
 
 
 def ids_at(parts, got):
