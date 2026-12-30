@@ -198,8 +198,6 @@ vault.phone-link | css:[data-vault-phone] | attr:data-vault-phone | matches ^([^
 vault.phone-link | css:[data-vault-phone] | attr:data-vault-phone-same | = 1
 end
 
-# Head tags. A page nobody should find by search or share carries
-# data-vault-unlisted.
 vault.served-html | css::root:not([data-vault-unlisted]) | attr:data-vault-js-only | absent
 
 when css::root:not([data-vault-unlisted])
