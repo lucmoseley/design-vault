@@ -9,6 +9,7 @@
   "test/check-clip.test.py": 2,
   "test/check-cross.test.py": 75,
   "test/check-dom.test.py": 200,
+  "test/detect-page.test.py": 2,
   "test/check-flow-records.test.py": 126,
   "test/check-flow.test.py": 28,
   "test/check-frames.test.py": 188,

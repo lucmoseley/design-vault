@@ -51,6 +51,7 @@ vault.column-baselines | column-lines | none
 vault.sibling-gap | sibling-gap | small 4-16, larger 12-32, links 16-40
 vault.control-padding | control-padding | badge 4-12 by 0-8, icon button 4-12, field 4-16, cell 4-20 by 4-16, inner 4-8
 vault.box-padding | box-padding | least 12, dense 8-16, compact 12-16, card 16-24, dialog 24-48
+vault.text-tracks | text-tracks | none
 vault.gutter-width | gutter-width | like 8-24 under 600, else 12-32, pictures from 2, unlike 12-80
 vault.side-margin | side-margin | 15-24 under 600, 16-32 under 1024, else from 24
 vault.column-span | column-span | text 8/12, side 3-4 of 12, from 1024
