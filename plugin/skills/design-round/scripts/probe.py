@@ -78,6 +78,9 @@ READS, one value per element:
                        caption, td, th, pre or h1-h6 nested in it and is not
                        clipped to nothing; text in a nested div or inline
                        element is its own
+  passage-lines        the lines of its longest passage, the most lines of its
+                       own text that run on from one to the next; a br, a block
+                       or a badge ends one
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
   ground, backdrop     the colour painted behind its text, every ancestor's
@@ -161,8 +164,9 @@ READS, one value per element:
                        the table's grid column, colspan and rowspan counted; a
                        cell across several is in the first of them whose
                        one-column cells give its value, else the first
-A read may start parent, prev, next, body or root to read that element
-instead, prev and next the element siblings either side, and two
+A read may start parent, prev, next, body, root or passage to read that element
+instead, prev and next the element siblings either side and passage the block
+that sets its longest passage, itself or a block in it, and two
 reads may be joined by per, minus or times: style:line-height per
 style:font-size. Two decl: colours may be joined by on, the first's WCAG
 contrast over the second; a translucent second is composited onto both black
@@ -293,6 +297,7 @@ KEYWORD_READS = (
     "lines",
     "own-lines",
     "measure",
+    "passage-lines",
     "hyphen-run",
     "screens",
     "height",
@@ -351,7 +356,7 @@ TEXT_READS = (
     "decl",
 )
 SHEET_READS = {"decl", "media", "selector", "image-only"}
-SCOPES = ("self", "parent", "prev", "next", "body", "root")
+SCOPES = ("self", "parent", "prev", "next", "body", "root", "passage")
 COMBINE = ("per", "minus", "times", "on")
 WITHIN = ("parent", "column", "ground")
 PIXEL_STATS = ("chroma-share",)
@@ -665,7 +670,7 @@ def _ref(text, required=False):
         return Ref(None, read, text, False)
     if required:
         raise TableError(
-            "within N% of wants a read: self, parent, prev, next, body, root, all of (…) or one of (…)"
+            "within N% of wants a read: self, parent, prev, next, body, root, passage, all of (…) or one of (…)"
         )
     return None
 
@@ -1148,8 +1153,16 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     walk(el, open());
     return runs;
   };
+  // guess, #932
+  const LARGER = 1.3;
+  const blockOf = (node, el) => {
+    let at = node.parentElement;
+    while (at !== el && flowOf(at, getComputedStyle(at)) === 'inline') at = at.parentElement;
+    return at;
+  };
   const lineInfo = (el, own) => {
     const lines = new Map();
+    const ends = new Map();
     const breaks = new Set();
     const runs = textRuns(el, own);
     const topsOf = runs.map(() => new Set());
@@ -1162,6 +1175,7 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
         const boxes = [...range.getClientRects()].filter((b) => b.width > 0);
         if (!boxes.length) continue;
         const tops = [...new Set(boxes.map((b) => Math.round(b.top)))];
+        for (const b of boxes) ends.set(Math.round(b.top), Math.max(b.bottom, ends.get(Math.round(b.top)) ?? 0));
         for (const t of tops) {
           topsOf[n].add(t);
           if (!lines.has(t)) lines.set(t, 0);
@@ -1175,8 +1189,10 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     const lineAt = new Map();
     for (const t of [...lines.keys()].sort((a, b) => a - b)) {
       const last = merged[merged.length - 1];
-      if (last && t - last.top < half) { last.chars += lines.get(t); last.broken ||= breaks.has(t); }
-      else merged.push({ top: t, chars: lines.get(t), broken: breaks.has(t) });
+      const end = ends.get(t);
+      const smallerBeside = last && (last.end - last.top) >= LARGER * (end - t) && end <= last.end;
+      if (last && (t - last.top < half || smallerBeside)) { last.chars += lines.get(t); last.broken ||= breaks.has(t); last.end = Math.max(last.end, end); }
+      else merged.push({ top: t, end, chars: lines.get(t), broken: breaks.has(t) });
       lineAt.set(t, merged.length - 1);
     }
     const full = new Set(topsOf.flatMap((tops) => {
@@ -1184,9 +1200,12 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
       return at.filter((n) => n < Math.max(...at));
     }));
     const counts = [...full].map((n) => merged[n].chars).sort((a, b) => a - b);
+    const depths = topsOf.map((tops) => new Set([...tops].map((t) => lineAt.get(t))).size);
+    const deepest = Math.max(0, ...depths);
+    const passage = deepest ? blockOf(runs[depths.indexOf(deepest)][0], el) : null;
     let run = 0, best = 0;
     for (const l of merged) { run = l.broken ? run + 1 : 0; best = Math.max(best, run); }
-    return { lines: merged.length, measure: counts.length ? counts[Math.floor(counts.length / 2)] : null, run: best };
+    return { lines: merged.length, measure: counts.length ? counts[Math.floor(counts.length / 2)] : null, run: best, passage, passageLines: deepest };
   };
   const loadedFaces = () => [...document.fonts].filter((f) => f.status === 'loaded');
   const family = (cs) => cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
@@ -1270,7 +1289,8 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     return shares.length ? fixed(Math.min(...shares)) : 0;
   };
   const one = (el, read, cs, info) => {
-    const target = { parent: el.parentElement, prev: el.previousElementSibling, next: el.nextElementSibling, body: document.body, root: document.documentElement }[read.scope] ?? (read.scope === 'self' ? el : null);
+    const passage = () => (info['self own-lines'] ??= lineInfo(el, true)).passage;
+    const target = read.scope === 'passage' ? passage() : { parent: el.parentElement, prev: el.previousElementSibling, next: el.nextElementSibling, body: document.body, root: document.documentElement }[read.scope] ?? (read.scope === 'self' ? el : null);
     if (!target) return { value: null };
     const tcs = target === el ? cs : getComputedStyle(target);
     const lines = () => (info[`${read.scope} lines`] ??= lineInfo(target, false));
@@ -1297,6 +1317,7 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
       case 'lines': return { value: lines().lines };
       case 'own-lines': return { value: ownLines().lines };
       case 'measure': return { value: ownLines().measure };
+      case 'passage-lines': return { value: ownLines().passageLines };
       case 'hyphen-run': return { value: lines().run };
       case 'screens': return { value: fixed(target.getBoundingClientRect().height / innerHeight) };
       case 'height': return { value: `${fixed(target.getBoundingClientRect().height)}px` };
