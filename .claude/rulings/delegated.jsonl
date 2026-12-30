@@ -173,3 +173,4 @@
 {"id":"R932-3","issue":932,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/932#issuecomment-8234553064","governs":["plugin/skills/design-round/scripts/check-style.table"],"supersedes":["R932-2"]}
 {"id":"R974-1","issue":974,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/974#issuecomment-8234082750","governs":[]}
 {"id":"R1035-1","issue":1035,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1035#issuecomment-8237663938","governs":["docs/practice/test-design-and-reliability.md#4. Testing a rule that judges pages"]}
+{"id":"R1036-1","issue":1036,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1036#issuecomment-8238397562","governs":[]}
