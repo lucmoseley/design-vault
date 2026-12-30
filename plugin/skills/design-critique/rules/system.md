@@ -243,23 +243,6 @@ Rules for the full site and the round: function codes, one look per function, th
 - ledger: IMG-161
 - status: live
 
-### vault.logo-link-name
-- applies-when: web-surface; a logo that links to the home page
-- question: Does a logo that links home have an accessible name, on its link or its image?
-- answered-by: script
-- writes: home-link logo name presence
-- yields-to: none
-- source: WCAG 2.2 success criteria 1.1.1 Non-text Content and 2.4.4 Link Purpose (In Context); W3C WAI Images Tutorial, "Functional images", example 1: a logo linking to the home page takes "W3C home" because "its primary function is to link to the homepage"; Atlassian Design System, Logo, usage, accessibility (as read Oct 2026): always include the brand name, never the word "logo", "Go to the Atlassian home page"; strength: WCAG 2.2 A
-- era: timeless
-- owner: vault
-- stage: treatment
-- target: Give a logo that links home the organisation's name and "home" as its alt text or link name.
-- script: check-markup.py, with the logo part declared
-- parts: logo
-- reasons: design-critique/references/markup-and-navigation.md#names-match-what-is-shown
-- ledger: IMG-170
-- status: live
-
 ### vault.logo-link-words
 - applies-when: web-surface; a logo that links to the home page
 - question: Does the accessible name of a logo that links home name the organisation and where the link goes, never "logo" or a file name?
@@ -399,4 +382,20 @@ Rules for the full site and the round: function codes, one look per function, th
 - target: Mix eras or styles only on purpose, at a first impression or an entry point in the brand layer, one aesthetic leading, and hold the rest of that part constant; keep working views to one aesthetic.
 - reasons: design-critique/references/tone.md#mixed-aesthetics
 - ledger: NEW1-15
+- status: live
+
+### vault.aria-valid
+- applies-when: web-surface; every ARIA role and attribute
+- question: Does every ARIA role and attribute exist, sit where it is allowed, and have the values, parents and children it needs?
+- answered-by: script
+- writes: ARIA validity
+- yields-to: none
+- source: W3C WAI-ARIA 1.2 (2023) and ARIA in HTML; WCAG 2.2 success criterion 4.1.2 Name, Role, Value; strength: WCAG 2.2 A
+- era: timeless
+- owner: vault
+- stage: function
+- target: Use only roles and attributes WAI-ARIA defines, on elements that allow them, with the values, parents and children each needs.
+- script: check-markup.py
+- reasons: design-critique/references/markup-and-navigation.md#aria-is-valid
+- ledger: none
 - status: live
