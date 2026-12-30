@@ -185,7 +185,7 @@ def pixels(shot, rect):
 def ink_mask(back, black, white):
     if not back.shape == black.shape == white.shape:
         return _paired(back, back, lambda a, _: np.ones(a.shape[:2], dtype=bool))
-    return _paired(black, white, lambda a, b: (a != b).any(axis=-1))
+    return _paired(black, white, changed)
 
 
 def _paired(a, b, f):
@@ -219,6 +219,13 @@ def text_reading(shot, ink, text, floors, *, held=()):
         [pixels(shot, r)[m] for r, m in zip(text["rects"], masks, strict=True)]
     )
     if not len(behind):
+        # guess, #876: a glyph edge pixel half covered
+        if 0 < alpha * 255 <= 2 * PAINT_NOISE:
+            return (
+                None,
+                f"{text['subject']} is drawn too faint for its glyphs to be told from redraw noise",
+                None,
+            )
         return None, None, None
     seen = alpha * np.array(rgb, dtype=float) + (1 - alpha) * behind
     ratios = colour_space.contrast(seen, behind)
