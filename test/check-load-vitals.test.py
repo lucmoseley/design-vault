@@ -290,4 +290,5 @@ class Files(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main(workers=child.CHROMIUM_WORKERS)
+    # measured: input delay read over 200 ms at 4 workers, lander run 52772673133, #915
+    child.main(workers=2)
