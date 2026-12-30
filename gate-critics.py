@@ -81,7 +81,7 @@ QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+)(?: \([^)]*\))?:")
 EXAMPLES = re.compile(r"^## Critic (\w)\n(.*?)(?=^## Critic |\Z)", re.M | re.S)
 # https://github.com/lucmoseley/design-vault/blob/main/plugin/skills/design-round/scripts/gate.js
 CLASH_QUOTES = 2
-CRITIC = "a" # ruling:R963-1
+CRITIC = "a"  # ruling:R963-1
 GROUP = runner.GATE_GROUP
 SHEETS = runner.SHEETS_PER_DISPATCH
 

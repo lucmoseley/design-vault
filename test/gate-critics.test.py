@@ -222,7 +222,9 @@ class Refused(Round):
 
 
 class Run(Round):
-    def test_one_critic_gets_what_its_questions_need_and_the_first_set_of_examples(self):
+    def test_one_critic_gets_what_its_questions_need_and_the_first_set_of_examples(
+        self,
+    ):
         self.call(said({NAME: PAIR}))
         folders = [pathlib.Path(c["cwd"]) for c in self.calls()]
         self.assertEqual(len(folders), 1)

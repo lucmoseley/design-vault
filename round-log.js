@@ -45,7 +45,6 @@ const isCount = (value) => Number.isInteger(value) && value >= 0;
 const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const ANSWERS = ["yes", "no", "unsure"];
 
-// Null where first_settle is mis-shaped, else what it counts: all, and those the settle critic answered Yes or No.
 function firstSettle(value) {
   if (!isObject(value)) return null;
   let all = 0;

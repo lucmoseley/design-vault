@@ -879,7 +879,9 @@ def gate_job(run, load, n, *, group):
     owed = {c: f for c, f in folders.items() if not (f / "result.json").exists()}
     with ThreadPoolExecutor(len(owed)) as pool:
         jobs = [
-            pool.submit(gate_repeat, run, load, n, group=group, critic=c, out=out, env=env)
+            pool.submit(
+                gate_repeat, run, load, n, group=group, critic=c, out=out, env=env
+            )
             for c, out in owed.items()
         ]
     said = [job.result() for job in jobs]
