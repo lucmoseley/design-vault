@@ -1611,7 +1611,8 @@ class Records(unittest.TestCase):
 
     def test_a_pane_level_with_a_title_or_off_its_neighbours_top_fails_822(self):
         got = self.assert_each_plant_fails(
-            "pane-top-fault", {"vault.pane-top-line": ["f-title-pane", "f-offset-section"]}
+            "pane-top-fault",
+            {"vault.pane-top-line": ["f-title-pane", "f-offset-section"]},
         )
         self.assertEqual(len([r for r in got["ranges"] if r["kind"] == "pane-top"]), 2)
 
