@@ -1,13 +1,4 @@
 #!/usr/bin/env python3
-"""Run the pinned impeccable's browser detector on a candidate, starting no
-server.
-
-    python3 detect-page.py --impeccable <skill base> --viewport 390x844 <page>
-
-<page> is a file's path or an http URL. Prints the detector's JSON: exit 0 with
-no primary finding, 2 with some, and 1, printing none, where the page was not
-scanned."""
-
 import argparse
 import os
 import subprocess
@@ -27,9 +18,10 @@ def not_scanned(why):
 
 def main():
     p = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+        description="Run impeccable's browser detector on a page, starting no server. "
+        "Exit 0: no primary finding. 2: findings. 1: the page was not scanned."
     )
-    p.add_argument("page")
+    p.add_argument("page", help="a file's path or an http URL")
     p.add_argument("--impeccable", required=True)
     p.add_argument("--viewport", required=True)
     args = p.parse_args()
@@ -38,7 +30,7 @@ def main():
     try:
         from playwright.sync_api import sync_playwright
     except ImportError:
-        return not_scanned(runner.INSTALL_HINT)
+        sys.exit(not_scanned(runner.INSTALL_HINT))
     with sync_playwright() as play:
         browser = play.chromium.executable_path
     launcher = os.path.join(args.impeccable, "scripts", "impeccable")
