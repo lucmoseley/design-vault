@@ -481,6 +481,7 @@ test("a live record outside the pinned gate map that is not the builder's or the
     "vault.sibling-gap": "script",
     "vault.control-padding": "script",
     "vault.box-padding": "script",
+    "vault.text-tracks": "script",
     "vault.gutter-width": "script",
     "vault.side-margin": "script",
     "vault.grid-across-pages": "look",

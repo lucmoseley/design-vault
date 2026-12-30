@@ -1,6 +1,5 @@
 <!doctype html>
-<!-- A 1000 ms frame loop ended by the clock that holds the browser 450 ms every
-     frame, so it writes 4 frames, under REWRITE_FRAMES (#617). -->
+<!-- #617 -->
 <html><body>
 <div id="waapi" style="width:40px;height:40px;background:#333"></div>
 <div id="loop" style="width:40px;height:40px;background:#333"></div>
@@ -10,9 +9,9 @@ const loop = document.getElementById("loop");
 let first = null;
 requestAnimationFrame(function tick(now) {
   if (first === null) first = now;
-  const t = Math.min(1, (now - first) / 1000);
+  const t = Math.min(1, (now - first) / 500);
   const held = performance.now();
-  while (performance.now() - held < 450);
+  while (performance.now() - held < 225);
   loop.style.transform = `translateX(${300 * t}px)`;
   if (t < 1) requestAnimationFrame(tick);
 });

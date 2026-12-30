@@ -66,7 +66,6 @@ CHECKS = {
         (),
     ),
     "optical": Check(r"none", _none, ()),
-    "pane-top": Check(r"none", _none, ()),
     "table-width": Check(r"none", _none, ()),
     "table-narrow": Check(r"none", _none, ()),
     "button-stack": Check(r"none", _none, ()),
@@ -174,6 +173,7 @@ CHECKS = {
         ),
         (),
     ),
+    "text-tracks": Check(r"none", _none, ()),
     "side-margin": Check(
         rf"{NUMBER}-{NUMBER} under {NUMBER}, {NUMBER}-{NUMBER} under {NUMBER}, else from {NUMBER}",
         _numbers(
@@ -218,8 +218,8 @@ def parse_value(mode, value):
 def missing(mode, parts, brief):
     for need in CHECKS[mode].needs:
         kind, _, name = need.partition(":")
-        if kind == "part" and not parts.get(name):
-            return f"no {name} part declared with a selector (--parts)"
+        if kind == "part" and name not in parts:
+            return f"no {name} part declared, by selector or null (--parts)"
         if kind == "brief" and name not in brief:
             return f"no --brief {name}= given"
     return None
@@ -698,50 +698,6 @@ READ_JS = (
         seen.add('grid-lines');
         const cr = box(c);
         if (!onLine(cr.left) || !onLine(cr.right)) fault('grid-lines', label(c), `runs ${px(cr.left)}–${px(cr.right)} across, off the column lines of ${label(g)}'s grid`);
-      }
-    }
-  }
-
-  if (on('pane-top')) {
-    const SECTION = 'section, article, aside, [role="complementary"], [role="region"]';
-    const NOT_CONTENT = 'nav, [role="navigation"], button, [role="button"]';
-    const pane = (el) => {
-      if (!drawn(el) || el.matches('header, footer') || /absolute|fixed/.test(css(el).position) || (parts.hero && el.matches(parts.hero))) return false;
-      const text = textNodes(el);
-      return text.length > 0 && !el.matches(NOT_CONTENT) && !text.every((n) => n.parentElement.closest(NOT_CONTENT));
-    };
-    const centred = (el) => {
-      const own = css(el).alignSelf;
-      return /center|end/.test(/^(auto|normal)$/.test(own) ? css(el.parentElement).alignItems : own);
-    };
-    const titles = [...document.querySelectorAll('h1')].filter(drawn);
-    for (const h of titles) {
-      const header = h.closest('header');
-      for (let col = h; col !== document.body; col = col.parentElement) {
-        const title = header && col.contains(header) ? header : h;
-        if (title === h && header && header.contains(col)) continue;
-        const end = box(title).bottom;
-        if (!textBoxes(col).some((r) => r.top >= end - EDGE)) continue;
-        for (const n of col.parentElement.children) {
-          if (n === col || !pane(n) || !beside(box(n), box(col)) || centred(n) || centred(col)) continue;
-          seen.add('pane-top');
-          if (box(n).top < end - EDGE && box(n).bottom > end + EDGE) fault('pane-top', label(n), `starts level with the title in ${label(col)}, ${px(end - box(n).top)} above the content under it`);
-        }
-      }
-    }
-    for (const g of all) {
-      if (!/grid|flex/.test(css(g).display)) continue;
-      const kids = [...g.children].filter(drawn);
-      const sections = kids.filter((k) => k.matches(SECTION) && pane(k) && !(parts.card && k.matches(parts.card)));
-      for (const a of sections) {
-        for (const b of sections) {
-          if (!beside(box(a), box(b))) continue;
-          seen.add('pane-top');
-          const by = box(b).top - box(a).top;
-          if (by <= EDGE || centred(a) || centred(b) || titles.some((h) => a.contains(h))) continue;
-          const laterRow = kids.some((c) => c !== b && box(c).bottom <= box(b).top + EDGE && box(c).left < box(b).right - EDGE && box(c).right > box(b).left + EDGE && vOverlap(box(c), box(a)));
-          if (!laterRow) fault('pane-top', label(b), `starts ${px(by)} below ${label(a)} beside it`);
-        }
       }
     }
   }

@@ -49,6 +49,7 @@ SPACING_MODES = (
     "sibling-gap",
     "control-padding",
     "box-padding",
+    "text-tracks",
     "gutter-width",
     "side-margin",
     "column-span",
@@ -79,7 +80,6 @@ RECORD_FACTS = [
 ]
 PHONE_AND_DESK = ["--widths", "320-1280", "--step", "960", "--records"]
 FOCAL_BOX = "1100,350,200,200"
-WIDE = ["--widths", "1200-1200", "--records"]
 RUNS = {
     "overflow": ("overflow.html", ["--widths", "320-620"]),
     "nested": ("nested.html", ["--widths", "320-620"]),
@@ -210,9 +210,6 @@ RUNS = {
         [*RECORDS, "--parts", os.path.join(FIXTURES, "tier01-gaps-parts.json")],
     ),
     "hidden-labels": ("hidden-labels.html", PHONE),
-    "pane-top-fault": ("pane-top-fault.html", WIDE),
-    "pane-top-passes": ("pane-top-passes.html", WIDE),
-    "pane-top-none": ("pane-top-none.html", WIDE),
     "cut-labels": ("cut-labels.html", PHONE),
     "hidden-headings": (
         "hidden-headings.html",
@@ -1346,7 +1343,7 @@ class RecordUnits(unittest.TestCase):
     def test_a_check_lacking_a_part_or_a_brief_fact_says_which(self):
         self.assertEqual(
             records.missing("card-media", {}, {}),
-            "no card part declared with a selector (--parts)",
+            "no card part declared, by selector or null (--parts)",
         )
         self.assertEqual(records.missing("nav-place", {}, {}), "no --brief kind= given")
         self.assertIsNone(records.missing("card-media", {"card": ".card"}, {}))
@@ -1608,18 +1605,6 @@ class Records(unittest.TestCase):
         for record, answer in answers.items():
             self.assertEqual(found["records"]["answers"][record], answer, record)
             self.assertIn(f"\n{record}: {answer}\n", stdout)
-
-    def test_a_pane_level_with_a_title_or_off_its_neighbours_top_fails_822(self):
-        got = self.assert_each_plant_fails(
-            "pane-top-fault",
-            {"vault.pane-top-line": ["f-title-pane", "f-offset-section"]},
-        )
-        self.assertEqual(len([r for r in got["ranges"] if r["kind"] == "pane-top"]), 2)
-
-    def test_panes_on_one_top_line_pass_and_none_side_by_side_is_no_match_822(self):
-        for run, answer in (("pane-top-passes", "pass"), ("pane-top-none", "no match")):
-            found = DONE[run][3]
-            self.assertEqual(found["records"]["answers"]["vault.pane-top-line"], answer)
 
     def test_a_label_hidden_for_a_screen_reader_is_in_no_pair_or_row_896(self):
         self.assert_answers(
@@ -2104,6 +2089,22 @@ class Records(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(lacks, r.stderr)
 
+    def test_a_part_declared_null_is_no_match_where_a_bare_run_is_not_judged_1001(self):
+        parts = ("card", "empty-state", "category-tile", "logo")
+        with tempfile.TemporaryDirectory() as out:
+            declared = pathlib.Path(out, "parts.json")
+            declared.write_text(json.dumps({"declared": dict.fromkeys(parts)}))
+            r = run_it(
+                os.path.join(FIXTURES, "tier01-clean.html"),
+                *("--out", out, *PHONE, "--table", TIER01, "--parts", declared),
+            )
+            got = json.loads(pathlib.Path(out, "layout.json").read_text())["records"]
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for record in ("card-alignment", "card-media-stack", "logo-version"):
+            self.assertEqual(got["answers"][f"vault.{record}"], "no match", record)
+        for record in ("content-width", "content-columns"):
+            self.assertNotIn(f"vault.{record}", got["not_judged"])
+
     def test_a_check_lacking_its_part_or_brief_fact_is_not_judged_and_says_why(self):
         code, stdout, stderr, found, _ = DONE["records-bare"]
         self.assertEqual(code, 1, stdout + stderr)
@@ -2112,7 +2113,7 @@ class Records(unittest.TestCase):
         self.assertEqual(got["answers"]["vault.logo-version"], "not judged")
         self.assertEqual(got["answers"]["vault.nav-by-width"], "not judged")
         self.assertIn(
-            "\nvault.card-media-stack: not judged (no card part declared with a selector (--parts))\n",
+            "\nvault.card-media-stack: not judged (no card part declared, by selector or null (--parts))\n",
             stdout,
         )
         self.assertEqual(

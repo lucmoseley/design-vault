@@ -270,10 +270,7 @@ FOCUS_IN_JS = (
 STEP_JS = (
     "([n, k]) => { const e = window.__drive.steps[n][k]; e.focus(); return label(e); }"
 )
-MOVED_JS = (
-    "([n, k]) => { const e = window.__drive.steps[n][k], f = focused(); "
-    "return e === f ? null : f && f !== document.body ? label(f) : 'the page'; }"
-)
+MOVED_JS = "([n, k]) => window.__drive.steps[n][k] !== focused()"
 
 ENTER_JS = (
     COMPOSITES_JS
@@ -797,7 +794,7 @@ def _carousels(page, carousels):
                 faults.append(
                     {
                         "subject": c["subject"],
-                        "detail": f"moves focus from {name} to {moved} when it is pressed",
+                        "detail": f"moves focus away from {name} when it is pressed",
                     }
                 )
     return faults, unmeasured, spans

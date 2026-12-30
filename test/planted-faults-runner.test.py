@@ -121,9 +121,13 @@ class StagedOnly(unittest.TestCase):
         records = dict(
             re.findall(r"^### (vault\.[\w-]+)\n(.*?)(?=^### |\Z)", text, re.M | re.S)
         )
-        self.assertEqual(asked, ["vault.motion-purpose"])
-        for q in asked:
-            self.assertIn("- status: staged", records[q])
+        staged = [
+            q
+            for q, record in records.items()
+            if "- status: staged" in record and "- answered-by: look" in record
+        ]
+        self.assertIn("vault.motion-purpose", staged)
+        self.assertEqual(sorted(asked), sorted(staged))
 
     def test_the_two_batch_1_loads_ask_no_question_twice(self):
         asked = {
@@ -330,6 +334,33 @@ class WholePrompts(unittest.TestCase):
         )
         prompt = runner.prompt_for("WM", next(iter(runner.CID)))
         self.assertNotIn("sections.md", prompt)
+
+    # #1014
+    def test_only_a_gate_set_critic_on_a_moving_page_is_told_of_motion_sheets(self):
+        runner = load_runner(tempfile.gettempdir())
+        for critic, page, told in (
+            ("WE0", "r1-v5g", True),
+            ("WE1", "r1-v5g", True),
+            ("WE1", "plot-g", False),
+            ("WM", "r1-v5g", False),
+        ):
+            prompt = runner.prompt_for(critic, page)
+            self.assertEqual("sheet-phone.png" in prompt, told, (critic, page))
+
+    def test_only_the_critic_with_the_gate_pass_holds_its_questions(self):
+        work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        runner = load_runner(str(work))
+        packet = work / "packet"
+        (packet / "shots").mkdir(parents=True)
+        for name in ("brief-tone.md", "parts.txt"):
+            (packet / name).write_text("x")
+        for critic, held in (("WE0", False), ("WE1", True)):
+            runner.fill(work / critic, critic, packet)
+            questions = work / critic / "rules/gate-questions.md"
+            self.assertEqual(questions.exists(), held)
+            prompt = runner.prompt_for(critic, "plot-g")
+            self.assertEqual("gate-questions.md" in prompt, held)
 
 
 # #712

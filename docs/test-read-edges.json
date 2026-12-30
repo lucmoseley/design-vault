@@ -751,6 +751,10 @@
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
 		],
+		"test/detect-page.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/drive-form.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -802,6 +806,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/contrast-tier01-absent.json": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/contrast-tier01-alike.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2147,18 +2155,6 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/layout/pane-top-fault.html": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/layout/pane-top-none.html": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/layout/pane-top-passes.html": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
 		"test/fixtures/layout/probe.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2940,6 +2936,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/state/address.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/drawn-states.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

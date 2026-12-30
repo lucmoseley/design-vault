@@ -23,7 +23,7 @@ const ease = (p) => p * p * (3 - 2 * p);
 let first = null;
 requestAnimationFrame(function tick(now) {
   if (first === null) first = now;
-  const p = ease(Math.min(1, (now - first) / 1000));
+  const p = ease(Math.min(1, (now - first) / 500));
   const pts = from.map((a, k) => `${(a.x + (to[k].x - a.x) * p).toFixed(2)} ${(a.y + (to[k].y - a.y) * p).toFixed(2)}`);
   path.setAttribute("d", `M ${pts[0]} L ${pts.slice(1).join(" ")} Z`);
   if (p < 1) requestAnimationFrame(tick);

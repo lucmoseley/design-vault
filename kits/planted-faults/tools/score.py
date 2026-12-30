@@ -96,6 +96,8 @@ SHAPES["941 rules first"] = ["WB"]
 SHAPES["941 look first"] = ["WM"]
 SHAPES["972 live"] = ["WQ0"]
 SHAPES["972 live and tier 2 batch 1"] = ["WQ1"]
+SHAPES["1014 whole-page, today"] = ["WE0"]
+SHAPES["1014 whole-page, with the gate questions"] = ["WE1"]
 SHAPES["415 gate, live"] = ["G-old"]
 SHAPES["415 gate, live and held"] = ["G-new"]
 SHAPES["711 gate, live"] = ["M-old"]
@@ -155,7 +157,7 @@ CANDS = sorted(runner.CID)
 
 
 def gate_run():
-    return any(c in runner.GATE for c in CRITICS)
+    return any(c in runner.GATE or c in runner.GATE_SET for c in CRITICS)
 
 
 def in_play(k):

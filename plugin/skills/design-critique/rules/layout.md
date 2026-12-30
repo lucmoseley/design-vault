@@ -263,7 +263,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Lay the main content on one column grid: each text block, card, image, table and form starts and ends on its column lines, and the main text edge, or the edge of the card that holds the text, stays on one line through every section of a column.
+- target: Lay the main content on one column grid: each text block, card, image, table and form starts and ends on its column lines, and the main text edge, or the edge of the card that holds the text, stays on one line through every section of a column. Where text stops short of its column's end, `vault.text-tracks` sizes the track.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#alignment-lines-between-sections
 - ledger: LAY-24, LAY-32
@@ -316,9 +316,9 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 
 ### vault.pane-top-line
-- applies-when: web-surface; panes, or sections of a page grid, side by side in one row; not an app's navigation rail, and not the rows inside sibling cards, which `vault.card-alignment` judges
-- question: Does each pane or page-grid section set beside another start on a shared top line with the content it belongs to, so that none is level with a page title held inside the neighbouring column while that column's content starts lower?
-- answered-by: script
+- applies-when: web-surface; panes, or sections of a page grid, side by side; not an app's navigation rail, and not the rows inside sibling cards, which `vault.card-alignment` judges
+- question: Where panes or page-grid sections sit side by side, does each start on a shared top line with the content it goes with, a page title that serves both spanning the two above them, so that none starts level with such a title inside its neighbour while that content starts lower, a heading that labels only its own column being no such title?
+- answered-by: look
 - writes: pane top edge
 - yields-to: level 2
 - source: Wathan and Schoger, Refactoring UI, "Redesigning Laravel.io" (Oct 2017), a sidebar button aligned to the top of a padded list's box "feels a bit 'off'", moved down to the list's content; Apple HIG, Split views (updated Jun 2025), under tvOS, an analogue: "Display a single title above a split view, helping people understand the content as a whole"; Atlassian Design System, "Grid" (as read Oct 2026): headers "may break out of the grid to span across the page"; strength: expert craft range
@@ -326,7 +326,6 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - owner: vault
 - stage: treatment
 - target: Set a title that serves both panes across the two above them, and start each pane on the top line of the content it belongs to.
-- script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#the-top-line-of-side-by-side-panes
 - ledger: LAY-194
 - status: staged
@@ -438,7 +437,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - stage: role
 - inputs: the container's width, the item kind, the item's minimum width, the gap
 - output: columns = max(1, floor((container width + gap) ÷ (item minimum width + gap))); item minimum width: a card about 15em, a feed tile about 180 px, unless the project sets its own; category or subcategory tiles at phone width (under 600 px): 2 columns, or 1 where 2 would cut a tile's label
-- target: Lay item grids out with `repeat(auto-fill, minmax(<item min>, 1fr))` or breakpoints where the content breaks: one column of cards and two of category tiles on a phone.
+- target: Lay item grids out with `repeat(auto-fill, minmax(<item min>, 1fr))` or breakpoints where the content breaks: one column of cards and two of category tiles on a phone. Columns of running text capped at a measure take `vault.text-tracks`, not `1fr`.
 - script: check-layout.py <page> --out <dir> --records --parts <declaration>
 - reasons: design-critique/references/responsive-structure.md#columns-by-width
 - ledger: LAY-37, LAY-60, LAY-61
@@ -1007,6 +1006,24 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - ledger: LAY-21
 - status: live
 
+### vault.text-tracks
+- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane; a row in a sideways scroller, CSS multi-column text and a subgrid's tracks are not read
+- question: In each row of text columns, is the gap from one column's text to the next's no wider than the page's side margin, and is each column's track no wider than its measure plus its indent?
+- answered-by: script
+- writes: text column track width
+- yields-to: level 2
+- source: the margin limit is the founder's ruling (health-and-fitness#1011), which covers both the gap and the track and no source read sets: Material Design 2, "Responsive layout grid" (read Dec 2026), "gutter and margin widths can be different from each other"; IBM Carbon, "2x Grid" (25 Sep 2026), sizes both and orders neither; strength: the founder's ruling
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: viewport width; each column's text box, capped by its measure, not its longest line; its indent; the margin from the viewport's edge to the row's first text
+- output: gap between two columns' text boxes ≤ side margin; track width ≤ measure + indent + the column's own end padding and border
+- target: Size text columns to their text: pack the tracks to the measure plus indent (`repeat(auto-fit, minmax(min(100%, <measure>), max-content))` or fixed tracks, centred), add a column where one fits, or give the spare room to the outer margins; a long page of like items still fills the window, as `vault.content-width` asks.
+- script: check-layout.py <page> --out <dir> --records
+- reasons: design-critique/references/spacing-and-grid.md#gaps-between-text-columns
+- ledger: LAY-22
+- status: live
+
 ### vault.gutter-width
 - applies-when: web-surface; the horizontal space between columns of a grid, and between regions set side by side; not items joined on purpose with no gap
 - question: Is the space between columns one width across each grid at each viewport, within the range `output` gives?
@@ -1019,7 +1036,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - stage: treatment
 - inputs: viewport width; what sits either side
 - output: columns of like items: 8 to 24 px on a phone, 12 to 32 px from 600 px; a grid of pictures alone: from 2 px; page regions or unlike blocks side by side, such as text beside an image: 12 to 80 px
-- target: Set one gutter per grid with `gap`, from `output`, wider where unlike blocks meet than between like items.
+- target: Set one gutter per grid with `gap`, from `output`, wider where unlike blocks meet than between like items; columns of running text also meet `vault.text-tracks`.
 - script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#gutters
 - ledger: LAY-22
