@@ -504,8 +504,6 @@ class WebPages(unittest.TestCase):
         self.assertEqual(got.pop("vault.cookie-banner")["answer"], "pass")
         for record in ("vault.icon-vector", "vault.font-preload"):
             self.assertEqual(got.pop(record)["answer"], "no match")
-        # Neither reads a face: the page draws no picture, and a font the
-        # server refused is no font file.
         self.assertEqual(got.pop("vault.image-space")["answer"], "no match")
         self.assertEqual(got.pop("vault.page-weight")["answer"], "pass")
         for record, finding in got.items():

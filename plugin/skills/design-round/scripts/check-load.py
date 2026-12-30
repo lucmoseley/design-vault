@@ -30,8 +30,10 @@ most), leaving out any just after an input, and passes at 0.1 or less, by the
 median of the runs.
 
 One more run presses the controls. It taps the first one over and over while
-the page loads, then taps each and presses a key on each, and passes when the
-slowest answer takes 200 ms or less. That is a lab reading: web.dev's
+the page loads, then taps each of the first 20 and presses a key on it, and
+passes when the slowest answer takes 200 ms or less. A control no scroll or
+focus brings on screen is passed over; one that cannot be tapped, even on a
+fresh load, leaves the record not judged. That is a lab reading: web.dev's
 Interaction to Next Paint is a field figure, and this covers only the
 interactions driven. A CLS over the limit in this run fails too. A link or
 form that would leave the page is stopped there, but the page's own handlers
@@ -154,6 +156,7 @@ import contextlib  # noqa: E402
 import functools  # noqa: E402
 import gzip  # noqa: E402
 import http.server  # noqa: E402
+import itertools  # noqa: E402
 import re  # noqa: E402
 import statistics  # noqa: E402
 import threading  # noqa: E402
@@ -172,6 +175,7 @@ probe = siblings.load(HERE, "probe.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
 pointer = siblings.load(HERE, "drive-pointer.py")
+shift_window = siblings.load(HERE, "shift-window.py")
 
 # web.dev's "good" LCP, at the 75th percentile of page loads: https://web.dev/articles/lcp
 LIMIT_MS = 2500
@@ -199,9 +203,6 @@ POLL_MS = 250
 # web.dev's "good" CLS and INP: https://web.dev/articles/cls, https://web.dev/articles/inp
 SHIFT_LIMIT = 0.1
 DELAY_LIMIT_MS = 200
-# A session window of layout shifts: https://web.dev/articles/cls
-WINDOW_GAP_MS = 1000
-WINDOW_SPAN_MS = 5000
 # guess, #804: the pause between taps while the page loads, and how long they go on after it
 LOAD_TAP_MS = 100
 AFTER_LOAD_MS = 2000
@@ -213,6 +214,10 @@ AT_FOOT_MS = 1000
 STEP_MS = 20
 # The least duration the Event Timing API reports: https://www.w3.org/TR/event-timing/
 EVENT_MS = 16
+# guess, #804: after two painted frames, for the Event Timing entry to be delivered
+PAINT_SETTLE_MS = 50
+# guess, #804: a box differing by no more than this is layout rounding
+ROUNDING_PX = 1
 DEV_EXIT = 8
 SERVE_BUILD = "serve the production build and run this again"
 
@@ -258,7 +263,6 @@ NAME_JS = r"""(el) => {
   return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (name ? ` "${name}"` : '');
 }"""
 
-# The key that works each control: https://www.w3.org/WAI/ARIA/apg/patterns/
 KEY_JS = r"""(el) => {
   if (el.matches('select')) return 'ArrowDown';
   if (el.matches('input[type=checkbox], input[type=radio], [role=checkbox], [role=switch]')) return 'Space';
@@ -266,11 +270,32 @@ KEY_JS = r"""(el) => {
   return 'Enter';
 }"""
 
-PAINTED_JS = "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, 50))))"
+SHOWN_JS = "(el) => el.isConnected && el.checkVisibility({ visibilityProperty: true })"
+
+REACH_JS = r"""(el) => {
+  const on = () => { const r = el.getBoundingClientRect();
+    return r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth; };
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+  if (!on()) el.focus({ preventScroll: true });
+  if (on()) return true;
+  el.blur();
+  return false;
+}"""
+
+FIRST_JS = f"""() => performance.getEntriesByName('first-contentful-paint').length
+  && (({CONTROLS_JS})().find({REACH_JS}) || (document.readyState === 'complete' && 'none'))"""
+
+PAINTED_JS = (
+    "() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(done, %d))))"
+    % PAINT_SETTLE_MS
+)
+
+
+def _dev_reason(seen):
+    return f"a {seen[0]} development server served the page: {SERVE_BUILD}"
 
 
 def watch_dev(page):
-    """The development servers the page shows, filled as it loads."""
     seen = []
 
     def request(r):
@@ -338,7 +363,6 @@ def parse(argv):
     return at
 
 
-# What a host compresses: text, not the already compressed image and font formats.
 COMPRESSED = (".html", ".htm", ".css", ".js", ".mjs", ".json", ".svg", ".txt", ".xml")
 
 
@@ -378,7 +402,6 @@ def serve(url):
 
 @contextlib.contextmanager
 def phone(browser, timeout):
-    """A page on the throttled phone, with the development servers it shows."""
     context = browser.new_context(
         viewport=SCREEN,
         device_scale_factor=SCALE,
@@ -442,103 +465,108 @@ def one_run(browser, url, timeout):
 
 
 def _answered(page, since):
-    """The slowest interaction recorded past the first `since`, in ms."""
     page.evaluate(PAINTED_JS)
     return max(page.evaluate("window.__presses")[since:], default=0)
 
 
-def _tap_while_loading(page, url, timeout):
-    """Taps the first control from the moment it is drawn until the page has
-    loaded and AFTER_LOAD_MS more, and returns its name, or None."""
+def _tap_while_loading(page, url, timeout, tapping):
     loaded = []
     page.on("load", lambda _: loaded.append(time.monotonic()))
     page.goto(url, wait_until="commit")
-    first = page.wait_for_function(
-        "() => performance.getEntriesByName('first-contentful-paint').length"
-        f" && (({CONTROLS_JS})()[0]"
-        " || (document.readyState === 'complete' && 'none'))",
-        timeout=timeout,
-    )
-    el = first.as_element()
+    el = page.wait_for_function(FIRST_JS, timeout=timeout).as_element()
     if el is None:
         page.wait_for_load_state("load")
         return None
     name = el.evaluate(NAME_JS)
     box = el.bounding_box()
     x, y = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+    tapping[:] = [True]
     deadline = time.monotonic() + timeout / 1000
     while not loaded or time.monotonic() < loaded[0] + AFTER_LOAD_MS / 1000:
         if time.monotonic() > deadline:
             raise runner.PageTimeoutError("the page did not load while it was tapped")
-        if y < SCREEN["height"]:
-            page.touchscreen.tap(x, y)
+        page.touchscreen.tap(x, y)
         page.wait_for_timeout(LOAD_TAP_MS)
     return name
 
 
+def _controls(page):
+    found = page.evaluate_handle(CONTROLS_JS)
+    return [h.as_element() for h in found.get_properties().values()]
+
+
+def _press(page, el, how):
+    if not el.evaluate(SHOWN_JS):
+        raise pointer.PointerError("the control is gone from the page", None)
+    if not el.evaluate(REACH_JS):
+        return []
+    name = el.evaluate(NAME_JS)
+    since = page.evaluate("window.__presses.length")
+    if how == "tap":
+        pointer.tap(page, el)
+        return [(name, "a tap after it loaded", _answered(page, since))]
+    key = el.evaluate(KEY_JS)
+    el.focus()
+    page.keyboard.press(key)
+    ms = _answered(page, since)
+    page.keyboard.press("Escape")
+    return [(name, "a key press after it loaded", ms)]
+
+
 def press_run(browser, url, timeout):
-    """How long each control took to answer, and that run's layout shifts."""
     from playwright.sync_api import Error as PlaywrightError
 
     with phone(browser, timeout) as (page, dev):
-        went = []
+        tapping = []
 
         def stay(route):
             request = route.request
-            if request.is_navigation_request() and request.frame == page.main_frame:
-                went.append(request.url)
-                if len(went) > 1:
+            if tapping and request.is_navigation_request():
+                try:
+                    top = request.frame.parent_frame is None
+                except PlaywrightError as exc:
+                    expected(exc, "a new tab's first request, which has no frame yet")
+                    top = True
+                if top:
                     return route.abort("aborted")
             return route.continue_()
 
-        page.route("**/*", stay)
-        presses, unreached = [], []
-        first = _tap_while_loading(page, url, timeout)
+        page.context.route("**/*", stay)
+        page.context.on("page", lambda tab: tab.close())
+        presses, unreached, shifts = [], [], []
+        first = _tap_while_loading(page, url, timeout, tapping)
         if first:
             presses.append((first, "a tap while the page loaded", _answered(page, 0)))
-        found = page.evaluate_handle(CONTROLS_JS)
-        controls = [h.as_element() for h in found.get_properties().values()]
-        for el in controls[:CONTROLS]:
-            try:
-                name = el.evaluate(NAME_JS)
-                since = page.evaluate("window.__presses.length")
-                pointer.tap(page, el)
-                presses.append((name, "a tap after it loaded", _answered(page, since)))
-                since = page.evaluate("window.__presses.length")
-                key = el.evaluate(KEY_JS)
-                el.focus()
-                page.keyboard.press(key)
-                presses.append(
-                    (name, "a key press after it loaded", _answered(page, since))
-                )
-                page.keyboard.press("Escape")
-            except (pointer.PointerError, PlaywrightError) as exc:
-                expected(exc, "said as a control not reached")
-                unreached.append(runner.first_line(exc))
+
+        def reload():
+            shifts.append(page.evaluate("window.__shifts"))
+            tapping.clear()
+            page.goto(url, wait_until="load")
+            return _controls(page)
+
+        controls = reload() if first else _controls(page)
+        total = len(controls)
+        for i, how in itertools.product(range(min(total, CONTROLS)), ("tap", "key")):
+            for reloaded in (False, True):
+                if reloaded:
+                    controls = reload()
+                tapping[:] = [True]
+                try:
+                    if i < len(controls):
+                        presses += _press(page, controls[i], how)
+                    break
+                except (pointer.PointerError, PlaywrightError) as exc:
+                    expected(exc, "tried on a fresh load, then said as not reached")
+                    if reloaded:
+                        unreached.append(runner.first_line(exc))
+        shifts.append(page.evaluate("window.__shifts"))
         return {
             "presses": presses,
             "unreached": unreached,
-            "shifts": page.evaluate("window.__shifts"),
+            "unpressed": max(total - CONTROLS, 0),
+            "shifts": shifts,
             "dev": list(dev),
         }
-
-
-def layout_shift(shifts):
-    """CLS: the sum, and the elements moved, of the largest session window."""
-    best, moved = 0.0, []
-    total, names, start, last = 0.0, [], None, None
-    for s in shifts:
-        if (
-            start is None
-            or s["at"] - last >= WINDOW_GAP_MS
-            or s["at"] - start >= WINDOW_SPAN_MS
-        ):
-            total, names, start = 0.0, [], s["at"]
-        total, last = total + s["value"], s["at"]
-        names += s["moved"]
-        if total > best:
-            best, moved = total, list(dict.fromkeys(names))
-    return best, moved
 
 
 TABLE = os.path.join(HERE, "check-load.table")
@@ -915,10 +943,9 @@ async (url) => {
 """
 
 
-# Each img and video in the flow: its box as loaded, and the box a copy of it
-# takes in the same place before its own file has arrived.
-BOXES_JS = r"""
-() => {
+BOXES_JS = (
+    r"""
+async () => {
   const where = (el) => {
     const src = el.getAttribute('src') || el.getAttribute('poster') || '';
     return el.tagName.toLowerCase() + (el.id ? '#' + el.id : '') + (src ? ` (${src.slice(0, 60)})` : '');
@@ -930,11 +957,23 @@ BOXES_JS = r"""
     return el.getClientRects().length > 0;
   };
   const unloaded = location.origin + '/__vault_unloaded__';
-  return [...document.querySelectorAll('img, video')].filter(inFlow).map((el) => {
-    if (el.tagName === 'IMG' && !(el.complete && el.naturalWidth)) return { where: where(el), failed: true };
+  const sized = async (el) => {
+    if (el.tagName === 'IMG') return el.complete && el.naturalWidth > 0;
+    if (el.poster || el.readyState > 0) return true;
+    const read = new Promise((done) => {
+      el.addEventListener('loadedmetadata', () => done(true), { once: true });
+      el.addEventListener('error', () => done(false), { once: true, capture: true });
+      setTimeout(() => done(false), %d);
+    });
+    el.preload = 'metadata';
+    el.load();
+    return read;
+  };
+  const boxes = [];
+  for (const el of [...document.querySelectorAll('img, video')].filter(inFlow)) {
+    if (!await sized(el)) { boxes.push({ where: where(el), failed: true }); continue; }
     const loaded = [el.offsetWidth, el.offsetHeight];
     const whole = el.parentElement.tagName === 'PICTURE' ? el.parentElement : el;
-    // An inert document loads nothing, so the copy holds no picture yet.
     const copy = document.implementation.createHTMLDocument().importNode(whole, true);
     const media = copy.matches('img, video') ? copy : copy.querySelector('img');
     for (const source of copy.querySelectorAll('source')) {
@@ -952,14 +991,16 @@ BOXES_JS = r"""
     whole.replaceWith(copy);
     const before = [media.offsetWidth, media.offsetHeight];
     copy.replaceWith(whole);
-    return { where: where(el), loaded, before };
-  });
+    boxes.push({ where: where(el), loaded, before });
+  }
+  return boxes;
 }
 """
+    % QUIET_MS
+)
 
 
 def _weigh(cdp):
-    """Collects the bytes each request sends over the wire as the page loads."""
     urls, sizes = {}, {}
 
     def more(e):
@@ -978,11 +1019,26 @@ def _weigh(cdp):
     return lambda: [(urls.get(k, k), n) for k, n in sizes.items()]
 
 
+def _settle(wait, **bound):
+    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+
+    try:
+        wait(**bound)
+    except PlaywrightTimeout as exc:
+        expected(exc, "read as the page stands")
+
+
 def _boxes(page):
     for _ in range(SCROLLS):
         page.evaluate("() => scrollBy({ top: innerHeight, behavior: 'instant' })")
         page.wait_for_timeout(STEP_MS)
-    page.wait_for_load_state("networkidle")
+    _settle(
+        functools.partial(
+            page.wait_for_function,
+            "() => [...document.images].every((i) => i.complete || !i.getClientRects().length)",
+        ),
+        timeout=QUIET_MS,
+    )
     page.evaluate("() => scrollTo({ top: 0, behavior: 'instant' })")
     return page.evaluate(BOXES_JS)
 
@@ -1034,7 +1090,9 @@ def read_files(browser, url, *, declared, timeout):
         dev = watch_dev(page)
         weighed = _weigh(context.new_cdp_session(page))
         page.goto(url, wait_until="load")
-        page.wait_for_load_state("networkidle")
+        _settle(
+            functools.partial(page.wait_for_load_state, "networkidle"), timeout=QUIET_MS
+        )
         transfers = weighed()
         failed = conditions.family_by_failed_face(page)
         read = page.evaluate(
@@ -1127,7 +1185,6 @@ def read_files(browser, url, *, declared, timeout):
         read["dev"] = list(dev)
         read["refused"] = [r.url for r in responses if not r.ok]
         read["transfers"] = transfers
-        # Last, as it scrolls the page and swaps its images.
         read["boxes"] = _boxes(page)
         return read
     finally:
@@ -1353,8 +1410,10 @@ def _reserved(answers, line, read, faces):
             answers.unjudged(line, box["where"], "its image did not load")
             continue
         answers.met(line)
-        # A pixel of rounding.
-        if any(abs(a - b) > 1 for a, b in zip(box["loaded"], box["before"])):
+        if any(
+            abs(a - b) > ROUNDING_PX
+            for a, b in zip(box["loaded"], box["before"], strict=True)
+        ):
             (w0, h0), (w, h) = box["before"], box["loaded"]
             answers.miss(
                 line,
@@ -1365,8 +1424,7 @@ def _reserved(answers, line, read, faces):
 
 def _weight(answers, line, read, faces):
     if read["dev"]:
-        why = f"a {read['dev'][0]} development server served the page: {SERVE_BUILD}"
-        answers.unjudged(line, "page", why)
+        answers.unjudged(line, "page", _dev_reason(read["dev"]))
         return
     answers.met(line)
     total = sum(n for _, n in read["transfers"])
@@ -1796,8 +1854,8 @@ def _record(name, answer, *notes):
 
 
 def _shift_record(runs, pressed):
-    readings = sorted(layout_shift(r["shifts"]) for r in runs)
-    value, moved = max(readings[len(readings) // 2], layout_shift(pressed["shifts"]))
+    loads = [r["shifts"] for r in runs]
+    value, moved = shift_window.worst_shift(loads, pressed["shifts"])
     if value <= SHIFT_LIMIT:
         _record("vault.layout-shift", "pass", f"CLS {value:.3f}")
         return False
@@ -1816,18 +1874,25 @@ def _delay_record(pressed):
         for name, how, ms in presses
         if ms > DELAY_LIMIT_MS
     ]
-    missed = [f"a control not reached: {why}" for why in pressed["unreached"]]
+    missed = [
+        f"a control not reached: {why}" for why in dict.fromkeys(pressed["unreached"])
+    ]
+    unpressed = [
+        f"{n} more control(s) not pressed: only the first {CONTROLS} are"
+        for n in [pressed["unpressed"]]
+        if n
+    ]
     if slow:
-        _record("vault.input-delay", "fail", *slow, *missed)
+        _record("vault.input-delay", "fail", *slow, *missed, *unpressed)
         return True
     if missed:
-        _record("vault.input-delay", "not judged", *missed)
+        _record("vault.input-delay", "not judged", *missed, *unpressed)
     elif not presses:
         _record("vault.input-delay", "no match")
     else:
         worst = max(ms for _, _, ms in presses)
         note = f"slowest answer {worst:.0f} ms, a lab reading of {len(presses)} interaction(s)"
-        _record("vault.input-delay", "pass", note)
+        _record("vault.input-delay", "pass", note, *unpressed)
     return False
 
 
@@ -1843,6 +1908,8 @@ def main(argv):
             if runs[0]["dev"]:
                 return runs, None
             runs += [one_run(browser, url, at.timeout) for _ in range(at.runs - 1)]
+            if not all(r["lcp"] for r in runs):
+                return runs, None
             return runs, press_run(browser, url, at.timeout)
 
     try:
@@ -1854,8 +1921,8 @@ def main(argv):
         return code
     runs, pressed = got
     print(f"check-load: {at.url}")
-    if pressed is None:
-        why = f"a {runs[0]['dev'][0]} development server served the page: {SERVE_BUILD}"
+    if runs[0]["dev"]:
+        why = _dev_reason(runs[0]["dev"])
         for name in ("vault.load", "vault.layout-shift", "vault.input-delay"):
             _record(name, "not judged", why)
         return DEV_EXIT

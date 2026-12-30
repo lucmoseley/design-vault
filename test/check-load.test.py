@@ -57,7 +57,6 @@ class Pages(unittest.TestCase):
         self.addCleanup(shutil.rmtree, scratch)
         shutil.copy(os.path.join(FIXTURES, "after-load.html"), scratch)
         with open(os.path.join(scratch, "big.js"), "w") as f:
-            # Random, so the file stays this size when served compressed.
             noise = base64.b85encode(os.urandom(SLOW_LOAD_BYTES)).decode()
             f.write("//" + noise + "\n")
         proc = child.run(

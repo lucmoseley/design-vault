@@ -2,7 +2,7 @@
 
   python make-net-fonts.py <this directory>
 
-Writes good.woff2, plain.ttf, near.ttf and flex.woff into that directory.
+Writes good.woff2, plain.ttf, near.ttf, flex.woff and flex.woff2 into that directory.
 """
 
 import pathlib
