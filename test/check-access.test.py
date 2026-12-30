@@ -94,6 +94,7 @@ RUNS = (
     "details-dark",
     "details-stuck",
     "details-refuses",
+    "details-clip",
     "refused-covered",
     "refused-resting-faint",
 )
@@ -1707,7 +1708,14 @@ class Questions(unittest.TestCase):
             {"vault.contrast", "vault.control-edges", "vault.keyboard", "vault.focus"},
             out + err,
         )
-        self.assertNotIn("vault.pause", unmeasured)
+        self.assertEqual(unmeasured & {"vault.pause", "vault.skip-link"}, set())
+        self.assertEqual(code, 6, out + err)
+
+    def test_927_what_a_closed_details_clips_away_covers_no_neighbour(self):
+        code, out, err, found = DONE["details-clip"]
+        self.assertEqual(code, 1, out + err)
+        [fault] = found["answers"]["vault.target-size"]["faults"]
+        self.assertIn("button.next", fault["subject"])
 
     def test_927_what_a_closed_details_holds_is_judged_in_a_dark_scheme(self):
         found = sorted(self.only_fault("details-dark", "vault.theme-contrast"))

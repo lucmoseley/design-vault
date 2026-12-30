@@ -147,12 +147,10 @@ def run(browser, at):
             ) as page:
                 looping = max(looping, conditions.settle_drawn(page))
                 states = [judged(page, pointer, script)]
-                if details.has_shut(page):
-                    opened, unread = details.read_each_scoped(
-                        page,
-                        functools.partial(judged, pointer=pointer, script=script),
-                    )
-                    states += [*opened, answering.Judged([], unread, [], [])]
+                opened, unread = details.read_each_scoped(
+                    page, functools.partial(judged, pointer=pointer, script=script)
+                )
+                states += [*opened, answering.Judged([], unread, [], [])]
                 for state in states:
                     for into, got in zip(mine, state, strict=True):
                         into.extend(got)

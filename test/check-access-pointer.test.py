@@ -120,7 +120,8 @@ class Pointer(unittest.TestCase):
         )
 
     def test_927_a_details_the_page_shuts_again_is_unmeasured(self):
-        _, said, found = DONE["refuses"]
+        code, said, found = DONE["refuses"]
+        self.assertEqual(code, 6, said)
         self.assertIn(
             "was shut or hidden", str(found["answers"][QID]["unmeasured"]), said
         )

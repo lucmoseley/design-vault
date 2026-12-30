@@ -356,7 +356,7 @@ progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
-details = prelude.details
+details = siblings.load(HERE, "drive-details.py")
 answering = siblings.load(HERE, "access-answers.py")
 pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 keys = siblings.load(HERE, "access-keys.py")
@@ -511,11 +511,14 @@ MEASURE_JS = (
   blank.remove();
   const reach = (t, r) => Math.hypot(Math.max(r.left - t.cx, 0, t.cx - r.right), Math.max(r.top - t.cy, 0, t.cy - r.bottom));
   const targetFaults = [];
-  const under = (o) => !inScope(o.el) && window.__scope.some((d) =>
-    panelOf(d).some((r) => r.left <= o.cx && o.cx <= r.right && r.top <= o.cy && o.cy <= r.bottom));
+  const under = (o, t) => {
+    if (inScope(o.el)) return false;
+    const x = Math.min(Math.max(t.cx, o.r.left), o.r.right), y = Math.min(Math.max(t.cy, o.r.top), o.r.bottom);
+    return window.__scope.some((d) => panelOf(d).some((r) => r.left <= x && x <= r.right && r.top <= y && y <= r.bottom));
+  };
   for (const t of targets) {
     if (!t.small || t.exempt || !inScope(t.el)) continue;
-    const near = targets.find((o) => o !== t && !under(o) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
+    const near = targets.find((o) => o !== t && !under(o, t) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
     if (near) targetFaults.push({ subject: label(t.el), detail: `is ${Math.round(t.r.width)}x${Math.round(t.r.height)} px, and a ${MIN_TARGET} px circle on it reaches ${label(near.el)}` });
   }
 
@@ -1868,7 +1871,8 @@ def viewport_answers(browser, at, name, width):
         notes = answered["vault.keyboard"].notes
         notes[:] = [n for n in notes if n.removesuffix(SHUT_NOTE) not in shown]
         for qid, judged in answered.items():
-            if qid in standing or qid not in {*driven, "vault.pause"}:
+            closed_only = {*driven, "vault.pause"} - standing | {"vault.skip-link"}
+            if qid not in closed_only:
                 judged.unmeasured.extend(unread)
     answered["vault.theme-contrast"] = theme_answer(
         browser,
