@@ -6,6 +6,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
+conditions = siblings.load(HERE, "conditions.py")
 overlay = siblings.load(HERE, "drive-overlay.py")
 FILL_QUIET_MS = 250  # guess, #870
 PASSES_SPARE = 100  # guess, #870
@@ -20,7 +21,10 @@ HOLDS_JS = (
     SHUT_JS
     + r"""
 const holds = (details, node) => details.contains(node) && !summaryOf(details)?.contains(node);
-const panelOf = (details) => [...details.children].filter((c) => c !== summaryOf(details)).map((c) => c.getBoundingClientRect());
+const panelOf = (details) => [...details.querySelectorAll('*')]
+  .filter((c) => holds(details, c) && c.checkVisibility({ visibilityProperty: true }))
+  .map((c) => c.getBoundingClientRect())
+  .filter((r) => r.width > 1 && r.height > 1);
 const inShut = (node) => {
   for (let n = node; n.parentElement; n = n.parentElement) if (shutIn(n.parentElement, n)) return true;
   return false;
@@ -111,8 +115,9 @@ RECORD_OPENED_JS = (
   const lone = state.taken.some((d) => state.alone.has(d));
   let opened = settled || lone ? showing(state).filter((d) => !state.done.has(d)) : [];
   if (!lone) {
+    const OVERLAP_PX = 1; // guess, #927
     const over = (a, b) => panelOf(a).some((p) => panelOf(b).some((q) =>
-      Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1));
+      Math.min(p.right, q.right) - Math.max(p.left, q.left) > OVERLAP_PX && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > OVERLAP_PX));
     const crossed = opened.filter((a) => opened.some((b) => a !== b && !a.contains(b) && !b.contains(a) && over(a, b)));  // ruling:R927-2
     opened = opened.filter((d) => !crossed.includes(d));
   }
@@ -136,7 +141,14 @@ RESTORE_JS = "(state) => {" + STATE_JS + "return putBack(state, null); }"
 
 
 HAS_SHUT_JS = "() => !!document.querySelector('details:not([open])')"
-SCOPE_JS = "(opened) => { window.__scope = opened; return opened.length > 0; }"
+SCOPE_JS = r"""
+(opened) => {
+  window.__scope = opened;
+  if (!window.__holdsOpen) addEventListener('focusout', (e) => { if (window.__scope && !e.relatedTarget) e.stopImmediatePropagation(); }, true);
+  window.__holdsOpen = true;
+  return opened.length > 0;
+}
+"""
 UNSCOPE_JS = "() => { delete window.__scope; }"
 
 
@@ -170,6 +182,7 @@ def read_each_opened(page, read):
             break
         settled = overlay.settle(page, taken, FILL_QUIET_MS)
         opened = page.evaluate_handle(RECORD_OPENED_JS, [state, settled])
+        conditions.refuse_failed_faces(page)
         readings.append(read(page, opened))
         if state.evaluate("(state) => state.replaced") > at_load:
             given_up = ["every <details> not named: the page replaces each as it opens"]

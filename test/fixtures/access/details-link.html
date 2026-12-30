@@ -16,9 +16,15 @@
 <main>
   <h1>Rooms</h1>
   <div class="menus">
-    <details><summary>Stay</summary><div class="panel"><a href="https://example.com/dorms">Dorm beds</a></div></details>
-    <details class="eat"><summary>Eat</summary><div class="panel"><a href="https://example.com/menu">Breakfast menu</a></div></details>
+    <details><summary>Stay</summary><div class="wrap"><div class="panel"><a href="https://example.com/dorms">Dorm beds</a></div></div></details>
+    <details class="eat"><summary>Eat</summary><div class="wrap"><div class="panel"><a href="https://example.com/menu">Breakfast menu</a></div></div></details>
   </div>
   <p class="under"><a href="https://example.com/map">Find us on the map</a></p>
+  <script>
+    for (const d of document.querySelectorAll('details')) {
+      d.addEventListener('toggle', () => d.classList.toggle('on', d.open));
+      d.addEventListener('focusout', (e) => { if (!d.contains(e.relatedTarget)) d.open = false; });
+    }
+  </script>
 </main>
 </html>

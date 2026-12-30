@@ -344,7 +344,6 @@ def parse(argv):
 
 
 def opened_blocks(page, opened):
-    conditions.refuse_failed_faces(page)
     return page.evaluate(LINES_JS, opened)
 
 

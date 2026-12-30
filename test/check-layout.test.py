@@ -98,6 +98,11 @@ RUNS = {
     "details-closed": ("details-closed.html", ["--widths", "600-610"]),
     "details-open": ("details-open.html", ["--widths", "600-610"]),
     "details-lines": ("details-lines.html", ["--widths", "1600-1600", "--records"]),
+    "details-face": ("details-face.html", ["--widths", "1600-1600", "--records"]),
+    "details-refuses": (
+        "details-refuses.html",
+        ["--widths", "1600-1600", "--records"],
+    ),
     "touch": ("touch.html", ["--widths", "760-775", "--step", "1"]),
     "nometa": ("nometa.html", ["--widths", "763-772", "--step", "1"]),
     "fixed": ("fixed.html", ["--widths", "595-605"]),
@@ -811,6 +816,21 @@ class Detectors(unittest.TestCase):
         code, stdout, stderr, found, _ = DONE["details-lines"]
         self.assertEqual(code, 1, stdout + stderr)
         self.assertEqual(found["records"]["answers"]["vault.line-length"], "fail")
+        [held] = [r for r in found["records"]["ranges"] if r["kind"] == "line-length"]
+        self.assertEqual(held["subject"], "main > details > p")
+
+    def test_927_a_face_only_a_closed_details_uses_that_never_loads_is_refused(self):
+        code, stdout, stderr, _, _ = DONE["details-face"]
+        self.assertEqual(code, 6, stdout + stderr)
+
+    def test_927_a_details_the_page_shuts_again_leaves_line_length_unjudged(self):
+        _, stdout, stderr, found, _ = DONE["details-refuses"]
+        self.assertNotEqual(
+            found["records"]["answers"]["vault.line-length"],
+            "pass",
+            stdout + stderr,
+        )
+        self.assertIn("was shut or hidden", stdout)
 
     def test_two_text_blocks_crossing_overlap_at_that_range(self):
         low, high, subject, _ = self.fault("crowd", "overlap")
