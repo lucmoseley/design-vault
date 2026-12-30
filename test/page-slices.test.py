@@ -28,7 +28,6 @@ STRIPE = 4
 RED, BLUE, GREEN = (255, 0, 0), (0, 0, 255), (0, 255, 0)
 HEADER = "<header style='position:sticky;top:0;height:60px;background:#f00;z-index:1'></header>"
 FOOTBAR = "<nav style='position:fixed;bottom:0;left:0;right:0;height:50px;background:#00f'></nav>"
-# A test that reads one flat colour down a column draws this beside it.
 MARK = "<u style='position:fixed;left:100px;top:300px;width:9px;height:9px;background:#fff;z-index:1'></u>"
 
 
