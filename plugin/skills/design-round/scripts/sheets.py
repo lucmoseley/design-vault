@@ -79,7 +79,8 @@ def attached(page):
 def as_loaded(page, hrefs):
     # #850
     opened_ms, charset = page.evaluate(
-        "() => [performance.timeOrigin, document.characterSet]"
+        "() => [(globalThis.__pwClock?.builtins.performance ?? performance).timeOrigin,"
+        " document.characterSet]"
     )
     return {href: _as_loaded(href, opened_ms, charset) for href in hrefs}
 

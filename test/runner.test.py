@@ -1,6 +1,7 @@
 # #432 #733
 import base64
 import contextlib
+import datetime
 import importlib.util
 import io
 import os
@@ -34,6 +35,7 @@ import proc_tree  # noqa: E402
 import siblings  # noqa: E402
 
 runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
+sheets = siblings.load(SCRIPTS, "sheets.py")
 
 
 class Spread(unittest.TestCase):
@@ -828,6 +830,76 @@ class TouchContexts(unittest.TestCase):
     def test_860_a_touch_context_in_a_browser_runner_never_launched_is_refused(self):
         with self.assertRaisesRegex(ValueError, "runner.py launched"):
             runner.new_context(types.SimpleNamespace, has_touch=True)
+
+
+class DatedPages(unittest.TestCase):
+    DAY = datetime.date(2027, 1, 20)
+    LOAD_JS = """() => {
+      performance.mark('here');
+      return {
+        status: performance.getEntriesByType('navigation')[0].responseStatus,
+        marks: performance.getEntriesByName('here').length,
+        opened: new Date(performance.timeOrigin).getFullYear(),
+      };
+    }"""
+
+    def test_a_dated_page_is_on_its_date_and_keeps_the_record_of_its_own_load_928(self):
+        with (
+            localhost.served() as url,
+            runner.chromium(date=self.DAY) as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
+            page = context.new_page()
+            page.goto(url + "/none")
+            self.assertEqual(
+                page.evaluate(self.LOAD_JS), {"status": 404, "marks": 1, "opened": 2027}
+            )
+            self.assertEqual(runner.day_shown(browser), self.DAY)
+
+    def test_the_browsers_a_dated_one_adds_for_touch_or_a_sweep_share_its_date_928(
+        self,
+    ):
+        roomy.browsers(self)
+
+        def days(browser, share, step):
+            with contextlib.closing(
+                runner.new_context(browser, has_touch=True)
+            ) as context:
+                seen = context.new_page().evaluate(runner.TODAY_JS)
+            return [(runner.day_shown(browser), datetime.date(*seen)) for _ in share]
+
+        with runner.chromium(date=self.DAY) as browser:
+            got = runner.spread(browser, [0, 1], days, jobs=2)
+        self.assertEqual(got, [(self.DAY, self.DAY)] * 2)
+
+    def test_a_dated_page_s_linked_sheet_is_read_until_it_is_edited_928(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page, sheet = pathlib.Path(folder, "p.html"), pathlib.Path(folder, "p.css")
+            page.write_text('<!doctype html><meta charset="utf-8">', encoding="utf8")
+            href = sheet.as_uri()
+            for year in (2020, 2040):
+                sheet.write_text("p { color: red }", encoding="utf8")
+                with (
+                    self.subTest(year),
+                    runner.chromium(date=datetime.date(year, 6, 1)) as browser,
+                    contextlib.closing(runner.new_context(browser)) as context,
+                ):
+                    opened = context.new_page()
+                    opened.goto(page.as_uri())
+                    held = sheets.as_loaded(opened, [href])
+                    self.assertEqual(held, {href: "p { color: red }"})
+                    sheet.write_text("p { color: blue }", encoding="utf8")
+                    self.assertEqual(sheets.as_loaded(opened, [href]), {href: None})
+
+    def test_an_undated_page_is_on_today_with_the_browsers_own_clock_928(self):
+        with (
+            runner.chromium() as browser,
+            contextlib.closing(runner.new_context(browser)) as context,
+        ):
+            faked = context.new_page().evaluate("() => '__pwClock' in window")
+            before = datetime.date.today()
+            self.assertIn(runner.day_shown(browser), (before, datetime.date.today()))
+        self.assertFalse(faked)
 
 
 class UnhintedText(unittest.TestCase):

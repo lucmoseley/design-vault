@@ -7,7 +7,7 @@ USAGE
   python3 check-style.py <page> --out DIR [--table FILE] [--parts FILE]
         [--part NAME=SELECTOR]… [--brief KEY=VALUE]… [--step PX]
         [--devices LOW-HIGH] [--widths LOW-HIGH] [--one-page] [--jobs N]
-        [--timeout MS]
+        [--date YYYY-MM-DD] [--timeout MS]
 
 THE TABLE, by default check-style.table beside this script, holds probe.py's
 lines in blocks. A block runs from its
@@ -610,6 +610,7 @@ def parse_args(argv):
         action="store_true",
         help="read only the page given in the across pages blocks, not the pages it links",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     probe.page_options(p, at)
     at.heights = conditions.HEIGHTS
@@ -638,7 +639,7 @@ def main(argv):
     blocks = [without(b, at.parts) for b in at.blocks]
 
     def go():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return run(
                 browser,
                 at.url,
@@ -681,6 +682,7 @@ def main(argv):
         findings=found,
     )
     print(report(at, widths, found, looping=looping, json_path=json_path))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

@@ -3,10 +3,12 @@
 
 USAGE
   python3 check-frames.py last <url or file> --at SELECTOR --asset SVG [--asset SVG]
-        --out DIR [--background CSS] [--margin PX] [--wait SEL] [--timeout MS]
+        --out DIR [--background CSS] [--margin PX] [--wait SEL]
+        [--date YYYY-MM-DD] [--timeout MS]
         [--viewport WxH]
   python3 check-frames.py hash <url or file> --out DIR [--times MS,MS,…]
-        [--scale N] [--save FILE | --check FILE] [--wait SEL] [--timeout MS]
+        [--scale N] [--save FILE | --check FILE] [--wait SEL]
+        [--date YYYY-MM-DD] [--timeout MS]
         [--viewport WxH]
 
 `last`: the last frame of a build is the asset's own end frame. At device scale
@@ -754,6 +756,7 @@ def parse(argv):
             "--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS"
         )
         s.add_argument("--viewport", default=conditions.DESKTOP, metavar="WxH")
+        conditions.add_date(s)
     last.add_argument(
         "--at",
         required=True,
@@ -839,7 +842,7 @@ HASH_ARGS = ["--disable-threaded-animation"]
 
 
 def run(at, assets):
-    with runner.chromium(HASH_ARGS if at.mode == "hash" else []) as browser:
+    with conditions.chromium(at, HASH_ARGS if at.mode == "hash" else []) as browser:
         blank = browser.new_page()
         load = Load(at.url, at.viewport_size, at.timeout, at.wait)
         if at.mode == "last":
@@ -873,8 +876,10 @@ def main(argv):
         return code
     if at.mode == "last":
         print(report_last(at, assets, result))
+        print(conditions.shown_line(at))
         return 1 if any(r.get("count") != 0 for r in result) else 0
     print(report_hash(at, result))
+    print(conditions.shown_line(at))
     return 1 if result["unstable"] or result["changed"] else 0
 
 

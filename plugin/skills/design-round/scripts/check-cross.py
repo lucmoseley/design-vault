@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """USAGE
   python3 check-cross.py <home page> --out DIR [--flow URL]… [--form SELECTOR]
-        [--table FILE] [--timeout MS]
+        [--table FILE] [--date YYYY-MM-DD] [--timeout MS]
 
 The home page is a URL or a local HTML file. From it the probe follows every
 link to a page on the same site, an http(s) page on the same origin or a
@@ -118,6 +118,7 @@ from fail_open import expected  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
+conditions = siblings.load(HERE, "conditions.py")
 form = siblings.load(HERE, "drive-form.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 type_sizes = siblings.load(HERE, "type-sizes.py")
@@ -256,7 +257,7 @@ def crawl(browser, home, read=None, *, timeout, follow=True, **context):
     from playwright.sync_api import Error as PlaywrightError
 
     pages, unread, queue, seen = {}, [], [_bare(home)], {_bare(home)}
-    ctx = browser.new_context(**context)
+    ctx = runner.new_context(browser, **context)
     try:
         ctx.set_default_timeout(timeout)
         page = ctx.new_page()
@@ -297,7 +298,7 @@ def body_sizes(page):
 
 
 def phone_urls(browser, urls, device, *, timeout):
-    ctx = browser.new_context(**device)
+    ctx = runner.new_context(browser, **device)
     try:
         ctx.set_default_timeout(timeout)
         page = ctx.new_page()
@@ -311,7 +312,7 @@ def phone_urls(browser, urls, device, *, timeout):
 
 
 def walk(browser, start, selector=None, *, timeout):
-    ctx = browser.new_context()
+    ctx = runner.new_context(browser)
     try:
         ctx.set_default_timeout(timeout)
         page = ctx.new_page()
@@ -653,6 +654,7 @@ def parse_args(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     try:
         with open(at.table, encoding="utf8") as fh:
@@ -673,7 +675,7 @@ def main(argv):
 
     def run():
         phone = device(phone_line.value) if phone_line else None
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             pages, unread = crawl(browser, at.url, read=body_sizes, timeout=at.timeout)
             walks = []
             for start in at.flow:
@@ -725,6 +727,7 @@ def main(argv):
         ],
     )
     print(report(at, found, unread, walks))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

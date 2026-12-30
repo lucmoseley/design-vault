@@ -3,7 +3,9 @@ import asyncio
 import inspect
 import concurrent.futures
 import contextlib
+import datetime
 import fcntl
+import functools
 import itertools
 import os
 import pathlib
@@ -286,9 +288,29 @@ def start_browser(browser_type, args):
     return browser, pids[0] if len(pids) == 1 else None
 
 
+NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
+# `playwright`'s page clock empties the page's record of its own load, so a page
+# that reads its navigation entry would break on a dated run alone.
+PAGE_RECORD_JS = """(() => {
+  const clock = performance, real = globalThis.__pwClock.builtins.performance;
+  const dated = { now: () => clock.now(), timeOrigin: () => Date.now() - clock.now() };
+  globalThis.performance = new Proxy(real, {
+    get(_, key) {
+      if (key === 'now') return dated.now;
+      if (key === 'timeOrigin') return dated.timeOrigin();
+      const value = Reflect.get(real, key, real);
+      return typeof value === 'function' ? value.bind(real) : value;
+    },
+    set: (_, key, value) => Reflect.set(real, key, value, real),
+  });
+})()"""
+TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
+
+
 class Launch:
-    def __init__(self, browser, pid, args):
+    def __init__(self, browser, pid, args, date=None):
         self.browser, self.pid, self.args, self.hung = browser, pid, args, False
+        self.date = date
         self.touch, self.started_pids = None, {}
         LAUNCHES[browser] = self
 
@@ -302,6 +324,11 @@ class Launch:
                 self.started_pids[self.touch._impl_obj] = pid
         return self.touch
 
+    @functools.cached_property
+    def noon(self):
+        with contextlib.closing(self.browser.new_page()) as page:
+            return page.evaluate(NOON_JS, self.date.isoformat()) / 1000
+
     def close(self):
         for browser in filter(None, (self.touch, self.browser)):
             del LAUNCHES[browser]
@@ -311,12 +338,12 @@ class Launch:
 
 
 @contextlib.contextmanager
-def launched(args=()):
+def launched(args=(), date=None):
     from playwright.sync_api import sync_playwright
 
     browser_room.rerun_when_room()
     with sync_playwright() as play:
-        launch = Launch(*start_browser(play.chromium, args), tuple(args))
+        launch = Launch(*start_browser(play.chromium, args), tuple(args), date)
         try:
             yield launch
         finally:
@@ -331,7 +358,32 @@ def new_context(browser, **options):
         raise ValueError("a touch context needs a browser runner.py launched")
     context = browser.new_context(**options)
     context.add_init_script(DRAW_LATE_FACES_JS)
+    set_date(context, browser)
     return context
+
+
+def set_date(context, browser):
+    launch = LAUNCHES.get(browser)
+    if date_of(launch):
+        context.clock.install(time=launch.noon)
+        context.add_init_script(PAGE_RECORD_JS)
+
+
+def date_of(launch):
+    return launch.date if launch else None
+
+
+def start_time(browser):
+    launch = LAUNCHES.get(browser)
+    return launch.noon if date_of(launch) else time.time()
+
+
+def day_shown(browser):
+    context = new_context(browser)
+    try:
+        return datetime.date(*context.new_page().evaluate(TODAY_JS))
+    finally:
+        context.close()
 
 
 @contextlib.contextmanager
@@ -377,11 +429,13 @@ def guarded(launch):
 
 
 @contextlib.contextmanager
-def chromium(args=(), launch=None):
-    if launch is not None and args:
-        raise ValueError("a launch given to chromium() already carries its args")
+def chromium(args=(), launch=None, date=None):
+    if launch is not None and (args or date):
+        raise ValueError(
+            "a launch given to chromium() already carries its args and date"
+        )
     with contextlib.ExitStack() as stack:
-        launch = launch or stack.enter_context(launched(args))
+        launch = launch or stack.enter_context(launched(args, date))
         yield stack.enter_context(guarded(launch))
 
 
@@ -561,8 +615,10 @@ def _spread(browser, items, work, *, jobs, args, tick, unit, queued):
             with counting:
                 tick(**{unit: (next(done), len(items))})
 
+    date = date_of(LAUNCHES.get(browser))
+
     def other(share):
-        with chromium(args) as own:
+        with chromium(args, date=date) as own:
             return work(own, share, step)
 
     answered = [[] for _ in browsers]

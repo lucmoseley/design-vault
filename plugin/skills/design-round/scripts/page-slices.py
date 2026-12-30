@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """USAGE
   python3 page-slices.py <url or file> --device WxH [--device WxH …] --out DIR
-        [--scheme light|dark] [--reduced-motion] [--wait SEL] [--timeout MS]
+        [--scheme light|dark] [--reduced-motion] [--wait SEL]
+        [--date YYYY-MM-DD] [--timeout MS]
 
 A device is a browser window in CSS px, one the brief's Devices line names. At
 each it loads the page as a plain desktop Chrome and scrolls it once to the end
@@ -392,7 +393,7 @@ def images_of(run):
 
 
 def run(at, folder, stamp):
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         return [shoot(browser, at, d, folder, stamp=stamp) for d in at.device]
 
 
@@ -449,6 +450,7 @@ def parse(argv):
     )
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.device = [conditions.size_arg(p, "--device", d) for d in at.device]
     for d in at.device:
@@ -489,6 +491,7 @@ def main(argv, now=None):
         json.dump({"page": at.url, "run_at": stamp, "devices": shots}, fh, indent=1)
         fh.write("\n")
     print(report(at, shots, time.monotonic() - began))
+    print(conditions.shown_line(at))
     return 0
 
 

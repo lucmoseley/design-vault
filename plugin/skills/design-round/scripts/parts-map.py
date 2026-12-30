@@ -3,7 +3,7 @@
 design-critique's rules/: whether a visitor can act on it, read from the DOM.
 
 USAGE
-  python3 parts-map.py <url or file> --out DIR [--timeout MS]
+  python3 parts-map.py <url or file> --out DIR [--date YYYY-MM-DD] [--timeout MS]
 
 It loads the page at conditions.py's desktop and phone widths, the phone's
 with a touch screen, lets it settle as conditions.py does, and lists each
@@ -572,7 +572,7 @@ class Follower:
 
     @contextlib.contextmanager
     def twins(self):
-        now = time.time()
+        now = runner.start_time(self.browser)
         with contextlib.ExitStack() as opened:
             loads = []
             for _ in range(2):
@@ -644,7 +644,7 @@ def with_dead_links_followed(browser, at, width, got):
 
 
 def run(at):
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         found = mapped(browser, at)
         found = [
             (name, with_dead_links_followed(browser, at, width, got))
@@ -847,6 +847,7 @@ def parse(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
     return at
@@ -874,6 +875,7 @@ def main(argv):
     with open(os.path.join(at.out, "key.txt"), "w", encoding="utf8") as fh:
         fh.write(key(parts))
     print(report({"url": at.url, **found}, at.out))
+    print(conditions.shown_line(at))
     return 1 if answer["answer"] == "fail" else 0
 
 

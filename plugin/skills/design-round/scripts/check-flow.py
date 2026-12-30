@@ -6,9 +6,10 @@ between sudden jolts.
 USAGE
   python3 check-flow.py <url or file> --out DIR [--fps N] [--pause-ms MS]
         [--jolt-ratio R] [--view-cm CM] [--quiet MS] [--wait SEL]
-        [--timeout MS] [--viewport WxH]
+        [--date YYYY-MM-DD] [--timeout MS] [--viewport WxH]
   python3 check-flow.py <url or file> --out DIR --records [--parts FILE]
-        [--brief loop=SELECTOR] [--table FILE] [--timeout MS] [--viewport WxH]
+        [--brief loop=SELECTOR] [--table FILE]
+        [--date YYYY-MM-DD] [--timeout MS] [--viewport WxH]
         [--jobs N]
 
 It opens the page in the machine-wide Python Playwright. It lets the page play
@@ -849,7 +850,7 @@ def sweep(page):
 
 def measure(at, launch=None):
     with (
-        runner.chromium(launch=launch) as browser,
+        conditions.chromium(at, launch=launch) as browser,
         runner.new_context(
             browser,
             viewport=at.viewport_size,
@@ -1033,7 +1034,7 @@ class Opener:
         ctx = runner.new_context(self.browser, viewport=viewport, **(extra or {}))
         self.contexts.append(ctx)
         if clock:
-            start = time.time()
+            start = runner.start_time(self.browser)
             ctx.clock.install(time=start)
             ctx.clock.pause_at(start)
             ctx.add_init_script(SCROLL_ASKED_INIT)
@@ -1742,7 +1743,7 @@ def run_records(at, launch=None):
             open_page.close()
         return got
 
-    with runner.chromium(launch=launch) as browser:
+    with conditions.chromium(at, launch=launch) as browser:
         alone, together = apart(checks)
         answered = share(browser, alone, lambda: None)
         answered += runner.spread_records(
@@ -1808,6 +1809,7 @@ def records_main(at, launch=None):
         lines += [f"    - not judged, {why}" for why in rec["not_judged"]]
     lines.append(f"wrote {json_path}")
     print("\n".join(lines))
+    print(conditions.shown_line(at))
     return 1 if any(a.faults for a in got.values()) else 0
 
 
@@ -1868,6 +1870,7 @@ def parse(argv):
         "--table", default=TABLE, metavar="FILE", help="with --records: the rule table"
     )
     runner.jobs_argument(p, "with --records: answer the records")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     if (
         at.fps < 1
@@ -1959,6 +1962,7 @@ def main(argv, launch=None):
             morph_path=morph_path,
         )
     )
+    print(conditions.shown_line(at))
     return (
         1
         if result["pauses"] or result["jolts"] or result["jumps"] or result["steps"]

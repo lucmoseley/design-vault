@@ -5,7 +5,7 @@ more per record, through probe.py.
 
 USAGE
   python3 check-dom.py <page> --out DIR [--table FILE] [--parts FILE]
-        [--part NAME=SELECTOR]… [--timeout MS] [--jobs N]
+        [--part NAME=SELECTOR]… [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
 
 The page is a URL or a local HTML file. It is loaded afresh at phone and
 desktop width, as check-markup.py loads it.
@@ -2179,6 +2179,7 @@ def parse_args(argv):
         help="for each load",
     )
     runner.jobs_argument(p, "make the loads")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.parts, _ = probe.part_options(p, at)
     try:
@@ -2197,7 +2198,7 @@ def main(argv):
     when, json_path = answers_file.start(at.out, "dom.json")
 
     def go():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return run(
                 browser,
                 at.url,
@@ -2228,6 +2229,7 @@ def main(argv):
         findings=found,
     )
     print(report(at.url, found))
+    print(conditions.shown_line(at))
     print(f"every finding: {json_path}")
     return 1 if any(f["answer"] == "fail" for f in found) else 0
 

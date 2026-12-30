@@ -483,7 +483,7 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
                          <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage direction <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage finish [--since <commit> --page <path> [--page <path> ...]]
-                         [--rules <rules file>] [--devices <low>-<high>] [--phone] <vault gate> [<project gate>]
+                         [--rules <rules file>] [--devices <low>-<high>] [--phone] [--date <YYYY-MM-DD>] <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage build --parts <file> [--parts <file> ...]
                          <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader whole-page|script <vault gate> [<project gate>]
@@ -502,6 +502,7 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   --rules reads the device range the project's rules file states on a \`Widths: <low>-<high>\` line, and --devices one the brief states,
   which wins; the finish list gives each sweep (${SWEEPS.join(", ")}) one line, every option its records owe, then --devices <low>-<high>, and --phone keeps its floor at
   ${SWEEP_LOW} px, where the brief keeps phone breakage; with no range stated each sweep runs ${SWEEP_LOW}-${SWEEP_HIGH} px;
+  --date gives every listed script that shows the page by date the round's one day, as --date <YYYY-MM-DD>;
   --since lists only the finish scripts that read a kind of change (${KINDS.join(", ")}) the page's files, each --page, took since <commit>;
   a --critic may be several files, comma-joined, where its candidates or questions were split across dispatches;
   --pass names one of the passes of at most ${LOOK_LIMIT} questions a look list runs in, by stage then area, which list then prints
@@ -509,7 +510,7 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   tally exits ${UNSETTLED_EXIT}, its report printed, while a question or part awaits a --settle;
   <class> is one of ${ASSET_CLASSES.join(", ")}; <fact> one of ${ASSET_FACTS.join(", ")}`;
 
-function readerFault({ reader = "gate", stage, look, answered, pass, parts, since, page, rules, devices, phone }) {
+function readerFault({ reader = "gate", stage, look, answered, pass, parts, since, page, rules, devices, phone, date }) {
   if (!READERS.includes(reader)) return `--reader is ${reader}, not one of ${READERS.join(", ")}`;
   if (reader === "builder" && !BUILDER_STAGES.includes(stage)) return `--reader builder takes --stage ${BUILDER_STAGES.join(", ")}, not ${stage ?? "none"}`;
   if (reader !== "builder" && stage) return `--stage is the builder's, not --reader ${reader}'s`;
@@ -521,8 +522,15 @@ function readerFault({ reader = "gate", stage, look, answered, pass, parts, sinc
   if (!finish && (since !== undefined || page?.length)) return "--since and --page are the finish stage's alone, --reader builder --stage finish";
   if ((since !== undefined) !== Boolean(page?.length)) return "--since <commit> and --page <path> go together: the page's files changed since the commit";
   if (!finish && (rules !== undefined || devices !== undefined || phone)) return "--rules, --devices and --phone are the finish stage's alone, --reader builder --stage finish";
+  if (!finish && date !== undefined) return "--date is the finish stage's alone, --reader builder --stage finish";
+  if (date !== undefined && !isDay(date)) return `--date wants a day as YYYY-MM-DD, not ${date}`;
   if (phone && rules === undefined && devices === undefined) return "--phone keeps the phone floor of a stated device range: give --rules <rules file> or --devices <low>-<high>";
   return null;
+}
+
+function isDay(text) {
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(text) ? new Date(`${text}T12:00:00Z`) : new Date(NaN);
+  return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(text);
 }
 
 function parseSpan(text, pattern) {
@@ -553,6 +561,12 @@ function readDeviceRange({ rules, devices, phone }) {
 
 const sweepOf = (script) => SWEEPS.find((s) => script === s || script.startsWith(`${s} `));
 const sweepLine = (script, range) => (range && sweepOf(script) ? `${script} --devices ${range.join("-")}` : script);
+const DATE_USAGE = "[--date YYYY-MM-DD]";
+function takesDate(script) {
+  const file = path.join(__dirname, script.split(" ")[0]);
+  return file.endsWith(".py") && fs.existsSync(file) && fs.readFileSync(file, "utf8").includes(DATE_USAGE);
+}
+const datedLine = (line, date) => (date && takesDate(line) ? `${line} --date ${date}` : line);
 const SWEEP_OPERANDS = ["<page>", "--out <dir>"];
 
 function parseOptions(field) {
@@ -681,7 +695,7 @@ function printChanges(changes, since, kinds) {
   if (changes.length) console.log(`${changes.map((c) => `- ${c.file}: ${c.kinds.join(", ")}`).join("\n")}\n`);
 }
 
-function printScripts(records, given, changed, { range, from }) {
+function printScripts(records, given, changed, { range, from }, date) {
   const all = mergeSweeps(groupIds(records.filter((r) => !isScriptOwed(r)), (q) => q.fields.script?.value ?? ""));
   const kinds = changed && [...new Set(changed.changes.flatMap((c) => c.kinds))];
   const run = (entry) => !changed || entry.scripts.some((s) => reaches(s, kinds));
@@ -691,7 +705,8 @@ function printScripts(records, given, changed, { range, from }) {
   console.log(`Scripts for the building session to ${verb} at the finish stage, ${assetLine(given)}, each until it passes: ${count} script(s).\n`);
   if (range) console.log(`Device range ${range[0]}\u2013${range[1]} px, from ${from}: each sweep runs over it alone.\n`);
   else if (from) console.log(`No device range narrows the sweeps (${from}): each runs ${SWEEP_LOW}\u2013${SWEEP_HIGH} px.\n`);
-  console.log(scripts.length ? scripts.map(({ line, ids }, i) => `${i + 1}. ${sweepLine(line, range) || UNNAMED_SCRIPT}\n   Answers: ${ids.join(", ")}`).join("\n") : "None.");
+  if (date) console.log(`The page is shown on ${date} by each script that takes a --date.\n`);
+  console.log(scripts.length ? scripts.map(({ line, ids }, i) => `${i + 1}. ${datedLine(sweepLine(line, range), date) || UNNAMED_SCRIPT}\n   Answers: ${ids.join(", ")}`).join("\n") : "None.");
   if (changed) {
     const kept = all.filter((entry) => !run(entry));
     if (kept.length) console.log(`\nNot re-run, as no change since ${changed.since} is of a kind it reads: ${kept.map(({ line }) => line || UNNAMED_SCRIPT).join("; ")}.`);
@@ -932,7 +947,7 @@ function readPartsMaps(given, flag, command, { owed, named, stranger, since }) {
   return { maps, faults };
 }
 
-function printReader(files, given, { reader, stage, staged, parts = [], since, page, rules, devices, phone }) {
+function printReader(files, given, { reader, stage, staged, parts = [], since, page, rules, devices, phone, date }) {
   const partsPresent = [];
   const faults = [];
   for (const file of parts) {
@@ -960,7 +975,7 @@ function printReader(files, given, { reader, stage, staged, parts = [], since, p
     return 2;
   }
   const records = pickRecords(assetRecords(files, given.asset, given.facts, Boolean(staged)), reader, stage, partsPresent);
-  if (reader === "builder" && stage === "finish") printScripts(records, given, changed, deviceRead);
+  if (reader === "builder" && stage === "finish") printScripts(records, given, changed, deviceRead, date);
   else if (reader === "builder") printTargets(records, given, stage, partsPresent);
   else printRecords(records, given, reader);
   return 0;
@@ -997,7 +1012,7 @@ function main(argv) {
   if (command === "list" || critiqued) {
     const options = { asset: { type: "string" }, fact: { type: "string", multiple: true }, answered: { type: "string" }, staged: { type: "boolean" }, parts: { type: "string", multiple: true } };
     if (!isRecheck) options.pass = { type: "string" };
-    if (command === "list") Object.assign(options, { look: { type: "boolean" }, reader: { type: "string" }, stage: { type: "string" }, since: { type: "string" }, page: { type: "string", multiple: true }, rules: { type: "string" }, devices: { type: "string" }, phone: { type: "boolean" } });
+    if (command === "list") Object.assign(options, { look: { type: "boolean" }, reader: { type: "string" }, stage: { type: "string" }, since: { type: "string" }, page: { type: "string", multiple: true }, rules: { type: "string" }, devices: { type: "string" }, phone: { type: "boolean" }, date: { type: "string" } });
     else Object.assign(options, { critic: { type: "string", multiple: true }, settle: { type: "string", multiple: true } });
     if (isRecheck) Object.assign(options, { fault: { type: "string", multiple: true }, before: { type: "string" }, "before-parts": { type: "string", multiple: true } });
     let parsed;

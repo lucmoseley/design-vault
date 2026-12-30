@@ -5,9 +5,9 @@ for.
 USAGE
   python3 look-renders.py contacts <url or file> --contact NAME=[SELECTOR@]X,Y
         [--contact …] --out DIR [--times MS,MS,…] [--width W] [--height H]
-        [--wait SEL] [--timeout MS]
+        [--wait SEL] [--date YYYY-MM-DD] [--timeout MS]
   python3 look-renders.py bends <url or file> --out DIR [--width W]
-        [--height H] [--wait SEL] [--timeout MS]
+        [--height H] [--wait SEL] [--date YYYY-MM-DD] [--timeout MS]
 
 `contacts`: at device scales 1, 2 and 3, and at each frame check-frames.py
 hash renders (time zero, every key frame and the end, or --times), it loads
@@ -180,6 +180,7 @@ def parse(argv):
         s.add_argument(
             "--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS"
         )
+        conditions.add_date(s)
     contacts.add_argument(
         "--contact", action="append", required=True, metavar="NAME=[SELECTOR@]X,Y"
     )
@@ -519,7 +520,7 @@ def main(argv):
     clear("look-renders.py", args.out)
 
     def run():
-        with runner.chromium(frames.HASH_ARGS) as browser:
+        with conditions.chromium(args, frames.HASH_ARGS) as browser:
             return render(browser, args)
 
     result, code = runner.run_browser(
@@ -540,6 +541,7 @@ def main(argv):
         fh.write("\n")
     said, code = report(args, result)
     print(said)
+    print(conditions.shown_line(args))
     return code
 
 

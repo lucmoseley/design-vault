@@ -3,7 +3,7 @@
 facts from its markup, and its controls hovered and focused.
 
 USAGE
-  python3 critic-facts.py <url or file> --out DIR [--timeout MS]
+  python3 critic-facts.py <url or file> --out DIR [--date YYYY-MM-DD] [--timeout MS]
 
 It loads the page at conditions.py's desktop width and writes:
 
@@ -213,7 +213,7 @@ def sheet(rows):
 
 
 def run(at):
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         opened = conditions.open_page(
             browser,
             at.url,
@@ -276,6 +276,7 @@ def parse(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
     return at
@@ -304,6 +305,7 @@ def main(argv):
         f"wrote {at.out}: markup.txt, {len(sheets)} state sheet(s) of {len(rows)} control(s)"
         + (f", {len(left_out)} left out" if left_out else "")
     )
+    print(conditions.shown_line(at))
     return 0
 
 
