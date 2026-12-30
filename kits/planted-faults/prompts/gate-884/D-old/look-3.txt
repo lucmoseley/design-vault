@@ -1,0 +1,36 @@
+Gate list for web-surface, has-cta, has-motion: 16 question(s).
+
+Look questions, for the critics, pass 3 of 7, function and role: role: layout, navigation, overlays, surfaces, text, typography:
+
+67. vault.header-footer-place: At every width, does the site header span the window across the top of the page and the site footer close its bottom, with the main content and any panes between them, neither moved to a side or into the middle, save that where this candidate is drawn, by its card or its own part of the brief, as one sheet, pad or panel, the header may sit inside its top edge, and a style tile with no footer among the parts it is to build needs none?
+   Applies to: the site header and site footer at each width the round renders
+68. vault.pane-split: Where two panes sit side by side, does the main pane take about 70% and the supporting pane about 30%, and does each keep its minimum content width, the page showing one pane wherever both cannot?
+   Applies to: a page whose main and supporting panes sit side by side, at each width from 840 px the round renders
+70. vault.component-swap: Where a part changes component with width, is it swapped only for one doing the same job with the same items in the same order: a bottom navigation bar for a rail, tabs for stacked sections, a wide table for stacked rows, a side pane for a sheet?
+   Applies to: each part that changes component as the window narrows or widens
+80. vault.filter-bar: Where a map sits beside the results list, do the filters and sort sit in one horizontal bar above both, never in a vertical sidebar?
+   Applies to: a results page with filters or sort and a map beside its list, at desktop width
+81. vault.filter-panel: On a desktop results or listing page with no map, do the filters stay visible in a persistent panel?
+   Applies to: a results or listing page with filters and no map, at desktop width
+82. vault.filter-drawer: On a phone, do the filters open from one fixed button into a drawer, with the applied filters shown above the results?
+   Applies to: a results or listing page with filters or sort, at phone width
+84. vault.local-nav-place: At 1024 px and over, does a section's secondary navigation sit below the main navigation, either as one horizontal row right under it where it has two or three tiers at most, or as a vertical column on the left beside the content where it has more than five links or deeper tiers; and under 1024 px, does it drop under the main content or behind a labelled menu button rather than stay squeezed beside the content?
+   Applies to: the secondary (local) navigation among one section's pages, on a site or product with five pages or more, at desktop width (1024 px and over) and below it
+85. vault.bar-overflow: As the window narrows, does each bar keep its most-used actions in view and move the rest, least used first, into one "More" menu at its trailing end, so that on a phone a wide toolbar never runs off the screen?
+   Applies to: each bar of actions or tools (the header's end items, a toolbar, a drawing or editing bar) as the window narrows
+86. vault.sheet-grabber: Does each resizable sheet show a grabber at its top edge that a tap or click on cycles through its resting heights, a named button to screen readers, drawn at 3:1 against the sheet where it is the only sign the sheet resizes?
+   Applies to: every bottom sheet or panel a visitor can resize by dragging
+87. vault.dialog-default-look: Is an action that destroys something the visitor did not deliberately choose to destroy neither the dialog's default button nor in the primary style, and is the default otherwise the action the visitor most likely came to take?
+   Applies to: every dialog, alert or confirmation whose action destroys something
+94. vault.region-ground: Does the content sit on the default surface, each persistent sidebar, rail, toolbar or panel either sharing it behind a divider or one neutral level apart, and does a region change its ground across screen widths only where it becomes another component, such as a rail turning into a bottom bar or a docked panel into a drawer?
+   Applies to: every persistent region of an app or signed-in tool: sidebar, rail, toolbar, panel, and the frame around the content
+98. vault.heading-length: Does each heading run to about 65 characters or fewer, spaces included, longer only where a shorter wording would be unclear?
+   Applies to: every heading but a question (a form's, an FAQ's), a quotation, or a published work's own title
+104. vault.related-links: Does optional further reading sit in one block at the end of the article, never in boxes or asides between its paragraphs?
+   Applies to: every long article, guide or reference page with links to further or related reading
+105. vault.sibling-emphasis: Does an item set apart from its equal siblings differ by the step named for it by its direction card, by what the brief asks of this candidate or by the project's rules file or, where none names one, by a step a glance catches (bold or heavier against regular, never semibold against regular; a fill on the item itself; its size or its position), and in either case not by a hue that marks links or actions, nor by a tag where buttons sit?
+   Applies to: one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
+106. vault.list-type: Is a list numbered only where its order or count matters or its items are cited by number, and bulleted everywhere else?
+   Applies to: every list with bullets or numbers
+114. vault.wordmark-legible: Can someone who has never met the name read every letter of the wordmark at the smallest size it is shown, whatever its style?
+   Applies to: every wordmark drawn, chosen or resized in the round

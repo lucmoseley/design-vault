@@ -69,6 +69,7 @@ IMAGES_ALONE = frozenset(
     for name in (
         "action-rung",
         "alignment-break",
+        "axis-range",
         "badge-colour",
         "badge-kind",
         "baked-ui-look",
@@ -83,6 +84,7 @@ IMAGES_ALONE = frozenset(
         "category-colour",
         "child-indent",
         "colour-look",
+        "column-format",
         "component-swap",
         "count-badge",
         "destructive-action",
@@ -93,6 +95,7 @@ IMAGES_ALONE = frozenset(
         "gradient-function",
         "grid-across-pages",
         "grid-coarseness",
+        "grouped-rows",
         "heading-length",
         "heading-numbering",
         "headline-plain-look",
