@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>details-dark</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222; background: #fff }
+  summary { box-sizing: border-box; min-height: 48px; padding: 12px 16px }
+  a { color: #00429d }
+  @media (prefers-color-scheme: dark) {
+    body { color: #eee; background: #111 }
+    a { color: #9cc4ff }
+    .late { color: #333 }
+    .soft { color: #888 }
+  }
+</style>
+<main>
+  <h1>Rooms</h1>
+  <details>
+    <summary>Hours</summary>
+    <p class="late">Reception shuts at ten</p>
+    <p class="soft">Breakfast is at eight</p>
+  </details>
+</main>
+</html>

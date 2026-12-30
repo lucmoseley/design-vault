@@ -874,7 +874,15 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/details-click.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/details-closed.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/details-dark.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -882,7 +890,15 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/details-link.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/details-open.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/details-stuck.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1027,6 +1043,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/target-pointer-clean.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/target-pointer-details.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1954,6 +1974,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/details-lines.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/details-open.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2699,6 +2723,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/parts/details-closed.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/details-nested.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

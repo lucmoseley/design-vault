@@ -36,6 +36,7 @@ RUNS = (
     "sixth-route",
     "details-closed",
     "details-open",
+    "details-nested",
     "details-route",
     "delegated-table",
     "delegated-pane",
@@ -146,7 +147,15 @@ class StaticPill(unittest.TestCase):
     def test_the_answers_file_keeps_its_keys_in_order(self):
         self.assertEqual(
             list(self.found),
-            ["url", "run_at", "viewports", "unread_stylesheets", "answers", "parts"],
+            [
+                "url",
+                "run_at",
+                "viewports",
+                "unread_stylesheets",
+                "unopened",
+                "answers",
+                "parts",
+            ],
         )
 
     def test_one_tap_target_each_passes(self):
@@ -457,16 +466,31 @@ class Delegated(unittest.TestCase):  # #925
             self.assertNotIn((0, 200, 83), drawn, width)
 
 
-class ClosedDetails(unittest.TestCase):  # #869
-    def test_a_link_in_a_closed_details_is_no_part(self):
+class ClosedDetails(unittest.TestCase):  # #927
+    def test_a_link_in_a_closed_details_is_a_part_drawn_in_a_key_image_of_its_own(self):
         code, out, err, found, folder = DONE["details-closed"]
         self.assertEqual(code, 0, out + err)
-        self.assertEqual(
-            found["answers"]["vault.one-target"], {"answer": "pass", "faults": []}
-        )
-        self.assertEqual(list(by_text(found)), ["How to do it", "Wall slide"])
+        watch = by_text(found)["Watch"]
+        self.assertTrue(watch["actable"])
         with open(os.path.join(folder, "key.txt"), encoding="utf8") as fh:
-            self.assertNotIn("Watch", fh.read())
+            key = fh.read()
+        for width in ("desktop", "phone"):
+            image = watch["at"][width]["image"]
+            self.assertIn(image, key)
+            with Image.open(os.path.join(folder, image)) as png:
+                self.assertIn(
+                    (224, 0, 122),
+                    {c for _, c in png.convert("RGB").getcolors(1 << 24)},
+                    width,
+                )
+
+    def test_two_actions_in_a_closed_details_fail_one_target(self):
+        code, out, err, found, _ = DONE["details-nested"]
+        self.assertEqual(code, 1, out + err)
+        [(subject, detail, at)] = faults(found)
+        self.assertIn('(button, "Keep it")', subject)
+        self.assertIn("is nested inside", detail)
+        self.assertEqual(at, ["desktop", "phone"])
 
     def test_a_link_in_an_open_details_is_a_part(self):
         code, out, err, found, _ = DONE["details-open"]

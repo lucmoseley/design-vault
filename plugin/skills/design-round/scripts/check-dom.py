@@ -2021,6 +2021,20 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
             for n, width in enumerate(widths, 1):
                 if load == ORIENTED:
                     load_turned(page, target, (width, ORIENTATIONS[width]))
+                elif load == MISSING:
+                    layout.load(page, target, width, conditions.HEIGHTS)
+                    if failed := conditions.failed_faces(page):
+                        why = f"the error page: {'; '.join(failed)}"
+                        got[width] = {
+                            i: [
+                                probe.Result(r, [_unjudged(r, why)])
+                                for r in block.rules
+                            ]
+                            for i, block in enumerate(blocks)
+                            if block.load == load
+                        }
+                        tick(load=(k, len(to_load)), width=(n, len(widths)))
+                        continue
                 else:
                     layout.load_drawn(page, target, width, conditions.HEIGHTS)
                 stamp(page, parts, icon_sizes(blocks))

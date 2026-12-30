@@ -82,6 +82,12 @@ LOCAL_CSS = """@media all {
 }"""
 
 
+MISSING_PAGE = """<!doctype html><html lang="en"><style>
+@font-face { font-family: Lost; src: url(/gone.ttf) }
+body { font-family: Lost }
+</style><h1>Not found</h1>"""
+
+
 class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
     @typing.override
     def do_GET(self):
@@ -109,9 +115,12 @@ class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
             "/slow.ttf": ("font/ttf", FACE.read_bytes()),
             "/logo.svg": ("image/svg+xml", LOGO.encode()),
         }.get(url.path)
+        status = 200 if found else 404
+        if url.path.startswith("/vault-missing-"):
+            found = ("text/html", MISSING_PAGE.encode())
         if url.path == "/slow.ttf":
             time.sleep(2 * DELAY_S if url.query == "second" else DELAY_S)
-        self.send_response(200 if found else 404)
+        self.send_response(status)
         if found:
             self.send_header("Content-Type", found[0])
         self.end_headers()
@@ -344,6 +353,29 @@ class WebFace(unittest.TestCase):  # #865
             with self.assertRaises(PlaywrightTimeoutError):
                 conditions.failed_faces(page)
             held[0].abort()
+
+    def test_reading_settled_faces_adds_no_listener_to_the_page(self):  # #926
+        heard = """window.heard = [];
+const add = EventTarget.prototype.addEventListener;
+EventTarget.prototype.addEventListener = function (type, ...rest) {
+  window.heard.push(type);
+  return add.call(this, type, ...rest);
+};"""
+        with (
+            runner.chromium() as browser,
+            conditions.open_page(
+                browser, f"{self.origin}/?block", init_scripts=(heard,)
+            ) as page,
+        ):
+            conditions.settle(page)
+            before = page.evaluate("window.heard.length")
+            conditions.refuse_failed_faces(page)
+            self.assertEqual(page.evaluate("window.heard.length"), before)
+
+    def test_a_face_only_the_error_page_misses_leaves_the_rest_answered(self):  # #926
+        with self.ran(checked("check-dom.py"), "block") as (r, _):
+            self.assertIn(r.returncode, (0, 1), r.stdout + r.stderr)
+            self.assertIn("the error page: the web face Lost never loaded", r.stdout)
 
     def test_optional_and_fallback_are_drawn_as_block_and_read_as_written(self):
         drawn = "(f) => Object.getOwnPropertyDescriptor(FontFace.prototype, 'display').get.call(f)"
