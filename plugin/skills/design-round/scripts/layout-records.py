@@ -218,7 +218,7 @@ def parse_value(mode, value):
 def missing(mode, parts, brief):
     for need in CHECKS[mode].needs:
         kind, _, name = need.partition(":")
-        if kind == "part" and not parts.get(name):
+        if kind == "part" and name not in parts:
             return f"no {name} part declared with a selector (--parts)"
         if kind == "brief" and name not in brief:
             return f"no --brief {name}= given"
