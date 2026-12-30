@@ -719,15 +719,56 @@ READ_JS = (
     }
   }
 
-  const needs = (t) => {
+  const atNaturalWidth = (t, read) => {
     const was = [t.style.width, t.style.maxWidth];
     t.style.setProperty('width', 'max-content', 'important');
     t.style.setProperty('max-width', 'none', 'important');
-    const w = box(t).width;
+    const got = read(box(t).width);
     t.style.width = was[0]; t.style.maxWidth = was[1];
-    return w;
+    return got;
   };
+  const needs = (t) => atNaturalWidth(t, (w) => w);
   const scroller = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (/auto|scroll/.test(css(e).overflowX)) return e; return null; };
+
+  const linesIn = (el) => lineCount(textBoxes(el));
+  const LANDMARK = 'nav, aside, [role="navigation"], [role="complementary"]';
+  const landmarkOnly = (el) => el.matches(LANDMARK) || (Boolean(el.querySelector(LANDMARK)) && !el.querySelector('table') && // ruling:R884-4
+    !textNodes(el).some((n) => !n.parentElement.closest(LANDMARK) && /[.!?]\s*$/.test(n.data)));
+  const takerOf = (t, need) => {
+    for (let e = t; e !== document.body; e = e.parentElement) {
+      const p = e.parentElement;
+      const at = [...p.children].filter((c) => c !== e && drawn(c) && !/^(absolute|fixed)$/.test(css(c).position) && beside(box(c), box(e)));
+      const takers = at.filter((c) => !landmarkOnly(c));
+      if (!takers.length) continue;
+      const room = contentWidth(p) - at.filter(landmarkOnly).reduce((w, c) => w + box(c).width, 0) - (box(e).width - box(t).width);
+      if (need <= room + EDGE) return { by: takers[0], room };
+    }
+    return null;
+  };
+  const oneLine = (t, read) => {
+    const sheet = document.head.appendChild(document.createElement('style'));
+    sheet.textContent = '[data-one-line] :is(col, th, td) { width: auto !important; min-width: 0 !important; max-width: none !important; }' +
+      '[data-one-line] :is(th, td), [data-one-line] :is(th, td) * { white-space: nowrap !important; }';
+    t.setAttribute('data-one-line', '');
+    const got = atNaturalWidth(t, read);
+    t.removeAttribute('data-one-line');
+    sheet.remove();
+    return got;
+  };
+  const squeezeOf = (t) => {
+    const spans = [...t.rows].filter((r) => [...r.cells].some((c) => c.colSpan > 1));
+    const rows = [...t.tBodies].flatMap((b) => [...b.rows]).filter((r) => !spans.includes(r) && drawn(r) && css(r).display === 'table-row');
+    const cells = rows.flatMap((r) => [...r.cells]).filter(drawn);
+    const now = cells.map(linesIn);
+    const heights = rows.map((r) => box(r).height);
+    const was = spans.map((r) => r.style.display);
+    for (const r of spans) r.style.setProperty('display', 'none', 'important');
+    const { need, natural } = oneLine(t, (w) => ({ need: w, natural: cells.map(linesIn) }));
+    spans.forEach((r, i) => { r.style.display = was[i]; });
+    const wrapped = now.filter((n, i) => n > natural[i]).length;
+    const taken = wrapped && takerOf(t, need);
+    return taken && { ...taken, need, wrapped, low: Math.min(...heights), high: Math.max(...heights) };
+  };
 
   if (on('table-width')) {
     for (const t of document.querySelectorAll('table')) {
@@ -737,6 +778,10 @@ READ_JS = (
       const need = needs(t);
       if (!scroller(t) && r.right > vw + EDGE) fault('table-width', label(t), `runs ${px(r.right - vw)} past the screen's edge, widening the page, with no scrolling box of its own`);
       else if (r.width < need - EDGE && room > r.width + EDGE) fault('table-width', label(t), `is held to ${px(r.width)}, under the ${px(need)} its columns need, with ${px(room)} free`);
+      else if (!(scroller(t) && scroller(t).scrollWidth > scroller(t).clientWidth + EDGE)) { // ruling:R884-3
+        const s = squeezeOf(t);
+        if (s) fault('table-width', label(t), `wraps ${s.wrapped} cells, its rows ${Math.round(s.low)}–${px(s.high)} tall, beside ${label(s.by)}, though they need ${px(s.need)} on one line and the page has ${px(s.room)}`);
+      }
     }
   }
 

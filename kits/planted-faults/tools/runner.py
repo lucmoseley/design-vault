@@ -179,6 +179,21 @@ GATE = {
         "every_page": True,  # ruling:R793-3
         "staged_only": True,
     },
+    "D-old": {
+        "lists": "gate-884",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+    },
+    "D-new": {
+        "lists": "gate-884",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+        "staged_only": True,
+    },
 }
 # #778
 DEVICES = ("1920x945", "390x664")

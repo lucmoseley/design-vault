@@ -391,6 +391,46 @@ describe("run-lanes.sh", { concurrency: true }, () => {
     assert.equal(fs.readFileSync(`${keptFile(kept, lighter)}.mb`, "utf8"), "9999\n");
   });
 
+  function swappedSuite(d, log) {
+    const file = path.join(d, "swapped.js");
+    // a 3 s hold, past the 1 s sample: guess, #728
+    fs.writeFileSync(file, `const fs = require("node:fs");
+const { fakeProc } = require(${JSON.stringify(path.join(__dirname, "proc-fake"))});
+fs.appendFileSync(${JSON.stringify(log)}, "swapped start\\n");
+fakeProc(process.env.VAULT_PROC, process.pid, { pssKb: 102400, swapPssKb: 1075200 });
+setTimeout(() => fs.appendFileSync(${JSON.stringify(log)}, "swapped end\\n"), 3000);
+`);
+    return `node ${file}`;
+  }
+
+  test("a suite's swapped-out memory counts towards its kept peak, beside the #728 sampled-peak case (#773)", async () => {
+    const d = path.join(dir, "swapped");
+    const kept = path.join(d, "times");
+    fs.mkdirSync(kept, { recursive: true });
+    const given = swappedSuite(d, path.join(d, "log"));
+    const ran = await run([given], { VAULT_SUITE_TIMES: kept, VAULT_PROC: path.join(d, "proc") });
+    assert.equal(ran.status, 0, ran.stderr + ran.stdout);
+    assert.equal(fs.readFileSync(`${keptFile(kept, given)}.mb`, "utf8"), "1150\n");
+  });
+
+  test("a suite's swapped-out memory is still reserved against MemAvailable, so no suite opens into it; its pair is the PSS-against-the-charge case (#773)", async () => {
+    const d = path.join(dir, "reserved");
+    fs.mkdirSync(d);
+    const log = path.join(d, "log");
+    const short = `sleep 1`;
+    const wrap = path.join(d, "next.sh");
+    fs.writeFileSync(wrap, `echo "next start" >>${log}\n`);
+    const given = [swappedSuite(d, log), short, `sh ${wrap}`];
+    const times = keepPeaks(d, [given[0]], keptFor(1150));
+    fs.writeFileSync(`${keptFile(times, short)}.mb`, "1\n");
+    fs.writeFileSync(`${keptFile(times, given[2])}.mb`, `${keptFor(2530)}\n`);
+    const ran = await run(given, {
+      VAULT_SUITE_TIMES: times, VAULT_PROC: path.join(d, "proc"), VAULT_SUITE_LANES: "2", VAULT_MEMINFO: meminfo(3500),
+    });
+    assert.equal(ran.status, 0, ran.stderr + ran.stdout);
+    assert.deepEqual(fs.readFileSync(log, "utf8").trim().split("\n"), ["swapped start", "swapped end", "next start"]);
+  });
+
   test("without VAULT_SUITE_TIMES, suites start in the order given", async () => {
     const d = path.join(dir, "untimed");
     fs.mkdirSync(d);

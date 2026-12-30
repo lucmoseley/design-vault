@@ -196,6 +196,14 @@ RUNS = {
     "panels-clean": ("tier01-panels-clean.html", RECORDS),
     "panels-fault": ("tier01-panels-fault.html", RECORDS),
     "bleed-fault": ("tier01-bleed-fault.html", RECORDS),
+    "table-wrap-fault": (
+        "table-wrap-fault.html",
+        ["--widths", "1360-1360", "--records"],
+    ),
+    "table-wrap-passes": (
+        "table-wrap-passes.html",
+        ["--widths", "1360-1360", "--records"],
+    ),
     "records-gaps": (
         "tier01-gaps.html",
         [*RECORDS, "--parts", os.path.join(FIXTURES, "tier01-gaps-parts.json")],
@@ -1545,6 +1553,23 @@ class Records(unittest.TestCase):
             [(r["from"], r["to"]) for r in got["ranges"] if r["kind"] == "visible-nav"],
             [(390, 390)],
         )
+
+    def test_a_table_wrapping_beside_a_block_fails_the_width_record(self):
+        got = self.assert_each_plant_fails(
+            "table-wrap-fault", {"vault.table-width": ["plant-squeezed"]}
+        )
+        faults = [r for r in got["ranges"] if r["kind"] == "table-width"]
+        self.assertEqual(len(faults), 1, faults)
+        self.assertRegex(
+            faults[0]["detail"],
+            r"^wraps \d+ cells, its rows \d+–\d+ px tall, beside .+, though they need"
+            r" \d+ px on one line and the page has \d+ px$",
+        )
+
+    def test_a_wrap_with_no_room_to_win_passes_the_width_record(self):
+        code, stdout, stderr, found, _ = DONE["table-wrap-passes"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.table-width"], "pass")
 
     def test_the_gaps_page_fails_each_widened_check_on_its_plant(self):
         got = self.assert_each_plant_fails("records-gaps", plants("tier01-gaps.html"))
