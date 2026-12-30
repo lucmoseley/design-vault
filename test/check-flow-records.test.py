@@ -753,6 +753,11 @@ def page_runs(where):
             "--table",
             table_of(where, "parallax"),
         ),
+        "timer": (
+            os.path.join(FIXTURES, "scroll-timer-drift.html"),
+            "--table",
+            table_of(where, "parallax"),
+        ),
         "rest": (
             os.path.join(FIXTURES, "tier01-fault.html"),
             "--table",
@@ -992,6 +997,14 @@ class Pages(unittest.TestCase):
         self,
     ):
         code, got, out = self.runs["drift"]
+        self.assertEqual(code, 1, out)
+        faults = got["vault.parallax"]["faults"]
+        self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)
+
+    def test_a_drift_a_timer_starts_after_the_scroll_is_read_once_it_has_run_762_paired_with_the_fault_page_names_every_plant(
+        self,
+    ):
+        code, got, out = self.runs["timer"]
         self.assertEqual(code, 1, out)
         faults = got["vault.parallax"]["faults"]
         self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)

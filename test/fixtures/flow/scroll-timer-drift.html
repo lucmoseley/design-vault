@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A heading whose drift a timer starts after the scroll</title>
+<style>
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+  .drift { margin: 400px 0 0; }
+  .spacer { height: 100vh; }
+</style>
+</head>
+<body>
+<!-- vault.parallax: a heading that drifts at 0.4 of the scroll, moved by a debounced handler. -->
+<h2 class="drift" data-record="vault.parallax">A drifting heading</h2>
+<div class="spacer"></div>
+<script>
+  const drift = document.querySelector('.drift');
+  let timer;
+  // guess, #762: two 100 ms timers, each outlasting the two frames a settle watches for new ones; the
+  // second is set from the first's callback, as a debounce re-arms itself.
+  addEventListener('scroll', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      timer = setTimeout(() => { drift.style.transform = `translateY(${scrollY * 0.4}px)`; }, 100);
+    }, 100);
+  });
+</script>
+</body>
+</html>

@@ -692,13 +692,53 @@ async ([still, cap]) => {
 }
 """
 
+# Detox waits for setTimeouts of up to 1.5 s and ignores setInterval, #762:
+# https://wix.github.io/Detox/docs/troubleshooting/synchronization
+TIMER_MS = 1500
+
+TIMERS_INIT = r"""
+(() => {
+  const set = window.setTimeout, clear = window.clearTimeout;
+  const pending = new Set();
+  let until = 0, open = false, tracked = false;
+  window.setTimeout = function (fn, ms, ...args) {
+    if (typeof fn !== 'function' || !(open || tracked) || performance.now() + (Number(ms) || 0) > until)
+      return set.call(this, fn, ms, ...args);
+    const id = set.call(this, function (...got) {
+      pending.delete(id);
+      tracked = true;
+      try { fn.apply(this, got); } finally { tracked = false; }
+    }, ms, ...args);
+    pending.add(id);
+    return id;
+  };
+  window.clearTimeout = function (id) {
+    pending.delete(id);
+    clear.call(this, id);
+  };
+  window.__timers = {
+    watch() { pending.clear(); until = performance.now() + TIMER_MS; open = true; },
+    close() { open = false; },
+    pending: () => pending.size,
+  };
+})();
+""".replace("TIMER_MS", str(TIMER_MS))
+
 # #750
 SETTLE_JS = r"""
 async (cap, before) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
-  await frame(); await frame();
-  const started = before && document.getAnimations().filter((a) => !before.has(a));
   const end = performance.now() + cap;
+  if (before) window.__timers.watch();
+  await frame(); await frame();
+  if (before) {
+    window.__timers.close();
+    if (window.__timers.pending()) {
+      while (window.__timers.pending() && performance.now() < end) await frame();
+      await frame(); await frame();
+    }
+  }
+  const started = before && document.getAnimations().filter((a) => !before.has(a));
   while (performance.now() < end) {
     const busy = (started || document.getAnimations()).some((a) => a.playState === 'running' &&
       a.timeline === document.timeline && Number.isFinite(a.effect.getComputedTiming().endTime));

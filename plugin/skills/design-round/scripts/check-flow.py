@@ -68,7 +68,11 @@ and a Page Down and a touch drag must move it, none cancelled
 down again: an element moving at a rate neither the page's nor none for the
 table's run of steps is parallax, a fault on text or a control, and a parallax
 layer whose animation or transition runs again on the second way down replays,
-unless it also runs with the page at rest (vault.parallax). The declared
+unless it also runs with the page at rest (vault.parallax). Each stop is read
+once what its scroll started has ended: its animations, and each setTimeout the
+page sets in the two frames after it, or from one of those timers' callbacks,
+due within 1.5 s of the scroll. Motion from a later timer, a setInterval or a
+promise the callback awaits is not waited for. The declared
 carousel is watched on the page's clock, which moves only by the check's
 own steps: it must not advance at phone width, under the record's, and at
 --viewport, which must be no narrower than that, each frame must hold the
@@ -1100,7 +1104,7 @@ def native_scroll_check(open_page, at, values, phone):
 
 def parallax_check(open_page, at, values, phone):
     v = values["parallax"]
-    page = open_page(at.viewport_size)
+    page = open_page(at.viewport_size, init=[records.TIMERS_INIT])
     _settle(page)
     els = page.evaluate(records.with_label(records.TRACK_JS, LABEL_JS), TRACK_CAP)
     height = page.evaluate("() => document.scrollingElement.scrollHeight - innerHeight")
