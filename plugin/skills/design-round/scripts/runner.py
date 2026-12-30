@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 import time
+import weakref
 import traceback
 import typing
 
@@ -49,6 +50,7 @@ HINTING_ARGS = ("--font-render-hinting=none",) if sys.platform == "linux" else (
 # touch emulation to the browser's own pointer and hover
 TOUCH_ARG = "--blink-settings=primaryPointerType=2,availablePointerTypes=2,primaryHoverType=1,availableHoverTypes=1"
 LAUNCHES = {}
+SHIFTS = weakref.WeakKeyDictionary()
 # An optional or fallback face that loads too late is never drawn on that load:
 # https://www.w3.org/TR/css-fonts-4/#font-display-desc
 DRAW_LATE_FACES_JS = """
@@ -289,7 +291,7 @@ def start_browser(browser_type, args):
 
 
 NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
-SHIFT_DATE_JS = """(() => {
+SHIFT_DATE_JS = r"""(() => {
   const { now: realNow } = Date;
   const now = () => realNow.call(Date) + SHIFT_MS;
   const dated = new Proxy(Date, {
@@ -310,6 +312,23 @@ SHIFT_DATE_JS = """(() => {
     },
   });
   shown.formatToParts = function (day = now()) { return formatToParts.call(this, day); };
+  const redefine = (kind, key, change) => {
+    const real = Object.getOwnPropertyDescriptor(kind.prototype, key);
+    Object.defineProperty(kind.prototype, key, { ...real, ...change(real) });
+  };
+  const later = ({ get }) => ({ get() { return (at => at && at + SHIFT_MS)(get.call(this)); } });
+  redefine(Performance, 'timeOrigin', later);
+  for (const key of Object.keys(PerformanceTiming.prototype)) {
+    if (key !== 'toJSON') redefine(PerformanceTiming, key, later);
+  }
+  redefine(Document, 'cookie', ({ set }) => ({
+    set(cookie) {
+      set.call(this, `${cookie}`.replace(/(;\s*expires\s*=)([^;]*)/i, (whole, name, day) => {
+        const ends = Date.parse(day) - SHIFT_MS;
+        return Number.isNaN(ends) ? whole : name + new Date(ends).toUTCString();
+      }));
+    },
+  }));
   const { Temporal } = globalThis;
   if (!Temporal) return;
   const clock = Temporal.Now;
@@ -382,8 +401,12 @@ def new_context(browser, *, steps_clock=False, **options):
 def set_date(context, browser):
     launch = LAUNCHES.get(browser)
     if date_of(launch):
-        shift = round((launch.noon - time.time()) * 1000)
+        shift = SHIFTS[context] = round((launch.noon - time.time()) * 1000)
         context.add_init_script(SHIFT_DATE_JS.replace("SHIFT_MS", str(shift)))
+
+
+def shift_ms(context):
+    return SHIFTS.get(context, 0)
 
 
 def date_of(launch):

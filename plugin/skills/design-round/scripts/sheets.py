@@ -8,7 +8,10 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
+import siblings  # noqa: E402
 from fail_open import expected, fail_open  # noqa: E402
+
+runner = siblings.load(HERE, "runner.py")
 
 # #939
 HOLD_CSS_JS = r"""
@@ -81,6 +84,7 @@ def as_loaded(page, hrefs):
     opened_ms, charset = page.evaluate(
         "() => [performance.timeOrigin, document.characterSet]"
     )
+    opened_ms -= runner.shift_ms(page.context)
     return {href: _as_loaded(href, opened_ms, charset) for href in hrefs}
 
 

@@ -565,10 +565,11 @@ function hasDateOption(command) {
   const file = path.join(__dirname, command.split(" ")[0]);
   return file.endsWith(".py") && fs.existsSync(file) && fs.readFileSync(file, "utf8").includes("add_date(");
 }
-const COMMAND = /^(?:<[^>]*>|\[[^\]]*\]|[^,<[])*/;
+const COMMAND = /^(?:<[^>]*>|\[[^\]]*\]|,(?=\S)|[^,<[])*/;
 function datedLine(line, date) {
   const [command] = line.match(COMMAND);
-  return date && hasDateOption(command) ? `${command} --date ${date}${line.slice(command.length)}` : line;
+  const keepsItsOwnDay = / --check /.test(command);
+  return date && !keepsItsOwnDay && hasDateOption(command) ? `${command} --date ${date}${line.slice(command.length)}` : line;
 }
 const SWEEP_OPERANDS = ["<page>", "--out <dir>"];
 

@@ -32,9 +32,9 @@ backwards through them all, and fails a frame whose two renders differ. Key
 frames default to every keyframe's time, every animation's start and end, and
 time zero; --times names them in ms, `end` for the last. --save FILE stores
 each frame's SHA-256; --check FILE renders the frames FILE names, at its
-viewport and scale, and fails each whose hash changed. It writes
-DIR/frame-<ms>.png. A hash is of the PNG Chromium encodes, so a frame can
-change with the browser; --check names a browser change.
+viewport and scale and on its day, and fails each whose hash changed. It
+writes DIR/frame-<ms>.png. A hash is of the PNG Chromium encodes, so a frame
+can change with the browser; --check names a browser change.
 
 Both modes read the Web Animations API animations the page has made once it has
 loaded, its fonts are ready, --wait has matched and no new one has started for
@@ -76,6 +76,7 @@ crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
 import base64  # noqa: E402
+import datetime  # noqa: E402
 import dataclasses  # noqa: E402
 import hashlib  # noqa: E402
 import json  # noqa: E402
@@ -641,6 +642,7 @@ def check_hash(browser, blank, load, *, at):
         "page": load.url,
         "viewport": load.viewport,
         "scale": scale,
+        "date": at.shown.isoformat(),
         "browser": browser.version,
         "end_ms": prep["end"],
         "timeline": timeline,
@@ -818,10 +820,15 @@ def parse(argv):
                         for s in at.stored.get("timeline") or []
                     )
                 )
+                saved = at.stored.get("date")
+                saved_day = saved and datetime.date.fromisoformat(saved)
             except (OSError, ValueError, KeyError, TypeError) as exc:
                 p.error(f"--check {at.check} is not a file of saved hashes: {exc}")
             if not ok:
                 p.error(f"--check {at.check} is not a file of saved hashes")
+            if at.date and saved_day:
+                p.error("--check shows the page on the day its file names; drop --date")
+            at.date = saved_day or at.date
         at.times = [t.strip() for t in at.times.split(",")] if at.times else None
         try:
             at.times = at.times and [

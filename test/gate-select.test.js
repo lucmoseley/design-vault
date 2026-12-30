@@ -195,11 +195,15 @@ test("the finish stage passes the round's date to each script that takes one, an
     ["vault.size-script", { by: "script", stage: "value", script: "check-render.py <render>" }],
     ["vault.time-script", { by: "script", stage: "value", script: "check-state.py, its time-limit line" }],
     ["vault.energy-script", { by: "script", stage: "value", script: "check-dom.py <page> --brief energy=<calm, or loud>" }],
+    ["vault.focal-script", { by: "script", stage: "value", script: "check-access.py <page> --focal <selector>=x,y,w,h, its focal line" }],
+    ["vault.drafts-script", { by: "script", stage: "value", script: "check-frames.py hash <draft> --check <draft>/hashes.json" }],
   ]);
   const out = ok(list(builder("finish", "--devices", "1332-1536", "--date", "2026-12-20"), [dated]));
   assert.deepEqual([...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]).sort(), [
+    "check-access.py <page> --focal <selector>=x,y,w,h --date 2026-12-20, its focal line",
     "check-curves.js <file>",
     "check-dom.py <page> --brief energy=<calm, or loud> --date 2026-12-20",
+    "check-frames.py hash <draft> --check <draft>/hashes.json",
     "check-render.py <render>",
     "check-state.py --date 2026-12-20, its time-limit line",
     "check-style.py <page> --out <dir> --devices 1332-1536 --date 2026-12-20",

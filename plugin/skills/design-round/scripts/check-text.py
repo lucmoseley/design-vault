@@ -16,13 +16,14 @@ also takes the browser's as the visitor's choice. The checks themselves are
 text-checks.py's.
 
 Text inside code, pre, kbd and samp is code: only vault.code-quotes reads it.
-Text in script, style, svg and hidden elements is read by none; a note, which
-changes no verdict, names each element whose text is hidden at both widths,
-such as a row the page shows only on some days: run again with a --date that
-shows it. Alt, title, aria-label and placeholder text, and an input button's
-value, are read as text of their element; a title as a tooltip. The labels of
-the page's headings and controls, those not drawn included, are what
-vault.label-case reads as names where a text names one.
+Text in script, style, svg, hidden elements and elements with no size of their
+own is read by none; a note, which changes no verdict, names each hidden or
+sizeless element whose text went unread at both widths, such as a row the page
+shows only on some days: run again with a --date that shows it. Alt, title,
+aria-label and placeholder text, and an input button's value, are read as text
+of their element; a title as a tooltip. The labels of the page's headings and
+controls, those not drawn included, are what vault.label-case reads as names
+where a text names one.
 
 THE TABLE, by default check-text.table beside this script, gives each line
 as `<record id> | <key> | <value>`; blank lines and lines starting with #
@@ -95,8 +96,12 @@ const boxOf = (el) => {
   while (getComputedStyle(el).display === 'contents') el = el.parentElement;
   return el;
 };
-const shown = (el) => boxOf(el).checkVisibility({ opacityProperty: true, visibilityProperty: true })
-  && getComputedStyle(el).visibility === 'visible';
+const skipsContents = (box) => box.matches('details:not([open])') || getComputedStyle(box).contentVisibility === 'hidden';
+const shown = (el) => {
+  const box = boxOf(el);
+  return box.checkVisibility({ opacityProperty: true }) && getComputedStyle(el).visibility === 'visible'
+    && !skipsContents(box);
+};
 const drawn = (el) => {
   if (!shown(el)) return false;
   const r = boxOf(el).getBoundingClientRect();
@@ -469,7 +474,7 @@ def hidden_note(hidden):
     if not hidden:
         return []
     return [
-        "note: hidden at every width, so its text went unread:",
+        "note: hidden or without a size of its own at every width, so its text went unread:",
         *(
             f"  {h['place']} “{textwrap.shorten(h['text'], HIDDEN_TEXT_MAX, placeholder=' …')}”"
             for h in hidden

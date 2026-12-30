@@ -269,7 +269,7 @@ class DatedRow(unittest.TestCase):
     def test_a_row_a_date_shows_is_judged_on_that_date_928(self):
         _, out, _, data = run(DATED_ROW, "--date", "2026-12-20")
         self.assertEqual(data["answers"]["vault.prose-quotes"], "fail", out)
-        self.assertNotIn("note:", out)
+        self.assertNotIn("#holiday", [h["place"] for h in data["hidden"]])
         self.assertIn(
             "shown on 2026-12-20; --date 2026-12-20 shows that day again", out
         )
@@ -279,10 +279,17 @@ class DatedRow(unittest.TestCase):
         self.assertEqual(data["answers"]["vault.prose-quotes"], "no match", out)
         self.assertEqual(
             data["hidden"],
-            [{"place": "#holiday", "text": 'Holidays We say "happy holidays" to all.'}],
+            [
+                {
+                    "place": "#holiday",
+                    "text": 'Holidays We say "happy holidays" to all.',
+                },
+                {"place": "#closed", "text": 'We say "park behind" to all.'},
+                {"place": "#skipped", "text": 'We say "later" to all.'},
+            ],
         )
         self.assertIn(
-            "note: hidden at every width, so its text went unread:\n"
+            "note: hidden or without a size of its own at every width, so its text went unread:\n"
             '  #holiday “Holidays We say "happy holidays" to all.”',
             out,
         )
