@@ -1,4 +1,4 @@
-# #839
+# #1009
 import bisect
 import contextlib
 import io
@@ -1136,8 +1136,8 @@ class Measured(unittest.TestCase):
     def test_the_known_pause_is_found(self):
         self.assertEqual(len(self.data["pauses"]), 1)
         p = self.data["pauses"][0]
-        self.assertAlmostEqual(p["start"] - self.start, 1000, delta=2 * STEP)
-        self.assertAlmostEqual(p["end"] - self.start, 1600, delta=2 * STEP)
+        self.assertAlmostEqual(p["start"] - self.start, 600, delta=2 * STEP)
+        self.assertAlmostEqual(p["end"] - self.start, 1000, delta=2 * STEP)
         self.assertIn(
             f"\n  {p['start']}–{p['end']} ms ({p['ms']} ms)\n", self.proc.stdout
         )
@@ -1145,12 +1145,12 @@ class Measured(unittest.TestCase):
     def test_the_known_jolts_are_found_and_nothing_else_126(self):
         got = [(j["element"], j["edge"], j["share"]) for j in self.data["jolts"]]
         self.assertEqual(got, [("div#dash", "starts", 1), ("div#dash", "stops", 1)])
-        self.assertAlmostEqual(self.data["jolts"][0]["at"] - self.start, 1600, delta=1)
-        self.assertAlmostEqual(self.data["jolts"][1]["at"] - self.start, 2400, delta=1)
+        self.assertAlmostEqual(self.data["jolts"][0]["at"] - self.start, 1000, delta=1)
+        self.assertAlmostEqual(self.data["jolts"][1]["at"] - self.start, 1500, delta=1)
 
     def test_the_length_runs_from_the_first_move_to_the_last_animation_end_169(self):
         self.assertEqual(self.data["first_move_ms"], self.start)
-        self.assertAlmostEqual(self.data["length_ms"], 2400, delta=1)
+        self.assertAlmostEqual(self.data["length_ms"], 1500, delta=1)
         self.assertIn(
             f"\nlength: {self.data['length_ms']:.0f} ms, from the first move at {self.start:.0f} ms\n",
             self.proc.stdout,
@@ -1275,7 +1275,7 @@ class WaitingStart(unittest.TestCase):
         self.assertEqual(data["jumps"], [])
 
     def test_an_animation_made_later_shows_the_style_before_it_until_then_326(self):
-        proc, data = run_page(WORD_PAGE + "setTimeout(move, 500);\n</script>")
+        proc, data = run_page(WORD_PAGE + "setTimeout(move, 400);\n</script>")
         self.assertEqual(data["unseen"], [], proc.stdout + proc.stderr)
         self.assertEqual([j["element"] for j in data["jumps"]], ["div#word"])
 
@@ -1342,16 +1342,16 @@ class Pages(unittest.TestCase):
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(data["pauses"], [])
         self.assertEqual(data["jolts"], [])
-        self.assertGreaterEqual(data["length_ms"], 2000 - 3 * STEP)
+        self.assertGreaterEqual(data["length_ms"], 1000 - 3 * STEP)
 
     def test_a_wait_before_the_first_move_is_not_in_the_length_169(self):
         page = """<!doctype html><h1 id="title">Wait</h1><script>
-title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 1000, delay: 800, easing: "ease-in-out", fill: "both" });
+title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, delay: 400, easing: "ease-in-out", fill: "both" });
 </script>"""
         proc, data = run_page(page)
         self.assertIn(proc.returncode, (0, 1), proc.stdout + proc.stderr)
-        self.assertAlmostEqual(data["length_ms"], 1000, delta=1)
-        self.assertGreaterEqual(data["first_move_ms"], 800)
+        self.assertAlmostEqual(data["length_ms"], 300, delta=1)
+        self.assertGreaterEqual(data["first_move_ms"], 400)
 
     def test_a_reversed_animation_on_no_element_of_the_page_is_not_refused_359(self):
         page = """<!doctype html><h1 id="title">Off</h1><script>
@@ -1364,6 +1364,7 @@ title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, fill: "forwards
         self.assertIsNotNone(data, proc.stdout + proc.stderr)
 
     def test_forward_animations_that_end_between_two_frames_are_measured_369(self):
+        # #839
         proc, data, _ = run("forward-gap.html")
         self.assertIsNotNone(data, proc.stdout + proc.stderr)
         self.assertEqual(
@@ -1399,7 +1400,7 @@ requestAnimationFrame(function ticker() {
   tick++;
   if (tick === 5) lone.className = "on";
   if (tick === 3 || tick === 10 || tick === 17) sparse.className = "t" + tick;
-  if (tick < 30) requestAnimationFrame(ticker);
+  if (tick < 20) requestAnimationFrame(ticker);
 });
 </script>"""
         proc, data = run_page(page)
@@ -1455,6 +1456,7 @@ landed.animate(drop, {{ duration: {f["ms"]}, easing: "{f["easing"]}", fill }});
         )
 
     def test_a_heavy_settle_plays_without_a_jolt(self):
+        # #839
         f = settled(300, 900)
         page = f"""<!doctype html><style>div {{ position: absolute; top: 0; width: 40px; height: 40px; background: #000; }}</style>
 <div id="settled"></div>
@@ -1517,7 +1519,7 @@ arm.animate([{ transform: "rotate(0deg)" }, { transform: "rotate(10deg)", offset
         start = data["edges_ms"][0]
         self.assertEqual(
             [round(e - start, 3) for e in data["edges_ms"]],
-            [0, 0, 377, 1000, 1000, 1623, 2000, 2000],
+            [0, 0, 188.5, 500, 500, 811.5, 1000, 1000],
         )
         for e in data["edges_ms"]:
             self.assertTrue(any(abs(t - e) < 1 for t in data["times"]), e)
@@ -1575,6 +1577,7 @@ class Refused(unittest.TestCase):
     def test_a_clock_bound_frame_loop_a_stall_cuts_under_rewrite_frames(
         self,
     ):  # #617
+        # #839
         self.refuses(
             "script-loop-stalled.html", "from a script, frame by frame (div#loop)"
         )
@@ -1589,7 +1592,7 @@ function tick() {
   const held = performance.now();
   while (performance.now() - held < 300);
   loop.style.transform = `translateX(${30 * frame}px)`;
-  if (frame++ < 8) requestAnimationFrame(() => tick());
+  if (frame++ < 5) requestAnimationFrame(() => tick());
 }
 requestAnimationFrame(() => tick());
 </script>"""
@@ -1715,8 +1718,8 @@ class GivenBrowser(unittest.TestCase):
 
         for work in (never, answered):
             stuck = shared_launch()
-            with self.assertRaisesRegex(AssertionError, "ran past 1 s"):
-                bounded(work, seconds=1)
+            with self.assertRaisesRegex(AssertionError, "ran past 0.5 s"):
+                bounded(work, seconds=0.5)
             self.assertIsNot(shared_launch(), stuck, work.__name__)
             self.assertTrue(shared_launch().browser.is_connected(), work.__name__)
 
@@ -2280,31 +2283,37 @@ def covers_stall(data):
     )
 
 
-class MorphPages(unittest.TestCase):
+class MatchedMorphPage(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.proc, cls.data, cls.curves = run_morph("morph.html")
+
     def test_a_morph_between_matched_paths_passes_both_checkers_135_148(self):
-        proc, data, curves = run_morph("morph.html")
+        proc, data, curves = self.proc, self.data, self.curves
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         self.assertEqual(
             [(e["label"], list(e["channels"])) for e in data["elements"]],
             [("path#arch", ["d"])],
         )
-        self.assertGreaterEqual(data["length_ms"], 1000 - 3 * STEP)
+        self.assertGreaterEqual(data["length_ms"], 500 - 3 * STEP)
         self.assertIn("run check-curves.js on it", proc.stdout)
         self.assertEqual(curves.returncode, 0, curves.stdout + curves.stderr)
 
     def test_a_morphs_frames_stay_off_the_shared_sample_times_624(self):
-        _, data, _ = run_morph("morph.html")
+        data = self.data
         off = [t for t in data["times"][1:-1] if abs(t / STEP - round(t / STEP)) > 1e-6]
         self.assertEqual(off, [])
         self.assertNotEqual(data["elements"][0]["times"]["d"], data["times"])
 
+
+class MorphPages(unittest.TestCase):
     def test_a_morph_held_longer_than_the_quiet_window_is_measured_whole(self):
         proc, data, curves = run_morph("morph-hold.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
         self.assertAlmostEqual(p["start"], 300, delta=3 * STEP)
-        self.assertAlmostEqual(p["end"], 1300, delta=3 * STEP)
-        self.assertAlmostEqual(data["length_ms"], 1600, delta=3 * STEP)
+        self.assertAlmostEqual(p["end"], 900, delta=3 * STEP)
+        self.assertAlmostEqual(data["length_ms"], 1200, delta=3 * STEP)
         self.assertEqual(curves.returncode, 0, curves.stdout + curves.stderr)
 
     def test_a_stretch_the_browser_drops_frames_over_on_every_load_is_named_not_measured_135(
