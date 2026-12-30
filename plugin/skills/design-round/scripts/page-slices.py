@@ -308,9 +308,12 @@ def every_place(page, scrollers):
             yield {"scrolls": name, **seen}
 
 
-def flat(path):
-    with Image.open(path) as im:
-        return all(low == high for low, high in im.convert("RGB").getextrema())
+def one_colour(folder, slices):
+    seen = set()
+    for s in slices:
+        with Image.open(os.path.join(folder, s["file"])) as im:
+            seen.add(im.convert("RGB").getextrema())
+    return len(seen) == 1 and all(low == high for low, high in seen.pop())
 
 
 def shoot(browser, at, device, folder, *, stamp):
@@ -322,9 +325,9 @@ def shoot(browser, at, device, folder, *, stamp):
             file = f"slice-{named(device)}-{n:02d}-{stamp}.png"
             still = settled_shot(page, os.path.join(folder, file))
             slices.append({"n": n, "file": file, "still": still, **seen})
-    if all(flat(os.path.join(folder, s["file"])) for s in slices):
+    if one_colour(folder, slices):
         raise UnmeasurableError(
-            [f"drew nothing at {named(device)}: every slice is one flat colour"]
+            [f"drew nothing at {named(device)}: every slice is the same flat colour"]
         )
     return {"device": named(device), "slices": slices}
 

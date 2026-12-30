@@ -28,7 +28,7 @@ STRIPE = 4
 RED, BLUE, GREEN = (255, 0, 0), (0, 0, 255), (0, 255, 0)
 HEADER = "<header style='position:sticky;top:0;height:60px;background:#f00;z-index:1'></header>"
 FOOTBAR = "<nav style='position:fixed;bottom:0;left:0;right:0;height:50px;background:#00f'></nav>"
-MARK = "<u style='position:fixed;left:100px;top:300px;width:9px;height:9px;background:#fff;z-index:1'></u>"
+MARK = "<u style='position:fixed;left:100px;top:0;width:9px;height:9px;background:#fff;z-index:1'></u>"
 
 
 def colour(n):
@@ -126,6 +126,11 @@ class Slices(unittest.TestCase):
     def test_a_blank_first_screen_above_content_is_sliced(self):
         got = self.slice(page("<div style='height:700px'></div><p>Open daily</p>"))
         self.assertGreater(len(got[PHONE]["slices"]), 1)
+
+    def test_flat_bands_of_different_colours_are_sliced(self):
+        css = "div{height:100vh;background:#c33} div+div{background:#36c}"
+        got = self.slice(page("<div></div><div></div>", css))
+        self.assertEqual(len(got[PHONE]["slices"]), 2)
 
     def test_one_short_line_on_a_plain_ground_is_sliced(self):
         got = self.slice(page("<p>Open daily</p>", "body{background:#234;color:#fff}"))
