@@ -421,6 +421,63 @@ READ_JS = r"""
     }
   }
 
+  if (on('text-tracks')) {
+    const PANE = 'nav, aside, [role="navigation"], [role="complementary"]';
+    const blockOf = (e) => { while (/^(inline|contents)$/.test(css(e).display)) e = e.parentElement; return e; };
+    const textColumn = once((k) => {
+      if (k.matches(PANE)) return null;
+      const tall = box(k).height;
+      if ([...k.querySelectorAll(IMAGE)].some((e) => isPicture(e) && drawn(e) && box(e).height * 2 > tall)) return null;
+      const isBoxed = (b) => { for (let e = b; e !== k.parentElement; e = e.parentElement) if (edged(e)) return true; return false; };
+      const nodes = textNodes(k);
+      const wrapped = nodes.filter((n) => {
+        const b = blockOf(n.parentElement);
+        return !b.closest('table, h1, h2, h3, h4, h5, h6') && !isBoxed(b) && lineCount(textBoxes(b)) > 1;
+      });
+      return mostOf(wrapped, nodes) ? [...new Set(wrapped.map((n) => blockOf(n.parentElement)))] : null;
+    });
+    const tracksOf = once((p) => {
+      const s = css(p);
+      if (!/grid/.test(s.display)) return [];
+      const sizes = s.gridTemplateColumns.split(' ').map(parseFloat), gap = num(s.columnGap), n = sizes.length;
+      if (sizes.some(Number.isNaN)) return [];
+      const free = contentWidth(p) - sizes.reduce((a, b) => a + b) - gap * (n - 1);
+      const [lead, between] = { center: [free / 2, 0], end: [free, 0], 'flex-end': [free, 0], 'space-between': [0, free / (n - 1 || 1)],
+        'space-around': [free / n / 2, free / n], 'space-evenly': [free / (n + 1), free / (n + 1)] }[s.justifyContent] || [0, 0];
+      let at = lead;
+      return sizes.map((size) => { const start = at; at += size + gap + between; return { start, end: start + size }; });
+    });
+    for (const p of all) {
+      if (!drawn(p) || p.closest('nav, [role="navigation"]') || sideways(p)) continue;
+      const kids = flowKids(p);
+      if (kids.filter(textColumn).length < 2) continue;
+      const rtl = css(p).direction === 'rtl', endSide = rtl ? 'Left' : 'Right';
+      const textOf = (k) => union(textColumn(k).map(insetByPadding));
+      const unusedIn = (k) => {
+        const tracks = tracksOf(p), b = box(k), inner = insetByPadding(p);
+        const from = (x) => (rtl ? inner.right - x : x - inner.left);
+        const last = tracks.find((t) => t.end >= from(rtl ? b.left : b.right) - EDGE);
+        const end = last ? (rtl ? inner.right - last.end : inner.left + last.end) : rtl ? b.left : b.right;
+        return Math.max(0, Math.min(...textColumn(k).map((block) => {
+          let room = Math.abs(end - insetByPadding(block)[endSide.toLowerCase()]);
+          for (let e = block; ; e = e.parentElement) {
+            room -= num(css(e)[`padding${endSide}`]) + num(css(e)[`border${endSide}Width`]);
+            if (e === k) return room;
+          }
+        })));
+      };
+      for (const a of kids.filter(textColumn)) {
+        const b = kids.filter((o) => o !== a && vOverlap(box(a), box(o)) && box(o).left >= box(a).right - EDGE).sort((x, y) => box(x).left - box(y).left)[0];
+        if (!b || !textColumn(b)) continue;
+        seen.add('text-tracks');
+        const row = union(kids.filter((k) => textColumn(k) && vOverlap(box(a), box(k))).map(textOf));
+        const margin = rtl ? vw - row.right : row.left, gap = textOf(b).left - textOf(a).right, unused = Math.max(unusedIn(a), unusedIn(b));
+        const wide = gap > margin + EDGE;
+        if (wide || unused > EDGE) fault('text-tracks', `${label(a)} and ${label(b)}`, `sets their text ${px(gap)} apart, ${wide ? 'over the' : 'against a'} ${px(margin)} side margin, with ${px(unused)} of its track unused`);
+      }
+    }
+  }
+
   if (on('side-margin')) {
     const v = lines['side-margin'];
     const [lo, hi] = vw < v.small ? [v.phone_lo, v.phone_hi] : vw < v.wide ? [v.tablet_lo, v.tablet_hi] : [v.desk, Infinity];

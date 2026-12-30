@@ -120,6 +120,14 @@ Record: `vault.gutter-width`.
 - **Trade-off.** No source holds an ideal width, so the record checks a range and that one grid keeps one gutter.
 - **Clash.** `vault.grouping`: where the gap must show which columns belong together, it sets the gap.
 
+### Gaps between text columns
+
+Record: `vault.text-tracks`.
+
+- **Why.** Text capped at a measure leaves the rest of a wider track empty, and that empty room joins the gutter: the eye reads one gap, wider than the margins that frame the page, and the columns drift apart.
+- **Trade-off.** Box edges are measured, not line ends, since ragged ends move with the wording. A card shows where its column ends, so its room reads as inside it.
+- **Clash.** `vault.content-width` asks a long page to fill the window: add columns rather than stretch tracks past their text.
+
 ### Side margins
 
 Record: `vault.side-margin`.
