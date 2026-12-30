@@ -1529,6 +1529,250 @@ class Sweep(unittest.TestCase):
         self.assertEqual(swept[0][1][0].subjects[0].value, "20px")
 
 
+def revealing(body, script, css=""):
+    return (
+        "<!doctype html><style>section { margin-top: 1500px; height: 300px }"
+        f" .late {{ opacity: 0 }} .late.in {{ opacity: 1 }} {css}</style>"
+        f"<p id='top'>Top</p>{body}<script>{script}</script>"
+    )
+
+
+SECTIONS = "".join(
+    f'<section class="late"><p id="p{n}">Section {n}</p></section>' for n in (1, 2, 3)
+)
+OBSERVED_JS = """
+const late = new IntersectionObserver((seen) => { for (const s of seen) { %s } });
+for (const el of document.querySelectorAll('.late')) late.observe(el);
+"""
+ONCE_JS = OBSERVED_JS % "if (s.isIntersecting) s.target.classList.add('in');"
+WHILE_SEEN_JS = OBSERVED_JS % "s.target.classList.toggle('in', s.isIntersecting);"
+UNSEEN_CSS = ".late { visibility: hidden } .late.in { visibility: visible }"
+EVERY_P = "A | css:p | style:display | = block"
+ALL_PASS = {"p#top": "pass", "p#p1": "pass", "p#p2": "pass", "p#p3": "pass"}
+
+
+class ScrollReveals(unittest.TestCase):  # #929
+    def asked(self, html, table=EVERY_P):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(html, encoding="utf8")
+            swept, _ = probe.sweep(
+                BROWSER, page.as_uri(), probe.parse(table), widths=[320, 1200]
+            )
+        return [
+            {s.subject.split(" ")[-1].split(":")[0]: s for s in first.subjects}
+            for _, (first,) in swept
+        ]
+
+    def every_width(self, wanted, html, table=EVERY_P):
+        got = [
+            {name: s.verdict for name, s in first.items()}
+            for first in self.asked(html, table)
+        ]
+        self.assertEqual(got, [wanted, wanted])
+
+    def test_every_section_an_observer_reveals_is_judged_at_every_width(self):
+        self.every_width(ALL_PASS, revealing(SECTIONS, ONCE_JS))
+
+    def test_a_section_revealed_by_a_delayed_transition_is_judged_fully_shown(self):
+        self.every_width(
+            ALL_PASS,
+            revealing(SECTIONS, ONCE_JS, ".late { transition: opacity 2s ease 1s }"),
+            "A | css:p | contrast | >= 4.5",
+        )
+
+    def test_a_section_a_scroll_listener_reveals_is_judged(self):
+        for name, listen in {
+            "addEventListener": "addEventListener('scroll', show)",
+            "onscroll": "onscroll = show",
+            "after a throttle": "let t; addEventListener('scroll', () => {"
+            " t ??= setTimeout(() => { t = null; show(); }, 100); })",
+        }.items():
+            with self.subTest(name):
+                self.every_width(
+                    ALL_PASS,
+                    revealing(
+                        SECTIONS,
+                        "const show = () => { for (const el of document.querySelectorAll('.late'))"
+                        " if (el.getBoundingClientRect().top < innerHeight) el.classList.add('in'); };"
+                        + listen,
+                    ),
+                )
+
+    def test_a_section_a_short_timer_reveals_is_judged(self):
+        self.every_width(
+            ALL_PASS,
+            revealing(
+                SECTIONS,
+                OBSERVED_JS
+                % "if (s.isIntersecting) setTimeout(() => s.target.classList.add('in'), 800);",
+            ),
+        )
+
+    def test_text_added_once_its_place_is_scrolled_to_is_judged(self):
+        self.every_width(
+            {"p#top": "pass", "p#p1": "pass"},
+            revealing(
+                "<section></section>",
+                "new IntersectionObserver(([s], self) => { if (!s.isIntersecting) return; self.disconnect();"
+                " s.target.innerHTML = '<p id=p1>Late</p>'; }).observe(document.querySelector('section'))",
+            ),
+        )
+
+    def test_sections_revealed_in_a_panel_that_scrolls_are_judged(self):
+        for name, css in {
+            "down": "#panel { height: 300px; overflow-y: auto }",
+            "across": "#panel { display: flex; overflow-x: auto }"
+            " section { margin: 0 0 0 3000px; flex: none; width: 200px }",
+        }.items():
+            with self.subTest(name):
+                self.every_width(
+                    ALL_PASS,
+                    revealing(f'<div id="panel">{SECTIONS}</div>', ONCE_JS, css),
+                )
+
+    def test_a_section_drawn_only_while_in_view_is_listed_as_not_judged(self):
+        for name, css in {
+            "opacity": "",
+            "visibility": UNSEEN_CSS,
+            "clip": ".late { opacity: 1; clip-path: inset(100%) } .late.in { clip-path: none }",
+            "a delayed fade": ".late.in { transition: opacity 2s ease 1s }",
+        }.items():
+            with self.subTest(name):
+                for first in self.asked(revealing(SECTIONS, WHILE_SEEN_JS, css)):
+                    self.assertEqual(first["p#top"].verdict, "pass")
+                    for n in (1, 2, 3):
+                        held = first[f"p#p{n}"]
+                        self.assertEqual(held.verdict, "unjudged")
+                        self.assertIn("only while scrolled into view", held.why)
+
+    def test_a_filter_or_a_role_keeps_no_undrawn_section_off_the_list(self):
+        buttons = "".join(
+            f'<section class="late"><button id="b{n}">Go</button></section>'
+            for n in (1, 2)
+        )
+        for table in (
+            "A | css:button where contrast > 20 | height | > 1px",
+            "A | role:button | height | > 1px",
+            "A | role:button | authored:color | absent",
+        ):
+            with self.subTest(table):
+                self.every_width(
+                    {"button#b1": "unjudged", "button#b2": "unjudged"},
+                    revealing(buttons, WHILE_SEEN_JS, UNSEEN_CSS),
+                    table,
+                )
+
+    def test_a_count_a_distinct_and_a_compared_read_list_what_they_missed(self):
+        for name, table in {
+            "count": "A | css:p | count | = 1",
+            "distinct": "A | css:p | distinct style:font-size | <= 1",
+            "compared": "A | css:#top | style:font-size | >= all of (css:section p) style:font-size",
+        }.items():
+            with self.subTest(name):
+                for first in self.asked(revealing(SECTIONS, WHILE_SEEN_JS), table):
+                    listed = {n for n, s in first.items() if s.verdict == "unjudged"}
+                    self.assertEqual(listed, {"p#p1", "p#p2", "p#p3"})
+
+    def test_text_a_timer_leaves_hidden_past_the_scroll_is_listed(self):
+        for name, late in {
+            "a long timer": "setTimeout(() => s.target.classList.add('in'), 60000)",
+            "an interval": "setInterval(() => {}, 50)",
+        }.items():
+            with self.subTest(name):
+                for first in self.asked(
+                    revealing(SECTIONS, OBSERVED_JS % f"if (s.isIntersecting) {late};")
+                ):
+                    self.assertEqual(first["p#p3"].verdict, "unjudged")
+                    self.assertIn("still hidden", first["p#p3"].why)
+
+    def test_text_a_page_with_no_reveal_hides_stays_left_out(self):
+        hidden = (
+            '<div style="position: absolute; opacity: 0"><p id="menu">Menu</p></div>'
+            '<p id="row" style="opacity: 0">Hover</p>'
+        )
+        for name, script in {
+            "no script": "",
+            "a scroll listener": "addEventListener('scroll', () => {})",
+        }.items():
+            with self.subTest(name):
+                self.every_width({"p#top": "pass"}, revealing(hidden, script))
+
+    def test_a_menu_laid_over_a_page_with_timers_stays_left_out(self):
+        self.every_width(
+            {"p#top": "pass"},
+            revealing(
+                '<div style="position: absolute; opacity: 0"><p id="menu">Menu</p></div>',
+                "addEventListener('scroll', () => {}); setInterval(() => {}, 50);",
+            ),
+        )
+
+    def test_an_empty_bar_that_grows_with_the_scroll_is_not_listed(self):
+        self.every_width(
+            {"p#top": "pass"},
+            revealing(
+                '<div id="bar" style="height: 4px; width: 0"></div><section></section>',
+                "addEventListener('scroll', () => {"
+                " document.querySelector('#bar').style.width = scrollY / 10 + 'px'; })",
+                "#bar { position: fixed; top: 0; overflow: hidden }",
+            ),
+            "A | css:p, #bar | height | > 1px",
+        )
+
+    def test_the_page_is_read_from_its_top_with_its_panels_where_they_were(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                revealing(
+                    f'<div id="panel">{SECTIONS}</div>',
+                    ONCE_JS + "document.querySelector('#panel').scrollTop = 40;",
+                    "#panel { height: 300px; overflow-y: auto; margin-bottom: 4000px }",
+                ),
+                encoding="utf8",
+            )
+            seen = [
+                at.evaluate(
+                    "() => [scrollY, document.querySelector('#panel').scrollTop]"
+                )
+                for _, at, _ in probe.pages(
+                    BROWSER,
+                    page.as_uri(),
+                    widths=[320],
+                    heights=conditions.HEIGHTS,
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                    given={},
+                )
+            ]
+        self.assertEqual(seen, [[0, 40]])
+
+    def test_a_heading_a_throttled_listener_restyles_is_read_as_at_the_top(self):
+        self.every_width(
+            ALL_PASS,
+            revealing(
+                SECTIONS,
+                ONCE_JS
+                + "let t; addEventListener('scroll', () => { t ??= setTimeout(() => {"
+                " t = null; document.querySelector('#top').classList.toggle('away', scrollY > 0);"
+                " }, 300); });",
+                ".away { display: flex }",
+            ),
+        )
+
+    def test_a_page_that_grows_for_ever_as_it_is_scrolled_is_refused(self):
+        grows = revealing(
+            "<footer>End</footer>",
+            "new IntersectionObserver(([s], self) => { if (!s.isIntersecting) return;"
+            " const more = document.createElement('div'); more.style.height = '9000px';"
+            " s.target.before(more); self.unobserve(s.target); self.observe(s.target); })"
+            ".observe(document.querySelector('footer'))",
+        )
+        with (
+            unittest.mock.patch.object(conditions, "SCREENS_MOST", 20),
+            self.assertRaisesRegex(runner.UnmeasurableError, "runs past 20 screens"),
+        ):
+            self.asked(grows)
+
+
 class Memory(unittest.TestCase):
     def test_a_sweep_keeps_no_page_it_has_reloaded_833(self):
         kept = []

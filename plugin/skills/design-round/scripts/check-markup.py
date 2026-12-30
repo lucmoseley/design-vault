@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 check-markup.py <page> --out DIR [--table FILE]
+"""python3 check-markup.py <page> --out DIR [--table FILE] [--date YYYY-MM-DD]
 
 Runs the vendored axe-core in a rendered page and answers each rule record its
 table maps to axe rule ids. The page is loaded afresh at phone and desktop
@@ -144,7 +144,8 @@ def axe_on(page, rules, selector):
 
 
 def sweep(browser, url, *, table, source, timeout):
-    page = browser.new_page()
+    context = runner.new_context(browser)
+    page = context.new_page()
     page.set_default_timeout(timeout)
     out = {}
     tick = progress.Progress("markup").tick
@@ -157,7 +158,7 @@ def sweep(browser, url, *, table, source, timeout):
         out[width] = {line.id: run_axe(page, line.rules, None) for line in table.lines}
         tick(width=(n, len(WIDTHS)))
     version = page.evaluate("axe.version")
-    page.close()
+    context.close()
     return version, out
 
 
@@ -204,6 +205,7 @@ def parse_args(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     try:
         with open(at.table, encoding="utf8") as fh:
@@ -223,7 +225,7 @@ def main(argv):
         source = fh.read()
 
     def run():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return sweep(
                 browser,
                 at.url,
@@ -253,6 +255,7 @@ def main(argv):
         findings=found,
     )
     print(report(at.url, found))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

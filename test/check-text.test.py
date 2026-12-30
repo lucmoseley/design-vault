@@ -32,6 +32,7 @@ TOUCH = FIXTURES / "touch.html"
 LABEL_NAMES = FIXTURES / "label-names.html"
 CAPITALS = FIXTURES / "capitals.html"
 LANG_TAG = FIXTURES / "lang-tag.html"
+DATED_ROW = FIXTURES / "dated-row.html"
 OFFER = ("--part", "offer-deadline=.offer")
 TABLE = checks.parse_table(pathlib.Path(TABLE_FILE).read_text())
 RECORDS = list(TABLE)
@@ -138,7 +139,9 @@ def misses(check, *blocks, **given):
 class FaultPage(unittest.TestCase):
     def test_the_answers_file_keeps_its_keys_in_order(self):
         _, _, _, data = run(FAULT, *OFFER)
-        self.assertEqual(list(data), ["url", "run_at", "parts", "answers", "findings"])
+        self.assertEqual(
+            list(data), ["url", "run_at", "parts", "answers", "findings", "hidden"]
+        )
 
     def test_314_fails_each_record_at_its_planted_element_alone(self):
         code, out, _, data = run(FAULT, *OFFER)
@@ -259,6 +262,36 @@ class LangTagPage(unittest.TestCase):
         self.assertEqual(
             (got["answer"], [u["what"] for u in got["unjudged"]]),
             ("not judged", ["lang 'en_GB' is no locale tag"]),
+        )
+
+
+class DatedRow(unittest.TestCase):
+    def test_a_row_a_date_shows_is_judged_on_that_date_928(self):
+        _, out, _, data = run(DATED_ROW, "--date", "2026-12-20")
+        self.assertEqual(data["answers"]["vault.prose-quotes"], "fail", out)
+        self.assertNotIn("#holiday", [h["place"] for h in data["hidden"]])
+        self.assertIn(
+            "shown on 2026-12-20; --date 2026-12-20 shows that day again", out
+        )
+
+    def test_a_row_no_width_shows_is_named_and_changes_no_answer_928(self):
+        _, out, _, data = run(DATED_ROW, "--date", "2026-10-20")
+        self.assertEqual(data["answers"]["vault.prose-quotes"], "no match", out)
+        self.assertEqual(
+            data["hidden"],
+            [
+                {
+                    "place": "#holiday",
+                    "text": 'Holidays We say "happy holidays" to all.',
+                },
+                {"place": "#closed", "text": 'We say "park behind" to all.'},
+                {"place": "#skipped", "text": 'We say "later" to all.'},
+            ],
+        )
+        self.assertIn(
+            "note: hidden or without a size of its own at every width, so its text went unread:\n"
+            '  #holiday “Holidays We say "happy holidays" to all.”',
+            out,
         )
 
 

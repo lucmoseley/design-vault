@@ -13,10 +13,11 @@ rings are drawn, coloured and triggered.
 
 USAGE
   python3 check-access.py <url or file> --out DIR [--logotype SELECTOR]… [--parts FILE]
-        [--contrast-table FILE] [--timeout MS] [--jobs N]
-  python3 check-access.py <url or file> --out DIR --pointer [--pointer-table FILE] [--timeout MS]
+        [--contrast-table FILE] [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
+  python3 check-access.py <url or file> --out DIR --pointer [--pointer-table FILE]
+        [--date YYYY-MM-DD] [--timeout MS]
   python3 check-access.py <url or file> --out DIR --schemes [--logotype SELECTOR]… [--parts FILE]
-        [--contrast-table FILE] [--timeout MS] [--jobs N]
+        [--contrast-table FILE] [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
 
 It loads the page at conditions.py's desktop and phone widths, the latter
 with a touch screen, each in a browser of its own where --jobs and free
@@ -1892,7 +1893,7 @@ def run(at, answer=viewport_answers):
             step()
         return got
 
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         got = runner.spread(
             browser,
             list(conditions.VIEWPORTS),
@@ -1983,6 +1984,7 @@ def parse(argv):
         metavar="FILE",
         help="the contrast figures, one line per record value",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
     if at.mode == "pointer":
@@ -2017,7 +2019,7 @@ def parse(argv):
 
 def pointer_run(at):
     # #317
-    with runner.chromium(("--allow-file-access-from-files",)) as browser:
+    with conditions.chromium(at, ("--allow-file-access-from-files",)) as browser:
         return pointing.run(browser, at)
 
 
@@ -2068,6 +2070,7 @@ def main(argv):
             questions=mode.questions,
         )
     )
+    print(conditions.shown_line(at))
 
     verdicts = {r["answer"] for r in result.values()}
     return 1 if "fail" in verdicts else 6 if "cannot measure" in verdicts else 0

@@ -4,13 +4,15 @@ and measure a part or two pixels.
 
 USAGE
   python3 look.py zoom <url or file> --clip X,Y,W,H --out FILE.png [--scale 4]
-        [--width W] [--height H] [--scheme dark] [--after MS] [STEP]…
+        [--width W] [--height H] [--scheme dark] [--date YYYY-MM-DD]
+        [--after MS] [STEP]…
       The settled page, the clip (CSS px, page coordinates) shot at --scale
       times its pixels: 4, or 8 for the tightest bend of a curve. --after
       waits MS in place of SETTLE_MS, for motion a seek cannot reach (a
       canvas, a script's frames) that runs longer.
   python3 look.py scrub <url or file> --out DIR [--step 50] [--until 2500]
         [--wait SEL] [--width W] [--height H] [--scheme dark]
+        [--date YYYY-MM-DD]
       The first screen, every --step ms of the page's timeline to --until, one
       PNG a frame, each named by its time, in place of an earlier scrub's.
       The timeline is read and seeked as check-frames.py hash reads and seeks
@@ -22,7 +24,7 @@ USAGE
       its timeline was read, or that holds a script timer past check-frames.py's
       SETTLE_CAP_MS, is refused and its frames are not written.
   python3 look.py measure <url or file> --at X,Y [--width W] [--height H]
-        [--scheme dark] [--after MS] [STEP]…
+        [--scheme dark] [--date YYYY-MM-DD] [--after MS] [STEP]…
       The part under the point (CSS px, page coordinates) on the settled page:
       its element, box, font size and weight, and colour. --after waits MS in
       place of SETTLE_MS, as zoom's does.
@@ -39,7 +41,9 @@ has gone quiet from the one before, and --after is waited again after the last:
 --width is 1920 unless given. --height is the first screen at that width: for
 zoom and measure the one check-layout.py shoots (633 at 1920); for scrub the
 motion scripts' window (945 at 1920). --scheme dark loads the page as a visitor
-whose device is set to dark sees it; light unless given. The settled page is
+whose device is set to dark sees it; light unless given. --date shows the page
+at noon on that day, not at the machine's own time; the day shown is printed on
+stderr. The settled page is
 the page once its fonts load and SETTLE_MS have passed.
 
 EXITS 0 done / 2 the arguments are wrong, or a step cannot run (why, on stderr) /
@@ -163,6 +167,7 @@ def parse(argv):
             default=conditions.SCHEME_UNSET,
             help="the colour scheme the visitor's device asks for",
         )
+        conditions.add_date(s)
         pages[name] = s
     pages["zoom"].add_argument("--clip", required=True)
     pages["zoom"].add_argument("--scale", type=int, default=4)  # guess, #501
@@ -364,7 +369,7 @@ def main(argv):
     command = COMMANDS[args.cmd]
 
     def run():
-        with runner.chromium(command.flags) as browser:
+        with conditions.chromium(args, command.flags) as browser:
             return command.work(browser, args)
 
     try:
@@ -380,6 +385,7 @@ def main(argv):
     if code:
         return code
     print(said)
+    print(conditions.shown_line(args), file=sys.stderr)
     return 0
 
 

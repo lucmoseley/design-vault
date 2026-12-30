@@ -898,6 +898,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/details-refuses.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/details-stuck.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1974,11 +1978,19 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/details-face.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/details-lines.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/layout/details-open.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/details-refuses.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2734,6 +2746,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/details-opening.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/details-refuses.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/details-route.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3107,6 +3127,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/text/countdown.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/text/dated-row.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3625,6 +3649,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/page-clock.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/page-date.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],

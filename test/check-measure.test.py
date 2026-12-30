@@ -261,10 +261,11 @@ class Breakpoints(unittest.TestCase):
             err.getvalue(),
             rf"^fail-open: {re.escape(missing)} is left unread: FileNotFoundError: ",
         )
-        at = argparse.Namespace(url="u", min=50, max=75, widths=None)
+        at = argparse.Namespace(
+            url="u", min=50, max=75, widths=None, shown="2026-12-20"
+        )
         out = measure.report(
             at,
-            "2026-12-20",
             {"starts": set(), "unread": ["https://cdn.example/site.css"]},
             [],
         )
@@ -723,7 +724,7 @@ class Arguments(unittest.TestCase):
         )
         for date in ("2026-13-01", "tomorrow", "20261220"):
             self.assertIn(
-                f"--date wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {date!r}",
+                f"--date: wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {date!r}",
                 self.usage("ok.html", "--date", date),
             )
 

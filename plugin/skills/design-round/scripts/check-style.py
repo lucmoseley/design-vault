@@ -7,7 +7,7 @@ USAGE
   python3 check-style.py <page> --out DIR [--table FILE] [--parts FILE]
         [--part NAME=SELECTOR]… [--brief KEY=VALUE]… [--step PX]
         [--devices LOW-HIGH] [--widths LOW-HIGH] [--one-page] [--jobs N]
-        [--timeout MS]
+        [--date YYYY-MM-DD] [--timeout MS]
 
 THE TABLE, by default check-style.table beside this script, holds probe.py's
 lines in blocks. A block runs from its
@@ -64,6 +64,9 @@ page as it loads:
                      gives KEY none, the block's records are not judged
 
 `define $NAME = TEXT` lines name text the lines below use as $NAME.
+
+Text a page reveals on scroll is judged, and text it draws only while in view
+listed as not judged, in every block, as probe.py says.
 
 Each record id's finding is fail where any line misses in any block, else
 not judged where any could not be compared, else pass, else no match. DIR/style.json
@@ -413,6 +416,7 @@ def _entry(subject, value, why, *, line, read, at):
 def _across(browser, url, block, *, parts, timeout, one_page):
 
     def read(page):
+        probe.scroll_through(page)
         return probe.values(page, block.rules, parts)
 
     pages, unread = cross.crawl(
@@ -421,6 +425,7 @@ def _across(browser, url, block, *, parts, timeout, one_page):
         read=read,
         timeout=timeout,
         follow=not one_page,
+        init_scripts=(probe.SCROLL_WATCH_JS,),
         viewport={"width": ACROSS_WIDTH, "height": conditions.HEIGHTS[-1]},
     )
     out = {}
@@ -432,7 +437,7 @@ def _across(browser, url, block, *, parts, timeout, one_page):
             for subject, group, value, why in got[n]:
                 judged = True
                 where = f"{subject} on {page_url}"
-                if rule.read.distinct:
+                if rule.read.distinct and why not in probe.UNREAD:
                     if not why and value is not None and value not in rule.read.excepts:
                         pooled[group].setdefault(value, page_url)
                     continue
@@ -465,6 +470,12 @@ def _across(browser, url, block, *, parts, timeout, one_page):
 def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
     low, high = devices
     reads, homes = {}, {}
+
+    def read(page):
+        probe.scroll_through(page)
+        got = type_sizes.read(page, hero=parts.get("hero"), logo=parts.get("logo"))
+        return {**got, "unread": probe.unread_texts(page)}
+
     out = {line.id: _finding(line.id) for line in block.rules}
     for want in (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH):
         width = min(max(want, low), high)
@@ -473,11 +484,10 @@ def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
         pages, unread = cross.crawl(
             browser,
             url,
-            read=functools.partial(
-                type_sizes.read, hero=parts.get("hero"), logo=parts.get("logo")
-            ),
+            read=read,
             timeout=timeout,
             follow=not one_page,
+            init_scripts=(probe.SCROLL_WATCH_JS,),
             viewport={
                 "width": width,
                 "height": conditions.height_at(width, conditions.HEIGHTS),
@@ -492,6 +502,12 @@ def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
                     _sized(line, page, None, f"did not load: {why}", at=width)
                     for page, why in unread
                 ]
+            for page, got in reads[width].items():
+                if page == homes[width] or line.check == "site-sizes":
+                    out[line.id]["unjudged"] += [
+                        _sized(line, f"{subject} on {page}", None, why, at=width)
+                        for subject, why in got["unread"]
+                    ]
     for got in type_sizes.judge(block.rules, reads, homes=homes, brief=brief):
         f = out[got.line.id]
         if got.verdict != "unjudged":
@@ -515,10 +531,10 @@ def _compared(block, one, other):
             for a in first[n]:
                 f["_judged"] = True
                 b = under[a[0]].pop(0) if under[a[0]] else None
-                if b is None:
+                if b is None and a[3] not in probe.UNREAD:
                     why = f"{a[2]} under {names[0]}, absent under {names[1]}"
                     f["misses"].append(_held(rule, a[0], a[2], why, at=width))
-                elif a[3] or b[3]:
+                elif b is None or a[3] or b[3]:
                     f["unjudged"].append(
                         _held(rule, a[0], a[2], a[3] or b[3], at=width)
                     )
@@ -528,8 +544,15 @@ def _compared(block, one, other):
             for rest in under.values():
                 for b in rest:
                     f["_judged"] = True
-                    why = f"absent under {names[0]}, {b[2]} under {names[1]}"
-                    f["misses"].append(_held(rule, b[0], b[2], why, at=width))
+                    unread = b[3] in probe.UNREAD
+                    why = (
+                        b[3]
+                        if unread
+                        else f"absent under {names[0]}, {b[2]} under {names[1]}"
+                    )
+                    f["unjudged" if unread else "misses"].append(
+                        _held(rule, b[0], b[2], why, at=width)
+                    )
     return _answered(out)
 
 
@@ -610,6 +633,7 @@ def parse_args(argv):
         action="store_true",
         help="read only the page given in the across pages blocks, not the pages it links",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     probe.page_options(p, at)
     at.heights = conditions.HEIGHTS
@@ -638,7 +662,7 @@ def main(argv):
     blocks = [without(b, at.parts) for b in at.blocks]
 
     def go():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return run(
                 browser,
                 at.url,
@@ -681,6 +705,7 @@ def main(argv):
         findings=found,
     )
     print(report(at, widths, found, looping=looping, json_path=json_path))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

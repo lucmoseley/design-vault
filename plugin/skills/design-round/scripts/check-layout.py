@@ -2,7 +2,7 @@
 """USAGE
   python3 check-layout.py <url or file> --out DIR [--cta SELECTOR] [--step PX]
         [--devices LOW-HIGH] [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N]
-        [--timeout MS] [--text spacing|zoom|size]… [--table FILE]
+        [--date YYYY-MM-DD] [--timeout MS] [--text spacing|zoom|size]… [--table FILE]
         [--records [--parts FILE] [--brief kind=app|site] [--brief page=reading|default|canvas]
         [--brief density=dense|open]]
         [--focal SELECTOR=X,Y,W,H]…
@@ -1461,7 +1461,7 @@ def run(at, when):
     text = {name: [] for name in at.text}
     rec = Records(at) if at.records else None
     tick = progress.Progress("layout").tick
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         viewer = Viewer(browser, at, rec)
 
         def share(own, some, step):
@@ -1757,6 +1757,7 @@ def parse(argv):
         metavar="SELECTOR=X,Y,W,H",
         help="an art's element and the focal box its brief declares, in the art file's pixels, that must stay wholly in view",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     focal = []
     for value in at.focal:
@@ -1916,6 +1917,7 @@ def main(argv):
             json_path=json_path,
         )
     )
+    print(conditions.shown_line(at))
     if at.records:
         print(record_report(at, record_runs, record_answers))
     lost = [r for rs in text_runs.values() for r in failing(rs, TEXT_KINDS)]

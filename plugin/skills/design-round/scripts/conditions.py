@@ -1,3 +1,4 @@
+import argparse
 import contextlib
 import datetime
 import json
@@ -78,9 +79,6 @@ FAILED_FACES_JS = r"""
 }
 """
 
-NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
-TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
-
 PLAIN_UA = (
     "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
@@ -90,6 +88,8 @@ SCHEMES = ("light", "dark")
 SCHEME_UNSET = "light"
 POINTERS = ("coarse", "fine")
 BLOCKABLE = ("script", "image")
+# guess, #778: about 130,000 px at a phone's 664, three times the longest page seen (#836)
+SCREENS_MOST = 200
 
 DIRECTION_JS = r"""
 (() => {
@@ -101,6 +101,12 @@ DIRECTION_JS = r"""
     observer.disconnect();
   }).observe(document, { childList: true });
 })();
+"""
+
+
+EVERY_JS = r"""
+  const every = (within) => [...within.querySelectorAll('*')].flatMap((el) =>
+    [el, ...(el.shadowRoot ? every(el.shadowRoot) : [])]);
 """
 
 
@@ -140,14 +146,36 @@ def size_arg(p, flag, value, *, number=int, example=DESKTOP):
     return {"width": w, "height": h}
 
 
-def date_arg(p, flag, value):
+def day(value):
     try:
         date = datetime.date.fromisoformat(value)
     except ValueError:
         date = None
     if date is None or date.isoformat() != value:
-        p.error(f"{flag} wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {value!r}")
+        raise argparse.ArgumentTypeError(
+            f"wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {value!r}"
+        )
     return date
+
+
+def add_date(p):
+    p.add_argument(
+        "--date",
+        type=day,
+        metavar="YYYY-MM-DD",
+        help="the day to show the page on, at noon, a web worker's own code excepted; the machine's own time if not given",
+    )
+
+
+@contextlib.contextmanager
+def chromium(at, args=(), launch=None):
+    with runner.chromium(args, launch, date=at.date) as browser:
+        at.shown = runner.day_shown(browser)
+        yield browser
+
+
+def shown_line(at):
+    return f"shown on {at.shown}; --date {at.shown} shows that day again"
 
 
 def one_of(name, value, allowed):
@@ -168,7 +196,6 @@ def open_page(
     pointer=None,
     block=(),
     scripts_off=False,
-    date=None,
     init_scripts=(),
     width=None,
     timeout=None,
@@ -219,8 +246,6 @@ def open_page(
         page = context.new_page()
         if print_media:
             page.emulate_media(media="print")
-        if date is not None:
-            page.clock.install(time=page.evaluate(NOON_JS, date.isoformat()) / 1000)
         page.goto(url, wait_until="load")
         yield page
     finally:
@@ -251,10 +276,6 @@ def stamp(when):
     return when.strftime("%Y%m%dT%H%M%SZ")
 
 
-def date_shown(page):
-    return datetime.date(*page.evaluate(TODAY_JS))
-
-
 def settle(page):
     return page.evaluate(SETTLE_JS)
 
@@ -266,6 +287,12 @@ def family_by_failed_face(page):
         return {}
     texts = [text for _, text in sheets.attached(page)]
     return dict(page.evaluate(FAILED_FACES_JS, texts))
+
+
+def endless():
+    return runner.UnmeasurableError(
+        [f"runs past {SCREENS_MOST} screens, so it may never end"]
+    )
 
 
 def never_loaded(name):

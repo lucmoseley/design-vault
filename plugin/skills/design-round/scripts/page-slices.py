@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """USAGE
   python3 page-slices.py <url or file> --device WxH [--device WxH …] --out DIR
-        [--scheme light|dark] [--reduced-motion] [--wait SEL] [--timeout MS]
+        [--scheme light|dark] [--reduced-motion] [--wait SEL]
+        [--date YYYY-MM-DD] [--timeout MS]
 
 A device is a browser window in CSS px, one the brief's Devices line names. At
 each it loads the page as a plain desktop Chrome and scrolls it once to the end
@@ -64,8 +65,6 @@ except ImportError as err:
     sys.exit(runner.missing(err))
 UnmeasurableError = runner.UnmeasurableError
 
-# guess, #778: about 130,000 px at a phone's 664, three times the longest page seen (#836)
-MAX_SLICES = 200
 BAR_SHARE = 1 / 2  # guess, #778
 # guess, #778: narrower sticky parts sit in a column of their own
 BAR_ACROSS = 1 / 2
@@ -82,16 +81,11 @@ LABEL = 14  # guess, #778
 
 NO_SNAP_CSS = "* { scroll-snap-type: none !important; }"
 
-EVERY_JS = r"""
-  const every = (within) => [...within.querySelectorAll('*')].flatMap((el) =>
-    [el, ...(el.shadowRoot ? every(el.shadowRoot) : [])]);
-"""
-
 SCROLLERS_JS = (
     r"""
 (share) => {
 """
-    + EVERY_JS
+    + conditions.EVERY_JS
     + r"""
   const root = document.scrollingElement || document.documentElement;
   const area = (el) => {
@@ -134,7 +128,7 @@ PLACE_JS = (
     r"""
 async (el, [y, share, acrossShare]) => {
 """
-    + EVERY_JS
+    + conditions.EVERY_JS
     + NAMED_JS
     + r"""
   const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -215,18 +209,14 @@ def place(page, scroller, y):
     return at
 
 
-def endless():
-    return UnmeasurableError([f"runs past {MAX_SLICES} screens, so it may never end"])
-
-
 def scroll_through(page, scroller):
     seen = place(page, scroller, 0)
-    for _ in range(MAX_SLICES):
+    for _ in range(conditions.SCREENS_MOST):
         if seen["y"] >= seen["max"] - 1:
             place(page, scroller, 0)
             return
         seen = place(page, scroller, seen["y"] + seen["height"])
-    raise endless()
+    raise conditions.endless()
 
 
 def place_going_down(page, scroller, above, y):
@@ -253,12 +243,12 @@ def next_place(page, scroller, last):
 
 def places(page, scroller):
     seen = place(page, scroller, 0)
-    for _ in range(MAX_SLICES):
+    for _ in range(conditions.SCREENS_MOST):
         yield seen
         if seen["y"] >= seen["max"] - 1:
             return
         seen = next_place(page, scroller, seen)
-    raise endless()
+    raise conditions.endless()
 
 
 @contextlib.contextmanager
@@ -392,7 +382,7 @@ def images_of(run):
 
 
 def run(at, folder, stamp):
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         return [shoot(browser, at, d, folder, stamp=stamp) for d in at.device]
 
 
@@ -449,6 +439,7 @@ def parse(argv):
     )
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.device = [conditions.size_arg(p, "--device", d) for d in at.device]
     for d in at.device:
@@ -489,6 +480,7 @@ def main(argv, now=None):
         json.dump({"page": at.url, "run_at": stamp, "devices": shots}, fh, indent=1)
         fh.write("\n")
     print(report(at, shots, time.monotonic() - began))
+    print(conditions.shown_line(at))
     return 0
 
 
