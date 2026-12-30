@@ -8,3 +8,4 @@ vault.logo-link-name | link-name, image-alt | part:logo
 vault.label-in-name | label-content-name-mismatch
 vault.landmarks | landmark-one-main, landmark-no-duplicate-main, landmark-no-duplicate-banner, landmark-no-duplicate-contentinfo, landmark-banner-is-top-level, landmark-main-is-top-level, landmark-contentinfo-is-top-level, region
 vault.progress-name | aria-progressbar-name
+vault.page-title | document-title

@@ -361,3 +361,93 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - reasons: design-critique/references/responsive-structure.md#bars-move-actions-into-more
 - ledger: LAY-71, NAV-39
 - status: live
+
+### vault.page-title
+- applies-when: web-surface; every page
+- question: Does the page have a `<title>` that is not empty?
+- answered-by: script
+- writes: page title presence
+- yields-to: none
+- source: Google Search Central, Title links (as read Dec 2026): "Make sure every page on your site has a title specified in the <title> element"; WCAG 2.2 SC 2.4.2; strength: WCAG A
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-markup.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.meta-description
+- applies-when: web-surface; every page a search or a share should reach: not a sign-in, account or checkout step
+- question: Does the page have exactly one meta description, not empty?
+- answered-by: script
+- writes: meta description presence
+- yields-to: none
+- source: Google Search Central, Snippets (as read Dec 2026), which may use a meta description for the snippet and does not require one; strength: vendor guidance
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.canonical
+- applies-when: web-surface; every page that gives a canonical link
+- question: Is the page's canonical link the only one, an absolute address, and left as served by scripts?
+- answered-by: script
+- writes: canonical address
+- yields-to: none
+- source: Google Search Central, Consolidate duplicate URLs (as read Dec 2026): "Use absolute paths rather than relative paths"; JavaScript SEO basics (as read Dec 2026): you "shouldn't use JavaScript to change the canonical URL to something else"; strength: vendor guidance
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.share-tags
+- applies-when: web-surface; every page a search or a share should reach: not a sign-in, account or checkout step
+- question: Does the page give `og:title`, `og:type`, `og:image` and `og:url`, with an `og:image` address that loads as an image?
+- answered-by: script
+- writes: share card tags
+- yields-to: none
+- source: The Open Graph protocol, ogp.me (as read Dec 2026): "The four required properties for every page are" og:title, og:type, og:image and og:url; strength: protocol specification
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.json-ld
+- applies-when: web-surface; every page that carries JSON-LD
+- question: Does each JSON-LD block parse, with an `@type` on every top-level item or every item of its `@graph`?
+- answered-by: script
+- writes: structured data form
+- yields-to: none
+- source: W3C, JSON-LD 1.1 (as read Dec 2026), for the form and `@type`; schema.org, Getting started (as read Dec 2026), on markup with no type: "not all that helpful"; strength: web standard and vocabulary guidance
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.served-html
+- applies-when: web-surface; every page a search or a share should reach: not a sign-in, account or checkout step
+- question: Does the HTML the server sends already hold the `h1`, title, meta description and share tags the page has once its scripts run?
+- answered-by: script
+- writes: served head and heading
+- yields-to: none
+- source: Google Search Central, JavaScript SEO basics (as read Dec 2026): server-side or pre-rendering "is still a great idea", since "not all bots can run JavaScript"; strength: vendor guidance
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
