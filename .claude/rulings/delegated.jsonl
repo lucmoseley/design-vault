@@ -170,4 +170,5 @@
 {"id":"R932-1","issue":932,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/932#issuecomment-8233257059","governs":["plugin/skills/design-round/scripts/check-style.table"]}
 {"id":"R929-1","issue":929,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/929#issuecomment-8231793340","governs":["plugin/skills/design-round/scripts/scroll-reveal.py"]}
 {"id":"R932-2","issue":932,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/932#issuecomment-8233872531","governs":["plugin/skills/design-round/scripts/check-style.table"],"supersedes":["R932-1"]}
+{"id":"R932-3","issue":932,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/932#issuecomment-8234553064","governs":["plugin/skills/design-round/scripts/check-style.table"],"supersedes":["R932-2"]}
 {"id":"R974-1","issue":974,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/974#issuecomment-8234082750","governs":[]}
