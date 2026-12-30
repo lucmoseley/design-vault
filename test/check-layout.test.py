@@ -1343,7 +1343,7 @@ class RecordUnits(unittest.TestCase):
     def test_a_check_lacking_a_part_or_a_brief_fact_says_which(self):
         self.assertEqual(
             records.missing("card-media", {}, {}),
-            "no card part declared with a selector (--parts)",
+            "no card part declared, by selector or null (--parts)",
         )
         self.assertEqual(records.missing("nav-place", {}, {}), "no --brief kind= given")
         self.assertIsNone(records.missing("card-media", {"card": ".card"}, {}))
@@ -2089,7 +2089,7 @@ class Records(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(lacks, r.stderr)
 
-    def test_a_part_declared_null_leaves_its_records_no_match_1001(self):
+    def test_a_part_declared_null_is_no_match_where_a_bare_run_is_not_judged_1001(self):
         parts = ("card", "empty-state", "category-tile", "logo")
         with tempfile.TemporaryDirectory() as out:
             declared = pathlib.Path(out, "parts.json")
@@ -2113,7 +2113,7 @@ class Records(unittest.TestCase):
         self.assertEqual(got["answers"]["vault.logo-version"], "not judged")
         self.assertEqual(got["answers"]["vault.nav-by-width"], "not judged")
         self.assertIn(
-            "\nvault.card-media-stack: not judged (no card part declared with a selector (--parts))\n",
+            "\nvault.card-media-stack: not judged (no card part declared, by selector or null (--parts))\n",
             stdout,
         )
         self.assertEqual(
