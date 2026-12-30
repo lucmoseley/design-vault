@@ -79,7 +79,7 @@ checks = siblings.load(HERE, "text-checks.py")
 TABLE = os.path.join(HERE, "check-text.table")
 WORDS = os.path.join(HERE, "check-text.words")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
-TOLD = 80  # guess, #928
+HIDDEN_TEXT_MAX = 80  # guess, #928
 PAGE, RTL, Load = checks.PAGE, checks.RTL, checks.Load
 
 
@@ -466,7 +466,7 @@ def hidden_note(hidden):
     return [
         "note: hidden at every width, so its text went unread:",
         *(
-            f"  {h['place']} “{textwrap.shorten(h['text'], TOLD, placeholder=' …')}”"
+            f"  {h['place']} “{textwrap.shorten(h['text'], HIDDEN_TEXT_MAX, placeholder=' …')}”"
             for h in hidden
         ),
     ]

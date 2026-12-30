@@ -897,8 +897,10 @@ class DatedPages(unittest.TestCase):
             contextlib.closing(runner.new_context(browser)) as context,
         ):
             faked = context.new_page().evaluate("() => '__pwClock' in window")
-            before = datetime.date.today()
-            self.assertIn(runner.day_shown(browser), (before, datetime.date.today()))
+            before = datetime.datetime.now().astimezone().date()
+            shown = runner.day_shown(browser)
+            after = datetime.datetime.now().astimezone().date()
+            self.assertIn(shown, (before, after))
         self.assertFalse(faked)
 
 

@@ -613,7 +613,7 @@ def run(folder, n):
     counts = {}
     if told["asset"] == "web-surface":
         counts = {
-            c: make_facts(folder, c, inputs["pages"][c], end, inputs["date"])
+            c: make_facts(folder, c, inputs["pages"][c], end, date=inputs["date"])
             for c in names
         }
     left = by_hand(entries, counts, inputs["by_hand"])

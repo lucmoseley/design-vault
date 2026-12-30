@@ -202,6 +202,9 @@ test("the finish stage passes the round's date to each script that takes one, an
     "check-text.py <page> --out <dir> --date 2026-12-20",
   ]);
   assert.match(out, /^The page is shown on 2026-12-20 by each script that takes a --date\.$/m);
+});
+
+test("the round's date is refused where it is no day, and outside the finish stage (#928)", () => {
   for (const day of ["2026-13-01", "2026-02-30", "tomorrow"]) refused(builder("finish", "--date", day), /--date wants a day as YYYY-MM-DD/);
   refused(builder("direction", "--date", "2026-12-20"), /--date is the finish stage's alone/);
 });

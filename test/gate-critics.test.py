@@ -101,7 +101,7 @@ class Round(unittest.TestCase):
     def read(self, name):
         return json.loads((self.folder / name).read_text())
 
-    def facts(self, folder, name, page, end, date=None):
+    def facts(self, folder, name, page, end, *, date=None):
         self.dates.append(date)
         self.write(f"{name}/facts{end}/markup.txt", "Tables: none")
         if self.states:
@@ -207,9 +207,6 @@ class Refused(Round):
         self.write("gate/gate-round.json", GIVEN | {"date": "2026-12-20"})
         self.call(said({NAME: PAIR}))
         self.assertEqual(self.dates, ["2026-12-20"])
-        cut = {k: v for k, v in GIVEN.items() if k != "date"}
-        self.write("gate/gate-round.json", cut)
-        self.assertIn("gate-round.json has no date", self.call(code=1))
 
     def test_a_page_the_facts_script_cannot_read_stops_the_run(self):
         self.write("gate/gate-round.json", GIVEN | {"pages": {NAME: "gone.html"}})

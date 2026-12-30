@@ -7,7 +7,7 @@ from critic_round import VAULT, RefusedError, read
 SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
 
 
-def make_facts(folder, name, page, end, date):
+def make_facts(folder, name, page, end, *, date):
     out = folder / name / f"facts{end}"
     shutil.rmtree(out, ignore_errors=True)
     at = page if "://" in page else str(folder / page)

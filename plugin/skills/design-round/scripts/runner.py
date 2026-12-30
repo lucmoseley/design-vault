@@ -289,21 +289,26 @@ def start_browser(browser_type, args):
 
 
 NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
+REAL_PERFORMANCE_JS = """(() => {
+  const clock = globalThis.__pwClock, real = clock ? clock.builtins?.performance : performance;
+  if (!real) throw new Error("a dated page needs Playwright's globalThis.__pwClock.builtins.performance, which this Playwright lacks");
+  return real;
+})()"""
 # `playwright`'s page clock empties the page's record of its own load, so a page
 # that reads its navigation entry would break on a dated run alone.
-PAGE_RECORD_JS = """(() => {
-  const clock = performance, real = globalThis.__pwClock.builtins.performance;
-  const dated = { now: () => clock.now(), timeOrigin: () => Date.now() - clock.now() };
-  globalThis.performance = new Proxy(real, {
-    get(_, key) {
+PAGE_RECORD_JS = f"""((real) => {{
+  const clock = performance;
+  const dated = {{ now: () => clock.now(), timeOrigin: () => Date.now() - clock.now() }};
+  globalThis.performance = new Proxy(real, {{
+    get(_, key) {{
       if (key === 'now') return dated.now;
       if (key === 'timeOrigin') return dated.timeOrigin();
       const value = Reflect.get(real, key, real);
       return typeof value === 'function' ? value.bind(real) : value;
-    },
+    }},
     set: (_, key, value) => Reflect.set(real, key, value, real),
-  });
-})()"""
+  }});
+}})({REAL_PERFORMANCE_JS})"""
 TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
 
 

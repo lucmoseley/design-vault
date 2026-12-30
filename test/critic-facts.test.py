@@ -45,7 +45,7 @@ class CriticFacts(unittest.TestCase):
         (cls.out / "states-2.png").write_text("old")
         (folder / "page.html").write_text(PAGE)
         cls.counts = gate_inputs.make_facts(
-            folder, "v1-x", "page.html", "-1", "2031-12-20"
+            folder, "v1-x", "page.html", "-1", date="2031-12-20"
         )
 
     def test_the_markup_facts_name_what_the_page_has_and_count_it(self):

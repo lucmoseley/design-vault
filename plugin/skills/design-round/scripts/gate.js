@@ -561,12 +561,11 @@ function readDeviceRange({ rules, devices, phone }) {
 
 const sweepOf = (script) => SWEEPS.find((s) => script === s || script.startsWith(`${s} `));
 const sweepLine = (script, range) => (range && sweepOf(script) ? `${script} --devices ${range.join("-")}` : script);
-const DATE_USAGE = "[--date YYYY-MM-DD]";
-function takesDate(script) {
+function hasDateOption(script) {
   const file = path.join(__dirname, script.split(" ")[0]);
-  return file.endsWith(".py") && fs.existsSync(file) && fs.readFileSync(file, "utf8").includes(DATE_USAGE);
+  return file.endsWith(".py") && fs.existsSync(file) && fs.readFileSync(file, "utf8").includes("add_date(");
 }
-const datedLine = (line, date) => (date && takesDate(line) ? `${line} --date ${date}` : line);
+const datedLine = (line, date) => (date && hasDateOption(line) ? `${line} --date ${date}` : line);
 const SWEEP_OPERANDS = ["<page>", "--out <dir>"];
 
 function parseOptions(field) {
