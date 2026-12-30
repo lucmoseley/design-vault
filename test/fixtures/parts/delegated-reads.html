@@ -1,0 +1,15 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated reads</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, p, button { padding: 12px }
+  .row { cursor: pointer }
+</style>
+<div class="row" id="card">Hostel A <em data-src="beach">Beach</em></div>
+<button>Add a hostel</button>
+<script>
+  const card = document.getElementById('card');
+  card.addEventListener('click', () => { card.querySelector('em').getAttribute('data-src'); });
+</script>
