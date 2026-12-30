@@ -121,9 +121,13 @@ class StagedOnly(unittest.TestCase):
         records = dict(
             re.findall(r"^### (vault\.[\w-]+)\n(.*?)(?=^### |\Z)", text, re.M | re.S)
         )
-        self.assertEqual(asked, ["vault.motion-purpose"])
-        for q in asked:
-            self.assertIn("- status: staged", records[q])
+        staged = [
+            q
+            for q, record in records.items()
+            if "- status: staged" in record and "- answered-by: look" in record
+        ]
+        self.assertIn("vault.motion-purpose", staged)
+        self.assertEqual(sorted(asked), sorted(staged))
 
     def test_the_two_batch_1_loads_ask_no_question_twice(self):
         asked = {
