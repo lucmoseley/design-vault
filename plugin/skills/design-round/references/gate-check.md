@@ -93,7 +93,7 @@ Once every critic of the first pass has answered, §2's later passes and the set
 
 1. **Match.** `python3 ~/design-vault/plain-critic.py match <round folder>` writes the faults only the plain critic named to `gate/plain-only.json`. Never decide a match yourself, or edit what it wrote but for each `outcome`.
 2. **Fix or decline each one in this round**, as any other critic's finding.
-3. **Give each its `outcome`** in `gate/plain-only.json` once re-checks stop: `fixed`; `not-there`, where the page does not show it; or `declined`, for any other reason, one left open included.
+3. **Give each its `outcome`** in `gate/plain-only.json` after design-round §4's last edit: `fixed`; `not-there`, where the page does not show it; or `declined`, for any other reason, one left open included.
 4. **Log.** In [a worktree of the vault](../SKILL.md#the-vaults-logs), `python3 plain-critic.py log <round folder>` adds one row a candidate to `data/plain-critic-log.jsonl`, also where nothing was plain-only. Commit it and land it there; the round record need not wait for the landing. It prints the round-record line for [the round record](../SKILL.md#the-round-record).
 5. **Report each `VAULT FAILURE` line it prints**: comment it, with the round's ticket and the report's link, on the open `lucmoseley/design-vault-tracker` ticket titled "Faults only the plain critic finds in rounds", and file that ticket where none is open.
 
