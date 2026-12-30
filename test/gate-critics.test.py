@@ -72,6 +72,7 @@ STYLES = """5. vault.text-style-count: is every style on the scale?
 MOVES = """6. vault.flow-look: does it flow?
    Applies to: every motion
 """
+DEALT = '1. The founder rejected: "too loud" — a\n2. The founder kept: "calm" — b\n'
 YES = {"answer": "Yes", "evidence": "the header, every window"}
 PAIR = {"vault.colour-look": YES, "vault.focus-colour": YES}
 
@@ -92,8 +93,7 @@ class Round(unittest.TestCase):
         self.write("gate/gate-round.json", GIVEN)
         self.write("gate/look-1.txt", LOOK)
         self.write("brief.md", "the brief")
-        dealt = "".join(f"## Critic {c}\n\nexample for {c}\n\n" for c in "abcde")
-        self.write("examples.txt", dealt)
+        self.write("examples.txt", DEALT)
         self.write("page.html", "<p>page</p>")
         self.write(f"{NAME}/shots/art.png", "art")
 
@@ -222,7 +222,7 @@ class Refused(Round):
 
 
 class Run(Round):
-    def test_one_critic_gets_what_its_questions_need_and_the_first_set_of_examples(
+    def test_one_critic_gets_what_its_questions_need_and_the_examples_as_dealt(
         self,
     ):
         self.call(said({NAME: PAIR}))
@@ -243,8 +243,7 @@ class Run(Round):
                 f"{NAME}/facts/markup.txt",
             },
         )
-        dealt = {(f / "examples.md").read_text().strip() for f in folders}
-        self.assertEqual(dealt, {"example for a"})
+        self.assertEqual((folders[0] / "examples.md").read_text(), DEALT)
         for flag in ("--restricted", "--safe-mode", "--strict-mcp-config"):
             self.assertIn(flag, self.calls()[0]["args"])
         got = self.read("gate/critic-a-1.json")
