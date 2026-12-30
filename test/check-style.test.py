@@ -2837,6 +2837,78 @@ class AcrossPages(unittest.TestCase):
         self.assertEqual(f["answer"], "pass", f)
 
 
+class ScrollReveals(unittest.TestCase):  # #929
+    @classmethod
+    def setUpClass(cls):
+        cls.browser = cls.enterClassContext(runner.chromium())
+
+    def answers(self, table, on_seen, css=""):
+        blocks = style.parse(table)
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                paged(
+                    '<p id="top">Some text at the top</p><section><p id="late">Some late text</p></section>'
+                    "<script>new IntersectionObserver((seen) => { for (const s of seen)"
+                    f" {on_seen}; }}).observe(document.querySelector('section'));</script>",
+                    "p { font-size: 16px } #late { font-size: 40px }"
+                    " section { margin-top: 3000px; opacity: 0 } .in { opacity: 1 }"
+                    + css,
+                ),
+                encoding="utf8",
+            )
+            found, _ = style.run(
+                self.browser,
+                page.as_uri(),
+                blocks,
+                widths=[320],
+                heights=conditions.HEIGHTS,
+                parts={},
+                brief={},
+                timeout=runner.LOAD_TIMEOUT_MS,
+            )
+        ((_, (f,)),) = found
+        return f
+
+    ONCE = "if (s.isIntersecting) s.target.classList.add('in')"
+    WHILE_SEEN = "s.target.classList.toggle('in', s.isIntersecting)"
+    TABLES = {
+        "at every width": "A | css:p | style:font-size | <= 16px",
+        "across pages": "across pages\nA | css:p | style:font-size | <= 16px",
+        "distinct across pages": "across pages\nA | css:p | distinct style:font-size | <= 1",
+        "site sizes": "type sizes\nA | site-sizes | <= 1",
+        "largest size": "type sizes\nA | largest | <= 30px",
+    }
+
+    def test_every_block_judges_text_an_observer_reveals(self):
+        for name, table in self.TABLES.items():
+            with self.subTest(name):
+                f = self.answers(table, self.ONCE)
+                self.assertEqual((f["answer"], f["unjudged"]), ("fail", []))
+
+    def test_every_block_lists_text_drawn_only_while_in_view(self):
+        for name, table in self.TABLES.items():
+            with self.subTest(name):
+                f = self.answers(table, self.WHILE_SEEN)
+                self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
+                for held in f["unjudged"]:
+                    self.assertIn("p#late", held["subject"])
+                    self.assertEqual(held["why"], style.probe.ONLY_IN_VIEW)
+
+    def test_a_compare_lists_text_drawn_only_while_in_view_on_either_side(self):
+        table = "compare scheme={} scheme={}\nA | css:p | style:color | same"
+        for first, second in (("light", "dark"), ("dark", "light")):
+            for name, css in {
+                "both": "",
+                "one": "@media (prefers-color-scheme: dark) { section { display: none } }",
+            }.items():
+                with self.subTest(name, first=first):
+                    f = self.answers(table.format(first, second), self.WHILE_SEEN, css)
+                    self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
+                    (held,) = f["unjudged"]
+                    self.assertEqual(held["why"], style.probe.ONLY_IN_VIEW)
+
+
 class Records(unittest.TestCase):
     def test_every_record_the_table_answers_names_this_script(self):
         records = read_records()

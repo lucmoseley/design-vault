@@ -253,13 +253,17 @@ def readings(pages, home):
     }
 
 
-def crawl(browser, home, read=None, *, timeout, follow=True, **context):
+def crawl(
+    browser, home, read=None, *, timeout, follow=True, init_scripts=(), **context
+):
     from playwright.sync_api import Error as PlaywrightError
 
     pages, unread, queue, seen = {}, [], [_bare(home)], {_bare(home)}
     ctx = runner.new_context(browser, **context)
     try:
         ctx.set_default_timeout(timeout)
+        for script in init_scripts:
+            ctx.add_init_script(script)
         page = ctx.new_page()
         while queue:
             url = queue.pop(0)
