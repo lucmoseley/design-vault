@@ -1712,6 +1712,11 @@ RUNS = {
 FILMED = {flash_check}
 
 
+def apart(checks):
+    alone = [check for check in checks if check in FILMED]
+    return alone, [check for check in checks if check not in FILMED]
+
+
 def run_records(at, launch=None):
     phone = (conditions.PHONE_WIDTH, conditions.HEIGHTS[0], conditions.PHONE)
     values = {line.mode: line.value for line in at.lines}
@@ -1736,18 +1741,17 @@ def run_records(at, launch=None):
         return got
 
     with runner.chromium(launch=launch) as browser:
-        filmed = [check for check in checks if check in FILMED]
-        for got in share(browser, filmed, lambda: None) + runner.spread(
+        alone, together = apart(checks)
+        answered = share(browser, alone, lambda: None)
+        answered += runner.spread_records(
             browser,
-            [check for check in checks if check not in FILMED],
+            together,
             share,
             jobs=at.jobs,
             args=launch.args if launch else (),
             tick=progress.Progress("flow").tick,
-            unit="record",
-            mb=runner.RECORD_BROWSER_MB,
-            queued=True,
-        ):
+        )
+        for got in answered:
             out.update(got)
     return out
 

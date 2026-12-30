@@ -1,5 +1,6 @@
 import argparse
 import asyncio
+import inspect
 import concurrent.futures
 import contextlib
 import fcntl
@@ -462,10 +463,28 @@ def extra_slots(wanted, mb=BROWSER_MB):
     return held
 
 
+def spread_records(browser, items, work, *, jobs, args=(), tick=None):
+    return spread(
+        browser,
+        items,
+        work,
+        jobs=jobs,
+        args=args,
+        tick=tick,
+        unit="check",
+        mb=RECORD_BROWSER_MB,
+        queued=True,
+    )
+
+
 def send_all(session, method, asked):
+    send = session._impl_obj.send
+    takes_timeout = "timeout" in inspect.signature(send).parameters
+    unbounded = {"timeout": None} if takes_timeout else {}
+
     async def all_sent():
         return await asyncio.gather(
-            *(session._impl_obj.send(method, params, None) for params in asked)
+            *(send(method, params, **unbounded) for params in asked)
         )
 
     return session._sync(all_sent())
@@ -517,24 +536,25 @@ def spread(
 
 
 def _spread(browser, items, work, *, jobs, args, tick, unit, queued):
-    jobs_used = min(jobs, len(items))
-    taken = [list(range(len(items)))[n::jobs] for n in range(jobs_used)]
-    shares = [[items[i] for i in mine] for mine in taken]
+    browsers = range(min(jobs, len(items)))
     done, counting = itertools.count(1), threading.Lock()
     if queued:
         left = iter(range(len(items)))
-        taken = [[] for _ in range(jobs_used)]
+        taken = [[] for _ in browsers]
 
-        def share(n):
+        def queue_for(mine):
             while True:
                 with counting:
                     i = next(left, None)
                 if i is None:
                     return
-                taken[n].append(i)
+                mine.append(i)
                 yield items[i]
 
-        shares = [share(n) for n in range(jobs_used)]
+        shares = [queue_for(mine) for mine in taken]
+    else:
+        taken = [range(n, len(items), jobs) for n in browsers]
+        shares = [items[n::jobs] for n in browsers]
 
     def step():
         if tick:
@@ -545,7 +565,7 @@ def _spread(browser, items, work, *, jobs, args, tick, unit, queued):
         with chromium(args) as own:
             return work(own, share, step)
 
-    answered = [[]] * jobs_used
+    answered = [[] for _ in browsers]
     with concurrent.futures.ThreadPoolExecutor(max(1, len(shares) - 1)) as pool:
         others = [pool.submit(other, share) for share in shares[1:]]
         try:

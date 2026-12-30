@@ -2041,13 +2041,8 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
     def share(browser, mine, step):
         return [read_load(browser, k, load) for k, load in mine]
 
-    for got in runner.spread(
-        browser,
-        list(enumerate(to_load, 1)),
-        share,
-        jobs=jobs,
-        mb=runner.RECORD_BROWSER_MB,
-        queued=True,
+    for got in runner.spread_records(
+        browser, list(enumerate(to_load, 1)), share, jobs=jobs
     ):
         for width, held in got.items():
             read[width].update(held)

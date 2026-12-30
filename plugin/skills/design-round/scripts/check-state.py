@@ -3594,10 +3594,6 @@ def gathered(table, judged):
     return ans.done()
 
 
-def findings(run, table):
-    return gathered(table, [judge(run, table, line) for line in table])
-
-
 def report(url, found):
     lines = [f"check-state: {url}"]
     for f in found:
@@ -3700,15 +3696,12 @@ def main(argv):
 
             return gathered(
                 at.lines,
-                runner.spread(
+                runner.spread_records(
                     browser,
                     at.lines,
                     share,
                     jobs=at.jobs,
                     tick=progress.Progress("state").tick,
-                    unit="record",
-                    mb=runner.RECORD_BROWSER_MB,
-                    queued=True,
                 ),
             )
 

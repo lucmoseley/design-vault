@@ -902,7 +902,7 @@ class OneCheckStopping(unittest.TestCase):
                     mock.patch.dict(state.RUNS, {"reveal": stops}),
                     contextlib.redirect_stderr(err),
                 ):
-                    (found,) = state.findings(run, table)
+                    (found,) = state.gathered(table, [state.judge(run, table, *table)])
                 self.assertIn("the check stopped: Target closed", json.dumps(found))
                 self.assertEqual(
                     err.getvalue(),
@@ -949,7 +949,8 @@ class ATabReportedLate(unittest.TestCase):  # #913
             handover=[],
             timeout=LEAVE_TIMEOUT_MS,
         )
-        (found,) = state.findings(run, state.parse(line + "\n"))
+        table = state.parse(line + "\n")
+        (found,) = state.gathered(table, [state.judge(run, table, *table)])
         self.assertEqual(found["unjudged"], [])
         return [(m["where"], m["what"]) for m in found["misses"]]
 
