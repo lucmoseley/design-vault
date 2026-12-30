@@ -134,3 +134,4 @@
 {"id":"R804-3","issue":804,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/804#issuecomment-8211374681","governs":[]}
 {"id":"R805-1","issue":805,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/805#issuecomment-8211674305","governs":[]}
 {"id":"R814-1","issue":814,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/814#issuecomment-8213337133","governs":[".claude/workflow-core.json"]}
+{"id":"R814-2","issue":814,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/814#issuecomment-8213772828","governs":[".claude/workflow-core.json"],"supersedes":["R814-1"]}
