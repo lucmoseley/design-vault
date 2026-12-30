@@ -145,15 +145,20 @@ class Profile(unittest.TestCase):
 class Shots(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        running = runner.chromium()
-        cls.browser = running.__enter__()
-        cls.addClassCleanup(running.__exit__, None, None, None)
+        cls.browser = cls.enterClassContext(runner.chromium())
 
     @contextlib.contextmanager
-    def faces_page(self):
-        url = pathlib.Path(FIXTURES, "faces.html").resolve().as_uri()
+    def faces_page(self, page_file=None):
+        url = (
+            pathlib.Path(page_file or os.path.join(FIXTURES, "faces.html"))
+            .resolve()
+            .as_uri()
+        )
         with conditions.open_page(
-            self.browser, url, width=1920, timeout=runner.PLAY_TIMEOUT_MS
+            self.browser,
+            url,
+            width=conditions.DESKTOP_WIDTH,
+            timeout=runner.PLAY_TIMEOUT_MS,
         ) as page:
             conditions.settle(page)
             yield page
@@ -187,12 +192,37 @@ class Shots(unittest.TestCase):
         plain, styled = read
         self.assertEqual({k: styled[k] for k in plain}, plain)
 
+    def test_samples_inherit_the_body_s_font_synthesis_769(self):
+        with self.faces_page() as page:
+            page.add_style_tag(
+                content="body { font-synthesis: none } body * { font-weight: 700 }"
+            )
+            (plain,) = [f for f in face.profile(page) if f["size"] == 20]
+        self.assertEqual(plain["rendered"], ["Fixture Plain"])
+        self.assertAlmostEqual(plain["stem"], 0.06, delta=CLOSE)
+
+    def test_popover_css_a_security_policy_protects_does_not_move_samples_769(self):
+        rules = "[popover] { transform: translateY(8px); overflow: hidden; border-radius: 12px }"
+        policy = '<meta http-equiv="Content-Security-Policy" content="style-src file:">'
+        read = []
+        with tempfile.TemporaryDirectory() as folder:
+            pathlib.Path(folder, "page.css").write_text(rules)
+            for head in ("", policy):
+                page_file = pathlib.Path(folder, "page.html")
+                page_file.write_text(
+                    f'{head}<link rel="stylesheet" href="page.css"><p>Body text</p>'
+                )
+                with self.faces_page(page_file) as page:
+                    read.append([f["stem"] for f in face.profile(page)])
+        self.assertEqual(*read)
+
     def test_samples_a_zoomed_page_would_overlap_are_read_alone_769(self):
         wanted = [
             ({"font-family": "serif", "font-weight": w}, {}) for w in ("400", "700")
         ]
         with self.faces_page() as page:
-            page.add_style_tag(content="html { zoom: 0.25 }")
+            zoom = 0.25  # guess, #769
+            page.add_style_tag(content=f"html {{ zoom: {zoom} }}")
             page.evaluate(face.RULER_JS)
             ruler = face.Ruler(page)
             alone = [ruler.stems([one])[0] for one in wanted]

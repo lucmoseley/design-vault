@@ -222,6 +222,12 @@ class Refused(Round):
 
 
 class Run(Round):
+    def test_an_empty_deal_gives_the_critic_no_examples_file(self):
+        self.write("examples.txt", "")
+        self.call(said({NAME: PAIR}))
+        folder = pathlib.Path(self.calls()[0]["cwd"])
+        self.assertFalse((folder / "examples.md").exists())
+
     def test_one_critic_gets_what_its_questions_need_and_the_examples_as_dealt(
         self,
     ):
