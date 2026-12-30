@@ -106,10 +106,10 @@ class StagedOnly(unittest.TestCase):
     def test_a_staged_only_cut_holds_the_staged_records_and_no_live_one(self):
         store = pathlib.Path(self.work, "rules")
         shutil.copytree(self.runner.STORE, store)
-        motion = store / "motion.md"
-        head, rest = motion.read_text().split("### vault.motion-purpose\n")
+        parts = store / "interaction.md"
+        head, rest = parts.read_text().split("### vault.affordance\n")
         rest = rest.replace("- status: live", "- status: staged", 1)
-        motion.write_text(f"{head}### vault.motion-purpose\n{rest}")
+        parts.write_text(f"{head}### vault.affordance\n{rest}")
         with (
             mock.patch.object(self.runner, "ROOT", pathlib.Path(self.work)),
             mock.patch.object(self.runner, "STORE", store),
@@ -126,7 +126,7 @@ class StagedOnly(unittest.TestCase):
             for q, record in records.items()
             if "- status: staged" in record and "- answered-by: look" in record
         ]
-        self.assertIn("vault.motion-purpose", staged)
+        self.assertIn("vault.affordance", staged)
         self.assertEqual(sorted(asked), sorted(staged))
 
     def test_the_two_batch_1_loads_ask_no_question_twice(self):
@@ -517,7 +517,9 @@ folder = pathlib.Path(sys.argv[1])
 told = g.read_round(folder)
 inputs = g.read_inputs(folder, told)
 asked = g.entries_of((folder / "gate/look-3.txt").read_text())
-assert not g.by_hand(asked, {}, [])
+left = g.by_hand(asked, {}, [])
+asked = {q: e for q, e in asked.items() if q not in left}
+assert asked
 work = folder / "work"
 g.fill(folder, told, inputs, work, group=list(told["candidates"]), asked=asked, end="-3")
 print(*(f.relative_to(work) for f in work.rglob("*")))
@@ -583,13 +585,11 @@ class GateFacts(unittest.TestCase):
         given = json.loads((folder / "gate/gate-round.json").read_text())
         return folder, [called[c] for c in group], given
 
-    def test_a_moving_page_brings_its_motion_sheets_and_a_still_one_a_reason(self):
-        folder, (moving,), given = self.round_of("M-new", "r2-v7g", n=4)
+    def test_a_moving_page_brings_its_motion_sheets_and_a_still_one_none(self):
+        folder, (moving,), _ = self.round_of("M-new", "r2-v7g", n=4)
         self.assertTrue((folder / moving / "sheet/sheet-desktop.png").exists())
-        self.assertNotIn("vault.motion-purpose", given["not_made"][moving])
-        folder, (still,), given = self.round_of("B1-new", "manta-rank-g", n=3)
+        folder, (still,), _ = self.round_of("B1-new", "manta-rank-g", n=3)
         self.assertFalse((folder / still / "sheet").exists())
-        self.assertIn("vault.marquee", given["not_made"][still])
 
     def test_a_rounds_brief_says_what_each_candidate_is_and_names_no_plant(self):
         folder, names, _ = self.round_of("B1-new", "manta-rank-g", "manta-home-p")

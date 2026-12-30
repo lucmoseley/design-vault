@@ -327,10 +327,6 @@ class Run(Round):
             self.assertEqual(sorted(answers), sorted(names))
             (self.folder / "gate/critic-a-1.json").unlink()
 
-def mended(answers):
-    return {"text": f"```json\n{json.dumps({'answers': answers})}\n```"}
-
-
 FAULT = f"{NAME}:manta.cue"
 SCRIPTED = f"{NAME}:vault.clip"
 RECHECK = ("--recheck", "1", "--fault", FAULT, "--fault", SCRIPTED)

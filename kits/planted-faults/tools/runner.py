@@ -105,7 +105,7 @@ REFS = {
     "WV1": "refs-502/new-w",
     "WQ0": "refs-972/old",
     "WQ1": "refs-972/new-w",
-    "WE0": "refs-1014/today",
+    "WE0": "refs-1016/today",
     "WE1": "refs-1014/with-gate",
 }
 PROMPT = {
@@ -850,8 +850,6 @@ def not_made(load, cid, questions):
         "exempt.txt": "no contrast check was run",
         "hidden-text.txt": "no text spacing check was run",
     }
-    if not moves(load, cid):
-        lacks[gate_needs.MOTION] = "the page has no motion"
     return {
         q: why
         for q in questions
@@ -902,7 +900,6 @@ def round_folder(run, load, n, group, *, critic):
         },
         "not_made": {v: not_made(load, c, questions) for c, v in called.items()},
         "by_hand": [],
-        "direction_cards": {},
     }
     (gate / "plain-round.json").write_text(json.dumps(plain, indent=1))
     (gate / "gate-round.json").write_text(json.dumps(given, indent=1))

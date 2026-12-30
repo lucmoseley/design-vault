@@ -216,7 +216,8 @@ def fill_candidate(folder, name, listed, out, *, needs, reasons, ends):
                 copy_globs(
                     source / f"facts{end}", out / "facts", [need.removeprefix(FACTS)]
                 )
-    if RULES in needs or not images:
+    project_asked = RULES in needs
+    if project_asked or not images:
         for f in sorted(source.glob("sheet/sheet-*.png")):
             (out / "motion").mkdir(exist_ok=True)
             shutil.copy(f, out / "motion" / f.name)

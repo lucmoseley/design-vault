@@ -173,7 +173,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - answered-by: builder
 - writes: baked
 - yields-to: level 2
-- source: design-round §6's rule that copy, controls and data stay live, never baked into an image (spec #324, user stories 3 and 30); a look question rather than a script because PaddleOCR's PP-OCRv4 text detector flagged at least 18 of 64 clean images at every setting that found the text on #262's fixtures (#327, docs/research/baked-text-trial.md); strength: house ruling for the rule, a measurement for not answering it by script
+- source: design-round §6's rule that copy, controls and data stay live, never baked into an image (spec #324, user stories 3 and 30); judged by eye rather than by a script because PaddleOCR's PP-OCRv4 text detector flagged at least 18 of 64 clean images at every setting that found the text on #262's fixtures (#327, docs/research/baked-text-trial.md); strength: house ruling for the rule, a measurement for not answering it by script
 - era: timeless
 - owner: vault
 - stage: treatment
