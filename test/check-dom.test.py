@@ -484,7 +484,7 @@ class TheHeadTags(unittest.TestCase):
 
         folder = self.folder()
         pathlib.Path(folder, "index.html").write_text(
-            '<!doctype html><title>t</title><h1>a</h1><script>addEventListener("load", () => document.head.insertAdjacentHTML("beforeend", \'<meta property="og:image" content="/slow.svg">\'))</script>'
+            '<!doctype html><title>t</title><h1>a</h1><script>onload = () => document.head.insertAdjacentHTML("beforeend", \'<meta property="og:image" content="/slow.svg">\')</script>'
         )
         with (
             localhost.served(Stalls, folder) as here,
