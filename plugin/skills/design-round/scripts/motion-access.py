@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -110,6 +111,23 @@ BUSY_JS = r"""
 
 
 def sweep(page, cap_ms, read=lambda page: None):
+    sweep_together([(page, read)], cap_ms)
+
+
+def sweep_together(pages, cap_ms):
+    dwelling = []
+    for page, read in pages:
+        settle = _settler(page, cap_ms)
+        _scroll_through(page, settle, read)
+        dwell_ms = max(DWELL_MS, page.evaluate(TIMERS_JS, TIMER_CAP_MS))
+        dwelling.append((page, read, settle, time.monotonic() + dwell_ms / 1000))
+    for page, read, settle, due in dwelling:
+        page.wait_for_timeout(max(0, (due - time.monotonic()) * 1000))
+        settle()
+        read(page)
+
+
+def _settler(page, cap_ms):
     rewrites = True
 
     def settle():
@@ -123,6 +141,10 @@ def sweep(page, cap_ms, read=lambda page: None):
             page.wait_for_timeout(POLL_MS)
             waited += POLL_MS
 
+    return settle
+
+
+def _scroll_through(page, settle, read):
     y = 0
     for n in range(STOPS_CAP + 1):
         page.evaluate("(y) => scrollTo({ top: y, behavior: 'instant' })", y)
@@ -134,9 +156,6 @@ def sweep(page, cap_ms, read=lambda page: None):
         if y >= end:
             break
         y = end if n + 1 >= STOPS_CAP else min(end, y + tall * STOP_SHARE)
-    page.wait_for_timeout(max(DWELL_MS, page.evaluate(TIMERS_JS, TIMER_CAP_MS)))
-    settle()
-    read(page)
 
 
 MOVES_JS = r"""
