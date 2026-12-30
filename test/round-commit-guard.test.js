@@ -88,7 +88,7 @@ test("an unrelated command starts no node, and a commit with no node or reposito
   assert.match(outside.stderr, /goes unchecked/);
   const garbled = spawnSync("/bin/bash", [path.join(HOOKS, "round-commit-guard.sh")], { input: "git commit, not JSON", encoding: "utf8" });
   assert.deepEqual([garbled.status, garbled.stdout], [0, ""]);
-  assert.match(garbled.stderr, /goes unchecked|parse error/);
+  assert.match(garbled.stderr, /goes unchecked/);
 });
 
 test("a report over several candidates owes each candidate's two reports (#987)", (t) => {
@@ -137,6 +137,72 @@ test("an assessment subagent's report gets its id written beside it (#987)", (t)
   assert.equal(fs.readFileSync(path.join(root, "r1/v1/impeccable/a.id"), "utf8"), "a726\n");
   assert.equal(write("r1/v1/impeccable/b.md", undefined).status, 0);
   assert.equal(fs.existsSync(path.join(root, "r1/v1/impeccable/b.id")), false, "the building session's own write names no assessor");
+});
+
+test("redirects, quoting, subshells and wrappers do not hide a commit (#987)", (t) => {
+  const loose = { "r1/v1/whole-page-1.md": METHOD, "page.html": "a\n" };
+  for (const command of [
+    "git add -A 2>/dev/null && git commit -m round",
+    "git add -A 2>&1 | tail -1; git commit -m round > out.log 2>&1",
+    'git add -A && git commit --message="round one" # done',
+    "git add -A && \\\ngit commit -m round",
+    "git add -A && git commit -F - <<'EOF'\ncd /nowhere\nEOF",
+    "git add -A && if true; then timeout -k 5 60 git commit -m 'it'\\''s'; fi",
+    "(cd /tmp && ls); git add -A && git commit -m 'cd into it'",
+    "git add r1/v1/*.md && git commit -m round",
+    'cd "$(pwd)" && git add -A && git commit -m round',
+  ])
+    assert.match(commit(t, {}, { loose, command }) ?? "allowed", /impeccable\/a\.md/, command);
+  const whole = { ...loose, ...BOTH };
+  assert.match(commit(t, {}, { loose: whole, command: "git add r1/v1/*.md && git commit -m round" }) ?? "allowed", /impeccable\/a\.md/, "a shell glob stops at a folder");
+  assert.equal(commit(t, {}, { loose: whole, command: "git add -A && \\\ngit commit -m round" }), null);
+});
+
+test("a commit that unstages the report, a dry run or a merge's own files are let be (#987)", (t) => {
+  const { root, git } = repo(t);
+  const say = (command) => run("round-commit-guard.sh", { cwd: root, tool_input: { command } }).stdout;
+  put(root, { "page.html": "a\n" });
+  git("add", "-A");
+  git("commit", "-qm", "base");
+  git("checkout", "-qb", "other");
+  put(root, { "r1/v1/whole-page-1.md": METHOD });
+  git("add", "-A");
+  assert.match(say("git commit -m round"), /impeccable/);
+  for (const command of ["git reset -q && git commit -m fix", "git reset HEAD -- r1 && git commit -m fix", "git restore --staged r1 && git commit -m fix", "git rm -q --cached r1/v1/whole-page-1.md && git commit -m fix", "git commit --dry-run"])
+    assert.equal(say(command), "", command);
+  git("commit", "-qm", "an old round");
+  git("checkout", "-q", "-");
+  git("merge", "-q", "--no-ff", "--no-commit", "other");
+  assert.equal(say("git commit --no-edit"), "");
+});
+
+test("-a stages a tracked report, and only a report's own Method line marks one (#987)", (t) => {
+  const { root, git } = repo(t);
+  put(root, { "r1/v1/whole-page-1.md": "draft\n" });
+  git("add", "-A");
+  git("commit", "-qm", "draft");
+  put(root, { "r1/v1/whole-page-1.md": METHOD });
+  assert.match(run("round-commit-guard.sh", { cwd: root, tool_input: { command: "git commit -am fix" } }).stdout, /impeccable\/a\.md/);
+  assert.equal(commit(t, { "docs/research/note.md": "Method. I read impeccable 4.5.0 and the docs/impeccable/ folder.\n" }), null);
+  assert.match(commit(t, { "r1/v1/whole-page-1.md": "Merged from impeccable/a.md.\n" }), /cites impeccable\/a\.md/);
+});
+
+test("what the guard cannot read it says, and lets through (#987)", (t) => {
+  const { root, git } = repo(t);
+  put(root, { "r1/whole-page-1.md": METHOD, "r1/gate/gate-round.json": "{", "r1/v1/impeccable/a.md": "A\n", "r1/v1/impeccable/b.md": "B\n" });
+  git("add", "-A");
+  const say = (command, env) => spawnSync("/bin/bash", [path.join(HOOKS, "round-commit-guard.sh")], { input: JSON.stringify({ cwd: root, tool_input: { command } }), encoding: "utf8", env: { ...process.env, ...env } });
+  assert.match(say("git commit -m x").stderr, /gate-round\.json will not read/);
+  assert.match(say("git add nowhere.md; git commit -m x").stderr, /would fail/);
+  assert.match(say('git add "$UNSET"; git commit -m x').stderr, /goes unchecked/);
+  const unwritable = say("git commit -m x", { TMPDIR: path.join(root, "none") });
+  assert.deepEqual([unwritable.status, unwritable.stdout], [0, ""]);
+  assert.match(unwritable.stderr, /goes unchecked/);
+  const bin = path.join(root, "bin");
+  fs.mkdirSync(bin);
+  fs.symlinkSync(execFileSync("which", ["cat"], { encoding: "utf8" }).trim(), path.join(bin, "cat"));
+  const bare = spawnSync("/bin/bash", [path.join(HOOKS, "assessment-id.sh")], { input: '{"file_path":"r1/impeccable/a.md"}', encoding: "utf8", env: { ...process.env, PATH: bin } });
+  assert.deepEqual([bare.status, /no jq on PATH/.test(bare.stderr)], [0, true]);
 });
 
 test("both hooks are wired in the plugin (#987)", () => {
