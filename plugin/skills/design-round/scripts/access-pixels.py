@@ -129,7 +129,7 @@ class Frame:  # #842
         crop, (x, y) = self._crops[hit[0]], b[hit[0], :2]
         return crop[top - y : bottom - y, left - x : right - x]
 
-    def digest(self):  # #841
+    def digest(self):
         h = hashlib.sha256(repr((self.shape, self._boxes.tolist())).encode())
         for crop in self._crops:
             h.update(crop.tobytes())

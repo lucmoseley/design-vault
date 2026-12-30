@@ -304,36 +304,61 @@ class Figures(unittest.TestCase):
 
 
 class RepeatedState(unittest.TestCase):  # #841
-    def test_a_state_drawn_as_one_already_read_is_not_recoloured_again(self):
-        photo = [
-            {"subject": "a#go", "rect": [10, 5, 30, 15], "box": False, "why": None}
-        ]
-        drawn, recoloured = [0], []
+    def test_a_state_drawn_as_one_already_read_takes_one_shot(self):
+        from playwright.sync_api import sync_playwright
 
-        def shoot(page, rects, pad=0):
-            return contrasts.maths.Frame(
-                (20, 40, 3), [[0, 0, 40, 20]], [solid(drawn[0])]
-            )
+        kept = [{"subject": "a#go", "rect": [10, 10, 90, 40], "box": "fill"}]
+        kept[0]["why"] = None
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.set_content(
+                    '<a data-contrast-glyph data-contrast-box="fill" style="position:absolute;left:10px;top:10px;'
+                    'width:80px;height:30px;background:#ccc">go</a>'
+                )
+                cache = {}
 
-        def recolour(page, css, rects):
-            recoloured.append(css)
-            return np.full((20, 40), len(recoloured) == 1)
+                def shots(photo):
+                    with mock.patch.object(
+                        page, "screenshot", wraps=page.screenshot
+                    ) as taken:
+                        got = contrasts._shots(page, photo, cache=cache)
+                    return got, taken.call_count  # #841
 
-        cache = {}
-        with (
-            mock.patch.object(contrasts, "shoot", shoot),
-            mock.patch.object(contrasts, "_recoloured", recolour),
-        ):
-            first = contrasts._shots(None, photo, cache=cache)
-            again = contrasts._shots(None, photo, cache=cache)
-            self.assertEqual(len(recoloured), 1)
-            self.assertIs(again.glyph, first.glyph)
-            moved = [{**photo[0], "rect": [11, 5, 31, 15]}]
-            contrasts._shots(None, moved, cache=cache)
-            self.assertEqual(len(recoloured), 2)
-            drawn[0] = 9
-            contrasts._shots(None, photo, cache=cache)
-            self.assertEqual(len(recoloured), 3)
+                first, count = shots(kept)
+                self.assertEqual(count, 5)
+                again, count = shots(kept)
+                self.assertEqual(count, 1)
+                self.assertIs(again.glyph, first.glyph)
+                for why, change in (
+                    ("subject", {"subject": "a#other"}),
+                    ("rect", {"rect": [11, 10, 91, 40]}),
+                    ("box kind", {"box": "border"}),
+                ):
+                    with self.subTest(why):
+                        self.assertEqual(shots([{**kept[0], **change}])[1], 5)
+                page.evaluate("() => (document.body.style.height = '2000px')")
+                self.assertEqual(shots(kept)[1], 5)
+                page.evaluate(
+                    "() => (document.querySelector('a').style.background = '#999')"
+                )
+                self.assertEqual(shots(kept)[1], 5)
+            finally:
+                browser.close()
+
+    def test_slides_drawn_alike_are_recoloured_again_only_where_a_box_changes_kind(
+        self,
+    ):
+        from playwright.sync_api import Page
+
+        with mock.patch.object(
+            Page, "screenshot", autospec=True, side_effect=Page.screenshot
+        ) as taken:
+            photo, _ = photo_answer("contrast-tier01-alike.html", ".deck")
+        (fault,) = photo.faults
+        self.assertIn("on div.deck's slide 3 of 3", fault["detail"])
+        self.assertEqual(taken.call_count, 12)  # #841
 
 
 class FillText(unittest.TestCase):
