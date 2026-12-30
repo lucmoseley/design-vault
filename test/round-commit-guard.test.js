@@ -1,11 +1,11 @@
 "use strict";
+require("./no-git-env");
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 const { execFileSync, spawnSync } = require("node:child_process");
-require("./no-git-env");
 
 const HOOKS = path.join(__dirname, "..", "plugin", "hooks");
 const METHOD = "Method: dual-agent (A: a726c89d5c922c9ec · B: a60c668a8876d4cc8)\n";
