@@ -383,7 +383,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - answered-by: script
 - writes: meta description presence
 - yields-to: none
-- source: Google Search Central, Snippets (as read Dec 2026), which may use a meta description for the snippet and does not require one; strength: vendor guidance
+- source: Google Search Central, Snippets (as read Dec 2026); strength: vendor guidance
 - era: dated 2027-12-30
 - owner: vault
 - stage: value
@@ -443,7 +443,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - answered-by: script
 - writes: served head and heading
 - yields-to: none
-- source: Google Search Central, JavaScript SEO basics (as read Dec 2026): server-side or pre-rendering "is still a great idea", since "not all bots can run JavaScript"; strength: vendor guidance
+- source: Google Search Central, JavaScript SEO basics (as read Dec 2026): server-side or pre-rendering "is still a great idea"; strength: vendor guidance
 - era: dated 2027-12-30
 - owner: vault
 - stage: value
