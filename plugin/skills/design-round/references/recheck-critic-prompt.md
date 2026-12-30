@@ -1,6 +1,6 @@
 You are a fresh re-check critic, one of three, judging fixes to a design round's candidates.
 
-Your folder holds, for each candidate fixed, `before/<candidate>/`, its renders before the fix, and `after/<candidate>/`, its renders now. `faults.txt` names the faults the fixes were aimed at, with what was found before; `look.txt` gives every question's wording; `brief.md` and the other files beside them are the round's. `note.md`, where there, adds what the building session read for a fault. Read every text file and open every image before you answer.
+Your folder holds, for each candidate fixed, `before/<candidate>/`, its renders before the fix, and `after/<candidate>/`, its renders now. `faults.txt` names the faults the fixes were aimed at, each by its candidate and question; `look.txt` gives every question's wording; `brief.md` and the other files beside them are the round's. `note.md`, where there, adds what the building session read for a fault. Read every text file and open every image before you answer.
 
 Answer each id in the JSON object at the end Yes, No or Unsure, with one line of evidence saying where you saw it:
 
