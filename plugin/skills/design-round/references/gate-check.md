@@ -105,6 +105,8 @@ Where the fix added or removed a part, mend `not_made` and `by_hand` in `gate/ga
 
 **Three fresh critics re-check** (design-vault#193). Once a pass's fixes and by-eye edits land, run `python3 ~/design-vault/gate-critics.py <round folder> --recheck <n> --fault <candidate>:<id>…`, one `--fault` for each fault fixed. Three confined children answer at once, each getting every fixed candidate before and after, and each writes `gate/recheck-<n>-a.json`, `-b` or `-c` (§7).
 
+**A fault that needs the page driven stays with a subagent.** The script writes each to `gate/hand-recheck-<n>.txt`. Dispatch three fresh subagents on it, each given the file, the candidate's page to open before the fix (from the fix's base commit) and after, and its answers path, `gate/recheck-<n>-a-hand.json`, `-b` or `-c`, answering only those faults. Comma-join each with its letter's file: `--critic gate/recheck-<n>-a.json,gate/recheck-<n>-a-hand.json`.
+
 A `vault.affordance` fault also takes `--note <file>`: that fault's lines from `gate/tally.txt`, then one line for each part a `hidden`, `false`, `dead` or off-the-key line names, and each part only on the new key: whether a visitor can act on it now, which you read from both parts maps, matching parts by text and place.
 
 Then:
