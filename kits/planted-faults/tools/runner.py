@@ -105,7 +105,7 @@ REFS = {
     "WV1": "refs-502/new-w",
     "WQ0": "refs-972/old",
     "WQ1": "refs-972/new-w",
-    "WE0": "refs-1016/today",
+    "WE0": "refs-1014/today",
     "WE1": "refs-1014/with-gate",
 }
 PROMPT = {
