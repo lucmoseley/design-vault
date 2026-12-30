@@ -1127,7 +1127,9 @@ class TextTracks(Spacing):
         self.verdict("pass", css=self.FULL.format(32))
         (fault,) = self.verdict("fail", css=self.FULL.format(24))
         self.assertIn("32 px apart, over the 24 px side margin", fault[2])
-        self.assertIn("0 px of the track of div.cols > section:nth-of-type(1) unused", fault[2])
+        self.assertIn(
+            "0 px of the track of div.cols > section:nth-of-type(1) unused", fault[2]
+        )
 
     def test_a_lists_indent_counts_in_the_gap_and_the_margin(self):
         indent = "ul{padding-left:20px}"
@@ -1154,7 +1156,9 @@ class TextTracks(Spacing):
     def test_a_capped_column_in_a_wider_track_fails(self):
         css = self.CAPPED.replace("li{max-width", "section{max-width")
         (fault,) = self.verdict("fail", css=css)
-        self.assertIn("74 px of the track of div.cols > section:nth-of-type(1) unused", fault[2])
+        self.assertIn(
+            "74 px of the track of div.cols > section:nth-of-type(1) unused", fault[2]
+        )
 
     def test_named_grid_lines_leave_the_track_readable(self):
         css = self.CAPPED.replace("li{max-width", "section{max-width")
@@ -1187,7 +1191,9 @@ class TextTracks(Spacing):
         self.verdict("no match", body, self.CAPPED)
 
     def test_a_columns_end_border_is_no_unused_track(self):
-        self.verdict("pass", css=self.FULL.format(80) + "section{border-right:4px solid}")
+        self.verdict(
+            "pass", css=self.FULL.format(80) + "section{border-right:4px solid}"
+        )
 
     def test_text_in_inline_elements_is_measured_by_its_block(self):
         body = self.PAIR.replace("<li>", "<li><span>").replace("</li>", "</span></li>")
@@ -1213,7 +1219,9 @@ class TextTracks(Spacing):
         self.verdict("pass", css=css.format(20, 60))
         capped = self.CAPPED
         (fault,) = self.verdict("fail", rtl, capped)
-        self.assertIn("74 px of the track of div.cols > section:nth-of-type(2) unused", fault[2])
+        self.assertIn(
+            "74 px of the track of div.cols > section:nth-of-type(2) unused", fault[2]
+        )
 
     def test_cards_show_where_their_columns_end(self):
         css = self.CAPPED + "section{border:1px solid;padding:16px}li{max-width:200px}"
