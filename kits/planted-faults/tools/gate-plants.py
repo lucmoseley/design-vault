@@ -57,7 +57,11 @@ def cancellations(top, long):
     for i, (name, mean, low, high, least, most) in enumerate(ROUTES):
         y = 30 + 40 * i
         most = long if i == 3 else most
-        end = f'<path d="M{x(most)} {y - 6}l8 6-8 6z" fill="#0b4f6c"/>' if most > top else ""
+        end = (
+            f'<path d="M{x(most)} {y - 6}l8 6-8 6z" fill="#0b4f6c"/>'
+            if most > top
+            else ""
+        )
         rows.append(
             f'<text x="0" y="{y + 5}">{name}</text>'
             f'<path d="M{x(least)} {y}H{x(most)}" stroke="#0b4f6c" stroke-width="1.5"/>'
