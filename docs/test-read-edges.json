@@ -3086,6 +3086,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/state/submits-nothing.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/state/tabs.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"

@@ -722,6 +722,26 @@ class ASecondClickThatRefills(PageRun, unittest.TestCase):  # #889
         )
 
 
+class AButtonWithNoFormToSubmit(PageRun, unittest.TestCase):  # #934
+    page = FIXTURES / "submits-nothing.html"
+    records = ("vault.expanded-state",)
+
+    def test_only_a_button_that_would_submit_a_form_is_left_unpressed(self):
+        f = self.found["vault.expanded-state"]
+        self.assertEqual(self.code, 1, self.printed)
+        self.assertEqual(
+            [(m["where"], m["what"]) for m in f["misses"]],
+            [
+                (f'button "{name}"', f"shows and hides {what} with no aria-expanded")
+                for name, what in (
+                    ("More", 'div#untyped "Every guide"'),
+                    ("Hours", 'div#typed "Nine to five"'),
+                    ("Sizes", 'div#inside "Small and large"'),
+                )
+            ],
+        )
+
+
 class ARowWhoseLinkIsNotItsAction(PageRun, unittest.TestCase):  # #899
     page = FIXTURES / "whole-other-rows.html"
     records = ("vault.whole-target",)
