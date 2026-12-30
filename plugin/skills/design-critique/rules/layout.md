@@ -574,17 +574,17 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - question: Do type sizes and spacing grow smoothly between a smallest and a largest viewport, each a `clamp()` of `rem` bounds, while the page's structure (panes, columns, navigation form) changes only at breakpoints?
 - answered-by: builder
 - writes: sizing between breakpoints
-- yields-to: vault.fluid-type, vault.fluid-zoom, vault.body-width-size, vault.heading-narrow, vault.padding-unit, vault.spacing-by-width, level 2
+- yields-to: vault.spacing-step, vault.fluid-type, vault.fluid-zoom, vault.body-width-size, vault.heading-narrow, vault.padding-unit, vault.spacing-by-width, level 2
 - source: Utopia (Gilyead, "Designing with fluid type scales", 1 Feb 2020; utopia.fyi as read Dec 2026): "Elegantly scale type and space without breakpoints", a scale at a small and a large viewport interpolated between; web.dev Learn Design, Intro (as read Dec 2026): a liquid layout "worsens at the extremes", and media queries supply structure; Comeau, "Container Queries Unleashed" (27 Jan 2025): "Fluid design is wonderful, but it really only works in a narrow set of circumstances", media queries for the top-level layout; strength: expert guidance
 - era: dated 2027-12-01
 - owner: vault
 - stage: treatment
 - inputs: each type or space step's size at the narrowest and the widest viewport, in `rem`, and those two viewport widths
 - output: a spacing or type step of `clamp(<narrow size>, <c>rem + <d>vw, <wide size>)`, `c` and `d` chosen so the step meets its narrow size at the narrow width and its wide size at the wide width; a font size takes vault.fluid-zoom's ceiling as well
-- target: Scale type and spacing fluidly with `clamp()` between a smallest and a largest viewport, bounds in `rem`, and change panes, columns and navigation only at breakpoints.
+- target: Scale type and spacing fluidly with `clamp()` between a smallest and a largest viewport, bounds in `rem`, a space's bounds on the spacing scale and reached at the narrowest and widest widths the round renders, and change panes, columns and navigation only at breakpoints.
 - reasons: design-critique/references/responsive-viewport.md#fluid-sizes-stepped-structure
 - ledger: LAY-29
-- status: staged
+- status: live
 
 ### vault.fluid-width
 - applies-when: web-surface; the page's main width container at every width below its maximum
@@ -631,7 +631,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Write the one-column phone layout as the base styles and add columns and panes with `min-width` queries.
 - reasons: design-critique/references/responsive-viewport.md#small-screens-first
 - ledger: LAY-58
-- status: staged
+- status: live
 
 ### vault.short-viewport
 - applies-when: web-surface; every fixed or sticky header, footer, toolbar and banner, at a viewport under 480 px tall (a phone on its side, a desktop zoomed to 400%)
@@ -692,7 +692,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Behind `@media (horizontal-viewport-segments: 2)`, place one pane per segment sized by `env(viewport-segment-width 0 0)` and `env(viewport-segment-left 1 0)`; leave every other device on the width layout.
 - reasons: design-critique/references/responsive-viewport.md#two-screen-devices
 - ledger: LAY-77
-- status: staged
+- status: live
 
 ### vault.safe-area
 - applies-when: web-surface; every page that sets `viewport-fit=cover`, its content and controls at each edge, on a phone in portrait and landscape
@@ -724,7 +724,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Keep a focused field and its submit visible above the keyboard: no field inside a fixed `vh` box, and move a bottom panel with a field by `visualViewport` resize (or set `interactive-widget=resizes-content`).
 - reasons: design-critique/references/responsive-viewport.md#the-on-screen-keyboard
 - ledger: LAY-79
-- status: staged
+- status: live
 
 ### vault.rtl-layout
 - applies-when: web-surface; every page shown in a right-to-left language, rendered with `dir="rtl"`
@@ -774,7 +774,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Take every space from the scale in `output`; keep 2 and 6 px inside small components; correct a visible imbalance with `transform` or `position`, by the smallest amount that does, and leave the space on the scale.
 - reasons: design-critique/references/spacing-and-grid.md#the-spacing-scale
 - ledger: LAY-1
-- status: staged
+- status: live
 
 ### vault.spacing-by-width
 - applies-when: web-surface; each vertical space of 40 px or more between or inside page blocks at desktop width, compared with the same space at phone width; not a page margin or a grid gutter
@@ -807,7 +807,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Open at default density, make compact the person's saved choice, and keep menus, alerts, dialogs and the control that switches it at default size.
 - reasons: design-critique/references/spacing-and-grid.md#density-as-a-choice
 - ledger: LAY-3
-- status: staged
+- status: live
 
 ### vault.block-space
 - applies-when: web-surface; the vertical space between page-level blocks stacked down a page (header and main content, one section and the next), a filled band's own padding counted as its space; not cards or panes in a grid, which `vault.gutter-width` spaces
@@ -840,7 +840,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Repeat one spacing for like parts, and widen it where a section starts or a key part needs notice.
 - reasons: design-critique/references/spacing-and-grid.md#rhythm-down-the-page
 - ledger: LAY-8
-- status: staged
+- status: live
 
 ### vault.vertical-rhythm
 - applies-when: web-surface; the spaces between blocks of running text on a reading page
@@ -857,7 +857,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Set each space between blocks of running text to the step of the scale that `output` allows.
 - reasons: design-critique/references/spacing-and-grid.md#vertical-rhythm-and-the-baseline-grid
 - ledger: LAY-10
-- status: staged
+- status: live
 
 ### vault.baseline-grid
 - applies-when: web-surface; every page's text
@@ -872,7 +872,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Space text by its line boxes and the spacing scale; add nothing only to land baselines on a page-wide grid.
 - reasons: design-critique/references/spacing-and-grid.md#vertical-rhythm-and-the-baseline-grid
 - ledger: LAY-11
-- status: staged
+- status: live
 
 ### vault.column-baselines
 - applies-when: web-surface; running text of one size set in CSS columns side by side
@@ -903,7 +903,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Let the parent set the space between stacked blocks, by `gap` or `> * + *`; where blocks carry margins, use one side throughout and clear the one at the container's edge.
 - reasons: design-critique/references/spacing-and-grid.md#which-side-carries-the-space
 - ledger: LAY-13
-- status: staged
+- status: live
 
 ### vault.sibling-gap
 - applies-when: web-surface; three or more like items in one row or stack (buttons, tags, chips, nav links, media rows); not a text list, a grid of cards, joined items such as a segmented control, or a set split on purpose into groups
@@ -972,7 +972,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Use negative space only to bleed media, tables, dividers or fills by the container's exact padding, to cancel gutters, to overlap a stack, or to line a control's content up with text; keep running text inside the padding.
 - reasons: design-critique/references/spacing-and-grid.md#breaking-out-of-the-padding
 - ledger: LAY-20
-- status: staged
+- status: live
 
 ### vault.grid-columns
 - applies-when: web-surface; a page whose main content is laid on a column grid
@@ -989,7 +989,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Take the grid's column count from `output`, changing it only at breakpoints, and stack blocks full width on a phone.
 - reasons: design-critique/references/spacing-and-grid.md#how-many-columns
 - ledger: LAY-21
-- status: staged
+- status: live
 
 ### vault.gutter-width
 - applies-when: web-surface; the horizontal space between columns of a grid, and between regions set side by side; not items joined on purpose with no gap
@@ -1070,7 +1070,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Set proportions from the content and the line length, starting from a ratio if it helps and dropping it wherever the render looks wrong.
 - reasons: design-critique/references/spacing-and-grid.md#ratios
 - ledger: LAY-28
-- status: staged
+- status: live
 
 ### vault.nested-grid
 - applies-when: web-surface; the contents of each card, panel or other container placed on the page's grid
@@ -1085,7 +1085,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Space a container's contents by its own padding and the scale; use `subgrid` only where parts must line up across containers.
 - reasons: design-critique/references/spacing-and-grid.md#inside-a-container
 - ledger: LAY-30
-- status: staged
+- status: live
 
 ### vault.column-span
 - applies-when: web-surface; each top-level block of the main content at 1024 px wide and over
@@ -1118,7 +1118,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Lay the column grid on the main area alone and give side navigation and panels their own widths outside it.
 - reasons: design-critique/references/spacing-and-grid.md#the-grid-beside-side-navigation
 - ledger: LAY-33
-- status: staged
+- status: live
 
 ### vault.column-unit
 - applies-when: web-surface; every set of side-by-side columns spaced by `gap`; not columns spaced by their own padding
@@ -1133,7 +1133,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Share width between columns in `fr`, as `minmax(0, 1fr)` where long content could widen one, and size a side column in `rem` or `auto`.
 - reasons: design-critique/references/spacing-and-grid.md#column-units
 - ledger: LAY-35
-- status: staged
+- status: live
 
 ### vault.translated-column
 - applies-when: web-surface; each text column, card and label box on a page served in more than one language
@@ -1166,4 +1166,4 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - target: Set borders and side padding in `px`, and parts sized to the text in `rem` or `em`.
 - reasons: design-critique/references/spacing-and-grid.md#units-for-padding-and-borders
 - ledger: NEW2-43
-- status: staged
+- status: live

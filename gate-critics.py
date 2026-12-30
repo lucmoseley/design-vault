@@ -42,6 +42,8 @@ from critic_round import (
     child_folder,
     ensure_canary,
     images_of,
+    owe_round,
+    check_project,
     read,
     read_round,
     recall,
@@ -350,6 +352,7 @@ def write_by_hand(gate, end, entries, left):
 
 def run(folder, n):
     told = read_round(folder)
+    check_project(folder.resolve())
     inputs = read_inputs(folder, told)
     end = f"-{n}" if n else ""
     listed = folder / f"gate/look{end}.txt"
@@ -393,6 +396,7 @@ def run(folder, n):
             )
             works[letter].append((group, work))
     parts = {c: parts_of(folder, c) if affords else [] for c in names}
+    owe_round(folder.resolve(), told)
     ensure_canary(told["model"])
     with ThreadPoolExecutor(recall.JOBS) as pool:
         jobs = {

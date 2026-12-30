@@ -34,11 +34,11 @@ When export/import is useful, include a versioned settings object and validate i
 
 ## Motion behavior
 
-The page should be immediately usable. Do not add a blocking preloader merely to stage an entrance. Prefer bounded, intentional movement and meaningful feedback; continuous motion needs a reason (`vault.motion-purpose`) and an end (`vault.loop-end`). Keep content readable and controls operable with motion off, reduced-motion preferences, or unavailable enhancement scripts; `vault.entrance-visible` holds what animates in.
+`vault.motion-no-wait` rules a blocking preloader. Prefer bounded, intentional movement and meaningful feedback; continuous motion needs a reason (`vault.motion-purpose`) and an end (`vault.loop-end`). Keep content readable and controls operable with motion off, reduced-motion preferences, or unavailable enhancement scripts; `vault.entrance-visible` holds what animates in.
 
 Use the available frontend tools. Native CSS, SVG and browser animation APIs can cover many finishing details; do not add a large dependency solely because it is associated with premium sites. Add specialized tools when the requested effect needs them.
 
-Cancel or finish previous animations when replaying or changing settings. Repeated replay must not stack effects. Pause or avoid off-screen work where appropriate. Respect reduced-motion changes while the page is open. Ensure an off switch covers added hover and scroll movement as well as the opening animation.
+Cancel or finish previous animations when replaying or changing settings. Repeated replay must not stack effects. Pause or avoid off-screen work where appropriate. Respect reduced-motion changes while the page is open. `vault.motion-switch` says when a page owes an off switch; any off switch covers added hover and scroll movement too.
 
 ## Verify and finish
 

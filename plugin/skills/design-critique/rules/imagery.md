@@ -911,7 +911,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#padding-inside-the-box
 - ledger: IMG-13
-- status: staged
+- status: live
 
 ### vault.icon-keylines
 - applies-when: any; every icon drawn or redrawn for the asset
@@ -927,7 +927,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#equal-size-by-eye
 - ledger: IMG-14
-- status: staged
+- status: live
 
 ### vault.icon-pixel-grid
 - applies-when: any; every icon drawn or redrawn for a screen
@@ -943,7 +943,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#whole-pixels
 - ledger: IMG-15
-- status: staged
+- status: live
 
 ### vault.icon-colour
 - applies-when: web-surface; every interface icon, save a logo, a flag and a file-type icon with colours of its own
@@ -1056,7 +1056,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#thinner-on-dark-heavier-when-active
 - ledger: NEW3-77
-- status: staged
+- status: live
 
 ### vault.icon-optical-centre
 - applies-when: any; every asymmetric icon drawn or redrawn for the asset
@@ -1072,4 +1072,4 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - parts: icon
 - reasons: design-critique/references/icon-drawing.md#centred-by-eye
 - ledger: NEW3-79
-- status: staged
+- status: live

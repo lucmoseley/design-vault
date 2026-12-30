@@ -83,6 +83,8 @@ RULES = {
     ],
     "WV0": None,
     "WV1": None,
+    "WQ0": None,
+    "WQ1": None,
 }
 REFS = {
     "W0": "refs-268/old",
@@ -99,6 +101,8 @@ REFS = {
     "WM": "refs-941/w",
     "WV0": "refs-502/old-w",
     "WV1": "refs-502/new-w",
+    "WQ0": "refs-972/old",
+    "WQ1": "refs-972/new-w",
 }
 PROMPT = {
     "WL": "W1",
@@ -109,10 +113,15 @@ PROMPT = {
     "WB": "WO",
     "WV0": "WO",
     "WV1": "WO",
+    "WQ0": "WM",
+    "WQ1": "WM",
 }
 WHOLE_PROMPTS = ("WM", "WO")
 LOOK_FIRST = ("WM",)
-BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1")}
+BRIEF = {
+    c: "brief-tone.md"
+    for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1", "WQ0", "WQ1")
+}
 GATE = {
     "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
     "G-new": {
@@ -866,6 +875,7 @@ def gate_job(run, load, n, *, group):
         return False
     folder, called = round_folder(run, load, n, group)
     env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
+    env.pop("CLAUDE_CODE_SESSION_ID", None)
     p = subprocess.run(
         [
             sys.executable,

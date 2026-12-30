@@ -9,6 +9,8 @@
  * `<!-- round-record: <owner>/<repo>#<n> r<n>: <candidate>, … -->`; without that line it is refused too. Its candidates
  * are those the line names and those that open a row of a table whose first column is Candidate or Name, save one marked
  * `(round <n>)` for another round.
+ * A record it passes with a filled Pick or Look line is noted as owed its round-log row, which round-end-guard.mts holds
+ * the session for.
  *
  * The body is the command's own text and each file it names after --body-file, -F, --input or body=@, or reads by
  * `$(cat <file>)`, `cat <file> | gh` or `< <file>`. A name may hold ~, $HOME or a variable the command sets, and is
@@ -16,21 +18,15 @@
  * says so on stderr and judges the rest.
  */
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
+import { EMPTY_ANSWER, HOME, isAnswered, MARKER, owe, readLoggedRows, VAULT } from "./round-record.mts";
 
-type Row = { ticket: string; round: number; candidate: string };
-
-const HOME = os.homedir();
-const VAULT = path.join(HOME, "design-vault");
 const FILE = String.raw`["']?([^\s"';|&)<>=]+)`;
 const POSTS = /\bgh\s+(?:-\S+\s+\S+\s+)?(?:(?:issue|pr)\s+comment\b|api\b(?=[\s\S]*\/comments\b)(?=[\s\S]*(?:\bbody=|--input\b)))/;
 const SETS = /(?:^|[\s;&(])([A-Za-z_]\w*)=["']?([^\s"';|&)]+)/g;
 const MOVES = new RegExp(String.raw`(?:^|[\s;&(])cd\s+${FILE}`, "g");
 const NAMED = [new RegExp(String.raw`(?:--body-file|--input|\s-F)[= ]?\s*${FILE}(?!=)(?=["'\s;|&)]|$)`, "g"), new RegExp(String.raw`\bbody=@${FILE}`, "g")];
 const PIPED = [new RegExp(String.raw`\$\(\s*(?:cat\s+|<\s*)${FILE}`, "g"), new RegExp(String.raw`\bcat\s+${FILE}["']?\s*\|\s*gh\b`, "g"), new RegExp(String.raw`(?<![<\w])<\s*${FILE}`, "g")];
-const EMPTY_ANSWER = /^[ \t>|*-]*\*\*(?:Pick|Look)\b[ \t]*:?\*\*[ \t|:—–-]*(?:[_(*]+[^)_*\n]*[_)*]+)?[ \t|.]*["']?$/m;
-const MARKER = /<!-- round-record: ([\w.-]+\/[\w.-]+#\d+) r(\d+): ([^>]*?) -->/;
 const TABLE_HEAD = /^\s*\|[\s*`]*(?:candidate|name)\b/i;
 const TABLE_NAME = /^\s*\|[\s*`[]*(v[1-9]\d*-[\w-]+)([^|]*)/;
 
@@ -64,14 +60,6 @@ function tableNames(body: string, round: number): string[] {
   return names;
 }
 
-function loggedRows(ticket: string): Row[] {
-  const trees = path.join(VAULT, ".claude", "worktrees");
-  const vaults = [VAULT, ...(fs.existsSync(trees) ? fs.readdirSync(trees).map((name) => path.join(trees, name)) : [])];
-  const logs = vaults.map((vault) => path.join(vault, "data", "plain-critic-log.jsonl")).filter((log) => fs.existsSync(log));
-  const lines = logs.flatMap((log) => fs.readFileSync(log, "utf8").split("\n"));
-  return lines.filter((line) => line.includes(JSON.stringify(ticket))).map((line) => JSON.parse(line));
-}
-
 function fault(body: string): string | null {
   const marker = body.match(MARKER);
   if (!marker) return EMPTY_ANSWER.test(body) ? "it has no `<!-- round-record: … -->` line" : null;
@@ -79,7 +67,7 @@ function fault(body: string): string | null {
   const round = Number(tag);
   const names = new Set([...listed.split(",").map((name) => name.trim()).filter(Boolean), ...tableNames(body, round)]);
   if (!names.size) return "its round-record line names no candidate";
-  const rows = loggedRows(ticket);
+  const rows = readLoggedRows("plain-critic-log.jsonl", ticket);
   const owed = [...names].filter((name) => !rows.some((row) => row.ticket === ticket && row.round === round && row.candidate === name));
   return owed.length ? `${ticket} round ${round} has no plain-critic row for ${owed.join(", ")}` : null;
 }
@@ -92,6 +80,14 @@ function vaultStep(): string {
 
 const payload = JSON.parse(fs.readFileSync(0, "utf8"));
 const command: string = payload.tool_input?.command ?? "";
-const why = POSTS.test(command) ? fault(bodyOf(command, payload.cwd ?? process.cwd())) : null;
+const body = POSTS.test(command) ? bodyOf(command, payload.cwd ?? process.cwd()) : "";
+const why = body ? fault(body) : null;
+const answered = body.match(MARKER);
+if (!why && answered && payload.session_id && isAnswered(body))
+  try {
+    owe(payload.session_id, answered[1], Number(answered[2]));
+  } catch (error) {
+    console.error(`round-record-guard: the row this record owes goes unnoted: ${(error as Error).message}`);
+  }
 if (why)
   console.log(`This round record cannot post: ${why}. Every candidate gets one blind plain critic a round, matched and logged first (design-round references/gate-check.md §4a): python3 ~/design-vault/plain-critic.py run, then match, on the round folder, then log from a worktree of the vault. log prints the round-record line to paste.${vaultStep()}`);

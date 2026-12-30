@@ -64,6 +64,8 @@ Then copy `house-principles.md` and `first-visit-trust.md` from `plugin/skills/d
 
 #941 (look first, then the rules) tested the whole-page prompt alone: `WB` runs `WO.md` and `WM` runs `WM.md`, both on #294's briefs and on `refs-941/w`, one cut of the store with the same whole files beside it. `WM` reads no `sections.md`, which `results-941.json`'s did (#961): score it again before comparing. `WM` writes out its list of faults before it opens a rule; `tools/look_first.py` reads the order from each transcript, and `runner.py` refuses a run that broke it and runs it again. Compared with `--critics WB,WM` on `claude-opus-5-6`; `results-941.json` holds the tally.
 
+#972 (tier 2 batch 1's whole-page records) ran `WQ0` and `WQ1`, both under `WM.md`'s prompt and #294's briefs. `refs-972/old` is the `whole-page` cut with the 17 records staged, `refs-972/new-w` the cut with them live and `vault.face-roles` naming `vault.mono-scope`, each with today's `house-principles.md`, `first-visit-trust.md`, `tone.md` and `prompts/refs/lenses.md`. Compared with `--critics WQ0,WQ1`; `results-972.json` holds the tally.
+
 On #224's runs, a whole-page critic child took about 130k tokens, cache reads included, a topic critic 83k–103k, a judge 84k and a match scorer 32k.
 
 ## Testing the gate trio

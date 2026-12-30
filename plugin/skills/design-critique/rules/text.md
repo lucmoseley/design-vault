@@ -299,7 +299,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Write the `title` as the `h1`'s words, then the site's name.
 - reasons: design-critique/references/lists-and-headings.md#the-h1-and-the-page-title
 - ledger: PAG-10
-- status: staged
+- status: live
 
 ### vault.heading-numbering
 - applies-when: web-surface; a page whose headings are numbered because readers cite its sections by number (terms, a policy, a standard, a manual)
@@ -321,7 +321,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - question: Are these numbers produced by a native `ol`, a CSS counter or a build step, never typed by hand?
 - answered-by: builder
 - writes: how numbers are produced
-- yields-to: level 2
+- yields-to: vault.number-in-html, level 2
 - source: web.dev Learn CSS, Counters (updated Aug 2025), counting headings and footnotes with counters; web-features, `counter-set` Baseline since Dec 2023; Butterick, Practical Typography, "Bulleted and numbered lists" (as read Dec 2026), on typed numbers: "a waste of time and prone to error"; strength: platform documentation
 - era: dated 2027-12-27
 - owner: vault
@@ -329,7 +329,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Let a list, a counter or the build step number sections, figures and footnotes.
 - reasons: design-critique/references/lists-and-headings.md#automatic-numbers
 - ledger: TXL-70
-- status: staged
+- status: live
 
 ### vault.number-in-html
 - applies-when: web-surface; every page whose sections, clauses or figures readers cite by number
@@ -344,7 +344,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Have the build step write each cited number into the HTML as text; leave steps, and the list of footnotes, to a native `ol`.
 - reasons: design-critique/references/lists-and-headings.md#automatic-numbers
 - ledger: TXL-70
-- status: staged
+- status: live
 
 ### vault.heading-indent
 - applies-when: web-surface; every column of text with more than one heading level, centred headings aside
@@ -599,7 +599,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Name the page, thing or task the link leads to, its telling words first, close to the title of the page it opens; start with a verb only where the link starts a task. Under a card, link the card's heading instead of adding "Read more".
 - reasons: design-critique/references/links.md#what-a-link-says
 - ledger: OTH-51
-- status: staged
+- status: live
 
 ### vault.link-text-unique
 - applies-when: web-surface; every page with two or more links
@@ -731,7 +731,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - parts: link
 - reasons: design-critique/references/links.md#which-words-and-where
 - ledger: TXL-12
-- status: staged
+- status: live
 
 ### vault.link-count
 - applies-when: web-surface; every paragraph of running text, but not a citation or footnote mark, a defined term in legal or reference text, or a list of links
@@ -762,7 +762,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Keep a link only where the visitor may need it to do what they came for.
 - reasons: design-critique/references/links.md#how-many-links
 - ledger: TXL-13
-- status: staged
+- status: live
 
 ### vault.new-tab
 - applies-when: web-surface; every link and every button that opens a page
@@ -777,7 +777,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Leave `target` off. Use `target="_blank"` for help or terms opened from a part-filled form, or a document read beside the page, and never just because a link leaves the site.
 - reasons: design-critique/references/links.md#new-tabs
 - ledger: TXL-14
-- status: staged
+- status: live
 
 ### vault.new-tab-mark
 - applies-when: web-surface; every link that opens a new tab or window
@@ -808,7 +808,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Show "(opens in new tab)" at the end of the link, or once above a run of them.
 - reasons: design-critique/references/links.md#new-tabs
 - ledger: TXL-14
-- status: staged
+- status: live
 
 ### vault.external-mark
 - applies-when: web-surface; every text link to another site, where the site puts an external-link icon on any of them, but not a logo or an icon-only link
@@ -856,7 +856,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Add "(members only)", "(sign-in needed)" or a named lock icon to the link; better still, link to a page anyone can open.
 - reasons: design-critique/references/links.md#links-behind-a-sign-in
 - ledger: TXL-17
-- status: staged
+- status: live
 
 ### vault.related-links
 - applies-when: web-surface; every long article, guide or reference page with links to further or related reading
@@ -902,7 +902,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Follow each paid task's link with its amount ("Book your theory test £23").
 - reasons: design-critique/references/links.md#what-a-task-costs
 - ledger: NEW3-66
-- status: staged
+- status: live
 
 ### vault.prose-emphasis
 - applies-when: web-surface; emphasis inside running text
@@ -964,7 +964,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Set quotation marks only round a direct quotation, a short work's or section's title, or an unfamiliar term at its first mention; emphasise with bold or italic, or by rewording, never with quotation marks.
 - reasons: design-critique/references/text-presentation.md#emphasis-in-running-text
 - ledger: TYF-57
-- status: staged
+- status: live
 
 ### vault.sibling-emphasis
 - applies-when: web-surface; one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
@@ -1057,7 +1057,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Use `decimal`, then `lower-alpha` for a short list nested in a numbered one. Hold cited tiers as `vault.number-in-html` says.
 - reasons: design-critique/references/lists-and-headings.md#which-numbers-a-list-uses
 - ledger: TXL-68
-- status: staged
+- status: live
 
 ### vault.list-start
 - applies-when: web-surface; every numbered list
@@ -1072,7 +1072,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Leave a list to start at 1. Use `start` to carry on a list after an interruption and `reversed` for a countdown, never a hand-set counter.
 - reasons: design-critique/references/lists-and-headings.md#where-a-list-starts
 - ledger: TXL-69
-- status: staged
+- status: live
 
 ### vault.list-style-kept
 - applies-when: web-surface; every list of text items
@@ -1170,7 +1170,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Narrow the list so each number sits near its entry; where prices must line up at a far edge, rule between the rows, or draw a dotted border in the gap.
 - reasons: design-critique/references/lists-and-headings.md#from-an-entry-to-its-number
 - ledger: TXL-76
-- status: staged
+- status: live
 
 ### vault.option-order
 - applies-when: web-surface; every set of options, categories or contact channels a visitor picks from
@@ -1187,7 +1187,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - target: Order options by their own sequence where they have one, by name where visitors look for a name, and by use or logic otherwise; sort names again for each language, and put "Other" and "None" last.
 - reasons: design-critique/references/lists-and-headings.md#the-order-of-options
 - ledger: TXL-78
-- status: staged
+- status: live
 
 ### vault.child-indent
 - applies-when: web-surface; every item that belongs to the one above it (a nested checkbox, a setting another setting governs, a sub-item in a tree)

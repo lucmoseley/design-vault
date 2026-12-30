@@ -1,0 +1,280 @@
+{
+ "match_agreement": {
+  "unanimous_share": 0.996,
+  "n": 246
+ },
+ "recall": {
+  "972 live": {
+   "colour-surface": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "function": {
+    "of": 6,
+    "runs": [
+     5,
+     6,
+     6
+    ]
+   },
+   "global": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "treatment": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "type": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "all": {
+    "of": 30,
+    "runs": [
+     29,
+     30,
+     30
+    ]
+   }
+  },
+  "972 live and tier 2 batch 1": {
+   "colour-surface": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "function": {
+    "of": 6,
+    "runs": [
+     5,
+     6,
+     5
+    ]
+   },
+   "global": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "treatment": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "type": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "all": {
+    "of": 30,
+    "runs": [
+     29,
+     30,
+     29
+    ]
+   }
+  }
+ },
+ "founder": {
+  "972 live": {
+   "of": 9,
+   "runs": [
+    3,
+    6,
+    4
+   ],
+   "items": {
+    "r1-v1:B1": [
+     false,
+     true,
+     true
+    ],
+    "r1-v1:B8": [
+     false,
+     true,
+     true
+    ],
+    "r1-v2:B2": [
+     true,
+     true,
+     false
+    ],
+    "r1-v2:B8": [
+     true,
+     true,
+     true
+    ],
+    "r1-v3:B3": [
+     false,
+     false,
+     false
+    ],
+    "r1-v3:B4": [
+     false,
+     false,
+     false
+    ],
+    "r1-v5:B6": [
+     false,
+     true,
+     false
+    ],
+    "r2-v1:B9": [
+     false,
+     false,
+     false
+    ],
+    "r2-v7:B10": [
+     true,
+     true,
+     true
+    ]
+   }
+  },
+  "972 live and tier 2 batch 1": {
+   "of": 9,
+   "runs": [
+    7,
+    5,
+    5
+   ],
+   "items": {
+    "r1-v1:B1": [
+     true,
+     true,
+     true
+    ],
+    "r1-v1:B8": [
+     true,
+     true,
+     true
+    ],
+    "r1-v2:B2": [
+     true,
+     false,
+     false
+    ],
+    "r1-v2:B8": [
+     true,
+     true,
+     true
+    ],
+    "r1-v3:B3": [
+     false,
+     false,
+     false
+    ],
+    "r1-v3:B4": [
+     true,
+     false,
+     false
+    ],
+    "r1-v5:B6": [
+     true,
+     true,
+     true
+    ],
+    "r2-v1:B9": [
+     false,
+     false,
+     false
+    ],
+    "r2-v7:B10": [
+     true,
+     true,
+     true
+    ]
+   }
+  }
+ },
+ "judged": {
+  "972 live": {
+   "real": [
+    25.43,
+    26.43,
+    24.43
+   ],
+   "invented": [
+    4.29,
+    4.71,
+    3.14
+   ],
+   "out-of-scope": [
+    0.86,
+    0.86,
+    0.71
+   ],
+   "unresolved": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "findings_per_clean": [
+    30.9,
+    32.1,
+    28.4
+   ]
+  },
+  "972 live and tier 2 batch 1": {
+   "real": [
+    25.86,
+    26.57,
+    27.71
+   ],
+   "invented": [
+    4.29,
+    4.29,
+    4.29
+   ],
+   "out-of-scope": [
+    0.86,
+    0.57,
+    0.86
+   ],
+   "unresolved": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "findings_per_clean": [
+    31.3,
+    31.4,
+    33.3
+   ]
+  }
+ },
+ "judge_agreement": {
+  "share": 0.95,
+  "n": 1312
+ }
+}

@@ -47,6 +47,8 @@ from critic_round import (
     child_folder,
     ensure_canary,
     images_of,
+    owe_round,
+    check_project,
     read,
     read_round,
     recall,
@@ -296,6 +298,8 @@ def each_candidate(folder, told, out, work):
 
 
 def do_run(folder, told, _log):
+    check_project(folder.resolve())
+    owe_round(folder.resolve(), told)
     ensure_canary(told["model"])
     out = folder / "gate/plain-critic.json"
     for name, got in each_candidate(folder, told, out, run_plain).items():

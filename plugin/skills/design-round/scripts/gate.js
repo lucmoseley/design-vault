@@ -924,8 +924,29 @@ function printReader(files, given, { reader, stage, staged, parts = [], since, p
   return 0;
 }
 
+// #986
+function unwiredRepo(from) {
+  if (!process.env.CLAUDE_CODE_SESSION_ID) return null;
+  let root = from;
+  while (!fs.existsSync(path.join(root, ".git"))) {
+    if (path.dirname(root) === root) return null;
+    root = path.dirname(root);
+  }
+  const read = (file) => (fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
+  if (!read(path.join(root, "CLAUDE.md")).includes("design-vault:design-round")) return null;
+  const config = process.env.CLAUDE_CONFIG_DIR || path.join(require("os").homedir(), ".claude");
+  const settings = [path.join(root, ".claude", "settings.local.json"), path.join(root, ".claude", "settings.json"), path.join(config, "settings.json")];
+  const set = settings.map((file) => JSON.parse(read(file) || "{}").enabledPlugins?.["design-vault@lucmoseley"]).find((on) => on !== undefined);
+  return set === true ? null : root;
+}
+
 function main(argv) {
   const [command, ...rest] = argv;
+  const unwired = command === "list" && unwiredRepo(process.cwd());
+  if (unwired) {
+    console.error(`${unwired} runs design rounds and does not enable the design-vault@lucmoseley plugin, so nothing would hold a round to its record: set enabledPlugins["design-vault@lucmoseley"] to true in ${path.join(unwired, ".claude", "settings.json")}, commit it, and work in a session started afterwards`);
+    return 2;
+  }
   let paths = rest;
   let values = {};
   let given;
