@@ -1409,8 +1409,11 @@ class Pages(unittest.TestCase):
         self.assertEqual({r["answer"] for r in got.values()}, {"pass"}, out)
 
     def test_984_a_background_keyframe_moves_only_where_it_sets_a_position(self):
+        gradient = "linear-gradient(#fff, #eee)"
         for frame, answer in (
             ("background: #fff", 0),
+            ("background: none; background-color: var(--c)", 0),
+            (f"background: {gradient}, {gradient}", 0),
             ("background: url(a.png) 10px 0", 1),
             ("background-position: 0% 0%", 1),
         ):

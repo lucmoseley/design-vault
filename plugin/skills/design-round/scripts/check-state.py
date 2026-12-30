@@ -2211,7 +2211,6 @@ def check_visited(run, line, ans):
             return
         try:
             guard(context, run.url)
-            runner.note_crashes(context, run.browser)
             runner.set_date(context, run.browser)
             context.add_init_script(pointer.WATCH_JS)
             context.add_init_script(TAP_JS)

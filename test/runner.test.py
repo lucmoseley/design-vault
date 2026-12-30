@@ -347,6 +347,13 @@ def renderers_frozen():
         os.kill(pid, signal.SIGSTOP)
 
 
+class NoContent(localhost.Quiet):
+    @typing.override
+    def do_GET(self):
+        self.send_response(204)
+        self.end_headers()
+
+
 class HungCalls(unittest.TestCase):
     def exits(self, work):
         done, err = {}, io.StringIO()
@@ -438,24 +445,31 @@ class HungCalls(unittest.TestCase):
                 )
 
     def test_984_a_load_its_renderer_dies_under_exits_7_once_its_page_is_closed(self):
-        @contextlib.contextmanager
-        def persistent(browser):
-            with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-                context = browser.browser_type.launch_persistent_context(folder)
-                runner.note_crashes(context, browser)
-                with contextlib.closing(context):
-                    yield context
-
         openers = {
             "plain": lambda browser: contextlib.closing(runner.new_context(browser)),
             "forced colours": lambda browser: contextlib.closing(
                 runner.new_context(browser, **FORCED)
             ),
-            "persistent": persistent,
         }
         for name, opened in openers.items():
             with self.subTest(name):
                 self.assert_renderer_died(*self.load_cut_short(opened), "Page.goto")
+
+    def test_984_a_crash_in_one_block_of_a_launch_is_not_told_of_the_next(self):
+        url = self.enterContext(localhost.served(NoContent))
+        with runner.launched() as launch:
+            with (
+                runner.chromium(launch=launch) as browser,
+                contextlib.closing(runner.new_context(browser)) as context,
+            ):
+                page = context.new_page()
+                with page.expect_event("crash"):
+                    renderers_ended()
+            with (
+                self.assertRaises(runner.RefusedError),
+                runner.chromium(launch=launch) as browser,
+            ):
+                browser.new_page().goto(f"{url}/")
 
     def load_cut_short(self, opened):
         asked, answer = threading.Event(), threading.Event()
@@ -485,13 +499,7 @@ class HungCalls(unittest.TestCase):
         return work, call
 
     def test_984_a_load_aborted_with_its_renderer_alive_exits_5(self):
-        class Empty(localhost.Quiet):
-            @typing.override
-            def do_GET(self):
-                self.send_response(204)
-                self.end_headers()
-
-        url = self.enterContext(localhost.served(Empty))
+        url = self.enterContext(localhost.served(NoContent))
 
         def work():
             with runner.chromium() as browser:
@@ -657,6 +665,19 @@ class HungCalls(unittest.TestCase):
             r"^CDPSession\.send at runner\.test\.py:\d+ "
             rf"waited {TEST_WINDOW_S} s for a renderer that never answered",
         )
+
+    def test_984_a_cdp_detach_its_dead_renderer_never_answers_exits_7(self):
+        def work():
+            with runner.chromium() as browser:
+                page = browser.new_page()
+                cdp = page.context.new_cdp_session(page)
+                with page.expect_event("crash"):
+                    renderers_ended()
+                cdp.detach()
+
+        got, err = self.exits(work)
+        self.assertEqual(got, (None, 7), err)
+        self.assertRegex(err, r"^CDPSession\.detach at runner\.test\.py:\d+ waited ")
 
     def test_cdp_sends_made_together_that_are_never_answered_exit_7_901(self):
         def work():

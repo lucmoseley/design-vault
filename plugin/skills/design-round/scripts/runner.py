@@ -33,6 +33,7 @@ UNTIMED_CALLS = frozenset(
         "Page.request_gc",
         "CDPSession.send",
         "CDPSession._sync",
+        "CDPSession.detach",
     }
 )
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
@@ -40,7 +41,7 @@ CRASH_PROBE_MS = 1  # guess, #984
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
 UNWOUND_S = 10  # guess above a measured ~1 s unwind, #729
-BROWSER_MB = 830  # measured: 700 sweeping a 38,000 px page (#833), 130 for its second browser, #860
+BROWSER_MB = 765  # measured: 700 sweeping a 38,000 px page (#833), 65 for its forced-colours browser, #984
 # measured: 317 one browser at its peak, answering records on a page of 5,800 text nodes (#901)
 RECORD_BROWSER_MB = 350
 SPARE_MB = 2048  # guess, #833
@@ -301,9 +302,9 @@ class Launch:
 
     def hold(self, browser):
         LAUNCHES[browser] = self
-        browser.on("context", self.note_crashes)
+        browser.on("context", self._watch_context)
 
-    def note_crashes(self, context):
+    def _watch_context(self, context):
         context.on("page", lambda page: page.on("crash", self._note_crash))
 
     def _note_crash(self, _page):
@@ -369,11 +370,6 @@ def set_date(context, browser):
         context.add_init_script(SHIFT_DATE_JS.replace("SHIFT_MS", str(shift)))
 
 
-def note_crashes(context, browser):
-    if launch := LAUNCHES.get(browser):
-        launch.note_crashes(context)
-
-
 def shift_ms(context):
     return SHIFTS.get(context, 0)
 
@@ -404,6 +400,7 @@ def guarded(launch):
 
     package_dir = os.path.dirname(playwright.__file__) + os.sep
     watch = CallWatch(greenlet.getcurrent(), package_dir)
+    launch.renderer_died = False
     try:
         yield launch.browser
     except Exception as exc:

@@ -60,10 +60,13 @@ RENDERER_S, HELD_S = 30, 10 * child.WATCH_S
 # guess, #690
 BEFORE_S, WALL_OFF_S, SPAWN_IN_WAIT_S = child.SLACK_S / 2, 0.25, child.DUMP_S / 2
 # What `playwright==1.66.1` raised for a killed renderer, measured in #984; the trailing space is its own.
-SAID = {
+PLAYWRIGHT_SAID = {
     "Page.evaluate: Target crashed ": "Target crashed",
     "Page.goto: Page crashed": "Page crashed",
     "Page.wait_for_url: Navigation failed because page crashed!": "Navigation failed because page crashed!",
+}
+SAID = {
+    **PLAYWRIGHT_SAID,
     f"'Page.goto: net::ERR_ABORTED' as {child.crash_exit.DIED}; run it again": child.crash_exit.DIED,
 }
 DEFAULT_SAID = next(iter(SAID))

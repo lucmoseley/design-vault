@@ -177,7 +177,7 @@ BASE_RULES_JS = (
   const { rules, keyframes, unread } = readRules(onlyWithMotion);
 
   const unset = (style, p) => style.getPropertyValue(p) === 'initial'
-    || (p.startsWith('background-position') && style.getPropertyValue(p) === '0%' && style.getPropertyValue('background') !== '');
+    || (p.startsWith('background-position') && /^0%(, 0%)*$/.test(style.getPropertyValue(p)) && style.getPropertyValue('background-attachment') !== '');
   const moving = new Set(keyframes
     .filter((k) => [...k.cssRules].some((f) => [...f.style].some((p) => (MOVES.test(p) && !unset(f.style, p)) || (/filter$/.test(p) && /blur\(/.test(f.style.getPropertyValue(p))))))
     .map((k) => k.name));
