@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Panes on one top line</title>
+<style>
+body { margin: 0; padding: 24px; font: 16px/1.5 sans-serif; }
+h1, h2, p { margin: 0 0 8px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; margin-bottom: 24px; }
+.wide { grid-column: 1 / -1; }
+.tall { height: 200px; }
+</style>
+</head>
+<body>
+<main>
+<div class="two">
+<header class="wide"><h1>Routine</h1><p>Tuesday 1 December</p></header>
+<div><p class="tall">Wall slide, two sets</p></div>
+<section><h2>How to do it</h2><p class="tall">Stand with your back to the wall</p></section>
+</div>
+<div class="two">
+<div><h2>Moves</h2><p class="tall">Wall slide</p></div>
+<aside><h2>About</h2><p class="tall">Why it helps</p></aside>
+</div>
+<div class="two">
+<div><p class="tall">Towel stretch</p></div>
+<section style="position: sticky; top: 0"><h2>Stretch</h2><p class="tall">Hold for half a minute</p></section>
+</div>
+<div class="two">
+<article><h2>One</h2><p class="tall">A short card</p></article>
+<article><h2>Two</h2><p>A card whose rows sit elsewhere</p><p class="tall">More</p></article>
+</div>
+</main>
+</body>
+</html>
