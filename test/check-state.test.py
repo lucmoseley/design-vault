@@ -727,7 +727,7 @@ class AButtonWithNoFormToSubmit(PageRun, unittest.TestCase):  # #934
     page = FIXTURES / "submits-nothing.html"
     records = ("vault.expanded-state",)
 
-    def test_only_a_button_that_submits_or_leaves_goes_unjudged(self):
+    def test_only_a_button_that_submits_or_leaves_is_passed_over(self):
         f = self.found["vault.expanded-state"]
         self.assertEqual(self.code, 1, self.printed)
         self.assertEqual(
@@ -737,6 +737,25 @@ class AButtonWithNoFormToSubmit(PageRun, unittest.TestCase):  # #934
                 ('button "Hours"', 'div#typed "Nine to five"'),
                 ('button "Sizes"', 'div#inside "Small and large"'),
             ),
+        )
+
+
+class AToastItsPageLeaves(unittest.TestCase):  # #934
+    run_line = TheCommandLine.run_line
+
+    def test_it_goes_too_soon_and_the_next_button_is_still_judged(self):
+        code, printed, _ = self.run_line(
+            FIXTURES / "toast-leaves.html",
+            "vault.status-no-focus | toast | part toast; stays ms >= 4000",
+        )
+        self.assertEqual(code, 1, printed)
+        self.assertEqual(
+            re.findall(r"- \[toast\] (.+)", printed),
+            [
+                'div#paid "Order placed Stay here": it holds an action, '
+                "yet goes within 4000 ms, before it is dismissed",
+                'div#saved "Saved": it moves focus from button#save "Save" to div#saved "Saved"',
+            ],
         )
 
 
@@ -1041,7 +1060,7 @@ class ATabReportedLate(unittest.TestCase):  # #913
 
 
 class APageThatDoesNotAnswer(unittest.TestCase):
-    def test_only_a_page_that_is_leaving_is_read_as_opening_no_dialog(self):
+    def test_only_a_page_that_is_leaving_is_read_as_holding_nothing(self):
         from playwright.sync_api import Error as PlaywrightError
 
         def page(said):
@@ -1049,9 +1068,22 @@ class APageThatDoesNotAnswer(unittest.TestCase):
                 evaluate=mock.Mock(side_effect=PlaywrightError(said))
             )
 
-        self.assertFalse(state._dialog_opened(page("Execution context was destroyed")))
+        leaving = page("Execution context was destroyed")
+        self.assertFalse(state.still_holds(leaving, "() => true"))
+        self.assertTrue(state.left_since_mark(leaving))
         with self.assertRaisesRegex(PlaywrightError, "Target crashed"):
-            state._dialog_opened(page("Target crashed"))
+            state.left_since_mark(page("Target crashed"))
+
+    def test_a_page_that_was_leaving_is_opened_again(self):  # #934
+        from playwright.sync_api import Error as PlaywrightError
+
+        run, page = types.SimpleNamespace(url="http://a.test/"), mock.Mock()
+        page.goto.side_effect = [PlaywrightError("net::ERR_ABORTED"), None]
+        state.reload(run, page)
+        self.assertEqual(page.goto.mock_calls, [mock.call(run.url)] * 2)
+        page.goto.side_effect = [PlaywrightError("net::ERR_FAILED"), None]
+        with self.assertRaisesRegex(PlaywrightError, "ERR_FAILED"):
+            state.reload(run, page)
 
     def test_a_same_site_tab_whose_load_never_ends_is_still_named(self):
         from playwright.sync_api import TimeoutError as PlaywrightTimeoutError

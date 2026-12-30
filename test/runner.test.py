@@ -726,6 +726,17 @@ class HungCalls(unittest.TestCase):
             rf"waited {TEST_WINDOW_S} s for a renderer that is alive but never answered",
         )
 
+    def test_a_collection_its_live_renderer_never_answers_exits_7_naming_the_call(self):
+        def work():
+            with runner.chromium() as browser:
+                page = browser.new_page()
+                renderers_frozen()
+                page.request_gc()
+
+        got, err = self.exits(work)
+        self.assertEqual(got, (None, 7), err)
+        self.assertRegex(err, r"^Page\.request_gc at runner\.test\.py:\d+ ")
+
     def test_resizes_one_after_another_past_the_window_are_left_to_finish(self):
         def work():
             with runner.chromium() as browser:
