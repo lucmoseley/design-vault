@@ -130,8 +130,11 @@ RECORD_OPENED_JS = (
   let opened = settled || lone ? showing(state).filter((d) => !state.done.has(d)) : [];
   if (!lone) {
     const panels = new Map(opened.map((d) => [d, panelOf(d)]));
-    const over = (a, b) => panels.get(a).some((p) => panels.get(b).some((q) =>
-      Math.min(p.right, q.right) - Math.max(p.left, q.left) > HAIRLINE_PX && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > HAIRLINE_PX));
+    const extents = new Map([...panels].map(([d, boxes]) => [d, boxes.reduce(
+      (all, box) => ({ left: Math.min(all.left, box.left), top: Math.min(all.top, box.top), right: Math.max(all.right, box.right), bottom: Math.max(all.bottom, box.bottom) }),
+      { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity })]));
+    const cross = (p, q) => Math.min(p.right, q.right) - Math.max(p.left, q.left) > HAIRLINE_PX && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > HAIRLINE_PX;
+    const over = (a, b) => cross(extents.get(a), extents.get(b)) && panels.get(a).some((p) => panels.get(b).some((q) => cross(p, q)));
     const crossed = opened.filter((a) => opened.some((b) => a !== b && !a.contains(b) && !b.contains(a) && over(a, b)));  // ruling:R927-2
     opened = opened.filter((d) => !crossed.includes(d));
   }

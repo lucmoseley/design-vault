@@ -237,6 +237,7 @@ import argparse
 import collections
 import concurrent.futures
 import contextlib
+import functools
 import itertools
 import json
 import os
@@ -407,6 +408,7 @@ UNITS = {
     "": ("number", 1),
 }
 STASH = "__vaultProbe"
+HELD = "__vaultHeld"
 EXPOSED = "__vaultExposed"
 
 Select = collections.namedtuple("Select", "source value all text where")
@@ -424,7 +426,7 @@ Found = collections.namedtuple(
 )
 Result = collections.namedtuple("Result", "rule subjects")
 Sweep = collections.namedtuple("Sweep", "widths given answer")
-Wanted = collections.namedtuple("Wanted", "select specs groups")
+Wanted = collections.namedtuple("Wanted", "select specs groups steps")
 
 
 TableError = rule_table.TableError
@@ -724,8 +726,8 @@ ROWS_JS = (
 const unreadOf = (el) => window.__vaultUnread?.get(el);
 const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
   (all ? els : els.filter((el) => unreadOf(el) || ((!exposed || window[exposed].has(el)) && drawn(el))));
-const overImages = new Map();
-const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShare }) => {
+const overImages = new Map(), subjects = new Map();
+const readerOf = (els, kept, { all, groups, stash, places, lineEm, lineShare }) => {
   const drawn = drawnTest();
   if (stash) window[stash] = kept;
   const uid = (el) => {
@@ -1423,35 +1425,64 @@ const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShar
     const at = el.closest(within.slice(4));
     return at ? [uid(at), label(at)] : [null, '(none)'];
   };
-  const rows = kept.map((el) => {
-    const cs = getComputedStyle(el);
-    const info = {};
-    return {
-      subject: label(el), uid: uid(el), unread: all ? null : unreadOf(el) ?? null,
-      values: reads.map((read) => one(el, read, cs, info)),
-      groups: groups.map((g) => groupsOf(el, g)),
-      fontSize: parseFloat(cs.fontSize), rootSize,
-    };
-  });
-  ruler?.remove();
-  return rows;
+  const infos = kept.map(() => ({}));
+  return {
+    rows: (pooled) => kept.map((el) => {
+      if (!subjects.has(el)) subjects.set(el, pooled({ subject: label(el), uid: uid(el), fontSize: parseFloat(getComputedStyle(el).fontSize), rootSize }));
+      return [subjects.get(el), all ? null : unreadOf(el) ?? null, ...groups.map((g) => pooled(groupsOf(el, g)))];
+    }),
+    read: (reads, at, pooled) => {
+      const got = (at ?? kept.map((_, n) => n)).map((n) => {
+        const el = kept[n], cs = getComputedStyle(el);
+        return reads.map((read) => pooled(one(el, read, cs, infos[n])));
+      });
+      ruler?.remove();
+      ruler = null;
+      return got;
+    },
+  };
 };
+const pool = () => {
+  const at = new Map();
+  return { cells: at, pooled: (cell) => {
+    const text = JSON.stringify(cell);
+    if (!at.has(text)) at.set(text, at.size);
+    return at.get(text);
+  } };
+};
+const answered = (cells, rest) => `{"cells":[${[...cells.keys()].join(',')}],${JSON.stringify(rest).slice(1)}`;
 """
 )
 
 ELEMENTS_JS = (
-    ROWS_JS + "(els, want) => JSON.stringify(rowsOf(els, keptOf(els, want), want))"
+    ROWS_JS
+    + r"""
+(els, want) => {
+  const { cells, pooled } = pool();
+  const reader = readerOf(els, keptOf(els, want), want);
+  return answered(cells, { rows: reader.rows(pooled), values: reader.read(want.reads, null, pooled) });
+}
+"""
 )
 
 SELECTIONS_JS = (
     ROWS_JS
     + r"""
-(wants) => {
+({ wants, held }) => {
   if ([...document.querySelectorAll('*')].some((el) => el.shadowRoot)) return null;
   const found = wants.map((want) => [...document.querySelectorAll(want.selector)]);
   const drawn = drawnTest();
   const kept = wants.map((want, n) => keptOf(found[n], want, drawn));
-  return JSON.stringify(wants.map((want, n) => rowsOf(found[n], kept[n], want)));
+  const readers = wants.map((want, n) => readerOf(found[n], kept[n], want));
+  if (held) window[held] = {
+    read: (asks) => {
+      const { cells, pooled } = pool();
+      return answered(cells, { values: asks.map(({ want, reads, at }) => readers[want].read(reads, at, pooled)) });
+    },
+    elements: (at) => at.map(([want, n]) => kept[want][n]),
+  };
+  const { cells, pooled } = pool();
+  return answered(cells, { got: readers.map((reader, n) => ({ rows: reader.rows(pooled), values: reader.read(wants[n].reads, null, pooled) })) });
 }
 """
 )
@@ -1748,30 +1779,118 @@ class Rows:
         self.page, self.parts, self.plan, self.got = page, parts, {}, {}
         self.filtered, self.tried_together, self.any_lost = {}, False, None
         for rule in rules:
-            self._want(rule.select, _wanted(rule.select, rule.read, rule.must))
+            self._want(rule.select, _own_reads(rule.read, rule.must))
             if rule.read.within:
                 self.plan[_key(rule.select)].groups[rule.read.within] = None
             ref = rule.must.ref
             if ref and ref.select:
-                self._want(ref.select, _wanted(ref.select, ref.read, None))
+                self._want(ref.select, _simple_reads(ref.read))
 
-    def _want(self, select, specs):
-        wanted = self.plan.setdefault(_key(select), Wanted(select, {}, {}))
-        wanted.specs.update(dict.fromkeys(specs))
+    def _want(self, select, reads):
+        wanted = self.plan.setdefault(_key(select), Wanted(select, {}, {}, {}))
+        filters = _filters(select)
+        for n, asked in enumerate([*map(_filter_reads, filters), reads]):
+            specs = dict.fromkeys(map(_spec, asked))
+            wanted.specs.update(specs)
+            wanted.steps.setdefault(filters[:n], {}).update(specs)
 
     def get(self, select):
         key = _key(select)
         if not self.tried_together:
             self.tried_together = True
-            for fetched, rows in _fetch_together(
-                self.page, self.plan, self.parts
-            ).items():
-                self.got[fetched] = rows + self.lost(self.plan[fetched].select)
+            self._get_together()
         if key not in self.got:
             self.got[key] = _fetch(self.page, self.plan[key], self.parts) + self.lost(
                 select
             )
         return self.got[key]
+
+    def _get_together(self):
+        # #924
+        asked = {
+            key: wanted
+            for key, wanted in self.plan.items()
+            if wanted.select.source in ("css", "part")
+            and not any(spec[0] == "pixels" for spec in wanted.specs)
+        }
+        first = {
+            key: [s for s in wanted.steps[()] if s[0] not in CASCADE_READS]
+            for key, wanted in asked.items()
+        }
+        steps = {len(before) for wanted in asked.values() for before in wanted.steps}
+        if all(len(first[key]) == len(asked[key].steps[()]) for key in asked):
+            steps -= {0}
+        if len(asked) + len(steps) < 2:
+            return
+        got = self.page.evaluate(
+            SELECTIONS_JS,
+            {
+                "held": HELD if steps else None,
+                "wants": [
+                    {
+                        "selector": _selector(self.page, wanted.select, self.parts),
+                        **_read_args(wanted, first[key]),
+                    }
+                    for key, wanted in asked.items()
+                ],
+            },
+        )
+        if got is None:
+            return
+        got = json.loads(got)
+        for (key, wanted), one in zip(asked.items(), got["got"], strict=True):
+            rows = _keyed(one, got["cells"], wanted, first[key])
+            self.got[key] = rows + self.lost(wanted.select)
+        if steps:
+            try:
+                for step in sorted(steps):
+                    self._read_on(asked, step)
+            finally:
+                self.page.evaluate(f"delete window.{HELD}")
+
+    def _read_on(self, asked, step):
+        asks, into, authored = [], [], []
+        for n, (key, wanted) in enumerate(asked.items()):
+            for before, specs in wanted.steps.items():
+                if len(before) != step:
+                    continue
+                left = _passing(before, self.got[key], self.memo(wanted.select))
+                lacking = collections.defaultdict(list)
+                for spec in specs:
+                    rows = [r for r in left if "by" in r and spec not in r["by"]]
+                    for row in rows:
+                        row["by"][spec] = None
+                    if rows and spec[0] in CASCADE_READS:
+                        authored.append((n, spec, rows))
+                    elif rows:
+                        lacking[tuple(r["at"] for r in rows)].append(spec)
+                for at, some in lacking.items():
+                    asks.append({"want": n, "at": at, "reads": _reads(some)})
+                    into.append((self.got[key], some))
+        if asks:
+            got = json.loads(self.page.evaluate(f"(asks) => {HELD}.read(asks)", asks))
+            for ask, (rows, specs), values in zip(
+                asks, into, got["values"], strict=True
+            ):
+                for at, own in zip(
+                    ask["at"], _celled(values, got["cells"]), strict=True
+                ):
+                    rows[at]["by"].update(zip(specs, own, strict=True))
+        if authored:
+            self._read_authored(authored)
+
+    def _read_authored(self, asks):
+        stashed = {(n, row["at"]): row for n, _, rows in asks for row in rows}
+        self.page.evaluate(
+            f"(at) => {{ window.{STASH} = {HELD}.elements(at); }}", list(stashed)
+        )
+        specs = collections.defaultdict(set)
+        for n, spec, rows in asks:
+            specs[spec] |= {(n, row["at"]) for row in rows}
+        for spec, column in _cascaded(self.page, list(specs)).items():
+            for at, cell in zip(stashed, column, strict=True):
+                if at in specs[spec]:
+                    stashed[at]["by"][spec] = cell
 
     def lost(self, select):
         if self.any_lost is None:
@@ -1843,26 +1962,40 @@ def wanted(rule):
 
 
 def _wanted(select, read, must):
-    reads = [*_simple_reads(read)]
-    for f_read, f_must in select.where:
-        reads += _simple_reads(f_read)
-        if f_must.ref:
-            reads += _simple_reads(f_must.ref.read)
-    if must is not None and must.ref and must.ref.select is None:
-        reads += _simple_reads(must.ref.read)
-    return list(dict.fromkeys(_spec(r) for r in reads))
+    own, beside = _simple_reads(read), _own_reads(read, must)
+    filters = itertools.chain(*map(_filter_reads, select.where))
+    return list(dict.fromkeys(map(_spec, [*own, *filters, *beside])))
+
+
+def _filter_reads(filter_):
+    read, must = filter_
+    return _simple_reads(read) + (_simple_reads(must.ref.read) if must.ref else [])
+
+
+def _own_reads(read, must):
+    beside = must is not None and must.ref and must.ref.select is None
+    return _simple_reads(read) + (_simple_reads(must.ref.read) if beside else [])
+
+
+def _filters(select):
+    # A scroll and a hit test for each element, so it runs on the fewest.
+    return tuple(sorted(select.where, key=lambda f: f[0].kind == "over-image"))
 
 
 def _spec(read):
     return (read.kind, read.name, read.scope, read.pseudo, read.lens)
 
 
-def _read_args(wanted, *, stash=None, exposed=None):
+def _reads(specs):
+    return [
+        dict(zip(("kind", "name", "scope", "pseudo", "lens"), s, strict=True))
+        for s in specs
+    ]
+
+
+def _read_args(wanted, specs, *, stash=None, exposed=None):
     return {
-        "reads": [
-            dict(zip(("kind", "name", "scope", "pseudo", "lens"), s, strict=True))
-            for s in wanted.specs
-        ],
+        "reads": _reads(specs),
         "groups": list(wanted.groups),
         "all": wanted.select.all,
         "stash": stash,
@@ -1873,40 +2006,23 @@ def _read_args(wanted, *, stash=None, exposed=None):
     }
 
 
-def _keyed(rows, wanted):
+def _keyed(got, cells, wanted, specs):
     return [
         {
-            **{name: held for name, held in row.items() if name != "values"},
-            "by": dict(zip(wanted.specs, row["values"], strict=True)),
-            "groups": dict(zip(wanted.groups, row["groups"], strict=True)),
+            **cells[subject],
+            "unread": unread,
+            "at": at,
+            "by": dict(zip(specs, own, strict=True)),
+            "groups": dict(zip(wanted.groups, (cells[n] for n in groups), strict=True)),
         }
-        for row in rows
+        for at, ((subject, unread, *groups), own) in enumerate(
+            zip(got["rows"], _celled(got["values"], cells), strict=True)
+        )
     ]
 
 
-def _fetch_together(page, plan, parts):
-    # #924
-    asked = {
-        key: wanted
-        for key, wanted in plan.items()
-        if wanted.select.source in ("css", "part")
-        and not {*CASCADE_READS, "pixels"} & {s[0] for s in wanted.specs}
-    }
-    if len(asked) < 2:
-        return {}
-    got = page.evaluate(
-        SELECTIONS_JS,
-        [
-            {"selector": _selector(page, wanted.select, parts), **_read_args(wanted)}
-            for wanted in asked.values()
-        ],
-    )
-    if got is None:
-        return {}
-    return {
-        key: _keyed(rows, wanted)
-        for (key, wanted), rows in zip(asked.items(), json.loads(got), strict=True)
-    }
+def _celled(values, cells):
+    return ([cells[n] for n in own] for own in values)
 
 
 def _any_unread(page):
@@ -1915,65 +2031,77 @@ def _any_unread(page):
 
 def _fetch(page, wanted, parts):
     select, specs = wanted.select, list(wanted.specs)
-    if select.source == "fonts":
-        rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
-    elif select.source == "sheet":
-        got = _with_sheets(
-            page, SHEET_JS, reads=[{"kind": s[0], "name": s[1]} for s in specs]
-        )
-        _report_unread(got["unread"])
-        rows = json.loads(got["rows"])
-    else:
-        cascaded = [s for s in specs if s[0] in CASCADE_READS]
-        unread = select.source == "role" and not select.all and _any_unread(page)
-        if unread:
-            _locator(page, select, parts).evaluate_all(
-                f"(els) => {{ window.{EXPOSED} = new Set(els); }}"
+    if select.source in ("fonts", "sheet"):
+        if select.source == "fonts":
+            rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
+        else:
+            got = _with_sheets(
+                page, SHEET_JS, reads=[{"kind": s[0], "name": s[1]} for s in specs]
             )
-        rows = json.loads(
-            _locator(page, select, parts, unread=unread).evaluate_all(
-                ELEMENTS_JS,
-                _read_args(
-                    wanted,
-                    stash=STASH if cascaded else None,
-                    exposed=EXPOSED if unread else None,
-                ),
-            )
+            _report_unread(got["unread"])
+            rows = json.loads(got["rows"])
+        return [
+            {**row, "by": dict(zip(specs, row["values"], strict=True))} for row in rows
+        ]
+    cascaded = [s for s in specs if s[0] in CASCADE_READS]
+    unread = select.source == "role" and not select.all and _any_unread(page)
+    if unread:
+        _locator(page, select, parts).evaluate_all(
+            f"(els) => {{ window.{EXPOSED} = new Set(els); }}"
         )
-        if cascaded:
-            try:
-                got = _authored(page, list(dict.fromkeys(s[1] for s in cascaded)))
-                cells = {
-                    spec: _resolved(page, [names[spec[1]] for names in got])
-                    if spec[0] == "resolved"
-                    else [{"value": names[spec[1]]} for names in got]
-                    for spec in cascaded
-                }
-            finally:
-                page.evaluate(f"delete window.{STASH}")
-            for spec, column in cells.items():
-                for row, cell in zip(rows, column, strict=True):
-                    row["values"][specs.index(spec)] = cell
-        for at, spec in enumerate(specs):
-            if spec[0] == "pixels":
-                _cover_framed_pages(page)
-                for row in rows:
-                    row["values"][at] = {
-                        "histogram": _shot(page, row["values"][at]["rect"])
-                    }
-    return _keyed(rows, wanted)
+    got = json.loads(
+        _locator(page, select, parts, unread=unread).evaluate_all(
+            ELEMENTS_JS,
+            _read_args(
+                wanted,
+                specs,
+                stash=STASH if cascaded else None,
+                exposed=EXPOSED if unread else None,
+            ),
+        )
+    )
+    rows = _keyed(got, got["cells"], wanted, specs)
+    if cascaded:
+        for spec, column in _cascaded(page, cascaded).items():
+            for row, cell in zip(rows, column, strict=True):
+                row["by"][spec] = cell
+    for spec in specs:
+        if spec[0] == "pixels":
+            _cover_framed_pages(page)
+            for row in rows:
+                row["by"][spec] = {"histogram": _shot(page, row["by"][spec]["rect"])}
+    return rows
 
 
 def _kept(select, rows, memo):
+    return _passing(_filters(select), rows, memo)
+
+
+def _passing(filters, rows, memo):
     # #847
-    for n, (f_read, f_must) in enumerate(select.where, 1):
-        at = select.where[:n]
+    for n, (f_read, f_must) in enumerate(filters, 1):
+        at = filters[:n]
         if at not in memo:
-            memo[at] = [
-                r for r in rows if r.get("unread") or _passes(f_read, f_must, r)
-            ]
+            passes = _alike(
+                _filter_reads(filters[n - 1]),
+                functools.partial(_passes, f_read, f_must),
+            )
+            memo[at] = [r for r in rows if r.get("unread") or passes(r)]
         rows = memo[at]
     return rows
+
+
+def _alike(reads, answer):
+    specs, known = list(map(_spec, reads)), {}
+
+    def of(row):
+        by = row["by"]
+        key = (row["fontSize"], row["rootSize"], *[id(by.get(s)) for s in specs])
+        if key not in known:
+            known[key] = answer(row)
+        return known[key]
+
+    return of
 
 
 def _passes(read, must, row):
@@ -2058,6 +2186,19 @@ def _report_unread(hrefs):
             )
 
 
+def _cascaded(page, specs):
+    try:
+        authored = _authored(page, list(dict.fromkeys(s[1] for s in specs)))
+        return {
+            spec: _resolved(page, [names[spec[1]] for names in authored])
+            if spec[0] == "resolved"
+            else _texts([names[spec[1]] for names in authored])
+            for spec in specs
+        }
+    finally:
+        page.evaluate(f"delete window.{STASH}")
+
+
 def _authored(page, names):
     got = _with_sheets(page, CASCADE_JS, stash=STASH, names=names)
     known = {}
@@ -2104,9 +2245,14 @@ def _authored(page, names):
     return [known[key] for key in got["keys"]]
 
 
+def _texts(texts):
+    cells = {text: {"value": text} for text in texts}
+    return [cells[text] for text in texts]
+
+
 def _resolved(page, texts):
     if not any("var(" in text.lower() for text in texts):
-        return [{"value": text} for text in texts]
+        return _texts(texts)
     return page.evaluate(RESOLVE_JS, {"stash": STASH, "texts": texts})
 
 
@@ -2176,16 +2322,17 @@ def judged(rule, rows, refs, memo):
             values -= {None, *rule.read.excepts}
             out.append(meet_distinct(rule, label, dict.fromkeys(values)))
         return out + unread
-    out = [*unread]
-    for row in rows:
-        value, why = _value(rule.read, row)
-        if why:
-            out.append(Subject(row["subject"], value, "unjudged", why))
-        else:
-            out.append(
-                _meet(rule.must, row["subject"], value, row, refs=refs, read=rule.read)
-            )
-    return out
+    judge = functools.partial(_judged_row, rule, refs)
+    if refs is None:
+        judge = _alike(_own_reads(rule.read, rule.must), judge)
+    return unread + [judge(row)._replace(subject=row["subject"]) for row in rows]
+
+
+def _judged_row(rule, refs, row):
+    value, why = _value(rule.read, row)
+    if why:
+        return Subject(row["subject"], value, "unjudged", why)
+    return _meet(rule.must, row["subject"], value, row, refs=refs, read=rule.read)
 
 
 def _grouped(rule, rows):
@@ -2330,6 +2477,11 @@ def _shade(read, shades, under):
     ), None
 
 
+@functools.lru_cache(maxsize=1 << 16)
+def _packed_chroma(colour):
+    return colour_space.oklch(f"#{colour:06x}")[1]
+
+
 def _pixels(read, histogram):
     if histogram is None:
         return None, "drawn at no size"
@@ -2337,7 +2489,7 @@ def _pixels(read, histogram):
     chromatic = sum(
         int(n)
         for c, n in zip(colours, counts, strict=True)
-        if colour_space.oklch(f"#{int(c):06x}")[1] >= read.arg
+        if _packed_chroma(int(c)) >= read.arg
     )
     return round(chromatic / int(counts.sum()), PLACES), None
 

@@ -461,6 +461,74 @@ class DetailsCounted(unittest.TestCase):
         self.assertEqual((got["out"], got["unread"]), ([], []))
         return got["lines"]
 
+    def lines_and_measurements(self, body):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            measure.conditions.open_page(
+                self.browser, in_page(folder, body).as_uri(), width=1440
+            ) as page,
+        ):
+            page.evaluate("""() => {
+              const own = Range.prototype.getClientRects;
+              window.measured = 0;
+              Range.prototype.getClientRects = function () { measured++; return own.call(this); };
+            }""")
+            (block,) = page.evaluate(measure.LINES_JS, None)
+            return [line["text"] for line in block["lines"]], page.evaluate("measured")
+
+    def test_each_line_is_read_as_it_is_drawn_975(self):
+        for name, style, text, want in (
+            (
+                "wrapped",
+                "",
+                "one two three four five",
+                ["one two", "three four", "five"],
+            ),
+            (
+                "a long word",
+                "overflow-wrap: anywhere",
+                "abcdefghijklmno pq",
+                ["abcdefghij", "klmno pq"],
+            ),
+            ("a br", "", "one<br>two", ["one", "two"]),
+            ("spaces", "", "  one \n\t two  ", ["one two"]),
+            (
+                "kept spaces",
+                "white-space: break-spaces",
+                "one   two  three",
+                ["one two", "three"],
+            ),
+            (
+                "inline",
+                "",
+                "on<b>e tw</b>o <i>three</i> four",
+                ["one two", "three four"],
+            ),
+            (
+                "raised",
+                "line-height: 3",
+                "one <sup>2</sup> three",
+                ["one", "2", "three"],
+            ),
+            ("soft hyphen", "", "seven\u00adteen up", ["seventeen", "up"]),
+            ("broken at it", "", "abcdefg\u00adhijklm", ["abcdefg-", "hijklm"]),
+            ("marks", "", "e\u0301a o\u0308b", ["e\u0301a o\u0308b"]),
+            ("both ways", "", "ab \u05d0\u05d1 cd", ["ab \u05d0\u05d1 cd"]),
+        ):
+            with self.subTest(name):
+                got, _ = self.lines_and_measurements(
+                    f'<p style="font: 20px monospace; width: 10ch; {style}">{text}</p>'
+                )
+                self.assertEqual(got, want)
+
+    def test_a_line_is_measured_whole_and_not_letter_by_letter_975(self):
+        words = "word " * 200
+        lines, measured = self.lines_and_measurements(
+            f'<p style="font: 20px monospace; width: 60ch">{words}</p>'
+        )
+        self.assertEqual(len(lines), 17)
+        self.assertLess(measured, len(words) / 5)
+
     def test_what_a_closed_details_holds_is_counted_once_870(self):
         self.assertEqual(self.full_lines(IN_RANGE), FULL_LINES)
         for name, body, blocks in (

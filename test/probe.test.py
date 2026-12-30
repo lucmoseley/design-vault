@@ -1477,14 +1477,66 @@ class Sweep(unittest.TestCase):
 
     def test_rules_that_select_alike_read_the_page_once(self):
         # #833
+        filtered = "B | css:p where style:margin-top >= 1px | text | present\n"
         self.assertEqual(
             self.calls(
                 "A | css:p | style:color | present\n"
-                "B | css:p where style:margin-top >= 1px | text | present\n"
+                f"{filtered}"
                 "C | css:p | count | >= 1\n"
             ),
-            (3, 1, 1),
+            (3, *self.calls(filtered)[1:]),
         )
+
+    def scrolled_to(self, page, table):
+        with tempfile.TemporaryDirectory() as folder:
+            path = pathlib.Path(folder, "p.html")
+            path.write_text(page, encoding="utf8")
+            with probe.conditions.open_page(BROWSER, path.as_uri(), width=320) as at:
+                at.evaluate("""() => {
+                  const own = document.elementsFromPoint;
+                  window.hit = [];
+                  document.elementsFromPoint = function (...point) {
+                    const under = own.apply(this, point);
+                    hit.push(under[0].id);
+                    return under;
+                  };
+                }""")
+                got = probe.read(at, probe.parse(table))
+                held = at.evaluate(f"'{probe.HELD}' in window")
+                return got, at.evaluate("hit"), held
+
+    def test_only_what_passes_a_line_s_other_filters_is_scrolled_to_975(self):
+        page = (
+            "<!doctype html><style>a { display: block; height: 20px; margin-top: 900px; }</style>"
+            '<a id="narrow" style="width: 40px"></a><a id="wide" style="width: 200px"></a>'
+        )
+        for table in (
+            "A | css:a where over-image = 0 where style:width > 100px | style:width | = 200px",
+            "A | css:a where style:width > 100px | over-image | = 0",
+            "A | css:a where style:width > 100px where over-image = 0 | count | = 1",
+        ):
+            (found,), hit, held = self.scrolled_to(page, table)
+            self.assertEqual([s.verdict for s in found.subjects], ["pass"], table)
+            self.assertEqual(hit, ["wide"], table)
+            self.assertFalse(held, table)
+
+    def test_the_same_length_is_judged_against_each_elements_own_text_size_975(self):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                '<!doctype html><p id="small" style="font-size: 10px; margin: 15px">One</p>'
+                '<p id="large" style="font-size: 20px; margin: 15px">Two</p>',
+                encoding="utf8",
+            )
+            judged, kept = values(
+                page.as_uri(),
+                "A | css:p | style:margin-top | <= 1em\n"
+                "B | css:p where style:margin-top <= 1em | style:margin-top | present",
+            )
+        self.assertEqual(
+            judged, {"p#small": ("15px", "miss"), "p#large": ("15px", "pass")}
+        )
+        self.assertEqual(set(kept), {"p#large"})
 
     def test_selections_read_together_read_as_each_does_alone_924(self):
         lines = [
@@ -1493,6 +1545,8 @@ class Sweep(unittest.TestCase):
             "C | css:p, div | contrast | >= 1",
             "D | all css:* | tag | present",
             "E | css:* | tag | present",
+            "F | css:p where authored:color matches . | resolved:color | present",
+            "G | css:p, div where text matches \\S where resolved:color matches . | authored:color | present",
         ]
         for url in (CASCADE, SHADOW_ROOT):
             self.assertEqual(

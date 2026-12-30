@@ -803,10 +803,14 @@ def span(held):
     )
 
 
-def load(page, url, width, heights, *, view=None):
+def go(page, url, width, heights, *, view=None, until="load"):
     w, h = view or (width, conditions.height_at(width, heights))
     page.set_viewport_size({"width": w, "height": h})
-    page.goto(url, wait_until="load")
+    page.goto(url, wait_until=until)
+
+
+def load(page, url, width, heights, *, view=None):
+    go(page, url, width, heights, view=view)
     return conditions.settle(page)
 
 
@@ -865,8 +869,8 @@ def measure(page, cta, focal=()):
     return got
 
 
-def spaced_at(page, at, width, base):
-    load_drawn(page, at.url, width, at.heights)
+def spaced_at(viewer, page, at, width, base):
+    viewer.load(page, width)
     page.evaluate(SPACING_JS, at.modes["spacing"].value)
     conditions.settle(page)
     return text_faults(base, measure(page, None))
@@ -1107,7 +1111,7 @@ def read_records(viewer, page, width, rec):
             ],
         )
     if "safe-bottom" in checks and rec.phone(width):
-        load_drawn(viewer.safe, at.url, width, at.heights)
+        viewer.load(viewer.safe, width)
         got = viewer.safe.evaluate(
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
@@ -1346,6 +1350,7 @@ def translations(at, rec, page_as):
 class Viewer:
     def __init__(self, browser, at, rec):
         self.browser, self.at, self.pages, self.loaded_width = browser, at, {}, {}
+        self.rec, self.loading = rec, set()
         defaults = (
             self.page_at(conditions.LOW).evaluate(DEFAULT_SIZES_JS)
             if "size" in at.text or (rec and RECORD_SIZES.keys() & set(at.checks))
@@ -1387,10 +1392,30 @@ class Viewer:
             self.pages[key] = page
         return self.pages[key]
 
+    def start_load(self, page, width):  # #975
+        go(page, self.at.url, width, self.at.heights, until="commit")
+        self.loading.add(page)
+
+    def load(self, page, width):
+        if page not in self.loading:
+            return load_drawn(page, self.at.url, width, self.at.heights)
+        self.loading.remove(page)
+        page.wait_for_load_state("load")
+        return conditions.settle_drawn(page)
+
+    def start_others(self, width):
+        sizes = self.record_sizes.get("text-resize")
+        if sizes:
+            self.start_load(self.page_as(conditions.device(width), sizes), width)
+        if conditions.is_phone(width):
+            self.start_load(self.page_as(conditions.MOBILE), width)
+        if self.safe and self.rec.phone(width):
+            self.start_load(self.safe, width)
+
     def page_raised(self, width, sizes):
         page = self.page_as(conditions.device(width), sizes)
         if self.loaded_width.get(page) != width:
-            load_drawn(page, self.at.url, width, self.at.heights)
+            self.load(page, width)
             self.loaded_width[page] = width
         return page
 
@@ -1404,11 +1429,12 @@ class Viewer:
 def at_width(viewer, at, width, rec):
     page = viewer.page_at(width)
     looping = load_drawn(page, at.url, width, at.heights)
+    viewer.start_others(width)
     base = measure(page, at.cta, at.focal)
     faults = [unplaced(f) for f in base["faults"] if "place" not in f or f["reflow"]]
     if conditions.is_phone(width):
         mobile = viewer.page_as(conditions.MOBILE)
-        load_drawn(mobile, at.url, width, at.heights)
+        viewer.load(mobile, width)
         faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
     part = rec.fresh() if rec else None
     icons = (
@@ -1418,6 +1444,8 @@ def at_width(viewer, at, width, rec):
     )
     if part:
         read_records(viewer, page, width, part)
+    if "spacing" in at.text:
+        viewer.start_load(page, width)
     sized = functools.cache(
         lambda raised: measure(viewer.page_raised(width, raised), None)
     )
@@ -1443,7 +1471,7 @@ def at_width(viewer, at, width, rec):
         )
     text = {}
     if "spacing" in at.text:
-        text["spacing"] = spaced_at(page, at, width, base)
+        text["spacing"] = spaced_at(viewer, page, at, width, base)
     if "zoom" in at.text:
         got = zoomed_at(viewer.page_as, at, width, base)
         if got is not None:
