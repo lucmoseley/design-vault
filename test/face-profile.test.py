@@ -1,5 +1,6 @@
 import json
 import os
+import pathlib
 import shutil
 import sys
 import tempfile
@@ -8,6 +9,13 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
+
+sys.path.insert(
+    0, os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
+)
+import conditions  # noqa: E402
+import runner  # noqa: E402
+import siblings  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "face-profile.py"
@@ -132,6 +140,44 @@ class Profile(unittest.TestCase):
     def test_hidden_and_clipped_text_are_not_read(self):
         sizes = {f["size"] for w in (390, 1920) for f in self.faces(w)}
         self.assertFalse(sizes & {30, 34, 36, 40}, sizes)
+
+
+class Shots(unittest.TestCase):
+    def test_stem_samples_share_screenshots_769(self):
+        face = siblings.load(os.path.dirname(SCRIPT), "face-profile.py")
+        url = pathlib.Path(FIXTURES, "faces.html").resolve().as_uri()
+        with (
+            runner.chromium() as browser,
+            conditions.open_page(
+                browser, url, width=1920, timeout=runner.PLAY_TIMEOUT_MS
+            ) as page,
+        ):
+            conditions.settle(page)
+            taken = []
+            shot = page.screenshot
+            page.screenshot = lambda **k: taken.append(k) or shot(**k)
+            faces = face.profile(page)
+        self.assertGreater(len(faces), 4)
+        self.assertLessEqual(len(taken), 4)
+
+    def test_boxes_a_transformed_body_would_overlap_are_read_alone_769(self):
+        face = siblings.load(os.path.dirname(SCRIPT), "face-profile.py")
+        url = pathlib.Path(FIXTURES, "faces.html").resolve().as_uri()
+        wanted = [({"font-family": "serif", "font-weight": w}, {}) for w in "479"]
+        with (
+            runner.chromium() as browser,
+            conditions.open_page(
+                browser, url, width=1920, timeout=runner.PLAY_TIMEOUT_MS
+            ) as page,
+        ):
+            conditions.settle(page)
+            page.add_style_tag(
+                content="body { transform: scale(0.25); transform-origin: 0 0 }"
+            )
+            page.evaluate(face.RULER_JS)
+            ruler = face.Ruler(page)
+            alone = [ruler.stems([one])[0] for one in wanted]
+            self.assertEqual(ruler.stems(wanted), alone)
 
 
 class Exits(unittest.TestCase):
