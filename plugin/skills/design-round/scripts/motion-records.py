@@ -692,7 +692,7 @@ async ([still, cap]) => {
 }
 """
 
-TIMER_MS = 500  # guess, #762
+TIMER_MS = 500  # guess, #762 ruling:R762-1
 
 TIMERS_INIT = r"""
 (() => {
