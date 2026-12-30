@@ -123,11 +123,7 @@ def read_inputs(folder, told):
     if not inputs["brief"]:
         raise RefusedError("gate/gate-round.json gives no brief")
     named = [inputs[f] for f in (*SHARED, "examples") if inputs[f]]
-    gone = [
-        f
-        for f in (*named, *inputs["project_rules"])
-        if not (folder / f).is_file()
-    ]
+    gone = [f for f in (*named, *inputs["project_rules"]) if not (folder / f).is_file()]
     if gone:
         raise RefusedError(f"gate/gate-round.json: {folder / gone[0]} is missing")
     unnamed = [c for c in told["candidates"] if c not in inputs["pages"]]

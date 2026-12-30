@@ -280,7 +280,11 @@ class Run(Round):
         self.write(f"{NAME}/sheet/sheet-desktop.png", "frames")
         for look, answers, given in (
             (LOOK, PAIR, True),
-            ("1. vault.focus-colour: is the focus shown?\n", {"vault.focus-colour": YES}, False),
+            (
+                "1. vault.focus-colour: is the focus shown?\n",
+                {"vault.focus-colour": YES},
+                False,
+            ),
         ):
             self.write("gate/look-1.txt", look)
             self.call(said({NAME: answers}))
@@ -326,6 +330,7 @@ class Run(Round):
             answers = self.read("gate/critic-a-1.json")["answers"]
             self.assertEqual(sorted(answers), sorted(names))
             (self.folder / "gate/critic-a-1.json").unlink()
+
 
 FAULT = f"{NAME}:manta.cue"
 SCRIPTED = f"{NAME}:vault.clip"
