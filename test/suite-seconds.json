@@ -49,6 +49,7 @@
   "test/palette.test.py": 3,
   "test/parts-map.test.py": 160,
   "test/plain-critic.test.py": 1,
+  "test/round-owed.test.py": 0,
   "test/planted-faults-runner.test.py": 4,
   "test/planted-faults-score.test.py": 0,
   "test/probe.test.py": 71,

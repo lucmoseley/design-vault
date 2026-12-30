@@ -27,6 +27,7 @@ python3 test/recall.test.py
 python3 test/recall-scoring.test.py
 python3 test/recall-due.test.py
 python3 test/plain-critic.test.py
+python3 test/round-owed.test.py
 python3 test/gate-critics.test.py
 python3 test/critic-facts.test.py	images chromium
 python3 test/check-flow-records.test.py	images chromium
