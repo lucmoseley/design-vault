@@ -200,7 +200,7 @@ def crashed(page):
     from playwright.sync_api import Error as PlaywrightError
 
     try:
-        # a crashed page refuses the wait, a live one's busy renderer never delays it (#984)
+        # #984
         page.wait_for_timeout(1)
     except PlaywrightError as exc:
         return says_crashed(exc)
@@ -212,7 +212,7 @@ def says_crashed(exc):
 
 
 def renderer_death(exc, launch, package_dir):
-    # a load cut before its page commits raises only net::ERR_ABORTED (#984)
+    # #984
     if not says_crashed(exc) and not any(map(crashed, launch.pages())):
         return None
     *_, caller = itertools.takewhile(
