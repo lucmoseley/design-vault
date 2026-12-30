@@ -446,7 +446,7 @@ ENTERED_JS = (
 )
 
 MATCHED_JS = (
-    "(entered) => {"
+    "([entered, swaps]) => {"
     + SHOWN_JS
     + r"""
   const find = ({ path, id, classes, text }) => {
@@ -468,6 +468,9 @@ MATCHED_JS = (
   };
   window.__matches = window.__matches || new Map();
   window.__states = window.__states || new Map();
+  const flat = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+  const swapped = (el) => !el.getClientRects().length && flat(el.textContent) !== ''
+    && flat(document.body.innerText).includes(flat(el.textContent));
   return entered.map(({ chain }, i) => {
     let got = window.__matches.get(i);
     if (!got || !got.el.isConnected) {
@@ -476,6 +479,7 @@ MATCHED_JS = (
       if (!got) return null;
       window.__matches.set(i, got);
     }
+    if (swaps && swapped(got.el)) return null;
     note(window.__states, got.el);
     return { at: got.at, ...window.__states.get(got.el) };
   });
@@ -503,7 +507,5 @@ def entrance_faults(entered, got, when, fix):
         short = shortfall(part["chain"][seen["at"]]["state"], seen)
         if short and part["label"] not in told:
             told.add(part["label"])
-            out.append(
-                records.fault("entrance", part["label"], f"{short} {when}", fix)
-            )
+            out.append(records.fault("entrance", part["label"], f"{short} {when}", fix))
     return out, absent

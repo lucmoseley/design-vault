@@ -421,7 +421,9 @@ class Judgements(unittest.TestCase):
         part = [{"label": "p", "chain": [{"state": whole}]}]
 
         def read(got):
-            return motion_access.entrance_faults(part, [got], "with script off", "show it")
+            return motion_access.entrance_faults(
+                part, [got], "with script off", "show it"
+            )
 
         self.assertEqual(read(None), ([], ["p"]))
         self.assertEqual(read({"at": 0, **whole}), ([], []))
@@ -1278,6 +1280,16 @@ class Pages(unittest.TestCase):
         )
         self.assertEqual(code, 0, out + err)
         self.assertIn("cannot be found on the page under reduced motion", out)
+
+    def test_a_part_swapped_for_a_still_twin_is_not_judged_802(self):
+        gone = "@media (prefers-reduced-motion: reduce) { .reveal { display: none !important; } }"
+        twin = "if (reduced) document.body.insertAdjacentHTML('beforeend', '<p>Hidden</p>'); else show();"
+        code, out, err = self.reveal(twin, gone)
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("cannot be found on the page under reduced motion", out)
+        code, out, err = self.reveal("if (!reduced) show();", gone)
+        self.assertEqual(code, 1, out + err)
+        self.assertIn("is hidden under reduced motion", out)
 
     def test_a_part_hidden_without_script_is_named_beside_a_shown_sibling_955(self):
         style = (

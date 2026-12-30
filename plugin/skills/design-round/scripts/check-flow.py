@@ -109,8 +109,9 @@ true. A loop drawn frame by frame, or inside the declared carousel, is not read
 animates in on load or scroll must reach the same opacity and place with
 script off, again with every animation and transition removed, and again under
 reduced motion; a part that is on the page only once script has run, or not
-under reduced motion, is not judged there, nor is a property that comes to rest
-off its zero, such as a margin of 16px (vault.entrance-visible).
+under reduced motion, or there gives way to a twin showing its text, is not
+judged there, nor is a property that comes to rest off its zero, such as a
+margin of 16px (vault.entrance-visible).
 A record whose part the declaration does not give is not judged. It prints
 each fault with its fix, writes DIR/motion.json and exits 0 with no fault, 1
 with one.
@@ -1668,9 +1669,10 @@ def entrance_check(open_page, at, values, phone):
         ),
     ):
         got = []
+        asked = [entered, "reduced_motion" in how.get("extra", {})]
 
-        def read(page, got=got):
-            got[:] = page.evaluate(motion_access.MATCHED_JS, entered)
+        def read(page, got=got, asked=asked):
+            got[:] = page.evaluate(motion_access.MATCHED_JS, asked)
 
         motion_access.sweep(open_page(at.viewport_size, **how), SETTLE_MS, read)
         short, absent = motion_access.entrance_faults(entered, got, when, fix)

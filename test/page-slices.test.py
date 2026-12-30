@@ -100,13 +100,8 @@ class Slices(unittest.TestCase):
                 last = shot["slices"][-1]
                 self.assertEqual(last["y"] + height, 60 + 1500 * STRIPE)
 
-    def test_a_scheme_shoots_the_page_in_that_theme(self):
-        css = "body{height:100vh;background:#00f} @media (prefers-color-scheme:dark){body{background:#0f0}}"
-        for flags, ground in (
-            ((), BLUE),
-            (("--scheme", "dark"), GREEN),
-            (("--scheme", "light"), BLUE),
-        ):
+    def assert_ground(self, css, cases):
+        for flags, ground in cases:
             with self.subTest(flags=flags):
                 shots = self.slice(page("", css), flags=flags)
                 file = shots[PHONE]["slices"][0]["file"]
@@ -114,15 +109,21 @@ class Slices(unittest.TestCase):
                     tuple(pixels(os.path.join(self.out, file))[5, 5]), ground
                 )
 
+    def test_a_scheme_shoots_the_page_in_that_theme(self):
+        self.assert_ground(
+            "body{height:100vh;background:#00f} @media (prefers-color-scheme:dark){body{background:#0f0}}",
+            (
+                ((), BLUE),
+                (("--scheme", "dark"), GREEN),
+                (("--scheme", "light"), BLUE),
+            ),
+        )
+
     def test_reduced_motion_shoots_the_reduced_version(self):
-        css = "body{height:100vh;background:#00f} @media (prefers-reduced-motion:reduce){body{background:#0f0}}"
-        for flags, ground in (((), BLUE), (("--reduced-motion",), GREEN)):
-            with self.subTest(flags=flags):
-                shots = self.slice(page("", css), flags=flags)
-                file = shots[PHONE]["slices"][0]["file"]
-                self.assertEqual(
-                    tuple(pixels(os.path.join(self.out, file))[5, 5]), ground
-                )
+        self.assert_ground(
+            "body{height:100vh;background:#00f} @media (prefers-reduced-motion:reduce){body{background:#0f0}}",
+            (((), BLUE), (("--reduced-motion",), GREEN)),
+        )
 
     def test_a_page_shorter_than_the_window_is_one_slice(self):
         got = self.slice(page(stripes(20)))
