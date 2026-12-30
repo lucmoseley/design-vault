@@ -18,6 +18,7 @@ SCRIPT = os.path.join(
 )
 sys.path.insert(0, os.path.dirname(SCRIPT))
 import siblings  # noqa: E402
+
 NAVY, RED, CREAM = (20, 40, 120), (220, 60, 40), (245, 240, 230)
 BOX = (300, 140, 200, 120)
 TIMEOUT_S = 180  # guess, #501
