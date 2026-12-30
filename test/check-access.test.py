@@ -213,15 +213,6 @@ class OneCopy(unittest.TestCase):  # #606
 
 
 class Arithmetic(unittest.TestCase):
-    def test_a_sliding_square_joins_what_numpys_own_windows_hold_974(self):
-        cells = np.random.default_rng(974).random((23, 31)) < 0.5
-        for k in (1, 3, 4):
-            windows = np.lib.stride_tricks.sliding_window_view(cells, (k, k))
-            for join, whole in ((np.logical_and, np.all), (np.logical_or, np.any)):
-                np.testing.assert_array_equal(
-                    maths._slide(cells, k, join), whole(windows, axis=(-2, -1))
-                )
-
     def text(self, rgb, size=16, weight=400, alpha=1.0):
         return {
             "subject": "p",
@@ -234,6 +225,13 @@ class Arithmetic(unittest.TestCase):
 
     def read(self, shot, text):
         return text_contrast(shot, np.ones(shot.shape[:2], dtype=bool), text, FLOORS)
+
+    def test_a_stroke_3_px_thick_either_way_is_not_read_as_what_is_behind_974(self):
+        text = {**self.text([0, 0, 0]), "rects": [[0, 0, 40, 30]]}
+        for stroke in (np.s_[5:25, 18:21], np.s_[14:17, 5:35]):
+            shot = solid(255, h=30)
+            shot[stroke] = 0
+            self.assertEqual(self.read(shot, text), (None, None), stroke)
 
     def test_large_text_is_24_px_or_18_66_px_bold(self):
         self.assertTrue(maths.large(24, 400, FLOORS))

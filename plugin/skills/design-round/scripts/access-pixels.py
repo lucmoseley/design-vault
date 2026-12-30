@@ -160,7 +160,7 @@ def edge_region(rect):
 
 
 def _slide(padded, k, join):
-    # measured: 30 times faster than `k * k` steps over numpy's own windows, #974
+    # #974
     h, w = padded.shape
     rows = functools.reduce(join, (padded[:, i : w - k + 1 + i] for i in range(k)))
     return functools.reduce(join, (rows[i : h - k + 1 + i] for i in range(k)))
