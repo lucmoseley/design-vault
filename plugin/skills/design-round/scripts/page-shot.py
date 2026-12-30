@@ -9,6 +9,8 @@ import zlib
 TILE_PIXELS = 1 << 23
 # guess: a device scale given to two decimals, as the checks' own are (#836)
 SCALE_DENOMINATOR = 100
+SHOTS = 2  # guess, #136
+UNCAPTURED = "Unable to capture screenshot"
 
 # Playwright 1.61's own measure of the page for full_page:
 # https://github.com/microsoft/playwright/blob/v1.61.0/packages/playwright-core/src/server/screenshotter.ts
@@ -30,6 +32,18 @@ def _bands(top, bottom, width, scale, *, tile_pixels):
     return [(y, min(step, bottom - y)) for y in tops]
 
 
+def shot(page, **options):
+    from playwright.sync_api import Error
+
+    for _ in range(SHOTS - 1):
+        try:
+            return page.screenshot(**options)
+        except Error as exc:
+            if UNCAPTURED not in str(exc):
+                raise
+    return page.screenshot(**options)
+
+
 def tiles(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
     size = page.evaluate(SIZE_JS)
     x0, y0, x1, y1 = 0, 0, *((size["width"], size["height"]) if size else (0, 0))
@@ -39,11 +53,11 @@ def tiles(page, clip=None, *, tile_pixels=TILE_PIXELS, **options):
         x1 = max(0, min(clip["x"] + clip["width"], size["width"]))
         y1 = max(0, min(clip["y"] + clip["height"], size["height"]))
     if x1 <= x0 or y1 <= y0:
-        yield page.screenshot(full_page=True, clip=clip, **options)
+        yield shot(page, full_page=True, clip=clip, **options)
         return
     for y, h in _bands(y0, y1, x1 - x0, size["scale"], tile_pixels=tile_pixels):
         band = {"x": x0, "y": y, "width": x1 - x0, "height": h}
-        yield page.screenshot(full_page=True, clip=band, **options)
+        yield shot(page, full_page=True, clip=band, **options)
 
 
 def _opened(pngs):

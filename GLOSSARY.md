@@ -53,7 +53,7 @@ A critic that judges a candidate as a whole — what each part is for, what stan
 _Avoid_: critique critic, main critic, fresh critic (every critic is fresh)
 
 **Gate critic**:
-One of three blind critics that answer only the gate's look questions, Yes, No or Unsure, with no critique, score or leader.
+A blind critic that answers only the gate's look questions, Yes, No or Unsure, with no critique, score or leader: one a pass of a first check, three at a re-check.
 _Avoid_: look critic, checker
 
 **Rule record**:

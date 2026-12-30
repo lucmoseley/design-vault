@@ -155,13 +155,13 @@ test("the settle step's rate is summed from the rounds' log rows, saying how man
   const result = counted.score();
   assert.equal(result.status, 0, result.stderr);
   assert.deepEqual(counted.row().settles, { splits: 5, settled: 4 });
-  assert.match(result.stdout, /Settle step: settled 4 of 5 splits \(80%, likely 38–96%\)\. 1 of 1 round\(s\) carried the counts\./);
+  assert.match(result.stdout, /Settle step: 4 of 5 question\(s\) sent to a settle critic answered Yes or No \(80%, likely 38–96%\)\. 1 of 1 round\(s\) carried the counts\./);
   const none = setUp();
   const plain = none.score();
   assert.deepEqual(none.row().settles, { splits: 0, settled: 0 });
-  assert.match(plain.stdout, /Settle step: no split logged in these rounds\. 0 of 1 round\(s\) carried the counts\./);
+  assert.match(plain.stdout, /Settle step: nothing sent to a settle critic in these rounds\. 0 of 1 round\(s\) carried the counts\./);
   const zero = setUp({ settle: { splits: 0, settled: 0 } }).score();
-  assert.match(zero.stdout, /Settle step: no split logged in these rounds\. 1 of 1 round\(s\) carried the counts\./);
+  assert.match(zero.stdout, /Settle step: nothing sent to a settle critic in these rounds\. 1 of 1 round\(s\) carried the counts\./);
 });
 
 test("an entry whose trait he kept is a Yes on its candidate, so a critic's No disagrees", () => {

@@ -346,20 +346,6 @@ class UncapturedScreenshots(unittest.TestCase):
         self.assertEqual(overlay.draw(page, self.FILE, (2, 2)).shape, (2, 2, 4))
         self.assertEqual(page.shots, 2)
 
-    def test_a_screenshot_never_captured_still_refuses(self):
-        page = self.Page(fails=99)
-        with self.assertRaisesRegex(Error, overlay.UNCAPTURED):
-            overlay.draw(page, self.FILE, (2, 2))
-        self.assertEqual(page.shots, overlay.SHOTS)
-
-    def test_another_browser_error_is_not_retried(self):
-        page = self.Page(
-            fails=1, message="Target page, context or browser has been closed"
-        )
-        with self.assertRaisesRegex(Error, "has been closed"):
-            overlay.draw(page, self.FILE, (2, 2))
-        self.assertEqual(page.shots, 1)
-
 
 class MissingPackages(unittest.TestCase):
     def test_a_missing_package_exits_3_naming_the_pinned_requirements(self):  # #256

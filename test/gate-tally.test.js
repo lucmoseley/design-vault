@@ -60,7 +60,7 @@ test("a settle critic's Yes passes, its No makes a fault, and only its Unsure se
 });
 
 test("the tally counts for the round log what settle critics were asked and answered, the gate critic's answer beside theirs", () => {
-  assert.match(settledAll().out, /^For the round log: "splits":4,"settled":3,"first_settle":\{"No":\{"No":2,"Yes":1\},"Unsure":\{"Unsure":1\}\}$/im);
+  assert.match(settledAll().out, /^For the round log: "splits":4,"settled":3,"first_settle":\{"no":\{"no":2,"yes":1\},"unsure":\{"unsure":1\}\}$/m);
 });
 
 test("a settle critic may answer a look question the critic passed, and one critic a question may each write its own file", () => {

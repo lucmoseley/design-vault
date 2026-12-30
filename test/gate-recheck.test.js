@@ -135,6 +135,9 @@ test("a re-check takes three critics and at least one --fault, or it is bad usag
   const twice = recheck({ critics: [CRITICS[0], CRITICS[0], CRITICS[0]] });
   assert.equal(twice.status, 2, twice.out + twice.err);
   assert.match(twice.err, /critic-a\.json is named under two --critic flags/);
+  const joined = recheck({ critics: [CRITICS[0], `${CRITICS[1]},${CRITICS[0]}`, CRITICS[2]] });
+  assert.equal(joined.status, 2, joined.out + joined.err);
+  assert.match(joined.err, /critic-a\.json is named under two --critic flags/);
 });
 
 const AFFORDANCE = path.join(__dirname, "fixtures", "gate", "affordance");
