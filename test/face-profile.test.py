@@ -148,8 +148,12 @@ class Shots(unittest.TestCase):
         cls.browser = cls.enterClassContext(runner.chromium())
 
     @contextlib.contextmanager
-    def faces_page(self, page_file=os.path.join(FIXTURES, "faces.html")):
-        url = pathlib.Path(page_file).resolve().as_uri()
+    def faces_page(self, page_file=None):
+        url = (
+            pathlib.Path(page_file or os.path.join(FIXTURES, "faces.html"))
+            .resolve()
+            .as_uri()
+        )
         with conditions.open_page(
             self.browser,
             url,
