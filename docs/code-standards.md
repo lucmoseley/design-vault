@@ -127,4 +127,4 @@ The gates `.husky/pre-commit.local` adds to the floor. Each refuses the commit o
 | `node corrections-log.js --staged` | a malformed row, a rejected web-surface row with no case in the recall set (#910), or a row that changes one HEAD holds beyond answering its pending ruling or adding a missing case (#166) | `data/corrections-log.jsonl` |
 | `node calibration-log.js --staged` | a malformed row, a run whose figures disagree with the disagreements listed under them, or any change to or removal of a row HEAD holds (#168) | `data/calibration-log.jsonl` |
 
-No CI job runs: `landingTester` is pinned `local` (#531).
+CI runs for the queue lander alone: `.github/workflows/workflow-core-lander.yml` runs every suite on a batch branch before `main` moves, and `workflow-core-named-rerun.yml` reruns named files.
