@@ -158,7 +158,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - answered-by: script
 - writes: layout stability
 - yields-to: vault.load, level 2
-- source: web.dev, "Cumulative Layout Shift (CLS)": 0.1 or less is good, the largest session window of shifts, leaving out those just after an input; strength: platform guidance
+- source: web.dev, "Cumulative Layout Shift (CLS)": 0.1 or less is good; strength: platform guidance
 - era: dated 2027-10-14
 - owner: vault
 - stage: value
@@ -173,7 +173,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - answered-by: script
 - writes: input response
 - yields-to: vault.load, level 2
-- source: web.dev, "Interaction to Next Paint (INP)": 200 ms or less is good; INP is a field figure, so this is a lab reading of the interactions driven alone, with a tap during load as web.dev "Manually diagnose slow interactions in the lab" asks; strength: platform guidance
+- source: web.dev, "Interaction to Next Paint (INP)": 200 ms or less is good; this is a lab reading of the interactions driven alone, with a tap during load as web.dev "Manually diagnose slow interactions in the lab" asks; strength: platform guidance
 - era: dated 2027-10-14
 - owner: vault
 - stage: value
@@ -188,7 +188,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - answered-by: script
 - writes: page weight
 - yields-to: vault.load, level 2
-- source: Lighthouse, "Avoid enormous network payloads": it flags over 5,000 KiB (design-vault#804, R804-2); web.dev "Font best practices" quotes Bram Stein: use only WOFF2; strength: platform guidance
+- source: Lighthouse, "Avoid enormous network payloads": it flags over 5,000 KiB (design-vault#804, R804-2); web.dev "Font best practices"; strength: platform guidance
 - era: dated 2027-10-14
 - owner: vault
 - stage: value
