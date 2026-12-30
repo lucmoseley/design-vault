@@ -85,6 +85,8 @@ RULES = {
     "WV1": None,
     "WQ0": None,
     "WQ1": None,
+    "WE0": None,
+    "WE1": None,
 }
 REFS = {
     "W0": "refs-268/old",
@@ -103,6 +105,8 @@ REFS = {
     "WV1": "refs-502/new-w",
     "WQ0": "refs-972/old",
     "WQ1": "refs-972/new-w",
+    "WE0": "refs-1014/today",
+    "WE1": "refs-1014/with-gate",
 }
 PROMPT = {
     "WL": "W1",
@@ -115,12 +119,26 @@ PROMPT = {
     "WV1": "WO",
     "WQ0": "WM",
     "WQ1": "WM",
+    "WE0": "WM",
+    "WE1": "WG",
 }
-WHOLE_PROMPTS = ("WM", "WO")
-LOOK_FIRST = ("WM",)
+WHOLE_PROMPTS = ("WM", "WO", "WG")
+LOOK_FIRST = ("WM", "WG")
+GATE_PLANT_CRITICS = ("WE0", "WE1")
 BRIEF = {
     c: "brief-tone.md"
-    for c in ("WN", "TN", "WO", "WB", "WM", "WV0", "WV1", "WQ0", "WQ1")
+    for c in (
+        "WN",
+        "TN",
+        "WO",
+        "WB",
+        "WM",
+        "WV0",
+        "WV1",
+        "WQ0",
+        "WQ1",
+        *GATE_PLANT_CRITICS,
+    )
 }
 GATE = {
     "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
@@ -204,6 +222,10 @@ SHOTS = (
     " `sheet-<window>-NN-…png` sets several side by side at full size, each labelled. Slices can overlap where a fixed"
     " part hides the page."
 )
+MOTION_SHOTS = (
+    " `sheet-desktop.png` and `sheet-phone.png` tile the page's motion from load, a frame every 0.25 s, each labelled"
+    " with its time."
+)
 SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
 GATE_CRITICS = ("a", "b", "c")
 LOOK_LIMIT = 20
@@ -245,7 +267,10 @@ def prompt_for(critic, cand):
     tail = (ROOT / "prompts/common-tail.md").read_text()
     if name in WHOLE_PROMPTS:
         whole = (ROOT / f"prompts/{name}.md").read_text()
-        return whole.replace("{SHOTS}", SHOTS) + tail
+        shots = SHOTS
+        if shown_motion(critic, cand):
+            shots += MOTION_SHOTS
+        return whole.replace("{SHOTS}", shots) + tail
     head = (
         (ROOT / "prompts/common-head.md")
         .read_text()
@@ -376,6 +401,10 @@ def critic_job(run, critic, cid, *, packet=None, settled=None):
         fill(folder, critic, packet or WORK / "packets" / NAME[cid])
         if settled is not None:
             (folder / "settled.md").write_text(settled)
+        if shown_motion(critic, NAME[cid]):
+            for f in SHEET_FILES:
+                if f.endswith(".png"):
+                    shutil.copy(motion_sheet(NAME[cid]) / f, folder / "shots" / f)
     ok = run_child(
         folder,
         prompt_for(critic, NAME[cid]),
@@ -646,6 +675,10 @@ def has_motion(load):
 
 def moves(load, cid):
     return has_motion(load) and "has-motion" in page_facts(NAME[cid])
+
+
+def shown_motion(critic, name):
+    return critic in GATE_PLANT_CRITICS and "has-motion" in page_facts(name)
 
 
 def without_live_checks(record):
@@ -1167,6 +1200,9 @@ def main():
     require_canary()
     with ThreadPoolExecutor(a.jobs) as ex:
         if a.mode == "critics":
+            for cid in cands:
+                if any(shown_motion(c, NAME[cid]) for c in a.critics.split(",")):
+                    motion_sheet(NAME[cid])
             jobs = [
                 ex.submit(critic_job, r, c, cid)
                 for r in a.runs

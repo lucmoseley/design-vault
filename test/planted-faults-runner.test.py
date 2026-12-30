@@ -295,6 +295,25 @@ class LookFirst(unittest.TestCase):
         self.assertIn("opened records.md before writing its list", out)
         self.assertEqual(calls, 2)
 
+    # #1014
+    def test_a_gate_plant_critic_looks_first_and_gets_the_motion_sheets(self):
+        sheets = self.folder.parent / "sheets"
+        sheets.mkdir()
+        for name in self.runner.SHEET_FILES:
+            (sheets / name).write_text("x")
+        cid = next(c for c, name in self.runner.NAME.items() if name == "r1-v5g")
+        with (
+            mock.patch.object(self.runner, "motion_sheet", return_value=sheets),
+            contextlib.redirect_stdout(io.StringIO()) as out,
+        ):
+            self.runner.critic_job(1, "WE1", cid, packet=self.folder)
+        self.assertIn("opened records.md before writing its list", out.getvalue())
+        shots = pathlib.Path(self.runner.WORK, f"runs/r1/WE1/{cid}/shots")
+        self.assertEqual(
+            {f.name for f in shots.glob("sheet*")},
+            {"sheet-desktop.png", "sheet-phone.png"},
+        )
+
     def test_only_a_look_first_critic_is_held_to_the_order(self):
         self.assertEqual(self.run_critic("WB")[1], 1)
 
@@ -334,6 +353,33 @@ class WholePrompts(unittest.TestCase):
         )
         prompt = runner.prompt_for("WM", next(iter(runner.CID)))
         self.assertNotIn("sections.md", prompt)
+
+    # #1014
+    def test_only_a_gate_plant_critic_on_a_moving_page_is_told_of_motion_sheets(self):
+        runner = load_runner(tempfile.gettempdir())
+        for critic, page, told in (
+            ("WE0", "r1-v5g", True),
+            ("WE1", "r1-v5g", True),
+            ("WE1", "plot-g", False),
+            ("WM", "r1-v5g", False),
+        ):
+            prompt = runner.prompt_for(critic, page)
+            self.assertEqual("sheet-phone.png" in prompt, told, (critic, page))
+
+    def test_only_the_critic_with_the_gate_pass_holds_its_questions(self):
+        work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, work)
+        runner = load_runner(str(work))
+        packet = work / "packet"
+        (packet / "shots").mkdir(parents=True)
+        for name in ("brief-tone.md", "parts.txt"):
+            (packet / name).write_text("x")
+        for critic, held in (("WE0", False), ("WE1", True)):
+            runner.fill(work / critic, critic, packet)
+            questions = work / critic / "rules/gate-questions.md"
+            self.assertEqual(questions.exists(), held)
+            prompt = runner.prompt_for(critic, "plot-g")
+            self.assertEqual("gate-questions.md" in prompt, held)
 
 
 # #712
