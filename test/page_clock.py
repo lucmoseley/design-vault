@@ -64,7 +64,7 @@ class PageClock:
         return page.evaluate(f"() => {self.origin_js}")
 
 
-class HeldClock:  # #843
+class HeldClockBrowser:  # #843
     def __init__(self, browser):
         self.browser = browser
 

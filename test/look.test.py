@@ -272,7 +272,7 @@ class After(unittest.TestCase):  # #843
         stack = contextlib.ExitStack()
         cls.addClassCleanup(stack.close)
         browser = stack.enter_context(look.runner.chromium())
-        cls.browser = page_clock.HeldClock(browser)
+        cls.browser = page_clock.HeldClockBrowser(browser)
 
     def test_zoom_after_waits_out_a_canvas_build_longer_than_the_settle_613(self):
         with tempfile.TemporaryDirectory() as d:
