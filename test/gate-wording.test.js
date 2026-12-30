@@ -40,9 +40,7 @@ function readScannedFiles(root) {
   return out;
 }
 
-// A file is `chunks`, texts that read as one, joined by newlines. copies() runs thousands of times, each on the tree
-// with one file changed (#349, #462), so what a chunk or a file holds is worked out once and kept on it: a changed
-// file costs only its new chunk and the few words each side of a join (#919).
+// #349, #462, #919
 const textIn = (f) => f.chunks.map((c) => c.text).join("\n");
 const wordsOf = (chunk) => (chunk.words ??= wordsIn(chunk.text));
 const isGate = (f) => f.chunks.some((c) => (c.gate ??= /^- question: /m.test(c.text)));
@@ -54,8 +52,6 @@ const questionsOf = (f) =>
     })
     .filter((q) => q.size));
 
-// Each trie holds the runs of the wordings first asked for together: word → the next word's node, and under END the
-// [wording, first word of the run] pairs that end there. A later gate adds a trie, and only that one is then read.
 const END = Symbol("end");
 const tries = [];
 const indexed = new Set();
@@ -92,7 +88,6 @@ function search(words, trie, first) {
   }
 }
 
-/** Brings `of.first` (wording → its first run found in `of`) up to the latest trie. */
 function upToDate(of, read) {
   of.first ??= new Map();
   for (of.read ??= 0; of.read < tries.length; of.read++) read(tries[of.read], of.first);
@@ -112,7 +107,6 @@ const inFile = (f) =>
   });
 
 let asked = { gates: [] };
-/** The questions of the gate files `gates`, in order, and by wording; kept while the same gates are asked for. */
 function ask(gates) {
   if (gates.length !== asked.gates.length || gates.some((g, n) => g !== asked.gates[n])) {
     const questions = gates.flatMap(questionsOf);
@@ -127,7 +121,6 @@ function ask(gates) {
   return asked;
 }
 
-/** The copies in the file `f` of the questions `asked`, each { n, copy } with the question's place among them. */
 function copiesIn(f, asked) {
   if (f.asked !== asked) {
     f.asked = asked;
@@ -173,7 +166,6 @@ test("the proof question has one home, and its three old homes cite its id (#165
 const changed = (file, chunks) => tree.map((f) => (f.file === file ? { file, chunks: chunks(f) } : f));
 const plant = (file, added) => changed(file, (f) => [...f.chunks, { text: added }]);
 
-// A JSON file's text, cut where `put` writes its string: read once, so a copy planted there re-reads none of the file.
 const MARK = "\0planted\0";
 const cuts = new Map();
 function plantJson(file, put, added) {
