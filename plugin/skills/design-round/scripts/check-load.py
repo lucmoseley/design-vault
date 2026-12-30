@@ -1019,26 +1019,28 @@ def _weigh(cdp):
     return lambda: [(urls.get(k, k), n) for k, n in sizes.items()]
 
 
-def _settle(wait, **bound):
-    from playwright.sync_api import TimeoutError as PlaywrightTimeout
+def _in_flight(page):
+    pending = set()
+    page.on("request", pending.add)
+    page.on("requestfinished", pending.discard)
+    page.on("requestfailed", pending.discard)
+    return pending
 
-    try:
-        wait(**bound)
-    except PlaywrightTimeout as exc:
-        expected(exc, "read as the page stands")
+
+def _settle(page, pending):
+    still = 0
+    for _ in range(QUIET_MS // POLL_MS):
+        page.wait_for_timeout(POLL_MS)
+        still = 0 if pending else still + 1
+        if still == 2:
+            break
 
 
-def _boxes(page):
+def _boxes(page, pending):
     for _ in range(SCROLLS):
         page.evaluate("() => scrollBy({ top: innerHeight, behavior: 'instant' })")
         page.wait_for_timeout(STEP_MS)
-    _settle(
-        functools.partial(
-            page.wait_for_function,
-            "() => [...document.images].every((i) => i.complete || !i.getClientRects().length)",
-        ),
-        timeout=QUIET_MS,
-    )
+    _settle(page, pending)
     page.evaluate("() => scrollTo({ top: 0, behavior: 'instant' })")
     return page.evaluate(BOXES_JS)
 
@@ -1088,11 +1090,10 @@ def read_files(browser, url, *, declared, timeout):
         page.on("response", lambda r: responses.append(r))
         page.on("request", lambda r: requested.append(r.url))
         dev = watch_dev(page)
+        pending = _in_flight(page)
         weighed = _weigh(context.new_cdp_session(page))
         page.goto(url, wait_until="load")
-        _settle(
-            functools.partial(page.wait_for_load_state, "networkidle"), timeout=QUIET_MS
-        )
+        _settle(page, pending)
         transfers = weighed()
         failed = conditions.family_by_failed_face(page)
         read = page.evaluate(
@@ -1185,7 +1186,7 @@ def read_files(browser, url, *, declared, timeout):
         read["dev"] = list(dev)
         read["refused"] = [r.url for r in responses if not r.ok]
         read["transfers"] = transfers
-        read["boxes"] = _boxes(page)
+        read["boxes"] = _boxes(page, pending)
         return read
     finally:
         context.close()

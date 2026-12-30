@@ -268,7 +268,7 @@ class Files(unittest.TestCase):
 
             def do_GET(self):
                 if self.path.endswith("?slow"):
-                    time.sleep(5)
+                    time.sleep(3)
                 return super().do_GET()
 
         page = self.page(
