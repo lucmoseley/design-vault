@@ -11,6 +11,7 @@ import sys
 from fontTools.feaLib.builder import addOpenTypeFeaturesFromString
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
 
 UPM = 1000
 CAPS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
@@ -200,6 +201,9 @@ def main(where):
         features=(),
         axes=[("wght", 100, 400, 900), ("opsz", 8, 14, 144)],
     )
+    flex = TTFont(here / "flex.woff")
+    flex.flavor = "woff2"
+    flex.save(here / "flex.woff2")
 
 
 if __name__ == "__main__":
