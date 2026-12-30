@@ -144,24 +144,46 @@ RULER_JS = r"""
     line.textContent = __PANGRAM__;
     return { ex: box.getBoundingClientRect().width / 1000, line: line.getBoundingClientRect().width };
   };
-  window.__faceShow = (setting, extra) => {
-    let shot = document.getElementById('__face-shot');
-    if (!shot) {
-      shot = document.createElement('div');
-      shot.id = '__face-shot';
+  const shown = () => document.querySelectorAll('[data-face-shot]');
+  window.__faceShow = (wanted) => {
+    shown().forEach((e) => e.remove());
+    const rects = [];
+    let x = 0, y = 0, below = 0;
+    for (const [setting, extra] of wanted) {
+      const shot = document.createElement('div');
+      shot.setAttribute('data-face-shot', '');
       document.body.append(shot);
+      shot.style.cssText = base + 'position:fixed;z-index:2147483647;background:#fff;color:#000;' +
+        'text-shadow:none;-webkit-text-stroke:0;filter:none;transform:none;opacity:1;padding:8px 40px'; // guess, #501
+      apply(shot, setting, extra);
+      shot.textContent = 'l';
+      const put = () => {
+        shot.style.left = `${x}px`;
+        shot.style.top = `${y}px`;
+        return shot.getBoundingClientRect();
+      };
+      let r = put();
+      if (rects.length && r.right > innerWidth) {
+        x = 0;
+        y = below;
+        r = put();
+      }
+      const fits = r.right <= innerWidth && r.bottom <= innerHeight &&
+        rects.every((o) => r.left >= o.x + o.width || r.top >= o.y + o.height);
+      if (rects.length && !fits) {
+        shot.remove();
+        break;
+      }
+      rects.push({ x: r.left, y: r.top, width: r.width, height: r.height });
+      x = Math.ceil(r.right);
+      below = Math.max(below, Math.ceil(r.bottom));
     }
-    shot.style.cssText = base + 'position:fixed;z-index:2147483647;background:#fff;color:#000;' +
-      'text-shadow:none;-webkit-text-stroke:0;filter:none;transform:none;opacity:1;padding:8px 40px'; // guess, #501
-    apply(shot, setting, extra);
-    shot.textContent = 'l';
-    const r = shot.getBoundingClientRect();
-    return { x: r.left, y: r.top, width: r.width, height: r.height };
+    return rects;
   };
   window.__faceDone = () => {
     box.remove();
     line.remove();
-    document.getElementById('__face-shot')?.remove();
+    shown().forEach((e) => e.remove());
   };
 }
 """.replace("__PANGRAM__", json.dumps(PANGRAM))
@@ -182,11 +204,10 @@ def variation(setting, **axes):
     return ", ".join(f'"{tag}" {value:g}' for tag, value in held.items()) or "normal"
 
 
-def stem_of(png):
+def stem_of(shot):
     import numpy as np
-    from PIL import Image
 
-    ink = 1 - np.asarray(Image.open(io.BytesIO(png)).convert("L"), dtype=float) / 255
+    ink = 1 - np.asarray(shot, dtype=float) / 255
     rows = np.flatnonzero(ink.max(axis=1) > INKED)
     if not len(rows):
         return 0.0
@@ -202,12 +223,30 @@ class Ruler:
             "([s, e]) => window.__faceRuler(s, e)", [setting, extra]
         )
 
-    def stem(self, setting, **extra):
-        box = self.page.evaluate(
-            "([s, e]) => window.__faceShow(s, e)",
-            [setting, {"font-size": f"{STEM_PX}px", **extra}],
-        )
-        return stem_of(self.page.screenshot(clip=box, animations="disabled"))
+    def stems(self, wanted):
+        from PIL import Image
+
+        wanted = [[s, {"font-size": f"{STEM_PX}px", **extra}] for s, extra in wanted]
+        found = []
+        while len(found) < len(wanted):
+            boxes = self.page.evaluate(
+                "(w) => window.__faceShow(w)", wanted[len(found) :]
+            )
+            left = min(b["x"] for b in boxes)
+            top = min(b["y"] for b in boxes)
+            clip = {
+                "x": left,
+                "y": top,
+                "width": max(b["x"] + b["width"] for b in boxes) - left,
+                "height": max(b["y"] + b["height"] for b in boxes) - top,
+            }
+            png = self.page.screenshot(clip=clip, animations="disabled")
+            shot = Image.open(io.BytesIO(png)).convert("L")
+            for b in boxes:
+                x, y = b["x"] - left, b["y"] - top
+                edges = (x, y, x + b["width"], y + b["height"])
+                found.append(stem_of(shot.crop([int(e) for e in edges])))
+        return found
 
     def width_at(self, setting, axes):
         return self.line(
@@ -218,24 +257,30 @@ class Ruler:
             },
         )["line"]
 
-    def stem_at(self, setting, axes):
-        return self.stem(
-            setting, **{"font-variation-settings": variation(setting, **axes)}
+    def axes(self, settings):
+        stems = iter(
+            self.stems(
+                [
+                    (s, {"font-variation-settings": variation(s, **{tag: v})})
+                    for s in settings
+                    for tag in AXES
+                    for v in BEYOND[tag]
+                ]
+            )
         )
-
-    def axes(self, setting):
-        found = {}
-        for tag in AXES:
-            low, high = ({tag: v} for v in BEYOND[tag])
-            moved_width = (
-                abs(self.width_at(setting, low) - self.width_at(setting, high))
-                > MOVED_PX
-            )
-            moved_ink = (
-                abs(self.stem_at(setting, low) - self.stem_at(setting, high)) > MOVED_PX
-            )
-            found[tag] = moved_width or moved_ink
-        return found
+        out = []
+        for setting in settings:
+            found = {}
+            for tag in AXES:
+                low, high = ({tag: v} for v in BEYOND[tag])
+                moved_width = (
+                    abs(self.width_at(setting, low) - self.width_at(setting, high))
+                    > MOVED_PX
+                )
+                moved_ink = abs(next(stems) - next(stems)) > MOVED_PX
+                found[tag] = moved_width or moved_ink
+            out.append(found)
+        return out
 
     def opsz_range(self, setting):
         widths = [self.width_at(setting, {"opsz": v}) for v in LADDER]
@@ -267,6 +312,13 @@ def rendered(page, mark):
         devtools.detach()
 
 
+def font_of(setting):
+    return tuple(
+        setting[k]
+        for k in ("font-family", "font-weight", "font-style", "font-stretch")
+    )
+
+
 def profile(page):
     texts = page.evaluate(TEXT_JS)
     groups = {}
@@ -280,27 +332,22 @@ def profile(page):
         g["roles"][t["role"]] += t["chars"]
     page.evaluate(RULER_JS)
     ruler = Ruler(page)
-    by_font = {}
     out = []
+    pinned = []
     try:
+        fonts = {}
+        for g in groups.values():
+            fonts.setdefault(font_of(g["setting"]), g["setting"])
+        by_font = {
+            font: (axes, ruler.opsz_range(s) if axes["opsz"] else None)
+            for (font, s), axes in zip(
+                fonts.items(), ruler.axes(list(fonts.values())), strict=True
+            )
+        }
         for g in groups.values():
             s = g["setting"]
             size = float(s["font-size"].removesuffix("px"))
-            font = json.dumps(
-                {
-                    k: s[k]
-                    for k in (
-                        "font-family",
-                        "font-weight",
-                        "font-style",
-                        "font-stretch",
-                    )
-                }
-            )
-            if font not in by_font:
-                axes = ruler.axes(s)
-                by_font[font] = (axes, ruler.opsz_range(s) if axes["opsz"] else None)
-            axes, span = by_font[font]
+            axes, span = by_font[font_of(s)]
             opsz = variations(s).get("opsz")
             if opsz is None and axes["opsz"] and s["font-optical-sizing"] == "auto":
                 opsz = size
@@ -325,7 +372,7 @@ def profile(page):
                     "size_adjust": s["font-size-adjust"],
                     "xheight": round(line["ex"] / size, 4),
                     "width": round(pangram / len(PANGRAM) / WIDTH_PX, 4),
-                    "stem": round(ruler.stem(s, **pin) / STEM_PX, 4),
+                    "stem": None,
                     "axes": [tag for tag in AXES if axes[tag]],
                     "opsz": {"in_use": in_use, "range": span} if axes["opsz"] else None,
                     "roles": g["roles"],
@@ -333,6 +380,9 @@ def profile(page):
                     "elements": len(g["marks"]),
                 }
             )
+            pinned.append((s, pin))
+        for f, stem in zip(out, ruler.stems(pinned), strict=True):
+            f["stem"] = round(stem / STEM_PX, 4)
     finally:
         page.evaluate(
             "() => { window.__faceDone?.(); document.querySelectorAll('[data-face-profile]').forEach((e) => e.removeAttribute('data-face-profile')); }"
