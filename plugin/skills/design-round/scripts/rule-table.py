@@ -95,6 +95,13 @@ class Answers:
     def met(self, line):
         self.judged.add(line.id)
 
+    def absorb(self, other):
+        for ident, theirs in other.found.items():
+            for key, held in theirs.items():
+                if isinstance(held, list):
+                    self.found[ident][key] += held
+        self.judged |= other.judged
+
     def done(self):
         for f in self.found.values():
             f["answer"] = answer(

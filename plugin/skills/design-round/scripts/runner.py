@@ -1,4 +1,5 @@
 import argparse
+import asyncio
 import concurrent.futures
 import contextlib
 import fcntl
@@ -25,12 +26,16 @@ import proc_tree  # noqa: E402
 PLAY_TIMEOUT_MS = 60000  # guess, #141
 LOAD_TIMEOUT_MS = 30000  # measured: Playwright's own default, #141
 RENDERER_GONE_S = 10  # guess, #432
-UNTIMED_CALLS = frozenset({"Page.set_viewport_size", "CDPSession.send"})
+UNTIMED_CALLS = frozenset(
+    {"Page.set_viewport_size", "CDPSession.send", "CDPSession._sync"}
+)
 UNANSWERED_S = 30  # guess above a measured 72 ms worst resize, #459
 WATCH_POLL_S = 0.25  # guess, #432
 KILLED_GONE_S = 10  # guess, #464
 UNWOUND_S = 10  # guess above a measured ~1 s unwind, #729
 BROWSER_MB = 830  # measured: 700 sweeping a 38,000 px page (#833), 130 for its touch browser, #860
+# measured: 317 one browser at its peak, answering records on a page of 5,800 text nodes (#901)
+RECORD_BROWSER_MB = 350
 SPARE_MB = 2048  # guess, #833
 JOBS_MOST = 3  # measured: 3 browsers swept 40 widths 2x faster than 1, #833
 EXTRA_SLOTS = 2  # guess: the extra browsers every sweep on the machine shares, #833
@@ -437,9 +442,9 @@ def slots_dir():
     )
 
 
-def extra_slots(wanted):
+def extra_slots(wanted, mb=BROWSER_MB):
     held = []
-    wanted = min(wanted, max(0, (free_mb() - SPARE_MB) // BROWSER_MB))
+    wanted = min(wanted, max(0, (free_mb() - SPARE_MB) // mb))
     for n in range(EXTRA_SLOTS):
         if len(held) >= wanted:
             break
@@ -455,6 +460,15 @@ def extra_slots(wanted):
         else:
             held.append(slot)
     return held
+
+
+def send_all(session, method, asked):
+    async def all_sent():
+        return await asyncio.gather(
+            *(session._impl_obj.send(method, params, None) for params in asked)
+        )
+
+    return session._sync(all_sent())
 
 
 def count_of_browsers(text):
@@ -473,34 +487,70 @@ def jobs_argument(p, read):
     )
 
 
-def spread(browser, items, work, *, jobs, args=(), tick=None):
-    slots = extra_slots(min(jobs, len(items)) - 1)
+def spread(
+    browser,
+    items,
+    work,
+    *,
+    jobs,
+    args=(),
+    tick=None,
+    unit="width",
+    mb=BROWSER_MB,
+    queued=False,
+):
+    slots = extra_slots(min(jobs, len(items)) - 1, mb)
     try:
-        return _spread(browser, items, work, jobs=len(slots) + 1, args=args, tick=tick)
+        return _spread(
+            browser,
+            items,
+            work,
+            jobs=len(slots) + 1,
+            args=args,
+            tick=tick,
+            unit=unit,
+            queued=queued,
+        )
     finally:
         for slot in slots:
             slot.close()
 
 
-def _spread(browser, items, work, *, jobs, args, tick):
-    shares = [items[n::jobs] for n in range(min(jobs, len(items)))]
+def _spread(browser, items, work, *, jobs, args, tick, unit, queued):
+    jobs_used = min(jobs, len(items))
+    taken = [list(range(len(items)))[n::jobs] for n in range(jobs_used)]
+    shares = [[items[i] for i in mine] for mine in taken]
     done, counting = itertools.count(1), threading.Lock()
+    if queued:
+        left = iter(range(len(items)))
+        taken = [[] for _ in range(jobs_used)]
+
+        def share(n):
+            while True:
+                with counting:
+                    i = next(left, None)
+                if i is None:
+                    return
+                taken[n].append(i)
+                yield items[i]
+
+        shares = [share(n) for n in range(jobs_used)]
 
     def step():
         if tick:
             with counting:
-                tick(width=(next(done), len(items)))
+                tick(**{unit: (next(done), len(items))})
 
     def other(share):
         with chromium(args) as own:
             return work(own, share, step)
 
-    got = [None] * len(items)
+    answered = [[]] * jobs_used
     with concurrent.futures.ThreadPoolExecutor(max(1, len(shares) - 1)) as pool:
         others = [pool.submit(other, share) for share in shares[1:]]
         try:
             if shares:
-                got[::jobs] = work(browser, shares[0], step)
+                answered[0] = work(browser, shares[0], step)
         finally:
             concurrent.futures.wait(others)
             hung = [
@@ -511,7 +561,11 @@ def _spread(browser, items, work, *, jobs, args, tick):
             if hung:
                 raise hung[0]
         for n, done_share in enumerate(others, 1):
-            got[n::jobs] = done_share.result()
+            answered[n] = done_share.result()
+    got = [None] * len(items)
+    for mine, answers in zip(taken, answered, strict=True):
+        for i, answer in zip(mine, answers, strict=True):
+            got[i] = answer
     return got
 
 

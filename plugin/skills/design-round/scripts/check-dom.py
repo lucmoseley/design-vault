@@ -5,7 +5,7 @@ more per record, through probe.py.
 
 USAGE
   python3 check-dom.py <page> --out DIR [--table FILE] [--parts FILE]
-        [--part NAME=SELECTOR]… [--timeout MS]
+        [--part NAME=SELECTOR]… [--timeout MS] [--jobs N]
 
 The page is a URL or a local HTML file. It is loaded afresh at phone and
 desktop width, as check-markup.py loads it.
@@ -1991,7 +1991,7 @@ def missing_url(url):
     )
 
 
-def run(browser, url, blocks, *, parts, timeout):
+def run(browser, url, blocks, *, parts, timeout, jobs=1):
     named = {n for b in blocks for r in _rules(b) for n in part_names(r)}
     given = {**dict.fromkeys(named), **parts}
     loads = {PAGE: url, RTL: url, ORIENTED: url, MISSING: missing_url(url)}
@@ -2006,8 +2006,8 @@ def run(browser, url, blocks, *, parts, timeout):
     if PAGE in to_load:
         served = served_head(browser, url, timeout=timeout)
         tick(served=(1, 1))
-    for k, load in enumerate(to_load, 1):
-        target = loads[load]
+    def read_load(browser, k, load):
+        target, got = loads[load], {}
         with conditions.open_page(
             browser,
             target,
@@ -2029,10 +2029,27 @@ def run(browser, url, blocks, *, parts, timeout):
                         "(s) => document.documentElement.setAttribute('data-vault-status', s)",
                         page.evaluate(STATUS_JS),
                     )
-                for i, block in enumerate(blocks):
-                    if block.load == load:
-                        read[width][i] = _block(page, block, given)
+                got[width] = {
+                    i: _block(page, block, given)
+                    for i, block in enumerate(blocks)
+                    if block.load == load
+                }
                 tick(load=(k, len(to_load)), width=(n, len(widths)))
+        return got
+
+    def share(browser, mine, step):
+        return [read_load(browser, k, load) for k, load in mine]
+
+    for got in runner.spread(
+        browser,
+        list(enumerate(to_load, 1)),
+        share,
+        jobs=jobs,
+        mb=runner.RECORD_BROWSER_MB,
+        queued=True,
+    ):
+        for width, held in got.items():
+            read[width].update(held)
     swept = []
     for width in dict.fromkeys((*WIDTHS, *read)):
         results = []
@@ -2164,6 +2181,7 @@ def parse_args(argv):
         metavar="MS",
         help="for each load",
     )
+    runner.jobs_argument(p, "make the loads")
     at = p.parse_args(argv)
     at.parts, _ = probe.part_options(p, at)
     try:
@@ -2189,6 +2207,7 @@ def main(argv):
                 at.blocks,
                 parts=at.parts,
                 timeout=at.timeout,
+                jobs=at.jobs,
             )
 
     try:

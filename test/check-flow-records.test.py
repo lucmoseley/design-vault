@@ -1541,5 +1541,26 @@ class Pause(unittest.TestCase):
         )
 
 
+class Filmed(unittest.TestCase):
+    def test_a_filmed_record_runs_before_any_browser_is_spread_901(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        page = os.path.join(folder.name, "page.html")
+        with open(page, "w", encoding="utf8") as fh:
+            fh.write("<!doctype html><title>still</title><p>still</p>")
+        at = flow.parse([page, "--records", "--out", folder.name])
+        spread = []
+
+        def held_back(browser, items, work, **_):
+            spread.extend(items)
+            return []
+
+        with unittest.mock.patch.object(flow.runner, "spread", held_back):
+            out = flow.run_records(at)
+        self.assertIn("flash", out)
+        self.assertIn(flow.motion_base_check, spread)
+        self.assertNotIn(flow.flash_check, spread)
+
+
 if __name__ == "__main__":
     child.main()

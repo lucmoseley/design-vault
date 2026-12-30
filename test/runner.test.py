@@ -116,6 +116,38 @@ class Spread(unittest.TestCase):
         self.assertEqual(sorted(ticks), [(n, 7) for n in range(1, 8)])
         self.assertNotIn("no call watch", err.getvalue())
 
+    def test_a_queued_browser_takes_the_next_item_when_it_is_free_901(self):
+        mine, rest_done = object(), threading.Event()
+
+        def work(browser, share, step):
+            got = []
+            for item in share:
+                if browser is mine:
+                    self.assertTrue(rest_done.wait(CASE_LIMIT_S))
+                elif item == 6:
+                    rest_done.set()
+                got.append((browser is mine, item))
+            return got
+
+        got = runner.spread(mine, list(range(7)), work, jobs=2, queued=True)
+        self.assertEqual([item for _, item in got], list(range(7)))
+        self.assertEqual(sum(own for own, _ in got), 1)
+
+    def test_a_smaller_browser_starts_in_less_memory_901(self):
+        with open(os.environ["DESIGN_VAULT_MEMINFO"], "w") as info:
+            info.write(
+                f"MemAvailable: {(runner.SPARE_MB + runner.RECORD_BROWSER_MB) * 1024} kB\n"
+            )
+        self.assertEqual(runner.extra_slots(2), [])
+        got = runner.spread(
+            None,
+            [0, 1],
+            lambda browser, share, step: [browser is None for _ in share],
+            jobs=2,
+            mb=runner.RECORD_BROWSER_MB,
+        )
+        self.assertEqual(got, [True, False])
+
     def test_a_share_that_raises_raises_once_every_browser_is_done_833(self):
         def work(browser, share, step):
             if share == [1]:
@@ -722,6 +754,32 @@ class HungCalls(unittest.TestCase):
             r"^CDPSession\.send at runner\.test\.py:\d+ "
             rf"waited {TEST_WINDOW_S} s for a renderer that is alive but never answered",
         )
+
+    def test_cdp_sends_made_together_that_are_never_answered_exit_7_901(self):
+        def work():
+            with runner.chromium() as browser:
+                page = browser.new_page()
+                cdp = page.context.new_cdp_session(page)
+                renderers_frozen()
+                size = {"fontSizes": {"standard": 20}}
+                runner.send_all(cdp, "Page.setFontSizes", [size, size])
+
+        got, err = self.exits(work)
+        self.assertEqual(got, (None, 7), err)
+        self.assertRegex(
+            err,
+            r"^CDPSession\._sync at runner\.py:\d+ "
+            rf"waited {TEST_WINDOW_S} s for a renderer that is alive but never answered",
+        )
+
+    def test_cdp_sends_made_together_answer_in_the_order_asked_901(self):
+        with runner.chromium() as browser:
+            page = browser.new_page()
+            cdp = page.context.new_cdp_session(page)
+            got = runner.send_all(
+                cdp, "Runtime.evaluate", [{"expression": str(n)} for n in range(50)]
+            )
+        self.assertEqual([a["result"]["value"] for a in got], list(range(50)))
 
     def test_a_script_working_with_no_page_open_is_left_to_finish(self):
         def work():

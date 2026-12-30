@@ -9,6 +9,7 @@ USAGE
         [--timeout MS] [--viewport WxH]
   python3 check-flow.py <url or file> --out DIR --records [--parts FILE]
         [--brief loop=SELECTOR] [--table FILE] [--timeout MS] [--viewport WxH]
+        [--jobs N]
 
 It opens the page in the machine-wide Python Playwright. It lets the page play
 until every animation has finished, every script timer (setTimeout) has fired
@@ -999,6 +1000,7 @@ runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 sheets = siblings.load(HERE, "sheets.py")
+progress = siblings.load(HERE, "progress.py")
 
 TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
@@ -1706,24 +1708,47 @@ RUNS = {
 }
 
 
+# measured: filmed beside other browsers, flash answered wrongly 1 run in 6 (#901)
+FILMED = {flash_check}
+
+
 def run_records(at, launch=None):
     phone = (conditions.PHONE_WIDTH, conditions.HEIGHTS[0], conditions.PHONE)
     values = {line.mode: line.value for line in at.lines}
-    out = {}
-    with runner.chromium(launch=launch) as browser:
+    out, checks = {}, {}
+    for mode in values:
+        why = records.missing(mode, at.parts)
+        if why:
+            out[mode] = records.Answer(None, False, why)
+        else:
+            checks[RUNS[mode]] = None
+
+    def share(browser, mine, step):
         open_page = Opener(browser, at)
+        got = []
         try:
-            for mode in values:
-                if mode in out:
-                    continue
-                why = records.missing(mode, at.parts)
-                if why:
-                    out[mode] = records.Answer(None, False, why)
-                    continue
-                out.update(RUNS[mode](open_page, at, values, phone))
+            for check in mine:
+                got.append(check(open_page, at, values, phone))
                 open_page.close()
+                step()
         finally:
             open_page.close()
+        return got
+
+    with runner.chromium(launch=launch) as browser:
+        filmed = [check for check in checks if check in FILMED]
+        for got in share(browser, filmed, lambda: None) + runner.spread(
+            browser,
+            [check for check in checks if check not in FILMED],
+            share,
+            jobs=at.jobs,
+            args=launch.args if launch else (),
+            tick=progress.Progress("flow").tick,
+            unit="record",
+            mb=runner.RECORD_BROWSER_MB,
+            queued=True,
+        ):
+            out.update(got)
     return out
 
 
@@ -1836,6 +1861,7 @@ def parse(argv):
     p.add_argument(
         "--table", default=TABLE, metavar="FILE", help="with --records: the rule table"
     )
+    runner.jobs_argument(p, "with --records: answer the records")
     at = p.parse_args(argv)
     if (
         at.fps < 1
