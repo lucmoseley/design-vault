@@ -35,7 +35,7 @@ If the brief has no ticket yet, you are at round one. Ask the founder where the 
 
 **Client steps run only where an outside client sees the work** (design-vault#94 Q10 (C)): the brief's Client gives line (§1) and [the client review](#client-review). At the start of every session, run `node ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/client.js <the project's rules file>`. Where it prints `outside:`, run them. Where it prints `founder:`, skip them.
 
-**A web-surface round runs impeccable at every stage, as [references/impeccable.md](references/impeccable.md) maps it.** So does a round for an asset that plays on a web page, such as an intro or a hero motion. Read that file at the start of every web-surface session. Where the `impeccable` skill is not loaded, render nothing, and start a session with impeccable on by [§1c's launch line](#1c-the-building-session), first making the brief's ticket where it has none. Where this session's arguments say `impeccable on`, that line already started it: tell him impeccable did not load, and launch nothing.
+**A web-surface round runs impeccable at every stage, as [references/impeccable.md](references/impeccable.md) maps it.** So does a round for an asset that plays on a web page, such as an intro or a hero motion. Read that file at the start of every web-surface session. Where the session's next step renders or runs impeccable and the `impeccable` skill is not loaded, render nothing, and start a session with impeccable on by [§1c's launch line](#1c-the-building-session), first making the brief's ticket where it has none. Where this session's arguments say `impeccable on`, that line already started it: tell him impeccable did not load, and launch nothing.
 
 ## 1. The brief
 
