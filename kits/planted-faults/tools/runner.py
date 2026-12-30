@@ -437,7 +437,7 @@ def parts_of(html, packet):
     )
     if mapped.returncode > 1 or not (packet / "pm/parts.json").exists():
         raise RuntimeError(
-            f"parts-map.py exit {mapped.returncode} on {html}: {mapped.stderr.strip()}"
+            f"parts-map.py exit {mapped.returncode} on {html}: {(mapped.stderr or mapped.stdout).strip()}"
         )
     subprocess.run(
         [

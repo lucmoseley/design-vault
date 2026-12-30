@@ -164,3 +164,4 @@
 {"id":"R927-2","issue":927,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/927#issuecomment-8230211640","governs":["plugin/skills/design-round/scripts/drive-details.py"]}
 {"id":"R927-3","issue":927,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/927#issuecomment-8230213002","governs":["plugin/skills/design-round/scripts/check-access.py"]}
 {"id":"R936-2","issue":936,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/936#issuecomment-8228230476","governs":["plugin/skills/design-round/scripts/check-style.table"],"supersedes":["R936-1"]}
+{"id":"R926-1","issue":926,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/926#issuecomment-8230616499","governs":["plugin/skills/design-round/references/gate-check.md"]}

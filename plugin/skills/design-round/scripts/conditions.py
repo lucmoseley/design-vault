@@ -260,7 +260,8 @@ def settle(page):
 
 
 def family_by_failed_face(page):
-    page.wait_for_function(FACES_SETTLED_JS)
+    if not page.evaluate(FACES_SETTLED_JS):
+        page.wait_for_function(FACES_SETTLED_JS)
     if not page.evaluate(ANY_FAILED_FACE_JS):
         return {}
     texts = [text for _, text in sheets.attached(page)]
