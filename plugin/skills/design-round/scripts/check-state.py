@@ -709,7 +709,15 @@ def stash_sheets(page):
 
 
 def reload(run, page):
-    page.goto(run.url)
+    from playwright.sync_api import Error as PlaywrightError
+
+    try:
+        page.goto(run.url)
+    except PlaywrightError as exc:
+        if "ERR_ABORTED" not in str(exc):
+            raise
+        expected(exc, "the page was leaving, so it is opened again")
+        page.goto(run.url)
     pointer.settle(page)
 
 
@@ -723,16 +731,20 @@ def gone(page, url0):
         return True
 
 
-def left_since_mark(page):
+def still_holds(page, js):
     from playwright.sync_api import Error as PlaywrightError
 
     try:
-        return not page.evaluate("() => !!window.__st?.isMarked()")
+        return page.evaluate(js)
     except PlaywrightError as exc:
         if "context was destroyed" not in str(exc):
             raise
         expected(exc, "the page has left")
-        return True
+        return False
+
+
+def left_since_mark(page):
+    return not still_holds(page, "() => !!window.__st?.isMarked()")
 
 
 def rgb(css):
@@ -3261,12 +3273,16 @@ def check_toast(run, line, ans):
                 ).as_element()
                 if action is not None:
                     page.wait_for_timeout(ms)
-                    if not drawn(page, t):
+                    left = left_since_mark(page)
+                    if left or not drawn(page, t):
                         ans.miss(
                             line,
                             where,
                             f"it holds an action, yet goes within {ms:.0f} ms, before it is dismissed",
                         )
+                    if left:
+                        ans.met(line)
+                        break
                     if not page.evaluate(
                         "([t, a]) => __st.controls(['button', 'link']).some((c) => !t.contains(c) && __st.nameOf(c) === __st.nameOf(a))",
                         [t, action],
@@ -3277,18 +3293,6 @@ def check_toast(run, line, ans):
                             "its action is offered nowhere else on the page",
                         )
                 ans.met(line)
-
-
-def _dialog_opened(page):
-    from playwright.sync_api import Error as PlaywrightError
-
-    try:
-        return page.evaluate("() => __st.dialogOpened()")
-    except PlaywrightError as exc:
-        if "context was destroyed" not in str(exc):
-            raise
-        expected(exc, "the page is leaving")
-        return False
 
 
 def _kept_from_its_site(run, page, href, *, asked, tabs, url0):
@@ -3325,7 +3329,7 @@ def _kept_from_its_site(run, page, href, *, asked, tabs, url0):
                 except PlaywrightTimeoutError as exc:
                     expected(exc, "the page reached is read")
                 return None if arrived() else f"it goes to {first} first, not to {href}"
-            if _dialog_opened(page):
+            if still_holds(page, "() => __st.dialogOpened()"):
                 return "leaving the site opens a warning dialog"
         if time.monotonic() >= end:
             return f"it goes to {page.url} first, not to {href}"
