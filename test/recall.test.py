@@ -550,5 +550,27 @@ class Variants(unittest.TestCase):
                 self.assertEqual(said, set(told))
 
 
+# #861
+class Shoot(unittest.TestCase):
+    def test_861_a_page_is_shot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            html = pathlib.Path(tmp, "page.html")
+            html.write_text("<p>what to log</p>")
+            shots = pathlib.Path(tmp, "shots")
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import pathlib, sys, recall; recall.shoot("
+                    "{'viewport': [390, 664]}, *map(pathlib.Path, sys.argv[1:]))",
+                    html,
+                    shots,
+                ],
+                check=True,
+                env={**os.environ, "PYTHONPATH": str(SCRIPT.parent)},
+            )
+            self.assertTrue((shots / "shot-01.png").is_file())
+
+
 if __name__ == "__main__":
     unittest.main()
