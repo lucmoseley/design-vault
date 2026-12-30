@@ -248,7 +248,7 @@ LOOPS_JS = r"""
 }
 """
 # animations="disabled" skips a playbackRate 0 animation:
-# https://github.com/microsoft/playwright/blob/v1.61.0/packages/playwright-core/src/server/screenshotter.ts
+# https://github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/screenshotter.ts
 PHASE_JS = r"""
 (phase) => {
   if (phase === null) {

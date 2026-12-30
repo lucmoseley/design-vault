@@ -81,9 +81,11 @@ READS, one value per element:
   passage-lines, passage-measure, passage-text  the most lines that run on
                        from one to the next in text it sets itself, straight
                        in it or in inline elements, with their measure and
-                       their text; a br or a block ends them, and a word on
+                       their text, each piece of code in it read as U+FFFC;
+                       a br or a block ends them, and a word on
                        the line of a larger one is on that line; absent on an
-                       inline element and where it sets none
+                       inline element, where it sets none, and where the
+                       text is vertical or turned
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
   ground, backdrop     the colour painted behind its text, every ancestor's
@@ -200,14 +202,15 @@ It loads the page afresh at check-layout.py's widths, every --step px (5)
 from 320 to 1920 and once at 2560, at check-layout.py's screen heights, and
 settles it as check-layout.py does: fonts loaded, entrance animations
 finished. Where the page watches its scrolling, by a scroll listener, an
-IntersectionObserver, a scroll-driven animation or a poll, it is first scrolled
-through once, each panel that scrolls included, then read from its top once
-what the scroll set off has finished. Text, or an element that holds it, that
-the scroll drew but the read finds gone, that an observed block still hides, or
-that still moves is listed as not judged under every line that selects it,
-whatever the line's filters say. Text the page adds more than a second after a
-scroll asks for it, or below a panel's first 20 screens, is neither judged nor
-listed.
+IntersectionObserver, a scroll-driven animation or a poll of a second or less, it
+is first scrolled through once, each panel that scrolls included, then read from
+its top once what the scroll set off has finished. Text, or an element that holds
+it, that the scroll drew but the read finds gone, that an observed block still
+hides, or that still moves is listed as not judged under every line that selects
+it, whatever the line's filters say; so is text still hidden in its place on a
+page whose scroll drew other hidden text. Neither judged nor listed: text the page
+adds more than a second after a scroll asks for it or below a panel's first 20
+screens, and hidden text laid over the page, as a closed menu is.
 
 Each record id's finding is fail where any line misses at any width, else not
 judged where any value could not be compared, else pass, or no match where no
@@ -725,10 +728,10 @@ const flowOf = (el, cs) => {
 ROWS_JS = (
     flow.LABEL_JS
     + reveal.DRAWN_JS
+    + reveal.UNREAD_OF_JS
     + RGBA_JS
     + FLOW_OF_JS
     + r"""
-const unreadOf = (el) => window.__vaultUnread?.get(el);
 const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
   (all ? els : els.filter((el) => unreadOf(el) || ((!exposed || window[exposed].has(el)) && drawn(el))));
 const overImages = new Map(), subjects = new Map();
@@ -1211,13 +1214,24 @@ const readerOf = (els, kept, { all, groups, stash, places, lineEm, lineShare }) 
   const lineInfo = (el, own) => linesIn(textRuns(el, own ? unreadAsOwn : () => false), halfEm(el));
   const INLINE = /^(inline|ruby|ruby-base|contents|none)$/;
   const besideLarger = (box, line) => (box.top + box.low) / 2 < line.low && box.end <= line.end;
+  const turns = new Map();
+  const turned = (el) => {
+    if (!el) return false;
+    if (!turns.has(el)) {
+      const { transform, rotate } = getComputedStyle(el);
+      const { b, c } = new DOMMatrixReadOnly(transform === 'none' ? '' : transform);
+      turns.set(el, Math.abs(b) > 0.001 || Math.abs(c) > 0.001 || !/^(none|0deg)$/.test(rotate) || turned(el.parentElement));
+    }
+    return turns.get(el);
+  };
   const passageOf = (el) => {
-    if (INLINE.test(getComputedStyle(el).display)) return null;
+    const { display, writingMode } = getComputedStyle(el);
+    if (INLINE.test(display) || writingMode !== 'horizontal-tb' || turned(el)) return null;
     const setElsewhere = (node, cs) => !INLINE.test(cs.display) || unreadAsOwn(node, cs);
     let longest = null;
     for (const run of textRuns(el, setElsewhere)) {
       const { lines, measure } = linesIn([run], halfEm(el), besideLarger);
-      if (lines > (longest?.lines ?? 0)) longest = { lines, measure, text: run.map((node) => node.data).join('').replace(/\s+/g, ' ').trim() };
+      if (lines > (longest?.lines ?? 0)) longest = { lines, measure, text: run.map((node) => (node.parentElement.closest('code, kbd, samp') ? '\ufffc' : node.data)).join('').replace(/\s+/g, ' ').trim() };
     }
     return longest;
   };
@@ -2036,10 +2050,6 @@ def _celled(values, cells):
     return ([cells[n] for n in own] for own in values)
 
 
-def _any_unread(page):
-    return page.evaluate("() => !!window.__vaultUnread?.size")
-
-
 def _fetch(page, wanted, parts):
     select, specs = wanted.select, list(wanted.specs)
     if select.source in ("fonts", "sheet"):
@@ -2055,7 +2065,7 @@ def _fetch(page, wanted, parts):
             {**row, "by": dict(zip(specs, row["values"], strict=True))} for row in rows
         ]
     cascaded = [s for s in specs if s[0] in CASCADE_READS]
-    unread = select.source == "role" and not select.all and _any_unread(page)
+    unread = select.source == "role" and not select.all and reveal.any_unread(page)
     if unread:
         _locator(page, select, parts).evaluate_all(
             f"(els) => {{ window.{EXPOSED} = new Set(els); }}"
@@ -2756,6 +2766,7 @@ def pages(browser, url, *, widths, heights, timeout, given):
             page = open_[key]
             loops = layout.load_drawn(page, url, width, heights)
             loops = max(loops, reveal.through(page))
+            conditions.refuse_failed_faces(page)
             # #833
             page.request_gc()
             yield width, page, loops

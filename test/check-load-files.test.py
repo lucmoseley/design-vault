@@ -685,7 +685,7 @@ class Distinct(unittest.TestCase):
         self.assertEqual(answer(self._with(None), self.R), "not judged")
 
 
-# measured: Net Near's I/l reading in playwright 1.61.0's Chromium, #689
+# measured: Net Near's I/l reading in playwright 1.66.1's Chromium, #689, #984
 NEAR_IL = 0.078125
 
 

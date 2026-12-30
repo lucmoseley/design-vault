@@ -1541,6 +1541,20 @@ class RecordsOnAPage(unittest.TestCase):
                         got = self.finding(rid, HELD_IN[tag] % text, css=css)
                         self.assertEqual(got["misses"], [])
 
+    def test_a_wrapper_in_a_cell_is_judged_wherever_the_table_or_figure_sits_932(self):
+        wrapper = f'<span id="set">{TALE} {TALE}</span>'
+        css = f"{UNDER_40_A_LINE} #set {{ display: block; text-align: center; line-height: 1.1 }}"
+        for around in ("<ul><li>%s</li></ul>", "<blockquote>%s</blockquote>"):
+            for tag, held in HELD_IN.items():
+                for rid, judged in (
+                    ("vault.centred-text", HELD_IN),
+                    ("vault.type-leading", ("dt", "td", "th")),
+                    ("vault.hyphens-body", ("td",)),
+                ):
+                    with self.subTest(tag, around=around, rid=rid):
+                        _, got = self.missed(rid, around % held % wrapper, css=css)
+                        self.assertEqual("span#set" in got, tag in judged, got)
+
     def test_a_cells_own_text_and_its_block_are_each_judged_932(self):
         for own, inner, want in ((1.1, 1.5, {"td#in"}), (1.5, 1.1, {"div#set"})):
             with self.subTest(own=own, inner=inner):
@@ -1562,18 +1576,34 @@ class RecordsOnAPage(unittest.TestCase):
                     self.assertEqual(got["misses"], [])
 
     def test_text_a_cell_holds_under_another_name_is_not_the_cells_932(self):
-        css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center }}"
-        for held in ("h3", "button", "pre"):
-            for rid in (
-                "vault.type-leading",
-                "vault.centred-text",
-                "vault.hyphens-body",
-            ):
-                with self.subTest(held, rid=rid):
-                    block = f'<{held} style="white-space: normal">{TALE}</{held}>'
-                    _, got = self.missed(rid, HELD_IN["td"] % block, css=css)
-                    heading = held == "h3" and rid == "vault.type-leading"
-                    self.assertEqual(got, ["td#in > h3"] if heading else [])
+        prose = {"p", "li", "dd", "blockquote"}
+        headings = {"h1", "h2", "h3", "h4", "h5", "h6"}
+        captions, cells = {"figcaption", "caption"}, {"dt", "th"}
+        inside = {"li": "<ul>%s</ul>", "dd": "<dl>%s</dl>", "dt": "<dl>%s</dl>"}
+        inside |= {"th": "<table><tr>%s</tr></table>", "caption": "<table>%s</table>"}
+        inside |= {"figcaption": "<figure>%s</figure>"}
+        held = "".join(
+            inside.get(name, "%s")
+            % f'<{name} id="own-{name}">{TALE} {TALE}<span id="set-{name}">{TALE} {TALE}</span></{name}>'
+            for name in sorted(
+                prose | headings | captions | cells | {"pre", "code", "button"}
+            )
+        )
+        held += f'<div role="button" id="own-role">{TALE}<span id="set-role">{TALE}</span></div>'
+        css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center; white-space: normal }}"
+        for rid, own, wrapped in (
+            ("vault.centred-text", prose | captions | cells, captions | cells),
+            ("vault.type-leading", prose | headings | captions | cells, cells),
+            ("vault.hyphens-body", prose, set()),
+        ):
+            with self.subTest(rid):
+                _, got = self.missed(
+                    rid, HELD_IN["td"] % held, css=f"{css} span {{ display: block }}"
+                )
+                names = {n.split("#")[-1] for n in got}
+                self.assertEqual(
+                    names, {f"own-{n}" for n in own} | {f"set-{n}" for n in wrapped}
+                )
 
     def test_a_cell_with_no_words_to_hyphenate_is_not_asked_to_932(self):
         for name, text in (
@@ -1583,6 +1613,8 @@ class RecordsOnAPage(unittest.TestCase):
             ),
             ("a word after an address", "bookings@harbour-rooms.example tel " * 5),
             ("account numbers", "GB29 NWBK 6016 1331 9268 19 " * 5),
+            ("a command", f"<code>{TALE}</code>"),
+            ("a command after a word", f"Type <code>{TALE}</code> here"),
             ("Japanese", "朝食は七時から十時まで食堂で出します。" * 6),
             ("Arabic", "يقدم الإفطار حتى الظهر في القاعة " * 6),
         ):
@@ -3138,6 +3170,60 @@ class ScrollReveals(unittest.TestCase):  # #929
                     for held in f["unjudged"]:
                         self.assertTrue(held["subject"].endswith("feed.html"))
                         self.assertIn("not read: runs past 5 screens", held["why"])
+
+    def test_a_linked_page_that_never_ends_still_has_its_links_followed(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            unittest.mock.patch.object(conditions, "SCREENS_MOST", 5),
+        ):
+            for name, body in {
+                "index": '<p>Home <a href="feed.html">Feed</a></p>',
+                "feed": '<p><a href="deep.html">Deep</a></p><script>addEventListener('
+                "'scroll', () => { const more = document.createElement('div');"
+                " more.style.height = '9000px'; document.body.append(more); })</script>"
+                '<div style="height: 3000px"></div>',
+                "deep": '<p style="font-size: 40px">Deep words</p>',
+            }.items():
+                pathlib.Path(folder, f"{name}.html").write_text(paged(body), "utf8")
+            home = pathlib.Path(folder, "index.html").as_uri()
+            ((_, (f,)),), _ = style.run(
+                BROWSER,
+                home,
+                style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
+                widths=[320],
+                heights=conditions.HEIGHTS,
+                parts={},
+                brief={},
+                timeout=runner.LOAD_TIMEOUT_MS,
+            )
+        self.assertEqual(f["answer"], "fail")
+        self.assertIn("deep.html", f["misses"][0]["subject"])
+        self.assertIn("feed.html", f["unjudged"][0]["subject"])
+
+    def test_a_linked_page_with_a_failed_face_is_judged_whether_or_not_it_scrolls(self):
+        for script in ("", "<script>addEventListener('scroll', () => {})</script>"):
+            with self.subTest(script), tempfile.TemporaryDirectory() as folder:
+                home = pathlib.Path(folder, "index.html")
+                home.write_text(paged('<p>Home <a href="two.html">Two</a></p>'), "utf8")
+                pathlib.Path(folder, "two.html").write_text(
+                    paged(
+                        '<p id="big">Some big text</p>' + script,
+                        "@font-face { font-family: Gone; src: url(gone.woff2) }"
+                        " #big { font: 40px Gone }",
+                    ),
+                    "utf8",
+                )
+                ((_, (f,)),), _ = style.run(
+                    BROWSER,
+                    home.as_uri(),
+                    style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
+                    widths=[320],
+                    heights=conditions.HEIGHTS,
+                    parts={},
+                    brief={},
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+                self.assertEqual(f["answer"], "fail")
 
     def test_a_compare_lists_text_drawn_only_while_in_view_on_either_side(self):
         table = "compare scheme={} scheme={}\nA | css:p | style:color | same"

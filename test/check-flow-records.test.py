@@ -1408,6 +1408,20 @@ class Pages(unittest.TestCase):
         self.assertEqual(code, 0, out)
         self.assertEqual({r["answer"] for r in got.values()}, {"pass"}, out)
 
+    def test_984_a_background_keyframe_moves_only_where_it_sets_a_position(self):
+        for frame, answer in (
+            ("background: #fff", 0),
+            ("background: url(a.png) 10px 0", 1),
+            ("background-position: 0% 0%", 1),
+        ):
+            with self.subTest(frame):
+                code, out, err = self.run_page(
+                    "motion-base",
+                    f"<style>@keyframes k {{ from {{ {frame}; }} }}"
+                    " p { animation: k 300ms; }</style><p>On</p>",
+                )
+                self.assertEqual(code, answer, out + err)
+
     def test_a_flicker_of_any_size_fails_and_a_low_swing_a_slow_one_or_sliding_text_does_not_945(
         self,
     ):

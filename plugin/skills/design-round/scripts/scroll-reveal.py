@@ -14,10 +14,12 @@ flow = siblings.load(HERE, "check-flow.py")
 STOP_SHARE = 0.5
 PANEL_SCREENS_MOST = 20  # guess, #929
 WAIT_MOST_MS = 1000  # guess, #929
+HIDDEN_WAIT_MOST_MS = 3000  # guess, #929
 POLL_MOST_MS = 100  # guess, #929
 MOVING_MOST_MS = 2000  # guess, #929
 STILL_FRAMES = 6  # guess, #929
 LOOP_FRAMES = 2  # guess, #929
+TIMER_LATE_MS = 10  # guess, #929
 
 SEEN_ONCE = (
     "drawn as the page was scrolled through but not once it was read, so not judged"
@@ -57,8 +59,7 @@ WAITING_JS = (
 const holdsText = (el) => /\S/.test(el.textContent);
 const upFrom = function* (el) { for (let at = el; at; at = at.assignedSlot ?? at.parentElement ?? at.getRootNode().host) yield at; };
 const inFlow = (el) => ![...upFrom(el)].some((at) => /absolute|fixed/.test(getComputedStyle(at).position));
-const neverDrawn = () => {
-  const { shown } = window.__vaultScroll;
+const neverDrawn = (shown = window.__vaultScroll.shown) => {
   const placed = placedTest();
   return every(document.body ?? document).filter((el) => !shown.has(el) && holdsText(el) && !visible(el) && el.checkVisibility() && placed(el));
 };
@@ -66,9 +67,9 @@ const neverDrawn = () => {
 )
 
 WATCH_JS = r"""
-(([waitMost, pollMost, loopFrames]) => {
+(([waitMost, hiddenWaitMost, pollMost, loopFrames]) => {
   const held = window.__vaultScroll = {
-    watched: false, passing: false, outlasting: false, due: 0, dwell: 0, asking: 0, framesAsked: 0, targets: new Set(),
+    watched: false, passing: false, outlasting: false, due: 0, dwell: 0, asking: 0, framesAsked: 0, targets: new Set(), firstRuns: [],
   };
   const { observe } = IntersectionObserver.prototype;
   IntersectionObserver.prototype.observe = function (target) {
@@ -84,24 +85,50 @@ WATCH_JS = r"""
   const handler = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'onscroll');
   Object.defineProperty(HTMLElement.prototype, 'onscroll', { ...handler, set(run) { held.watched = true; handler.set.call(this, run); } });
 
-  const { setTimeout: once, setInterval: every, requestAnimationFrame: next, fetch: ask } = window;
+  const { setTimeout: once, setInterval: repeat, requestAnimationFrame: next, fetch: ask } = window;
   held.wait = (ms) => new Promise((done) => once(done, ms));
   held.frame = () => new Promise((done) => next(done));
+  let turn = null;
+  const ofTheScroll = () => held.passing && !turn?.idle;
+  const readsPlace = () => { if (turn) turn.read = true; };
+  for (const [on, name] of [[window, 'scrollY'], [window, 'pageYOffset'], [window, 'scrollX'], [window, 'pageXOffset'], [Element.prototype, 'scrollTop'], [Element.prototype, 'scrollLeft']]) {
+    const was = Object.getOwnPropertyDescriptor(on, name);
+    Object.defineProperty(on, name, { ...was, get() { readsPlace(); return was.get.call(this); } });
+  }
+  const { getBoundingClientRect } = Element.prototype;
+  Element.prototype.getBoundingClientRect = function () { readsPlace(); return getBoundingClientRect.call(this); };
   const dueIn = (ms) => {
-    if (ms <= waitMost) held.due = Math.max(held.due, performance.now() + ms);
+    if (ms <= hiddenWaitMost) held.due = Math.max(held.due, performance.now() + ms);
     else held.outlasting = true;
   };
+  const polls = (period) => {
+    if (period > waitMost) return;
+    held.watched = true;
+    if (period <= pollMost) held.dwell = Math.max(held.dwell, period);
+    else held.outlasting = true;
+  };
+  const timed = (run, period, isPoll) => {
+    if (!held.passing) held.firstRuns.push(performance.now() + period);
+    if (typeof run !== 'function') return run;
+    const idle = !ofTheScroll();
+    return function (...given) {
+      const own = turn = { idle, read: false, setAgain: false };
+      try { return run.apply(this, given); } finally {
+        turn = null;
+        if (own.read && isPoll(own)) polls(period);
+      }
+    };
+  };
   window.setTimeout = function (run, ms, ...given) {
-    if (held.passing) dueIn(Number(ms) || 0);
-    return once.call(this, run, ms, ...given);
+    const wait = Number(ms) || 0;
+    if (turn) turn.setAgain = true;
+    if (ofTheScroll()) dueIn(wait);
+    return once.call(this, timed(run, wait, (own) => own.setAgain), ms, ...given);
   };
   window.setInterval = function (run, ms, ...given) {
     const period = Number(ms) || 0;
-    if (period <= pollMost) {
-      held.watched = true;
-      held.dwell = Math.max(held.dwell, period);
-    }
-    return every.call(this, run, ms, ...given);
+    if (ofTheScroll() && period <= pollMost) held.dwell = Math.max(held.dwell, period);
+    return repeat.call(this, timed(run, period, () => true), ms, ...given);
   };
   let depth = 0;
   window.requestAnimationFrame = (run) => {
@@ -114,7 +141,7 @@ WATCH_JS = r"""
     });
   };
   const asked = () => {
-    if (!held.passing) return () => {};
+    if (!ofTheScroll()) return () => {};
     held.asking++;
     return () => { held.asking--; dueIn(pollMost); };
   };
@@ -130,15 +157,28 @@ WATCH_JS = r"""
     return send.apply(this, given);
   };
 })(%s);
-""" % json.dumps([WAIT_MOST_MS, POLL_MOST_MS, LOOP_FRAMES])
+""" % json.dumps([WAIT_MOST_MS, HIDDEN_WAIT_MOST_MS, POLL_MOST_MS, LOOP_FRAMES])
 
-WATCHED_JS = r"""
-() => window.__vaultScroll ? window.__vaultScroll.watched || !!window.onscroll || !!document.onscroll
-  || !!document.querySelector('[onscroll]') || document.getAnimations().some((a) => a.timeline !== document.timeline) : null
+WATCHED_JS = (
+    "async ([pollMost, waitMost, timerLate]) => {"
+    + WAITING_JS
+    + r"""
+  const held = window.__vaultScroll;
+  if (!held) return null;
+  held.watched ||= !!window.onscroll || !!document.onscroll || !!document.querySelector('[onscroll]')
+    || document.getAnimations().some((a) => a.timeline !== document.timeline);
+  if (held.watched) return true;
+  const now = performance.now();
+  const last = now + (neverDrawn(new Set()).some(inFlow) ? waitMost : pollMost);
+  const until = Math.max(now, ...held.firstRuns.filter((at) => at <= last));
+  if (until > now) await held.wait(until - now + timerLate);
+  return held.watched;
+}
 """
+)
 
 THROUGH_JS = (
-    "async ([share, screensMost, panelScreensMost, waitMost, movingMost, stillFrames]) => {"
+    "async ([share, screensMost, panelScreensMost, waitMost, hiddenWaitMost, pollMost, movingMost, stillFrames]) => {"
     + WAITING_JS
     + r"""
   const held = window.__vaultScroll;
@@ -163,11 +203,9 @@ THROUGH_JS = (
     markDrawn();
   };
   const lateWork = async () => {
-    const until = performance.now() + waitMost;
-    while (held.asking || performance.now() <= held.due) {
-      if (performance.now() > until) { held.outlasting = true; break; }
-      await frame();
-    }
+    const until = performance.now() + (neverDrawn().some(inFlow) ? hiddenWaitMost : waitMost);
+    while (performance.now() <= until && (held.asking || (held.due <= until && performance.now() <= held.due))) await frame();
+    if (held.asking || held.due > until) held.outlasting = true;
     await held.wait(0);
     await look();
   };
@@ -188,7 +226,7 @@ THROUGH_JS = (
   const movedSince = (was, is) => [...is].filter(([el, at]) => was.has(el) && was.get(el) !== at).map(([el]) => el);
   const restlessNow = async () => {
     const was = places();
-    await frame();
+    await held.wait(pollMost);
     await frame();
     return new Set(movedSince(was, places()));
   };
@@ -218,18 +256,18 @@ THROUGH_JS = (
     }
     return false;
   };
-  const along = async (el, [side, , whole, shown]) => {
+  const along = async (el, [side, , whole, inView]) => {
     const way = side === 'left' && getComputedStyle(el).direction === 'rtl' ? -1 : 1;
     const first = el[whole];
     for (let to = 0; ; ) {
-      if (el === root && el[whole] - first > screensMost * el[shown]) return true;
-      if (el !== root && to > panelScreensMost * el[shown]) return held.cut.add(el) && false;
+      if (el === root && el[whole] - first > screensMost * el[inView]) return true;
+      if (el !== root && to > panelScreensMost * el[inView]) return held.cut.add(el) && false;
       el.scrollTo({ [side]: way * to, behavior: 'instant' });
       await look();
-      if (to >= el[whole] - el[shown]) await lateWork();
-      const end = el[whole] - el[shown];
+      if (to >= el[whole] - el[inView]) await lateWork();
+      const end = el[whole] - el[inView];
       if (to >= end) return false;
-      to = Math.min(end, to + Math.max(1, el[shown] * share));
+      to = Math.min(end, to + Math.max(1, el[inView] * share));
     }
   };
 
@@ -246,9 +284,12 @@ THROUGH_JS = (
     }
     return shells.get(el);
   };
+  const within = (nodes) => [...nodes].filter((node) => node.nodeType === Node.ELEMENT_NODE).flatMap((node) => [node, ...node.querySelectorAll('*')]);
+  const kindOf = (el) => [el.localName, el.id, el.getAttribute('class')].join('\n');
   const keepRemoved = (records) => {
     for (const { target, removedNodes } of records) for (const node of removedNodes) formerParent.set(node, target);
-    for (const { target, removedNodes } of records) {
+    for (const { target, removedNodes, addedNodes } of records) {
+      const redrawn = new Set(within(addedNodes).map(kindOf));
       for (const node of removedNodes) {
         if (node.nodeType !== Node.ELEMENT_NODE || node.isConnected) continue;
         const those = [node, ...node.querySelectorAll('*')];
@@ -256,7 +297,7 @@ THROUGH_JS = (
         const copy = shells.get(document).importNode(node, true);
         shellOf(target).append(copy);
         const copies = [copy, ...copy.querySelectorAll('*')];
-        those.forEach((el, n) => { if (held.shown.has(el) && holdsText(el)) removed.push([el, copies[n]]); });
+        those.forEach((el, n) => { if (held.shown.has(el) && holdsText(el) && !redrawn.has(kindOf(el))) removed.push([el, copies[n]]); });
       }
     }
   };
@@ -272,6 +313,7 @@ THROUGH_JS = (
   held.cut = new Set();
   for (const a of document.getAnimations()) if (a.timeline !== document.timeline && a.effect?.target) targets.add(a.effect.target);
   markDrawn();
+  const hiddenAtFirst = neverDrawn().filter(inFlow);
   const restless = await restlessNow();
   const scrolledTo = new Map(every(document).map((el) => [el, [el.scrollLeft, el.scrollTop]]));
   const removals = new MutationObserver(keepRemoved);
@@ -283,8 +325,8 @@ THROUGH_JS = (
   const drawn = drawnTest();
   for (const el of every(document).filter((el) => el !== root && drawn(el))) {
     for (const side of SIDES) {
-      const [, , whole, shown, overflow] = side;
-      if (el[whole] <= el[shown] + 1 || !/auto|scroll/.test(getComputedStyle(el)[overflow]) || !moves(el, side)) continue;
+      const [, , whole, inView, overflow] = side;
+      if (el[whole] <= el[inView] + 1 || !/auto|scroll/.test(getComputedStyle(el)[overflow]) || !moves(el, side)) continue;
       el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
       await along(el, side);
     }
@@ -307,6 +349,7 @@ THROUGH_JS = (
   keepRemoved(removals.takeRecords());
   removals.disconnect();
   held.lost = lostOf();
+  held.reveals = hiddenAtFirst.some((el) => held.shown.has(el));
   return true;
 }
 """
@@ -316,7 +359,7 @@ UNREAD_JS = (
     "([seenOnce, stillHidden, stillMoving]) => {"
     + WAITING_JS
     + r"""
-  const { shown, cut, targets, moving, outlasting } = window.__vaultScroll;
+  const { shown, cut, targets, moving, outlasting, reveals } = window.__vaultScroll;
   const drawn = drawnTest();
   const unread = window.__vaultUnread = new Map();
   for (const el of every(document.body ?? document)) {
@@ -326,7 +369,7 @@ UNREAD_JS = (
   }
   for (const el of neverDrawn()) {
     const up = [...upFrom(el)];
-    if (up.some((at) => targets.has(at) && !visible(at)) || ((outlasting || up.some((at) => cut.has(at))) && inFlow(el))) unread.set(el, stillHidden);
+    if (up.some((at) => targets.has(at) && !visible(at)) || ((outlasting || reveals || up.some((at) => cut.has(at))) && inFlow(el))) unread.set(el, stillHidden);
   }
 }
 """
@@ -358,16 +401,19 @@ UNREAD_TEXTS_JS = (
 )
 
 
+UNREAD_OF_JS = "const unreadOf = (el) => window.__vaultUnread?.get(el);"
+
+
 class UnwatchedError(Exception):
-    pass
+    def __init__(self, url):
+        super().__init__(f"{url} was opened without scroll-reveal.py's WATCH_JS")
+        self.url = url
 
 
 def through(page):  # ruling:R929-1
-    watched = page.evaluate(WATCHED_JS)
+    watched = page.evaluate(WATCHED_JS, [POLL_MOST_MS, WAIT_MOST_MS, TIMER_LATE_MS])
     if watched is None:
-        raise UnwatchedError(
-            f"{page.url} was opened without scroll-reveal.py's WATCH_JS"
-        )
+        raise UnwatchedError(page.url)
     if not watched:
         return 0
     if not page.evaluate(
@@ -377,14 +423,20 @@ def through(page):  # ruling:R929-1
             conditions.SCREENS_MOST,
             PANEL_SCREENS_MOST,
             WAIT_MOST_MS,
+            HIDDEN_WAIT_MOST_MS,
+            POLL_MOST_MS,
             MOVING_MOST_MS,
             STILL_FRAMES,
         ],
     ):
         raise conditions.endless()
-    looping = conditions.settle_drawn(page)
+    looping = conditions.settle(page)
     page.evaluate(UNREAD_JS, [SEEN_ONCE, STILL_HIDDEN, STILL_MOVING])
     return looping
+
+
+def any_unread(page):
+    return page.evaluate("() => !!window.__vaultUnread?.size")
 
 
 def lost(page, selector):
@@ -393,7 +445,7 @@ def lost(page, selector):
 
 def lost_with_role(page, role):
     native = NATIVE_ROLES.get(role)
-    return lost(page, native and f'[role="{role}"], {native}')
+    return lost(page, f'[role="{role}"]' + (f", {native}" if native else ""))
 
 
 def unread_texts(page):

@@ -29,6 +29,8 @@ define $per-em = style:line-height per style:font-size
 define $wrapped-leading = $per-em | >= 1.3
 define $narrow-leading = $per-em | between 1.3 and 1.6
 define $column-leading = $per-em | between 1.4 and 1.6
+define $short-copy-top = 1.43
+define $centred-lines = <= 3
 define $wide-leading = $per-em | between 1.4 and 1.7
 define $tall-script = where lang matches ^(vi|th|hi|de)\b
 define $tall-script-leading = $per-em | >= 1.6
@@ -37,12 +39,12 @@ define $in-column = between 45 and 65
 define $past-column = > 65
 define $hyphenate-under = < 40
 define $unhyphenated-from = >= 50
-define $judged-apart = p, li, dd, blockquote, pre, h1, h2, h3, h4, h5, h6, button, select, textarea, [role=button]
+define $judged-apart = p, li, dd, blockquote, pre, code, h1, h2, h3, h4, h5, h6, button, [role=button]
 define $not-in-cell = $judged-apart, figcaption, caption
 define $not-in-text-cell = $not-in-cell, dt, th
-define $cell = css:dt, td, th, :is(dt, td, th) :not(:is($not-in-cell), :is($not-in-cell) *)
-define $text-cell = css:td, td :not(:is($not-in-text-cell), :is($not-in-text-cell) *)
-define $caption = css:figcaption, caption, :is(figcaption, caption) :not(:is($judged-apart), :is($judged-apart) *)
+define $cell = css:dt, td, th, :is(dt, td, th) :not(:is(dt, td, th) :is($not-in-cell), :is(dt, td, th) :is($not-in-cell) *)
+define $text-cell = css:td, td :not(td :is($not-in-text-cell), td :is($not-in-text-cell) *)
+define $caption = css:figcaption, caption, :is(figcaption, caption) :not(:is(figcaption, caption) :is($judged-apart), :is(figcaption, caption) :is($judged-apart) *)
 # guess, #932
 define $hyphenated-script-word = [^\s\w]*(?:(?![\u0590-\u08ff\u0e00-\u0eff\u1100-\u11ff\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af])[^\W\d_]){2,}[^\s\w]*
 define $hyphenable = where passage-text matches (?<!\S)$hyphenated-script-word\s+$hyphenated-script-word(?!\S)
@@ -252,13 +254,13 @@ vault.type-leading | $cell where passage-lines >= 2 | $wrapped-leading
 vault.type-leading | $cell where passage-lines >= 3 where passage-measure $in-column | $column-leading
 vault.type-leading | $cell where passage-lines >= 3 where passage-measure $past-column | $wide-leading
 vault.type-leading | $cell where passage-lines >= 3 where passage-measure $under-column | $narrow-leading
-vault.type-leading | $cell where passage-lines = 2 $tall-script | $per-em | >= 1.43
+vault.type-leading | $cell where passage-lines = 2 $tall-script | $per-em | >= $short-copy-top
 vault.type-leading | $cell where passage-lines >= 3 $tall-script | $tall-script-leading
 vault.type-leading | $headings where style:font-size <= 20px | $per-em | between 1.25 and 1.4
 vault.type-leading | $headings where style:font-size between 24px and 40px | $per-em | between 1.15 and 1.3
 vault.type-leading | $headings where style:font-size >= 48px where style:font-size < 72px | $per-em | between 1.0 and 1.15
 vault.type-leading | $headings where style:font-size >= 72px | $per-em | between 0.9 and 1.05
-vault.type-leading | css:figcaption, caption | $per-em | between 1.3 and 1.43
+vault.type-leading | css:figcaption, caption | $per-em | between 1.3 and $short-copy-top
 vault.type-leading | role:button where lines = 1 | $per-em | between 1.0 and 1.25
 vault.type-leading | css:li, [role=option], [role=menuitem] where own-lines >= 3 | $per-em | >= 1.0
 vault.heading-space | css::is(h1, h2, h3, h4, h5, h6):not(:first-child) | style:margin-top per style:margin-bottom | >= 1.5
@@ -278,10 +280,10 @@ vault.type-tracking | $text where style:font-stretch < 100% | style:letter-spaci
 # Text
 vault.text-align | $prose where style:direction = ltr | style:text-align | in start or left or center
 vault.text-align | $prose where style:direction = rtl | style:text-align | in start or right or center
-vault.centred-text | css:p, li, dd where style:text-align = center | own-lines | <= 3
-vault.centred-text | $cell where style:text-align = center where passage-lines >= 1 | passage-lines | <= 3
-vault.centred-text | $caption where style:text-align = center where passage-lines >= 1 | passage-lines | <= 3
-vault.centred-text | css:blockquote where style:text-align = center | lines | <= 3
+vault.centred-text | css:p, li, dd where style:text-align = center | own-lines | $centred-lines
+vault.centred-text | $cell where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
+vault.centred-text | $caption where style:text-align = center where passage-lines >= 1 | passage-lines | $centred-lines
+vault.centred-text | css:blockquote where style:text-align = center | lines | $centred-lines
 vault.alignment-count | css:p, li, blockquote, dd where own-lines > 3 | distinct style:text-align within css:section, article, aside, main, header, footer, nav, form | <= 1
 vault.justify-space | $prose where style:text-align = justify | style:text-justify | not in inter-character or distribute
 vault.justify-space | $prose where style:text-align = justify | style:letter-spacing | = 0px
