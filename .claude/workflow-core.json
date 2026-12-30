@@ -11,7 +11,7 @@
 		"test": "bash test/all.sh",
 		"testCanary": "test/verdict-canary.test.js"
 	},
-	"fullTestShards": 5,
+	"fullTestShards": 10,
 	"worktreeLinks": ["plugin/node_modules"],
 	"ciSetup": [
 		"python3 -m pip install -r plugin/requirements.txt",
