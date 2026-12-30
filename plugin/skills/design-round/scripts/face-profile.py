@@ -152,8 +152,8 @@ RULER_JS = r"""
   const boxless = { display: 'block', position: 'fixed', left: '0', top: '0', width: '100%', height: '100%',
     margin: '0', border: '0', padding: '0', background: 'none', overflow: 'visible', transform: 'none',
     translate: 'none', scale: 'none', rotate: 'none', zoom: '1', opacity: '1', filter: 'none', contain: 'none',
-    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', outline: 'none', animation: 'none',
-    transition: 'none', 'writing-mode': 'horizontal-tb', direction: 'ltr', visibility: 'visible' };
+    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', outline: 'none', 'writing-mode': 'horizontal-tb', direction: 'ltr',
+    visibility: 'visible' };
   own.replaceSync(':host{' + Object.entries(boxless).map(([p, v]) => `${p}:${v}!important`).join(';') + '}' +
     ':host::before,:host::after,:host::backdrop{display:none!important}');
   root.adoptedStyleSheets = [own];
