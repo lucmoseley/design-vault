@@ -20,6 +20,8 @@ SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "child-site")
 DUMP_S, GRACE_S = 2, 10
 # guess, #431
 WATCH_S = 0.1
+# measured: 8 workers run past run-lanes.sh's lane room, #656
+WORKERS = 4
 # guess, #431
 SLACK_S = 1
 # guess, #431
@@ -409,6 +411,18 @@ def work_items(suite):
             yield from ([n] for n in names)
 
 
+HELD = contextlib.ExitStack()
+
+
+def per_process(opening):
+    # #752
+    @functools.cache
+    def resource():
+        return HELD.enter_context(opening())
+
+    return resource
+
+
 def serve(module):
     del os.environ[WORKER]
     orders, reply = os.fdopen(os.dup(0)), os.fdopen(os.dup(1), "w")
@@ -501,11 +515,14 @@ def spread(module, workers, tests):
 
 def main(*, workers=1, tests=None, **kwargs):
     module = sys.modules["__main__"]
-    if os.environ.get(WORKER):
-        serve(module)
-    elif workers > 1 and len(sys.argv) == 1:
-        if tests is None:
-            tests = unittest.TestLoader().loadTestsFromModule(module)
-        sys.exit(spread(module, workers, tests))
-    else:
-        unittest.main(module="__main__", testRunner=Runner, **kwargs)
+    try:
+        if os.environ.get(WORKER):
+            serve(module)
+        elif workers > 1 and len(sys.argv) == 1:
+            if tests is None:
+                tests = unittest.TestLoader().loadTestsFromModule(module)
+            sys.exit(spread(module, workers, tests))
+        else:
+            unittest.main(module="__main__", testRunner=Runner, **kwargs)
+    finally:
+        HELD.close()

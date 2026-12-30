@@ -7,7 +7,6 @@ import unittest
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
-import worker_browser  # noqa: E402
 
 PAGE = pathlib.Path(HERE, "fixtures", "drivers", "pointer.html").resolve().as_uri()
 
@@ -28,7 +27,7 @@ pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 TEST_CAP_MS = 800
 # measured 0 failed of 12 runs at load 13-21, #763
 TEST_QUIET_MS = 200
-browser = worker_browser.opener(runner)
+browser = child.per_process(runner.chromium)
 
 
 class OnThePage(unittest.TestCase):
@@ -449,5 +448,4 @@ class Watched(OnThePage):
 
 
 if __name__ == "__main__":
-    # 4 as check-flow and check-state: 8 measured past run-lanes.sh's lane room, #656
-    child.main(workers=4)
+    child.main(workers=child.WORKERS)

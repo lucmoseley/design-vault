@@ -11,7 +11,6 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 import localhost  # noqa: E402
-import worker_browser  # noqa: E402
 
 RUNNER = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "runner.py"
@@ -32,7 +31,7 @@ SHIPPED_QUIET_MS = driver.QUIET_MS
 QUIET_MS = 250
 QUIET_PATCH = unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS)
 QUIET_PATCH.start()
-browser = worker_browser.opener(runner)
+browser = child.per_process(runner.chromium)
 
 
 def shared_page(case):
@@ -448,4 +447,4 @@ class Values(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main(workers=4)  # measured 4.2-6.9 s, against 11.8-19.1 s on one, #767
+    child.main(workers=child.WORKERS)
