@@ -43,8 +43,8 @@ pss_mb() {
     # Pss leaves out swapped pages; SwapPss counts them, shmem objects' aside: https://www.kernel.org/doc/html/latest/filesystems/proc.html
     while read -r key val _; do
       case $key in
-      Pss:) kb=$val ;;
-      SwapPss:) swapped=$val ;;
+        Pss:) kb=$val ;;
+        SwapPss:) swapped=$val ;;
       esac
     done 2>/dev/null <"$proc/$pid/smaps_rollup"
     pss[$p]=$((${pss[$p]:-0} + kb))
