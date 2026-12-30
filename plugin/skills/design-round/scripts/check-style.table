@@ -7,7 +7,7 @@ define $copy = css:p, li, dd, dt, blockquote, figcaption, caption, td, th, label
 define $text = css:p, li, dd, dt, blockquote, figcaption, caption, td, th, label, small, h1, h2, h3, h4, h5, h6, a, button, span, strong, em, b, i, code
 define $dense = css:td, th
 define $number = ^[-+−]?[£$€]?(\d{1,3}(,\d{3})+|\d{1,3})(\.\d+)?%?$
-define $amount = ^\(?[-+−]?\p{Sc}?\s?\d+([,.]\d+)*\s?(%|\p{Sc}|[A-Za-z]{1,3})?\)?$
+define $amount = ^\(?[-+−]?([A-Z]{2,3})?\p{Sc}?\s?\d+([,.:\s]\d+)*(\s?(%|°[CF]?|\p{Sc}|(?!(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|st|nd|rd|th)[a-z]*\b)[A-Za-z]{1,6}))?(/[a-z]+)?\*?\)?$
 # guess, #936 ruling:R936-2
 define $worded = css:td where drawn-text matches . where drawn-text not matches \d where column-share:$amount <= 0.5
 define $headings = css:h1, h2, h3, h4, h5, h6
@@ -274,10 +274,9 @@ vault.side-indent | css:p:not(blockquote p, aside p, [role=note] p) | style:padd
 vault.side-indent | css:p:not(blockquote p, aside p, [role=note] p) | style:margin-left | = 0px
 vault.measure-unit | css:p, article, main, section where authored:max-width matches . | resolved:max-width | matches ^none$|(rem|em|ex|ch)\b
 vault.measure-unit | css:p, article, main, section where authored:max-inline-size matches . | resolved:max-inline-size | matches ^none$|(rem|em|ex|ch)\b
-vault.table-align | css:td where drawn-text matches $number where style:direction = ltr | style:text-align | in right or end
-vault.table-align | css:td where drawn-text matches $number where style:direction = rtl | style:text-align | in right or left or end
-vault.table-align | $worded where style:direction = ltr | style:text-align | in start or left
-vault.table-align | $worded where style:direction = rtl | style:text-align | in start or right
+vault.table-align | css:td where drawn-text matches $number where style:direction = ltr | text-edge | = right
+vault.table-align | css:td where drawn-text matches $number where style:direction = rtl | text-edge | in left or right
+vault.table-align | $worded | text-side | = start
 vault.table-align | css:th, td where drawn-text matches . | distinct text-edge within column | <= 1
 vault.list-marker | css:ul > li | style:list-style-type | in disc or circle or square or none or "–" or "—"
 vault.list-marker | css:ul > li | style:content of ::marker | not matches [\U0001F300-\U0001FAFF☀-➿]

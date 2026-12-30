@@ -1533,10 +1533,9 @@ class RecordsOnAPage(unittest.TestCase):
 
         column = ["table#t column 2"]
 
-        def column_of(*cells, side="n"):
+        def column_of(*cells):
             return head + "".join(
-                f'<tr><td>Attic</td><td class="{side}">{text}</td></tr>'
-                for text in cells
+                f'<tr><td>Attic</td><td class="n">{text}</td></tr>' for text in cells
             )
 
         for name, body, want, *direction in (
@@ -1627,6 +1626,50 @@ class RecordsOnAPage(unittest.TestCase):
             ("a dash under a bare thousand", column_of("1200", "&mdash;"), []),
             ("a dash under a unit", column_of("12 kg", "&mdash;"), []),
             ("a dash under another currency", column_of("40 €", "&mdash;"), []),
+            *(
+                (f"a dash under {amount}", column_of(amount, "&mdash;"), [])
+                for amount in (
+                    "1&nbsp;200",
+                    "45 mins",
+                    "2 nights",
+                    "US$40",
+                    "CHF 40",
+                    "40&deg;C",
+                    "10:30",
+                    "£40/night",
+                    "£40.00*",
+                    "(£40)",
+                    "-40%",
+                )
+            ),
+            (
+                "a word under dates",
+                '<tr><td class=n>3 Jan</td></tr><tr><td class=n>4 Feb</td></tr><tr><td class=n id="c">TBC</td></tr>',
+                ["td#c"],
+            ),
+            (
+                "text of its own direction set left",
+                "<tr><td class=l>Anna Reid</td></tr><tr><td class=l dir=auto>&#1513;&#1500;&#1493;&#1501;</td></tr>",
+                [],
+            ),
+            (
+                "a heading opposite a number of its own direction",
+                "<tr><th class=l>Price</th></tr><tr><td class=n dir=ltr>40</td></tr>",
+                ["table#t column 1"],
+                "rtl",
+            ),
+            (
+                "numbers at the start, right to left",
+                "<tr><th>Price</th></tr><tr><td>£40</td></tr>",
+                [],
+                "rtl",
+            ),
+            (
+                "text past the left of a right-to-left box",
+                '<tr><td class=l id="c"><div style="position: absolute; left: -3000px; width: 3500px; text-align: left">Attic</div></td></tr>',
+                ["td#c"],
+                "rtl",
+            ),
             (
                 "text of its own direction",
                 "<tr><td>Anna Reid</td></tr><tr><td dir=auto>&#1513;&#1500;&#1493;&#1501;</td></tr>",
