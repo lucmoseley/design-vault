@@ -310,6 +310,15 @@ SHIFT_DATE_JS = """(() => {
     },
   });
   shown.formatToParts = function (day = now()) { return formatToParts.call(this, day); };
+  const { Temporal } = globalThis;
+  if (!Temporal) return;
+  const clock = Temporal.Now;
+  const { instant, timeZoneId } = clock;
+  clock.instant = () => instant().add({ milliseconds: SHIFT_MS });
+  clock.zonedDateTimeISO = (zone = timeZoneId()) => clock.instant().toZonedDateTimeISO(zone);
+  clock.plainDateTimeISO = (zone) => clock.zonedDateTimeISO(zone).toPlainDateTime();
+  clock.plainDateISO = (zone) => clock.zonedDateTimeISO(zone).toPlainDate();
+  clock.plainTimeISO = (zone) => clock.zonedDateTimeISO(zone).toPlainTime();
 })()"""
 TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
 

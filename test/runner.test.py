@@ -853,7 +853,12 @@ class DatedPages(unittest.TestCase):
           Number(Date().split(' ')[3]),
           Number(format.format()),
           Number(format.formatToParts()[0].value),
+          Temporal.Now.instant().toZonedDateTimeISO('UTC').year,
+          Temporal.Now.zonedDateTimeISO().year,
+          Temporal.Now.plainDateTimeISO('Asia/Tokyo').year,
+          Temporal.Now.plainDateISO().year,
         ],
+        noon: Temporal.Now.plainTimeISO().hour,
         given: [new Date(2020, 1, 2).getFullYear(), Number(format.format(new Date(2020, 1, 2)))],
         kinds: [now instanceof Date, new Day() instanceof Day, Date.UTC(1970, 0, 2)],
       };
@@ -881,7 +886,8 @@ class DatedPages(unittest.TestCase):
         self.assertEqual(
             read,
             {
-                "years": [2027] * 7,
+                "years": [2027] * 11,
+                "noon": 12,
                 "given": [2020, 2020],
                 "kinds": [True, True, 86400000],
             },

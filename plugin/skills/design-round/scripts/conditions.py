@@ -155,7 +155,7 @@ def add_date(p):
         "--date",
         type=day,
         metavar="YYYY-MM-DD",
-        help="the day to show the page on, at noon; the machine's own time if not given",
+        help="the day to show the page on, at noon, a web worker's own code excepted; the machine's own time if not given",
     )
 
 

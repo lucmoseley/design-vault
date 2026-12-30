@@ -54,6 +54,7 @@ class Site(localhost.Quiet, http.server.BaseHTTPRequestHandler):
 
 OUT = ("--out", "{at}/out")
 NARROW = (*OUT, "--widths", "390-390")
+STATE, FLOW_RECORDS = "check-state.py", "check-flow.py --records"
 RUNS = {
     "check-measure.py": ("--widths", "390,1440"),
     "check-layout.py": (*NARROW, "--text", "zoom"),
@@ -66,9 +67,9 @@ RUNS = {
     "check-style.py": NARROW,
     "check-markup.py": OUT,
     "check-cross.py": OUT,
-    "check-state.py": OUT,
+    STATE: OUT,
     "check-flow.py": OUT,
-    "check-flow.py --records": (*OUT, "--parts", "{at}/parts.json"),
+    FLOW_RECORDS: (*OUT, "--parts", "{at}/parts.json"),
     "check-frames.py last": (*OUT, "--at", "#mover", "--asset", "{at}/asset.svg"),
     "check-frames.py hash": (*OUT, "--times", "0"),
     "probe.py": (*NARROW, "--table", "{at}/probe.table"),
@@ -97,8 +98,8 @@ def run(name, url, folder, *more):
 
 
 class PageDate(unittest.TestCase):
-    def test_every_page_a_script_opens_is_on_the_date_given_and_it_prints_it_928(self):
-        for name in RUNS:
+    def assert_dated(self, *names):
+        for name in names:
             with (
                 self.subTest(name),
                 tempfile.TemporaryDirectory() as folder,
@@ -111,6 +112,15 @@ class PageDate(unittest.TestCase):
                 self.assertRegex(said, rf"(?m)^ *shown on {DAY}; --date {DAY} shows")
                 self.assertEqual(set(Site.days), {"2027-1-20"}, said)
 
+    def test_every_page_the_state_check_opens_is_on_the_date_given_928(self):
+        self.assert_dated(STATE)
+
+    def test_every_page_the_flow_records_open_is_on_the_date_given_928(self):
+        self.assert_dated(FLOW_RECORDS)
+
+    def test_every_page_each_other_script_opens_is_on_the_date_given_928(self):
+        self.assert_dated(*(name for name in RUNS if name not in (STATE, FLOW_RECORDS)))
+
 
 if __name__ == "__main__":
-    unittest.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

@@ -91,10 +91,15 @@ const HEADING = 'h1, h2, h3, h4, h5, h6, [role=heading]';
 const MENU_ITEM = '[role=menuitem], [role=menuitemradio], [role=menuitemcheckbox]';
 const LABELLED = `${HEADING}, ${CONTROL}, ${MENU_ITEM}, a[href], [role=link], [role=tab], [role=switch], [role=checkbox],
   [role=radio], input[type=checkbox], input[type=radio], summary, label, legend`;
-const shown = (el) => el.checkVisibility({ opacityProperty: true, visibilityProperty: true });
+const boxOf = (el) => {
+  while (getComputedStyle(el).display === 'contents') el = el.parentElement;
+  return el;
+};
+const shown = (el) => boxOf(el).checkVisibility({ opacityProperty: true, visibilityProperty: true })
+  && getComputedStyle(el).visibility === 'visible';
 const drawn = (el) => {
   if (!shown(el)) return false;
-  const r = el.getBoundingClientRect();
+  const r = boxOf(el).getBoundingClientRect();
   return r.width > 0 && r.height > 0;
 };
 const place = (el) => {
