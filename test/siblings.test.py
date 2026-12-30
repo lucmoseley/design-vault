@@ -8,9 +8,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(
-    HERE, "..", "plugin", "skills", "design-round", "scripts", "siblings.py"
-)
+SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts")
+SCRIPT = os.path.join(SCRIPTS, "siblings.py")
 # A guess, unmeasured: one bare Python start that loads two empty files (#558).
 PROGRAM_RUN_S = 60
 spec = importlib.util.spec_from_file_location("siblings_under_test", SCRIPT)
@@ -106,37 +105,52 @@ class Load(unittest.TestCase):
         self.assertEqual(run.stdout.strip(), "True True")
 
 
+def threads_with_numpy_loaded(**limit):
+    kept = {k: v for k, v in os.environ.items() if k != "OPENBLAS_NUM_THREADS"}
+    run = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import siblings, numpy, os; print(len(os.listdir('/proc/self/task')))",
+        ],
+        cwd=SCRIPTS,
+        env=kept | limit,
+        capture_output=True,
+        text=True,
+        timeout=PROGRAM_RUN_S,
+    )
+    return run.stdout.strip(), run.stderr
+
+
+def packages_a_file_loads_first(source):
+    for node in ast.parse(source).body:
+        if isinstance(node, ast.Import):
+            yield from (alias.name.split(".")[0] for alias in node.names)
+        elif isinstance(node, ast.ImportFrom):
+            yield node.module.split(".")[0]
+
+
 class NumpyThreads(unittest.TestCase):
     def test_numpy_loaded_after_siblings_starts_no_threads_974(self):
-        run = subprocess.run(
-            [
-                sys.executable,
-                "-c",
-                "import siblings, numpy, os; print(len(os.listdir('/proc/self/task')))",
-            ],
-            cwd=os.path.dirname(SCRIPT),
-            env={k: v for k, v in os.environ.items() if k != "OPENBLAS_NUM_THREADS"},
-            capture_output=True,
-            text=True,
-            timeout=PROGRAM_RUN_S,
-        )
-        self.assertEqual((run.stdout.strip(), run.stderr), ("1", ""))
+        self.assertEqual(threads_with_numpy_loaded(), ("1", ""))
 
-    def test_every_program_imports_siblings_before_numpy_974(self):
+    def test_a_thread_count_set_outside_wins_974(self):
+        most = min(2, len(os.sched_getaffinity(0)))
+        self.assertEqual(
+            threads_with_numpy_loaded(OPENBLAS_NUM_THREADS="2"), (str(most), "")
+        )
+
+    def test_every_program_imports_siblings_before_numpy_or_scipy_974(self):
         read = []
-        for path in glob.glob(os.path.join(os.path.dirname(SCRIPT), "*.py")):
+        for path in glob.glob(os.path.join(SCRIPTS, "*.py")):
             with open(path, encoding="utf8") as fh:
                 source = fh.read()
-            names = [
-                a.name
-                for node in ast.parse(source).body
-                if isinstance(node, ast.Import)
-                for a in node.names
-            ]
-            if "__main__" not in source or "numpy" not in names:
+            names = list(packages_a_file_loads_first(source))
+            loads = [names.index(n) for n in ("numpy", "scipy") if n in names]
+            if "__main__" not in source or not loads:
                 continue
             read.append(os.path.basename(path))
-            self.assertIn("siblings", names[: names.index("numpy")], path)
+            self.assertIn("siblings", names[: min(loads)], path)
         self.assertIn("check-access.py", read)
 
 
