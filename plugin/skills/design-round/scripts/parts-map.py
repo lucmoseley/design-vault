@@ -693,7 +693,7 @@ def mapped(browser, at):
             unopened += [u for u in unread if u not in unopened]
         parts = number(found)
         for (page, paths), (name, got) in zip(pages, found, strict=True):
-            draw_keys(page, at.out, name, ids_at(parts, got), paths)
+            draw_keys(page, at.out, name, ids_at(parts, got), paths=paths)
         return found, unopened
 
 
@@ -717,7 +717,7 @@ def listed_in_every_state(page, name, paths):
     return got, unread
 
 
-def draw_keys(page, out, name, listed, paths):
+def draw_keys(page, out, name, listed, *, paths):
     def draw(image):
         boxes = [[i, p["box"]] for i, p in listed if p.get("image") == image]
         page.evaluate(KEY_JS, boxes)
