@@ -392,7 +392,8 @@ MARK_JS = (
     const held = marks.length > 1 ? marks : patterned;
     const holdsAll = (k) => held.length > 0 && held.every((o) => o === marks[k] ||
       (marks[k].rect[0] <= o.rect[0] && marks[k].rect[1] <= o.rect[1] && marks[k].rect[2] >= o.rect[2] && marks[k].rect[3] >= o.rect[3]));
-    const kept = marks.filter((_, k) => !holdsAll(k));
+    const isLine = (m) => !m.bounded && m.el.matches('line, polyline, path');
+    const kept = marks.filter((m, k) => isLine(m) || !holdsAll(k));
     c.setAttribute('data-contrast-chart', '');
     const first = window.__contrastMarks.length;
     window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke, unneeded: m.unneeded })));
@@ -512,6 +513,36 @@ MARKS_JS = r"""
   });
 }
 """.replace("ID_BLUE", str(ID_BLUE))
+# #848
+PIN_JS = r"""
+() => {
+  const boxes = new Set();
+  for (const c of document.querySelectorAll('[data-contrast-chart]')) {
+    boxes.add(c.parentElement).add(c);
+    for (const svg of c.querySelectorAll('svg')) if (!svg.parentElement.closest('svg')) boxes.add(svg);
+  }
+  const sized = [...boxes].map((el) => [el, el.getBoundingClientRect()]);
+  window.__contrastPinned = sized.map(([el, r]) => {
+    const was = { el, style: el.getAttribute('style'), declared: el.style.cssText };
+    const px = { width: r.width, height: r.height };
+    for (const [side, v] of Object.entries(px))
+      for (const p of [side, `min-${side}`, `max-${side}`]) el.style.setProperty(p, `${v}px`, 'important');
+    el.style.setProperty('box-sizing', 'border-box', 'important');
+    el.style.setProperty('flex', 'none', 'important');
+    return was;
+  });
+}
+"""
+UNPIN_JS = r"""
+() => {
+  for (const { el, style, declared } of window.__contrastPinned) {
+    if (style === null) { el.removeAttribute('style'); continue; }
+    el.style.cssText = declared;
+    if (el.getAttribute('style') !== style) el.setAttribute('style', style);
+  }
+}
+"""
+ATTACHED_JS = "() => window.__contrastMarks.map((m) => m.el.isConnected)"
 CHART_CSS = "[data-contrast-chart], [data-contrast-chart] * { opacity: 1 !important; }"
 LABEL_CSS = (
     prelude.text_css("transparent")
@@ -713,6 +744,8 @@ def _chart_faults(chart, shots, table):
         _mark_pixels(maths.window(shot, box), ground_px, marks)
         for shot in (shots.every, shots.needed)
     )
+    if marks and not any((owner >= 0).any() for owner, _ in (every, needed)):
+        return None
     ground_px = ground_px.astype(float)
     out, exempt, readings = [], [], []
     for k, mark in marks.items():
@@ -1076,6 +1109,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
             "vault.forced-colours-edge",
         )
     )
+    page.evaluate(prelude.labelled_js(PIN_JS))
     photo.faults.extend(got["dots"])
     for d in got["strayDots"]:
         for q, left in (
@@ -1186,13 +1220,25 @@ def measure(page, table, *, parts, absent, texts, fresh):
                 if any(m["unneeded"] for c in measured_charts for m in c["marks"]):
                     needed = shot("needed")
             shots = _ChartShots(every, needed, shot("hide"))
+        attached = page.evaluate(ATTACHED_JS)
         for c in measured_charts:
             if len({shot.shape for shot in shots}) > 1:
                 chart_q.unmeasured.append(
                     f"{c['subject']} changed size between its shots"
                 )
                 continue
-            faults, exempt, read = _chart_faults(c, shots, table)
+            if not all(attached[m["index"]] for m in c["marks"]):
+                chart_q.unmeasured.append(
+                    f"{c['subject']} had marks replaced by the page between its shots, so they were not read"
+                )
+                continue
+            found = _chart_faults(c, shots, table)
+            if found is None:
+                chart_q.unmeasured.append(
+                    f"{c['subject']} shows none of its marks in its shots, so they were not read"
+                )
+                continue
+            faults, exempt, read = found
             chart_q.faults.extend(faults)
             chart_q.exempt.extend(
                 {
@@ -1202,6 +1248,8 @@ def measure(page, table, *, parts, absent, texts, fresh):
                 for e in exempt
             )
             readings.extend(read)
+
+    page.evaluate(prelude.labelled_js(UNPIN_JS))
 
     if got["forced"]:
         page.emulate_media(forced_colors="active")
