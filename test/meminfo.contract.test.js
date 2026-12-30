@@ -10,7 +10,7 @@ const { fakeMeminfo, meminfoLine } = require("./meminfo-fake");
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), "meminfo-contract-"));
 after(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-const availableMb = (file) => spawnSync("bash", ["-c", 'set -u; source "$0"; available_mb', path.join(__dirname, "lane-readers.sh")],
+const readAvailableMb = (file) => spawnSync("bash", ["-c", 'set -u; source "$0"; available_mb', path.join(__dirname, "lane-readers.sh")],
   { encoding: "utf8", env: { ...process.env, VAULT_MEMINFO: file } });
 
 test("the kernel's MemAvailable line has the fake's shape, and run-lanes reads each as its kB over 1024", () => {
@@ -22,7 +22,7 @@ test("the kernel's MemAvailable line has the fake's shape, and run-lanes reads e
   assert.equal(meminfoLine("MemAvailable", kb), line);
   const mb = Math.floor(kb / 1024);
   for (const file of [snapshot, fakeMeminfo(dir, mb)]) {
-    const r = availableMb(file);
+    const r = readAvailableMb(file);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(r.stdout, `${mb}\n`, file);
   }

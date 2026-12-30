@@ -25,7 +25,7 @@ function stringValues(value) {
 
 const readable = (file, raw) => (file.endsWith(".json") ? stringValues(JSON.parse(raw)).join("\n") : raw);
 
-function scannedFiles(root) {
+function readScannedFiles(root) {
   const out = [];
   const walk = (rel) => {
     for (const entry of fs.readdirSync(path.join(root, rel), { withFileTypes: true })) {
@@ -109,7 +109,7 @@ function copies(files) {
 }
 
 const VAULT_STORE = "plugin/skills/design-critique/rules/";
-const tree = scannedFiles(ROOT);
+const tree = readScannedFiles(ROOT);
 const textOf = (files, file) => files.find((f) => f.file === file).text;
 const fileAndId = (found) => found.map((c) => [c.file, c.id]);
 const vaultQuestions = tree.filter((f) => f.file.startsWith(VAULT_STORE)).flatMap((f) => parseGate(f.text).questions);

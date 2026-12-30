@@ -142,7 +142,7 @@ function repoOf(file) {
 // git 2.45 prints %cI's zero offset as Z, not +00:00: https://github.com/git/git/blob/v2.45.0/Documentation/RelNotes/2.45.0.txt
 const commitTime = (seconds) => new Date(Number(seconds) * 1000).toISOString().replace(".000Z", "Z");
 
-function lastCommitted(file) {
+function readLastCommitted(file) {
   const git = repoOf(file);
   const seconds = git && git("log", "-1", "--format=%ct", "--", path.basename(file)).trim();
   return seconds ? commitTime(seconds) : null;
@@ -156,12 +156,12 @@ const gateRecords = (texts) =>
     .sort()
     .join("\n");
 
-function lastGateChange(file, since) {
+function readLastGateChange(file, since) {
   const git = repoOf(file);
   if (!git) return null;
   const name = path.basename(file);
   const blobs = new Map();
-  const records = (commit) =>
+  const readRecords = (commit) =>
     commit
       ? gateRecords(
           git("ls-tree", "-r", "-z", commit, "--", name)
@@ -181,7 +181,7 @@ function lastGateChange(file, since) {
     .map((line) => line.split("\t"))
     .map(([commit, parents, seconds]) => [commit, parents, commitTime(seconds)])
     .filter(([, , time]) => Date.parse(time) > Date.parse(since));
-  for (const [commit, parents, time] of commits) if (records(commit) !== records(parents.split(" ")[0])) return time;
+  for (const [commit, parents, time] of commits) if (readRecords(commit) !== readRecords(parents.split(" ")[0])) return time;
   return null;
 }
 
@@ -207,12 +207,12 @@ function calibrationReasons(text, calibrationText, options) {
     else if (options.model !== last.model) reasons.push(`the critics' model is ${options.model}, and the last run's was ${last.model}`);
   }
   read(() => {
-    const landed = lastCommitted(path.join(__dirname, CALIBRATION_LOG));
+    const landed = readLastCommitted(path.join(__dirname, CALIBRATION_LOG));
     if (!landed) return;
     const gate = path.join(__dirname, VAULT_STORE);
     for (const file of [...(fs.existsSync(gate) ? [gate] : []), ...options.gate.map((f) => path.resolve(f))]) {
       read(() => {
-        const changed = lastGateChange(file, landed);
+        const changed = readLastGateChange(file, landed);
         if (changed) reasons.push(`${path.relative(process.cwd(), file) || file} changed at ${changed}, after the last run was logged`);
       });
     }

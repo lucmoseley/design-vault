@@ -7,7 +7,7 @@ const { test } = require("node:test");
 const ROOT = path.join(__dirname, "..");
 const SCRIPT = path.join(ROOT, "plugin", "skills", "design-round", "scripts", "gate.js");
 const FORM = path.join(ROOT, "plugin", "skills", "design-round", "scripts", "gate-form.js");
-const { STORE: VAULT_GATE, RECORD_COUNT, storeRecords } = require("./rule-store.js");
+const { STORE: VAULT_GATE, RECORD_COUNT, readStoreRecords } = require("./rule-store.js");
 const FIXTURES = path.join(__dirname, "fixtures", "gate");
 
 const check = (...files) => {
@@ -22,7 +22,7 @@ test("the vault's store of rule records passes", () => {
 });
 
 test("a live record outside the pinned gate map that is not the builder's or the whole-page critic's fails, and so does a pinned record gone missing or moved to another answerer", () => {
-  const records = storeRecords().filter((q) => q.fields.status.value === "live").map((q) => [q.id, q.fields["answered-by"].value]);
+  const records = readStoreRecords().filter((q) => q.fields.status.value === "live").map((q) => [q.id, q.fields["answered-by"].value]);
   const others = records.filter(([, a]) => !["script", "code", "look"].includes(a));
   assert.deepEqual(others.filter(([, a]) => !["builder", "whole-page"].includes(a)), []);
   assert.deepEqual(Object.fromEntries(records.filter((r) => !others.includes(r))), {
@@ -472,7 +472,7 @@ test("a live record outside the pinned gate map that is not the builder's or the
 });
 
 test("each record gives its stage and names its script exactly where a script answers it, a script owed only on a staged record", () => {
-  const records = storeRecords();
+  const records = readStoreRecords();
   assert.equal(records.length, RECORD_COUNT);
   for (const q of records) {
     const f = (name) => q.fields[name]?.value;
@@ -543,7 +543,7 @@ test("a project's questions with the eight fields alone pass beside the store, t
 
 test("each of the six precedence levels resolves, and level 0 does not", () => {
   const { checkGates } = require(FORM);
-  const text = require("node:fs").readFileSync(path.join(FIXTURES, "bad-level.md"), "utf8");
+  const text = require("node:fs").readFileSync(path.join(__dirname, "fixtures", "gate", "bad-level.md"), "utf8");
   for (let n = 0; n <= 7; n++) {
     const { faults } = checkGates([{ file: "g.md", text: text.replace("level 7", `level ${n}`) }]);
     assert.equal(faults.length, n >= 1 && n <= 6 ? 0 : 1, `level ${n}`);
