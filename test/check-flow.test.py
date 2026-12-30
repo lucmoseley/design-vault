@@ -2338,33 +2338,40 @@ class MorphPages(unittest.TestCase):
         proc, data, _ = run("morph-hold-starved.html")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         [p] = data["pauses"]
-        self.assertGreaterEqual(p["start"] - data["first_move_ms"], 500 - 150)
-        self.assertGreaterEqual(p["end"] - p["start"], 600 - 150)
+        slack = 150  # guess, #759
+        self.assertGreaterEqual(p["start"] - data["first_move_ms"], 500 - slack)
+        self.assertGreaterEqual(p["end"] - data["first_move_ms"], 1100 - slack)
+        self.assertGreaterEqual(p["end"] - p["start"], 600 - slack)
         self.assertGreaterEqual(data["length_ms"], 1600 - 120)
 
     def test_a_morph_whose_next_frame_is_late_is_not_settled_812(self):
-        def status(frames_since_write):
-            def work(shared):
-                with (
-                    runner.chromium(launch=shared) as browser,
-                    runner.new_context(browser) as context,
-                ):
-                    page = context.new_page()
-                    page.evaluate(
-                        """(since) => {
-                          const log = [{ frame: 7 - since }];
-                          window.__flow = { frame: 7, firstFrame: -1e6, lastNew: -1e6, lastPageFrame: 7,
-                            seen: new Map(), pending: new Map(), rewrites: new Map(),
-                            morphs: new Map([[document.body, log]]), scan() {} };
-                        }""",
-                        frames_since_write,
-                    )
-                    return page.evaluate(flow.STATUS_JS)
+        def work(shared):
+            with (
+                runner.chromium(launch=shared) as browser,
+                runner.new_context(browser) as context,
+            ):
+                context.add_init_script(flow.COLLECTOR_JS)
+                page = context.new_page()
+                page.goto("data:text/html,<svg><path/></svg>")
+                return page.evaluate(
+                    """async () => {
+                      const status = """
+                    + flow.STATUS_JS
+                    + """;
+                      const frame = () => new Promise(requestAnimationFrame);
+                      await frame();
+                      document.querySelector('path').setAttribute('d', 'M 0 0');
+                      await null;
+                      const written = status();
+                      await frame();
+                      await frame();
+                      return [written, status()];
+                    }"""
+                )
 
-            return flow.pace.settled(bounded(work), 300)
-
-        self.assertFalse(status(0))
-        self.assertTrue(status(1))
+        written, later = bounded(work)
+        self.assertFalse(pace.settled(written, 0))
+        self.assertTrue(pace.settled(later, 0))
 
     def test_a_load_that_drops_frames_is_measured_again(self):
         proc, data, _ = run("morph-stall-once.html")
