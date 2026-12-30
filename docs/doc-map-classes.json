@@ -785,6 +785,15 @@
 		"consumes": null,
 		"reader": "both"
 	},
+	"docs/research/text-column-gaps.md": {
+		"section": "Research notes",
+		"class": "free-edit",
+		"classQualifier": null,
+		"role": "What Material, Carbon and Müller-Brockmann say about gutters against margins, and that the limit `vault.text-tracks` holds is the founder's ruling (#824)",
+		"route": null,
+		"consumes": null,
+		"reader": "both"
+	},
 	"docs/research/text-presentation.md": {
 		"section": "Research notes",
 		"class": "free-edit",
