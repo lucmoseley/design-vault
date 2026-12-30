@@ -1,0 +1,28 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated tests</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  td, .row, p, button { padding: 12px }
+  .row { cursor: pointer }
+</style>
+<div class="row" data-act="open">Closest</div>
+<div class="row" data-go="rooms">Dataset</div>
+<div class="row pick">Class list</div>
+<div class="row match">Matches</div>
+<div class="row" data-get="1">Get attribute</div>
+<div class="row" data-has="">Has attribute</div>
+<div class="row" data-later="1">Async</div>
+<button>Add a hostel</button>
+<script>
+  for (const type of ['error', 'unhandledrejection']) addEventListener(type, () => document.querySelectorAll('.row').forEach((r) => r.remove()));
+  const open = (e) => e.target.remove();
+  document.addEventListener('click', (e) => { const row = e.target.closest('[data-act]'); if (row) row.remove(); });
+  document.addEventListener('click', (e) => { if (e.target.dataset.go) open(e); });
+  document.addEventListener('click', (e) => { if (e.target.classList.contains('pick')) open(e); });
+  addEventListener('click', (e) => { if (e.target.matches('.match')) open(e); });
+  document.addEventListener('mousedown', (e) => { if (e.target.getAttribute('data-get')) open(e); });
+  document.body.addEventListener('pointerup', (e) => { if (e.target.hasAttribute('data-has')) open(e); });
+  document.addEventListener('click', async (e) => { if (e.target.closest('[data-later]')) open(e); });
+</script>

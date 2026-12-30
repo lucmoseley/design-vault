@@ -37,6 +37,12 @@ RUNS = (
     "details-closed",
     "details-open",
     "details-route",
+    "delegated-table",
+    "delegated-pane",
+    "delegated-tests",
+    "delegated-menu",
+    "delegated-above",
+    "delegated-leaves",
 )
 SERVED = ("held", "late", "tall", "idle-listener")
 PARALLEL = 4  # guess, #863
@@ -341,6 +347,79 @@ class ClickableCard(unittest.TestCase):
         self.assertEqual(
             by_text(self.found)["Open every day"]["listed"], ["cursor: pointer"]
         )
+
+
+class Delegated(unittest.TestCase):  # #925
+    def actable(self, name):
+        code, out, err, found, _ = DONE[name]
+        self.assertEqual(code, 0, out + err)
+        return {p["text"]: p["actable"] for p in found["parts"]}
+
+    def test_a_button_in_a_row_a_table_s_listener_acts_on_fails(self):
+        code, out, err, found, _ = DONE["delegated-table"]
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(
+            faults(found),
+            [
+                (
+                    'p3 (button, "Delete")',
+                    'is nested inside p2 (click handler on tr, "Hostel A Delete")',
+                    ["desktop", "phone"],
+                )
+            ],
+        )
+
+    def test_a_pane_s_rows_can_be_acted_on_and_its_boxes_cannot(self):
+        self.assertEqual(
+            self.actable("delegated-pane"),
+            {
+                "Hostel A": True,
+                "Hostel B": True,
+                "Add a hostel": True,
+                "Breakfast is included.": False,
+                "Open every day": False,
+            },
+        )
+
+    def test_each_kind_of_test_a_handler_above_makes_counts(self):
+        self.assertEqual(
+            self.actable("delegated-tests"),
+            dict.fromkeys(
+                [
+                    "Closest",
+                    "Dataset",
+                    "Class list",
+                    "Matches",
+                    "Get attribute",
+                    "Has attribute",
+                    "Async",
+                    "Add a hostel",
+                ],
+                True,
+            ),
+        )
+
+    def test_a_menu_an_outside_click_closes_is_no_part(self):
+        self.assertEqual(
+            self.actable("delegated-menu"), {"Rooms": True, "Book a bed": True}
+        )
+
+    def test_what_a_handler_matches_above_its_own_listener_is_not_acted_on(self):
+        self.assertEqual(
+            self.actable("delegated-above"),
+            {"on the map": True, "Book a bed": True},
+        )
+
+    def test_a_handler_that_navigates_leaves_the_map_whole_and_unclicked(self):
+        self.assertEqual(
+            self.actable("delegated-leaves"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Elsewhere", "Add a hostel"], True),
+        )
+        *_, out = DONE["delegated-leaves"]
+        for width in ("desktop", "phone"):
+            with Image.open(os.path.join(out, f"key-{width}.png")) as png:
+                drawn = {c for _, c in png.convert("RGB").getcolors(1 << 24)}
+            self.assertNotIn((0, 200, 83), drawn, width)
 
 
 class ClosedDetails(unittest.TestCase):  # #869

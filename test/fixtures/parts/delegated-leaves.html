@@ -1,0 +1,20 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated leaves</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  td, .row, p, button { padding: 12px }
+  .row { cursor: pointer }
+</style>
+<div id="list">
+  <div class="row" data-act="open">Hostel A</div>
+  <div class="row" data-act="open">Hostel B</div>
+</div>
+<p id="away">Elsewhere</p>
+<button>Add a hostel</button>
+<script>
+  document.addEventListener('click', () => { document.documentElement.style.background = 'rgb(0, 200, 83)'; });
+  document.getElementById('list').addEventListener('click', (e) => { if (e.target.closest('[data-act]')) location.href = 'pill.html'; });
+  document.getElementById('away').addEventListener('click', () => { location.href = 'pill.html'; });
+</script>
