@@ -1646,6 +1646,11 @@ def loop_end_check(open_page, at, values, phone):
     return {"loop-end": records.Answer(faults, bool(loops), "; ".join(why) or None)}
 
 
+def _matched(entered, how):
+    asked = [entered, "reduced_motion" in how.get("extra", {})]
+    return lambda page: page.evaluate(motion_access.MATCHED_JS, asked)
+
+
 def entrance_check(open_page, at, values, phone):
     asked = [REWRITE_FRAMES, motion_access.ENTRANCE_RUNS, at.parts.get("carousel")]
     page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
@@ -1657,8 +1662,7 @@ def entrance_check(open_page, at, values, phone):
         return {"entrance": records.Answer([], False, None)}
     faults, why = [], []
     shown = "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start"
-    replays = []
-    for when, how, fix in (
+    replays = (
         ("with script off", {"extra": {"java_script_enabled": False}}, shown),
         (
             "with every animation and transition removed",
@@ -1670,18 +1674,15 @@ def entrance_check(open_page, at, values, phone):
             {"extra": {"reduced_motion": "reduce"}, "init": [motion_access.LOG_INIT]},
             "show the part when the entrance is skipped",
         ),
-    ):
-        got = []
-        asked = [entered, "reduced_motion" in how.get("extra", {})]
-
-        def read(page, got=got, asked=asked):
-            got[:] = page.evaluate(motion_access.MATCHED_JS, asked)
-
-        replays.append((open_page(at.viewport_size, **how), read, got, when, fix))
-    motion_access.sweep_together(
-        [(page, read) for page, read, *_ in replays], SETTLE_MS
     )
-    for _, _, got, when, fix in replays:
+    read = motion_access.sweep_together(
+        (
+            (open_page(at.viewport_size, **how), _matched(entered, how))
+            for _, how, _ in replays
+        ),
+        SETTLE_MS,
+    )
+    for (when, _, fix), got in zip(replays, read, strict=True):
         short, absent = motion_access.entrance_faults(entered, got, when, fix)
         faults += short
         if absent:
