@@ -258,34 +258,33 @@
  },
  "WE1's findings on clean pages, judged": {
   "r1-v5": {
-   "look": {
-    "real": 29,
-    "invented": 3,
-    "out-of-scope": 1
-   },
    "gate question": {
     "real": 5,
     "invented": 2
+   },
+   "other": {
+    "real": 29,
+    "invented": 3,
+    "out-of-scope": 1
    }
   },
   "r2-v7": {
-   "look": {
-    "real": 23,
-    "invented": 2
-   },
    "gate question": {
-    "real": 13,
-    "invented": 3
+    "real": 4
+   },
+   "other": {
+    "real": 32,
+    "invented": 5
    }
   },
   "manta-rank": {
-   "look": {
-    "real": 19,
-    "out-of-scope": 1
-   },
    "gate question": {
     "real": 2,
     "invented": 1
+   },
+   "other": {
+    "real": 19,
+    "out-of-scope": 1
    }
   }
  }
