@@ -56,11 +56,13 @@ READS, one value per element:
   letters              how many letters its text holds, in any script
   drawn-text           the text of it that is drawn: none of what a hidden,
                        clipped-away or closed element holds, nothing set at no
-                       size or off the page's left or top, and no character that
+                       size or, in left-to-right text, off the page's left, and no character that
                        draws nothing, such as a zero-width space or soft hyphen
   text-edge            where its text-align puts its lines: left or right for
-                       start and end by the direction of the table it sits in,
-                       else its own; any other value as it is
+                       start and end, by the direction of the table it sits in
+                       where its text has a letter, else its own; any other
+                       value as it is
+  text-side            text-edge as that table's start or end
   column-share:REGEX   of the other one-column td cells in its table column
                        that draw a letter or a digit, the share whose
                        drawn-text matches REGEX, the least over the columns it
@@ -271,6 +273,7 @@ KEYWORD_READS = (
     "text",
     "drawn-text",
     "text-edge",
+    "text-side",
     "letters",
     "tag",
     "lang",
@@ -327,6 +330,7 @@ TEXT_READS = (
     "text",
     "drawn-text",
     "text-edge",
+    "text-side",
     "tag",
     "lang",
     "media",
@@ -1185,7 +1189,8 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     const range = document.createRange();
     range.selectNodeContents(node);
     const r = range.getBoundingClientRect();
-    return r.width > 0 && r.height > 0 && r.right + scrollX > 0 && r.bottom + scrollY > 0;
+    const reachable = r.right + scrollX > 0 || getComputedStyle(node.parentElement).direction === 'rtl';
+    return r.width > 0 && r.height > 0 && reachable;
   };
   const drawnText = (el) => {
     if (texts.has(el)) return texts.get(el);
@@ -1210,11 +1215,20 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     return texts.get(el);
   };
   const plainAlign = (value) => value.replace(/^-webkit-(?=(left|right|center)$)/, '');
+  const sidesOf = (direction) => (direction === 'rtl' ? ['right', 'left'] : ['left', 'right']);
+  const tableSides = (el, cs) => {
+    const table = el.closest('table');
+    return sidesOf((table ? getComputedStyle(table) : cs).direction);
+  };
   const textEdge = (el, cs) => {
     const value = plainAlign(cs.textAlign);
-    const table = el.closest('table');
-    const [start, end] = (table ? getComputedStyle(table) : cs).direction === 'rtl' ? ['right', 'left'] : ['left', 'right'];
+    const [start, end] = /\p{L}/u.test(drawnText(el)) ? tableSides(el, cs) : sidesOf(cs.direction);
     return { start, end }[value] ?? value;
+  };
+  const textSide = (el, cs) => {
+    const edge = textEdge(el, cs);
+    const [start, end] = tableSides(el, cs);
+    return { [start]: 'start', [end]: 'end' }[edge] ?? edge;
   };
   const tallyOf = (table, pattern) => {
     const kept = tallies.get(table) ?? tallies.set(table, new Map()).get(table);
@@ -1265,6 +1279,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       case 'text': return { value: (target.innerText ?? target.textContent ?? '').replace(/\s+/g, ' ').trim() };
       case 'drawn-text': return { value: drawnText(target) };
       case 'text-edge': return { value: textEdge(target, tcs) };
+      case 'text-side': return { value: textSide(target, tcs) };
       case 'column-share': return { value: columnShare(target, read.name) };
       case 'letters': return { value: ((target.innerText ?? target.textContent ?? '').match(/\p{L}/gu) ?? []).length };
       case 'tag': return { value: target.tagName.toLowerCase() };
