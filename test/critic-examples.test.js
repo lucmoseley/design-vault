@@ -53,7 +53,7 @@ test("each critic gets as many kept entries as rejected, alternating, ten in all
   const r = run([...many("kept", 20), ...many("rejected", 40)]);
   assert.equal(r.status, 0, r.err);
   const sets = parseSets(r.out);
-  assert.deepEqual(Object.keys(sets), ["a", "b", "c"]);
+  assert.deepEqual(Object.keys(sets), ["a", "b"], "the gate critic and the whole-page critic");
   for (const [critic, set] of Object.entries(sets)) {
     assert.equal(set.length, 10, critic);
     assert.equal(set.filter((e) => e.stance === "kept").length, 5, critic);
@@ -64,14 +64,13 @@ test("each critic gets as many kept entries as rejected, alternating, ten in all
   assert.match(r.out, /from 20 kept and 40 rejected mmm-infra entries: 5 of each per critic\./);
 });
 
-test("the critics' sets are disjoint where each stance holds three critics' share, and still differ where it holds less", () => {
+test("the critics' sets are disjoint where each stance holds every critic's share, and still differ where it holds less", () => {
   const full = parseSets(run([...many("kept", 15), ...many("rejected", 15)]).out);
-  const seen = [full.a, full.b, full.c].flatMap(wordsOf);
-  assert.equal(new Set(seen).size, 30, "fifteen of each stance, five to each critic, none twice");
+  const seen = [full.a, full.b].flatMap(wordsOf);
+  assert.equal(new Set(seen).size, 20, "fifteen of each stance, five to each critic, none twice");
 
   const some = parseSets(run([...many("kept", 8), ...many("rejected", 8)]).out);
   assert.notDeepEqual(wordsOf(some.a), wordsOf(some.b));
-  assert.notDeepEqual(wordsOf(some.b), wordsOf(some.c));
   for (const set of Object.values(some)) assert.equal(new Set(wordsOf(set)).size, 10, "no entry twice in one set");
 });
 

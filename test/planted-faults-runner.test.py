@@ -454,9 +454,8 @@ ANSWERING = """
 import json, pathlib, sys
 gate = pathlib.Path(sys.argv[1]) / "gate"
 name, = json.loads((gate / "plain-round.json").read_text())["candidates"]
-for c in "abc":
-    said = {"answers": {name: {"by": c}}, "clashes": []}
-    (gate / f"critic-{c}-{sys.argv[3]}.json").write_text(json.dumps(said))
+said = {"answers": {name: {"by": pathlib.Path(sys.argv[1]).name}}, "clashes": []}
+(gate / f"critic-a-{sys.argv[3]}.json").write_text(json.dumps(said))
 """
 FILLING = """
 import importlib.util, pathlib, sys
@@ -470,7 +469,7 @@ inputs = g.read_inputs(folder, told)
 asked = g.entries_of((folder / "gate/look-3.txt").read_text())
 assert not g.by_hand(asked, {}, [])
 work = folder / "work"
-g.fill(folder, told, inputs, work, group=list(told["candidates"]), asked=asked, letter="a", end="-3")
+g.fill(folder, told, inputs, work, group=list(told["candidates"]), asked=asked, end="-3")
 print(*(f.relative_to(work) for f in work.rglob("*")))
 """
 LEAVING = """
@@ -530,7 +529,7 @@ class GateFacts(unittest.TestCase):
         for name in names:
             self.make_packet(name)
         group = [self.runner.CID[name] for name in names]
-        folder, called = self.runner.round_folder(1, load, n, group)
+        folder, called = self.runner.round_folder(1, load, n, group, critic="a")
         given = json.loads((folder / "gate/gate-round.json").read_text())
         return folder, [called[c] for c in group], given
 

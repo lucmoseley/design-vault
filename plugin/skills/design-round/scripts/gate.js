@@ -11,8 +11,10 @@ const [LAW_LEVEL, PROJECT_LEVEL, EVIDENCE_LEVEL] = [1, 2, 3];
 const CANNOT_MEASURE = "cannot measure";
 const MEASURED = ["pass", "fail", CANNOT_MEASURE];
 const LOOKED = ["yes", "no", "unsure"];
+const TALLY_CRITICS = 1; // ruling:R963-1
 // #154
-const CRITIC_COUNT = 3;
+const RECHECK_CRITICS = 3;
+const UNSETTLED_EXIT = 3;
 const PARTS_QUESTION = "vault.affordance";
 const MINOR = /^minor:/i;
 const OTHERS = "others";
@@ -301,6 +303,8 @@ function criticFaults(list, answers, critic, maps, pass) {
   return faults;
 }
 
+const gateVerdict = ([{ answer }]) => (answer === "yes" ? "pass" : "settle"); // ruling:R963-1
+
 function panelVerdict(looked) {
   const all = (answer) => looked.every((l) => l.answer === answer);
   return all("yes") ? "pass" : all("no") ? "fault" : "split";
@@ -308,15 +312,15 @@ function panelVerdict(looked) {
 
 const settleKey = (...at) => at.join("\u0000");
 
-function lookVerdict(looked, settled) {
-  const panel = panelVerdict(looked);
+function lookVerdict(looked, settled, read) {
+  const panel = read(looked);
   return { verdict: settled ? SETTLE_VERDICT[settled.answer] : panel, panel, settled };
 }
 
-function verdictOf(q, measured, look, settled) {
+function verdictOf(q, measured, look, settled, read) {
   if (measured && measured.answer !== CANNOT_MEASURE) return { q, verdict: measured.answer === "pass" ? "pass" : "fault", measured };
   const looked = look();
-  return { q, ...lookVerdict(looked, settled), measured, looked };
+  return { q, ...lookVerdict(looked, settled, read), measured, looked };
 }
 
 function tallyGates(list, answers, critics, maps, settled, pass) {
@@ -324,7 +328,7 @@ function tallyGates(list, answers, critics, maps, settled, pass) {
     const rows = [...list.look, ...list.answered].filter((q) => inPass(pass, q, answers[candidate][q.id])).map((q) =>
       q.id === PARTS_QUESTION
         ? affordanceRow(q, candidate, critics, maps[candidate], settled)
-        : verdictOf(q, answers[candidate][q.id], () => critics.map(({ name, answers: given }) => ({ name, ...given[candidate][q.id] })), settled.get(settleKey(candidate, q.id))),
+        : verdictOf(q, answers[candidate][q.id], () => critics.map(({ name, answers: given }) => ({ name, ...given[candidate][q.id] })), settled.get(settleKey(candidate, q.id)), gateVerdict),
     );
     return { candidate, rows };
   });
@@ -332,13 +336,19 @@ function tallyGates(list, answers, critics, maps, settled, pass) {
 
 const cellsOf = ({ parts, offKey }) => [...parts.map((r) => r.cell), offKey?.verdict === "fault" ? "false" : offKey?.verdict];
 
+function partCell(p, answer, settled) { // ruling:R963-1
+  if (p.dead) return "dead";
+  const looks = { yes: true, no: false }[answer] ?? null;
+  if (!settled) return looks === p.actable ? "pass" : "settle";
+  if (looks === null) return "founder";
+  return looks === p.actable ? "pass" : p.actable ? "hidden" : "false";
+}
+
 function affordanceRow(q, candidate, critics, map, settled) {
   const parts = map.map((p) => {
     const looked = critics.map(({ name, answers: given }) => ({ name, ...given[candidate][q.id].parts[p.id] }));
-    const { verdict, panel, settled: settle } = lookVerdict(looked, settled.get(settleKey(candidate, q.id, p.id)));
-    const looks = { pass: true, fault: false }[verdict] ?? null;
-    const cell = p.dead ? "dead" : looks === null ? verdict : looks === p.actable ? "pass" : p.actable ? "hidden" : "false";
-    return { p, looked, looks, panel, settled: settle, cell };
+    const settle = settled.get(settleKey(candidate, q.id, p.id));
+    return { p, looked, settled: settle, cell: partCell(p, (settle ?? looked[0]).answer, settle) };
   });
   for (const r of parts) {
     const twin = r.cell === "hidden" && r.p.href && parts.find((o) => o.p.href === r.p.href && o.cell === "pass" && o.p.actable);
@@ -346,16 +356,16 @@ function affordanceRow(q, candidate, critics, map, settled) {
   }
   const unlisted = critics.flatMap(({ name, answers: given }) => given[candidate][q.id].unlisted.map((line) => ({ name, line })));
   const settle = settled.get(settleKey(candidate, q.id, UNLISTED));
-  const offKey = unlisted.length ? { verdict: settle ? OFF_KEY_VERDICT[settle.answer] : "split", settled: settle } : null;
+  const offKey = unlisted.length ? { verdict: settle ? OFF_KEY_VERDICT[settle.answer] : "settle", settled: settle } : null;
   const cells = new Set(cellsOf({ parts, offKey }));
-  const verdict = ["hidden", "false", "dead"].some((c) => cells.has(c)) ? "fault" : ["split", "founder"].find((v) => cells.has(v)) ?? "pass";
+  const verdict = ["hidden", "false", "dead"].some((c) => cells.has(c)) ? "fault" : ["settle", "founder"].find((v) => cells.has(v)) ?? "pass";
   return { q, verdict, parts, unlisted, offKey };
 }
 
 function settleKeys(results, recheck) {
   const owed = new Map();
   const open = new Map();
-  const add = (key, what, split) => (split ? [owed, open] : [open]).forEach((m) => m.set(key, what));
+  const add = (key, what, due) => (due ? [owed, open] : [open]).forEach((m) => m.set(key, what));
   for (const { candidate, rows, faults, others } of results) {
     if (recheck) {
       for (const f of faults) if (f.looked && !f.deadParts) add(settleKey(candidate, f.q.id), `${f.q.id} for ${candidate}`, f.panel === "split");
@@ -364,9 +374,9 @@ function settleKeys(results, recheck) {
     }
     for (const r of rows) {
       if (r.parts) {
-        for (const { p, cell } of r.parts) if (cell === "split") add(settleKey(candidate, r.q.id, p.id), `${r.q.id}'s part ${p.id} for ${candidate}`, true);
+        for (const { p, cell } of r.parts) if (cell === "settle") add(settleKey(candidate, r.q.id, p.id), `${r.q.id}'s part ${p.id} for ${candidate}`, true);
         if (r.offKey) add(settleKey(candidate, r.q.id, UNLISTED), `${r.q.id}'s parts off the key for ${candidate}`, true);
-      } else if (r.looked && r.panel !== "fault") add(settleKey(candidate, r.q.id), `${r.q.id} for ${candidate}`, r.panel === "split");
+      } else if (r.looked) add(settleKey(candidate, r.q.id), `${r.q.id} for ${candidate}`, r.panel === "settle");
     }
   }
   return { owed, open: recheck ? owed : open };
@@ -377,7 +387,7 @@ function readSettles(files, results, recheck) {
   const settled = new Map();
   const faults = [];
   const fileSettle = (name, key, what, a) => {
-    if (!open.has(key)) faults.push(`${name}: settles ${what}, which no three critics split on`);
+    if (!open.has(key)) faults.push(`${name}: settles ${what}, which ${recheck ? "no three critics split on" : "the tally sends to no settle critic"}`);
     else if (settled.has(key)) faults.push(`${name}: settles ${open.get(key)}, which ${settled.get(key).name} settles too`);
     else settled.set(key, { name, ...a });
   };
@@ -392,7 +402,7 @@ function readSettles(files, results, recheck) {
       }
     }
   }
-  for (const [key, what] of owed) if (!settled.has(key)) faults.push(`no --settle file settles ${what}, which the critics split on`);
+  for (const [key, what] of owed) if (!settled.has(key)) faults.push(`no --settle file settles ${what}, which ${recheck ? "the critics split on" : "awaits a settle critic"}`);
   return { settled, faults };
 }
 
@@ -439,11 +449,11 @@ function recheckFaults(list, answers, before, fixed, critics, settled, maps) {
   return [...fixed].map(([candidate, ids]) => {
     const lookedAt = (id) => critics.map(({ name, answers: given }) => ({ name, ...given[candidate][id] }));
     const othersLooked = lookedAt(OTHERS);
-    const others = { ...lookVerdict(othersLooked, settled.get(settleKey(candidate, OTHERS))), looked: othersLooked };
+    const others = { ...lookVerdict(othersLooked, settled.get(settleKey(candidate, OTHERS)), panelVerdict), looked: othersLooked };
     const broken = list.answered.filter((q) => before[candidate]?.[q.id]?.answer === "pass" && answers[candidate][q.id].answer === "fail");
     const newDead = byId.has(PARTS_QUESTION) && ids.some((id) => id !== PARTS_QUESTION) ? { q: byId.get(PARTS_QUESTION), parts: newlyDead(maps.before[candidate], maps.now[candidate]) } : null;
     const faults = ids.map((id) => {
-      let fault = verdictOf(byId.get(id), answers[candidate][id], () => lookedAt(id), settled.get(settleKey(candidate, id)));
+      let fault = verdictOf(byId.get(id), answers[candidate][id], () => lookedAt(id), settled.get(settleKey(candidate, id)), panelVerdict);
       const deadParts = id === PARTS_QUESTION ? maps.now[candidate].filter((p) => p.dead) : [];
       if (deadParts.length) fault = { ...fault, verdict: "fault", deadParts };
       const stops = [];
@@ -474,8 +484,8 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader builder --stage build --parts <file> [--parts <file> ...]
                          <vault gate> [<project gate>]
        node gate.js list --asset <class> [--fact <fact> ...] [--staged] --reader whole-page|script <vault gate> [<project gate>]
-       node gate.js tally --asset <class> [--fact <fact> ...] [--staged] --answered <file> --critic <file> --critic <file>
-                          --critic <file> [--pass <n>] [--parts <candidate>=<parts.json> ...] [--settle <file> ...] <vault gate> [<project gate>]
+       node gate.js tally --asset <class> [--fact <fact> ...] [--staged] --answered <file> --critic <file>
+                          [--pass <n>] [--parts <candidate>=<parts.json> ...] [--settle <file> ...] <vault gate> [<project gate>]
        node gate.js recheck --asset <class> [--fact <fact> ...] [--staged] --before <file> --answered <file> --fault <candidate>:<id> [--fault ...]
                             --critic <file> --critic <file> --critic <file> [--parts <candidate>=<parts.json> --before-parts <candidate>=<parts.json> ...]
                             [--settle <file> ...] <vault gate> [<project gate>]
@@ -493,6 +503,7 @@ const USAGE = `usage: node gate.js check <gate file> [<gate file> ...]
   a --critic may be several files, comma-joined, where its candidates or questions were split across dispatches;
   --pass names one of the passes of at most ${LOOK_LIMIT} questions a look list runs in, by stage then area, which list then prints
   alone and tally then tallies, with every script and code answer; tally needs one on a list of more than ${LOOK_LIMIT};
+  tally exits ${UNSETTLED_EXIT}, its report printed, while a question or part awaits a --settle;
   <class> is one of ${ASSET_CLASSES.join(", ")}; <fact> one of ${ASSET_FACTS.join(", ")}`;
 
 function readerFault({ reader = "gate", stage, look, answered, pass, parts, since, page, rules, devices, phone }) {
@@ -624,7 +635,7 @@ function printList({ look, answered, clashes: found }, { asset, facts }, lookOnl
   if (!split && !pass) console.log(`\nLook questions, for the critics:\n\n${section(looked, false)}`);
   else if (pass) console.log(`\nLook questions, for the critics, pass ${pass} of ${passes.length}, ${passLabel(passes[pass - 1])}:\n\n${section(shown, false)}`);
   else {
-    console.log(`\nLook questions, for the critics, in ${passes.length} passes of at most ${LOOK_LIMIT}, as there are more than ${LOOK_LIMIT}, each to a fresh trio:`);
+    console.log(`\nLook questions, for the critics, in ${passes.length} passes of at most ${LOOK_LIMIT}, as there are more than ${LOOK_LIMIT}, each to a fresh critic:`);
     passes.forEach((p, i) => console.log(`\nPass ${i + 1}, ${passLabel(p)}:\n\n${section(p.questions, false)}`));
   }
   if (lookOnly) return;
@@ -708,29 +719,30 @@ const CELLS = {
   hidden: ({ counts }) => `hidden, it can be acted on and does not look it (${counts})`,
   minor: ({ counts, twin }) => `hidden, minor: ${twin.id} looks actable and goes to the same place (${counts})`,
   dead: ({ counts, p }) => `${deadLine(p)} (${counts})`,
-  split: ({ counts }) => `split, for a settle critic, ${counts}`,
+  settle: ({ counts }) => `for a settle critic, ${counts}`,
   founder: ({ counts }) => `for the founder, ${counts}`,
 };
 
+const said = (verdict) => (verdict === "settle" ? "for a settle critic" : verdict);
 const settledTail = (settled) => (settled ? `; settled by ${settled.name}: ${capitalise(settled.answer)}` : "");
 
 function printByPart(q, verdict, parts, unlisted, offKey) {
-  console.log(`  ${q.n}. ${q.id} (look, part by part): ${verdict}`);
-  for (const { p, looked, cell, twin, panel, settled } of parts) {
+  console.log(`  ${q.n}. ${q.id} (look, part by part): ${said(verdict)}`);
+  for (const { p, looked, cell, twin, settled } of parts) {
     if (cell === "pass" && !settled) continue;
     console.log(`     ${p.id} "${p.text}": ${CELLS[cell]({ counts: countLine(looked) + settledTail(settled), twin, p })}`);
-    if (panel === "split") for (const l of looked) console.log(`       ${l.name}: ${capitalise(l.answer)}. ${l.evidence}`);
+    if (cell === "settle" || settled) for (const l of looked) console.log(`       ${l.name}: ${capitalise(l.answer)}. ${l.evidence}`);
     if (settled) console.log(`       ${settled.name}: ${capitalise(settled.answer)}. ${settled.evidence}`);
   }
   for (const { name, line } of unlisted) console.log(`     ${name} names a part off the key: ${line}`);
   if (offKey?.settled) console.log(`     parts off the key: ${offKey.verdict === "fault" ? "false, one looks as if it can be acted on" : offKey.verdict}${settledTail(offKey.settled)}. ${offKey.settled.evidence}`);
-  else if (offKey) console.log("     parts off the key: split, for a settle critic");
+  else if (offKey) console.log("     parts off the key: for a settle critic");
 }
 
 function openPartsTail(rows) {
   const cells = rows.filter((r) => r.verdict === "fault" && r.parts).flatMap(cellsOf);
   const count = (cell) => cells.filter((c) => c === cell).length;
-  const said = [[count("split"), "split"], [count("founder"), "for the founder"]].filter(([k]) => k).map(([k, what]) => `${k} part(s) ${what}`);
+  const said = [[count("settle"), "for a settle critic"], [count("founder"), "for the founder"]].filter(([k]) => k).map(([k, what]) => `${k} part(s) ${what}`);
   return said.length ? ` Inside the faults: ${said.join(", ")}.` : "";
 }
 
@@ -740,7 +752,7 @@ function printTally(results, critics, clashesNamed) {
   console.log(`Tally of ${results.length} candidate(s) on ${questions} question(s)${owed ? `, ${owed} of them script owed` : ""}, from ${critics.map((c) => c.name).join(", ")}.`);
   for (const { candidate, rows } of results) {
     const count = (verdict) => rows.filter((r) => r.verdict === verdict).length;
-    console.log(`\n${candidate}: ${count("fault")} fault(s), ${count("split")} split, ${count("founder")} for the founder, ${count("pass")} pass.${openPartsTail(rows)}`);
+    console.log(`\n${candidate}: ${count("fault")} fault(s), ${count("settle")} to settle, ${count("founder")} for the founder, ${count("pass")} pass.${openPartsTail(rows)}`);
     for (const row of rows) {
       const { q, verdict, measured, looked, parts, unlisted, offKey } = row;
       const answerer = q.fields["answered-by"].value;
@@ -755,7 +767,7 @@ function printTally(results, critics, clashesNamed) {
       }
       const [tail, lines] = printLooked(row, "     ");
       const by = measured ? `${answerer} cannot measure it, so look` : isScriptOwed(q) ? "script owed, so look" : "look";
-      console.log(`  ${q.n}. ${q.id} (${by}): ${verdict}, ${tail}`);
+      console.log(`  ${q.n}. ${q.id} (${by}): ${said(verdict)}, ${tail}`);
       if (verdict !== "pass" && measured) console.log(`     ${answerer}: ${measured.evidence}`);
       for (const line of lines) console.log(line);
     }
@@ -765,10 +777,36 @@ function printTally(results, critics, clashesNamed) {
   for (const { name, candidate, quotes } of clashesNamed) console.log(`- ${name}, on ${candidate ?? "the whole round"}: "${quotes[0]}" against "${quotes[1]}"`);
 }
 
+function roundCounts(results, settled) { // ruling:R963-1
+  const first = {};
+  for (const { rows } of results) {
+    for (const { looked, settled: settle } of rows) {
+      if (!looked || !settle) continue;
+      const by = (first[looked[0].answer] ??= {});
+      by[settle.answer] = (by[settle.answer] ?? 0) + 1;
+    }
+  }
+  const answered = [...settled.values()].filter((s) => s.answer !== "unsure").length;
+  return JSON.stringify({ splits: settled.size, settled: answered, first_settle: first }).slice(1, -1);
+}
+
+function reportTally(results, critics, settled) {
+  printTally(results, critics, critics.flatMap(({ name, clashes: named }) => named.map((c) => ({ name, ...c }))));
+  if (settled.size) console.log(`\nFor the round log: ${roundCounts(results, settled)}`);
+  else {
+    const { size } = settleKeys(results, false).owed;
+    if (size) {
+      console.error(`unfinished: ${size} question(s) or part(s) await a settle critic; run the tally again with each --settle`);
+      return UNSETTLED_EXIT;
+    }
+  }
+  return 0;
+}
+
 function printLooked({ panel, looked, settled }, indent) {
   const tail = countLine(looked) + settledTail(settled);
   const settledLine = settled ? [`${indent}${settled.name}: ${capitalise(settled.answer)}. ${settled.evidence}`] : [];
-  if (panel !== "pass") return [tail, [...looked.map((l) => `${indent}${l.name}: ${capitalise(l.answer)}. ${l.evidence}`), ...settledLine]];
+  if (panel !== "pass" || settled?.answer === "no") return [tail, [...looked.map((l) => `${indent}${l.name}: ${capitalise(l.answer)}. ${l.evidence}`), ...settledLine]];
   const minor = looked.filter((l) => MINOR.test(l.evidence));
   return [`${tail}${minor.length ? ", a minor case reported" : ""}`, [...minor.map((l) => `${indent}${l.name}: ${l.evidence}`), ...settledLine]];
 }
@@ -776,7 +814,7 @@ function printLooked({ panel, looked, settled }, indent) {
 function printRecheck(results, critics, answered) {
   const count = results.reduce((n, { faults }) => n + faults.length, 0);
   console.log(`Re-check of ${count} fault(s) on ${results.length} candidate(s), from ${critics.map((c) => c.name).join(", ")}.`);
-  const said = { pass: "gone", fault: "not gone", split: "split, for a settle critic", founder: "for the founder" };
+  const outcome = { pass: "gone", fault: "not gone", split: "split, for a settle critic", founder: "for the founder" };
   for (const { candidate, faults, others, broken, newDead } of results) {
     const cleared = faults.filter((f) => !f.stops.length && !f.unsettled).length;
     const stopped = faults.filter((f) => f.stops.length).length;
@@ -785,12 +823,12 @@ function printRecheck(results, critics, answered) {
       const { q, verdict, measured, looked, deadParts = [] } = fault;
       const answerer = q.fields["answered-by"].value;
       if (!looked) {
-        console.log(`  ${q.n}. ${q.id} (${answerer} re-run): ${said[verdict]}`);
+        console.log(`  ${q.n}. ${q.id} (${answerer} re-run): ${outcome[verdict]}`);
         if (verdict !== "pass") console.log(`     ${measured.evidence}`);
         continue;
       }
       const [tail, lines] = printLooked(fault, "     ");
-      console.log(`  ${q.n}. ${q.id} (${measured ? `${answerer} cannot measure it, so look` : "look"}): ${said[verdict]}, ${tail}`);
+      console.log(`  ${q.n}. ${q.id} (${measured ? `${answerer} cannot measure it, so look` : "look"}): ${outcome[verdict]}, ${tail}`);
       if (verdict !== "pass" && measured) console.log(`     ${answerer}: ${measured.evidence}`);
       for (const line of lines) console.log(line);
       for (const p of deadParts) console.log(`     re-run parts map: ${p.id} "${p.text}": ${deadLine(p)}`);
@@ -971,7 +1009,9 @@ function main(argv) {
     if (!why && command === "list") why = readerFault(values);
     if (!why && values.pass !== undefined && !/^[1-9]\d*$/.test(values.pass)) why = `--pass is ${values.pass}, not a pass number`;
     if (!why && critiqued && !values.answered) why = `${command} needs the building session's answers, --answered <file>`;
-    if (!why && critiqued && values.critic?.length !== CRITIC_COUNT) why = `${command} takes ${CRITIC_COUNT} ${command === "tally" ? "look" : "re-check"} critics' answers, --critic <file> each, not ${values.critic?.length ?? 0}`;
+    const wanted = isRecheck ? RECHECK_CRITICS : TALLY_CRITICS;
+    const takes = isRecheck ? `${wanted} re-check critics' answers, --critic <file> each` : "one gate critic's answers, one --critic <file>";
+    if (!why && critiqued && values.critic?.length !== wanted) why = `${command} takes ${takes}, not ${values.critic?.length ?? 0}`;
     if (!why && critiqued) why = sharedCriticFile(values.critic);
     if (!why && isRecheck && !values.fault?.length) why = "recheck needs each fault fixed, --fault <candidate>:<id>";
     if (!why && isRecheck && !values.before) why = "recheck needs the building session's answers from before the fix, --before <file>";
@@ -1063,10 +1103,10 @@ function main(argv) {
   if (formFaults.length) return 1;
   if (command === "list") printList(list, given, Boolean(values.look), split, pass);
   else if (isRecheck) printRecheck(judge(settled), critics, answered.answers);
-  else printTally(judge(settled), critics, critics.flatMap(({ name, clashes: named }) => named.map((c) => ({ name, ...c }))));
+  else return reportTally(judge(settled), critics, settled);
   return 0;
 }
 
 if (require.main === module) process.exitCode = main(process.argv.slice(2));
 
-module.exports = { CRITIC_COUNT };
+module.exports = { TALLY_CRITICS };

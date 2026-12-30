@@ -205,7 +205,7 @@ class Refused(Round):
         self.assertIn("['clash 1', 'clash 2', 'clash 3']", told)
         two = {"answer": "yes", "evidence": "one\ntwo"}
         told = self.call(said({NAME: PAIR | {"vault.colour-look": two}}), code=1)
-        self.assertIn("critic a, b, c failed", told)
+        self.assertIn("critic a failed", told)
 
     def test_a_projects_own_question_needs_its_rules(self):
         self.write("gate/look-1.txt", "7. mmm-infra.task-first: is the task first?\n")
@@ -222,10 +222,12 @@ class Refused(Round):
 
 
 class Run(Round):
-    def test_each_critic_gets_what_its_questions_need_and_its_own_examples(self):
+    def test_one_critic_gets_what_its_questions_need_and_the_first_set_of_examples(
+        self,
+    ):
         self.call(said({NAME: PAIR}))
         folders = [pathlib.Path(c["cwd"]) for c in self.calls()]
-        self.assertEqual(len(set(folders)), 3)
+        self.assertEqual(len(folders), 1)
         given = {
             str(p.relative_to(folders[0])) for p in folders[0].rglob("*") if p.is_file()
         }
@@ -242,10 +244,10 @@ class Run(Round):
             },
         )
         dealt = {(f / "examples.md").read_text().strip() for f in folders}
-        self.assertEqual(dealt, {f"example for {c}" for c in "abc"})
+        self.assertEqual(dealt, {"example for a"})
         for flag in ("--restricted", "--safe-mode", "--strict-mcp-config"):
             self.assertIn(flag, self.calls()[0]["args"])
-        got = self.read("gate/critic-b-1.json")
+        got = self.read("gate/critic-a-1.json")
         self.assertEqual(got["answers"][NAME]["vault.colour-look"]["answer"], "yes")
 
     def test_a_question_needing_the_page_driven_goes_to_a_hand_list(self):
@@ -266,10 +268,9 @@ class Run(Round):
 
     def test_a_critic_already_written_is_not_run_again(self):
         self.call(said({NAME: PAIR}))
-        (self.folder / "gate/critic-c-1.json").unlink()
         shutil.rmtree(WORK / "runs")
         self.call(said({NAME: PAIR}))
-        self.assertEqual(len(self.calls()), 1)
+        self.assertEqual(self.calls(), [])
 
     def test_a_motions_frames_reach_its_critic_with_or_without_stills(self):
         self.write("gate/look-1.txt", MOVES)
@@ -282,8 +283,7 @@ class Run(Round):
             told = PLAIN | {"asset": asset, "candidates": listed, "ticket": asset}
             self.write("gate/plain-round.json", told)
             self.call(said({NAME: {"vault.flow-look": YES}}))
-            for c in "abc":
-                (self.folder / f"gate/critic-{c}-1.json").unlink()
+            (self.folder / "gate/critic-a-1.json").unlink()
             work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
             self.assertTrue((work / "motion/sheet-desktop.png").exists(), asset)
 
@@ -307,15 +307,13 @@ class Run(Round):
             self.write("gate/plain-round.json", told)
             pages = dict.fromkeys(listed, "page.html")
             self.write("gate/gate-round.json", GIVEN | {"pages": pages})
-            for c in "ab":
-                self.write(f"gate/critic-{c}-1.json", {})
             names, first = list(listed), sizes[0]
             groups = (names[:first], names[first:])
             self.call(*(said(dict.fromkeys(g, PAIR)) for g in groups))
             self.assertEqual(len(self.calls()), 2)
-            answers = self.read("gate/critic-c-1.json")["answers"]
+            answers = self.read("gate/critic-a-1.json")["answers"]
             self.assertEqual(sorted(answers), sorted(names))
-            (self.folder / "gate/critic-c-1.json").unlink()
+            (self.folder / "gate/critic-a-1.json").unlink()
 
     def test_a_direction_card_reaches_only_the_questions_that_read_it(self):
         self.write("card.md", "the card")
@@ -330,8 +328,7 @@ class Run(Round):
             self.call(said({NAME: answers}))
             work = pathlib.Path(self.calls()[0]["cwd"]) / NAME
             self.assertEqual((work / "direction-card.md").exists(), given)
-            for c in "abc":
-                (self.folder / f"gate/critic-{c}-1.json").unlink()
+            (self.folder / "gate/critic-a-1.json").unlink()
 
 
 class Records(unittest.TestCase):

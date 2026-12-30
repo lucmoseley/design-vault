@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Usage: python3 gate-critics.py <round folder> [--pass <n>]
 
-Runs a design round's three gate critics on gate/look.txt, or gate/look-<n>.txt, each a confined child that has only its
-own folder and the tools that read it. design-round's references/gate-check.md §3 says when.
+Runs a design round's gate critic on gate/look.txt, or gate/look-<n>.txt: a confined child that has only its own folder
+and the tools that read it. design-round's references/gate-check.md §3 says when.
 
 Before any child starts, it puts in the folder what the pass's questions need, and refuses the run where one is missing:
 gate_needs.py's NEEDS gives each question's, and a project's own question needs its rules. It makes the markup facts
@@ -19,12 +19,11 @@ It reads gate/plain-round.json (plain-critic.py) and gate/gate-round.json, whose
     "by_hand": [<question id>],
     "direction_cards": { <candidate>: <its direction card, where it has one> } }
 
-Three kinds of question stay with subagents, listed in gate/hand[-<n>].txt, and the confined critics are not asked them:
+Three kinds of question stay with subagents, listed in gate/hand[-<n>].txt, and the confined critic is not asked them:
 one BY_HAND_WHERE_COUNTED names, where critic-facts.py counts that part on a candidate's page; one "by_hand" names, for
 what the page builds by script or shows only while it plays; and one neither NEEDS nor IMAGES_ALONE names.
 
-It writes gate/critic-a[-<n>].json, -b and -c, for gate.js tally. A critic already written is skipped, so a rerun
-resumes. PLAIN_CRITIC_WORK moves the children's folders from .claude/tmp/plain-critic.
+It writes gate/critic-a[-<n>].json for gate.js tally, and runs no critic where that file is there. PLAIN_CRITIC_WORK moves the children's folders from .claude/tmp/plain-critic.
 
 Exits 0 done / 1 refused or a child failed, saying why / 2 bad usage.
 """
@@ -34,7 +33,6 @@ import pathlib
 import re
 import shutil
 import sys
-from concurrent.futures import ThreadPoolExecutor
 
 from critic_round import (
     VAULT,
@@ -83,6 +81,7 @@ QUESTION = re.compile(r"^\d+\. ([\w-]+\.[\w-]+)(?: \([^)]*\))?:")
 EXAMPLES = re.compile(r"^## Critic (\w)\n(.*?)(?=^## Critic |\Z)", re.M | re.S)
 # https://github.com/lucmoseley/design-vault/blob/main/plugin/skills/design-round/scripts/gate.js
 CLASH_QUOTES = 2
+CRITIC = "a"  # ruling:R963-1
 GROUP = runner.GATE_GROUP
 SHEETS = runner.SHEETS_PER_DISPATCH
 
@@ -218,7 +217,7 @@ def missing_inputs(work, questions, reasons):
     ]
 
 
-def fill(folder, told, inputs, work, *, group, asked, letter, end):
+def fill(folder, told, inputs, work, *, group, asked, end):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     (work / "look.txt").write_text("\n".join(asked.values()) + "\n")
@@ -232,8 +231,8 @@ def fill(folder, told, inputs, work, *, group, asked, letter, end):
     (work / "stand-ins.md").write_text(stand_ins)
     if inputs["examples"]:
         dealt = dict(EXAMPLES.findall((folder / inputs["examples"]).read_text()))
-        if letter in dealt:
-            (work / "examples.md").write_text(dealt[letter])
+        if CRITIC in dealt:
+            (work / "examples.md").write_text(dealt[CRITIC])
     reasons = {
         name: {q: w for q, w in inputs["not_made"].get(name, {}).items() if q in asked}
         for name in group
@@ -345,8 +344,8 @@ def write_by_hand(gate, end, entries, left):
     if left:
         out.write_text("\n".join(entries[q] for q in left) + "\n")
         print(
-            f"{len(left)} question(s) need the page driven, so stay with subagents: {', '.join(left)}. Dispatch three on"
-            f" {out}, their answers in gate/critic-a{end}-hand.json, -b and -c (gate-check.md §3)"
+            f"{len(left)} question(s) need the page driven, so stay with a subagent: {', '.join(left)}. Dispatch one on"
+            f" {out}, its answers in gate/critic-{CRITIC}{end}-hand.json (gate-check.md §3)"
         )
 
 
@@ -372,47 +371,26 @@ def run(folder, n):
     if not asked:
         return
     affords = runner.PARTS_QUESTION in asked
-    owed = {
-        c: gate / f"critic-{c}{end}.json"
-        for c in runner.GATE_CRITICS
-        if not (gate / f"critic-{c}{end}.json").exists()
-    }
+    out = gate / f"critic-{CRITIC}{end}.json"
+    if out.exists():
+        return
     groups = groups_of(
         {c: sheets_of(folder, c, listed) for c, listed in told["candidates"].items()}
     )
-    works = {c: [] for c in owed}
-    for letter in owed:
-        for group in groups:
-            work = child_folder(told, "-".join(group), f"gate{end} {letter}")
-            fill(
-                folder,
-                told,
-                inputs,
-                work,
-                group=group,
-                asked=asked,
-                letter=letter,
-                end=end,
-            )
-            works[letter].append((group, work))
+    works = []
+    for group in groups:
+        work = child_folder(told, "-".join(group), f"gate{end} {CRITIC}")
+        fill(folder, told, inputs, work, group=group, asked=asked, end=end)
+        works.append((group, work))
     parts = {c: parts_of(folder, c) if affords else [] for c in names}
     owe_round(folder.resolve(), told)
     ensure_canary(told["model"])
-    with ThreadPoolExecutor(recall.JOBS) as pool:
-        jobs = {
-            c: pool.submit(
-                run_critic, works[c], model=told["model"], asked=asked, parts=parts
-            )
-            for c in owed
-        }
-    failed = [c for c, job in jobs.items() if job.result() is None]
-    for c, job in jobs.items():
-        if c not in failed:
-            whole, tokens = job.result()
-            recall.dump(owed[c], whole)
-            print(f"{owed[c]}: {len(asked)} question(s), {tokens} tokens")
-    if failed:
-        raise RefusedError(f"critic {', '.join(failed)} failed: run it again")
+    done = run_critic(works, model=told["model"], asked=asked, parts=parts)
+    if done is None:
+        raise RefusedError(f"critic {CRITIC} failed: run it again")
+    whole, tokens = done
+    recall.dump(out, whole)
+    print(f"{out}: {len(asked)} question(s), {tokens} tokens")
 
 
 def main(argv):

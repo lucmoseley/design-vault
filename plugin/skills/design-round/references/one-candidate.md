@@ -26,7 +26,7 @@ Every request carries all five headings, in plain English, each with "none" wher
 1. **Rules that clash** — every clash a critic or `gate/list.txt` named: both rules quoted, and what the page does now.
 2. **What we guessed** — every brief line marked inferred.
 3. **Found and not fixed** — every critic finding, gate fault and minor case left, save unrecommended minors (gate-check §3), with its severity in words, why it was left, and the research its rule record's `source:` cites, or "the critic's own judgement". Never say what a professional would think (R907-4).
-4. **Questions for you** — every gate question left for the founder, with the critics' answers and the settle critic's.
+4. **Questions for you** — every gate question left for the founder, with each critic's answer, the settle critic's included.
 5. **Steps skipped** — every vault step skipped, stopped or not able to run, a script included, each with why. The steps the choosing drops are not skips.
 
 Close with the question, saying what a yes accepts: each fault in list 3 stays, naming any gate it fails, each clash stays as the page has it now, and each open question passes. While he has not answered, the message says the look waits on him, never that nothing does. <!-- ruling:R777-1 -->
@@ -46,7 +46,7 @@ His answer is his mark and note on the review page, his words in a session, or h
 2. Append the pass's row to [the round log](../SKILL.md#the-round-log), check it and commit it as §3 step 5 says:
 
    ```json
-   {"date":"2026-12-27","project":"health-and-fitness","ticket":"lucmoseley/health-and-fitness#952","round":1,"first_pick":null,"reason":"one-candidate pass; his answer: no, \"the warm-up is too far down\"","confidence":null,"critic_pick":null,"agree":null,"splits":3,"settled":2}
+   {"date":"2026-12-27","project":"health-and-fitness","ticket":"lucmoseley/health-and-fitness#952","round":1,"first_pick":null,"reason":"one-candidate pass; his answer: no, \"the warm-up is too far down\"","confidence":null,"critic_pick":null,"agree":null,"splits":3,"settled":2,"first_settle":{"no":{"yes":1,"no":1},"unsure":{"unsure":1}}}
    ```
 
 3. Log his notes as corrections, as §3 step 7 says.
