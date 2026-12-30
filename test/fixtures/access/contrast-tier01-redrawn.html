@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charts that move under the checker</title>
+<style>
+  body { margin: 0; min-height: 3000px; background: #ffffff; font: 16px sans-serif; }
+  figure { margin: 20px; }
+  svg { display: block; width: 100%; }
+  #gone { position: absolute; left: -2000px; width: 200px; }
+  #ruled { margin: 20px; border-bottom: 4px solid #555555; }
+  #ruled figure { margin: 0; }
+</style>
+</head>
+<body>
+<main>
+<figure id="redrawn"><svg height="60"></svg></figure>
+<figure id="swapped"><svg height="60"></svg></figure>
+<figure id="gone"><svg height="60"><rect id="far" x="10" y="10" width="40" height="40" fill="#dddddd"/></svg></figure>
+<figure id="crossed"><svg height="80">
+  <polyline id="curve" fill="none" stroke="#000000" stroke-width="6" points="10,70 60,5 160,75 210,10"/>
+  <line id="level" x1="20" y1="40" x2="200" y2="40" stroke="#777777" stroke-width="4"/>
+</svg></figure>
+<div id="ruled"><figure><svg height="60"><line id="foot" x1="40" y1="20" x2="40" y2="60" stroke="#777777" stroke-width="4"/></svg></figure></div>
+<figure id="framed"><svg height="80">
+  <path id="frame" fill="none" stroke="#dddddd" d="M0.5,0.5h200v70h-200Z"/>
+  <line id="series" x1="20" y1="40" x2="180" y2="40" stroke="#000000" stroke-width="4"/>
+</svg></figure>
+</main>
+<script>
+  const bar = (id, w) => `<rect id="${id}" x="10" y="10" width="${w / 2}" height="40" fill="#dddddd"/>`;
+  const sized = document.querySelector('#redrawn svg');
+  let drawn;
+  const redraw = () => {
+    if (sized.clientWidth === drawn) return;
+    drawn = sized.clientWidth;
+    sized.innerHTML = bar('pale', drawn);
+  };
+  new ResizeObserver(redraw).observe(sized);
+  redraw();
+  const swapped = document.querySelector('#swapped svg');
+  const swap = () => { swapped.innerHTML = bar('fresh', 200); };
+  addEventListener('resize', swap);
+  swap();
+</script>
+</body>
+</html>

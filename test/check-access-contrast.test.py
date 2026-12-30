@@ -933,6 +933,75 @@ class ChartMarks(unittest.TestCase):  # #505
             self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
 
 
+class MovingCharts(unittest.TestCase):  # #848
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+
+        url = pathlib.Path(FIXTURES, "contrast-tier01-redrawn.html").resolve().as_uri()
+        frames = "() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
+        shoot = contrasts.shoot
+
+        def shrunk_first(page, *args):
+            size = page.viewport_size
+            for to in ({"width": 1, "height": 1}, size):
+                page.set_viewport_size(to)
+                page.evaluate(frames)
+            return shoot(page, *args)
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(url)
+                with mock.patch.object(contrasts, "shoot", shrunk_first):
+                    out, readings = contrasts.measure(
+                        page,
+                        TABLE,
+                        parts={"chart": "figure"},
+                        absent={"carousel"},
+                        texts=None,
+                        fresh=None,
+                    )
+                cls.styled = page.evaluate(
+                    "() => [...document.querySelectorAll('figure, svg')].filter((e) => e.getAttribute('style')).length"
+                )
+            finally:
+                browser.close()
+        found = out["vault.chart-contrast"]
+        cls.faults = {f["subject"]: f["detail"] for f in found.faults}
+        cls.ratios = {r.subject: r.ratio for r in readings}
+        cls.unmeasured = sorted(found.unmeasured)
+
+    def test_a_chart_that_redraws_on_a_new_width_is_read_and_gets_its_style_back(self):
+        self.assertIn("against the chart's ground (#ffffff)", self.faults["rect#pale"])
+        self.assertEqual(self.styled, 0)
+
+    def test_marks_replaced_or_never_shown_cannot_be_measured_and_do_not_pass(self):
+        self.assertEqual(
+            self.unmeasured,
+            [
+                "figure#gone shows none of its marks in its shots, so they were not read",
+                "figure#swapped had marks replaced by the page between its shots, so they were not read",
+            ],
+        )
+
+    def test_a_line_whose_box_holds_the_others_is_no_ground(self):
+        self.assertNotIn("line#level", self.faults)
+        self.assertAlmostEqual(self.ratios["line#level"], 4.48, places=2)
+        self.assertAlmostEqual(self.ratios["polyline#curve"], 21, places=2)
+
+    def test_a_closed_frame_path_round_the_others_is_their_ground(self):
+        self.assertNotIn("path#frame", self.faults)
+        self.assertAlmostEqual(self.ratios["line#series"], 21, places=2)
+
+    def test_a_line_ending_on_a_border_outside_its_chart_is_read_against_the_ground(
+        self,
+    ):
+        self.assertNotIn("line#foot", self.faults)
+        self.assertAlmostEqual(self.ratios["line#foot"], 4.48, places=2)
+
+
 class Unneeded(unittest.TestCase):  # #507
     def chart(self, key):
         code, out, err, found = DONE[key]
