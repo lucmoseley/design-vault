@@ -95,6 +95,9 @@ The values come from THE TABLE, check-layout.table beside this script or
 layout.json's "text" holds each mode's record, value and findings, and
 for size the default text sizes set, proportional and monospace, in px.
 
+vault.line-length also counts the lines each closed <details> holds, opened as
+check-measure.py opens it; nothing else here reads them.
+
 --records runs each table line whose mode is a check of layout-records.py
 (its CHECKS), at every width and on loads of its own: zoomed and with a larger
 default text size, script off, emulated safe-area insets, windows under 480 px
@@ -169,6 +172,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 
 records = siblings.load(HERE, "layout-records.py")
+details = siblings.load(HERE, "drive-details.py")
 loads = siblings.load(HERE, "layout-loads.py")
 spacing = siblings.load(HERE, "layout-spacing.py")  # ruling:R957-1
 page_icons = siblings.load(HERE, "page-icons.py")
@@ -1014,6 +1018,27 @@ def record_args(at, width, rec):
     }
 
 
+def read_lines(page, rec):  # ruling:R927-1
+    """Each text block's lines and their facts, a closed <details>'s among them."""
+
+    def read(page, opened=None):
+        blocks = page.evaluate(rec.measure.LINES_JS, opened)
+        facts = page.evaluate(
+            records.LINE_FACTS_JS,
+            [[b["at"] for b in blocks], records.FILL_PROBE, records.EDGE],
+        )
+        return blocks, facts
+
+    blocks, facts = read(page)
+    unread = []
+    if details.has_shut(page):
+        readings, unread = details.read_each_opened(page, read)
+        for more, more_facts in readings:
+            blocks += more
+            facts += more_facts
+    return blocks, facts, unread
+
+
 def read_records(viewer, page, width, rec):
     at, raised = viewer.at, viewer.record_sizes
     args = record_args(at, width, rec)
@@ -1031,11 +1056,9 @@ def read_records(viewer, page, width, rec):
         rec.unmet[mode] = UNREAD
     checks = rec.checks
     if "line-length" in checks:
-        blocks = page.evaluate(rec.measure.LINES_JS)
-        facts = page.evaluate(
-            records.LINE_FACTS_JS,
-            [[b["at"] for b in blocks], records.FILL_PROBE, records.EDGE],
-        )
+        blocks, facts, unread = read_lines(page, rec)
+        if unread:
+            rec.unmet["line-length"] = "; ".join(unread)
         rec.add(
             width,
             records.line_faults(blocks, facts, checks["line-length"].value),

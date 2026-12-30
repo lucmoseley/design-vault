@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>target-pointer-details</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif }
+  summary { min-height: 48px }
+  button { display: block; width: 60px; height: 48px; margin: 16px 0 }
+  @media (pointer: fine) { .shrunk { width: 30px } }
+  .short { height: 24px }
+</style>
+<details>
+  <summary>Rates</summary>
+  <button class="shrunk" id="outer">A</button>
+  <details>
+    <summary>More</summary>
+    <button class="shrunk" id="inner">B</button>
+    <button class="short" id="short">C</button>
+  </details>
+</details>
+</html>

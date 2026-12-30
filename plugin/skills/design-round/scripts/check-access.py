@@ -149,7 +149,7 @@ conditions.py does, and measures each question at both:
   or one of its radio group or composite widget did, or another link to the
   same address did. A handler a page sets on the document for many parts is
   not seen. A note names each closed <details> holding a part a pointer can
-  work;
+  work that the check could not open;
 - vault.focus: at each forward stop, once its transitions end, the region
   judged and STILL_MARGIN px around it are shot focused, then blurred, twice
   over; a pixel that differs between the two shots of one state moves by
@@ -250,8 +250,13 @@ conditions.py does, and measures each question at both:
   did not draw at rest, and a text field, one of each class list, clicked into
   must draw some change.
 
-What a closed <details> holds, all but its first <summary>, is not drawn, so
-no question judges it.
+Each closed <details> whose <summary> a person could click is then opened, on
+a load of its own, one nested in another after it, a `name` group one member at
+a time, and menus whose panels cross one at a time. Only what it holds is
+judged there, so what an open panel covers or pushes down is not failed for
+that. vault.pause, vault.menu-focus, what vault.carousel-focus and
+vault.focus-visible find by driving, and --schemes read the closed page. One
+the page replaces or keeps changing as it opens cannot be measured.
 
 The walked questions read the page's own Tab stops, not those inside a frame,
 and a note says where focus entered one.
@@ -349,6 +354,7 @@ progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
+details = prelude.details
 answering = siblings.load(HERE, "access-answers.py")
 pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 keys = siblings.load(HERE, "access-keys.py")
@@ -388,7 +394,7 @@ MEASURE_JS = (
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement;
       if (!/\S/.test(n.data) || !el || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'OPTION', 'TEXTAREA'].includes(el.tagName)) continue;
-      if (!shown(n) || disabled(el) || skip(el)) continue;
+      if (!shown(n) || disabled(el) || skip(el) || !inScope(el)) continue;
       range.selectNodeContents(n);
       const rects = [...range.getClientRects()].map((r) => visiblePart(el, box(r))).filter((r) => !empty(r));
       if (!rects.length) continue;
@@ -408,7 +414,7 @@ MEASURE_JS = (
 
     const OWN = 'input:not([type=hidden]), textarea, select';
     for (const el of [top, ...top.querySelectorAll(OWN)].filter((e) => e.matches(OWN))) {
-      if (!shown(el) || disabled(el) || skip(el)) continue;
+      if (!shown(el) || disabled(el) || skip(el) || !inScope(el)) continue;
       const kind = el.localName === 'input' ? el.type : el.localName;
       if (el.localName === 'input' && !FIELD.test(kind) && !/^(submit|reset|button)$/.test(kind)) continue;
       const value = el.localName === 'select' ? (el.selectedOptions[0] || {}).text || '' : el.value;
@@ -438,7 +444,7 @@ MEASURE_JS = (
   window.__generated = [];
   const unread = [];
   for (const el of [document.body, ...document.body.querySelectorAll('*')]) {
-    if (el.closest('svg') || !shown(el) || disabled(el)) continue;
+    if (el.closest('svg') || !shown(el) || disabled(el) || !inScope(el)) continue;
     for (const pseudo of ['::before', '::after']) {
       const cs = getComputedStyle(el, pseudo);
       if (!holdsText(cs.content) || cs.display === 'none' || cs.visibility !== 'visible' || cs.opacity === '0') continue;
@@ -457,7 +463,7 @@ MEASURE_JS = (
   const controls = [];
   window.__boxEls = [];
   for (const el of document.querySelectorAll(`input, textarea, select, ${ROLES}`)) {
-    if (!shown(el) || disabled(el)) continue;
+    if (!shown(el) || disabled(el) || !inScope(el)) continue;
     const kind = el.localName === 'input' ? el.type : el.localName;
     const own = (kind === 'checkbox' || kind === 'radio') && css(el).appearance === 'none';
     if (el.localName === 'input' && !FIELD.test(kind) && !own) continue;
@@ -503,15 +509,18 @@ MEASURE_JS = (
   blank.remove();
   const reach = (t, r) => Math.hypot(Math.max(r.left - t.cx, 0, t.cx - r.right), Math.max(r.top - t.cy, 0, t.cy - r.bottom));
   const targetFaults = [];
+  // A target an opened panel lies over is no neighbour of what the panel holds.
+  const under = (o) => !inScope(o.el) && window.__scope.some((d) =>
+    panelOf(d).some((r) => r.left <= o.cx && o.cx <= r.right && r.top <= o.cy && o.cy <= r.bottom));
   for (const t of targets) {
-    if (!t.small || t.exempt) continue;
-    const near = targets.find((o) => o !== t && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
+    if (!t.small || t.exempt || !inScope(t.el)) continue;
+    const near = targets.find((o) => o !== t && !under(o) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
     if (near) targetFaults.push({ subject: label(t.el), detail: `is ${Math.round(t.r.width)}x${Math.round(t.r.height)} px, and a ${MIN_TARGET} px circle on it reaches ${label(near.el)}` });
   }
 
   const linkFaults = [];
   document.querySelectorAll('a[href]').forEach((a) => {
-    if (!shown(a) || !/\S/.test(a.textContent) || !inText(a) || cued(a)) return;
+    if (!shown(a) || !inScope(a) || !/\S/.test(a.textContent) || !inText(a) || cued(a)) return;
     const ratio = contrast(rgba(css(a).color), rgba(css(textBesideOf(a)).color));
     if (ratio < LINK_RATIO) {
       linkFaults.push({ subject: label(a), detail: `is told from the text around it by colour alone, at ${ratio.toFixed(2)}:1; ${LINK_RATIO}:1 or an underline is needed` });
@@ -629,7 +638,7 @@ WANTED_JS = (
   const wanted = [], shut = new Set();
   for (const el of document.body.querySelectorAll('*')) {
     const why = what(el);
-    if (!why || disabled(el) || el.closest('[inert]')) continue;
+    if (!why || disabled(el) || el.closest('[inert]') || !inScope(el)) continue;
     const r = el.getBoundingClientRect();
     if (empty(box(r))) continue;
     if (!shown(el)) {
@@ -692,9 +701,9 @@ async (back) => {
   if (seen.has(el)) return { end: true };
   seen.add(el);
   w.reached.add(el);
-  if (open) return { frame: true };
+  if (open) return { frame: true, outside: !inScope(el) };
   w.els.push(el);
-  const stop = { i: w.els.length - 1, subject: label(el), unreadable: frame, part: null, region: null, cover: null, covered: false, need: 0 };
+  const stop = { i: w.els.length - 1, outside: !inScope(el), subject: label(el), unreadable: frame, part: null, region: null, cover: null, covered: false, need: 0 };
   const view = [0, 0, document.documentElement.clientWidth, innerHeight];
   const showing = (e) => meet(visiblePart(e, box(e.getBoundingClientRect())), view);
   let shows = el, part = showing(el);
@@ -1226,21 +1235,27 @@ def stop_at(frame, back, entered):
     if stop.get("unreadable"):
         stop["at"] = frame
         return stop
+    outside = stop.get("outside")
     got = stop_at(inner, back, entered)
     if "subject" not in got:
         return {"inside": True} if got.get("end") else got
     at = got.pop("at")
     stop = frame.evaluate(prelude.page_js(THROUGH_JS), got)
     stop["at"] = at
+    stop["outside"] = outside
     return stop
 
 
-def tab_walk(page, carousels):
+SHUT_NOTE = " is closed and holds a part a pointer can work, and the check could not open it: nothing in it was judged, for any question"
+
+
+def tab_walk(page, carousels, readings=None):
+    readings = [] if readings is None else readings
     sheets.add_css(page, "*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
     drop_focus_at_top(page)
-    faults, notes, cut, entered, readings, unseen = {}, [], [], {}, [], set()
+    faults, notes, cut, entered, unseen = {}, [], [], {}, set()
     for key in ("Tab", "Shift+Tab"):
         n = 0
         while n < 2 * (focusable + sum(entered.values())) + WALK_SLACK:
@@ -1252,7 +1267,7 @@ def tab_walk(page, carousels):
             stop = stop_at(page.main_frame, key != "Tab", entered)
             if stop.get("end"):
                 break
-            if stop.get("inside") or stop.get("datePart") or stop.get("body"):
+            if any(stop.get(k) for k in ("inside", "datePart", "body", "outside")):
                 continue
             if stop["unreadable"] and key == "Tab":
                 note = (
@@ -1278,8 +1293,7 @@ def tab_walk(page, carousels):
             )
     unreached = page.evaluate(prelude.page_js(KEYBOARD_JS))
     shut_notes = [
-        f"{subject} is closed and holds a part a pointer can work: nothing in it was judged, for any question"
-        for subject in page.evaluate("() => window.__shut")
+        f"{subject}{SHUT_NOTE}" for subject in page.evaluate("() => window.__shut")
     ]
     walked = keys.walked(page, readings, unseen)
     for judged in walked.values():
@@ -1701,6 +1715,45 @@ def contrast_answers(page, at, texts, table):
     return found, readings
 
 
+OPENED_UNREAD = ("vault.contrast", "vault.target-size", "vault.keyboard", "vault.focus")
+
+
+def opened_states(browser, at, width, read, **options):
+    """read(page) on a load of its own, once for each state in which the check holds
+    more <details> open, and what it could not read."""
+    with conditions.open_page(
+        browser,
+        at.url,
+        width=width,
+        timeout=at.timeout,
+        init_scripts=(LISTEN_JS,),
+        **options,
+    ) as page:
+        conditions.settle(page)
+
+        def settled(page):
+            conditions.settle(page)
+            return read(page)
+
+        return details.read_each_scoped(page, settled)
+
+
+def read_opened(page, at, rings):  # ruling:R927-3
+    got, shots = read_texts(page, at.logotype)
+    measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
+    merge(measured, tab_walk(page, at.carousels, rings))
+    answered, readings = judge(got, shots, measured, at.table)
+    opened = page.evaluate(prelude.labelled_js("() => window.__scope.map((d) => label(d))"))
+    return answered, readings + contrast_readings, opened
+
+
+def read_opened_scheme(page, at, table):
+    got, shots = read_texts(page, at.logotype)
+    judged, readings = judge(got, shots, {}, table)
+    measured, contrast_readings = contrast_answers(page, at, None, table)
+    return judged, measured, readings + contrast_readings
+
+
 def theme_answer(browser, at, width, *, light, answered, readings):
     out, shipped = answering.unjudged(), []
     for name, options in contrasts.SCHEMES:
@@ -1720,15 +1773,27 @@ def theme_answer(browser, at, width, *, light, answered, readings):
             got, shots = read_texts(page, at.logotype)
             judged, judge_readings = judge(got, shots, {}, table)
             measured, contrast_readings = contrast_answers(page, at, None, table)
-            found = contrasts.scheme(name, judged, measured, answered)
-            if name == "dark":
-                found.faults.extend(
-                    contrasts.rung_drops(
-                        readings, judge_readings + contrast_readings, at.table
-                    )
+            found = [contrasts.scheme(name, judged, measured, answered)]
+            dark = judge_readings + contrast_readings
+            if details.has_shut(page):
+                opened, unread = opened_states(
+                    browser,
+                    at,
+                    width,
+                    functools.partial(read_opened_scheme, at=at, table=table),
+                    **options,
                 )
-            for mine, theirs in zip(out, found, strict=True):
-                mine.extend(theirs)
+                out.unmeasured.extend(unread)
+                for more_judged, more_measured, more_readings in opened:
+                    found.append(
+                        contrasts.scheme(name, more_judged, more_measured, answered)
+                    )
+                    dark += more_readings
+            if name == "dark":
+                found[0].faults.extend(contrasts.rung_drops(readings, dark, at.table))
+            for one in found:
+                for mine, theirs in zip(out, one, strict=True):
+                    mine.extend(theirs)
     if not shipped:
         out.notes.append(
             "the page draws the same colours in a dark scheme and under more contrast, so it ships its light one alone"
@@ -1783,19 +1848,36 @@ def viewport_answers(browser, at, name, width):
         got, shots = read_texts(page, at.logotype)
         measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
         light = contrasts.signature(page)
-        merge(measured, tab_walk(page, at.carousels))
+        shut = details.has_shut(page)
+        rings = []
+        merge(measured, tab_walk(page, at.carousels, rings))
         driven, measured["vault.pause"] = motion_answers(
             page.context, at.url, at.carousels, mouse=name == "desktop"
         )
         merge(measured, driven)
     answered, judge_readings = judge(got, shots, measured, at.table)
+    readings = judge_readings + contrast_readings
+    if shut:
+        opened, unread = opened_states(
+            browser, at, width, functools.partial(read_opened, at=at, rings=rings)
+        )
+        shown = set()
+        for more, more_readings, labels in opened:
+            merge(answered, more)
+            readings += more_readings
+            shown.update(labels)
+        notes = answered["vault.keyboard"].notes
+        # A nested <details> is named shut by the state that opened the one around it.
+        notes[:] = [n for n in notes if n.removesuffix(SHUT_NOTE) not in shown]
+        for qid in OPENED_UNREAD:
+            answered[qid].unmeasured.extend(unread)
     answered["vault.theme-contrast"] = theme_answer(
         browser,
         at,
         width,
         light=light,
         answered=answered,
-        readings=judge_readings + contrast_readings,
+        readings=readings,
     )
     return (name, answered), looping
 

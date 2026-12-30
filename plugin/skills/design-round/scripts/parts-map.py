@@ -41,8 +41,10 @@ acts. Not seen: a handler that identifies its element another way (`tagName`,
 an element a handler matches only to ignore, where it holds no other part. A
 handler that matches nothing runs to its end in that load.
 
-What a closed <details> holds, all but its first <summary>, is not drawn, so
-it is no part.
+Each closed <details> whose <summary> a person could click is then opened, as
+check-access.py opens it, and what it holds is listed too: a part there names
+under `image` the key image it is drawn in, DIR/key-<width>-opened-<n>.png. One
+that could not be read open is named under `unopened`.
 
 For each it gives its role, `href`, box and hit area at each width (the share
 of its box where a click lands on it, and what takes the rest), the part it
@@ -90,6 +92,7 @@ stderr.
 import argparse
 import contextlib
 import functools
+import itertools
 import json
 import os
 import sys
@@ -113,6 +116,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 KEY_FILES = (
     "key.txt",
+    "key-*-opened-*.png",
     *(f"key-{name}.png" for name, _, _ in conditions.VIEWPORTS),
 )
 # guess, #501
@@ -219,7 +223,10 @@ PROBE_JS = r"""
 MAP_JS = (
     flow.LABEL_JS
     + r"""
-() => {
+(opened) => {
+  // With the <details> the check just opened, only what they hold is listed.
+  const holds = (d, el) => d.contains(el) && !d.querySelector(':scope > summary')?.contains(el);
+  const inScope = (el) => !opened || opened.some((d) => holds(d, el));
   const ACTION = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
     '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
     '[role=option], [role=combobox], [role=slider], [role=textbox], iframe';
@@ -380,11 +387,16 @@ MAP_JS = (
       const by = landing(x, y)?.part;
       if (by !== undefined && by !== i) around.set(by, (around.get(by) || 0) + 1);
     }
-    p.enclosedBy = [...around].find(([, sides]) => sides >= 2)?.[0] ?? null;
+    // What an opened panel lies over surrounds nothing in it.
+    p.enclosedBy = [...around].find(([by, sides]) => sides >= 2 && (!inScope(p.el) || inScope(parts[by].el)))?.[0] ?? null;
   }
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
   const fragments = all.filter((el) => el.localName === 'a' && el.hasAttribute('href') && el.href.split('#')[0] === here && el.hash).map((el) => el.hash);
-  return { unread, fragments, parts: parts.map(({ el, ...p }) => p) };
+  const at = (i) => (typeof i === 'number' ? parts[i].path : i);
+  const listed = parts.filter((p) => inScope(p.el)).map(({ el, ...p }) => ({
+    ...p, takenBy: p.takenBy.map(at), inside: p.inside === null ? null : at(p.inside), enclosedBy: p.enclosedBy === null ? null : at(p.enclosedBy),
+  }));
+  return { unread, fragments, parts: listed };
 }
 """.replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS)).replace(
         "ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS)
@@ -407,6 +419,7 @@ KEY_JS = r"""
   document.documentElement.append(layer);
 }
 """
+OPEN_ALL_JS = "() => document.querySelectorAll('details').forEach((d) => { d.removeAttribute('name'); d.open = true; })"
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
 
 SHOWN_JS = (
@@ -632,19 +645,23 @@ def with_dead_links_followed(browser, at, width, got):
 
 def run(at):
     with runner.chromium() as browser:
-        found = mapped(browser, at)
+        found, unopened = mapped(browser, at)
         found = [
             (name, with_dead_links_followed(browser, at, width, got))
             for (name, got), (_, width, _) in zip(
                 found, conditions.VIEWPORTS, strict=True
             )
         ]
-        return number(found), sorted({u for _, got in found for u in got["unread"]})
+        return (
+            number(found),
+            sorted({u for _, got in found for u in got["unread"]}),
+            unopened,
+        )
 
 
 def mapped(browser, at):
     with contextlib.ExitStack() as opened:
-        found, pages = [], []
+        found, pages, unopened = [], [], []
         for name, width, _ in conditions.VIEWPORTS:
             page = opened.enter_context(
                 conditions.open_page(
@@ -661,15 +678,57 @@ def mapped(browser, at):
                     "(paths) => { window.__partsMapDelegated = paths; }",
                     delegated(browser, at, width),
                 )
+            got, unread = listed_in_every_state(page, name)
             pages.append(page)
-            found.append((name, page.evaluate(MAP_JS)))
+            found.append((name, got))
+            unopened += [u for u in unread if u not in unopened]
         parts = number(found)
         for page, (name, got) in zip(pages, found, strict=True):
-            boxes = [[parts_id, p["box"]] for parts_id, p in ids_at(parts, got)]
-            page.evaluate(KEY_JS, boxes)
-            page_shot.save(page, os.path.join(at.out, f"key-{name}.png"))
-            page.evaluate(UNKEY_JS)
-        return found
+            draw_keys(page, at.out, name, ids_at(parts, got))
+        return found, unopened
+
+
+def map_opened(page, opened):
+    conditions.settle(page)
+    return page.evaluate(MAP_JS, opened)
+
+
+def listed_in_every_state(page, name):
+    """The parts at load, then those in each <details> the check opens, each naming
+    the key image of an opened state it is drawn in."""
+    got = page.evaluate(MAP_JS)
+    if not details.has_shut(page):
+        return got, []
+    readings, unread = details.read_each_opened(page, map_opened)
+    for n, more in enumerate((r for r in readings if r["parts"]), 1):
+        got["parts"] += [
+            p | {"image": f"key-{name}-opened-{n}.png"} for p in more["parts"]
+        ]
+        got["fragments"] += more["fragments"]
+    return got, unread
+
+
+def draw_keys(page, out, name, listed):
+    def draw(image):
+        boxes = [[i, p["box"]] for i, p in listed if p.get("image") == image]
+        page.evaluate(KEY_JS, boxes)
+        page_shot.save(page, os.path.join(out, image or f"key-{name}.png"))
+        page.evaluate(UNKEY_JS)
+
+    draw(None)
+    images = {p["image"] for _, p in listed if "image" in p}
+    if not images:
+        return
+    shown = itertools.count(1)
+
+    def draw_state(page, opened):
+        conditions.settle(page)
+        if page.evaluate(MAP_JS, opened)["parts"]:
+            image = f"key-{name}-opened-{next(shown)}.png"
+            if image in images:
+                draw(image)
+
+    details.read_each_opened(page, draw_state)
 
 
 def delegated(browser, at, width):
@@ -682,6 +741,8 @@ def delegated(browser, at, width):
     ) as page:
         conditions.settle(page)
         page.route("**/*", lambda route: route.abort())
+        # The probe reads only what is drawn, and a handler it runs may leave the page: open every <details> first.
+        page.evaluate(OPEN_ALL_JS)
         return page.evaluate("() => window.__partsMapProbe()")
 
 
@@ -722,13 +783,11 @@ def number(found):
                 "box": p["box"],
                 "hit": p["hit"],
                 "taken_by": [
-                    w if isinstance(w, str) else listed[w]["path"] for w in p["takenBy"]
+                    w for w in p["takenBy"]
                 ],
-                "inside": None if p["inside"] is None else listed[p["inside"]]["path"],
-                "enclosed_by": None
-                if p["enclosedBy"] is None
-                else listed[p["enclosedBy"]]["path"],
-            }
+                "inside": p["inside"],
+                "enclosed_by": p["enclosedBy"],
+            } | ({"image": p["image"]} if "image" in p else {})
     ordered = sorted(merged.values(), key=lambda e: e["path"])
     ids = {tuple(e["path"]): f"p{i}" for i, e in enumerate(ordered, 1)}
 
@@ -778,12 +837,14 @@ def short(text):
 def key(parts):
     lines = [
         "Each part of the page, outlined with its id in key-<width>.png. Say for each whether it looks",
-        "as if a visitor can act on it.",
+        "as if a visitor can act on it. A part inside a closed <details> is outlined in the image its",
+        "line names, with the <details> open.",
         "",
     ]
     for p in parts:
         where = "; ".join(
             f"{name} at {g['box'][0]},{g['box'][1]}, {g['box'][2]}x{g['box'][3]} px"
+            + (f" in {g['image']}" if "image" in g else "")
             for name, g in p["at"].items()
         )
         lines.append(f'{p["id"]}  "{short(p["text"])}"  {where}')
@@ -812,6 +873,8 @@ def report(found, out):
             else f"{p['dead']}, which nothing on the page carries"
         )
         lines.append(f'  {p["id"]} ("{short(p["text"])}") goes to {where}')
+    for u in found["unopened"]:
+        lines.append(f"not opened, its parts not listed: {u}")
     for u in found["unread_stylesheets"]:
         lines.append(f"unread stylesheet, its :hover and :focus rules not listed: {u}")
     lines.append(
@@ -847,13 +910,14 @@ def main(argv):
     got, code = runner.run_browser(lambda: run(at), at.timeout, at.url)
     if code:
         return code
-    parts, unread = got
+    parts, unread, unopened = got
     answer = one_target(parts)
     for p in parts:
         del p["path"]
     found = {
         "viewports": {name: [w, h] for name, w, h in conditions.VIEWPORTS},
         "unread_stylesheets": unread,
+        "unopened": unopened,
         "answers": {"vault.one-target": answer},
         "parts": parts,
     }

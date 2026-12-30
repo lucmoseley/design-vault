@@ -143,7 +143,7 @@ WALKED_JS = (
   const main = document.querySelector('main, [role=main]');
   const banner = (e) => !!e.closest('[role=dialog], [role=alertdialog], [aria-modal=true]') ||
     ancestorsOf(e).concat([e]).some((a) => ['fixed', 'sticky'].includes(css(a).position) && /cookie|consent/i.test(a.textContent));
-  const first = order.find((e) => !banner(e));
+  const first = window.__scope ? null : order.find((e) => !banner(e));
   if (first && !main && order.some((e) => e.closest('nav, header, [role=navigation], [role=banner]'))) {
     out.skip.unmeasured.push('the page has navigation but no main element, so where its main content starts cannot be found');
   } else if (first && main && !inside(main, first)) {
@@ -156,7 +156,7 @@ WALKED_JS = (
   }
 
   for (const e of document.querySelectorAll('[tabindex]')) {
-    if (e.tabIndex > 0 && order.includes(e)) out.visual.push({ subject: label(e), detail: `has tabindex="${e.getAttribute('tabindex')}", which takes it out of the page's order` });
+    if (e.tabIndex > 0 && order.includes(e) && inScope(e)) out.visual.push({ subject: label(e), detail: `has tabindex="${e.getAttribute('tabindex')}", which takes it out of the page's order` });
   }
   const stop = (c) => order.some((e) => inside(c, e));
   const text = (c) => /\S/.test(c.innerText || '');
@@ -191,14 +191,14 @@ WALKED_JS = (
     const rtl = cs.direction === 'rtl';
     const seen = rows.flatMap((row) => row.items.sort((a, b) => (rtl ? b.r.right - a.r.right : a.r.left - b.r.left)));
     const at = seen.findIndex((it, n) => it !== items[n]);
-    if (at < 0) continue;
+    if (at < 0 || !inScope(seen[at].el)) continue;
     out.visual.push({ subject: label(seen[at].el), detail: `shows before ${label(items[at].el)} but follows it in the source, moved by ${why.join(' and ')} on ${label(p)}` });
   }
 
   for (const e of document.body.querySelectorAll('*')) {
     const cs = css(e);
     const scrolls = (/auto|scroll/.test(cs.overflowX) && e.scrollWidth > e.clientWidth + 1) || (/auto|scroll/.test(cs.overflowY) && e.scrollHeight > e.clientHeight + 1);
-    if (!scrolls || !onScreen(e) || e.closest('[inert]')) continue;
+    if (!scrolls || !onScreen(e) || e.closest('[inert]') || !inScope(e)) continue;
     if ([...e.querySelectorAll(TARGET)].some(tabbable)) continue;
     const named = (e.getAttribute('aria-labelledby') || '').split(/\s+/).some((id) => id && document.getElementById(id) && /\S/.test(document.getElementById(id).textContent)) ||
       /\S/.test(e.getAttribute('aria-label') || '');
@@ -211,7 +211,7 @@ WALKED_JS = (
 
   groups().forEach((g, n) => {
     const stops = order.filter((e) => inside(g, e));
-    if (!stops.length) return;
+    if (!stops.length || !inScope(g)) return;
     if (stops.length > 1) {
       out.roving.push({ subject: label(g), detail: `takes ${stops.length} Tab stops (${stops.slice(0, EXAMPLES).map((e) => label(e)).join(', ')}${stops.length > EXAMPLES ? ', …' : ''}), not one with arrow keys inside` });
       return;
@@ -226,6 +226,7 @@ WALKED_JS = (
   });
 
   for (const { el, unseen, heard } of (k && k.carousels) || []) {
+    if (!inScope(el)) continue;
     if (heard.length) out.carousel.push({ subject: label(el), detail: `keeps ${heard.slice(0, EXAMPLES).join(', ')}, on a slide out of view, in the accessibility tree, with no inert or aria-hidden` });
     const landed = order.filter((e) => unseen.has(e));
     if (landed.length) out.carousel.push({ subject: label(el), detail: `lets the Tab key land on ${landed.slice(0, EXAMPLES).map((e) => label(e)).join(', ')}, on a slide out of view` });
@@ -476,6 +477,7 @@ def kept(colours, uses):
 
 
 def walked(page, readings, unseen):
+    """readings holds every walk's so far, so one focus colour is held across them."""
     out = {qid: answering.unjudged() for qid in WALKED}
     full = {str(r["i"]): r["full"] for r in readings if r["main"]}
     pointer.blur(page)

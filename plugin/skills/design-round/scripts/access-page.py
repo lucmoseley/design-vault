@@ -53,9 +53,11 @@ REACT_PROPS = (
 DATE_PARTS = 6  # measured 6 Tab stops in a datetime-local, #501
 
 CUE_JS = (
-    details.SHUT_JS
+    details.HOLDS_JS
     + flow.LUM_JS
     + r"""
+// Set while the check judges a <details> it opened: only what that holds is judged.
+const inScope = (node) => !window.__scope || window.__scope.some((d) => holds(d, node));
 const css = (el) => getComputedStyle(el);
 const badSelectors = (list) => list.filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
 const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
