@@ -20,6 +20,7 @@ HOLDS_JS = (
     SHUT_JS
     + r"""
 const holds = (details, node) => details.contains(node) && !summaryOf(details)?.contains(node);
+const panelOf = (details) => [...details.children].filter((c) => c !== summaryOf(details)).map((c) => c.getBoundingClientRect());
 const inShut = (node) => {
   for (let n = node; n.parentElement; n = n.parentElement) if (shutIn(n.parentElement, n)) return true;
   return false;
@@ -108,7 +109,13 @@ RECORD_OPENED_JS = (
   const named = (d) => (summaryOf(d) ? `<details> with ${describe(summaryOf(d))}` : describe(d));
   const giveUp = (d, why) => state.done.add(d) && state.unread.set(d, `${named(d)} ${why}`);
   const lone = state.taken.some((d) => state.alone.has(d));
-  const opened = settled || lone ? showing(state).filter((d) => !state.done.has(d)) : [];
+  let opened = settled || lone ? showing(state).filter((d) => !state.done.has(d)) : [];
+  if (!lone) {
+    const over = (a, b) => panelOf(a).some((p) => panelOf(b).some((q) =>
+      Math.min(p.right, q.right) - Math.max(p.left, q.left) > 1 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 1));
+    const crossed = opened.filter((a) => opened.some((b) => a !== b && !a.contains(b) && !b.contains(a) && over(a, b)));  // ruling:R927-2
+    opened = opened.filter((d) => !crossed.includes(d));
+  }
   for (const d of opened) state.done.add(d);
   for (const d of state.taken) {
     if (!d.isConnected) {
@@ -126,6 +133,15 @@ RECORD_OPENED_JS = (
 UNREAD_JS = "(state) => [...state.unread.values()]"
 
 RESTORE_JS = "(state) => {" + STATE_JS + "return putBack(state, null); }"
+
+
+HAS_SHUT_JS = "() => !!document.querySelector('details:not([open])')"
+SCOPE_JS = "(opened) => { window.__scope = opened; return opened.length > 0; }"
+UNSCOPE_JS = "() => { delete window.__scope; }"
+
+
+def has_shut(page):
+    return page.evaluate(HAS_SHUT_JS)
 
 
 def _any(handle):
@@ -165,3 +181,13 @@ def read_each_opened(page, read):
     if _any(moved):
         overlay.settle(page, moved)
     return readings, unread
+
+
+def read_each_scoped(page, read):
+
+    def scoped(page, opened):
+        return read(page) if page.evaluate(SCOPE_JS, opened) else None
+
+    readings, unread = read_each_opened(page, scoped)
+    page.evaluate(UNSCOPE_JS)
+    return [r for r in readings if r is not None], unread

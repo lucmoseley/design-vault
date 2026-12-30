@@ -97,6 +97,7 @@ RUNS = {
     "sronly": ("sronly.html", ["--widths", "600-610"]),
     "details-closed": ("details-closed.html", ["--widths", "600-610"]),
     "details-open": ("details-open.html", ["--widths", "600-610"]),
+    "details-lines": ("details-lines.html", ["--widths", "1600-1600", "--records"]),
     "touch": ("touch.html", ["--widths", "760-775", "--step", "1"]),
     "nometa": ("nometa.html", ["--widths", "763-772", "--step", "1"]),
     "fixed": ("fixed.html", ["--widths", "595-605"]),
@@ -805,6 +806,11 @@ class Detectors(unittest.TestCase):
         self.assertEqual((low, high), (600, 610))
         self.assertIn("div.group > ul", subject)
         self.assertIn("p.note", subject)
+
+    def test_927_vault_line_length_reads_the_lines_a_closed_details_holds(self):
+        code, stdout, stderr, found, _ = DONE["details-lines"]
+        self.assertEqual(code, 1, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.line-length"], "fail")
 
     def test_two_text_blocks_crossing_overlap_at_that_range(self):
         low, high, subject, _ = self.fault("crowd", "overlap")

@@ -54,7 +54,7 @@ def parse_table(text, least):
 
 TARGETS_JS = r"""
 const resting = restingStops();
-const targets = () => pointerTargets((el) => resting.some((r) => r.contains(el)));
+const targets = () => pointerTargets((el) => !inScope(el) || resting.some((r) => r.contains(el)));
 const tapBox = (el) => {
   const wrap = [...(el.labels || [])].find((l) => l.contains(el));
   return (wrap || el).getBoundingClientRect();
@@ -82,7 +82,12 @@ const els = targets();
 const before = els.map(tapBox);
 holdCss('*, *::before, *::after { transition: none !important }');
 const unread = [];
-const off = (media) => { if (media && POINTER_MEDIA.test(media.mediaText)) media.mediaText = 'not all'; };
+const turned = [];
+const off = (media) => {
+  if (!media || !POINTER_MEDIA.test(media.mediaText)) return;
+  turned.push([media, media.mediaText]);
+  media.mediaText = 'not all';
+};
 const walkRules = (rules) => {
   for (const rule of rules) {
     if (rule instanceof CSSImportRule) {
@@ -108,6 +113,7 @@ els.forEach((el, i) => {
     faults.push({ subject: label(el), detail: `is ${sized(was)} px under a fine pointer, smaller than the ${sized(now)} px it is given with its pointer and hover media rules off` });
   }
 });
+for (const [media, text] of turned) media.mediaText = text;
 return { faults, unread };
 """
 )
@@ -138,7 +144,17 @@ def run(browser, at):
                 browser, at.url, pointer=pointer, width=width, timeout=at.timeout
             ) as page:
                 looping = max(looping, conditions.settle_drawn(page))
-                for into, got in zip(mine, judged(page, pointer, script), strict=True):
-                    into.extend(got)
+                states = [judged(page, pointer, script)]
+                if prelude.details.has_shut(page):
+
+                    def read(page, pointer=pointer, script=script):
+                        conditions.refuse_failed_faces(page)
+                        return judged(page, pointer, script)
+
+                    opened, unread = prelude.details.read_each_scoped(page, read)
+                    states += [*opened, answering.Judged([], unread, [], [])]
+                for state in states:
+                    for into, got in zip(mine, state, strict=True):
+                        into.extend(got)
         found.append((name, {QUESTION[0]: mine}))
     return found, looping

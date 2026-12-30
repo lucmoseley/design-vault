@@ -89,6 +89,10 @@ RUNS = (
     "details-closed",
     "details-open",
     "details-edges",
+    "details-click",
+    "details-link",
+    "details-dark",
+    "details-stuck",
     "refused-covered",
     "refused-resting-faint",
 )
@@ -1642,15 +1646,9 @@ class Questions(unittest.TestCase):
     def notes(self, name):
         return [n["note"] for n in DONE[name][3]["answers"]["vault.keyboard"]["notes"]]
 
-    def test_869_what_a_closed_details_holds_is_not_judged_and_a_note_names_the_details(
-        self,
-    ):
-        code, out, err, found = DONE["details-closed"]
-        self.assertEqual(code, 0, out + err)
-        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
-        [note] = self.notes("details-closed")
-        self.assertIn("details.prices is closed", note)
-        self.assertIn(f"note, desktop, phone: {note}", out)
+    def test_927_what_a_closed_details_holds_is_judged_as_the_open_one_is(self):
+        self.only_fault("details-closed", "vault.contrast", also=("vault.target-size",))
+        self.assertEqual(self.notes("details-closed"), [])
 
     def test_869_what_an_open_details_holds_is_judged_and_no_note_is_printed(self):
         self.only_fault("details-open", "vault.contrast", also=("vault.target-size",))
@@ -1659,18 +1657,43 @@ class Questions(unittest.TestCase):
     def test_869_text_in_a_boxless_element_is_judged_only_where_drawn_and_an_unreachable_summary_fails(
         self,
     ):
-        [text] = self.only_fault(
-            "details-edges", "vault.contrast", also=("vault.keyboard",)
+        code, out, err, found = DONE["details-edges"]
+        self.assertEqual(code, 1, out + err)
+        texts = [f["subject"] for f in found["answers"]["vault.contrast"]["faults"]]
+        self.assertIn("main > p:nth-of-type(1)", " ".join(texts))
+        self.assertIn(
+            ("opens a disclosure, and the Tab key never reaches it", True),
+            [
+                (f["detail"], "details.outer" in f["subject"])
+                for f in found["answers"]["vault.keyboard"]["faults"]
+            ],
         )
-        self.assertIn("main > p", text[0])
-        [summary] = DONE["details-edges"][3]["answers"]["vault.keyboard"]["faults"]
-        self.assertIn("details.outer", summary["subject"])
+        self.assertEqual(self.notes("details-edges"), [])
+
+    def test_927_a_click_only_box_in_a_closed_details_fails_keyboard_at_each_depth(
+        self,
+    ):
+        found = self.only_fault("details-click", "vault.keyboard")
         self.assertEqual(
-            summary["detail"],
-            "opens a disclosure, and the Tab key never reaches it",
+            sorted("details.more" in subject for subject, _ in found), [False, True]
         )
-        [note] = self.notes("details-edges")
-        self.assertRegex(note, r"details\.outer\S* is closed")
+
+    def test_927_crossing_panels_and_what_they_cover_are_not_failed_for_that(self):
+        code, out, err, found = DONE["details-link"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
+
+    def test_927_what_a_closed_details_holds_is_judged_in_a_dark_scheme(self):
+        found = sorted(self.only_fault("details-dark", "vault.theme-contrast"))
+        self.assertEqual(
+            [subject.split(" ")[-1] for subject, _ in found],
+            ["p.late:nth-of-type(1)", "p.soft:nth-of-type(2)"],
+        )
+        self.assertIn("in the dark scheme", found[0][1])
+
+    def test_927_a_details_no_click_opens_is_named_in_a_note(self):
+        [note] = self.notes("details-stuck")
+        self.assertIn("details.stuck is closed", note)
 
     def test_buttons_with_no_outline_or_whose_fill_hides_the_ring_show_no_focus_and_ones_shut_away_or_under_a_fixed_bar_and_header_cannot_be_seen(
         self,

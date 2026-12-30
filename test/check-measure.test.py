@@ -261,7 +261,9 @@ class Breakpoints(unittest.TestCase):
             err.getvalue(),
             rf"^fail-open: {re.escape(missing)} is left unread: FileNotFoundError: ",
         )
-        at = argparse.Namespace(url="u", min=50, max=75, widths=None)
+        at = argparse.Namespace(
+            url="u", min=50, max=75, widths=None, shown="2026-12-20"
+        )
         out = measure.report(
             at,
             {"starts": set(), "unread": ["https://cdn.example/site.css"]},

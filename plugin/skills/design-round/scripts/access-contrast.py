@@ -260,7 +260,7 @@ MARK_JS = (
 
   const photo = [], iconOnly = [];
   for (const el of document.querySelectorAll(CONTROL)) {
-    if (!shown(el) || disabled(el)) continue;
+    if (!shown(el) || disabled(el) || !inScope(el)) continue;
     const rect = rectOf(el);
     if (empty(rect)) continue;
     const ground = under(el);
@@ -285,7 +285,7 @@ MARK_JS = (
   const dotRows = (root) => {
     const rows = new Map();
     for (const el of root.querySelectorAll(CONTROL)) {
-      if (!shown(el) || empty(rectOf(el)) || drawsText(el) || icons(el).length) continue;
+      if (!shown(el) || !inScope(el) || empty(rectOf(el)) || drawsText(el) || icons(el).length) continue;
       const up = el.parentElement, row = up.children.length === 1 && up.parentElement ? up.parentElement : up;
       if (!rows.has(row)) rows.set(row, []);
       rows.get(row).push(el);
@@ -295,6 +295,7 @@ MARK_JS = (
   const dots = [];
   const KEYS = ['backgroundColor', 'backgroundImage', 'width', 'height', 'borderTopLeftRadius', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'boxShadow', 'transform', 'outlineStyle'];
   for (const sel of carousels) for (const c of document.querySelectorAll(sel)) {
+    if (!inScope(c)) continue;
     for (const [parent, row] of dotRows(c)) {
       const looks = row.map((el) => { const cs = css(el); return KEYS.map((k) => cs[k]).join('|'); });
       if (new Set(looks).size > 1) continue;
@@ -312,6 +313,7 @@ MARK_JS = (
   window.__contrastCarousels = [];
   const slides = [];
   for (const sel of carousels) for (const c of document.querySelectorAll(sel)) {
+    if (!inScope(c)) continue;
     const row = dotRows(c).map(([, r]) => r).find((r) => !r.some((e) => nameMatches(e, step))) || [];
     const next = row.length ? null : [...c.querySelectorAll(CONTROL)].find((e) => shown(e) && !disabled(e) && nameMatches(e, ahead)) || null;
     window.__contrastCarousels.push({ el: c, dots: row, next });
@@ -323,7 +325,7 @@ MARK_JS = (
   const states = [];
   window.__contrastStates = [];
   for (const el of document.querySelectorAll('input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=switch]')) {
-    if (disabled(el)) continue;
+    if (disabled(el) || !inScope(el)) continue;
     const native = el.localName === 'input';
     if (native && el.type === 'radio' && !el.checked) continue;
     const own = rectOf(el);
@@ -357,7 +359,7 @@ MARK_JS = (
     return pen.getImageData(0, 0, w, h).data.some((v, i) => i % 4 === 3 && v > FILL_ALPHA);
   };
   for (const sel of charts) for (const c of document.querySelectorAll(sel)) {
-    if (!shown(c)) continue;
+    if (!shown(c) || !inScope(c)) continue;
     if (c.matches('canvas, img') || c.querySelector('canvas, img')) {
       chartsOut.push({ subject: label(c), why: 'is drawn on a canvas or as an image, so its marks have no paint to read', marks: [], unneededFound: unneeded.some((s) => c.querySelector(s)) });
       continue;
@@ -402,7 +404,7 @@ MARK_JS = (
   }
   const strayCharts = [];
   if (undeclared.chart) for (const el of document.querySelectorAll('canvas, svg')) {
-    if (el.parentElement.closest('svg') || !shown(el) || el.closest('[aria-hidden=true], [role=presentation], [role=none]')) continue;
+    if (el.parentElement.closest('svg') || !shown(el) || !inScope(el) || el.closest('[aria-hidden=true], [role=presentation], [role=none]')) continue;
     const r = rectOf(el);
     if (Math.max(r[2] - r[0], r[3] - r[1]) <= STRAY_CHART_PX) continue;
     const drawn = (q) => [...el.querySelectorAll(q)].filter((m) => !m.closest('defs, clipPath, mask, marker, pattern, symbol'));
@@ -413,7 +415,7 @@ MARK_JS = (
   const forced = [];
   window.__contrastForced = [];
   for (const el of document.querySelectorAll(CONTROL + ', [role=switch], [role=option]')) {
-    if (!shown(el) || disabled(el) || empty(rectOf(el)) || resting.some((r) => r.contains(el))) continue;
+    if (!shown(el) || !inScope(el) || disabled(el) || empty(rectOf(el)) || resting.some((r) => r.contains(el))) continue;
     const cs = css(el);
     if (SIDES.every((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`]))) continue;
     const ground = backdrop(el.parentElement).slice(0, 3).join();
@@ -423,7 +425,7 @@ MARK_JS = (
     forced.push({ subject: label(el), by });
     window.__contrastForced.push(el);
   }
-  return { photo, iconOnly, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced };
+  return { photo, iconOnly, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced, scoped: !!window.__scope };
 }
 """.replace("FILL_SIDE", str(FILL_SIDE)).replace("FILL_ALPHA", str(FILL_ALPHA))
 )
@@ -448,7 +450,7 @@ FILLS_JS = (
     const icon = el.localName === 'svg' && !el.parentElement.closest('svg');
     if (charts.some((sel) => el.closest(sel))) continue;
     if (!icon && (el.closest('svg') || !drawsOwnText(el))) continue;
-    if (!shown(el) || disabled(el) || empty(rectOf(el))) continue;
+    if (!shown(el) || !inScope(el) || disabled(el) || empty(rectOf(el))) continue;
     const f = fillOf(el);
     if (!f) continue;
     const cs = css(el);
@@ -1198,7 +1200,11 @@ def measure(page, table, *, parts, absent, texts, fresh):
         chart_q.notes.append(
             f"--parts unneeded-mark {unneeded!r} is declared, but no chart is, so it exempts no mark"
         )
-    elif unneeded and not any(c["unneededFound"] for c in got["charts"]):
+    elif (
+        unneeded
+        and not got["scoped"]
+        and not any(c["unneededFound"] for c in got["charts"])
+    ):
         chart_q.notes.append(
             f"--parts unneeded-mark {unneeded!r} matches no mark of the declared chart "
             f"{parts['chart']!r}, so it exempts no mark"

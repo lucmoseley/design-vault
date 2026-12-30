@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>details-click</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222; background: #fff }
+  summary { box-sizing: border-box; min-height: 48px; padding: 12px 16px }
+  a { color: #00429d }
+  .box { margin: 24px 0; padding: 16px }
+</style>
+<main>
+  <h1>Rooms</h1>
+  <details class="rates">
+    <summary>Rates</summary>
+    <div class="box" onclick="this.textContent = 'Ten pounds'">Show the rates</div>
+    <details class="more">
+      <summary>More</summary>
+      <div class="box" onclick="this.textContent = 'Twelve pounds'">Show the season</div>
+    </details>
+  </details>
+</main>
+</html>
