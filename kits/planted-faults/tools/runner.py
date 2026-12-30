@@ -885,7 +885,9 @@ def gate_job(run, load, n, *, group):
             for c, out in owed.items()
         ]
     said = [job.result() for job in jobs]
-    failed = [f"{c}: {why}" for c, (why, _) in zip(owed, said) if why is not None]
+    failed = [
+        f"{c}: {why}" for c, (why, _) in zip(owed, said, strict=True) if why is not None
+    ]
     left = sorted({q for _, asked_by_hand in said for q in asked_by_hand})
     if failed:
         status = f"FAILED ({'; '.join(failed)})"
