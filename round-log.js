@@ -25,7 +25,7 @@
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { TICKET, isText, isDate, parseRows, runGate } = require("./log-gate.js");
+const { TICKET, isObject, isText, isDate, parseRows, runGate } = require("./log-gate.js");
 const { gitIn } = require("./git-read.js");
 const { parseGate, isGateQuestion } = require("./plugin/skills/design-round/scripts/gate-form.js");
 
@@ -42,7 +42,6 @@ const FIRST_SETTLE_FROM = "2026-12-31"; // ruling:R963-1
 
 const isPick = (value) => value === null || isText(value);
 const isCount = (value) => Number.isInteger(value) && value >= 0;
-const isObject = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
 const ANSWERS = ["yes", "no", "unsure"];
 
 function firstSettle(value) {
