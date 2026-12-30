@@ -7,6 +7,7 @@ vault.table-headers | td-has-header, th-has-data-cells, td-headers-attr, scope-a
 vault.label-in-name | label-content-name-mismatch
 vault.landmarks | landmark-one-main, landmark-no-duplicate-main, landmark-no-duplicate-banner, landmark-no-duplicate-contentinfo, landmark-banner-is-top-level, landmark-main-is-top-level, landmark-contentinfo-is-top-level, region
 vault.progress-name | aria-progressbar-name
+vault.page-title | document-title
 vault.control-name | button-name, input-button-name, input-image-alt, link-name, area-alt, summary-name, aria-command-name, aria-toggle-field-name, aria-tab-name, aria-meter-name, aria-tooltip-name
 vault.field-name | label, select-name, aria-input-field-name
 vault.image-alt | image-alt, role-img-alt, svg-img-alt, object-alt
