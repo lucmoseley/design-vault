@@ -1,4 +1,4 @@
-# #852
+# #1018
 import os
 import pathlib
 import sys
@@ -27,7 +27,7 @@ pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 TEST_CAP_MS = 800
 # measured 0 failed of 12 runs at load 13-21, #763
 TEST_QUIET_MS = 200
-# measured 0 failed and 0 mutants survived of 36 runs at load 11-17, #852
+# measured 0 failed and 0 mutants survived of 24 runs at load 16-22, #852
 TEST_UNSETTLED_CAP_MS = 300
 # guess, #852
 TEST_DRAG_MS = 2 * pointer.FRAME_MS
@@ -47,8 +47,11 @@ class OnThePage(unittest.TestCase):
         self.addCleanup(setattr, pointer, name, getattr(pointer, name))
         setattr(pointer, name, value)
 
-    def assert_held(self):
+    def unsettled_cap(self):
         self.patch("SETTLE_CAP_MS", TEST_UNSETTLED_CAP_MS)
+
+    def assert_held(self):
+        self.unsettled_cap()
         self.assertFalse(pointer.settle(self.page))
 
     def style(self, selector, prop):
@@ -274,25 +277,25 @@ class Refusals(OnThePage):
 
 
 class Settle(OnThePage):
-    def short_cap(self):
+    def settled_cap(self):
         self.patch("SETTLE_CAP_MS", TEST_CAP_MS)
 
     def test_a_target_that_never_holds_still_is_pointed_at_once_the_cap_passes_unsettled(
         self,
     ):
-        self.patch("SETTLE_CAP_MS", TEST_UNSETTLED_CAP_MS)
+        self.unsettled_cap()
         self.assertFalse(pointer.hover(self.page, "#crawler").settled)
-        self.short_cap()
+        self.settled_cap()
         self.assertTrue(pointer.hover(self.page, "#count").settled)
 
     def test_a_target_under_an_animation_that_waits_for_ever_to_start_reads_settled(
         self,
     ):
-        self.short_cap()
+        self.settled_cap()
         self.assertTrue(pointer.hover(self.page, "#pinned").settled)
 
     def test_a_page_still_moving_at_the_cap_reads_unsettled(self):
-        self.patch("SETTLE_CAP_MS", TEST_UNSETTLED_CAP_MS)
+        self.unsettled_cap()
         self.page.evaluate(
             "() => setInterval(() => { document.body.dataset.tick = performance.now(); }, 50)"
         )
@@ -335,7 +338,7 @@ class Watched(OnThePage):
         self.assertTrue(pointer.settle(self.page))
 
     def test_an_interval_due_inside_the_window_holds_it(self):
-        self.page.evaluate("() => setInterval(() => {}, 400)")
+        self.page.evaluate("() => setInterval(() => {}, 150)")
         self.assert_held()
 
     def test_an_animation_frame_loop_holds_it(self):
