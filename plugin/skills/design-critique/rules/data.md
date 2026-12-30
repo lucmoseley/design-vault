@@ -217,7 +217,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 
 ### vault.table-width
 - applies-when: web-surface; every table and block of compact data
-- question: Does a table take the width its columns need, free of the prose line length, never wrapping its cells to make room for a block beside it, and where its columns are wider than its container, scroll sideways inside its own box or stack its rows, never widening the page?
+- question: Does a table take the width its columns need, free of the prose line length, never wrapping cells the page has room to set on one line in order to fit a block other than navigation beside it, and where its columns are wider than its container, scroll sideways inside its own box or stack its rows, never widening the page?
 - answered-by: script
 - writes: table width
 - yields-to: vault.reflow
@@ -225,7 +225,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Let a table run as wide as its columns need, past the prose measure, and put a block beside it only where its cells still fit on one line; on a narrow screen wrap it in an `overflow-x: auto` box or stack its rows, so the page itself never scrolls sideways.
+- target: Let a table run as wide as its columns need, past the prose measure, and where the page has room for its cells on one line, put no block but navigation beside it that makes them wrap; on a narrow screen wrap it in an `overflow-x: auto` box or stack its rows, so the page itself never scrolls sideways.
 - script: check-layout.py <page> --out <dir> --records
 - parts: table
 - reasons: design-critique/references/alignment-and-width.md#table-width

@@ -44,7 +44,7 @@ ROUTES = [
     ("Harbour to Inner Isle", 4, 3, 6, 2, 9),
     ("Harbour to Outer Isle", 12, 9, 15, 6, 19),
     ("Inner Isle to Outer Isle", 9, 6, 13, 4, 18),
-    ("Harbour to Skerry Light", 27, 21, 33, 15, 44),
+    ("Harbour to Skerry Light", 27, 21, 33, 15, None),
     ("Outer Isle to Skerry Light", 18, 13, 24, 9, 31),
 ]
 
@@ -56,7 +56,7 @@ def cancellations(top, long):
     rows = []
     for i, (name, mean, low, high, least, most) in enumerate(ROUTES):
         y = 30 + 40 * i
-        most = long if i == 3 else most
+        most = long if most is None else most
         end = (
             f'<path d="M{x(most)} {y - 6}l8 6-8 6z" fill="#0b4f6c"/>'
             if most > top

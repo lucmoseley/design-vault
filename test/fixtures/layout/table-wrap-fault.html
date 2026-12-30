@@ -11,13 +11,14 @@ main { max-width: 1200px; margin: 0 auto; padding: 24px; }
 table { border-collapse: collapse; width: 100%; }
 th, td { padding: 8px 12px; text-align: left; border-bottom: 1px solid #ccc; }
 .scroll { overflow-x: auto; }
+#plant-squeezed :is(th, td) { width: 5em; }
 </style>
 </head>
 <body>
 <main>
 <h1>Allotment plots</h1>
 <div class="split">
-<div class="intro"><h2>How inspections work</h2><p>Two committee members walk the site on the first Saturday of each month and note what they see. Tenants can ask for a second look.</p></div>
+<div class="intro"><h2>How inspections work</h2><p>Two committee members walk the site on the first Saturday of each month and note what they see. Tenants can ask for a second look.</p><nav aria-label="Inspections"><a href="#plant-squeezed">Plot records</a></nav></div>
 <div class="scroll" tabindex="0">
 <table id="plant-squeezed">
 <thead><tr><th scope="col">Allotment plot</th><th scope="col">Tenant this season</th><th scope="col">What is growing there</th><th scope="col">Last inspection note</th><th scope="col">Rent</th></tr></thead>

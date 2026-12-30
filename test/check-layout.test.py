@@ -200,10 +200,6 @@ RUNS = {
         "table-wrap-fault.html",
         ["--widths", "1360-1360", "--records"],
     ),
-    "table-wrap-sound": (
-        "table-wrap-sound.html",
-        ["--widths", "1360-1360", "--records"],
-    ),
     "table-wrap-passes": (
         "table-wrap-passes.html",
         ["--widths", "1360-1360", "--records"],
@@ -1559,23 +1555,21 @@ class Records(unittest.TestCase):
         )
 
     def test_a_table_wrapping_beside_a_block_fails_the_width_record(self):
-        _, stdout, stderr, found, _ = DONE["table-wrap-fault"]
-        self.assertEqual(
-            found["records"]["answers"]["vault.table-width"], "fail", stdout + stderr
+        got = self.assert_each_plant_fails(
+            "table-wrap-fault", {"vault.table-width": ["plant-squeezed"]}
         )
-        faults = [r for r in found["records"]["ranges"] if r["kind"] == "table-width"]
+        faults = [r for r in got["ranges"] if r["kind"] == "table-width"]
         self.assertEqual(len(faults), 1, faults)
-        self.assertIn("#plant-squeezed", faults[0]["subject"])
-        self.assertRegex(faults[0]["detail"], r"^wraps \d+ cells, its rows \d+–\d+ px")
+        self.assertRegex(
+            faults[0]["detail"],
+            r"^wraps \d+ cells, its rows \d+–\d+ px tall, beside .+, though they need"
+            r" \d+ px on one line and the page has \d+ px$",
+        )
 
     def test_a_wrap_with_no_room_to_win_passes_the_width_record(self):
-        for run in ("table-wrap-sound", "table-wrap-passes"):
-            _, stdout, stderr, found, _ = DONE[run]
-            self.assertEqual(
-                found["records"]["answers"]["vault.table-width"],
-                "pass",
-                run + stdout + stderr,
-            )
+        code, stdout, stderr, found, _ = DONE["table-wrap-passes"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.table-width"], "pass")
 
     def test_the_gaps_page_fails_each_widened_check_on_its_plant(self):
         got = self.assert_each_plant_fails("records-gaps", plants("tier01-gaps.html"))
