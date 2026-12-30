@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <title>Buttons with and without a form to submit</title>
+<button onclick="location.href = 'pages/a.html'">Go on</button>
 <button data-toggles="untyped">More</button>
 <div id="untyped" hidden>Every guide</div>
 <button type="submit" data-toggles="typed">Hours</button>
@@ -19,6 +20,7 @@
     button.onclick = (event) => {
       event.preventDefault();
       panel.hidden = !panel.hidden;
+      history.replaceState(null, "", `#${panel.id}`);
     };
   });
 </script>
