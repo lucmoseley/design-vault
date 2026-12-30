@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import pathlib
@@ -6,15 +7,17 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCORE = os.path.join(HERE, "..", "kits/planted-faults/tools/score.py")
 KEY = os.path.join(HERE, "..", "kits/planted-faults/fixtures/key.json")
+META = os.path.join(HERE, "..", "kits/planted-faults/packets/meta.json")
 
 
-def tally(work, cands):
+def tally(work, cands, critics="G-old"):
     return subprocess.run(
-        [sys.executable, SCORE, "tally", "--critics", "G-old", "--runs", "1"]
+        [sys.executable, SCORE, "tally", "--critics", critics, "--runs", "1"]
         + ["--cands", cands],
         env={**os.environ, "KIT_WORK": str(work)},
         capture_output=True,
@@ -56,6 +59,19 @@ class Tally(unittest.TestCase):
         res = json.loads((self.work / "results.json").read_text())
         self.assertEqual(res["judged"], {})
 
+    # #1014
+    def test_a_whole_page_critic_run_on_the_gate_plants_is_scored_on_them(self):
+        for s in (1, 2, 3):
+            seed(
+                self.work / f"runs/score/match/plot-g-r1-s{s}",
+                {"matches": {}},
+                {"faults": {}, "findings": {}},
+            )
+        for critics, scored in (("WE0", True), ("WM", False)):
+            p = tally(self.work, "plot-g", critics)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual("gate all=0 of" in p.stdout, scored, critics)
+
     # #720
     def test_a_script_plant_is_left_out_of_the_critics_recall(self):
         key = json.load(open(KEY))
@@ -73,6 +89,49 @@ class Tally(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertIn(f"gate all=0 of {len(gate)}", p.stdout)
 
+    def test_a_plant_whose_question_was_left_to_a_subagent_is_not_counted(self):
+        cid = json.load(open(META))["ids"]["manta-rank-g"]
+        plants = sum(
+            1
+            for k in json.load(open(KEY))
+            if k["candidate"] == "manta-rank-g" and k.get("set") == "gate"
+        )
+        for s in (1, 2, 3):
+            seed(
+                self.work / f"runs/score/match/manta-rank-g-r1-s{s}",
+                {"matches": {}},
+                {"faults": {}, "findings": {}},
+            )
+        seed(
+            self.work / f"runs/r1/G-old/p1-a/g-{cid}",
+            {"answers": {cid: {}}, "by_hand": ["vault.offer-deadline"]},
+            {},
+        )
+        p = tally(self.work, "manta-rank-g")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn(f"gate all=0 of {plants - 1}", p.stdout)
+        self.assertIn("left to a subagent: manta-rank-g:mrg-deadline", p.stdout)
+
+    # #973
+    def test_a_run_not_scored_takes_no_plant_out(self):
+        cid = json.load(open(META))["ids"]["manta-rank-g"]
+        for s in (1, 2, 3):
+            seed(
+                self.work / f"runs/score/match/manta-rank-g-r1-s{s}",
+                {"matches": {}},
+                {"faults": {}, "findings": {}},
+            )
+        seed(
+            self.work / f"runs/r7/G-old/p1-a/g-{cid}",
+            {"answers": {cid: {}}, "by_hand": ["vault.offer-deadline"]},
+            {},
+        )
+        p = tally(self.work, "manta-rank-g")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn("left to a subagent", p.stdout)
+        res = json.loads((self.work / "results.json").read_text())
+        self.assertNotIn("left_out", res)
+
     def test_a_run_with_a_clean_page_tallies_its_judged_rate(self):
         for s in (1, 2):
             seed(
@@ -85,6 +144,44 @@ class Tally(unittest.TestCase):
         self.assertNotIn("no clean page in this run", p.stdout)
         res = json.loads((self.work / "results.json").read_text())
         self.assertEqual(res["judged"]["415 gate, live"]["invented"], [1.0])
+
+
+class LoneCritics(unittest.TestCase):
+    def setUp(self):
+        self.work = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.work)
+        with mock.patch.dict(os.environ, {"KIT_WORK": self.work}):
+            sys.modules.pop("runner", None)
+            spec = importlib.util.spec_from_file_location("lone_score", SCORE)
+            self.score = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(self.score)
+        self.addCleanup(sys.modules.pop, "runner", None)
+        parts = pathlib.Path(self.work, "packets/r2-v7g/pm/parts.json")
+        parts.parent.mkdir(parents=True)
+        parts.write_text('{"parts": []}')
+        self.score.PASSES = {"B1-new": [2]}
+        cid = self.score.runner.CID["r2-v7g"]
+        for critic, answer in zip("abc", ("no", "yes", "yes"), strict=True):
+            folder = pathlib.Path(self.work, f"runs/r1/B1-new/p2-{critic}/g-{cid}")
+            folder.mkdir(parents=True)
+            (folder / "look.txt").write_text("1. vault.icon-set: one set?\n")
+            answers = {"vault.icon-set": {"answer": answer, "evidence": critic}}
+            (folder / "result.json").write_text(
+                json.dumps({"parsed": {"answers": {cid: answers}}})
+            )
+
+    def found(self, run):
+        return [f["where"] for f in self.score.gate_findings("r2-v7g", run, "B1-new")]
+
+    def test_one_critics_no_is_a_finding_only_where_it_is_scored_alone(self):
+        self.assertEqual(self.found(1), [])
+        self.assertEqual(self.found("1a"), ["a"])
+        self.assertEqual(self.found("1b"), [])
+
+    def test_runs_name_a_run_or_one_critic_of_it(self):
+        self.assertEqual(self.score.scored_runs("1,2c"), [1, "2c"])
+        with self.assertRaises(ValueError):
+            self.score.scored_runs("1d")
 
 
 if __name__ == "__main__":

@@ -22,6 +22,6 @@ Scope: tests that fail for a cause outside the code under test, when a gate may 
 **Default:** a test whose subject's output grows with the repo it reads (more files, more readers) pins each rule with a named case — includes X, excludes Y, or a relation between two outputs (subset, equality) — and never a hand-written list of the whole output.
 
 ## In this repo
-- `test/child.py` re-runs a gate suite's child once when it failed with a wording Playwright gives a renderer's death (`child.CRASHED`, #439) and earlyoom's journal names one of that child's renderers, killed while it lived, and says so on stderr (#431).
+- `test/child.py` re-runs a gate suite's child once when it failed with a wording Playwright gives a renderer's death (`crash_exit.RENDERER_DIED`, #439, #984), or the runner's own words for one (`crash_exit.DIED`), and earlyoom's journal names one of that child's renderers, killed while it lived, and says so on stderr (#431).
 - `child.main()` re-runs once, on the same evidence, a test that drives a browser in the suite's own process; every Chromium suite in `test/all.sh` runs its tests through it, which `test/chromium-suites.test.js` pins (#438).
 - `test/select-suites.test.js` pins the suite selector's rules this way (#676).

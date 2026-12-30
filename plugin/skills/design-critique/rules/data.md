@@ -151,7 +151,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 ### vault.zebra-rows
 - applies-when: web-surface; every data table
 - question: Are alternating row fills used only on a wide table of many columns, or a label-and-value spec table, where the eye must track along a row, each stripe a subtle tint in the direction of reading, and every other table read by alignment, space and rules alone?
-- answered-by: look
+- answered-by: builder
 - writes: row striping
 - yields-to: vault.zebra-tint, vault.table-headers, level 2
 - source: Apple HIG Lists and tables: "Consider using alternating row colors in a multicolumn table ... especially in a wide table"; USWDS Table, striped variant, "to help the eye track across table rows", paired "with the scrollable variant for tables with many columns"; Baymard, product spec sheets (2026): "alternating backgrounds or subtle borders ... to connect labels directly to their values"; Richard Rutter, Web Typography (2017), "Keep table furniture and fills to a minimum": "Avoid zebra striping ... Only use tints as a subtle means of guiding your reader's eyes, and then only if you cannot arrange the data to that end"; strength: design-system guidance
@@ -200,7 +200,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 
 ### vault.table-align
 - applies-when: web-surface; every table
-- question: Are a table's text cells left-aligned (start-aligned), never centred or justified, its compared or summed numbers right-aligned at one precision (decimal-aligned where precision must vary), its numbers that cannot be totalled (phone numbers, postcodes, dates) aligned as text, and each column heading aligned as its column's data?
+- question: Are a table's text cells left-aligned (start-aligned), never centred or justified, its compared or summed numbers right-aligned at one precision (decimal-aligned where precision must vary), its numbers that cannot be totalled (phone numbers, postcodes, dates) aligned as text, a dash, N/A or label in a column of numbers aligned as those numbers, and each column heading aligned as its column's data?
 - answered-by: script
 - writes: table cell alignment
 - yields-to: level 2
@@ -208,7 +208,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: In a table, left-align text cells; right-align numbers a visitor compares or totals, at one precision, in the figures `vault.figures` sets; align phone numbers, postcodes and dates as text; give each heading its column's alignment.
+- target: In a table, left-align text cells; right-align numbers a visitor compares or totals, at one precision, in the figures `vault.figures` sets; align phone numbers, postcodes and dates as text; set a dash, N/A or label in a column of numbers as its numbers; give each heading its column's alignment.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: table
 - reasons: design-critique/references/alignment-and-width.md#table-alignment
@@ -217,19 +217,19 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 
 ### vault.table-width
 - applies-when: web-surface; every table and block of compact data
-- question: Does a table take the width its columns need, free of the prose line length, and where that is wider than its container, scroll sideways inside its own box or stack its rows, never widening the page?
+- question: Does a table take the width its columns need, free of the prose line length, never wrapping cells the page has room to set on one line in order to fit a block other than navigation beside it, and where its columns are wider than its container, scroll sideways inside its own box or stack its rows, never widening the page?
 - answered-by: script
 - writes: table width
 - yields-to: vault.reflow
-- source: Rutter, Web Typography, "Numerals and tables": "a typical table may need to be wider than the 45 – 75 characters we normally allow for paragraphs of text"; impeccable 4.5.0, operate.md: "tables at 120ch+ are fine"; USWDS Table (updated Aug 2026): numerical data "can be easier to understand if the table scrolls horizontally", directory lists in "a stacked layout", "apply a horizontal scrollbar if the columns exceed the available width"; MDN, Styling tables (modified Aug 2026): data given too much space "gets a bit lost"; strength: design-system guidance
+- source: Rutter, Web Typography, "Numerals and tables": "a typical table may need to be wider than the 45 – 75 characters we normally allow for paragraphs of text"; Rutter, "Web Typography: Designing Tables to be Read, Not Looked At", A List Apart (31 Oct 2017): "Table columns should be sized according to the data they contain", and non-breaking spaces and `nowrap` "to limit the amount the data wraps"; that a wrapped cell is a fault where the page has room is a house reading; impeccable 4.5.0, operate.md: "tables at 120ch+ are fine"; USWDS Table (updated Aug 2026): numerical data "can be easier to understand if the table scrolls horizontally", directory lists in "a stacked layout", "apply a horizontal scrollbar if the columns exceed the available width"; MDN, Styling tables (modified Aug 2026): data given too much space "gets a bit lost"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Let a table run as wide as its columns need, past the prose measure; on a narrow screen wrap it in an `overflow-x: auto` box or stack its rows, so the page itself never scrolls sideways.
+- target: Let a table run as wide as its columns need, past the prose measure, and where the page has room for its cells on one line, put no block but navigation beside it that makes them wrap; on a narrow screen wrap it in an `overflow-x: auto` box or stack its rows, so the page itself never scrolls sideways.
 - script: check-layout.py <page> --out <dir> --records
 - parts: table
 - reasons: design-critique/references/alignment-and-width.md#table-width
-- ledger: TYS-58
+- ledger: NAV-269, TYS-58
 - status: live
 
 ### vault.table-narrow
@@ -251,7 +251,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 ### vault.table-narrow-form
 - applies-when: web-surface; each data table wider than the screen at phone width
 - question: At phone width, does each wide table take the form its use needs, with its headers kept and never shrunk to fit: scrolling for a table read across rows or columns, label-value blocks for a list of records, two items or one tab each for a comparison, collapsible single-column sections for a spec sheet?
-- answered-by: look
+- answered-by: builder
 - writes: data table form by use at narrow widths
 - yields-to: vault.table-narrow, level 2
 - source: Rutter, Web Typography (2017), "Numerals and tables" pp. 140–143: "Make tables responsive according to their purpose", "Linearise simple tables into lists"; NN/g, "Comparison Tables for Products, Services, and Features" (9 Feb 2024): "unlikely that you'll be able to show more than 2 items at a time", "converting the table to tabs or lists for small screens"; Baymard, "Product Spec Sheet UX" (24 Sep 2026): "consider using vertically collapsible sections or truncation rather than compressing the layout"; strength: expert and design-system guidance
@@ -297,4 +297,52 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - parts: card
 - reasons: design-critique/references/responsive-structure.md#cards-stack-by-their-container
 - ledger: NEW2-73
+- status: live
+
+### vault.axis-range
+- applies-when: web-surface; every chart with a value axis
+- question: Does each chart's value axis fit its data, so that its main marks (points, averages, central intervals) use the plot's width? A bar on a linear axis starts at 0; points, lines and intervals need not, and a shortened axis shows its range. One long interval or outlier does not justify a wide axis: it may run past the end, marked and explained in the key. A full scale passes where the brief or the page gives the reason, such as showing a part of a whole or that every value is small, never that the chart was drawn so before. Charts read against each other share one range.
+- answered-by: builder
+- writes: value axis range
+- yields-to: level 2
+- source: Wilke, Fundamentals of Data Visualization, "The principle of proportional ink": "Bars on a linear scale should always start at 0", and "Visualizing amounts": where zero would obscure key features, amounts are shown by dots on a restricted range; UK Government Analysis Function, "Data visualisation: charts" (19 May 2022): never break a bar chart's numerical axis, a line chart whose values never reach zero may, and charts side by side share one scale; Spiegelhalter, Pearson and Short, "Visualizing Uncertainty About the Future", Science 333:1393 (2011): part-to-whole, with magnification for small probabilities; strength: official and expert guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Fit each value axis to the data's main marks, starting bars at 0; let one long interval or outlier run past the end with an explained mark, state a shortened axis's range, keep a full scale only for a reason the page or brief gives, and give charts read together one range.
+- parts: chart
+- reasons: design-critique/references/layout-and-data.md#axis-range
+- ledger: IMG-61
+- status: live
+
+### vault.column-format
+- applies-when: web-surface; every data table
+- question: Do all cells of each column use one unit, one notation and one symbol treatment? An icon beside one count and a bare number for another fails. A plain 0, a floor such as "<1%", an empty cell for what does not apply, and words naming the kind of count beside a 0 pass; how many decimal places is not asked here.
+- answered-by: builder
+- writes: column format
+- yields-to: vault.table-align, level 2
+- source: USWDS, Table (3.14.0, 18 Aug 2026), "Predictably format columns": "Take care not to vary units or formatting within the same column"; that an icon counts as formatting is a house reading; strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give every cell of a column one unit, one notation and one symbol treatment: a flag or icon on every value or on none.
+- parts: table
+- reasons: design-critique/references/layout-and-data.md#one-format-a-column
+- ledger: NAV-250
+- status: live
+
+### vault.grouped-rows
+- applies-when: web-surface; rows of a data table that belong together
+- question: Is each set of rows that belongs together shown as a group: a short group heading, its members under it, and more space around the group than inside it, with no blank spacer row? A sentence or a run of links listing the members, set as one row among the data rows, fails. Where the group has a value of its own and the column draws its values as marks, the group's value is drawn too.
+- answered-by: builder
+- writes: row grouping
+- yields-to: level 2
+- source: Rutter, "Web Typography: Designing Tables to be Read, Not Looked At", A List Apart (31 Oct 2017): "space apart groups of rows or columns"; UK Government Analysis Function, "Data visualisation: tables" (19 May 2022): "Do not use blank rows or columns"; that a prose row is not a group and that a group's value needs a mark are house readings; strength: expert and official guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Show rows the data cannot split as a group: a short heading, the members under it as their own rows, more space around the group than inside it and no blank row, with the group's value drawn like the others.
+- parts: table
+- reasons: design-critique/references/layout-and-data.md#grouped-rows
+- ledger: LAY-185
 - status: live

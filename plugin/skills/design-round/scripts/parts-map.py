@@ -3,7 +3,7 @@
 design-critique's rules/: whether a visitor can act on it, read from the DOM.
 
 USAGE
-  python3 parts-map.py <url or file> --out DIR [--timeout MS]
+  python3 parts-map.py <url or file> --out DIR [--date YYYY-MM-DD] [--timeout MS]
 
 It loads the page at conditions.py's desktop and phone widths, the phone's
 with a touch screen, lets it settle as conditions.py does, and lists each
@@ -17,9 +17,9 @@ part:
   element holding every other part a visitor can act on, or on one that holds
   any such part and itself shows no pointer cursor, as a pane does that hands
   its clicks to the buttons in it. A clickable card that holds a button and
-  shows no pointer cursor reads the same, so it passes vault.one-target. What
-  only a delegated listener acts on, such as a table's clickable rows, is not
-  seen as actable;
+  shows no pointer cursor reads the same, so it passes vault.one-target. What a
+  listener above it acts on, such as a table's clickable row, is found by
+  probe clicks (below) and counted as if the listener were its own;
 - every part a visitor cannot act on that could look as if they can: an
   element holding text and no actable part that sets `cursor: pointer`, draws
   its own box (a fill unlike what is behind it, an edge on all four sides, or
@@ -27,8 +27,28 @@ part:
   rule, or sets text in a colour a link on the page has that is not the
   page's commonest text colour.
 
-What a closed <details> holds, all but its first <summary>, is not drawn, so
-it is no part.
+Where the page listens on the window, the document or an element with others
+inside it, each width is loaded once more, the measured load left alone, and
+each shown element outside the native controls is sent the events that count
+as acting, with requests refused and history held still. An element is acted
+on by delegation where a handler tests it and the test comes out true:
+`closest` returns it, `matches` or `classList.contains` is true of it, or a
+`dataset` read finds a value on it, as does `getAttribute` or `hasAttribute`
+of anything but `class` and `id`. It counts only where it holds or is the
+event's target, is never tested true for a target outside it, and sits
+strictly inside what is listening, never the body or the root. Of nested
+elements one `matches` selector finds, only the outermost counts. The handler
+is stopped there, before it acts. Not seen: a handler that identifies its
+element another way (`tagName`, `id`, `parentNode`, jQuery's delegated
+matching of a tag or class), and whatever a handler tests after its first true
+test, such as the rows behind a guard on their wrapper. Read as acting: an
+element a handler matches only to ignore, where it holds no other part. A
+handler that matches nothing runs to its end in that load.
+
+Each closed <details> whose <summary> a person could click is then opened, as
+check-access.py opens it, and what it holds is listed too: a part there names
+under `image` the key image it is drawn in, DIR/key-<width>-opened-<n>.png. One
+that could not be read open is named under `unopened`.
 
 For each it gives its role, `href`, box and hit area at each width (the share
 of its box where a click lands on it, and what takes the rest), the part it
@@ -68,14 +88,15 @@ and its id beside it), deleting any an earlier run left there.
 
 EXITS 0 vault.one-target passes / 1 it fails (each fault printed) / 2 the
 arguments are wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4
-the page did not render in time / 5 the browser refused the page / 7 a call hung
-that would never return. Exits 0 and 1 print on stdout; the rest print on
-stderr.
+the page did not render in time / 5 the browser refused the page / 6 a web face
+the page uses never loaded / 7 a call hung that would never return. Exits 0, 1
+and 6 print on stdout; the rest print on stderr.
 """
 
 import argparse
 import contextlib
 import functools
+import itertools
 import json
 import os
 import sys
@@ -99,6 +120,7 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 KEY_FILES = (
     "key.txt",
+    "key-*-opened-*.png",
     *(f"key-{name}.png" for name, _, _ in conditions.VIEWPORTS),
 )
 # guess, #501
@@ -111,21 +133,117 @@ ANSWER_MS = 5000  # guess, #863
 OWN_ROUTES = 5  # guess, #863
 CLOCK_LEAD_S = 60  # guess, #863
 
+PATH_JS = """
+  const pathOf = (el) => { const p = []; for (let e = el; e.parentElement; e = e.parentElement) p.unshift([...e.parentElement.children].indexOf(e)); return p; };
+  const atPath = (path) => path.reduce((e, i) => e?.children[i], document.documentElement);
+"""
+
 LISTEN_JS = r"""
 (() => {
   const TYPES = new Set(ACT_EVENTS_JSON);
   const add = EventTarget.prototype.addEventListener;
   EventTarget.prototype.addEventListener = function (type, ...rest) {
     if (TYPES.has(type) && this instanceof Element) this.__partsMapClick = true;
+    if (TYPES.has(type) && (this === window || this === document)) window.__partsMapAbove = true;
     return add.call(this, type, ...rest);
   };
 })();
 """.replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 
+ABOVE_JS = r"""
+() => !!window.__partsMapAbove || [window, document, ...document.querySelectorAll('*')].some((n) =>
+  (!(n instanceof Element) || n.firstElementChild) && (n.__partsMapClick || ACT_EVENTS_JSON.some((k) => typeof n['on' + k] === 'function')))
+""".replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
+
+PROBE_JS = r"""
+(() => {
+PATH_JS_HERE
+  const STOP = {};
+  const contains = Node.prototype.contains;
+  const lists = new WeakMap();
+  const found = new Map();
+  const elsewhere = new Set();
+  let target = null;
+  const record = (el, selector) => {
+    const by = window.event?.currentTarget;
+    if (!target || !by || !el.isConnected || el === document.body || el === document.documentElement) return;
+    const key = pathOf(el).join(' ');
+    if (!contains.call(el, target)) { elsewhere.add(key); return; }
+    if (by !== window && by !== document && (by === el || !contains.call(by, el))) return;
+    found.set(key, selector);
+    throw STOP;
+  };
+  const watch = (name, test) => {
+    const real = Element.prototype[name];
+    Element.prototype[name] = function (...args) {
+      const got = real.apply(this, args);
+      if (test(got, args[0])) record(name === 'closest' ? got : this, name === 'matches' ? args[0] : null);
+      return got;
+    };
+  };
+  const names = (attribute) => !['class', 'id'].includes(String(attribute).toLowerCase());
+  watch('closest', (got) => got !== null);
+  watch('matches', (got) => got);
+  watch('getAttribute', (got, attribute) => got !== null && names(attribute));
+  watch('hasAttribute', (got, attribute) => got && names(attribute));
+  const has = DOMTokenList.prototype.contains;
+  DOMTokenList.prototype.contains = function (token) {
+    const got = has.call(this, token);
+    if (got && lists.has(this)) record(lists.get(this), null);
+    return got;
+  };
+  const wrap = (proto, name, give) => {
+    const real = Object.getOwnPropertyDescriptor(proto, name);
+    Object.defineProperty(proto, name, { ...real, get() { return give(this, real.get.call(this)); } });
+  };
+  wrap(Element.prototype, 'classList', (el, list) => { lists.set(list, el); return list; });
+  wrap(HTMLElement.prototype, 'dataset', (el, data) => new Proxy(data, {
+    get: (all, key) => {
+      const got = Reflect.get(all, key);
+      if (got !== undefined && Object.hasOwn(all, key)) record(el, null);
+      return got;
+    },
+  }));
+  for (const [type, key] of [['error', 'error'], ['unhandledrejection', 'reason']]) {
+    addEventListener(type, (e) => {
+      if (e[key] !== STOP) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+    }, true);
+  }
+  const kindOf = (type) => (type.startsWith('pointer') ? PointerEvent : type.startsWith('touch') ? window.TouchEvent || Event : MouseEvent);
+  window.__partsMapProbe = () => {
+    window.open = () => null;
+    history.back = history.forward = history.go = () => {};
+    const NATIVE = 'a[href], button, input, select, textarea, summary, iframe';
+    const paths = [...document.body.querySelectorAll('*')]
+      .filter((el) => !el.closest(NATIVE) && !el.closest('svg') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
+      .map(pathOf);
+    for (const path of paths) {
+      for (const type of ACT_EVENTS_JSON) {
+        const el = atPath(path);
+        if (!el) break;
+        const event = new (kindOf(type))(type, { bubbles: true, cancelable: true, composed: true });
+        target = el;
+        el.dispatchEvent(event);
+        target = null;
+      }
+    }
+    const nested = (key, selector) => selector !== null && [...found].some(([outer, same]) => same === selector && key.startsWith(outer + ' '));
+    return [...found].filter(([key, selector]) => !elsewhere.has(key) && !nested(key, selector)).map(([key]) => key.split(' ').map(Number));
+  };
+})();
+""".replace("PATH_JS_HERE", PATH_JS).replace(
+    "ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS)
+)
+
 MAP_JS = (
     flow.LABEL_JS
     + r"""
-() => {
+([delegatedPaths, opened = null]) => {
+PATH_JS_HERE
+HOLDS_JS_HERE
+  const inScope = (el) => !opened || opened.some((d) => holds(d, el));
   const ACTION = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
     '[role=button], [role=link], [role=checkbox], [role=radio], [role=switch], [role=tab], [role=menuitem], ' +
     '[role=option], [role=combobox], [role=slider], [role=textbox], iframe';
@@ -145,7 +263,8 @@ MAP_JS = (
   };
   const all = [...document.body.querySelectorAll('*')].filter((el) => !el.closest('svg') || el.localName === 'svg');
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
-  const marked = all.filter((el) => (el.matches(ACTION) || listened(el)) && !disabled(el) && shown(el));
+  const delegated = new Set(delegatedPaths.map(atPath));
+  const marked = all.filter((el) => (el.matches(ACTION) || listened(el) || delegated.has(el)) && !disabled(el) && shown(el)); // ruling:R925-1
   const showsPointer = (el) => /(^|\s)pointer$/.test(css(el).cursor);
   const holdsPart = (el) => marked.some((o) => o !== el && el.contains(o));
   const holdsEveryPart = (el) => marked.every((o) => el.contains(o));
@@ -229,7 +348,6 @@ MAP_JS = (
   };
 
   const parts = [];
-  const pathOf = (el) => { const p = []; for (let e = el; e.parentElement; e = e.parentElement) p.unshift([...e.parentElement.children].indexOf(e)); return p; };
   for (const el of all) {
     let listed = null;
     if (actable.has(el)) listed = [];
@@ -285,15 +403,21 @@ MAP_JS = (
       const by = landing(x, y)?.part;
       if (by !== undefined && by !== i) around.set(by, (around.get(by) || 0) + 1);
     }
-    p.enclosedBy = [...around].find(([, sides]) => sides >= 2)?.[0] ?? null;
+    p.enclosedBy = [...around].find(([by, sides]) => sides >= 2 && (!inScope(p.el) || inScope(parts[by].el)))?.[0] ?? null;
   }
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
   const fragments = all.filter((el) => el.localName === 'a' && el.hasAttribute('href') && el.href.split('#')[0] === here && el.hash).map((el) => el.hash);
-  return { unread, fragments, parts: parts.map(({ el, ...p }) => p) };
+  const at = (i) => (typeof i === 'number' ? parts[i].path : i);
+  const taker = (i) => (typeof i === 'number' && !inScope(parts[i].el) ? label(parts[i].el) : at(i));
+  const listed = parts.filter((p) => inScope(p.el)).map(({ el, ...p }) => ({
+    ...p, takenBy: p.takenBy.map(taker), inside: p.inside === null ? null : at(p.inside), enclosedBy: p.enclosedBy === null ? null : at(p.enclosedBy),
+  }));
+  return { unread, fragments, parts: listed };
 }
-""".replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS)).replace(
-        "ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS)
-    )
+""".replace("PATH_JS_HERE", PATH_JS)
+    .replace("HOLDS_JS_HERE", details.HOLDS_JS)
+    .replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS))
+    .replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 )
 
 KEY_JS = r"""
@@ -310,6 +434,12 @@ KEY_JS = r"""
     layer.append(box, tag);
   }
   document.documentElement.append(layer);
+}
+"""
+OPEN_ALL_JS = r"""
+() => {
+  for (const d of document.querySelectorAll('details')) { d.removeAttribute('name'); d.open = true; }
+  for (const a of document.getAnimations()) if (a.effect?.getComputedTiming().endTime !== Infinity) a.finish();
 }
 """
 UNKEY_JS = "() => document.getElementById('__parts_map_key')?.remove()"
@@ -370,11 +500,7 @@ SHOWN_JS = (
 )
 FOLLOW_JS = "(target) => { location.href = location.href.split('#')[0] + target; }"
 TO_TOP_JS = "() => scrollTo({ top: 0, left: 0, behavior: 'instant' })"
-PLACE_JS = """(el) => {
-  const places = [];
-  for (let e = el; e.parentElement; e = e.parentElement) places.unshift([...e.parentElement.children].indexOf(e));
-  return 'frame at ' + places.join(' ');
-}"""
+PLACE_JS = "(el) => {" + PATH_JS + "return 'frame at ' + pathOf(el).join(' '); }"
 
 
 class Load(typing.NamedTuple):
@@ -464,7 +590,7 @@ class Follower:
 
     @contextlib.contextmanager
     def twins(self):
-        now = time.time()
+        now = runner.start_time(self.browser)
         with contextlib.ExitStack() as opened:
             loads = []
             for _ in range(2):
@@ -474,6 +600,7 @@ class Follower:
                         "about:blank",
                         width=self.width,
                         timeout=self.at.timeout,
+                        steps_clock=True,
                     )
                 )
                 flying = opened.enter_context(form.in_flight(page))
@@ -536,20 +663,24 @@ def with_dead_links_followed(browser, at, width, got):
 
 
 def run(at):
-    with runner.chromium() as browser:
-        found = mapped(browser, at)
+    with conditions.chromium(at) as browser:
+        found, unopened = mapped(browser, at)
         found = [
             (name, with_dead_links_followed(browser, at, width, got))
             for (name, got), (_, width, _) in zip(
                 found, conditions.VIEWPORTS, strict=True
             )
         ]
-        return number(found), sorted({u for _, got in found for u in got["unread"]})
+        return (
+            number(found),
+            sorted({u for _, got in found for u in got["unread"]}),
+            unopened,
+        )
 
 
 def mapped(browser, at):
     with contextlib.ExitStack() as opened:
-        found, pages = [], []
+        found, pages, unopened = [], [], []
         for name, width, _ in conditions.VIEWPORTS:
             page = opened.enter_context(
                 conditions.open_page(
@@ -561,15 +692,73 @@ def mapped(browser, at):
                 )
             )
             conditions.settle(page)
-            pages.append(page)
-            found.append((name, page.evaluate(MAP_JS)))
+            above = page.evaluate(ABOVE_JS)
+            conditions.refuse_failed_faces(page)
+            paths = delegated(browser, at, width) if above else []
+            got, unread = listed_in_every_state(page, name, paths)
+            pages.append((page, paths))
+            found.append((name, got))
+            unopened += [u for u in unread if u not in unopened]
         parts = number(found)
-        for page, (name, got) in zip(pages, found, strict=True):
-            boxes = [[parts_id, p["box"]] for parts_id, p in ids_at(parts, got)]
-            page.evaluate(KEY_JS, boxes)
-            page_shot.save(page, os.path.join(at.out, f"key-{name}.png"))
-            page.evaluate(UNKEY_JS)
-        return found
+        for (page, paths), (name, got) in zip(pages, found, strict=True):
+            draw_keys(page, at.out, name, ids_at(parts, got), paths=paths)
+        return found, unopened
+
+
+def key_image(viewport, n):
+    return f"key-{viewport}-opened-{n}.png"
+
+
+def map_opened(page, opened, paths):
+    conditions.settle(page)
+    return page.evaluate(MAP_JS, [paths, opened])
+
+
+def listed_in_every_state(page, name, paths):
+    got = page.evaluate(MAP_JS, [paths])
+    readings, unread = details.read_each_opened(
+        page, functools.partial(map_opened, paths=paths)
+    )
+    for n, more in enumerate((r for r in readings if r["parts"]), 1):
+        got["parts"] += [p | {"image": key_image(name, n)} for p in more["parts"]]
+        got["fragments"] += more["fragments"]
+    return got, unread
+
+
+def draw_keys(page, out, name, listed, *, paths):
+    def draw(image):
+        boxes = [[i, p["box"]] for i, p in listed if p.get("image") == image]
+        page.evaluate(KEY_JS, boxes)
+        page_shot.save(page, os.path.join(out, image or f"key-{name}.png"))
+        page.evaluate(UNKEY_JS)
+
+    draw(None)
+    images = {p["image"] for _, p in listed if "image" in p}
+    if not images:
+        return
+    shown = itertools.count(1)
+
+    def draw_state(page, opened):
+        if map_opened(page, opened, paths)["parts"]:
+            image = key_image(name, next(shown))
+            if image in images:
+                draw(image)
+
+    details.read_each_opened(page, draw_state)
+
+
+def delegated(browser, at, width):
+    with conditions.open_page(
+        browser,
+        at.url,
+        width=width,
+        timeout=at.timeout,
+        init_scripts=(PROBE_JS,),
+    ) as page:
+        conditions.settle(page)
+        page.route("**/*", lambda route: route.abort())
+        page.evaluate(OPEN_ALL_JS)
+        return page.evaluate("() => window.__partsMapProbe()")
 
 
 def ids_at(parts, got):
@@ -608,14 +797,10 @@ def number(found):
             entry["at"][name] = {
                 "box": p["box"],
                 "hit": p["hit"],
-                "taken_by": [
-                    w if isinstance(w, str) else listed[w]["path"] for w in p["takenBy"]
-                ],
-                "inside": None if p["inside"] is None else listed[p["inside"]]["path"],
-                "enclosed_by": None
-                if p["enclosedBy"] is None
-                else listed[p["enclosedBy"]]["path"],
-            }
+                "taken_by": [w for w in p["takenBy"]],
+                "inside": p["inside"],
+                "enclosed_by": p["enclosedBy"],
+            } | ({"image": p["image"]} if "image" in p else {})
     ordered = sorted(merged.values(), key=lambda e: e["path"])
     ids = {tuple(e["path"]): f"p{i}" for i, e in enumerate(ordered, 1)}
 
@@ -665,12 +850,14 @@ def short(text):
 def key(parts):
     lines = [
         "Each part of the page, outlined with its id in key-<width>.png. Say for each whether it looks",
-        "as if a visitor can act on it.",
+        "as if a visitor can act on it. A part inside a closed <details> is outlined in the image its",
+        "line names, with the <details> open.",
         "",
     ]
     for p in parts:
         where = "; ".join(
             f"{name} at {g['box'][0]},{g['box'][1]}, {g['box'][2]}x{g['box'][3]} px"
+            + (f" in {g['image']}" if "image" in g else "")
             for name, g in p["at"].items()
         )
         lines.append(f'{p["id"]}  "{short(p["text"])}"  {where}')
@@ -699,6 +886,8 @@ def report(found, out):
             else f"{p['dead']}, which nothing on the page carries"
         )
         lines.append(f'  {p["id"]} ("{short(p["text"])}") goes to {where}')
+    for u in found["unopened"]:
+        lines.append(f"not opened, its parts not listed: {u}")
     for u in found["unread_stylesheets"]:
         lines.append(f"unread stylesheet, its :hover and :focus rules not listed: {u}")
     lines.append(
@@ -723,6 +912,7 @@ def parse(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
     return at
@@ -731,16 +921,19 @@ def parse(argv):
 def main(argv):
     at = parse(argv)
     when, json_path = answers_file.start(at.out, "parts.json", *KEY_FILES)
-    got, code = runner.run_browser(lambda: run(at), at.timeout, at.url)
+    got, code = runner.run_browser(
+        lambda: run(at), at.timeout, at.url, conditions.cannot_check(at.url)
+    )
     if code:
         return code
-    parts, unread = got
+    parts, unread, unopened = got
     answer = one_target(parts)
     for p in parts:
         del p["path"]
     found = {
         "viewports": {name: [w, h] for name, w, h in conditions.VIEWPORTS},
         "unread_stylesheets": unread,
+        "unopened": unopened,
         "answers": {"vault.one-target": answer},
         "parts": parts,
     }
@@ -748,6 +941,7 @@ def main(argv):
     with open(os.path.join(at.out, "key.txt"), "w", encoding="utf8") as fh:
         fh.write(key(parts))
     print(report({"url": at.url, **found}, at.out))
+    print(conditions.shown_line(at))
     return 1 if answer["answer"] == "fail" else 0
 
 

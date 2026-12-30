@@ -117,6 +117,8 @@ def page(**over):
             ["Good", "400", "normal", "normal", {"Il": 0.4, "I1": 0.4, "l1": 0.4}]
         ],
         images=[],
+        preloads=[],
+        first_view=[],
         stores={"local storage": []},
         unread=[],
         failed_faces=[],
@@ -129,6 +131,10 @@ def page(**over):
         requested=[],
         footer=[["Cookies", "/cookies"]],
         banner=False,
+        boxes=[],
+        dev=[],
+        transfers=[],
+        refused=[],
     )
     return {**base, **copy.deepcopy(over)}
 
@@ -186,9 +192,12 @@ class FixturePages(unittest.TestCase):
             "vault.small-caps": "font-synthesis-small-caps",
             "vault.font-features": "ss05",
             "vault.figure-face": "'204'",
-            "vault.type-axes": "flex.woff",
+            "vault.type-axes": "flex.woff2",
+            "vault.image-space": "icon.png",
+            "vault.page-weight": "plain.ttf",
             "vault.icon-vector": "icon.png",
             "vault.cookie-banner": "_ga",
+            "vault.font-preload": "no crossorigin",
         }
         self.assertEqual(set(token), marked)
         for f in got["findings"]:
@@ -202,7 +211,7 @@ class FixturePages(unittest.TestCase):
         fonts = {os.path.basename(src): f for src, f in got["fonts"].items()}
         self.assertEqual(fonts["good.woff2"]["features"], ["c2sc", "smcp", "ss01"])
         self.assertEqual(fonts["plain.ttf"]["postscript"], "NetPlain-Regular")
-        self.assertEqual(list(fonts["flex.woff"]["axes"]), ["wght", "opsz"])
+        self.assertEqual(list(fonts["flex.woff2"]["axes"]), ["wght", "opsz"])
 
     def test_without_a_declaration_the_cookie_banner_is_not_judged(self):
         with tempfile.TemporaryDirectory() as out:
@@ -371,6 +380,39 @@ class WebPages(unittest.TestCase):
         self.assertEqual(len(got["misses"]), 1, got)
         self.assertIn("(Ł)", got["misses"][0]["what"])
 
+    def preloaded(self, *files, body=TEXT):
+        links = "".join(
+            f'<link rel="preload" as="font" href="{self.faces}/{f}" crossorigin>'
+            for f in files
+        )
+        return self.judged(links + body, "block")["vault.font-preload"]
+
+    def test_a_preloaded_file_draws_first_view_text_at_either_width_795(self):
+        latin, ext = "late.woff2?latin", "late.woff2?ext"
+        low = '<div style="height: 3000px"></div>'
+        tall = "<style>@media (width > 1000px) { div { display: none } }</style>"
+        for body, answer in (
+            (self.TEXT, "pass"),
+            (low + self.TEXT, "fail"),
+            (tall + low + self.TEXT, "pass"),
+            (f'<div style="opacity: 0">{self.TEXT}</div>', "fail"),
+            (f'<div style="font-family: serif">{self.TEXT}</div>', "fail"),
+        ):
+            with self.subTest(body):
+                got = self.preloaded(latin, body=body)
+                self.assertEqual(got["answer"], answer, got)
+        self.assertEqual(self.preloaded()["answer"], "no match")
+        self.assertEqual(self.preloaded(latin, ext)["answer"], "pass")
+
+    def test_two_files_at_most_are_preloaded_each_woff2_795(self):
+        latin, ext = "late.woff2?latin", "late.woff2?ext"
+        got = self.preloaded(latin, latin, ext)
+        self.assertEqual(got["answer"], "pass", got)
+        got = self.preloaded(latin, ext, "late.woff2?third")
+        self.assertIn("preloads 3 font files", got["misses"][0]["what"])
+        (miss,) = self.preloaded(latin, "late.ttf")["misses"]
+        self.assertEqual(miss["what"], "is not a woff2 file")
+
     def test_a_page_that_stores_nothing_owes_no_cookies_page(self):
         for sheet in (None, "block"):
             with self.subTest(sheet=sheet):
@@ -460,7 +502,10 @@ class WebPages(unittest.TestCase):
             proc.stdout,
         )
         self.assertEqual(got.pop("vault.cookie-banner")["answer"], "pass")
-        self.assertEqual(got.pop("vault.icon-vector")["answer"], "no match")
+        for record in ("vault.icon-vector", "vault.font-preload"):
+            self.assertEqual(got.pop(record)["answer"], "no match")
+        self.assertEqual(got.pop("vault.image-space")["answer"], "no match")
+        self.assertEqual(got.pop("vault.page-weight")["answer"], "pass")
         for record, finding in got.items():
             with self.subTest(record=record):
                 self.assertEqual(finding["answer"], "not judged", finding)
@@ -492,6 +537,18 @@ class WebPages(unittest.TestCase):
         self.assertEqual(
             [m["where"] for m in got["misses"]], ["Subset 400 normal condensed"], got
         )
+
+
+class Redrawn(unittest.TestCase):
+    def test_text_gone_before_its_font_is_asked_is_a_browser_error_901(self):
+        from playwright.sync_api import Error
+
+        with load.runner.chromium() as browser:
+            page = browser.new_page()
+            page.set_content("<p data-n=0>kept</p>")
+            cdp = page.context.new_cdp_session(page)
+            with self.assertRaisesRegex(Error, "redrew its text"):
+                load._platform_fonts(cdp, "data-n", 2)
 
 
 class Arguments(unittest.TestCase):
@@ -628,7 +685,7 @@ class Distinct(unittest.TestCase):
         self.assertEqual(answer(self._with(None), self.R), "not judged")
 
 
-# measured: Net Near's I/l reading in playwright 1.61.0's Chromium, #689
+# measured: Net Near's I/l reading in playwright 1.66.1's Chromium, #689, #984
 NEAR_IL = 0.078125
 
 
@@ -1075,4 +1132,4 @@ class FontFile(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

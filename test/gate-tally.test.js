@@ -9,11 +9,11 @@ const { test } = require("node:test");
 const FIXTURES = path.join(__dirname, "fixtures", "gate", "tally");
 const GATE = path.join(FIXTURES, "gate.md");
 const ANSWERED = path.join(FIXTURES, "answered.json");
-const CRITICS = ["critic-a.json", "critic-b.json", "critic-c.json"].map((f) => path.join(FIXTURES, f));
+const CRITIC = path.join(FIXTURES, "critic-a.json");
 
 const { writeText, writeSettle, buildBrokenCopy } = gateScratch("gate-tally-");
 
-const tally = ({ answered = ANSWERED, critics = CRITICS, args = ["--asset", "web-surface"], settles = [] } = {}) =>
+const tally = ({ answered = ANSWERED, critics = [CRITIC], args = ["--asset", "web-surface"], settles = [] } = {}) =>
   run("tally", ...args, "--answered", answered, ...critics.flatMap((c) => ["--critic", c]), ...settles.flatMap((s) => ["--settle", s]), GATE);
 
 function parseVerdicts(out) {
@@ -22,7 +22,7 @@ function parseVerdicts(out) {
   for (const line of out.split("\n")) {
     const head = line.match(/^(\S+): \d+ fault/);
     if (head) found[(current = head[1])] = {};
-    const row = line.match(/^ {2}\d+\. (\S+) \(([^)]+)\): (\w+)/);
+    const row = line.match(/^ {2}\d+\. (\S+) \(([^)]+)\): (for a settle critic|\w+)/);
     if (row) found[current][row[1]] = { by: row[2], verdict: row[3] };
   }
   return found;
@@ -32,85 +32,80 @@ const said = (answer, evidence = `settled ${answer}`) => ({ answer, evidence });
 
 const refused = refusedWithout(/^Tally of/m);
 
-test("a look question passes on three Yes, is a fault on three No, and is a split for a settle critic on anything else (#160)", () => {
+test("the one critic's Yes passes a look question, and its No or Unsure awaits a settle critic, never a fault on its word", () => {
   const r = tally();
-  assert.equal(r.status, 0, r.out + r.err);
+  assert.equal(r.status, 3, r.out + r.err);
+  assert.match(r.err, /unfinished: 4 question\(s\) or part\(s\) await a settle critic/);
   const v = parseVerdicts(r.out);
   assert.equal(v["v1-arches"]["vault.edge-look"].verdict, "pass");
-  assert.equal(v["v1-arches"]["vault.tone-look"].verdict, "fault");
-  assert.equal(v["v2-water"]["vault.edge-look"].verdict, "split", "two Yes and one No");
-  assert.equal(v["v2-water"]["vault.tone-look"].verdict, "split", "two Yes and one Unsure");
-  assert.match(r.out, /^v1-arches: 1 fault\(s\), 0 split, 0 for the founder, 4 pass\.$/m);
-  assert.match(r.out, /^v2-water: 2 fault\(s\), 2 split, 0 for the founder, 1 pass\.$/m);
+  assert.equal(v["v1-arches"]["vault.tone-look"].verdict, "for a settle critic", "No");
+  assert.equal(v["v2-water"]["vault.tone-look"].verdict, "for a settle critic", "Unsure");
+  assert.match(r.out, /^v1-arches: 0 fault\(s\), 1 to settle, 0 for the founder, 4 pass\.$/m);
+  assert.match(r.out, /^v2-water: 1 fault\(s\), 3 to settle, 0 for the founder, 1 pass\.$/m);
+  assert.doesNotMatch(r.out, /For the round log/);
 });
 
-test("a settle critic's Yes passes a split, its No makes it a fault, and only its Unsure sends it to the founder", () => {
-  const settle = writeSettle({ "v2-water": { "vault.edge-look": said("Yes", "at 8x the edge is one clean curve"), "vault.tone-look": said("Unsure") } });
-  const r = tally({ settles: [settle] });
+const SETTLES = { "v1-arches": { "vault.tone-look": said("No") }, "v2-water": { "vault.edge-look": said("Yes", "at 8x the edge is one clean curve"), "vault.tone-look": said("Unsure"), "vault.contrast": said("No") } };
+const settledAll = () => tally({ settles: [writeSettle(SETTLES)] });
+
+test("a settle critic's Yes passes, its No makes a fault, and only its Unsure sends a question to the founder", () => {
+  const r = settledAll();
   assert.equal(r.status, 0, r.out + r.err);
   const v = parseVerdicts(r.out);
+  assert.equal(v["v1-arches"]["vault.tone-look"].verdict, "fault");
   assert.equal(v["v2-water"]["vault.edge-look"].verdict, "pass");
   assert.equal(v["v2-water"]["vault.tone-look"].verdict, "founder");
-  assert.match(r.out, /^v2-water: 2 fault\(s\), 0 split, 1 for the founder, 2 pass\.$/m);
-  assert.match(r.out, /vault\.edge-look \(look\): pass, 2 Yes and 1 No; settled by \S*settle\.json: Yes\n(?: {5}\S*critic-.\.json: .*\n){3} {5}\S*settle\.json: Yes\. at 8x the edge is one clean curve/);
-  const no = writeSettle({ "v2-water": { "vault.edge-look": said("No"), "vault.tone-look": said("No") } });
-  assert.equal(parseVerdicts(tally({ settles: [no] }).out)["v2-water"]["vault.edge-look"].verdict, "fault");
+  assert.match(r.out, /^v2-water: 2 fault\(s\), 0 to settle, 1 for the founder, 2 pass\.$/m);
+  assert.match(r.out, /vault\.edge-look \(look\): pass, 1 No; settled by \S*settle\.json: Yes\n {5}\S*critic-a\.json: No\. critic a on vault\.edge-look: a seam shows at 1x\n {5}\S*settle\.json: Yes\. at 8x the edge is one clean curve/);
 });
 
-test("a settle critic may answer a look question the panel passed, and one critic per split may each write its own file", () => {
-  const edge = writeSettle({ "v2-water": { "vault.edge-look": said("Yes") }, "v1-arches": { "vault.edge-look": said("No", "the walk's P0: the corner breaks at 8x") } });
-  const tone = writeSettle({ "v2-water": { "vault.tone-look": said("Yes") } });
-  const r = tally({ settles: [edge, tone] });
+test("the tally counts for the round log what settle critics were asked and answered, the gate critic's answer beside theirs", () => {
+  assert.match(settledAll().out, /^For the round log: "splits":4,"settled":3,"first_settle":\{"no":\{"no":2,"yes":1\},"unsure":\{"unsure":1\}\}$/m);
+});
+
+test("a settle critic may answer a look question the critic passed, and one critic a question may each write its own file", () => {
+  const walk = writeSettle({ "v1-arches": { "vault.edge-look": said("No", "the walk's P0 stands at 1x") } });
+  const rest = Object.entries(SETTLES).flatMap(([c, given]) => Object.entries(given).map(([id, a]) => writeSettle({ [c]: { [id]: a } })));
+  const r = tally({ settles: [walk, ...rest] });
   assert.equal(r.status, 0, r.out + r.err);
-  const v = parseVerdicts(r.out);
-  assert.equal(v["v1-arches"]["vault.edge-look"].verdict, "fault");
-  assert.equal(v["v2-water"]["vault.tone-look"].verdict, "pass");
+  assert.equal(parseVerdicts(r.out)["v1-arches"]["vault.edge-look"].verdict, "fault");
+  assert.match(r.out, /\S*critic-a\.json: Yes\. [^\n]*\n {5}\S*settle\.json: No\. the walk's P0 stands at 1x/);
 });
 
-test("settle files are refused where they leave a split unsettled, settle what no critics split on, or settle one split twice", () => {
-  const edgeOnly = writeSettle({ "v2-water": { "vault.edge-look": said("Yes") } });
-  refused(tally({ settles: [edgeOnly] }), /no --settle file settles vault\.tone-look for v2-water, which the critics split on/);
-  const both = writeSettle({ "v2-water": { "vault.edge-look": said("Yes"), "vault.tone-look": said("Yes") } });
-  const fault = writeSettle({ "v1-arches": { "vault.tone-look": said("Yes") } });
-  refused(tally({ settles: [both, fault] }), /settle\.json: settles vault\.tone-look for v1-arches, which no three critics split on/);
+test("a settle file that leaves a No or an Unsure open, answers what the tally sends to no settle critic, or settles one twice is refused", () => {
+  const all = writeSettle(SETTLES);
+  const toneOnly = writeSettle({ "v1-arches": SETTLES["v1-arches"] });
+  refused(tally({ settles: [toneOnly] }), /no --settle file settles vault\.edge-look for v2-water, which awaits a settle critic/);
   const script = writeSettle({ "v1-arches": { "vault.contrast": said("No") } });
-  refused(tally({ settles: [both, script] }), /settles vault\.contrast for v1-arches, which no three critics split on/);
-  refused(tally({ settles: [both, edgeOnly] }), /settles vault\.edge-look for v2-water, which \S*settle\.json settles too/);
-  const maybe = writeSettle({ "v2-water": { "vault.edge-look": said("maybe"), "vault.tone-look": said("Yes") } });
-  refused(tally({ settles: [maybe] }), /answers vault\.edge-look for v2-water "maybe", not one of yes, no, unsure/);
+  refused(tally({ settles: [all, script] }), /settles vault\.contrast for v1-arches, which the tally sends to no settle critic/);
+  refused(tally({ settles: [all, toneOnly] }), /settles vault\.tone-look for v1-arches, which \S*settle\.json settles too/);
+  const maybe = writeSettle({ "v1-arches": { "vault.tone-look": said("maybe") } });
+  refused(tally({ settles: [maybe] }), /answers vault\.tone-look for v1-arches "maybe", not one of yes, no, unsure/);
 });
 
-test("a critic whose candidates were split across dispatches is tallied from its files comma-joined, each candidate once", () => {
-  const whole = JSON.parse(fs.readFileSync(CRITICS[0], "utf8"));
-  const half = (candidate, clashes) => buildBrokenCopy(CRITICS[0], (d) => {
+test("a critic whose candidates or questions were split across dispatches is tallied from its files comma-joined, each question once", () => {
+  const whole = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "gate", "tally", "critic-a.json"), "utf8"));
+  const half = (candidate, clashes) => buildBrokenCopy(CRITIC, (d) => {
     d.answers = { [candidate]: whole.answers[candidate] };
     d.clashes = clashes;
   });
   const joined = `${half("v1-arches", [])},${half("v2-water", whole.clashes)}`;
-  const r = tally({ critics: [joined, ...CRITICS.slice(1)] });
-  assert.equal(r.status, 0, r.out + r.err);
+  const r = tally({ critics: [joined] });
+  assert.equal(r.status, 3, r.out + r.err);
   assert.deepEqual(parseVerdicts(r.out), parseVerdicts(tally().out));
   assert.match(r.out, /on v2-water: "the hero runs edge to edge"/);
-  const twice = `${half("v1-arches", [])},${CRITICS[0]}`;
-  refused(tally({ critics: [twice, ...CRITICS.slice(1)] }), /critic-a\.json: answers for v1-arches, which another of \S+ answers too/);
+  refused(tally({ critics: [`${half("v1-arches", [])},${CRITIC}`] }), /critic-a\.json: answers \S+ for v1-arches, which another of \S+ answers too/);
+  const [byHand] = Object.keys(whole.answers["v1-arches"]);
+  const only = (keep) => buildBrokenCopy(CRITIC, (d) => {
+    for (const given of Object.values(d.answers)) for (const id of Object.keys(given)) if ((id === byHand) !== keep) delete given[id];
+  });
+  assert.deepEqual(parseVerdicts(tally({ critics: [`${only(false)},${only(true)}`] }).out), parseVerdicts(tally().out));
 });
 
-test("one critic's file named under two --critic flags is refused, so one critic cannot count as two (#154)", () => {
-  const usage = (r) => {
-    assert.equal(r.status, 2, r.out + r.err);
-    assert.match(r.err, /critic-a\.json is named under two --critic flags/);
-  };
-  usage(tally({ critics: [CRITICS[0], CRITICS[0], CRITICS[0]] }));
-  const half = buildBrokenCopy(CRITICS[1], (d) => (d.answers = { "v1-arches": d.answers["v1-arches"] }));
-  usage(tally({ critics: [CRITICS[0], `${half},${CRITICS[0]}`, CRITICS[2]] }));
-});
-
-test("a fault or a founder question shows each critic's answer and evidence, a pass shows none", () => {
+test("a question for a settle critic or for the founder shows the critic's answer and evidence, a pass shows none", () => {
   const { out } = tally();
   const v2 = out.slice(out.indexOf("v2-water:"));
-  for (const [critic, answer] of [["a", "Yes"], ["b", "Unsure"], ["c", "Yes"]]) {
-    assert.match(v2, new RegExp(`critic-${critic}\\.json: ${answer}\\. critic ${critic} on vault\\.tone-look`));
-  }
+  assert.match(v2, /critic-a\.json: Unsure\. critic a on vault\.tone-look/);
   const v1 = out.slice(out.indexOf("v1-arches:"), out.indexOf("v2-water:"));
   assert.doesNotMatch(v1, /on vault\.edge-look/, "v1's edge-look passed, so no evidence");
   assert.match(v1, /critic-a\.json: No\. critic a on vault\.tone-look/);
@@ -125,11 +120,11 @@ test("a script or code answer stands without the tally, whatever the critics say
   assert.match(tally().out, /vault\.proof \(code\): fault\n {5}the '200 happy guests' count has no source/);
 });
 
-test("a script's cannot measure is tallied from the look critics", () => {
+test("a script's cannot measure is tallied from the look critic", () => {
   const { out } = tally();
   const v = parseVerdicts(out);
   assert.deepEqual(v["v1-arches"]["vault.focus"], { by: "script cannot measure it, so look", verdict: "pass" });
-  assert.deepEqual(v["v2-water"]["vault.contrast"], { by: "script cannot measure it, so look", verdict: "fault" });
+  assert.deepEqual(v["v2-water"]["vault.contrast"], { by: "script cannot measure it, so look", verdict: "for a settle critic" });
   assert.match(out, /script: v2-water\/access\/access\.json, exit 6: the hero text sits on video/);
 });
 
@@ -153,10 +148,10 @@ test("check-frames.py's exit 6 sends the vault gate's end-frame and drafts-kept 
       `frames-critic-${n}.json`,
       JSON.stringify({ answers: { "v1-build": Object.fromEntries(looked.map((id) => [id, said(id === "vault.end-frame" ? "No" : "Yes")])) }, clashes: [] }),
     );
-  const r = run("tally", ...args, "--answered", answered, ...[1, 2, 3].flatMap((n) => ["--critic", critic(n)]), STORE);
-  assert.equal(r.status, 0, r.out + r.err);
+  const r = run("tally", ...args, "--answered", answered, "--critic", critic(1), STORE);
+  assert.equal(r.status, 3, r.out + r.err);
   const v = parseVerdicts(r.out)["v1-build"];
-  assert.deepEqual(v["vault.end-frame"], { by: "script cannot measure it, so look", verdict: "fault" });
+  assert.deepEqual(v["vault.end-frame"], { by: "script cannot measure it, so look", verdict: "for a settle critic" });
   assert.deepEqual(v["vault.drafts-kept"], { by: "script cannot measure it, so look", verdict: "pass" });
 });
 
@@ -169,23 +164,22 @@ test("a chart whose script answer passes with marks exempt passes or fails on th
   const verdicts = (carried) => {
     const critic = (n) =>
       writeText(`chart-critic-${carried}-${n}.json`, JSON.stringify({ answers: { "v1-chart": { "vault.chart-carried": said(carried) } }, clashes: [] }));
-    const r = run("tally", ...args, "--answered", answered, ...[1, 2, 3].flatMap((n) => ["--critic", critic(n)]), gate);
-    assert.equal(r.status, 0, r.out + r.err);
+    const r = run("tally", ...args, "--answered", answered, "--critic", critic(1), gate);
+    assert.equal(r.status, carried === "Yes" ? 0 : 3, r.out + r.err);
     const v = parseVerdicts(r.out)["v1-chart"];
     return [v["vault.chart-contrast"], v["vault.chart-carried"]];
   };
   assert.deepEqual(verdicts("Yes"), [{ by: "script", verdict: "pass" }, { by: "look", verdict: "pass" }]);
-  assert.deepEqual(verdicts("No"), [{ by: "script", verdict: "pass" }, { by: "look", verdict: "fault" }]);
+  assert.deepEqual(verdicts("No"), [{ by: "script", verdict: "pass" }, { by: "look", verdict: "for a settle critic" }]);
 });
 
-test("every clash a critic named is printed for the reveal, and None where none was", () => {
+test("every clash a critic named is printed for the reveal or the look request, and None where none was", () => {
   const { out } = tally();
   const clashes = out.slice(out.indexOf("Clashes the critics named")).split("\n").filter((l) => l.startsWith("- "));
-  assert.equal(clashes.length, 2);
+  assert.equal(clashes.length, 1);
   assert.match(clashes[0], /critic-a\.json, on v2-water: "the hero runs edge to edge" against "keep 24 px clear around the logo"/);
-  assert.match(clashes[1], /critic-c\.json, on the whole round: "one main action per view" against "show both booking buttons"/);
-  const quiet = CRITICS.map((c) => buildBrokenCopy(c, (d) => (d.clashes = [])));
-  assert.match(tally({ critics: quiet }).out, /Clashes the critics named, for the reveal:\n\nNone\./);
+  const quiet = buildBrokenCopy(CRITIC, (d) => (d.clashes = []));
+  assert.match(tally({ critics: [quiet] }).out, /Clashes the critics named, for the reveal or the look request:\n\nNone\./);
 });
 
 test("list --answered adds each question a script could not measure to the critics' list, keeping its number", () => {
@@ -204,46 +198,46 @@ test("list --answered adds each question a script could not measure to the criti
 });
 
 test("a question the asset's facts drop is owed by no one", () => {
-  assert.equal(tally().status, 0);
+  assert.equal(tally().status, 3);
   refused(tally({ args: ["--asset", "web-surface", "--fact", "has-motion"] }), /critic-a\.json: gives v1-arches no answer to vault\.motion-look/);
 });
 
 test("a critic who leaves a look question, or a question no script could measure, unanswered is refused", () => {
-  const noLook = buildBrokenCopy(CRITICS[1], (d) => delete d.answers["v2-water"]["vault.tone-look"]);
-  refused(tally({ critics: [CRITICS[0], noLook, CRITICS[2]] }), /critic-b\.json: gives v2-water no answer to vault\.tone-look/);
-  const noFallback = buildBrokenCopy(CRITICS[2], (d) => delete d.answers["v2-water"]["vault.contrast"]);
-  refused(tally({ critics: [CRITICS[0], CRITICS[1], noFallback] }), /critic-c\.json: gives v2-water no answer to vault\.contrast/);
-  const noCandidate = buildBrokenCopy(CRITICS[0], (d) => delete d.answers["v1-arches"]);
-  refused(tally({ critics: [noCandidate, ...CRITICS.slice(1)] }), /critic-a\.json: gives no answers for v1-arches/);
+  const noLook = buildBrokenCopy(CRITIC, (d) => delete d.answers["v2-water"]["vault.tone-look"]);
+  refused(tally({ critics: [noLook] }), /critic-a\.json: gives v2-water no answer to vault\.tone-look/);
+  const noFallback = buildBrokenCopy(CRITIC, (d) => delete d.answers["v2-water"]["vault.contrast"]);
+  refused(tally({ critics: [noFallback] }), /critic-a\.json: gives v2-water no answer to vault\.contrast/);
+  const noCandidate = buildBrokenCopy(CRITIC, (d) => delete d.answers["v1-arches"]);
+  refused(tally({ critics: [noCandidate] }), /critic-a\.json: gives no answers for v1-arches/);
 });
 
 test("a critic's answer outside Yes, No and Unsure, or without one line of evidence, is refused", () => {
-  const maybe = buildBrokenCopy(CRITICS[0], (d) => (d.answers["v1-arches"]["vault.edge-look"].answer = "maybe"));
-  refused(tally({ critics: [maybe, ...CRITICS.slice(1)] }), /answers vault\.edge-look for v1-arches "maybe", not one of yes, no, unsure/);
-  const pass = buildBrokenCopy(CRITICS[0], (d) => (d.answers["v1-arches"]["vault.edge-look"].answer = "pass"));
-  refused(tally({ critics: [pass, ...CRITICS.slice(1)] }), /not one of yes, no, unsure/);
+  const maybe = buildBrokenCopy(CRITIC, (d) => (d.answers["v1-arches"]["vault.edge-look"].answer = "maybe"));
+  refused(tally({ critics: [maybe] }), /answers vault\.edge-look for v1-arches "maybe", not one of yes, no, unsure/);
+  const pass = buildBrokenCopy(CRITIC, (d) => (d.answers["v1-arches"]["vault.edge-look"].answer = "pass"));
+  refused(tally({ critics: [pass] }), /not one of yes, no, unsure/);
   for (const evidence of ["", "two\nlines", undefined]) {
-    const bad = buildBrokenCopy(CRITICS[0], (d) => (d.answers["v1-arches"]["vault.edge-look"].evidence = evidence));
-    refused(tally({ critics: [bad, ...CRITICS.slice(1)] }), /gives vault\.edge-look for v1-arches no one line of evidence/);
+    const bad = buildBrokenCopy(CRITIC, (d) => (d.answers["v1-arches"]["vault.edge-look"].evidence = evidence));
+    refused(tally({ critics: [bad] }), /gives vault\.edge-look for v1-arches no one line of evidence/);
   }
 });
 
 test("a critic who does not say what clashes it named, or quotes other than two rules, is refused", () => {
-  const silent = buildBrokenCopy(CRITICS[1], (d) => delete d.clashes);
-  refused(tally({ critics: [CRITICS[0], silent, CRITICS[2]] }), /critic-b\.json: has no `clashes` list/);
+  const silent = buildBrokenCopy(CRITIC, (d) => delete d.clashes);
+  refused(tally({ critics: [silent] }), /critic-a\.json: has no `clashes` list/);
   for (const quotes of [["only one rule"], ["a", "b", "c"], ["a", " "]]) {
-    const bad = buildBrokenCopy(CRITICS[0], (d) => (d.clashes = [{ candidate: null, quotes }]));
-    refused(tally({ critics: [bad, ...CRITICS.slice(1)] }), /clash 1 does not quote exactly two rules/);
+    const bad = buildBrokenCopy(CRITIC, (d) => (d.clashes = [{ candidate: null, quotes }]));
+    refused(tally({ critics: [bad] }), /clash 1 does not quote exactly two rules/);
   }
-  const stranger = buildBrokenCopy(CRITICS[0], (d) => (d.clashes[0].candidate = "v9-nobody"));
-  refused(tally({ critics: [stranger, ...CRITICS.slice(1)] }), /names a clash on v9-nobody, which the building session's answers do not name/);
+  const stranger = buildBrokenCopy(CRITIC, (d) => (d.clashes[0].candidate = "v9-nobody"));
+  refused(tally({ critics: [stranger] }), /names a clash on v9-nobody, which the building session's answers do not name/);
 });
 
 test("a critic answering for a candidate or a question that is not on the list is refused", () => {
-  const extra = buildBrokenCopy(CRITICS[0], (d) => (d.answers["v9-nobody"] = {}));
-  refused(tally({ critics: [extra, ...CRITICS.slice(1)] }), /answers for v9-nobody, which the building session's answers do not name/);
-  const typo = buildBrokenCopy(CRITICS[0], (d) => (d.answers["v1-arches"]["vault.edge-lok"] = { answer: "yes", evidence: "x" }));
-  refused(tally({ critics: [typo, ...CRITICS.slice(1)] }), /answers vault\.edge-lok for v1-arches, which is not on the list/);
+  const extra = buildBrokenCopy(CRITIC, (d) => (d.answers["v9-nobody"] = {}));
+  refused(tally({ critics: [extra] }), /answers for v9-nobody, which the building session's answers do not name/);
+  const typo = buildBrokenCopy(CRITIC, (d) => (d.answers["v1-arches"]["vault.edge-lok"] = { answer: "yes", evidence: "x" }));
+  refused(tally({ critics: [typo] }), /answers vault\.edge-lok for v1-arches, which is not on the list/);
 });
 
 test("the building session's answers are refused, naming the gap, where they miss a script or code question or answer another", () => {
@@ -258,19 +252,19 @@ test("the building session's answers are refused, naming the gap, where they mis
   refused(run("list", "--asset", "web-surface", "--look", "--answered", missing, GATE), /gives v2-water no answer to vault\.proof/);
 });
 
-test("a file that is not JSON is refused, an unreadable one and anything but three critics are bad usage", () => {
+test("a file that is not JSON is refused, an unreadable one and anything but one critic are bad usage", () => {
   const notJson = writeText("critic.json", "Yes, Yes, No");
   const dir = path.dirname(notJson);
-  refused(tally({ critics: [notJson, ...CRITICS.slice(1)] }), /critic\.json: is not JSON/);
-  const absent = tally({ critics: [path.join(dir, "absent.json"), ...CRITICS.slice(1)] });
+  refused(tally({ critics: [notJson] }), /critic\.json: is not JSON/);
+  const absent = tally({ critics: [path.join(dir, "absent.json")] });
   assert.equal(absent.status, 2);
   assert.match(absent.err, /absent\.json: ENOENT/);
-  for (const critics of [CRITICS.slice(0, 2), [...CRITICS, CRITICS[0]]]) {
+  for (const critics of [[], [CRITIC, CRITIC], [CRITIC, CRITIC, CRITIC]]) {
     const r = tally({ critics });
     assert.equal(r.status, 2);
-    assert.match(r.err, /^tally takes 3 look critics' answers/);
+    assert.match(r.err, /^tally takes one gate critic's answers, one --critic <file>, not \d/);
   }
-  const noAnswered = run("tally", "--asset", "web-surface", ...CRITICS.flatMap((c) => ["--critic", c]), GATE);
+  const noAnswered = run("tally", "--asset", "web-surface", "--critic", CRITIC, GATE);
   assert.equal(noAnswered.status, 2);
   assert.match(noAnswered.err, /^tally needs the building session's answers/);
 });

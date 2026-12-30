@@ -9,6 +9,7 @@ if HERE not in sys.path:
 import siblings  # noqa: E402
 
 rule_table = siblings.load(HERE, "rule-table.py")
+spacing = siblings.load(HERE, "layout-spacing.py")
 
 NUMBER = r"(\d+(?:\.\d+)?)"
 Check = collections.namedtuple("Check", "pattern parse needs")
@@ -101,8 +102,97 @@ CHECKS = {
     "row-wrap": Check(r"none", _none, ()),
     "phone-width": Check(rf"under {NUMBER}", _numbers("under"), ()),
     "logo-version": Check(r"none", _none, ("part:logo",)),
+    "fluid-width": Check(r"none", _none, ()),
+    "text-resize": Check(rf"size {NUMBER}", _numbers("size"), ()),
+    "icon-grow": Check(rf"size {NUMBER}", _numbers("size"), ()),
+    "short-viewport": Check(rf"under {NUMBER}", _numbers("under"), ()),
+    "safe-area": Check(r"none", _none, ()),
+    "rtl-layout": Check(r"none", _none, ()),
+    "large-spaces": Check(
+        rf"from {NUMBER}, {NUMBER}-{NUMBER}", _numbers("from", "least", "most"), ()
+    ),
+    "block-space": Check(
+        rf"{NUMBER} from {NUMBER}, {NUMBER} from {NUMBER}, else {NUMBER}, dense {NUMBER}",
+        _numbers("desk", "wide", "tablet", "mid", "phone", "dense"),
+        (),
+    ),
+    "column-lines": Check(r"none", _none, ()),
+    "sibling-gap": Check(
+        rf"small {NUMBER}-{NUMBER}, larger {NUMBER}-{NUMBER}, links {NUMBER}-{NUMBER}",
+        _numbers(
+            "small_lo", "small_hi", "larger_lo", "larger_hi", "link_lo", "link_hi"
+        ),
+        (),
+    ),
+    "control-padding": Check(
+        rf"badge {NUMBER}-{NUMBER} by {NUMBER}-{NUMBER}, icon button {NUMBER}-{NUMBER}, field {NUMBER}-{NUMBER}, cell {NUMBER}-{NUMBER} by {NUMBER}-{NUMBER}, inner {NUMBER}-{NUMBER}",
+        _numbers(
+            "badge_lo",
+            "badge_hi",
+            "badge_top_lo",
+            "badge_top_hi",
+            "icon_lo",
+            "icon_hi",
+            "field_lo",
+            "field_hi",
+            "cell_lo",
+            "cell_hi",
+            "cell_top_lo",
+            "cell_top_hi",
+            "inner_lo",
+            "inner_hi",
+        ),
+        (),
+    ),
+    "box-padding": Check(
+        rf"least {NUMBER}, dense {NUMBER}-{NUMBER}, compact {NUMBER}-{NUMBER}, card {NUMBER}-{NUMBER}, dialog {NUMBER}-{NUMBER}",
+        _numbers(
+            "least",
+            "dense_lo",
+            "dense_hi",
+            "compact_lo",
+            "compact_hi",
+            "card_lo",
+            "card_hi",
+            "dialog_lo",
+            "dialog_hi",
+        ),
+        (),
+    ),
+    "gutter-width": Check(
+        rf"like {NUMBER}-{NUMBER} under {NUMBER}, else {NUMBER}-{NUMBER}, pictures from {NUMBER}, unlike {NUMBER}-{NUMBER}",
+        _numbers(
+            "phone_lo",
+            "phone_hi",
+            "under",
+            "like_lo",
+            "like_hi",
+            "pictures",
+            "unlike_lo",
+            "unlike_hi",
+        ),
+        (),
+    ),
+    "text-tracks": Check(r"none", _none, ()),
+    "side-margin": Check(
+        rf"{NUMBER}-{NUMBER} under {NUMBER}, {NUMBER}-{NUMBER} under {NUMBER}, else from {NUMBER}",
+        _numbers(
+            "phone_lo", "phone_hi", "small", "tablet_lo", "tablet_hi", "wide", "desk"
+        ),
+        (),
+    ),
+    "column-span": Check(
+        rf"text {NUMBER}/{NUMBER}, side {NUMBER}-{NUMBER} of {NUMBER}, from {NUMBER}",
+        _numbers("text", "whole", "side_lo", "side_hi", "side_of", "from"),
+        (),
+    ),
+    "translated-column": Check(r"none", _none, ()),
 }
-BRIEF = {"kind": ("app", "site"), "page": ("reading", "default", "canvas")}
+BRIEF = {
+    "kind": ("app", "site"),
+    "page": ("reading", "default", "canvas"),
+    "density": ("dense", "open"),  # ruling:R957-2
+}
 # guess, #311
 EDGE = 1
 # Blink lays boxes out in 64ths of a px (LayoutUnit):
@@ -128,8 +218,8 @@ def parse_value(mode, value):
 def missing(mode, parts, brief):
     for need in CHECKS[mode].needs:
         kind, _, name = need.partition(":")
-        if kind == "part" and not parts.get(name):
-            return f"no {name} part declared with a selector (--parts)"
+        if kind == "part" and name not in parts:
+            return f"no {name} part declared, by selector or null (--parts)"
         if kind == "brief" and name not in brief:
             return f"no --brief {name}= given"
     return None
@@ -142,7 +232,7 @@ READ_JS = (
     + "  const label = "
     + "%LABEL%"
     + r""";
-  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE } = args;
+  const { lines, parts, brief, phone, edge: EDGE, snap: SNAP, phrase: PHRASE, barShare: BAR_SHARE, shortLines, split: SPLIT } = args;
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
@@ -151,8 +241,13 @@ READ_JS = (
     const r = box(el);
     return r.width > 0 && r.height > 0;
   };
-  const drawn = (el) => laidOut(el) && !clipTests({ flatHides: false }).clippedAway(el); // ruling:R896-1
-  const readerOnly = (el) => laidOut(el) && clipTests({ flatHides: false }).readerOnly(el);
+  const freshLayout = () => ({ clips: clipTests({ flatHides: false }), drawn: new Map(), pinned: new Map() });
+  let layout = freshLayout();
+  const drawn = (el) => {
+    if (!layout.drawn.has(el)) layout.drawn.set(el, laidOut(el) && !layout.clips.clippedAway(el)); // ruling:R896-1
+    return layout.drawn.get(el);
+  };
+  const readerOnly = (el) => laidOut(el) && layout.clips.readerOnly(el);
   const inView = (el) => { const r = box(el); return drawn(el) && r.right > EDGE && r.left < vw - EDGE; };
   const all = [...document.body.querySelectorAll('*')];
   const place = new Map(all.map((e, i) => [e, i]));
@@ -161,11 +256,9 @@ READ_JS = (
   const on = (mode) => mode in lines;
   const px = (n) => `${Math.round(n)} px`;
   const pinned = (el) => {
-    for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
-      const p = css(e).position;
-      if (p === 'fixed' || p === 'sticky') return e;
-    }
-    return null;
+    if (!el || el === document.documentElement) return null;
+    if (!layout.pinned.has(el)) layout.pinned.set(el, /^(fixed|sticky)$/.test(css(el).position) ? el : pinned(el.parentElement));
+    return layout.pinned.get(el);
   };
   const range = document.createRange();
   const textNodes = (el) => {
@@ -205,6 +298,13 @@ READ_JS = (
     [...document.querySelectorAll('footer')].reverse().find((f) => !f.parentElement.closest('article, aside, main, nav, section')) || null;
   const mainEl = document.querySelector('main, [role="main"]');
   const main = mainEl || document.body;
+  const asides = [...document.querySelectorAll('aside, [role="complementary"]')]
+    .filter((a) => !a.parentElement.closest('article, aside, [role="complementary"]') && (!mainEl || !mainEl.contains(a) || a.parentElement === mainEl));
+  const mainBox = () => {
+    if (!mainEl || !drawn(mainEl)) return null;
+    const own = [...mainEl.children].filter((c) => drawn(c) && !asides.includes(c));
+    return asides.some((a) => a.parentElement === mainEl) ? union(own.map(box)) : box(mainEl);
+  };
   const byParentOf = (els) => { const m = new Map(); for (const e of els) { if (!m.has(e.parentElement)) m.set(e.parentElement, []); m.get(e.parentElement).push(e); } return m; };
   const contentWidth = (el) => { const s = css(el); return el.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight); };
   const crumbs = (el) => /breadcrumb/i.test(`${el.getAttribute('aria-label') || ''} ${el.className || ''}`);
@@ -218,7 +318,9 @@ READ_JS = (
     return !!near && near.matches('footer, main, [role="contentinfo"], [role="main"]'); // ruling:R890-1
   };
   const navs = [...document.querySelectorAll('nav, [role="navigation"]')].filter((n) => !crumbs(n) && !readerOnly(n));
+  let pageGrown = false;
   const staysAsItGrows = (el, scroller) => {
+    pageGrown = true;
     const was = box(el).bottom, grown = document.createElement('div');
     grown.style.cssText = 'flex:none;height:100vh';
     scroller.prepend(grown);
@@ -374,30 +476,125 @@ READ_JS = (
     }
   }
 
+  const LISTED = 'li, dt, dd, details, [role="listitem"]';
+  const BOXED = `${IMAGE}, ${BUTTON}, input, select, textarea, table`;
+  const hasText = (el) => [...el.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data));
+  const isParagraph = (el) => el.matches('p') || (el.matches('div, section') &&
+    (hasText(el) || (el.childElementCount === 1 && isParagraph(el.firstElementChild))));
+  const letters = (nodes) => nodes.reduce((sum, n) => sum + n.data.trim().length, 0);
+  const mostOf = (part, whole) => 2 * letters(part) > letters(whole);
+  const contentText = (el) => textNodes(el).filter((n) => !n.parentElement.closest('nav, [role="navigation"]') && !(banner && banner.contains(n)) && !(footer && footer.contains(n)));
+  const lineCount = (rects) => new Set(rects.map((r) => Math.round(r.bottom))).size;
+  const isProse = (el) => {
+    const isLong = (p) => lineCount(textBoxes(p)) > shortLines;
+    const hasTwin = (p) => [...p.parentElement.children].some((o) => o !== p && o.tagName === p.tagName && o.className === p.className && isParagraph(o) && drawn(o));
+    const running = [...el.querySelectorAll('p, div, section')].filter((p) => isParagraph(p) && !p.closest(LISTED) && (isLong(p) || hasTwin(p)));
+    return mostOf(textNodes(el).filter((n) => running.some((p) => p.contains(n))), textNodes(el));
+  };
+  const isCard = (el, win) => {
+    const s = css(el);
+    return box(el).width < win - EDGE && (alphaOf(s.backgroundColor) > 0 || parseFloat(s.borderLeftWidth) > 0 || s.boxShadow !== 'none');
+  };
+  const alike = (a, b) => a.tagName === b.tagName && (a.matches(LISTED) || (!!a.className && a.className === b.className) ||
+    (!!a.firstElementChild && a.firstElementChild.tagName === b.firstElementChild?.tagName));
+  const likeItems = (within) => {
+    const out = [];
+    const walk = (el) => {
+      const kids = [...el.children].filter((c) => (drawn(c) || css(c).display === 'contents') && c !== banner && c !== footer &&
+        !c.matches(`p, h1, h2, h3, h4, h5, h6, nav, [role="navigation"], form, ${BOXED}`));
+      for (const c of kids) {
+        const block = !/^(inline|contents)$/.test(css(c).display) && !(isParagraph(c) && !c.matches(LISTED));
+        const item = block && kids.some((o) => o !== c && alike(o, c)) && (c.matches(LISTED) || isCard(c, vw) || !isProse(c));
+        if (item) out.push(c); else walk(c);
+      }
+    };
+    walk(within);
+    return out;
+  };
+  const withPadding = (el, r, win) => {
+    let { left, right } = r;
+    for (let e = el; e && e !== document.body && box(e).width < win - EDGE; e = e.parentElement) {
+      const s = css(e), b = box(e);
+      if (s.display === 'inline') continue;
+      if (Math.abs(left - b.left - parseFloat(s.borderLeftWidth) - parseFloat(s.paddingLeft)) <= EDGE) left = b.left;
+      if (Math.abs(b.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) - right) <= EDGE) right = b.right;
+    }
+    return { ...r, left, right };
+  };
+  const insetByPadding = (el) => {
+    const s = css(el), b = box(el);
+    return { top: b.top, bottom: b.bottom, left: b.left + parseFloat(s.borderLeftWidth) + parseFloat(s.paddingLeft), right: b.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) };
+  };
+  const filledExtent = (el) => {
+    if (el.matches(BOXED)) return box(el);
+    const lines = [...el.childNodes].filter((n) => n.nodeType === 3 && /\S/.test(n.data)).flatMap(rectsOf);
+    const wraps = css(el).display !== 'inline' && lines.some((r) => r.top >= lines[0].bottom - EDGE);
+    return wraps ? insetByPadding(el) : union(lines);
+  };
+  const isOverlay = (el) => {
+    const p = pinned(el);
+    return !!p && (css(p).position === 'fixed' ? !isRail(box(p)) : isBar(box(p)));
+  };
+  const filledWidth = (items, win) => {
+    const rows = items.map(box);
+    const boxes = items.filter((t, i) => isCard(t, win) || items.some((o, j) => o.parentElement === t.parentElement && o.tagName === t.tagName && beside(rows[i], rows[j])));
+    const leaves = all.filter((e) => (e.matches(BOXED) || hasText(e)) && drawn(e) && !e.parentElement.closest('svg') && !isOverlay(e))
+      .map((e) => [e, filledExtent(e)]).filter(([, r]) => r && rows.some((t) => vOverlap(t, r)));
+    const m = mainBox();
+    const panes = m ? [...asides, ...navs].filter((p) => drawn(p) && !isOverlay(p) && beside(box(p), m)) : [];
+    const u = union([...leaves.map(([e, r]) => withPadding(e, r, win)), ...boxes.map((t) => withPadding(t.parentElement, box(t), win)), ...panes.map((p) => withPadding(p.parentElement, box(p), win))]);
+    return u ? Math.min(u.right, win) - Math.max(u.left, 0) : 0;
+  };
+  const scrollBox = (el) => {
+    for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (/auto|scroll/.test(css(e).overflowY) && e.scrollHeight > e.clientHeight + EDGE) return e;
+    return null;
+  };
+  const runsPastScreen = (items) => document.documentElement.scrollHeight > vh + EDGE ||
+    mostOf(items.filter(scrollBox).flatMap(contentText), contentText(main));
+  const inWindow = (win, read) => {
+    const root = document.documentElement, was = root.getAttribute('style');
+    const kept = layout;
+    root.style.setProperty('width', `${win}px`, 'important');
+    layout = freshLayout();
+    try { return read(); } finally { layout = kept; if (was === null) root.removeAttribute('style'); else root.setAttribute('style', was); }
+  };
+
   if (on('content-width') && brief.page !== 'canvas') {
-    const v = lines['content-width'], reading = brief.page === 'reading';
+    const v = lines['content-width'];
+    const items = vw > Math.min(v.reading, v.floor) + EDGE ? likeItems(main) : [];
+    const listed = mostOf(items.flatMap(contentText), contentText(main)), reading = brief.page === 'reading' && !listed;
     const cap = reading ? v.reading : v.default;
     if (vw > cap + EDGE) {
-      const items = [...main.querySelectorAll('*')].filter((e) => drawn(e) && !e.parentElement.closest('svg') &&
-        (e.matches(IMAGE) || [...e.childNodes].some((n) => n.nodeType === 3 && /\S/.test(n.data))))
+      const inked = [...main.querySelectorAll('*')].filter((e) => drawn(e) && !e.parentElement.closest('svg') &&
+        (e.matches(IMAGE) || hasText(e)))
         .map((e) => [e, e.matches(IMAGE) ? box(e) : union(textBoxes(e))]).filter(([, r]) => r && r.right - r.left < vw - EDGE);
-      const u = union(items.map(([, r]) => r));
+      const u = union(inked.map(([, r]) => r));
       if (u) {
         seen.add('content-width');
         const wide = u.right - u.left;
-        const text = reading ? union(items.filter(([e]) => e.matches('p, li, blockquote')).map(([, r]) => r)) : null;
+        const text = reading ? union(inked.filter(([e]) => e.matches('p, li, blockquote')).map(([, r]) => r)) : null;
         const column = text && text.right - text.left <= wide * v.share / v.whole + EDGE;
-        const widest = items.reduce((a, b) => (b[1].right - b[1].left > a[1].right - a[1].left ? b : a))[0];
-        if (wide > cap + EDGE && !column) fault('content-width', label(widest), `spreads the main content ${px(wide)} wide, past the ${cap} px a ${brief.page || 'default'} page is capped at${reading ? ', its main text in no two-thirds column of it' : ''}`);
+        const widest = inked.reduce((a, b) => (b[1].right - b[1].left > a[1].right - a[1].left ? b : a))[0];
+        if (wide > cap + EDGE && !column) fault('content-width', label(widest), `spreads the main content ${px(wide)} wide, past the ${cap} px a ${reading ? 'reading' : 'default'} page is capped at${reading ? ', its main text in no two-thirds column of it' : ''}`);
       }
     }
-    if (!reading && vw > v.floor + EDGE) {
+    let narrow = false;
+    if (brief.page !== 'reading' && vw > v.floor + EDGE) {
       const holds = capped(document.body).filter((c) => drawn(c) && (c.contains(main) || main.contains(c)));
       const widest = holds.sort((a, b) => parseFloat(css(b).maxWidth) - parseFloat(css(a).maxWidth))[0];
       if (widest) {
         seen.add('content-width');
         const at = parseFloat(css(widest).maxWidth);
-        if (at < v.floor - EDGE) fault('content-width', label(widest), `caps the main content at ${px(at)}, under the ${v.floor} px a default page takes`);
+        narrow = at < v.floor - EDGE;
+        if (narrow) fault('content-width', label(widest), `caps the main content at ${px(at)}, under the ${v.floor} px a default page takes`);
+      }
+    }
+    if (listed && !narrow && vw > v.floor + EDGE && runsPastScreen(items)) {
+      seen.add('content-width');
+      const fills = filledWidth(items, vw);
+      const short = (wide) => wide < v.floor - EDGE;
+      if (short(fills) && (vw >= v.default || short(inWindow(v.default, () => filledWidth(items, v.default))))) {
+        fault('content-width', label(items[0].parentElement), `fills ${px(fills)} with its list or repeated blocks, under the ${v.floor} px a default page takes, and scrolls past one screen`);
       }
     }
   }
@@ -426,8 +623,7 @@ READ_JS = (
       const inner = (b) => {
         let c = b;
         for (let k = containerIn(c); k; k = containerIn(k)) c = k;
-        const r = box(c), s = css(c);
-        return { left: r.left + c.clientLeft + parseFloat(s.paddingLeft), right: r.right - parseFloat(s.borderRightWidth) - parseFloat(s.paddingRight) };
+        return insetByPadding(c);
       };
       const first = inner(bands[0]);
       for (const b of bands.slice(1)) {
@@ -524,15 +720,56 @@ READ_JS = (
     }
   }
 
-  const needs = (t) => {
+  const atNaturalWidth = (t, read) => {
     const was = [t.style.width, t.style.maxWidth];
     t.style.setProperty('width', 'max-content', 'important');
     t.style.setProperty('max-width', 'none', 'important');
-    const w = box(t).width;
+    const got = read(box(t).width);
     t.style.width = was[0]; t.style.maxWidth = was[1];
-    return w;
+    return got;
   };
+  const needs = (t) => atNaturalWidth(t, (w) => w);
   const scroller = (el) => { for (let e = el.parentElement; e && e !== document.body; e = e.parentElement) if (/auto|scroll/.test(css(e).overflowX)) return e; return null; };
+
+  const linesIn = (el) => lineCount(textBoxes(el));
+  const LANDMARK = 'nav, aside, [role="navigation"], [role="complementary"]';
+  const landmarkOnly = (el) => el.matches(LANDMARK) || (Boolean(el.querySelector(LANDMARK)) && !el.querySelector('table') && // ruling:R884-4
+    !textNodes(el).some((n) => !n.parentElement.closest(LANDMARK) && /[.!?]\s*$/.test(n.data)));
+  const takerOf = (t, need) => {
+    for (let e = t; e !== document.body; e = e.parentElement) {
+      const p = e.parentElement;
+      const at = [...p.children].filter((c) => c !== e && drawn(c) && !/^(absolute|fixed)$/.test(css(c).position) && beside(box(c), box(e)));
+      const takers = at.filter((c) => !landmarkOnly(c));
+      if (!takers.length) continue;
+      const room = contentWidth(p) - at.filter(landmarkOnly).reduce((w, c) => w + box(c).width, 0) - (box(e).width - box(t).width);
+      if (need <= room + EDGE) return { by: takers[0], room };
+    }
+    return null;
+  };
+  const oneLine = (t, read) => {
+    const sheet = document.head.appendChild(document.createElement('style'));
+    sheet.textContent = '[data-one-line] :is(col, th, td) { width: auto !important; min-width: 0 !important; max-width: none !important; }' +
+      '[data-one-line] :is(th, td), [data-one-line] :is(th, td) * { white-space: nowrap !important; }';
+    t.setAttribute('data-one-line', '');
+    const got = atNaturalWidth(t, read);
+    t.removeAttribute('data-one-line');
+    sheet.remove();
+    return got;
+  };
+  const squeezeOf = (t) => {
+    const spans = [...t.rows].filter((r) => [...r.cells].some((c) => c.colSpan > 1));
+    const rows = [...t.tBodies].flatMap((b) => [...b.rows]).filter((r) => !spans.includes(r) && drawn(r) && css(r).display === 'table-row');
+    const cells = rows.flatMap((r) => [...r.cells]).filter(drawn);
+    const now = cells.map(linesIn);
+    const heights = rows.map((r) => box(r).height);
+    const was = spans.map((r) => r.style.display);
+    for (const r of spans) r.style.setProperty('display', 'none', 'important');
+    const { need, natural } = oneLine(t, (w) => ({ need: w, natural: cells.map(linesIn) }));
+    spans.forEach((r, i) => { r.style.display = was[i]; });
+    const wrapped = now.filter((n, i) => n > natural[i]).length;
+    const taken = wrapped && takerOf(t, need);
+    return taken && { ...taken, need, wrapped, low: Math.min(...heights), high: Math.max(...heights) };
+  };
 
   if (on('table-width')) {
     for (const t of document.querySelectorAll('table')) {
@@ -542,6 +779,10 @@ READ_JS = (
       const need = needs(t);
       if (!scroller(t) && r.right > vw + EDGE) fault('table-width', label(t), `runs ${px(r.right - vw)} past the screen's edge, widening the page, with no scrolling box of its own`);
       else if (r.width < need - EDGE && room > r.width + EDGE) fault('table-width', label(t), `is held to ${px(r.width)}, under the ${px(need)} its columns need, with ${px(room)} free`);
+      else if (!(scroller(t) && scroller(t).scrollWidth > scroller(t).clientWidth + EDGE)) { // ruling:R884-3
+        const s = squeezeOf(t);
+        if (s) fault('table-width', label(t), `wraps ${s.wrapped} cells, its rows ${Math.round(s.low)}–${px(s.high)} tall, beside ${label(s.by)}, though they need ${px(s.need)} on one line and the page has ${px(s.room)}`);
+      }
     }
   }
 
@@ -684,13 +925,6 @@ READ_JS = (
     return { name: ownLabel(n), leftOut: isLeftOut(n), shown: drawn(n), faults: found, seen: [...met] };
   });
 
-  const asides = [...document.querySelectorAll('aside, [role="complementary"]')]
-    .filter((a) => !a.parentElement.closest('article, aside, [role="complementary"]') && (!mainEl || !mainEl.contains(a) || a.parentElement === mainEl));
-  const mainBox = () => {
-    if (!mainEl || !drawn(mainEl)) return null;
-    const own = [...mainEl.children].filter((c) => drawn(c) && !asides.includes(c));
-    return asides.some((a) => a.parentElement === mainEl) ? union(own.map(box)) : box(mainEl);
-  };
   const oneUnder = (v) => vw < v.wide || vh < v.tall;
   if (on('panes') && mainEl) {
     const m = mainBox();
@@ -850,7 +1084,10 @@ READ_JS = (
       if (r) notes.logo = { variant: `${images.map((e) => `${place.get(e)} ${e.currentSrc || e.getAttribute('href') || ''}`).join(', ')}${text.length ? ' + text' : ''}`, label: label(logo), aspect: (r.right - r.left) / (r.bottom - r.top) };
     }
   }
-  return { faults, seen: [...seen], textColumns, notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel) };
+"""
+    + spacing.READ_JS
+    + r"""
+  return { faults, seen: [...seen], textColumns, notes, unread: [...unread], navs: judged, bars: navs.filter(isBottomBar).map(ownLabel), pageGrown };
 }
 """
 )

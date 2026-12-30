@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cancelled sailings · Skerry Ferries</title>
+<style>
+body { margin: 0; font: 17px/1.55 system-ui, sans-serif; color: #10262f; background: #f7f9fa; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+h1 { font-size: 2rem; line-height: 1.2; margin: 0 0 12px; }
+h2 { font-size: 1.3rem; margin: 48px 0 8px; }
+.chart { display: block; width: 100%; height: auto; font-size: 13px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 10px 12px; text-align: left; vertical-align: top; }
+thead th { border-bottom: 2px solid #10262f; }
+tbody th { font-weight: 400; }
+tbody tr:not(.group) > * { border-bottom: 1px solid #ccd6da; }
+.group th { padding-top: 32px; font-weight: 700; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+a { color: #0b4f6c; }
+.book { display: inline-block; margin-top: 40px; padding: 14px 22px; border-radius: 8px; background: #0b4f6c; color: #fff; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+<h1>How often is a sailing cancelled?</h1>
+<p>From our sailing log for the last twelve months. Check your route before you travel.</p>
+<h2 id="skerry">Chance of cancellation, by route</h2>
+<svg class="chart" viewBox="0 0 740 240" role="img" aria-label="Chance that a sailing is cancelled, by route"><text x="230.0" y="232" text-anchor="middle">0%</text><path d="M230.0 10V212" stroke="#ccd6da"/><text x="326.0" y="232" text-anchor="middle">8%</text><path d="M326.0 10V212" stroke="#ccd6da"/><text x="422.0" y="232" text-anchor="middle">16%</text><path d="M422.0 10V212" stroke="#ccd6da"/><text x="518.0" y="232" text-anchor="middle">24%</text><path d="M518.0 10V212" stroke="#ccd6da"/><text x="614.0" y="232" text-anchor="middle">32%</text><path d="M614.0 10V212" stroke="#ccd6da"/><text x="710.0" y="232" text-anchor="middle">40%</text><path d="M710.0 10V212" stroke="#ccd6da"/><text x="0" y="35">Harbour to Inner Isle</text><path d="M254.0 30H338.0" stroke="#0b4f6c" stroke-width="1.5"/><path d="M266.0 30H302.0" stroke="#0b4f6c" stroke-width="6"/><circle cx="278.0" cy="30" r="7" fill="#fff" stroke="#0b4f6c" stroke-width="3"/><text x="278.0" y="19" text-anchor="middle">4%</text><text x="0" y="75">Harbour to Outer Isle</text><path d="M302.0 70H458.0" stroke="#0b4f6c" stroke-width="1.5"/><path d="M338.0 70H410.0" stroke="#0b4f6c" stroke-width="6"/><circle cx="374.0" cy="70" r="7" fill="#fff" stroke="#0b4f6c" stroke-width="3"/><text x="374.0" y="59" text-anchor="middle">12%</text><text x="0" y="115">Inner Isle to Outer Isle</text><path d="M278.0 110H446.0" stroke="#0b4f6c" stroke-width="1.5"/><path d="M302.0 110H386.0" stroke="#0b4f6c" stroke-width="6"/><circle cx="338.0" cy="110" r="7" fill="#fff" stroke="#0b4f6c" stroke-width="3"/><text x="338.0" y="99" text-anchor="middle">9%</text><text x="0" y="155">Harbour to Skerry Light</text><path d="M410.0 150H710.0" stroke="#0b4f6c" stroke-width="1.5"/><path d="M482.0 150H626.0" stroke="#0b4f6c" stroke-width="6"/><circle cx="554.0" cy="150" r="7" fill="#fff" stroke="#0b4f6c" stroke-width="3"/><text x="554.0" y="139" text-anchor="middle">27%</text><path d="M710.0 144l8 6-8 6z" fill="#0b4f6c"/><text x="0" y="195">Outer Isle to Skerry Light</text><path d="M338.0 190H602.0" stroke="#0b4f6c" stroke-width="1.5"/><path d="M386.0 190H518.0" stroke="#0b4f6c" stroke-width="6"/><circle cx="446.0" cy="190" r="7" fill="#fff" stroke="#0b4f6c" stroke-width="3"/><text x="446.0" y="179" text-anchor="middle">18%</text></svg>
+<p>Circle: our best estimate. Thick line: the likely range. Thin line: the wider range; an arrow means it runs past the chart.</p>
+<h2>The log behind it</h2>
+<div class="scroll" tabindex="0" role="region" aria-label="The sailing log">
+<table>
+<thead><tr><th scope="col">Route</th><th scope="col" class="num">Sailings</th><th scope="col" class="num">Cancelled</th><th scope="col">Usual cause</th></tr></thead>
+<tbody><tr><th scope="row">Harbour to Inner Isle</th><td class="num">730</td><td class="num">29</td><td>Fog</td></tr><tr><th scope="row">Harbour to Outer Isle</th><td class="num">364</td><td class="num">44</td><td>Wind</td></tr><tr><th scope="row">Inner Isle to Outer Isle</th><td class="num">210</td><td class="num">0</td><td>None this year</td></tr></tbody>
+<tbody><tr class="group"><th colspan="4" scope="rowgroup">Share one boat in winter</th></tr><tr><th scope="row">Harbour to Skerry Light</th><td class="num">112</td><td class="num">31</td><td>Swell at the landing</td></tr><tr><th scope="row">Outer Isle to Skerry Light</th><td class="num">96</td><td class="num">17</td><td>Swell at the landing</td></tr></tbody>
+</table>
+</div>
+<h2>Share of timetabled sailings that ran, by season</h2>
+<p>Each bar is the whole season's timetable, so the pale part is what did not run.</p>
+<svg class="chart" viewBox="0 0 740 130" role="img" aria-label="Share of timetabled sailings that ran: spring 93%, summer 97%, autumn 86%, winter 74%"><text x="0" y="22">Spring</text><rect x="120" y="6" width="560" height="22" fill="#dfe7ea"/><rect x="120" y="6" width="520.8" height="22" fill="#0b4f6c"/><text x="690" y="22">93%</text><text x="0" y="54">Summer</text><rect x="120" y="38" width="560" height="22" fill="#dfe7ea"/><rect x="120" y="38" width="543.2" height="22" fill="#0b4f6c"/><text x="690" y="54">97%</text><text x="0" y="86">Autumn</text><rect x="120" y="70" width="560" height="22" fill="#dfe7ea"/><rect x="120" y="70" width="481.6" height="22" fill="#0b4f6c"/><text x="690" y="86">86%</text><text x="0" y="118">Winter</text><rect x="120" y="102" width="560" height="22" fill="#dfe7ea"/><rect x="120" y="102" width="414.4" height="22" fill="#0b4f6c"/><text x="690" y="118">74%</text></svg>
+<a class="book" href="#skerry">Check your route</a>
+</main>
+</body>
+</html>

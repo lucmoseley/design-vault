@@ -14,6 +14,8 @@ FIXTURES = os.path.join(HERE, "fixtures", "access")
 FAULT = os.path.join(FIXTURES, "target-pointer-fault.html")
 CLEAN = os.path.join(FIXTURES, "target-pointer-clean.html")
 SHEETS = os.path.join(FIXTURES, "target-pointer-sheets.html")
+DETAILS = os.path.join(FIXTURES, "target-pointer-details.html")
+REFUSES = os.path.join(FIXTURES, "details-refuses.html")
 
 sys.path.insert(0, HERE)
 import child  # noqa: E402
@@ -74,6 +76,8 @@ def setUpModule():
     page, DONE["sheet"] = serve()
     runs = {
         "fault": (FAULT,),
+        "details": (DETAILS,),
+        "refuses": (REFUSES,),
         "clean": (
             CLEAN,
             "--contrast-table",
@@ -104,6 +108,24 @@ def faults(found):
 
 
 class Pointer(unittest.TestCase):
+    def test_927_targets_in_closed_and_nested_details_are_sized_under_both_pointers(
+        self,
+    ):
+        code, said, found = DONE["details"]
+        self.assertEqual(code, 1, said)
+        self.assertEqual(
+            sorted(faults(found)),
+            ["button#inner", "button#outer", "button#short"],
+            said,
+        )
+
+    def test_927_a_details_the_page_shuts_again_is_unmeasured(self):
+        code, said, found = DONE["refuses"]
+        self.assertEqual(code, 6, said)
+        self.assertIn(
+            "was shut or hidden", str(found["answers"][QID]["unmeasured"]), said
+        )
+
     def test_the_fault_page_names_each_plant_at_both_widths_and_nothing_else_317(self):
         code, said, found = DONE["fault"]
         self.assertEqual(code, 1, said)

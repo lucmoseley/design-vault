@@ -1,3 +1,5 @@
+import contextlib
+import io
 import json
 import os
 import shlex
@@ -379,7 +381,7 @@ class Clear(unittest.TestCase):
     def test_an_out_folder_with_no_earlier_run_is_left_alone(self):
         with tempfile.TemporaryDirectory() as out:
             open(os.path.join(out, "notes.txt"), "w").close()
-            look_renders.clear(out)
+            look_renders.clear("look-renders.py", out)
             self.assertEqual(os.listdir(out), ["notes.txt"])
 
     def test_an_unreadable_renders_json_stops_the_run_naming_it(self):
@@ -387,9 +389,13 @@ class Clear(unittest.TestCase):
             path = os.path.join(out, "renders.json")
             with open(path, "w", encoding="utf8") as fh:
                 fh.write('{"sheets": [')
-            with self.assertRaises(SystemExit) as stop:
-                look_renders.clear(out)
-            self.assertIn(f"{path} does not parse", str(stop.exception.code))
+            with (
+                self.assertRaises(SystemExit) as stop,
+                contextlib.redirect_stderr(io.StringIO()) as said,
+            ):
+                look_renders.clear("look-renders.py", out)
+            self.assertEqual(stop.exception.code, 2)
+            self.assertIn(f"{path} is not a run", said.getvalue())
             self.assertTrue(os.path.exists(path))
 
 
@@ -503,4 +509,4 @@ class MissingPackages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

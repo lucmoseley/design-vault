@@ -49,15 +49,11 @@ A design decision the founder raises that the coverage ledger did not hold.
 _Avoid_: new topic, gap (a gap is a row the ledger holds but the house does not cover)
 
 **Whole-page critic**:
-A critic that judges a candidate as a whole — what each part is for, what stands out, how busy it is, whether it hangs together — and names the leader, leaving every yes/no rule to the gate and the type rules to the type critic.
+A critic that judges a candidate as a whole — what each part is for, what stands out, how busy it is, whether it hangs together — and names the leader, leaving every yes/no rule to the gate.
 _Avoid_: critique critic, main critic, fresh critic (every critic is fresh)
 
-**Type critic**:
-A critic that judges only a candidate's lettering — its typefaces, sizes, weights, spacing and emphasis, and whether like text is set alike — beside the whole-page critic, and names no leader.
-_Avoid_: font critic, typography reviewer
-
 **Gate critic**:
-One of three blind critics that answer only the gate's look questions, Yes, No or Unsure, with no critique, score or leader.
+A blind critic that answers only the gate's look questions, Yes, No or Unsure, with no critique, score or leader: one a pass of a first check, three at a re-check.
 _Avoid_: look critic, checker
 
 **Rule record**:

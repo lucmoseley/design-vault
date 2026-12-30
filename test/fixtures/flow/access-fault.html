@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Motion and access records, each broken several ways</title>
+<style>
+  :root { --quick: 200ms; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: #111; background: #fff; }
+  section { padding: 40px; }
+  .spacer { height: 1400px; }
+  .slid { transition: transform var(--quick); }
+  .grows { transition: all 200ms; }
+  .grows:hover { transform: scale(1.1); }
+  .opens { transition: all 200ms; }
+  .opens.open { transform: translateX(10px); }
+  @media not (prefers-reduced-motion: reduce) { .negated { transition: translate 200ms; } }
+  @media (prefers-reduced-motion: no-preference), (max-width: 400px) { .either { transition: rotate 200ms; } }
+  .nested { transition: all 200ms; &:hover { transform: scale(1.1); } }
+  .own { --d: 200ms; transition: transform var(--none, var(--d)); }
+  .doubled { transition: translate calc(100ms * 2); }
+  .hops { position: relative; transition: all 200ms; }
+  .hops:not(:active):hover { top: -6px; }
+  u { display: block; transition: all 200ms; }
+  u:not(:active):hover { transform: scale(1.1); }
+  .drawer { position: relative; left: -30px; transition: all 200ms; }
+  .drawer.open { left: 0; }
+  .track { transition: transform 200ms, opacity 200ms; }
+  .utility { transition: color 150ms, transform 150ms; }
+  .md\:hover\:up:hover { transform: translateY(-4px); }
+  .steered { transform: translateY(var(--y, 0)); }
+  .blurred { animation: sharpen 300ms; }
+  @keyframes sharpen { from { filter: blur(8px); } }
+  .box { width: 40px; height: 40px; background: #1d4ed8; }
+  .eight { animation: dim 1s 8; }
+  .brand { animation: dim 2s infinite; }
+  .brief { animation: dim 200ms 2 forwards; }
+  .vanish { animation: vanish 300ms 2 forwards; }
+  @keyframes dim { 50% { opacity: 0.6; } }
+  @keyframes vanish { to { opacity: 0; } }
+  .enter { opacity: 0; animation: enter 400ms forwards; }
+  @keyframes enter { to { opacity: 1; } }
+  .drawn { opacity: 0; }
+  .flown { position: relative; left: -100vw; transition: left 300ms; }
+  .flown.in { left: 0; }
+  .cell { display: block; width: 20px; height: 20px; background: #1d4ed8; }
+  .lost { opacity: 0; transition: opacity 200ms; }
+  .lost.in { opacity: 1; }
+  .late { opacity: 0; transition: opacity 200ms; }
+  .late.in { opacity: 1; }
+  .wiped { clip-path: inset(0 100% 0 0); transition: clip-path 300ms; }
+  .wiped.in { clip-path: inset(0); }
+</style>
+</head>
+<body>
+<section>
+  <h1>Motion and access</h1>
+  <p class="slid">Slid</p>
+  <p class="grows">Grows</p>
+  <p class="opens">Opens</p>
+  <p class="negated">Negated</p>
+  <p class="either">Either</p>
+  <p class="nested">Nested</p>
+  <p class="own">Own</p>
+  <p class="doubled">Doubled</p>
+  <p class="hops">Hops</p>
+  <u>Lifts</u>
+  <p class="drawer">Drawer</p>
+  <p class="track">Track</p>
+  <p class="utility md:hover:up">Utility</p>
+  <p class="steered">Steered</p>
+  <p class="blurred">Blurred</p>
+  <div class="box nudged"></div>
+  <div class="box framed"></div>
+  <div><i class="brief"></i><i class="brief"></i><i class="brief"></i><i class="brief"></i><i class="brief"></i><i class="brief"></i><i class="brief"></i><i class="brief"></i><i class="brief"></i><i class="brief"></i><i class="brief"></i></div>
+  <div class="box eight"></div>
+  <div class="box brand"></div>
+  <p class="vanish">Goes and stays gone</p>
+  <p class="enter">Enters</p>
+  <p class="drawn">Drawn in</p>
+  <b class="cell first"></b>
+  <b class="cell lost"></b>
+  <p class="late">Late</p>
+</section>
+<div class="spacer"></div>
+<section><p class="wiped">Wiped in</p><p class="flown">Flown in</p></section>
+<script>
+  document.querySelector('.nudged').animate([{ transform: 'none' }, { transform: 'translateX(20px)' }], 400);
+  const framed = document.querySelector('.framed'), drawn = document.querySelector('.drawn');
+  const steered = document.querySelector('.steered'), late = document.querySelector('.late');
+  document.querySelector('.first').remove();
+  setTimeout(() => { for (const el of [late, document.querySelector('.lost')]) el.classList.add('in'); }, 4000);
+  let n = 0;
+  const step = () => {
+    n++;
+    steered.style.setProperty('--y', `${n}px`);
+    framed.style.transform = `translateX(${n}px)`;
+    drawn.style.opacity = n / 20;
+    if (n < 20) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  const wiped = document.querySelector('.wiped');
+  new IntersectionObserver(([e]) => { if (e.isIntersecting) for (const p of wiped.parentElement.children) p.classList.add('in'); }).observe(wiped.parentElement);
+</script>
+</body>
+</html>

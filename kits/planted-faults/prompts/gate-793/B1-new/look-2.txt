@@ -1,0 +1,42 @@
+Gate list for web-surface, has-cta, has-motion: 19 question(s).
+
+Look questions, for the critics, pass 2 of 3, treatment and value, once the function and role passes' fixes land: treatment: colour, imagery:
+
+2. vault.yellow-accent: Does each yellow or amber accent still read as yellow, with none darkened to a brown or olive so it can serve as text, an icon or a thin line on a light ground?
+   Applies to: every yellow or amber used as an accent
+3. vault.text-accent: Is such coloured text kept to one hue across the page, on a whole heading, eyebrow or short line of its own, never on part of a line, and never in the colour the page gives its links or text buttons?
+   Applies to: every piece of coloured text that carries no meaning by its colour, so not a link, a control, a status, a category or a chart label
+4. vault.category-colour: Does the colour help a visitor find or group items across the view, with each category in one colour everywhere, its name written on or beside it, and no category in a colour the page gives a status or its main action?
+   Applies to: every view whose items (tags, cards, events, content types) are coloured by category
+5. vault.badge-colour: Does each badge or label take its colour from what it says: a status its status colour, a count that needs the visitor now the one bold fill, a "new" or offer label one accent kept for that, and any other label neutral grey?
+   Applies to: every badge, status label and tag that is not a control
+6. vault.icon-hue: Does each icon beside a label take the label's colour or a lighter step of it, and each icon alone a text colour, any other colour marking its status, its selected state, its category or the page's main action?
+   Applies to: every interface icon, save a logo, a flag, a rating star and a file-type icon with colours of its own
+7. vault.meter-colour: Does each meter's fill suit the value it shows, in one steady colour at an ordinary level and in a warning or error colour only at one that needs the visitor (nearly full, too low), with the value also shown by the fill's length and a figure or word, and a spectrum only on a scale whose hues mean something, such as temperature?
+   Applies to: every meter, gauge and capacity bar, a bar that shows a task's progress aside
+8. vault.nav-colours: Do the navigation's labels and icons use two colours at most, one at rest and one for the current item, any further colour kept to a badge or to a single icon it sets apart for a reason?
+   Applies to: every navigation bar, rail and sidebar, a call-to-action button in it aside
+11. vault.icon-fill-dark: On the dark appearance, does each icon keep the outline or filled form its role gives it on the light one, with any change for the dark ground made by colour or a lighter stroke rather than by switching outline icons to filled?
+   Applies to: every interface icon with an outline and a filled form on a page with a dark appearance or dark ground
+12. vault.card-over-image: Does each card over an image take an opaque fill, or a blur material thick enough that its text holds full contrast against the worst area behind it, rather than separating from the image by a hairline, a shadow or a thin translucent tint alone?
+   Applies to: every card set over a photograph, video or busy ground
+13. vault.icon-detail: At the size it is shown, does each icon read at a glance from a few simple shapes, with no inner gap closing up and no fine part blurring into a dark patch?
+   Applies to: every interface icon, at the size it is shown
+14. vault.icon-view: Is each interface icon drawn flat, its object seen straight on or in full profile, with no 3D perspective or depth?
+   Applies to: every interface icon
+15. vault.icon-set: Do all the page's interface icons match in stroke, corners, detail, viewpoint and visual size, none borrowed from a second set that shows?
+   Applies to: a page with two or more interface icons
+16. vault.icon-style: Does the icon set's style fit the page's type and corners, rounded icons with round corners or curved letterforms, sharp-cornered ones with square corners?
+   Applies to: the icon set as a whole, beside the page's type and corners
+17. vault.icon-source: Is each icon a drawing, with no emoji, arrow character or other text symbol standing in for one?
+   Applies to: every mark that does an icon's job
+18. vault.icon-gradient: Is each interface icon free of gradients, save one shown large as a picture in its own right?
+   Applies to: every interface icon, save a logo, a flag and a file-type icon with colours of its own
+19. vault.icon-level: Does each level icon show its value by how many of its steps are filled, lowest first, with the unfilled steps still visible, the parts that do not change left alone, and filled told from unfilled by more than hue?
+   Applies to: an icon that shows a level, such as signal, battery or volume
+20. vault.icon-tile: Is each enclosed icon enclosed for a reason (a small icon filling a large space, legibility at a tiny size or over a picture, or a control's own shape), rather than a tile repeated above every heading?
+   Applies to: every icon set in a circle, square or tile
+21. vault.icon-badge-align: In a column of icons, do the icons themselves line up, with each badge hanging outside that line?
+   Applies to: a column of icons where some carry a badge
+22. vault.icon-prominence: Do each icon and its label look equally strong, neither drawing the eye first by size, weight or contrast, save where one is meant to lead?
+   Applies to: an icon beside a text label

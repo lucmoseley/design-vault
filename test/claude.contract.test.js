@@ -51,7 +51,7 @@ function read(s, spec) {
     s?.[k] === undefined ? "absent" : how === "skeleton" ? s[k] : typeof how === "object" ? read(s[k], how) : k === "type" ? s[k] : typeOf(s[k])]));
 }
 const events = (stdout) => stdout.trim().split("\n").map((line) => skeleton(JSON.parse(line)));
-const recorded = (file) => fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
+const readRecorded = (file) => fs.readFileSync(file, "utf8").trim().split("\n").map((line) => JSON.parse(line));
 const usedModels = (s) => Object.keys(s.modelUsage).map((m) => m.startsWith("claude-haiku"));
 const stale = `the recording may be stale: ${RECORD}`;
 
@@ -83,7 +83,7 @@ test("a -p --json-schema call under --output-format json prints one result objec
   const r = call(FAKE, JSON_CALL);
   assert.equal(r.status, 0, r.stderr);
   const [fake] = events(r.stdout);
-  const [real] = recorded(JSON_RECORDED);
+  const [real] = readRecorded(JSON_RECORDED);
   assert.deepEqual(read(fake, RESULT_READ), read(real, RESULT_READ), stale);
   assert.deepEqual(usedModels(fake), usedModels(real), stale);
 });
@@ -91,7 +91,7 @@ test("a -p --json-schema call under --output-format json prints one result objec
 test("a stdin prompt under stream-json --verbose prints the system init first and a result of the recorded shape last", () => {
   const r = call(FAKE, STREAM_CALL);
   assert.equal(r.status, 0, r.stderr);
-  const [fake, real] = [events(r.stdout), recorded(STREAM_RECORDED)];
+  const [fake, real] = [events(r.stdout), readRecorded(STREAM_RECORDED)];
   for (const each of [fake, real]) assert.deepEqual([each[0].type, each[0].subtype, each.at(-1).type], ["system", "init", "result"]);
   assert.deepEqual(read(fake.at(-1), RESULT_READ), read(real.at(-1), RESULT_READ), stale);
 });

@@ -42,6 +42,27 @@ pathlib.Path(NO_CHANGE).write_text(
     "vault.fluid-type | zoom | 1\n"
     "vault.fluid-type | size | 1\n"
 )
+SPACING_MODES = (
+    "large-spaces",
+    "block-space",
+    "column-lines",
+    "sibling-gap",
+    "control-padding",
+    "box-padding",
+    "text-tracks",
+    "gutter-width",
+    "side-margin",
+    "column-span",
+    "translated-column",
+)
+TIER01 = os.path.join(SCRATCH.name, "tier01.table")
+pathlib.Path(TIER01).write_text(
+    "".join(
+        line
+        for line in pathlib.Path(layout.TABLE).read_text().splitlines(keepends=True)
+        if not any(f"| {mode} |" in line for mode in SPACING_MODES)
+    )
+)
 RECORDS = ["--widths", "390-1400", "--step", "310", "--records"]
 DEVICES = ["--widths", "320-2560", "--step", "320", "--records"]
 PHONE = ["--widths", "320-320", "--records"]
@@ -76,6 +97,12 @@ RUNS = {
     "sronly": ("sronly.html", ["--widths", "600-610"]),
     "details-closed": ("details-closed.html", ["--widths", "600-610"]),
     "details-open": ("details-open.html", ["--widths", "600-610"]),
+    "details-lines": ("details-lines.html", ["--widths", "1600-1600", "--records"]),
+    "details-face": ("details-face.html", ["--widths", "1600-1600", "--records"]),
+    "details-refuses": (
+        "details-refuses.html",
+        ["--widths", "1600-1600", "--records"],
+    ),
     "touch": ("touch.html", ["--widths", "760-775", "--step", "1"]),
     "nometa": ("nometa.html", ["--widths", "763-772", "--step", "1"]),
     "fixed": ("fixed.html", ["--widths", "595-605"]),
@@ -176,6 +203,14 @@ RUNS = {
     "panels-clean": ("tier01-panels-clean.html", RECORDS),
     "panels-fault": ("tier01-panels-fault.html", RECORDS),
     "bleed-fault": ("tier01-bleed-fault.html", RECORDS),
+    "table-wrap-fault": (
+        "table-wrap-fault.html",
+        ["--widths", "1360-1360", "--records"],
+    ),
+    "table-wrap-passes": (
+        "table-wrap-passes.html",
+        ["--widths", "1360-1360", "--records"],
+    ),
     "records-gaps": (
         "tier01-gaps.html",
         [*RECORDS, "--parts", os.path.join(FIXTURES, "tier01-gaps-parts.json")],
@@ -200,6 +235,42 @@ RUNS = {
     "reading-wide": (
         "tier01-reading-wide.html",
         ["--widths", "1400-1400", "--records", "--brief", "page=reading"],
+    ),
+    **{
+        f"fill-{name}-{role}": (
+            f"fill-{name}.html",
+            [
+                *("--widths", span, "--step", "253", "--records"),
+                *("--brief", f"page={role}"),
+                *("--parts", os.path.join(FIXTURES, "tier01-parts.json")),
+            ],
+        )
+        for name, span, roles in (
+            ("routine", "1536-1536", ("reading", "default", "canvas")),
+            ("narrow-list", "1283-1536", ("reading", "default")),
+            ("columns", "1030-1536", ("reading", "default")),
+            ("index", "1030-1536", ("reading", "default")),
+            ("pane", "1100-1353", ("reading", "default")),
+            ("gutters", "1024-1024", ("reading", "default")),
+            ("article", "1536-1536", ("reading",)),
+            ("blocks", "1536-1536", ("reading",)),
+            ("essay", "1536-1536", ("reading",)),
+            ("table", "1536-1536", ("reading",)),
+            ("posts", "1536-1536", ("reading",)),
+            ("shell", "1536-1536", ("reading",)),
+            ("settings", "1536-1536", ("default",)),
+            ("questions", "1536-1536", ("default",)),
+            ("one-screen", "1536-1536", ("reading",)),
+        )
+        for role in roles
+    },
+    "fill-narrow-window": (
+        "fill-routine.html",
+        [
+            *("--widths", "390-900", "--step", "510"),
+            *("--records", "--brief", "page=reading"),
+            *("--parts", os.path.join(FIXTURES, "tier01-parts.json")),
+        ],
     ),
     "records-narrow": (
         "tier01-fault.html",
@@ -293,6 +364,8 @@ def setUpModule():
 def sweep(name):
     fixture, extra = RUNS[name]
     out = os.path.join(SCRATCH.name, name)
+    if "--records" in extra and "--table" not in extra:
+        extra = [*extra, "--table", TIER01]
     r = child.run(
         [sys.executable, SCRIPT, os.path.join(FIXTURES, fixture), "--out", out, *extra],
         timeout=SWEEP_S,
@@ -739,6 +812,28 @@ class Detectors(unittest.TestCase):
         self.assertIn("div.group > ul", subject)
         self.assertIn("p.note", subject)
 
+    def test_927_vault_line_length_reads_the_lines_a_closed_details_holds(self):
+        code, stdout, stderr, found, _ = DONE["details-lines"]
+        self.assertEqual(code, 1, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.line-length"], "fail")
+        [held] = [r for r in found["records"]["ranges"] if r["kind"] == "line-length"]
+        self.assertEqual(held["subject"], "main > details > p")
+
+    def test_927_a_face_only_a_closed_details_uses_that_never_loads_is_refused(self):
+        code, stdout, stderr, _, _ = DONE["details-face"]
+        self.assertEqual(code, 6, stdout + stderr)
+        self.assertIn("the web face Gone never loaded", stdout)
+
+    def test_927_a_details_the_page_shuts_again_leaves_line_length_unjudged(self):
+        code, stdout, stderr, found, _ = DONE["details-refuses"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertNotEqual(
+            found["records"]["answers"]["vault.line-length"],
+            "pass",
+            stdout + stderr,
+        )
+        self.assertIn("was shut or hidden", stdout)
+
     def test_two_text_blocks_crossing_overlap_at_that_range(self):
         low, high, subject, _ = self.fault("crowd", "overlap")
         self.assertEqual((low, high), (1500, 1600))
@@ -766,7 +861,8 @@ class Detectors(unittest.TestCase):
 
     def test_the_record_reloads_print_their_own_lines_834(self):
         self.assert_units_counted(
-            DONE["records-overlay"][2], ["width", "tab", "popover", "screenshot"]
+            DONE["records-overlay"][2],
+            ["width", "view", "tab", "popover", "screenshot"],
         )
 
     def test_a_clean_page_exits_0(self):
@@ -1182,7 +1278,7 @@ records = layout.records
 
 def record_modes():
     out = {}
-    for m in layout.parse_table(pathlib.Path(layout.TABLE).read_text()).values():
+    for m in layout.parse_table(pathlib.Path(TIER01).read_text()).values():
         if m.name in records.CHECKS:
             out.setdefault(m.id, []).append(m.name)
     return out
@@ -1275,7 +1371,7 @@ class RecordUnits(unittest.TestCase):
     def test_a_check_lacking_a_part_or_a_brief_fact_says_which(self):
         self.assertEqual(
             records.missing("card-media", {}, {}),
-            "no card part declared with a selector (--parts)",
+            "no card part declared, by selector or null (--parts)",
         )
         self.assertEqual(records.missing("nav-place", {}, {}), "no --brief kind= given")
         self.assertIsNone(records.missing("card-media", {"card": ".card"}, {}))
@@ -1487,6 +1583,23 @@ class Records(unittest.TestCase):
             [(390, 390)],
         )
 
+    def test_a_table_wrapping_beside_a_block_fails_the_width_record(self):
+        got = self.assert_each_plant_fails(
+            "table-wrap-fault", {"vault.table-width": ["plant-squeezed"]}
+        )
+        faults = [r for r in got["ranges"] if r["kind"] == "table-width"]
+        self.assertEqual(len(faults), 1, faults)
+        self.assertRegex(
+            faults[0]["detail"],
+            r"^wraps \d+ cells, its rows \d+–\d+ px tall, beside .+, though they need"
+            r" \d+ px on one line and the page has \d+ px$",
+        )
+
+    def test_a_wrap_with_no_room_to_win_passes_the_width_record(self):
+        code, stdout, stderr, found, _ = DONE["table-wrap-passes"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.table-width"], "pass")
+
     def test_the_gaps_page_fails_each_widened_check_on_its_plant(self):
         got = self.assert_each_plant_fails("records-gaps", plants("tier01-gaps.html"))
         self.assertEqual(got["answers"]["vault.false-floor"], "pass")
@@ -1583,6 +1696,61 @@ class Records(unittest.TestCase):
         self.assertEqual(width("reading-column"), [])
         self.assertEqual(width("reading-wide"), ["main > img"])
 
+    def width_faults(self, run, answer):
+        code, stdout, stderr, found, _ = DONE[run]
+        self.assertEqual(code, 1 if answer == "fail" else 0, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.content-width"], answer)
+        return [
+            (r["subject"], r["detail"].split(",")[0])
+            for r in found["records"]["ranges"]
+            if r["kind"] == "content-width"
+        ]
+
+    def test_a_long_page_of_like_items_in_a_narrow_column_fails_whatever_its_role_774(
+        self,
+    ):
+        items = " with its list or repeated blocks"
+        for run, faults in {
+            "fill-routine-reading": [("ol#moves", f"fills 704 px{items}")],
+            "fill-routine-default": [("div.wrap", "caps the main content at 704 px")],
+            "fill-narrow-list-reading": [("ul#steps", f"fills 504 px{items}")],
+            "fill-narrow-list-default": [("ul#steps", f"fills 504 px{items}")],
+            "fill-posts-reading": [("main#posts", f"fills 704 px{items}")],
+            "fill-shell-reading": [("ul#steps", f"fills 480 px{items}")],
+        }.items():
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "fail"), faults)
+
+    def test_like_items_that_fill_the_width_pass_with_their_line_length_774(self):
+        for name in ("columns", "index", "pane", "gutters"):
+            for role in ("reading", "default"):
+                run = f"fill-{name}-{role}"
+                with self.subTest(run):
+                    self.assertEqual(self.width_faults(run, "pass"), [])
+                    self.assertEqual(
+                        DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
+                    )
+
+    def test_controls_and_boxed_items_count_toward_the_filled_width_774(self):
+        for run in ("fill-settings-default", "fill-questions-default"):
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "pass"), [])
+
+    def test_prose_a_table_one_screen_a_canvas_and_a_narrow_window_owe_no_filled_width_774(
+        self,
+    ):
+        for run, answer in {
+            "fill-article-reading": "pass",
+            "fill-blocks-reading": "pass",
+            "fill-essay-reading": "pass",
+            "fill-table-reading": "pass",
+            "fill-one-screen-reading": "pass",
+            "fill-routine-canvas": "no match",
+            "fill-narrow-window": "no match",
+        }.items():
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, answer), [])
+
     def test_the_narrow_checks_read_a_partial_sweeps_narrowest_width_or_say_they_cannot(
         self,
     ):
@@ -1648,7 +1816,7 @@ class Records(unittest.TestCase):
     ):
         for name, kinds in (
             ("records-site", {"line-length", "footer-narrow"}),
-            ("records-app", {"safe-bottom"}),
+            ("records-app", {"safe-bottom", "short-viewport", "safe-area"}),
             ("records-overlay", set()),
         ):
             got = DONE[name][3]["records"]
@@ -1928,20 +2096,42 @@ class Records(unittest.TestCase):
             )
             self.assertEqual(subjects(served, out), [])
 
-    def test_a_record_table_with_no_phone_width_line_exits_2(self):
+    def test_a_record_table_missing_a_line_its_checks_read_exits_2(self):
+        width = "vault.content-width | content-width | reading 864 or text in 2/3, default 1020-1300\n"
+        phone = "vault.content-columns | phone-width | under 600\n"
+        for lines, lacks in (
+            ("vault.false-floor | fold | none\n", "no phone-width line"),
+            (width + phone, "no line-length line"),
+        ):
+            with self.subTest(lacks), tempfile.TemporaryDirectory() as out:
+                table = pathlib.Path(out, "t.table")
+                table.write_text(lines)
+                r = run_it(
+                    os.path.join(FIXTURES, "tier01-clean.html"),
+                    "--out",
+                    out,
+                    "--records",
+                    "--table",
+                    table,
+                )
+                self.assertEqual(r.returncode, 2, r.stderr)
+                self.assertIn(lacks, r.stderr)
+
+    def test_a_part_declared_null_is_no_match_where_a_bare_run_is_not_judged_1001(self):
+        parts = ("card", "empty-state", "category-tile", "logo")
         with tempfile.TemporaryDirectory() as out:
-            table = pathlib.Path(out, "t.table")
-            table.write_text("vault.false-floor | fold | none\n")
+            declared = pathlib.Path(out, "parts.json")
+            declared.write_text(json.dumps({"declared": dict.fromkeys(parts)}))
             r = run_it(
                 os.path.join(FIXTURES, "tier01-clean.html"),
-                "--out",
-                out,
-                "--records",
-                "--table",
-                table,
+                *("--out", out, *PHONE, "--table", TIER01, "--parts", declared),
             )
-        self.assertEqual(r.returncode, 2, r.stderr)
-        self.assertIn("no phone-width line", r.stderr)
+            got = json.loads(pathlib.Path(out, "layout.json").read_text())["records"]
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for record in ("card-alignment", "card-media-stack", "logo-version"):
+            self.assertEqual(got["answers"][f"vault.{record}"], "no match", record)
+        for record in ("content-width", "content-columns"):
+            self.assertNotIn(f"vault.{record}", got["not_judged"])
 
     def test_a_check_lacking_its_part_or_brief_fact_is_not_judged_and_says_why(self):
         code, stdout, stderr, found, _ = DONE["records-bare"]
@@ -1951,7 +2141,7 @@ class Records(unittest.TestCase):
         self.assertEqual(got["answers"]["vault.logo-version"], "not judged")
         self.assertEqual(got["answers"]["vault.nav-by-width"], "not judged")
         self.assertIn(
-            "\nvault.card-media-stack: not judged (no card part declared with a selector (--parts))\n",
+            "\nvault.card-media-stack: not judged (no card part declared, by selector or null (--parts))\n",
             stdout,
         )
         self.assertEqual(

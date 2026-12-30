@@ -145,9 +145,10 @@ def why_unlisted(proc):
 
 
 def list_contacts(file):
+    node = os.environ.get("WFC_NODE") or "node"
     try:
         proc = subprocess.run(
-            ["node", CURVES, "--contacts", "--json", file],
+            [node, CURVES, "--contacts", "--json", file],
             capture_output=True,
             text=True,
             check=False,
@@ -155,7 +156,7 @@ def list_contacts(file):
     except FileNotFoundError:
         raise UnlistedError(
             3,
-            "Node is not on PATH; check-seams.py lists contacts with check-curves.js. Install Node.",
+            f"Node is not on PATH as {node}; check-seams.py lists contacts with check-curves.js. Install Node.",
         ) from None
     unlisted = UnlistedError(
         2,
@@ -329,7 +330,7 @@ def main(argv):
             lines.append(f"pass {c['name']} ({c['cls']}): {UNMEASURED[c['cls']]}")
     if measured:
         look = look_args(args, measured)
-        renders.clear(look.out)
+        renders.clear("check-seams.py", look.out)
 
         def run():
             with runner.chromium(frames.HASH_ARGS) as browser:

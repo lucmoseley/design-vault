@@ -1,0 +1,34 @@
+Gate list for web-surface, has-cta, has-motion: 15 question(s).
+
+Look questions, for the critics, pass 2 of 7, function and role: function: layout, motion, navigation, system; role: buttons, colour, data, feedback, forms, imagery:
+
+69. vault.stack-order: When the page falls to one column, do its parts come in the page's priority order (the brief's ranking of the visitor's tasks, the main content before its supporting pane), with no group's members pushed apart by the stacking?
+   Applies to: the page at each width where it falls to one column, at phone width and at 200% text
+76. vault.motion-not-alone: With all motion stopped, does the page still tell everything its motion tells (what changed, what is selected, what comes next, what needs attention), in text, an icon, a place or a lasting change of look?
+   Applies to: every part whose motion tells the visitor something
+78. vault.exit-warning-look: Does each link that leaves the site name its destination in its own words?
+   Applies to: every link or button that takes the visitor to another site
+79. vault.carousel-use: Is a hero one static image or message and a set of items a grid or list, a carousel used only for a set the visitor browses one at a time that the page cannot lay out (a listing's photos)?
+   Applies to: every hero, and every set of like items shown on the page
+83. vault.once-only-back: After an action in a flow that must happen once, does the browser's Back button still work and show a sensible message, rather than repeat the action?
+   Applies to: every flow step that follows an action that must happen once: a payment taken, a booking or form sent
+96. vault.borrowing: Does each part show its function only by that function's own look, never one another kind of part keeps for itself (a static label shaped and filled like the button, a heading in the link colour, a fact in the filter chip's shape), with each distinct look meaning one function across the page?
+   Applies to: every part, against every other part on the page
+1. vault.primary-action: Does each view hold at most one part that looks like its main action, with no other part matching or outweighing it?
+   Applies to: each view: the first screen and every screen below it, at desktop and phone width
+5. vault.destructive-action: Does each destructive button take a secondary or text rung wherever it sits beside other actions, never the primary style even where it is the likeliest choice, with the danger hue on a filled button kept for the final confirmation of the loss, and a label naming that loss so the red is never its only cue?
+   Applies to: every button that deletes data or does what a visitor cannot easily undo
+6. vault.action-rung: Does each such button sit below the filled rung — an alternative on the tonal or outlined rung, a Cancel or Back beside a main action on the outlined rung (Cancel on the text rung where Back already holds it), a same-page sub-task on the outlined or text rung, and an action inside a card, row or toolbar on the text rung — with a filled button inside a dialog or side panel only for that surface's one main action?
+   Applies to: every button that is not the view's main action: an alternative, a Cancel or Back, a same-page sub-task, an action inside a card, row, toolbar, dialog or side panel
+10. vault.imagery-colour: Do the colours of parts near a photograph or artwork sit with it, accents drawn from the image or checked beside it, while controls over a colourful image stay neutral or clearly apart from its colours?
+   Applies to: every part on or beside a photograph or artwork: a hero's text and buttons, a card over its image, a section beside its illustration
+11. vault.gradient-function: Does every gradient, glow or pattern behind content, and every blurred or glowing orb drawn as an object, do one job (a scrim under text on an image, a light or depth cue on a raised surface, a brand ground where vault.tone-colour-share lets the surface go committed, an ambient pattern on a message or promotional area, a chart or progress ring), with none behind a region visitors work in, per vault.decoration-place?
+   Applies to: every gradient, glow or pattern drawn behind content, and every blurred or glowing orb wherever it sits
+23. vault.table-narrow-form: At phone width, does each wide table take the form its use needs, with its headers kept and never shrunk to fit: scrolling for a table read across rows or columns, label-value blocks for a list of records, two items or one tab each for a comparison, collapsible single-column sections for a spec sheet?
+   Applies to: each data table wider than the screen at phone width
+24. vault.badge-kind: Does each small label take the part its content asks for: a count or metric in a badge, a status or other attribute that changes what a visitor does in a status label, descriptive metadata that only classifies or filters in a tag, with none of them made a link or a button and each status label an adjective, not a verb?
+   Applies to: every small label beside or on an item: a count, a status, a category or other metadata
+26. vault.choice-control: Where a visitor may pick only one option, is the set a radio group (or a select box), and where they may pick several, a set of checkboxes, with a single checkbox only for one option toggled on or off?
+   Applies to: every set of options a visitor chooses from
+43. vault.map-list: Does the results page show the list beside an interactive map in one view on the page itself, not the map in a separate tab or an overlay?
+   Applies to: a results page for things a visitor compares by place (stays, venues, shops), at widths with room for two columns

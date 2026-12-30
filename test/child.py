@@ -2,6 +2,7 @@ import collections
 import contextlib
 import dataclasses
 import functools
+import importlib.metadata
 import io
 import json
 import os
@@ -15,19 +16,26 @@ import time
 import traceback
 import unittest
 
-SITE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "child-site")
+HERE = os.path.dirname(os.path.abspath(__file__))
+CRASH_EXIT = os.path.join(
+    HERE, "..", "plugin", "skills", "design-round", "scripts", "crash_exit.py"
+)  # #562
+sys.path.append(os.path.dirname(CRASH_EXIT))
+import crash_exit  # noqa: E402
+
+SITE = os.path.join(HERE, "child-site")
 # guess, #430
 DUMP_S, GRACE_S = 2, 10
 # guess, #431
 WATCH_S = 0.1
+# guess, #656
+CHROMIUM_WORKERS = 4
 # guess, #431
 SLACK_S = 1
 # guess, #431
 JOURNAL_S = 10
 # guess, #742
 STDERR_TAIL_LINES = 40
-# What `playwright==1.61.0` raises once a page's renderer dies, SIGTERM or SIGKILL alike, measured in #439.
-CRASHED = ("Target crashed", "Page crashed", "Navigation failed because page crashed!")
 RENDERER = b"--type=renderer"
 EARLYOOM = "earlyoom"
 # earlyoom v1.7's kill line under `journalctl -o short-unix`: https://github.com/rfjakob/earlyoom
@@ -212,7 +220,8 @@ def earlyoom_kills(since, tag=EARLYOOM):
 
 
 def crash(said):
-    return next((wording for wording in CRASHED if wording in said), None)
+    wordings = (*crash_exit.RENDERER_DIED, crash_exit.DIED)
+    return next((wording for wording in wordings if wording in said), None)
 
 
 def killed_renderers(lives, kills):
@@ -409,6 +418,18 @@ def work_items(suite):
             yield from ([n] for n in names)
 
 
+CLOSED_BY_MAIN = contextlib.ExitStack()
+
+
+def per_process(opening):
+    # #752
+    @functools.cache
+    def resource():
+        return CLOSED_BY_MAIN.enter_context(opening())
+
+    return resource
+
+
 def serve(module):
     del os.environ[WORKER]
     orders, reply = os.fdopen(os.dup(0)), os.fdopen(os.dup(1), "w")
@@ -499,13 +520,35 @@ def spread(module, workers, tests):
     return 1 if failed else 0
 
 
+def say_off_pin():
+    pin = re.search(
+        r"^playwright==(\S+)$", crash_exit.REQUIREMENTS.read_text(), re.MULTILINE
+    )[1]
+    try:
+        installed = importlib.metadata.version("playwright")
+    except importlib.metadata.PackageNotFoundError:
+        return
+    if installed != pin:
+        print(
+            f"test/child.py: Playwright {installed} is installed, not the pinned {pin} the lander runs, "
+            f"so a browser test may differ there; to match it: {crash_exit.PIP_INSTALL} && "
+            "python3 -m playwright install chromium",
+            file=sys.stderr,
+        )
+
+
 def main(*, workers=1, tests=None, **kwargs):
     module = sys.modules["__main__"]
-    if os.environ.get(WORKER):
-        serve(module)
-    elif workers > 1 and len(sys.argv) == 1:
-        if tests is None:
-            tests = unittest.TestLoader().loadTestsFromModule(module)
-        sys.exit(spread(module, workers, tests))
-    else:
-        unittest.main(module="__main__", testRunner=Runner, **kwargs)
+    try:
+        if os.environ.get(WORKER):
+            serve(module)
+            return
+        say_off_pin()
+        if workers > 1 and len(sys.argv) == 1:
+            if tests is None:
+                tests = unittest.TestLoader().loadTestsFromModule(module)
+            sys.exit(spread(module, workers, tests))
+        else:
+            unittest.main(module="__main__", testRunner=Runner, **kwargs)
+    finally:
+        CLOSED_BY_MAIN.close()

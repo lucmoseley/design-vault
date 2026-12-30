@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """USAGE
   python3 check-cross.py <home page> --out DIR [--flow URL]… [--form SELECTOR]
-        [--table FILE] [--timeout MS]
+        [--table FILE] [--date YYYY-MM-DD] [--timeout MS]
 
 The home page is a URL or a local HTML file. From it the probe follows every
 link to a page on the same site, an http(s) page on the same origin or a
@@ -34,11 +34,23 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       would not load and each step of a flow, and counting
                       an app routed by URL fragment as the one page it is,
                       each page outside a flow is reached in N or more
-                      ways: navigation (a link to it in a navigation
-                      landmark, the header or the footer of another page),
-                      links (a link to it anywhere else on another page),
-                      search (the site has a search: role=search, <search>
-                      or a search field)
+                      ways: navigation (a link to it in the site's own
+                      navigation on another page), links (any other link to
+                      it on another page, one in a list of related pages or
+                      a section's own menu included), search (the site has a
+                      search: role=search, <search> or a search field). The
+                      site's navigation is each block of links in a nav,
+                      header or footer that is on the home page, or repeats
+                      on more than half of the other pages, or is on a
+                      site with no third page to compare, and every
+                      breadcrumb trail there, known by its label or
+                      BreadcrumbList data, a JSON-LD list naming each of its
+                      links but the home page. A nav or a list is a block of
+                      its own. A block is on another page where it pairs with
+                      one there: the two share more than half of their
+                      combined targets, as they stand or with each page's own
+                      address added to its block, and each block pairs once,
+                      the two sharing most first
   home-hub pages <= N on a site of N pages or fewer whose home page links
                       every other page, a page that links back to the home
                       page passes the ways line on the home-hub line's own
@@ -46,6 +58,11 @@ where it reads one. Blank lines and lines starting with # are skipped.
                       page once every other page outside a flow, a page that
                       would not load included, links back to it; a home-hub
                       line on a record with no ways line is refused
+  body-size           running body text is one size on every page read, by
+                      each page's commonest, and on every slide of a carousel
+                      (slides marked by aria-roledescription, or the children
+                      of a container that snaps sideways), at the crawl's
+                      one width; a link answered by an HTTP error is no page
   back                in a flow, Back from a step shows the step before at
                       its own URL with every value typed into it
   repeat              in a flow, a field whose autocomplete token an
@@ -61,11 +78,14 @@ holds every finding and what each page read; an earlier run's is deleted.
 A family script loads it by path and calls the library:
 
     phone = cross.device("Pixel 7")
-    pages, unread = cross.crawl(browser, home, timeout=ms)  # {url: read}, [(url, why)]
+    pages, unread = cross.crawl(
+        browser, home, read=cross.body_sizes, timeout=ms
+    )  # {url: read}, [(url, why)]
     phones = cross.phone_urls(browser, list(pages), phone, timeout=ms)
     walks = [cross.walk(browser, first_step, timeout=ms)]
     found = cross.findings(
-        table, pages, walks, phones=phones, home=next(iter(pages)), unread=unread
+        table, pages, walks, phones=phones, home=next(iter(pages)), unread=unread,
+        bodies=cross.readings(pages, next(iter(pages))),
     )
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
@@ -98,8 +118,10 @@ from fail_open import expected  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
+conditions = siblings.load(HERE, "conditions.py")
 form = siblings.load(HERE, "drive-form.py")
 rule_table = siblings.load(HERE, "rule-table.py")
+type_sizes = siblings.load(HERE, "type-sizes.py")
 
 TABLE = os.path.join(HERE, "check-cross.table")
 CHECKS = {
@@ -107,6 +129,7 @@ CHECKS = {
     "order": None,
     "ways": re.compile(r">=\s*(\d+)"),
     "home-hub": re.compile(r"pages\s*<=\s*(\d+)"),
+    "body-size": None,
     "back": None,
     "repeat": None,
 }
@@ -114,6 +137,8 @@ WAYS = ("navigation", "links", "search")
 
 Step = collections.namedtuple("Step", "url typed arrived back")
 Walk = collections.namedtuple("Walk", "start steps ended")
+Block = collections.namedtuple("Block", "targets with_own_page")
+SAME_BLOCK_OVER = 0.5  # guess, #879
 LAST_SUBMIT = "the last step's submit, after which Back is not pressed"
 
 
@@ -149,12 +174,38 @@ PAGE_JS = r"""
 () => {
   const NAV = 'nav, [role="navigation"]';
   const CHROME = `${NAV}, header, footer, [role="banner"], [role="contentinfo"]`;
+  const BLOCK = `${CHROME}, ul, ol, menu, [role="list"]`;
   const bare = (href) => { const u = new URL(href, location.href); u.hash = ""; return u.href; };
   const drawn = (el) => el.getClientRects().length > 0;
   const text = (el) => (el.innerText ?? el.textContent).replace(/\s+/g, " ").trim();
-  const links = [...document.querySelectorAll("a[href], area[href]")]
-    .filter((a) => drawn(a) && !/^(mailto|tel|javascript):/i.test(a.getAttribute("href")))
-    .map((a) => ({ href: bare(a.href), nav: !!a.closest(CHROME) }));
+  const anchors = [...document.querySelectorAll("a[href], area[href]")]
+    .filter((a) => drawn(a) && !/^(mailto|tel|javascript):/i.test(a.getAttribute("href")));
+  const label = (el) => [el.getAttribute("aria-label"),
+    ...(el.getAttribute("aria-labelledby") ?? "").split(/\s+/)
+      .map((id) => document.getElementById(id)?.textContent)].join(" ");
+  const marksTrail = (el) => /bread-?\s?crumb/i.test(label(el))
+    || /BreadcrumbList/.test(`${el.getAttribute("itemtype")} ${el.getAttribute("typeof")}`);
+  const nearest = (el, is) => el && (is(el) ? el : nearest(el.parentElement, is));
+  const blockOf = (a) => a.closest(CHROME) && nearest(a, (el) => el.matches(BLOCK) || marksTrail(el));
+  const holding = new Map(anchors.map((a) => [a, blockOf(a)]));
+  const blocks = [...new Set(holding.values())].filter(Boolean);
+  const links = anchors.map((a) => {
+    const at = blocks.indexOf(holding.get(a));
+    return { href: bare(a.href), block: at < 0 ? null : at };
+  });
+  const path = (href) => URL.canParse(href, location.href) ? new URL(href, location.href).pathname : null;
+  const trailPaths = (data) => {
+    if (!data || typeof data !== "object") return [];
+    if (![data["@type"]].flat().includes("BreadcrumbList"))
+      return Object.values(data).flatMap(trailPaths);
+    return [data.itemListElement ?? []].flat()
+      .map((i) => i?.item?.["@id"] ?? i?.item?.url ?? i?.item)
+      .filter((href) => typeof href === "string").map(path).filter(Boolean);
+  };
+  const parsed = (script) => { try { return JSON.parse(script.textContent); } catch { return null; } };
+  const crumbs = [...document.querySelectorAll('script[type="application/ld+json"]')]
+    .map((script) => trailPaths(parsed(script))).filter((paths) => paths.length);
+  const trails = blocks.flatMap((block, at) => nearest(block, marksTrail) ? [at] : []);
   const navs = [...document.querySelectorAll(NAV)]
     .filter((n) => drawn(n) && !n.parentElement?.closest(NAV))
     .map((n) => [...n.querySelectorAll("a[href]")].filter(drawn)
@@ -163,7 +214,7 @@ PAGE_JS = r"""
     '[role="search"], search, input[type="search"]');
   const mobile = [...document.querySelectorAll('link[rel~="alternate"][media][href]')]
     .map((l) => bare(l.href));
-  return { url: bare(location.href), links, navs, search, mobile };
+  return { url: bare(location.href), links, trails, crumbs, navs, search, mobile };
 }
 """
 
@@ -183,18 +234,36 @@ def on_site(home, url):
     )
 
 
+HTTP_ERROR = 400
+
+
 def _open(page, url):
-    form.after(page, lambda: page.goto(url))
-    return page.evaluate(PAGE_JS)
+    answers = []
+    form.after(page, lambda: answers.append(page.goto(url)))
+    got = page.evaluate(PAGE_JS)
+    got["broken"] = any(a and a.status >= HTTP_ERROR for a in answers)
+    return got
 
 
-def crawl(browser, home, read=None, *, timeout, follow=True, **context):
+def readings(pages, home):
+    return {
+        url: got["read"]
+        for url, got in pages.items()
+        if url == home or not got["broken"]
+    }
+
+
+def crawl(
+    browser, home, read=None, *, timeout, follow=True, init_scripts=(), **context
+):
     from playwright.sync_api import Error as PlaywrightError
 
     pages, unread, queue, seen = {}, [], [_bare(home)], {_bare(home)}
-    ctx = browser.new_context(**context)
+    ctx = runner.new_context(browser, **context)
     try:
         ctx.set_default_timeout(timeout)
+        for script in init_scripts:
+            ctx.add_init_script(script)
         page = ctx.new_page()
         while queue:
             url = queue.pop(0)
@@ -209,20 +278,37 @@ def crawl(browser, home, read=None, *, timeout, follow=True, **context):
                 else:
                     unread.append((url, reason))
                 continue
-            if read is not None:
-                got["read"] = read(page)
-            pages.setdefault(got["url"], got)
             for link in got["links"] if follow else ():
                 if link["href"] not in seen and on_site(home, link["href"]):
                     seen.add(link["href"])
                     queue.append(link["href"])
+            if read is not None:
+                try:
+                    got["read"] = read(page)
+                except runner.UnmeasurableError as exc:
+                    if url == _bare(home):
+                        raise
+                    unread.append((url, "; ".join(exc.args[0])))
+                    continue
+            pages.setdefault(got["url"], got)
     finally:
         ctx.close()
     return pages, unread
 
 
+def body_sizes(page):
+    got = type_sizes.read(page)
+    return {
+        "body": type_sizes.body_size(got),
+        "carousels": [
+            {"label": c["label"], "slides": type_sizes.slide_sizes(c)}
+            for c in got["slides"]
+        ],
+    }
+
+
 def phone_urls(browser, urls, device, *, timeout):
-    ctx = browser.new_context(**device)
+    ctx = runner.new_context(browser, **device)
     try:
         ctx.set_default_timeout(timeout)
         page = ctx.new_page()
@@ -236,7 +322,7 @@ def phone_urls(browser, urls, device, *, timeout):
 
 
 def walk(browser, start, selector=None, *, timeout):
-    ctx = browser.new_context()
+    ctx = runner.new_context(browser)
     try:
         ctx.set_default_timeout(timeout)
         page = ctx.new_page()
@@ -289,7 +375,7 @@ def _token(token):
     return words if form.name_of(words) else None
 
 
-def findings(table, pages, walks, *, phones, home, unread=()):
+def findings(table, pages, walks, *, phones, home, unread=(), bodies=None):
     answers = rule_table.Answers(table, "page")
     hubs = {line.id: line for line in table if line.check == "home-hub"}
     for line in {(line.id, line.check): line for line in table}.values():
@@ -307,6 +393,8 @@ def findings(table, pages, walks, *, phones, home, unread=()):
                 walks=walks,
                 home=home,
             )
+        elif line.check == "body-size" and bodies is not None:
+            _body_size(answers, line, bodies)
         elif line.check == "back":
             for w in walks:
                 _back(answers, line, w)
@@ -350,6 +438,35 @@ def _order(answers, line, pages):
                 break
 
 
+def _body_size(answers, line, bodies):
+    sized = [(url, r["body"]) for url, r in bodies.items() if r["body"] is not None]
+    _one_size(answers, line, sized, lambda url: (url, "the page"))
+    for url, r in bodies.items():
+        for carousel in r["carousels"]:
+            _one_size(
+                answers,
+                line,
+                carousel["slides"],
+                lambda slide, url=url: (url, f"slide {slide}"),
+            )
+
+
+def _one_size(answers, line, sized, place):
+    if len(sized) < 2:
+        return
+    answers.met(line)
+    ranked = collections.Counter(size for _, size in sized).most_common()
+    usual = ranked[0][0]
+    for name, size in sized:
+        if not type_sizes.alike(size, usual):
+            url, what = place(name)
+            answers.miss(
+                line,
+                url,
+                f"{what} sets its body text at {size:g} px, where the others set {usual:g} px",
+            )
+
+
 def _names(items):
     return ", ".join(i.split(" -> ")[0] for i in items)
 
@@ -370,6 +487,7 @@ def _ways(answers, line, hub, *, pages, unread, walks, home):
     linking_home = {
         u for u in pages if any(a["href"] == home for a in pages[u]["links"])
     }
+    navigation = _navigation(pages, home)
     for url in pages:
         if url in steps:
             continue
@@ -380,7 +498,8 @@ def _ways(answers, line, hub, *, pages, unread, walks, home):
                 continue
             for link in read["links"]:
                 if link["href"] == url:
-                    ways.add("navigation" if link["nav"] else "links")
+                    in_navigation = link["block"] in navigation[other]
+                    ways.add("navigation" if in_navigation else "links")
         if len(ways) >= line.value:
             continue
         must_link_home = (others | unread) - steps if url == home else {url}
@@ -390,6 +509,68 @@ def _ways(answers, line, hub, *, pages, unread, walks, home):
         answers.miss(
             line, url, f"reached {len(ways)} way(s) ({found}), wants {line.value}"
         )
+
+
+def _navigation(pages, home):
+    blocks = {url: _blocks(url, read) for url, read in pages.items()}
+    out = {}
+    for url, own in blocks.items():
+        others = [blocks[u] for u in pages if u not in (url, home)]
+        repeats = collections.Counter(n for o in others for n in _repeated(own, o))
+        at_home = _repeated(own, blocks.get(home, {}))
+        out[url] = {
+            n
+            for n in own
+            if n in at_home
+            or not others
+            or repeats[n] * 2 > len(others)  # ruling:R879-1
+            or _is_trail(n, pages[url], home)
+        }
+    return out
+
+
+def _blocks(url, read):
+    targets = collections.defaultdict(set)
+    for link in read["links"]:
+        if link["block"] is not None:
+            targets[link["block"]].add(link["href"])
+    return {n: Block(frozenset(t), frozenset(t | {url})) for n, t in targets.items()}
+
+
+def _is_trail(n, read, home):
+    if n in read["trails"]:
+        return True
+    first, *rest = (a["href"] for a in read["links"] if a["block"] == n)
+    paths = [
+        urllib.parse.urlsplit(href).path
+        for href in (rest if first == home else [first, *rest])
+    ]
+    return any(all(_is_listed(p, listed) for p in paths) for listed in read["crumbs"])
+
+
+def _is_listed(path, listed):
+    return any(path == p or (p != "/" and path.endswith(p)) for p in listed)
+
+
+def _repeated(own, other):
+    pairs = [
+        (shared, share, n, m)
+        for n, mine in own.items()
+        for m, theirs in other.items()
+        if (shared := len(mine.with_own_page & theirs.with_own_page))
+        and (share := _share(mine, theirs)) > SAME_BLOCK_OVER
+    ]
+    paired, taken = set(), set()
+    for _, _, n, m in sorted(pairs, key=lambda p: p[:2], reverse=True):
+        if n not in paired and m not in taken:
+            paired.add(n)
+            taken.add(m)
+    found = {own[n] for n in paired}
+    return {n for n, block in own.items() if block in found}
+
+
+def _share(a, b):
+    return max(len(x & y) / len(x | y) for x, y in zip(a, b, strict=True))
 
 
 def _back(answers, line, w):
@@ -483,6 +664,7 @@ def parse_args(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     try:
         with open(at.table, encoding="utf8") as fh:
@@ -503,8 +685,8 @@ def main(argv):
 
     def run():
         phone = device(phone_line.value) if phone_line else None
-        with runner.chromium() as browser:
-            pages, unread = crawl(browser, at.url, timeout=at.timeout)
+        with conditions.chromium(at) as browser:
+            pages, unread = crawl(browser, at.url, read=body_sizes, timeout=at.timeout)
             walks = []
             for start in at.flow:
                 walks.append(walk(browser, start, at.form, timeout=at.timeout))
@@ -528,7 +710,15 @@ def main(argv):
         return code
     pages, unread, walks, phones = got
     home = next(iter(pages))
-    found = findings(at.lines, pages, walks, phones=phones, home=home, unread=unread)
+    found = findings(
+        at.lines,
+        pages,
+        walks,
+        phones=phones,
+        home=home,
+        unread=unread,
+        bodies=readings(pages, home),
+    )
     answers_file.write(
         json_path,
         at.url,
@@ -547,6 +737,7 @@ def main(argv):
         ],
     )
     print(report(at, found, unread, walks))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

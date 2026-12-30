@@ -13,6 +13,9 @@
   @keyframes spin { to { transform: rotate(1turn); } }
   /* vault.flash-limit: a 400 px square strobing black and white at 10 a second for 3 s. */
   .strobe { width: 400px; height: 400px; animation: strobe 100ms steps(1) 30; }
+  .dot { width: 24px; height: 24px; animation: strobe 100ms steps(1) 30; }
+  .enter { opacity: 0; animation: enter 400ms forwards; }
+  @keyframes enter { to { opacity: 1; } }
   @keyframes strobe { 0% { background: #000; } 50% { background: #fff; } }
   /* vault.motion-frequency: a button whose hover fades over 400 ms. */
   .buy { background: #1d4ed8; color: #fff; border: 0; padding: 12px 20px; transition: background-color 400ms; }
@@ -41,9 +44,11 @@
 <body>
 <section>
   <h1>Motion records</h1>
-  <div class="spinner" data-record="vault.pause"></div>
+  <div class="spinner" data-record="vault.pause vault.motion-base vault.loop-end"></div>
   <div class="strobe" data-record="vault.flash-limit"></div>
+  <div class="dot" data-record="vault.flicker-contrast"></div>
   <p class="note" data-record="vault.slow-update">A note.</p>
+  <p class="enter" data-record="vault.entrance-visible">Entered.</p>
   <button class="buy" data-record="vault.motion-frequency">Buy</button>
   <div><button class="menu" aria-expanded="false" aria-controls="menu-list" data-record="vault.motion-frequency">More</button>
   <ul id="menu-list" class="menu-list"><li>One</li><li>Two</li></ul></div>

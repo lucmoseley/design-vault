@@ -261,10 +261,11 @@ class Breakpoints(unittest.TestCase):
             err.getvalue(),
             rf"^fail-open: {re.escape(missing)} is left unread: FileNotFoundError: ",
         )
-        at = argparse.Namespace(url="u", min=50, max=75, widths=None)
+        at = argparse.Namespace(
+            url="u", min=50, max=75, widths=None, shown="2026-12-20"
+        )
         out = measure.report(
             at,
-            "2026-12-20",
             {"starts": set(), "unread": ["https://cdn.example/site.css"]},
             [],
         )
@@ -459,6 +460,93 @@ class DetailsCounted(unittest.TestCase):
         got = self.counted(body)
         self.assertEqual((got["out"], got["unread"]), ([], []))
         return got["lines"]
+
+    def lines_and_measurements(self, body, setup="() => {}"):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            measure.conditions.open_page(
+                self.browser, in_page(folder, body).as_uri(), width=1440
+            ) as page,
+        ):
+            page.evaluate("""() => {
+              const own = Range.prototype.getClientRects;
+              window.measured = 0;
+              Range.prototype.getClientRects = function () { measured++; return own.call(this); };
+            }""")
+            page.evaluate(setup)
+            blocks = page.evaluate(measure.LINES_JS, None)
+            return [
+                [line["text"] for line in b["lines"]] for b in blocks
+            ], page.evaluate("measured")
+
+    def test_each_line_is_read_as_it_is_drawn_975(self):
+        cases = (
+            (
+                "wrapped",
+                "",
+                "one two three four five",
+                ["one two", "three four", "five"],
+            ),
+            (
+                "a long word",
+                "overflow-wrap: anywhere",
+                "abcdefghijklmno pq",
+                ["abcdefghij", "klmno pq"],
+            ),
+            ("a br", "", "one<br>two", ["one", "two"]),
+            ("spaces", "", "  one \n\t two  ", ["one two"]),
+            (
+                "kept spaces",
+                "white-space: break-spaces",
+                "one   two  three",
+                ["one two", "three"],
+            ),
+            (
+                "inline",
+                "",
+                "on<b>e tw</b>o <u>three</u> for",
+                ["one two", "three for"],
+            ),
+            (
+                "raised",
+                "line-height: 3",
+                "one <sup>2</sup> three",
+                ["one 2", "three"],
+            ),
+            ("soft hyphen", "", "seven\u00adteen up", ["seventeen", "up"]),
+            ("broken at it", "", "abcdefg\u00adhijklm", ["abcdefg-", "hijklm"]),
+            ("marks", "", "e\u0301a o\u0308b", ["e\u0301a o\u0308b"]),
+            ("both ways", "", "ab \u05d0\u05d1 cd", ["ab \u05d0\u05d1 cd"]),
+        )
+        got, _ = self.lines_and_measurements(
+            "".join(
+                f'<p style="font: 20px monospace; width: 10ch; {style}">{text}</p>'
+                for _, style, text, _ in cases
+            )
+        )
+        self.assertEqual(
+            dict(zip([name for name, *_ in cases], got, strict=True)),
+            {name: want for name, _, _, want in cases},
+        )
+
+    def test_text_down_the_page_is_read_as_its_letters_are_one_at_a_time_975(self):
+        body = '<p style="font: 20px monospace; writing-mode: vertical-rl">one two</p>'
+        split = """() => {
+          let letters = document.querySelector('p').firstChild;
+          while (letters.length > 1) letters = letters.splitText(1);
+        }"""
+        self.assertEqual(
+            self.lines_and_measurements(body)[0],
+            self.lines_and_measurements(body, split)[0],
+        )
+
+    def test_a_line_is_measured_whole_and_not_letter_by_letter_975(self):
+        words = "word " * 200
+        (lines,), measured = self.lines_and_measurements(
+            f'<p style="font: 20px monospace; width: 60ch">{words}</p>'
+        )
+        self.assertEqual(len(lines), 17)
+        self.assertLess(measured, len(words) / 2)
 
     def test_what_a_closed_details_holds_is_counted_once_870(self):
         self.assertEqual(self.full_lines(IN_RANGE), FULL_LINES)
@@ -723,10 +811,10 @@ class Arguments(unittest.TestCase):
         )
         for date in ("2026-13-01", "tomorrow", "20261220"):
             self.assertIn(
-                f"--date wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {date!r}",
+                f"--date: wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {date!r}",
                 self.usage("ok.html", "--date", date),
             )
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

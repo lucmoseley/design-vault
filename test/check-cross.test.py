@@ -40,6 +40,10 @@ def radius(page):
     )
 
 
+def radius_and_sizes(page):
+    return {"radius": radius(page), "sizes": cross.body_sizes(page)}
+
+
 def url(site, page):
     return (FIXTURES / site / page).as_uri()
 
@@ -47,7 +51,7 @@ def url(site, page):
 def run(site, browser):
     home = url(site, "index.html")
     ms = cross.runner.LOAD_TIMEOUT_MS
-    pages, unread = cross.crawl(browser, home, read=radius, timeout=ms)
+    pages, unread = cross.crawl(browser, home, read=radius_and_sizes, timeout=ms)
     walks = [cross.walk(browser, url(site, "book.html"), "main form", timeout=ms)]
     phones = cross.phone_urls(browser, list(pages), DEVICES["phone"], timeout=ms)
     return pages, unread, walks, phones
@@ -68,7 +72,13 @@ def found(site, table=TABLE):
     return {
         f["id"]: f
         for f in cross.findings(
-            table, pages, walks, phones=phones, home=home, unread=unread
+            table,
+            pages,
+            walks,
+            phones=phones,
+            home=home,
+            unread=unread,
+            bodies={u: p["read"]["sizes"] for u, p in pages.items()},
         )
     }
 
@@ -114,6 +124,11 @@ class TheFixtures(unittest.TestCase):
                 "ways",
                 "faq.html",
                 "reached 1 way(s) (navigation)",
+            ),
+            "vault.same-body-size": (
+                "body-size",
+                "contact.html",
+                "the page sets its body text at 19 px, where the others set 16 px",
             ),
             "vault.prefilled-repeat": (
                 "repeat",
@@ -167,9 +182,21 @@ class TheFixtures(unittest.TestCase):
 
     def test_the_crawl_hands_each_page_to_a_caller_s_read(self):
         pages, _, _, _ = swept("site-fault")
-        steps = {u.rsplit("/", 1)[1]: p["read"] for u, p in pages.items()}
+        steps = {u.rsplit("/", 1)[1]: p["read"]["radius"] for u, p in pages.items()}
         self.assertEqual(steps.pop("rooms.html"), "12px")
         self.assertEqual(set(steps.values()), {"8px"})
+
+    def test_a_home_page_a_caller_s_read_cannot_measure_stops_the_crawl(self):
+        def refuse(page):
+            raise cross.runner.UnmeasurableError(["runs on for ever"])
+
+        with self.assertRaises(cross.runner.UnmeasurableError):
+            cross.crawl(
+                BROWSER,
+                url("site-clean", "index.html"),
+                read=refuse,
+                timeout=cross.runner.LOAD_TIMEOUT_MS,
+            )
 
     def test_the_flow_walks_both_steps_and_presses_no_back_after_the_last_submit(self):
         _, _, walks, _ = swept("site-clean")
@@ -184,6 +211,63 @@ class TheFixtures(unittest.TestCase):
         self.assertEqual(
             w.steps[1].arrived[0][1:], ("email", w.steps[0].typed["#email"])
         )
+
+
+class BodySize(unittest.TestCase):
+    TABLE = cross.parse("vault.same-body-size | body-size")
+
+    def judged(self, *bodies):
+        with tempfile.TemporaryDirectory() as folder:
+            read = {}
+            page = BROWSER.new_page()
+            self.addCleanup(page.close)
+            for n, body in enumerate(bodies):
+                at = pathlib.Path(folder, f"{n}.html")
+                at.write_text(f"<!doctype html><title>Page</title>{body}")
+                page.goto(at.as_uri())
+                read[str(n)] = cross.body_sizes(page)
+        (got,) = cross.findings(self.TABLE, {}, [], phones=None, home="0", bodies=read)
+        return got
+
+    def test_each_slide_of_a_carousel_is_held_to_one_size_hidden_or_not(self):
+        slide = '<div {}><p style="font-size: {}px">Beds by the sea.</p></div>'
+        marked = 'aria-roledescription="slide"'
+        for shape in (
+            '<div id="c" aria-roledescription="carousel">{}</div>',
+            '<div id="c" style="scroll-snap-type: x mandatory">{}</div>',
+        ):
+            for last, answer in ((16, "pass"), (18, "fail")):
+                with self.subTest(shape, last=last):
+                    slides = slide.format(marked, 16) * 2 + slide.format(
+                        f"{marked} id=last hidden", last
+                    )
+                    got = self.judged(shape.format(slides))
+                    self.assertEqual(got["answer"], answer, got)
+                    if answer == "fail":
+                        (miss,) = got["misses"]
+                        self.assertIn("slide div#last sets", miss["what"])
+
+    def test_whole_sections_a_page_snaps_down_through_are_no_slides_795(self):
+        sections = "".join(
+            f'<section><p style="font-size: {size}px">{text}</p></section>'
+            for size, text in ((20, "Beds."), (16, "Beds by the sea, open all year."))
+        )
+        for axis, answer in (("y", "pass"), ("x", "fail")):
+            with self.subTest(axis):
+                snapping = f'<main style="scroll-snap-type: {axis} mandatory">{sections}</main>'
+                self.assertEqual(self.judged(snapping, snapping)["answer"], answer)
+
+    def test_a_page_with_no_running_text_is_left_out(self):
+        text = "<p>Beds by the sea.</p>"
+        menu = '<nav><ul><li style="font-size: 30px">Rooms and prices</ul></nav>'
+        self.assertEqual(self.judged(text, menu)["answer"], "no match")
+        self.assertEqual(self.judged(text, menu, text)["answer"], "pass")
+
+    def test_the_commonest_size_is_the_pages_own(self):
+        lede = (
+            '<p style="font-size: 22px">Beds.</p><p>Quiet rooms a short walk away.</p>'
+        )
+        self.assertEqual(self.judged("<p>Beds by the sea.</p>", lede)["answer"], "pass")
 
 
 class TheTableGivesTheValues(unittest.TestCase):
@@ -262,13 +346,27 @@ def page(url, navs=(), links=(), search=False):
         "url": url,
         "navs": [list(n) for n in navs],
         "links": list(links),
+        "trails": [],
+        "crumbs": [],
         "search": search,
         "mobile": [],
     }
 
 
-def link(href, nav=False):
-    return {"href": href, "nav": nav}
+def link(href, block=None):
+    return {"href": href, "block": block}
+
+
+def bar(*names):
+    return [link(n, block=0) for n in names]
+
+
+def related(*names):
+    return [link(n, block=1) for n in names]
+
+
+def text(*names):
+    return [link(n) for n in names]
 
 
 ORDER = cross.parse("vault.order | order")
@@ -330,36 +428,37 @@ class TheWaysCheck(unittest.TestCase):
         return pages
 
     def test_a_link_from_the_page_itself_is_no_way_to_it(self):
-        pages = self.site(5, p1=page("p1", links=[link("p1", nav=True), link("p1")]))
+        pages = self.site(5, p1=page("p1", links=[link("p1", block=0), link("p1")]))
         misses = {m["page"] for m in answer(WAYS, pages)["misses"]}
         self.assertIn("p1", misses)
 
     def test_navigation_and_another_link_are_two_ways(self):
         pages = self.site(
             5,
-            p0=page("p0", links=[link("p1", nav=True)]),
+            p0=page("p0", links=[link("p1", block=0)]),
             p2=page("p2", links=[link("p1")]),
         )
-        misses = {m["page"] for m in answer(WAYS, pages)["misses"]}
+        misses = {m["page"] for m in answer(WAYS, pages, home="p0")["misses"]}
         self.assertNotIn("p1", misses)
 
     def test_two_navigation_links_are_one_way(self):
         pages = self.site(
             5,
-            p0=page("p0", links=[link("p1", nav=True)]),
-            p2=page("p2", links=[link("p1", nav=True)]),
+            p0=page("p0", links=[link("p1", block=0)]),
+            p2=page("p2", links=[link("p1", block=0)]),
         )
-        self.assertIn("p1", {m["page"] for m in answer(WAYS, pages)["misses"]})
+        got = answer(WAYS, pages, home="p0")
+        self.assertIn("p1", {m["page"] for m in got["misses"]})
 
     def test_a_search_anywhere_is_a_way_to_every_page(self):
         pages = self.site(
             5,
             p0=page(
-                "p0", links=[link(f"p{i}", nav=True) for i in range(5)], search=True
+                "p0", links=[link(f"p{i}", block=0) for i in range(5)], search=True
             ),
         )
         for p in list(pages):
-            pages[p]["links"] = pages[p]["links"] or [link("p0", nav=True)]
+            pages[p]["links"] = pages[p]["links"] or [link("p0", block=0)]
         self.assertEqual(answer(WAYS, pages)["misses"], [])
 
     def test_a_flow_step_is_exempt(self):
@@ -370,8 +469,8 @@ class TheWaysCheck(unittest.TestCase):
 
     def test_the_home_hub_holds_on_a_small_site_for_a_page_linked_both_ways(self):
         pages = {
-            "h": page("h", links=[link("a", nav=True)]),
-            "a": page("a", links=[link("h", nav=True)]),
+            "h": page("h", links=[link("a", block=0)]),
+            "a": page("a", links=[link("h", block=0)]),
         }
         self.assertEqual(answer(WAYS, pages)["misses"], [])
 
@@ -379,19 +478,19 @@ class TheWaysCheck(unittest.TestCase):
         self,
     ):  # #863
         pages = {
-            "h": page("h", links=[link("a", nav=True), link("b", nav=True)]),
-            "a": page("a", links=[link("h", nav=True), link("b", nav=True)]),
-            "b": page("b", links=[link("h", nav=True), link("a", nav=True)]),
+            "h": page("h", links=[link("a", block=0), link("b", block=0)]),
+            "a": page("a", links=[link("h", block=0), link("b", block=0)]),
+            "b": page("b", links=[link("h", block=0), link("a", block=0)]),
         }
         self.assertEqual(answer(WAYS, pages)["answer"], "pass")
-        pages["b"]["links"] = [link("a", nav=True)]
+        pages["b"]["links"] = [link("a", block=0)]
         misses = {m["page"] for m in answer(WAYS, pages)["misses"]}
         self.assertEqual(misses, {"h", "b"})
 
     def test_a_flow_step_need_not_link_back_for_the_home_page_to_pass(self):  # #863
         pages = {
-            "h": page("h", links=[link("a", nav=True), link("s", nav=True)]),
-            "a": page("a", links=[link("h", nav=True)]),
+            "h": page("h", links=[link("a", block=0), link("s", block=0)]),
+            "a": page("a", links=[link("h", block=0)]),
             "s": page("s"),
         }
         flow = cross.Walk("s", [cross.Step("s", {}, [], None)], "done")
@@ -401,7 +500,7 @@ class TheWaysCheck(unittest.TestCase):
         self.assertEqual(answer(WAYS, {"h": page("h")})["answer"], "no match")
 
     def test_a_linked_page_that_would_not_load_makes_a_second_page(self):  # #863
-        pages = {"h": page("h", links=[link("a", nav=True)])}
+        pages = {"h": page("h", links=[link("a", block=0)])}
         got = answer(WAYS, pages, unread=[("a", "net::ERR_FAILED")])
         self.assertEqual([m["page"] for m in got["misses"]], ["h"])
 
@@ -413,14 +512,14 @@ class TheWaysCheck(unittest.TestCase):
 
     def test_the_home_hub_needs_the_page_to_link_back(self):
         # "links from and to the home page": https://www.w3.org/WAI/WCAG22/Understanding/multiple-ways.html
-        pages = {"h": page("h", links=[link("a", nav=True)]), "a": page("a")}
+        pages = {"h": page("h", links=[link("a", block=0)]), "a": page("a")}
         self.assertIn("a", {m["page"] for m in answer(WAYS, pages)["misses"]})
 
     def test_the_home_hub_needs_the_home_page_to_link_every_page(self):
         pages = {
-            "h": page("h", links=[link("a", nav=True)]),
-            "a": page("a", links=[link("h", nav=True)]),
-            "b": page("b", links=[link("h", nav=True)]),
+            "h": page("h", links=[link("a", block=0)]),
+            "a": page("a", links=[link("h", block=0)]),
+            "b": page("b", links=[link("h", block=0)]),
         }
         self.assertIn("a", {m["page"] for m in answer(WAYS, pages)["misses"]})
 
@@ -431,14 +530,254 @@ class TheWaysCheck(unittest.TestCase):
             "vault.y | ways | >= 2"
         )
         pages = {
-            "h": page("h", links=[link("a", nav=True)]),
-            "a": page("a", links=[link("h", nav=True)]),
+            "h": page("h", links=[link("a", block=0)]),
+            "a": page("a", links=[link("h", block=0)]),
         }
         got = {
             f["id"]: {m["page"] for m in f["misses"]}
             for f in cross.findings(table, pages, [], phones=None, home="h")
         }
         self.assertEqual(got, {"vault.x": set(), "vault.y": {"h", "a"}})
+
+
+class TheSitesNavigationAndAPagesOwnLinks(unittest.TestCase):  # #879
+    TABLE = cross.parse("vault.ways | ways | >= 2")
+    BAR = ("home", "a", "b", "c", "d", "e")
+
+    def misses(self, site, **facts_of_a):
+        pages = {name: page(name, links=links) for name, links in site.items()}
+        pages["a"].update(facts_of_a)
+        got = answer(self.TABLE, pages, home="home")
+        return {m["page"]: m["what"] for m in got["misses"]}
+
+    def one_way(self, way, *names):
+        return dict.fromkeys(names, f"reached 1 way(s) ({way}), wants 2")
+
+    def barred(self, **own):
+        return {name: bar(*self.BAR) + own.get(name, []) for name in self.BAR}
+
+    def test_a_related_list_is_a_way_apart_from_the_bar_however_much_they_share(self):
+        for names in ("b", "bc", "bcd", "bcde"):
+            with self.subTest(names):
+                rest = [n for n in self.BAR if n not in names]
+                self.assertEqual(
+                    self.misses(self.barred(a=related(*names))),
+                    self.one_way("navigation", *rest),
+                )
+
+    def test_two_copies_of_the_bar_on_a_page_are_both_navigation(self):
+        twice = {n: bar(*self.BAR) + related(*self.BAR) for n in self.BAR}
+        for site in (twice, self.barred(a=related(*self.BAR))):
+            with self.subTest(site):
+                self.assertEqual(
+                    self.misses(site), self.one_way("navigation", *self.BAR)
+                )
+
+    def test_a_footer_is_told_from_a_related_list_that_holds_its_links_too(self):
+        site = {n: bar("d", "e") for n in "abcde"} | {"home": text(*"abc"), "f": []}
+        site["a"] = related("d", "e", "f") + site["a"]
+        got = self.misses(site)
+        self.assertEqual({"f": got["f"]}, self.one_way("links", "f"))
+        self.assertNotIn("d", got)
+
+    def test_a_bar_that_only_links_the_other_page_is_the_same_bar(self):
+        site = {"home": text("a", "b"), "a": bar("b"), "b": bar("a")}
+        self.assertEqual(set(self.misses(site)), {"home"})
+
+    def test_a_bar_that_differs_on_a_page_is_still_paired_beside_a_footer_like_it(
+        self,
+    ):
+        names = [*self.BAR, "f", "g"]
+        for on_b in (names[:-1], names[:-2], [*names, "x"], [*names, "x", "y"]):
+            with self.subTest(on_b):
+                site = {n: bar(*names) + related(*names) for n in names}
+                site["b"] = bar(*on_b) + related(*names)
+                self.assertEqual(self.misses(site), self.one_way("navigation", *names))
+
+    def test_a_bar_with_its_section_expanded_outranks_a_related_list(self):
+        subs = [f"a{i}" for i in range(1, 6)]
+        names = [*self.BAR, *subs]
+        site = {n: bar(*names) if n[0] == "a" else bar(*self.BAR) for n in names}
+        site["a"] += related("b", "c", "d", "e")
+        got = self.misses(site)
+        self.assertEqual(
+            {n: got[n] for n in ("home", *subs)},
+            self.one_way("navigation", "home", *subs),
+        )
+        self.assertFalse(set("bcde") & set(got))
+
+    def test_a_footer_on_every_page_but_the_home_page_is_navigation(self):
+        site = {n: bar("d", "e") for n in "abcde"} | {"home": text("a", "b", "c")}
+        got = self.misses(site)
+        self.assertEqual(
+            {n: got[n] for n in "de"}, self.one_way("navigation", "d", "e")
+        )
+
+    def test_a_block_on_just_half_of_the_other_pages_is_links(self):
+        site = {n: bar("d", "e") if n in "abc" else [] for n in "abcde"}
+        site["home"] = text("a", "b", "c")
+        self.assertEqual({"d": self.misses(site)["d"]}, self.one_way("links", "d"))
+
+    def test_a_bar_that_leaves_out_its_own_page_is_the_same_bar(self):
+        for names in (("home", "a"), ("home", "a", "b"), self.BAR):
+            with self.subTest(names):
+                site = {n: bar(*(m for m in names if m != n)) for n in names}
+                self.assertEqual(self.misses(site), self.one_way("navigation", *names))
+
+    def test_a_bar_with_an_item_added_or_removed_is_the_same_bar(self):
+        site = self.barred() | {
+            "a": bar("home", "a", "b", "c", "d"),
+            "b": bar(*self.BAR, "f"),
+            "f": bar(*self.BAR),
+        }
+        self.assertEqual(self.misses(site), self.one_way("navigation", *self.BAR, "f"))
+
+    def test_a_footer_of_one_home_link_is_navigation(self):
+        site = {n: bar("home") for n in "abc"} | {"home": text("a", "b", "c")}
+        self.assertEqual(
+            {"home": self.misses(site)["home"]}, self.one_way("navigation", "home")
+        )
+
+    def test_related_lists_and_links_in_the_text_are_one_way(self):
+        site = self.barred(a=related("f", "b"), b=text("f")) | {"f": []}
+        self.assertEqual({"f": self.misses(site)["f"]}, self.one_way("links", "f"))
+
+    def test_a_bar_on_the_home_page_alone_is_navigation(self):
+        site = {"home": bar("a", "b", "c")}
+        site |= {"a": text("b"), "b": text("c"), "c": text("a", "home")}
+        self.assertEqual(self.misses(site), self.one_way("links", "home"))
+
+    def test_the_home_page_s_bar_is_navigation_on_the_one_page_that_repeats_it(self):
+        site = {"home": bar(*"abcd"), "a": bar(*"abcd"), "b": [], "c": [], "d": []}
+        self.assertEqual({"b": self.misses(site)["b"]}, self.one_way("navigation", "b"))
+
+    def test_a_block_sharing_one_link_with_the_home_page_s_bar_is_links(self):
+        site = {"home": bar(*"abcd"), "a": bar("b", "f", "g")}
+        site |= {n: [] for n in "bcdfg"}
+        self.assertNotIn("b", self.misses(site))
+
+    def test_a_section_s_menu_on_under_half_of_the_pages_is_links(self):
+        menu = related("a", "b")
+        self.assertEqual(
+            self.misses(self.barred(a=menu, b=menu)),
+            self.one_way("navigation", "home", "c", "d", "e"),
+        )
+
+    def test_a_breadcrumb_trail_is_navigation(self):
+        site = self.barred(a=related("b", "c"))
+        self.assertNotIn("b", self.misses(site))
+        self.assertEqual(
+            self.misses(site, trails=[1]), self.one_way("navigation", *self.BAR)
+        )
+
+    def test_a_json_ld_trail_names_each_link_but_the_home_page(self):
+        def misses(links, crumbs):
+            return self.misses(self.barred(a=links), crumbs=crumbs)
+
+        all_missed = self.one_way("navigation", *self.BAR)
+        home_b_c = related("home", "b", "c")
+        for links, crumbs in (
+            (home_b_c, ["home", "b", "c"]),
+            (home_b_c, ["b", "c"]),
+            (related("b", "c"), ["b", "c"]),
+        ):
+            with self.subTest(links=links, crumbs=crumbs):
+                self.assertEqual(misses(links, [["z"], crumbs]), all_missed)
+        for links, crumbs in (
+            (related("c", "b"), ["b"]),
+            (related("b", "c"), ["b"]),
+            (related("b"), ["c"]),
+            (related("b"), []),
+        ):
+            with self.subTest(links=links, crumbs=crumbs):
+                self.assertNotIn("b", misses(links, [crumbs]))
+
+    def test_a_json_ld_path_is_found_below_a_local_file_s_folder(self):
+        for path, listed, want in (
+            ("/s/site/b.html", ["/b.html"], True),
+            ("/guides/", ["/"], False),
+            ("/", ["/"], True),
+            ("/s/site/xb.html", ["/b.html"], False),
+        ):
+            with self.subTest(path, listed=listed):
+                self.assertEqual(cross._is_listed(path, listed), want)
+
+    def test_a_site_with_no_third_page_to_compare_has_only_navigation_blocks(self):
+        site = {"home": text("a"), "a": bar("home")}
+        self.assertEqual(
+            self.misses(site),
+            self.one_way("navigation", "home") | self.one_way("links", "a"),
+        )
+
+
+class TheBlocksAPageIsReadIn(unittest.TestCase):  # #879
+    LOOSE = '<a href="b.html">b</a> <a href="c.html">c</a>'
+    LIST = '<li><a href="b.html">b</a></li><li><a href="c.html">c</a></li>'
+
+    def read(self, body):
+        with tempfile.TemporaryDirectory() as folder:
+            at = pathlib.Path(folder, "a.html")
+            at.write_text(f"<!doctype html><title>a</title>{body}")
+            pages, _ = cross.crawl(
+                BROWSER,
+                at.as_uri(),
+                follow=False,
+                timeout=cross.runner.LOAD_TIMEOUT_MS,
+            )
+        (got,) = pages.values()
+        return got
+
+    def blocks(self, body):
+        out = {}
+        for a in self.read(body)["links"]:
+            name = pathlib.PurePosixPath(a["href"]).stem
+            out.setdefault(a["block"], []).append(name)
+        return out
+
+    def test_a_nav_or_a_list_in_a_footer_is_a_block_of_its_own(self):
+        for own in (
+            f"<nav>{self.LOOSE}</nav>",
+            f"<ul>{self.LIST}</ul>",
+            f"<nav><ul>{self.LIST}</ul></nav>",
+        ):
+            with self.subTest(own):
+                body = f'<footer>{own}<p><a href="d.html">d</a></p></footer>'
+                self.assertEqual(self.blocks(body), {0: ["b", "c"], 1: ["d"]})
+
+    def test_a_list_outside_a_nav_header_or_footer_is_no_block(self):
+        self.assertEqual(self.blocks(f"<ul>{self.LIST}</ul>"), {None: ["b", "c"]})
+
+    def test_a_breadcrumb_trail_is_known_however_it_is_marked(self):
+        crumbs = "https://schema.org/BreadcrumbList"
+        for trail in (
+            f'<nav aria-label="Breadcrumb"><ol>{self.LIST}</ol></nav>',
+            f'<nav aria-labelledby="t"><h2 id="t">Breadcrumbs</h2>{self.LOOSE}</nav>',
+            f'<nav><ol itemscope itemtype="{crumbs}">{self.LIST}</ol></nav>',
+            f'<nav><div itemscope itemtype="{crumbs}">{self.LOOSE}</div></nav>',
+            f'<header><div typeof="BreadcrumbList">{self.LOOSE}</div></header>',
+        ):
+            with self.subTest(trail):
+                self.assertEqual(self.read(trail)["trails"], [0])
+        self.assertEqual(self.read(f"<nav>{self.LOOSE}</nav>")["trails"], [])
+
+    def test_the_paths_of_a_json_ld_breadcrumb_list_are_read(self):
+        items = [
+            {"@type": "ListItem", "item": "https://example.com/b.html"},
+            {"@type": "ListItem", "item": {"@id": "https://example.com/c.html"}},
+            {"@type": "ListItem", "item": {"url": "https://example.com/d.html"}},
+            {"@type": "ListItem", "name": "a"},
+            None,
+        ]
+        trail = {"@type": "BreadcrumbList", "itemListElement": items}
+        for data, want in (
+            (json.dumps({"@graph": [trail]}), [["/b.html", "/c.html", "/d.html"]]),
+            ("{", []),
+            ("{}", []),
+            ("null", []),
+        ):
+            with self.subTest(data):
+                ld = f'<script type="application/ld+json">{data}</script>'
+                self.assertEqual(self.read(ld)["crumbs"], want)
 
 
 def step(url, typed, arrived, *, back_url=None, held=None):
@@ -623,6 +962,25 @@ class TheCommandLine(unittest.TestCase):
         code, finding, _ = self.ways(FIXTURES / "three-pages" / "index.html")
         self.assertEqual((code, finding["answer"]), (0, "pass"))
 
+    def test_a_footer_s_related_pages_are_a_way_apart_from_the_bar(self):  # #879
+        names = ("index", "a", "b", "c", "d", "e")
+        links = {n: f'<li><a href="{n}.html">{n}</a></li>' for n in names}
+        bar = f"<header><nav><ul>{''.join(links.values())}</ul></nav></header>"
+        own = (
+            f"<footer><nav><ul>{links['b']}{links['c']}{links['d']}</ul></nav></footer>"
+        )
+        with tempfile.TemporaryDirectory() as site:
+            for n in names:
+                pathlib.Path(site, f"{n}.html").write_text(
+                    bar + (own if n == "a" else "")
+                )
+            code, finding, _ = self.ways(pathlib.Path(site, "index.html"))
+        self.assertEqual((code, finding["answer"]), (1, "fail"))
+        self.assertEqual(
+            {pathlib.PurePosixPath(m["page"]).stem for m in finding["misses"]},
+            {"index", "a", "e"},
+        )
+
     def test_a_linked_download_is_no_page_of_the_site(self):  # #863
         with tempfile.TemporaryDirectory() as site:
             home = pathlib.Path(site, "index.html")
@@ -649,7 +1007,7 @@ class TheCommandLine(unittest.TestCase):
             )
             self.assertEqual(code, 2)
             self.assertIn(
-                "no check 'hover'; the checks are phone, order, ways, home-hub, back, repeat",
+                "no check 'hover'; the checks are phone, order, ways, home-hub, body-size, back, repeat",
                 err,
             )
 

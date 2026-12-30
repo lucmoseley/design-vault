@@ -85,12 +85,13 @@ class RightToLeft(unittest.TestCase):
     def test_mirrors_the_logical_margin(self):
         self.assertEqual(read(self.BOX), [30, 80])
         self.assertEqual(
-            read(self.BOX, rtl=True), [VIEWPORT["width"] - 80, VIEWPORT["width"] - 30]
+            read(self.BOX, direction="rtl"),
+            [VIEWPORT["width"] - 80, VIEWPORT["width"] - 30],
         )
 
     def test_the_page_reads_rtl_from_its_first_script(self):
         self.assertEqual(read("window.dirAtLoad"), "ltr")
-        self.assertEqual(read("window.dirAtLoad", rtl=True), "rtl")
+        self.assertEqual(read("window.dirAtLoad", direction="rtl"), "rtl")
 
 
 class Pointer(unittest.TestCase):
@@ -137,7 +138,7 @@ class Combined(unittest.TestCase):
             "[getComputedStyle(document.documentElement).getPropertyValue('--ground').trim(),"
             " document.documentElement.dir, matchMedia('(pointer: coarse)').matches]",
             scheme="dark",
-            rtl=True,
+            direction="rtl",
             pointer="coarse",
         )
         self.assertEqual(got, ["rgb(17, 17, 17)", "rtl", True])

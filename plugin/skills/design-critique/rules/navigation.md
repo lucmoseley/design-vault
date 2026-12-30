@@ -43,7 +43,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - era: timeless
 - owner: vault
 - stage: function
-- target: Let external links leave directly, named by their text and an external-link indicator; add a handover notice only where the project's rules file keeps one.
+- target: Let external links leave directly, each named by its own text; add a handover notice only where the project's rules file keeps one.
 - script: check-state.py, its exit line
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
 - ledger: NAV-140
@@ -51,17 +51,17 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 
 ### vault.exit-warning-look
 - applies-when: web-surface; every link or button that takes the visitor to another site
-- question: Does each link that leaves the site tell its destination by its link text and an external-link indicator?
+- question: Does each link that leaves the site name its destination in its own words?
 - answered-by: look
 - writes: leaving-site link text
 - yields-to: vault.exit-warning
-- source: USWDS, Link, "What you shouldn't do" (as read Oct 2026): "Don't block external links with disruptive notifications", "Roadblock notices, such as modals and dialog boxes, result in a poor user experience", and "communicate about a link's destination through descriptive link text and external link indicators"; strength: design-system guidance
+- source: USWDS, Link (as read Dec 2026), its 2021 test: people "understand a link's destination when that destination is included in the link text"; GOV.UK Design System, Links (as read Dec 2026): "Do not use an external link icon"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: function
-- target: Name an external link's destination in its text and mark it with an external-link indicator.
+- target: Name an external link's destination in its text.
 - reasons: design-critique/references/interaction-and-forms.md#leaving-the-site-is-not-interrupted
-- ledger: NAV-140
+- ledger: NAV-140, TXL-15
 - status: live
 
 ### vault.nav-by-width
@@ -83,7 +83,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 ### vault.carousel-use
 - applies-when: web-surface; every hero, and every set of like items shown on the page
 - question: Is a hero one static image or message and a set of items a grid or list, a carousel used only for a set the visitor browses one at a time that the page cannot lay out (a listing's photos)?
-- answered-by: look
+- answered-by: builder
 - writes: carousel use
 - yields-to: none
 - source: Baymard, Scott, "Homepage Carousels" (2019, updated 3 Apr 2025, as read Oct 2026): 46% of homepage carousels have UX performance issues, and "a well-performing and simpler alternative is to use static content sections"; NN/g, Pernice, "Designing Effective Carousels" (2013, reviewed 7 Aug 2026): "a static hero image may be less likely to distract users than a rotating element"; web.dev Learn Design, "UI patterns" (2021): a carousel risks that "your users will never discover the hidden content"; strength: domain evidence
@@ -98,7 +98,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 ### vault.filter-bar
 - applies-when: web-surface; a results page with filters or sort and a map beside its list, at desktop width
 - question: Where a map sits beside the results list, do the filters and sort sit in one horizontal bar above both, never in a vertical sidebar?
-- answered-by: look
+- answered-by: builder
 - writes: filter placement beside a map
 - yields-to: none
 - source: Baymard, Collins, split-view results (8 Feb 2022): "Displaying filters in a vertical sidebar" crowded the list, and a "horizontal filtering and sorting bar" with a split view "performed very well"; strength: domain evidence
@@ -113,7 +113,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 ### vault.filter-panel
 - applies-when: web-surface; a results or listing page with filters and no map, at desktop width
 - question: On a desktop results or listing page with no map, do the filters stay visible in a persistent panel?
-- answered-by: look
+- answered-by: builder
 - writes: filter placement on desktop
 - yields-to: none
 - source: Baymard, MacDonald, "Product Listing Page (PLP) UX" (20 Aug 2026, as read Oct 2026): "On desktop, keep filters visible in a persistent panel"; strength: domain evidence
@@ -128,7 +128,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 ### vault.filter-drawer
 - applies-when: web-surface; a results or listing page with filters or sort, at phone width
 - question: On a phone, do the filters open from one fixed button into a drawer, with the applied filters shown above the results?
-- answered-by: look
+- answered-by: builder
 - writes: filter placement on a phone
 - yields-to: none
 - source: Baymard, MacDonald, "Product Listing Page (PLP) UX" (20 Aug 2026, as read Oct 2026): a sticky drawer from a fixed button on mobile, applied filters above the list; strength: domain evidence
@@ -255,7 +255,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 ### vault.local-nav-place
 - applies-when: web-surface; the secondary (local) navigation among one section's pages, on a site or product with five pages or more, at desktop width (1024 px and over) and below it
 - question: At 1024 px and over, does a section's secondary navigation sit below the main navigation, either as one horizontal row right under it where it has two or three tiers at most, or as a vertical column on the left beside the content where it has more than five links or deeper tiers; and under 1024 px, does it drop under the main content or behind a labelled menu button rather than stay squeezed beside the content?
-- answered-by: look
+- answered-by: builder
 - writes: secondary navigation placement
 - yields-to: vault.nav-by-width, vault.reflow, level 2
 - source: NN/g, Laubheimer, "Local Navigation Is a Valuable Orientation and Wayfinding Aid" (4 Jul 2021): "On the desktop, local navigation is typically placed in one of two locations", "either horizontally, right below the global navigation at the top of the page", "or on the left side of the page, creating (together with the global navigation) an inverted-L shape"; horizontal "realistically can support only 2–3 tiers before it intrudes too much upon the main content space"; Carbon, UI shell left panel (updated 2 Oct 2026): "The left panel contains secondary navigation and is positioned below the header and fixed to the left", "Use the left panel if there are more than five secondary navigation items"; Carbon, UI shell header (updated 2 Oct 2026): "The hamburger menu is only needed when there is a collapsable left navigation"; USWDS, Side navigation (as read Nov 2026; latest update 16 Oct 2024): "Hierarchical, vertical navigation to place at the side of a page", for "the “sub-navigation” within a section of the website", "If the site has fewer than five pages, consider organizing the page without a navigational hierarchy"; USWDS, Documentation page template (3.8.0, as read Nov 2026): the side nav `desktop:grid-col-3` left of `desktop:grid-col-9` content, and a `desktop:display-none` copy after the content below 1024px; strength: design-system guidance and domain evidence
@@ -265,7 +265,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - target: Put a section's secondary navigation under the main navigation: a single row under the header for a shallow set, or a left column beside the content for more than five links or nested tiers; below 1024 px move it under the content or behind a labelled menu button.
 - reasons: design-critique/references/layout-and-data.md#navigation-by-window-width
 - ledger: NAV-197
-- status: staged
+- status: live
 
 ### vault.nav-strip
 - applies-when: web-surface; a row of navigation links shown in view at phone width (a secondary nav, subcategory links, or the main links `vault.visible-nav` keeps in view) that does not fit one line
@@ -334,7 +334,7 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 ### vault.bar-overflow
 - applies-when: web-surface; each bar of actions or tools (the header's end items, a toolbar, a drawing or editing bar) as the window narrows
 - question: As the window narrows, does each bar keep its most-used actions in view and move the rest, least used first, into one "More" menu at its trailing end, so that on a phone a wide toolbar never runs off the screen?
-- answered-by: look
+- answered-by: builder
 - writes: bar actions at narrow widths
 - yields-to: vault.bar-fit, vault.reflow, level 2
 - source: Apple HIG, Toolbars (updated 16 Dec 2025): "define which items move to the overflow menu as the toolbar becomes narrower"; "Prioritize less important actions for inclusion in the More menu"; "Try to include all actions in the toolbar if possible"; for iOS, "Prioritize only the most important items for inclusion in the main toolbar area", "Create a More menu to include additional items"; Atlassian Design System, Top nav items examples (as read Nov 2026): "At `xs` breakpoints and below (less than 768px), these buttons collapse into a single 'More' button"; Material 3, Toolbars (as read Nov 2026): "If there’s not enough space for all items, put them in an overflow menu in the trailing slot. As the breakpoint expands, more actions can be revealed", "Vertical toolbars aren’t recommended for compact windows"; Apple HIG, Pull-down buttons (as read Nov 2026): a More button "can also hinder discoverability"; strength: platform and design-system guidance
@@ -360,4 +360,94 @@ Finding the way: the header, nav bars, menus and links that take a visitor somew
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/responsive-structure.md#bars-move-actions-into-more
 - ledger: LAY-71, NAV-39
+- status: live
+
+### vault.page-title
+- applies-when: web-surface; every page
+- question: Does the page have a title element whose text is not empty?
+- answered-by: script
+- writes: page title presence
+- yields-to: none
+- source: Google Search Central, Title links (as read Dec 2026): "Make sure every page on your site has a title specified in the <title> element"; WCAG 2.2 SC 2.4.2; strength: WCAG A
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-markup.py
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.meta-description
+- applies-when: web-surface; every page a search or a share should reach: not a sign-in, account or checkout step
+- question: Does the page have exactly one meta description, not empty?
+- answered-by: script
+- writes: meta description presence
+- yields-to: none
+- source: Google Search Central, Snippets (as read Dec 2026); strength: vendor guidance
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.canonical
+- applies-when: web-surface; every page that gives a canonical link
+- question: Is the page's canonical link the only one, an absolute address, and left as served by scripts?
+- answered-by: script
+- writes: canonical address
+- yields-to: none
+- source: Google Search Central, Consolidate duplicate URLs (as read Dec 2026): "Use absolute paths rather than relative paths"; JavaScript SEO basics (as read Dec 2026): you "shouldn't use JavaScript to change the canonical URL to something else"; strength: vendor guidance
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.share-tags
+- applies-when: web-surface; every page a search or a share should reach: not a sign-in, account or checkout step
+- question: Does the page give `og:title`, `og:type`, `og:image` and `og:url`, with an `og:image` address that loads as an image?
+- answered-by: script
+- writes: share card tags
+- yields-to: none
+- source: The Open Graph protocol, ogp.me (as read Dec 2026): "The four required properties for every page are" og:title, og:type, og:image and og:url; strength: protocol specification
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.json-ld
+- applies-when: web-surface; every page that carries JSON-LD
+- question: Does each JSON-LD block parse, with an `@type` on every top-level item or every item of its `@graph`?
+- answered-by: script
+- writes: structured data form
+- yields-to: none
+- source: W3C, JSON-LD 1.1 (as read Dec 2026), for the form and `@type`; schema.org, Getting started (as read Dec 2026), on markup with no type: "not all that helpful"; strength: web standard and vocabulary guidance
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
+- status: live
+
+### vault.served-html
+- applies-when: web-surface; every page a search or a share should reach: not a sign-in, account or checkout step
+- question: Does the HTML the server sends already hold the `h1`, title, meta description and share tags the page has once its scripts run?
+- answered-by: script
+- writes: served head and heading
+- yields-to: none
+- source: Google Search Central, JavaScript SEO basics (as read Dec 2026): server-side or pre-rendering "is still a great idea"; strength: vendor guidance
+- era: dated 2027-12-30
+- owner: vault
+- stage: value
+- script: check-dom.py <page> --out <dir> [--parts <declaration>]
+- reasons: design-critique/references/markup-and-navigation.md#a-page-says-what-it-is-to-search-and-to-a-shared-link
+- ledger: none
 - status: live

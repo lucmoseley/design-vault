@@ -239,7 +239,7 @@ Record: `vault.prime-marks`.
 Records: `vault.dashes`, `vault.dash-glyphs`.
 
 - **Why.** Hyphen, en dash and em dash each have their own job, and a hyphen standing in for a dash reads as a joined word (Butterick).
-- **Trade-off.** Whether a mark joins a range or breaks a sentence is a reading of meaning, so the type critic answers it, not a script; spaced or flush em dashes are a house choice, kept consistent.
+- **Trade-off.** Whether a mark joins a range or breaks a sentence is a reading of meaning, so the whole-page critic answers it, not a script; spaced or flush em dashes are a house choice, kept consistent.
 - **Clash.** The minus sign is `vault.math-signs`', not a dash.
 
 ### Times and minus signs
@@ -304,7 +304,7 @@ Record: `vault.skip-ink`.
 
 - **Why.** An underline through descenders blurs the letters; the browser's `auto` default breaks it round them (MDN; Typography Handbook).
 - **Trade-off.** `auto` does not skip in some CJK faces, where `all` (Baseline only since May 2026) is needed.
-- **Clash.** `vault.link-style` sets the underline's offset and thickness; this record only keeps the skip.
+- **Clash.** `vault.link-underline-offset` and `vault.link-underline-weight` set the underline's offset and thickness; this record only keeps the skip.
 
 ### The hyphenation character
 

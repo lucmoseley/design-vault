@@ -4,7 +4,7 @@ const FIELDS = ["applies-when", "question", "answered-by", "writes", "yields-to"
 const RECORD_FIELDS = ["stage", "target", "inputs", "output", "script", "parts", "reasons", "ledger", "status"];
 const RECORD_REQUIRED = ["stage", "reasons", "ledger", "status"];
 const ALL_FIELDS = [...FIELDS, ...RECORD_FIELDS];
-const ANSWERERS = ["script", "code", "look", "whole-page", "type", "builder"];
+const ANSWERERS = ["script", "code", "look", "whole-page", "builder"];
 // #121
 const STAGES = ["function", "role", "treatment", "value"];
 const BUILDER_RECORD_STAGES = ["function", "role", "treatment"];
@@ -15,7 +15,7 @@ const OWED = "owed";
 const GATE_ANSWERERS = ["script", "code", "look"];
 const MAPPED_PARTS = ["link", "button", "textbox", "combobox", "checkbox", "radio", "switch", "slider", "tab", "menuitem", "option", "iframe"];
 const PARTS = [...MAPPED_PARTS, "hero", "card", "image", "icon", "logo", "form", "nav", "dialog", "toast", "bottom-sheet", "table", "chart", "video", "badge", "testimonial", "primary-action", "destructive-action", "secondary-text", "tag", "list-header", "service-bar", "brand-bar", "user-name", "misspelling", "pixel-image", "cookie-banner", "carousel", "map", "drag-item", "pull-to-refresh", "resizable-sheet", "motion-control", "offer-deadline", "editable-value", "zoomable", "select-all", "empty-state", "category-tile", "owner-block"];
-const DECLARED_ONLY = ["unneeded-mark"];
+const DECLARED_ONLY = ["unneeded-mark", "swatch", "colour-picker", "brand-fill", "status-error", "status-warning", "status-success", "status-information", "status-emergency", "skeleton"]; // ruling:R938-2
 const LEDGER_KEY = /^[A-Z][A-Z0-9]*(-[A-Z0-9]+)+$/;
 const ASSET_CLASSES = ["web-surface", "brand-art", "motion", "identity", "print", "social"];
 const ASSET_FACTS = ["has-motion", "has-motion-over-5s", "has-brand-motion", "has-cta", "has-payment-control", "has-traced-mark"];
@@ -95,6 +95,9 @@ function recordFaults(q) {
     else if (unknown.length) out.push([`names a part outside the vocabulary: ${unknown.join(", ")} (the parts are ${PARTS.join(", ")})`, f.parts.line]);
   }
   if (Boolean(value("inputs")) !== Boolean(value("output"))) out.push([`gives ${value("inputs") ? "inputs with no output" : "an output with no inputs"}: a value several factors combine into names both`, (f.inputs ?? f.output).line]);
+  for (const field of ["question", "target"]) {
+    if (value(field)?.includes("`output`") && !value("output")) out.push([`names \`output\` in its ${field} but gives none`, f[field].line]);
+  }
   if (value("ledger") && value("ledger") !== "none") {
     const bad = value("ledger").split(",").map((k) => k.trim()).filter((k) => !LEDGER_KEY.test(k));
     if (bad.length) out.push([`names a ledger entry that is no row key (or \`none\`): ${bad.join(", ")}`, f.ledger.line]);

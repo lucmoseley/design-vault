@@ -6,7 +6,7 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 
 ## The face profile
 
-`python3 ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/face-profile.py <page> --out <dir>` reads, for each typeface setting the page draws text in, the inputs these records name: `xheight` (the ex unit over the size), `width` (a pangram's average character over the size), `weight` and `stem` (an upright stroke's thickness over the size), `axes` (which of wght, wdth, opsz and GRAD the font varies on) and `opsz` (the optical size in use and the font's range). It reads the font the browser drew, so a web font that failed to load is read as its fallback, and `rendered` names it.
+`python3 ${CLAUDE_PLUGIN_ROOT}/skills/design-round/scripts/face-profile.py <page> --out <dir>` reads, for each typeface setting the page draws text in, the inputs these records name: `xheight` (the ex unit over the size), `width` (a pangram's average character over the size), `weight` and `stem` (an upright stroke's thickness over the size), `axes` (which of wght, wdth, opsz and GRAD the font varies on) and `opsz` (the optical size in use and the font's range). It reads the font the browser drew, and refuses a page whose web font never loaded: it names the face, writes no profile and exits 6.
 
 ## Principles
 
@@ -106,7 +106,7 @@ Records: `vault.figure-face`, `vault.figures`.
 - **Why.** Numbers line up in a column only when every digit is the same width; in a sentence, proportional digits space more evenly; lining digits sit at capital height, so they match capitals. A face without tabular digits cannot be fixed by CSS.
 - **Value or running text.** `check-style.py` and `check-load.py` count the letters, in any script, in the whole text of the cell, live region, output or paragraph: 12 or fewer is a value ("£12.50", "22 Dec 2026"), more is running text. A longer value ("$0.08 USD per session-hour") set straight in its cell goes unjudged.
 - **Trade-off.** USWDS sets table amounts in a monospace face; the text face's tabular digits keep one typeface and do the same alignment, so the monospace face is the fallback.
-- **Clash.** `vault.face-roles` keeps a monospace face for code; it sets compared numbers only where the text face has no tabular figures.
+- **Clash.** `vault.face-roles` keeps a monospace face for code, and `vault.mono-scope` names what it may set outside code.
 
 ### OpenType features
 

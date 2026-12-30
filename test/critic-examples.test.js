@@ -25,6 +25,7 @@ const entry = (stance, words, { asset = "web-surface", project = "mmm-infra", pr
   principle,
   missed_by: "critic",
   ruling: "pending",
+  ...(stance === "rejected" && asset === "web-surface" ? { case: ["h01.1"] } : {}),
 });
 const many = (stance, n) => Array.from({ length: n }, (_, i) => entry(stance, `${stance} trait ${i + 1}`));
 
@@ -35,57 +36,34 @@ function run(rows, ...args) {
   return { status: r.status, out: r.stdout, err: r.stderr };
 }
 
-function parseSets(out) {
-  const sets = {};
-  let current;
-  for (const line of out.split("\n")) {
-    const head = line.match(/^## Critic (\w)$/);
-    if (head) sets[(current = head[1])] = [];
+function parseSet(out) {
+  return out.split("\n").filter(Boolean).map((line) => {
     const item = line.match(/^\d+\. The founder (kept|rejected): "([^"]*)" — /);
-    if (item) sets[current].push({ stance: item[1], words: item[2] });
-  }
-  return sets;
+    assert.ok(item, `not an example line: ${line}`);
+    return { stance: item[1], words: item[2] };
+  });
 }
-const wordsOf = (set) => set.map((e) => e.words).sort();
 
-test("each critic gets as many kept entries as rejected, alternating, ten in all by default (#193)", () => {
+test("one set is dealt, as many kept entries as rejected, alternating, ten in all by default (#193)", () => {
   const r = run([...many("kept", 20), ...many("rejected", 40)]);
   assert.equal(r.status, 0, r.err);
-  const sets = parseSets(r.out);
-  assert.deepEqual(Object.keys(sets), ["a", "b", "c"]);
-  for (const [critic, set] of Object.entries(sets)) {
-    assert.equal(set.length, 10, critic);
-    assert.equal(set.filter((e) => e.stance === "kept").length, 5, critic);
-    for (let i = 1; i < set.length; i++) assert.notEqual(set[i].stance, set[i - 1].stance, `${critic} alternates`);
-  }
-  assert.equal(sets.a[0].stance, "rejected");
-  assert.equal(sets.b[0].stance, "kept", "the stance a set opens with alternates by critic");
-  assert.match(r.out, /from 20 kept and 40 rejected mmm-infra entries: 5 of each per critic\./);
-});
-
-test("the critics' sets are disjoint where each stance holds three critics' share, and still differ where it holds less", () => {
-  const full = parseSets(run([...many("kept", 15), ...many("rejected", 15)]).out);
-  const seen = [full.a, full.b, full.c].flatMap(wordsOf);
-  assert.equal(new Set(seen).size, 30, "fifteen of each stance, five to each critic, none twice");
-
-  const some = parseSets(run([...many("kept", 8), ...many("rejected", 8)]).out);
-  assert.notDeepEqual(wordsOf(some.a), wordsOf(some.b));
-  assert.notDeepEqual(wordsOf(some.b), wordsOf(some.c));
-  for (const set of Object.values(some)) assert.equal(new Set(wordsOf(set)).size, 10, "no entry twice in one set");
+  const set = parseSet(r.out);
+  assert.equal(set.length, 10);
+  assert.equal(set.filter((e) => e.stance === "kept").length, 5);
+  assert.equal(set[0].stance, "rejected");
+  for (let i = 1; i < set.length; i++) assert.notEqual(set[i].stance, set[i - 1].stance);
+  assert.match(r.err, /from 20 kept and 40 rejected mmm-infra entries: 5 of each\./);
 });
 
 test("a set is cut to the shorter stance, never filled from the longer, and a log with no entry of one stance deals none", () => {
   const short = run([...many("kept", 2), ...many("rejected", 30)]);
-  for (const set of Object.values(parseSets(short.out))) assert.deepEqual(set.map((e) => e.stance).sort(), ["kept", "kept", "rejected", "rejected"]);
-  assert.match(short.out, /2 of each per critic, fewer than --count 10 asks, as one stance holds only 2\./);
-  assert.doesNotMatch(short.out, /too few entries/, "the rejected entries still differ by critic");
-  const tiny = run([...many("kept", 2), ...many("rejected", 2)]);
-  assert.match(tiny.out, /The log holds too few entries for the critics' sets to differ\./);
+  assert.deepEqual(parseSet(short.out).map((e) => e.stance), ["rejected", "kept", "rejected", "kept"]);
+  assert.match(short.err, /2 of each, fewer than --count 10 asks, as one stance holds only 2\./);
 
   const none = run(many("rejected", 12));
   assert.equal(none.status, 0, none.err);
-  assert.match(none.out, /^No examples for mmm-infra's web-surface critics: the log holds 0 kept and 12 rejected mmm-infra entries/);
-  assert.doesNotMatch(none.out, /## Critic/);
+  assert.equal(none.out, "");
+  assert.match(none.err, /^No examples for mmm-infra's web-surface gate critic: the log holds 0 kept and 12 rejected mmm-infra entries/);
 });
 
 test("entries for the brief's asset class come first, then those sharing the brief's words, then the newest", () => {
@@ -98,8 +76,7 @@ test("entries for the brief's asset class come first, then those sharing the bri
     entry("rejected", "rejected plain trait"),
     entry("kept", "the gold accent and the navy, again", { asset: "brand-art" }),
   ];
-  const sets = parseSets(run(rows, "--count", "4", "--critics", "1").out);
-  assert.deepEqual(sets.a, [
+  assert.deepEqual(parseSet(run(rows, "--count", "4").out), [
     { stance: "rejected", words: "the boats look like stock photos" },
     { stance: "kept", words: "the gold accent stays muted on the navy ground" },
     { stance: "rejected", words: "rejected plain trait" },
@@ -107,21 +84,18 @@ test("entries for the brief's asset class come first, then those sharing the bri
   ]);
 });
 
-test("only the project's own entries are dealt, and --count and --critics are knobs", () => {
+test("only the project's own entries are dealt, and --count is a knob", () => {
   const rows = [...many("kept", 6), ...many("rejected", 6), entry("kept", "manta's own taste", { project: "manta" })];
-  const sets = parseSets(run(rows, "--count", "4", "--critics", "2").out);
-  assert.deepEqual(Object.keys(sets), ["a", "b"]);
-  for (const set of Object.values(sets)) {
-    assert.equal(set.length, 4);
-    assert.ok(!set.some((e) => e.words === "manta's own taste"));
-  }
+  const set = parseSet(run(rows, "--count", "4").out);
+  assert.equal(set.length, 4);
+  assert.ok(!set.some((e) => e.words === "manta's own taste"));
 });
 
 test("a log its gate refuses, a missing brief and bad options are refused with exit 2", () => {
   const bad = run([{ ...entry("kept", "x"), stance: "liked" }]);
   assert.equal(bad.status, 2);
   assert.match(bad.err, /refused by its gate — 1 fault\(s\)\n {2}stance: line 1/);
-  for (const args of [["--count", "1"], ["--count", "ten"], ["--critics", "0"], ["--asset", "website"]]) {
+  for (const args of [["--count", "1"], ["--count", "ten"], ["--asset", "website"]]) {
     const r = run(many("kept", 2), ...args);
     assert.equal(r.status, 2, args.join(" "));
     assert.match(r.err, /usage: node critic-examples\.js/);

@@ -24,8 +24,9 @@ const trait = {
   principle: "the accent gold stays muted against the navy",
   missed_by: "critic",
   ruling: "pending",
+  case: ["h01.1"],
 };
-const brief = { ...trait, candidate: null, words: "it's for the owners, not the guests", stance: "kept", principle: "the page speaks to the owner", missed_by: "no rule", ruling: "no rule" };
+const brief = { ...trait, candidate: null, words: "it's for the owners, not the guests", stance: "kept", principle: "the page speaks to the owner", missed_by: "no rule", ruling: "no rule", case: undefined };
 const ruled = { ...trait, date: "2026-10-14", words: "no drop shadows on the cards", principle: "cards sit flat", missed_by: "gate", ruling: "rule: mmm-infra rules §3 'cards sit flat'" };
 const log = (...rows) => rows.map((r) => JSON.stringify(r)).join("\n") + "\n";
 const rules = (faults) => faults.map((f) => f.split(":")[0]);
@@ -62,6 +63,46 @@ test("each malformed row draws its own rule", () => {
   for (const [row, rule] of cases) assert.deepEqual(rules(checkCorrectionsLog(log(row))), [rule], JSON.stringify(row));
 });
 
+test("a rejected web-surface row names its recall cases or why its page cannot be rendered (#910)", () => {
+  const known = ["h01.1", "h01.2"];
+  const check = (row) => checkCorrectionsLog(log({ ...trait, ...row }), "", known);
+  for (const row of [{}, { case: known }, { case: "none: the draft was never committed" }, { asset: "brand-art", case: undefined }, { stance: "kept", case: undefined }])
+    assert.deepEqual(check(row), [], JSON.stringify(row));
+  for (const row of [{ case: undefined }, { case: null }, { case: [] }, { case: [1] }, { case: "h01.1" }, { case: "none: " }, { case: ["h01.1", "h09.9"] }, { stance: "kept" }, { asset: "brand-art" }])
+    assert.deepEqual(rules(check(row)), ["case"], JSON.stringify(row));
+  assert.match(check({ case: ["h01.1", "h09.9"] })[0], /^case: line 1: h09\.9 not under private\.comments/);
+});
+
+test("the command line reads the cases kits/recall/pages.json lists (#910)", () => {
+  const { repo, file } = scratchRepo("corrections-log-case-");
+  const gate = () => runInProcess(path.join(repo, "corrections-log.js"), [], { cwd: repo });
+  fs.writeFileSync(file, log(trait));
+  assert.equal(gate().status, 0, gate().stderr);
+  fs.writeFileSync(file, log({ ...trait, case: ["h99.1"] }));
+  assert.equal(gate().status, 1);
+  assert.match(gate().stderr, /case: line 1: h99\.1 not under/);
+  fs.rmSync(path.join(repo, "kits/recall/pages.json"));
+  assert.equal(gate().status, 2);
+  assert.match(gate().stderr, /could not read the log — .*pages\.json/);
+});
+
+test("the vault's own log passes, each case it names in the recall set (#910)", () => {
+  const real = runInProcess(path.join(ROOT, "corrections-log.js"), ["--log", path.join(ROOT, "data/corrections-log.jsonl")]);
+  assert.equal(real.status, 0, real.stderr);
+});
+
+test("--staged reads the index's recall cases, not the working tree's (#910)", () => {
+  const { repo, git, file } = scratchRepo("corrections-log-staged-case-");
+  fs.writeFileSync(file, log({ ...trait, case: ["h99.1"] }));
+  git("add", "data");
+  fs.writeFileSync(path.join(repo, "kits/recall/pages.json"), JSON.stringify({ private: { comments: { 1: ["h99.1"] } } }));
+  const staged = () => runInProcess(path.join(repo, "corrections-log.js"), ["--staged"], { cwd: repo });
+  assert.equal(staged().status, 1);
+  assert.match(staged().stderr, /h99\.1 not under/);
+  git("add", "kits");
+  assert.equal(staged().status, 0, staged().stderr);
+});
+
 test("a line that is not one JSON object is refused, and so are the same words from the same place twice", () => {
   assert.deepEqual(rules(checkCorrectionsLog(`${JSON.stringify(trait)}\n{ half`)), ["json"]);
   assert.deepEqual(rules(checkCorrectionsLog("[1]\n")), ["json"]);
@@ -70,11 +111,14 @@ test("a line that is not one JSON object is refused, and so are the same words f
   assert.deepEqual(checkCorrectionsLog(log(trait, { ...trait, candidate: "rounds/hero-r2 v1-arches" })), [], "the same words about another candidate");
 });
 
-test("the log only grows: HEAD's rows stand, his words never change, and only a pending ruling may be answered (#166)", () => {
+test("the log only grows: HEAD's rows stand, his words never change, and only a pending ruling may be answered or a missing case added (#166)", () => {
   const head = log(trait, brief);
   assert.deepEqual(checkCorrectionsLog(log(trait, brief, ruled), head), [], "appending a row");
   assert.deepEqual(checkCorrectionsLog(log({ ...trait, ruling: "no rule" }, brief), head), [], "answering pending with no rule");
   assert.deepEqual(checkCorrectionsLog(log({ ...trait, ruling: "rule: craft-3" }, brief), head), [], "answering pending with a rule");
+
+  assert.deepEqual(checkCorrectionsLog(log(trait, brief), log({ ...trait, case: undefined }, brief)), [], "adding a missing case");
+  assert.deepEqual(rules(checkCorrectionsLog(log({ ...trait, case: ["h01.2"] }, brief), head)), ["rewrite"], "changing a case");
 
   assert.deepEqual(rules(checkCorrectionsLog(log({ ...trait, words: "the gold is too yellow" }, brief), head)), ["words"], "trimming his words");
   assert.deepEqual(rules(checkCorrectionsLog(log({ ...trait, ruling: "maybe" }, brief), head)), ["ruling"], "answering with no ruling");
@@ -95,12 +139,15 @@ function scratchRepo(prefix) {
   const repo = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
   scratch.push(repo);
   installGate(repo, "corrections-log.js");
+  fs.mkdirSync(path.join(repo, "kits/recall"), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, "kits/recall/pages.json"), path.join(repo, "kits/recall/pages.json"));
   fs.mkdirSync(path.join(repo, ".husky"));
   fs.copyFileSync(path.join(ROOT, ".husky/pre-commit.local"), path.join(repo, ".husky/pre-commit.local"));
   fs.mkdirSync(path.join(repo, "data"));
   const git = (...args) =>
     execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd: repo, stdio: "pipe" });
   git("init", "-q");
+  git("add", "kits");
   return { repo, git, file: path.join(repo, "data", "corrections-log.jsonl") };
 }
 

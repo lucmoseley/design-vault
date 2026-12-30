@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<title>Buttons with and without a form to submit</title>
+<button onclick="location.href = 'pages/a.html'">Go on</button>
+<button data-toggles="untyped">More</button>
+<div id="untyped" hidden>Every guide</div>
+<button type="submit" data-toggles="typed">Hours</button>
+<div id="typed" hidden>Nine to five</div>
+<form id="booking">
+  <button type="button" data-toggles="inside">Sizes</button>
+  <div id="inside" hidden>Small and large</div>
+  <button data-toggles="sender">Book</button>
+  <div id="sender" hidden>Booking sent</div>
+</form>
+<button form="booking" data-toggles="linked">Pay</button>
+<div id="linked" hidden>Payment sent</div>
+<script>
+  document.querySelectorAll("[data-toggles]").forEach((button) => {
+    const panel = document.getElementById(button.dataset.toggles);
+    button.onclick = (event) => {
+      event.preventDefault();
+      panel.hidden = !panel.hidden;
+      history.replaceState(null, "", `#${panel.id}`);
+    };
+  });
+</script>
+</html>

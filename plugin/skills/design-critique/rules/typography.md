@@ -5,7 +5,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.dna-caps-label
 - applies-when: web-surface; every label of under one line set in capitals, on a project that takes the House DNA
 - question: Was each label the candidate sets in capitals asked for by the brief or the rules file?
-- answered-by: type
+- answered-by: whole-page
 - writes: label case
 - yields-to: level 2
 - source: House DNA `never` line 7, from Anthropic `frontend-design` SKILL.md (anthropics/skills 41bbe19, 3 Sep 2026), "Using all caps for labels"; Butterick, Practical Typography, capitals for short strings; Arditi and Cho 2007, Vision Research 47(19):2499–2505, on reading speed in capitals; strength: model maker's AI-look calibration for the tell, published research for the reading cost
@@ -20,7 +20,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.heading-step
 - applies-when: web-surface; every heading against the body text below it
 - question: Does each heading stand apart from its body text by a step in size, weight, space or tone, any one of them carrying the step on its own?
-- answered-by: type
+- answered-by: whole-page
 - writes: heading step
 - yields-to: level 2
 - source: IBM Carbon type sets, where `heading-01` and `body-01` share a size; impeccable `typeset`; Butterick, Practical Typography, "Headings", "Use the smallest increment necessary to make a visible difference"; strength: design-system guidance
@@ -110,7 +110,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - output: at body size and under, weight 400 or more and 700 or less at 14 px and under; 300 only from 18 px in a face drawing 300 as a text weight; 800–900 at display sizes alone; on a dark ground under 24 px (18.66 px bold) the light-ground weight; at or above it, GRAD −25 to −50 where the face has it, else wght −50, as a look choice; one weight on every platform, the 400 floor absorbing a lighter rendering, with no per-platform weight swap
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#weight-by-size-and-ground
-- ledger: TYF-13, TYF-54, TYF-55
+- ledger: TYF-13, TYF-54, TYF-55, COL-21
 - status: live
 
 ### vault.type-leading
@@ -127,7 +127,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - output: running text 1.4–1.6 at 45–65 characters, 1.5 at a middling x-height; past 65 plus 0.01 a character up to +0.1; under 45 down toward 1.3; never under 1.3; short UI copy of one or two lines and captions or text under a paragraph 1.3–1.43, 1.35 at a middling x-height; text set to stay on one line (a button, a nav item, a one-line list row) 1.0–1.25, a height-limited row of two lines at the band's lower end and of three or more never under its band; headings 20 px and under 1.25–1.4, 24–40 px 1.15–1.3, 48 px and over 1.0–1.15, 72 px and over 0.9–1.05, the upper end from three lines; within a band, x-height 0.53 or more the upper half and 0.49 or less the lower; text in a script with stacked diacritics or tall glyphs (Vietnamese, Thai, Devanagari) or a language of long compound words (German) the band's top, through a `:lang()` rule; unchanged by the ground's polarity
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#line-height-by-role-face-and-measure
-- ledger: TYS-11, TYS-39, TYS-40, TYS-41, TYS-42, TYS-45, TYS-48, TYS-50
+- ledger: TYS-11, TYS-39, TYS-40, TYS-41, TYS-42, TYS-45, TYS-48, TYS-50, TYS-47
 - status: live
 
 ### vault.type-tracking
@@ -182,7 +182,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.optical-cut
 - applies-when: web-surface; every face set from a family whose optical sizes the page loads as separate cuts (Caption, Text, Subhead, Display and the like) rather than an opsz axis
 - question: Is each text set in the optical cut whose maker-stated size range holds its rendered size, with no display cut at body or caption size?
-- answered-by: type
+- answered-by: whole-page
 - writes: optical cut by size
 - yields-to: vault.type-axes, level 2
 - source: Apple HIG, Typography (as read Nov 2026), "you don't need to use discrete optical sizes unless you're working with a design tool that doesn't support all the features of the variable font format"; Apple WWDC 2020, "The details of UI typography", "SF Text for small sizes below 20 points and SF Display for 20 points and above", the variable SF Pro "transitions from Text to Display between 17 and 28 points"; Type Network, "Inside the fonts: optical sizes" (as read Nov 2026), "Type Network provides recommended size ranges for all fonts", "display fonts tend to break up or clog when used for small(er) body copy"; OpenType spec, 'opsz', a STAT format 2 axis value "to characterize the range of text sizes for which the optical-size variant is intended"; Typekit Blog, "Optical Sizes on the Web" (2010), fixed screen crossover rules "unlikely" to help; strength: platform documentation and foundry guidance, no study sets a threshold
@@ -192,12 +192,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Where the family has an opsz axis the page loads, leave optical sizing to the browser; otherwise set each size in the cut whose maker-stated range holds it, Text for body and small text and Display only at heading sizes, and where the maker states no range take Display from about 20 px, never at body size.
 - reasons: design-critique/references/typeface-traits.md#variable-fonts-and-axes
 - ledger: TYF-15
-- status: staged
+- status: live
 
 ### vault.type-width
 - applies-when: web-surface; every face with a width axis or width cuts
 - question: Is a narrow width kept to labels and dense cells, no condensed width in text read at a glance, and a wide width only in short headings and pull quotes with room for it?
-- answered-by: look
+- answered-by: builder
 - writes: font width
 - yields-to: vault.prose-width, level 2
 - source: Material 3 typography, Editorial treatments, width (28 Aug 2026); Google Fonts Knowledge, "Exploring width in type" and "How type influences readability" (2025); strength: design-system guidance
@@ -245,7 +245,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.emphasis-cues
 - applies-when: web-surface; any text ranked above or below the text around it: a key figure, an emphasised phrase, metadata, secondary lines, and the text styles of each view
 - question: Is text ranked first by weight and a colour step and by size only in small steps (a key figure in a tile or chart free to take a display size), does each emphasised run take one cue, de-emphasised text never both a lighter colour and a size under the body floor?
-- answered-by: type
+- answered-by: whole-page
 - writes: emphasis cues
 - yields-to: vault.emphasis-cue, vault.text-steps, vault.heading-step, level 2
 - source: Atlassian, Applying typography, "Use text styles and font weights to draw attention … Use text size and color to differentiate between primary and secondary level content", and metric styles for a number in tiles (as read Oct 2026); Butterick, Practical Typography, "Point size", "use the subtlety that point-size adjustments offer … Start with a smaller increase"; NN/g, "Low-Contrast Text" (2015), size, position and padding before low contrast; NN/g, Gordon, "Visual Hierarchy in UX: Definition" (2021), "Use no more than 3 contrast variations for complex designs"; Butterick, Practical Typography, "Bold or italic", "if everything is emphasized, then nothing is emphasized"; strength: design-system guidance
@@ -270,7 +270,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Give emphasised text one cue, weight or slant, at its surroundings' size and colour; keep each view to three levels of text contrast.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#ranking-text
-- ledger: TXL-85, TYS-26, TYS-27
+- ledger: TXL-85, TYS-26, TYS-27, COL-20
 - status: live
 
 ### vault.weight-count
@@ -307,7 +307,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.zero-distinct
 - applies-when: web-surface; text holding codes, references or data a visitor reads character by character, copies or types
 - question: Is 0 told from O in that text by a slashed or dotted zero or a clearly different shape?
-- answered-by: type
+- answered-by: whole-page
 - writes: zero distinctness
 - yields-to: vault.glyph-distinct, level 2
 - source: web.dev, Learn Accessibility, Typography, "every letter and number must be clearly defined … Common readability offenders are the uppercase I (India), lowercase l (lettuce), and the number 1" (2022); Atlassian, Product typefaces, upper-case I with serif "Use always", slashed zero "To be used selectively with data points" (as read Oct 2026); strength: platform guidance
@@ -387,15 +387,15 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.face-roles
 - applies-when: web-surface; every typeface the page loads
-- question: Does each typeface hold one job kept across the site (body, headings or display, interface, code), a monospace face setting only code, sample text and the compared numbers `vault.figure-face` sends it, with an app's working surfaces in its interface face and a brand or display face kept to marketing and editorial surfaces?
-- answered-by: type
+- question: Does each typeface hold one job kept across the site (body, headings or display, interface, code), a monospace face setting only code, keys and sample output, and outside those only what `vault.mono-scope` names, with an app's working surfaces in its interface face and a brand or display face kept to marketing and editorial surfaces?
+- answered-by: whole-page
 - writes: typeface per text role
 - yields-to: vault.face-count, vault.brand-layer, level 2
 - source: Butterick, "Mixing fonts" (as read Oct 2026): "Most documents can tolerate a second font. Few can tolerate a third", "Font mixing is most successful when each font has a consistent role"; Butterick, "Monospaced fonts": code "is more legible when set in a monospaced font"; Apple HIG, Typography (as read Nov 2026): "Minimize the number of typefaces you use, even in a highly customized interface"; USWDS font-family role tokens "heading, body, ui, code, and alternate"; Atlassian Typography: Charlie Sans "such as in marketing", Atlassian Sans and Mono "For all in-app experiences"; strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: role
-- target: Give each face one job across the site, body, headings, interface or code; use two families at most plus a monospace for code alone; set an app's working screens in the interface face and keep a brand or display face to marketing and editorial pages.
+- target: Give each face one job across the site, body, headings, interface or code; use two families at most plus a monospace for code and, outside it, only what `vault.mono-scope` names; set an app's working screens in the interface face and keep a brand or display face to marketing and editorial pages.
 - reasons: design-critique/references/typeface-traits.md#one-job-per-face
 - ledger: TYF-1, TYF-2, TYF-5, TYF-22
 - status: live
@@ -410,7 +410,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: role
-- target: Use two families at most, one for headings and one for running text, plus a monospace for code alone.
+- target: Use two families at most, one for headings and one for running text, plus a monospace for code and, outside it, only what `vault.mono-scope` names.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#one-job-per-face
 - ledger: TYF-1, TYF-2, TYF-22
@@ -665,8 +665,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- inputs: the text's role (body, large, short passage), its column count, whether the column already fills the viewport less its side gutters, the characters on each full line as set (check-measure.py)
-- output: body, one column: 50–75; body, one of several columns: 40–50; large text above body size: 75 at most, any shorter length allowed; short passage of three lines or fewer: WCAG's 80 at most, any shorter length allowed; any role whose column already fills the viewport less its gutters: the floor lifts, the ceiling holds
+- inputs: the text's role (body, large, short passage), its column count, whether the column already fills the viewport less its side gutters, the characters on each full line as set (check-measure.py), whether the text sits in a list or repeated blocks that leave a wide window's sides empty
+- output: body, one column: 50–75; body, one of several columns: 40–50; large text above body size: 75 at most, any shorter length allowed; short passage of three lines or fewer: WCAG's 80 at most, any shorter length allowed; any role whose column already fills the viewport less its gutters: the floor lifts, the ceiling holds; a list or repeated blocks that leave a wide window's sides empty: set in grid columns, or beside an index or pane, each column in its own range, never the whole layout narrowed to fix one line's length
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#line-length-by-role
 - ledger: LAY-46, LAY-47, LAY-48, TYS-56, TYS-60
@@ -741,7 +741,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.text-style-count
 - applies-when: web-surface; all visible text on the page
 - question: Is every text style on the page (its face, size, weight and colour together) one of the site's named type-scale styles, with no one-off combination outside the scale and the lead or display sizes held to at most two elements a view?
-- answered-by: look
+- answered-by: builder
+- target: Set every text in one of the site's named type-scale styles (face, size, weight and colour together), with no one-off combination, and hold the lead and display sizes to at most two elements a view.
 - writes: text style set
 - yields-to: vault.face-roles, vault.weight-count, vault.text-steps, vault.heading-step, level 2
 - source: Apple HIG, Typography (alert date 16 Dec 2025), "Minimize the number of typefaces" and use the built-in text styles; GOV.UK Design System, Type scale (as read Nov 2026), "always start by using the existing typography styles. If you need to create a new style, align it with one of the points on the type scale", two of its eight points "Only used in exceptional circumstances"; GOV.UK Design System styles (as read Nov 2026), bold "sparingly", the lead paragraph "only use it once per page"; Android Developers, Material Design 3 in Compose (10 Nov 2026), "Your product will likely not need all 15 default styles from the Material Design type scale"; USWDS Typography (2024), other sizes "sparingly"; NN/g, Gordon, "Visual Hierarchy in UX" (2021), "Use no more than 3 sizes" and "Limit how many elements are big to a maximum of 2"; NN/g, Nielsen, homepage guideline 63 (2001), "Limit font styles and other text formatting"; Polaris, Using type (2024), the same body size everywhere hides key elements; strength: design-system and expert guidance, no study sets a count
@@ -767,7 +768,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Build every text size from the body size by one ratio, about 1.2 on a phone and up to 1.333 on a wide marketing page, step down more slowly below the body, round each size, then move any that looks wrong.
 - reasons: design-critique/references/type-scale.md#one-scale-and-its-ratio
 - ledger: TYS-15, TYS-17
-- status: staged
+- status: live
 
 ### vault.size-count
 - applies-when: web-surface; every rendered text size, logos and text inside images aside
@@ -779,10 +780,10 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#how-many-sizes
 - ledger: TYS-16
-- status: staged
+- status: live
 
 ### vault.heading-sizes
 - applies-when: web-surface; every heading but a hero's or banner's display line
@@ -797,10 +798,10 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - inputs: the body size, the page's job (reading, service or tool page; long page of many sections), the heading's level, the scale's steps from `vault.type-scale`
 - output: page title the step nearest 2 × body, or nearest 2.5 × on a long page of many sections; each lower level a step down, or the same size and lighter; the lowest at body size and bold
 - target: Give the page title about twice the body size, or two and a half times on a long page; set each lower level a step smaller, or as large and lighter than the level above, the lowest the body's size in bold; never set a heading smaller than its text.
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#each-heading-levels-size
 - ledger: TYS-19, TYS-21
-- status: staged
+- status: live
 
 ### vault.heading-role-size
 - applies-when: web-surface; every `h1`–`h6`
@@ -815,12 +816,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Pick each heading's level from the outline and its size from a role class or token, so either can change without the other.
 - reasons: design-critique/references/type-scale.md#heading-level-and-heading-size
 - ledger: TYS-20
-- status: staged
+- status: live
 
 ### vault.long-headline
 - applies-when: web-surface; every page title or hero headline that is a full sentence
 - question: Is a headline that runs to a full sentence set at a heading size rather than a display size, or cut to a few words?
-- answered-by: type
+- answered-by: whole-page
 - writes: long headline size
 - yields-to: vault.display-step, level 2
 - source: Red Hat, Choosing type (as read Dec 2026), "Limit the number of words or choose a smaller heading size"; GOV.UK Design System, Headings (as read Dec 2026), pages "with long headings" keep the 36 px title; Wear OS, Apply typography (27 Nov 2025), display "reserved for short, highly glanceable hero information"; Atlassian, Applying typography (as read Dec 2026), "Don't write overly long titles"; strength: design-system guidance, none gives a word or line count
@@ -830,22 +831,22 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Keep display size for a headline of a few words; set a full-sentence headline at the page title's size, or cut it.
 - reasons: design-critique/references/type-scale.md#long-headlines
 - ledger: TYS-22
-- status: staged
+- status: live
 
 ### vault.display-step
 - applies-when: web-surface; all text larger than the page title's heading size
-- question: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool?
-- answered-by: look
+- question: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool, leaving aside big type that its direction card, or the brief for this one design, sets it to show, as in a style tile's type specimen?
+- answered-by: builder
 - writes: display size use
 - yields-to: vault.brand-layer, vault.emphasis-cues, vault.text-style-count, level 2
 - source: IBM Carbon, Type sets (29 Sep 2026), display styles: "Do not use these styles inside a container", and Style strategies (as read Dec 2026), "Home pages and page headers or banners are two possibilities"; GOV.UK Design System, Type scale (as read Dec 2026), its 80 px point "Only used in exceptional circumstances"; Wear OS, Apply typography (27 Nov 2025), "short, highly glanceable hero information, significant metrics, confidence or expressive brand moments"; Red Hat, Choosing type (as read Dec 2026), "extremely limited use of extra large heading sizes"; strength: design-system guidance
 - era: dated 2027-12-27
 - owner: vault
 - stage: treatment
-- target: Spend a size above the page title's on one text in a hero, page header or full-width banner, with open space round it, and nowhere else.
+- target: Spend a size above the page title's on one text in a hero, page header or full-width banner, with open space round it, and nowhere else; show a type specimen, or other sample of type the brief or direction card asks for, at the sizes it needs.
 - reasons: design-critique/references/type-scale.md#display-size-and-where-it-belongs
 - ledger: TYS-23
-- status: staged
+- status: live
 
 ### vault.size-ceiling
 - applies-when: web-surface; the largest text on each page, logos and text inside images aside
@@ -857,10 +858,10 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#the-largest-size-and-the-span
 - ledger: TYS-24
-- status: staged
+- status: live
 
 ### vault.size-span
 - applies-when: web-surface; the largest and smallest text on each page, logos and text inside images aside
@@ -872,10 +873,10 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/type-scale.md#the-largest-size-and-the-span
 - ledger: TYS-18
-- status: staged
+- status: live
 
 ### vault.font-unit
 - applies-when: web-surface; every font size that does not change with the viewport or a container
@@ -887,10 +888,10 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#font-sizes-in-relative-units
 - ledger: TYS-1
-- status: staged
+- status: live
 
 ### vault.root-size
 - applies-when: web-surface; the `html` element's font size
@@ -902,10 +903,10 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#the-root-size
 - ledger: TYS-2
-- status: staged
+- status: live
 
 ### vault.body-width-size
 - applies-when: web-surface; running body text at phone and at desktop width
@@ -919,10 +920,10 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - stage: value
 - inputs: the body size at phone width, from `vault.type-size`
 - output: desktop body size = the phone size × 1 to 1.25
-- script: owed
+- script: check-style.py <page> --out <dir>
 - reasons: design-critique/references/type-scale.md#body-size-across-widths
 - ledger: TYS-3
-- status: staged
+- status: live
 
 ### vault.heading-narrow
 - applies-when: web-surface; every heading over 1.25 times the body size at desktop width, a tool that keeps one fixed scale at every width aside
@@ -937,10 +938,10 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - inputs: the heading's desktop size as a multiple of the body size
 - output: phone size about 0.67 × desktop for a heading of 2.5 × body or more, 0.75 × at about 2 ×, 0.87 × at about 1.25 ×, unchanged at body size; or `vault.type-scale`'s phone ratio
 - target: Bring large headings down on a phone, about a third off the largest and little off the smallest, keeping their order.
-- script: owed
+- script: check-style.py <page> --out <dir> [--brief kind=<app or site>]
 - reasons: design-critique/references/type-scale.md#headings-on-a-phone
 - ledger: TYS-4
-- status: staged
+- status: live
 
 ### vault.container-type
 - applies-when: web-surface; every text inside a component used in containers of different widths
@@ -955,7 +956,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Where a reused component's heading must fit narrow and wide containers, step it by a container query or a `rem` base plus `cqi`; leave body text at the page's size, or let it grow by a quarter at most.
 - reasons: design-critique/references/type-scale.md#type-sized-by-its-container
 - ledger: TYS-28
-- status: staged
+- status: live
 
 ### vault.text-fit
 - applies-when: web-surface; every text too long for its box, and every compact variant of a component
@@ -970,7 +971,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: When text will not fit, shorten it, let it wrap, widen the box or change the layout; make a compact variant by height and padding; never shrink one text below its role's size.
 - reasons: design-critique/references/type-scale.md#text-that-does-not-fit
 - ledger: TYS-31
-- status: staged
+- status: live
 
 ### vault.same-body-size
 - applies-when: web-surface; running body text across the site's pages, and across the slides or steps of one part
@@ -982,15 +983,15 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: value
-- script: owed
+- script: check-cross.py <home page>
 - reasons: design-critique/references/type-scale.md#one-body-size-throughout
 - ledger: TYS-32
-- status: staged
+- status: live
 
 ### vault.body-face
 - applies-when: web-surface; the face running body text is set in
 - question: Is running body text set in a proportional serif or sans serif drawn for text sizes, never a monospaced, script or display face, a serif of extreme thick and thin strokes such as Bodoni, or a slab drawn for headlines?
-- answered-by: type
+- answered-by: whole-page
 - writes: body face class
 - yields-to: level 2
 - source: Butterick, Practical Typography (as read Dec 2026), "Body text", on the web "body text can be in a sans serif or serif font", "Monospaced fonts", "In standard body text, there are no good reasons to use monospaced fonts", and "Bad fonts", Bodoni "annoying to read after three words"; Nielsen, NN/g (1 Jul 2012), the reading-speed gap between serif and sans "apparently quite small"; Wallace et al. 2022, ACM TOCHI, doi:10.1145/3502222, "one font does not fit all"; USWDS, Typography (as read Dec 2026), serif for long text and sans for interfaces, "not a hard-and-fast rule"; Latin, "A Guide to Recognising Font Styles" (14 Jul 2019), slabs "generally shouldn't be scaled down and used for body text", Roboto Slab excepted, and against: Didone faces such as Bodoni were, like the older serifs, "meant for long texts"; strength: expert and design-system guidance, with a peer-reviewed study that favours no class
@@ -1000,12 +1001,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Set running text in a proportional serif or sans drawn for text; lean to a sans for an interface and to either for long reading, and let the tone decide between them.
 - reasons: design-critique/references/typeface-choice.md#the-body-face
 - ledger: TYF-6
-- status: staged
+- status: live
 
 ### vault.letter-variation
 - applies-when: web-surface; the face running body text is set in
 - question: In a paragraph at body size, does no single letter catch the eye by an odd shape, while the letters vary enough that it does not read as one unbroken pattern?
-- answered-by: type
+- answered-by: whole-page
 - writes: letterform variation
 - yields-to: vault.glyph-distinct, level 2
 - source: Latin, "How to choose a font for a project" (20 Oct 2019), a face passed over because its curled "j" and "y" start "to stand out in a longer text", and "Is AI better at picking and pairing fonts than you?" (9 Sep 2023), a face with "too much character" for body text; Butterick, Practical Typography, "Cambria alternatives" (as read Dec 2026), "a font with too much consistency can be numbing to read", said of print; strength: expert guidance, no study sets an amount
@@ -1015,7 +1016,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Set a real paragraph in each candidate body face and drop any whose odd letters you notice before the words, or whose lines read as one pattern.
 - reasons: design-critique/references/typeface-choice.md#odd-letters-and-even-ones
 - ledger: TYF-17
-- status: staged
+- status: live
 
 ### vault.face-order
 - applies-when: web-surface; a site that sets text in two faces
@@ -1030,12 +1031,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Pick the body face first; pick the heading face first only on a page of few words whose headline does the work; then try second faces against the first in the page's real text.
 - reasons: design-critique/references/typeface-choice.md#which-face-first
 - ledger: TYF-4
-- status: staged
+- status: live
 
 ### vault.face-pairing
 - applies-when: web-surface; two faces that set headings, body or interface text on one page, a monospaced face for code aside
 - question: Do the two faces look clearly different at the sizes they are set, while sharing at least one visible trait (one superfamily or designer's hand, x-height, proportions, stroke contrast, period or mood), so they read neither as a near-match nor as strangers?
-- answered-by: type
+- answered-by: whole-page
 - writes: face pairing
 - yields-to: vault.face-count, vault.tone-face, vault.tone-mix, level 2
 - source: Butterick, Practical Typography, "Mixing fonts" (as read Dec 2026), "You can mix any two fonts that are identifiably different", and pairing by one designer "works reliably"; Google Fonts Knowledge, "Pairing typefaces" (as read Dec 2026), "different enough from our primary choice, but not too different", Hische's shared traits, and Santa Maria's "pair a serif and a sans serif" when in doubt; Latin, "A Guide to Combining Fonts" (15 Aug 2018), x-heights that match or differ widely, never in between, one foundry or author, superfamilies, and faces of one period or of periods far apart; Apple HIG, Typography (as read Dec 2026), New York drawn to work "alongside the SF fonts"; asking for a shared trait as well as a difference is the house's, from Google Fonts: Butterick asks only the difference, and Latin also pairs by contrast alone; strength: expert guidance
@@ -1045,12 +1046,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Try one family first; for a second face start with the same superfamily or designer, then a serif with a sans of similar x-height; set both in the page's real headline and paragraph, and drop a pair you must study to tell apart.
 - reasons: design-critique/references/typeface-choice.md#pairing-a-second-face
 - ledger: TYF-3
-- status: staged
+- status: live
 
 ### vault.face-quality
 - applies-when: web-surface; every face that sets text, wordmarks and script, handwritten and novelty faces aside
 - question: Is each face evenly drawn at the sizes it is set, its weight, width and spacing steady from letter to letter?
-- answered-by: type
+- answered-by: whole-page
 - writes: face quality
 - yields-to: vault.true-faces, vault.glyph-coverage, vault.font-kerning, level 2
 - source: Butterick, Practical Typography (as read Dec 2026), "Free fonts", "most free fonts are garbage. Sure, that's true of many professional fonts too", with Source Serif, Charter and IBM Plex named as good, "Bad fonts" and "System fonts", whose A and B lists are "fine" on screen; Google Fonts Knowledge, "Choosing reliable typefaces" (as read Dec 2026), language support, legible details, and several weights and styles; Latin, "All you need is 5 fonts" (7 Jun 2021), a few high-quality faces, a web-safe one among them; strength: expert guidance
@@ -1060,12 +1061,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Judge a face by its drawing and its files, not its price: before choosing it check the weights, true italic, figures and languages the site needs, then set a real paragraph and headline in it.
 - reasons: design-critique/references/typeface-choice.md#how-good-the-face-is
 - ledger: TYF-8
-- status: staged
+- status: live
 
 ### vault.font-kerning
 - applies-when: web-surface; every proportional face set at heading size or larger
 - question: With kerning on, does each heading's face space its letter pairs evenly, no gap or collision between such pairs as Ty, AV, To or We breaking up a word?
-- answered-by: type
+- answered-by: whole-page
 - writes: kerning quality of the face
 - yields-to: vault.kerning, level 2
 - source: Latin, "8 more micro tips for remarkably better typography" (23 Sep 2023), set "TyHMAVA" to check, "Poor kerning in a font is reason enough to reject it"; Google Fonts Knowledge, "Choosing reliable typefaces" (as read Dec 2026), "thorough kerning-pair data built in, is often what can separate good fonts from bad fonts"; Butterick, Practical Typography, "Kerning" (as read Dec 2026), good built-in kerning is enough for most people; strength: expert guidance
@@ -1075,12 +1076,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Set "TyHMAVA" and the page's real headlines in each candidate face at heading size, and reject a face that leaves uneven gaps.
 - reasons: design-critique/references/typeface-choice.md#built-in-kerning
 - ledger: TYF-18
-- status: staged
+- status: live
 
 ### vault.face-distinct
 - applies-when: web-surface; the display face of a page whose job is to make a brand remembered: a marketing home page, a campaign page, a showcase
 - question: Would a visitor take the display face for this brand's own choice, rather than the device's own face or a site template's default, unless the project's rules file names that face?
-- answered-by: type
+- answered-by: whole-page
 - writes: display face distinctness
 - yields-to: vault.ai-look, vault.tone-face, vault.font-source, level 2
 - source: Butterick, Practical Typography (as read Dec 2026), "System fonts", "Not every typography project demands novelty. But if yours does, look elsewhere", and "Minion alternatives", a bundled default "is the absence of a font choice"; Latin, "A Guide to Recognising Font Styles" (14 Jul 2019), Helvetica, Gotham and Futura used until "you can literally see them everywhere"; HTTP Archive Web Almanac 2025, Fonts; Anthropic, "Improving frontend design through Skills" (12 Nov 2025), an unguided model "will almost always conform to Inter fonts"; strength: expert guidance and a crawl measurement, none finds a common face reads worse
@@ -1090,7 +1091,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: On a page that must be remembered, pick the display face from several named candidates for what it says about this brand; a tool, form or service page may keep a common face, within `vault.ai-look`.
 - reasons: design-critique/references/typeface-choice.md#common-faces
 - ledger: TYF-9
-- status: staged
+- status: live
 
 ### vault.font-source
 - applies-when: web-surface; each text role's choice between the device's own face and a downloaded web font
@@ -1107,12 +1108,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Start from the system stack and add a web font only for a role where you can name its job, a design system's own interface face included; on a brand page spend the first one on the display face.
 - reasons: design-critique/references/typeface-choice.md#system-or-web-font
 - ledger: TYF-10
-- status: staged
+- status: live
 
 ### vault.rounded-face
 - applies-when: web-surface; every interface or heading face with rounded stroke ends
 - question: Is a face with rounded stroke ends used only where the controls and containers beside it are soft or rounded too, or where the brief's tone asks for that voice?
-- answered-by: type
+- answered-by: whole-page
 - writes: rounded face use
 - yields-to: vault.tone-face, vault.shape-family, level 2
 - source: Apple HIG, Typography (as read Dec 2026), San Francisco's rounded variants "to coordinate text with the appearance of soft or rounded UI elements, or to provide an alternative typographic voice"; turning that use into a limit is the house's reading; strength: platform guidance
@@ -1122,12 +1123,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Match a rounded face with rounded shapes; beside square corners use an ordinary face, unless the tone asks for the softer voice. Rounded shapes do not need a rounded face.
 - reasons: design-critique/references/typeface-choice.md#rounded-faces-and-rounded-shapes
 - ledger: TYF-11
-- status: staged
+- status: live
 
 ### vault.decorative-face
 - applies-when: web-surface; every script, handwritten, novelty or display face, a wordmark aside
 - question: Is each decorative face something other than a stock novelty face (Papyrus, Comic Sans, Copperplate, Brush Script), and kept to short headings, a hero line or a pull quote at heading size or larger, never setting body text, a label, a button, a field, a caption or data?
-- answered-by: type
+- answered-by: whole-page
 - writes: decorative face scope
 - yields-to: vault.brand-layer, vault.high-stakes, level 2
 - source: Dannaway, "Best free typefaces for UI design in 2026" (1 Jan 2026), scripts and display faces unsuited to small sizes; web.dev, Learn Accessibility, Typography (as read Dec 2026), "avoid ornate or handwritten typefaces", stricter than this record; Typography Handbook (2026), "Use fonts in their intended roles"; Butterick, Practical Typography, "Goofy fonts" (as read Dec 2026), of use where "the goal is to attract attention using limited space", and "System fonts", whose F list, "Fatal to your credibility", names the four stock faces; impeccable `operate`, no "Display fonts in UI labels, buttons, data"; heading size as the floor is the house's; strength: expert and platform guidance
@@ -1137,12 +1138,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Leave out stock novelty faces; keep any other decorative face to a few words at heading size or larger, check that every word reads at once, and set everything a visitor reads through or acts on in the body or interface face.
 - reasons: design-critique/references/typeface-choice.md#where-decorative-faces-go
 - ledger: TYF-8, TYF-12
-- status: staged
+- status: live
 
 ### vault.mono-scope
 - applies-when: web-surface; every text in a monospaced face that is not code, keys or sample output
 - question: Is each such text one a visitor reads character by character or compares in a column (a reference number, an ID, a hash, a column of figures), never a heading, a label or prose set in it to look technical?
-- answered-by: type
+- answered-by: whole-page
 - writes: monospace outside code
 - yields-to: vault.figure-face, level 2
 - source: USWDS, Keep a record (as read Dec 2026), "a fixed-width font … for identifiers like case numbers, to ensure numbers and letters can be differentiated easily", said of print; Dannaway (1 Jan 2026), monospace makes numbers "easier and faster to compare"; Butterick, Practical Typography, "Monospaced fonts" (as read Dec 2026), "harder to read" than proportional ones, and tabular figures come in most proportional fonts; impeccable `craft-floor`, no "Monospace as a costume"; Vercel Geist, Typography (as read Dec 2026), against: it publishes monospaced label styles; strength: design-system and expert guidance
@@ -1152,12 +1153,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Outside code, use a monospaced face only for identifiers people check or copy character by character, and for figure columns whose own face lacks tabular figures.
 - reasons: design-critique/references/typeface-choice.md#monospace-outside-code
 - ledger: TYF-23
-- status: staged
+- status: live
 
 ### vault.wordmark-legible
 - applies-when: identity or web-surface; every wordmark drawn, chosen or resized in the round
 - question: Can someone who has never met the name read every letter of the wordmark at the smallest size it is shown, whatever its style?
-- answered-by: look
+- answered-by: builder
 - writes: wordmark legibility
 - yields-to: vault.logo-unchanged, level 2
 - source: Whitenton, NN/g, "Website Logo Placement for Maximum Brand Recall" (21 Feb 2016), hotel names "written in difficult-to-decipher script were much less likely to be remembered at all", noticed while preparing a study and given without figures; Google Fonts Knowledge, "A checklist for choosing type" (as read Dec 2026), an elaborate script "might look great for a brand's logo"; asking that every letter be read at the smallest size is the house's reading; strength: expert observation
@@ -1167,7 +1168,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: A script or decorative wordmark is fine if a stranger can spell the name from it at its smallest size; otherwise simplify the letters, or set the name in plain type beside the mark.
 - reasons: design-critique/references/typeface-choice.md#a-wordmark-people-can-read
 - ledger: TYF-25
-- status: staged
+- status: live
 
 ### vault.font-loading
 - applies-when: web-surface; every web font the page loads for text
@@ -1184,7 +1185,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - target: Load the face the brand depends on with `swap`, or with `optional` if it is preloaded; load body text with `swap` and a matched fallback, or with `optional` if a first visit may show the fallback; load decoration with `optional`.
 - reasons: design-critique/references/typeface-choice.md#while-a-web-font-loads
 - ledger: TYF-47, TYF-48
-- status: staged
+- status: live
 
 ### vault.font-preload
 - applies-when: web-surface; every `<link rel="preload" as="font">` on the page
@@ -1196,7 +1197,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-12-27
 - owner: vault
 - stage: value
-- script: owed
+- script: check-load.py <page> --files --out <dir>
 - reasons: design-critique/references/typeface-choice.md#preloading
 - ledger: TYF-48
-- status: staged
+- status: live

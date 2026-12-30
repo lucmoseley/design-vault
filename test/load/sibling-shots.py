@@ -1,10 +1,11 @@
 """Run by hand, never by the gate:
-    python3 test/load/sibling-shots.py <frames-last|frames-hash|sheet|layout> [runs=30] [busy=16]
+    python3 test/load/sibling-shots.py <access|frames-last|frames-hash|sheet|layout> [runs=30] [busy=16]
 
 Runs the script's own main() in-process on a fixture from its suite, beside <busy> CPU busy loops at the
 lowest priority, with check-overlay-shot.py's stall on every page.screenshot() call. Prints the exit counts
-and each screenshot line's outcomes. An exit 5 with "Unable to capture screenshot" means that script needs
-check-overlay's SHOTS retry; none, over the stalled first shots the counts show, means it is not exposed.
+and each screenshot line's outcomes. A "failed:" outcome with "Unable to capture screenshot" means that line
+is exposed, and needs page-shot.py's retake where it has none; none, over the stalled first shots the counts
+show, means it is not. An exit 5 on a line with the retake means the retake was refused too.
 """
 
 import importlib.util
@@ -30,6 +31,7 @@ def load(name, path):
 shot = load("check_overlay_shot", os.path.join(HERE, "check-overlay-shot.py"))
 
 TARGETS = {
+    "access": ("check-access.py", [os.path.join(FIXTURES, "access", "ended.html")], 1),
     "frames-last": (
         "check-frames.py",
         [
@@ -65,7 +67,7 @@ def main(target, runs=shot.RUNS, busy=shot.BUSY):
             return module.main([*args, "--out", out])
 
     print(target, flush=True)
-    return shot.loop(call, expected, runs, busy)
+    return shot.loop(call, {expected}, runs, busy)
 
 
 if __name__ == "__main__":

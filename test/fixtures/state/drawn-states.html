@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Drawn states</title><style>
+body { font: 16px/1.4 sans-serif; color: #111; background: #fff; }
+p { margin: 24px; }
+button { position: relative; border: 0; background: #eee; color: #111; padding: 8px 16px; font: inherit; }
+button span { display: inline-block; }
+button:not(.dead, .dead-tip, .dead-row, .dead-layer, .dead-slow, .dead-idle, .hover-late, .press-after, .press-as-hover):active { outline: 2px solid #111; }
+.hover-after:hover::after, .hover-outset:hover::after, .focus-after:focus::after, .press-after:active::after,
+.press-as-hover:hover::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #06c; }
+.hover-outset:hover::after { bottom: -6px; }
+.hover-before:hover::before { content: ""; position: absolute; inset: 0; background: rgb(0 0 255 / 20%); }
+.hover-child-colour:hover span { color: #06c; }
+.hover-child-transform:hover span { transform: translateX(4px); }
+.hover-child-after span { position: relative; }
+.hover-child-after:hover span::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #06c; }
+.hover-size { background: linear-gradient(#06c, #06c) no-repeat 0 100% / 0 3px #eee; }
+.hover-size:hover { background-size: 100% 3px; }
+.hover-scale:hover { scale: 1.1; }
+@keyframes blink { 50% { background: #06c; } }
+.hover-endless:hover::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; animation: blink 1s steps(1, start) infinite; }
+@keyframes blink-late { from { background: transparent; } 50% { background: #06c; } }
+.hover-late:hover::after { content: ""; position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; animation: blink-late 1s steps(1, end) infinite; }
+@keyframes pulse { 50% { opacity: 0.2; } }
+.tip { position: relative; display: inline-block; }
+.tip [role=tooltip] { position: absolute; top: calc(100% + 2px); left: 0; background: #111; color: #fff; visibility: hidden; white-space: nowrap; }
+.tip:hover [role=tooltip], .tip:focus-within [role=tooltip] { visibility: visible; }
+.row { padding: 12px 24px; margin: 24px; }
+.row:hover { background: #eef; }
+.hover-wiggle i { display: block; width: 24px; height: 4px; background: #111; }
+@keyframes wiggle { 0%, 100% { transform: rotate(-8deg); } 50% { transform: rotate(8deg); } }
+.hover-wiggle:hover i { animation: wiggle 1s ease-in-out infinite; }
+.idle-hover:hover::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #06c; }
+.editable.editable-fold { position: absolute; top: calc(100vh - 32px); left: 600px; height: 32px; }
+.editable.editable-fold:hover::after { bottom: -6px; }
+.off { position: fixed; left: -500px; top: 0; }
+.layer { position: fixed; inset: 0; }
+.colour-oklch i, .colour-spin i { display: inline-block; width: 8px; height: 8px; margin-right: 4px; box-shadow: inset 0 0 0 4px oklch(0.6 0 0); }
+.colour-oklch[aria-pressed=true] i { box-shadow: inset 0 0 0 4px oklch(0.6 0.2 250); }
+.colour-spin i { animation: spin 3s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.colour-spin[aria-pressed=true] i { box-shadow: inset 0 0 0 4px #06c; }
+.mark-fill svg { width: 12px; height: 12px; fill: none; stroke: #111; }
+.mark-fill[aria-pressed=true] svg { fill: #111; }
+.mark-dot::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 4px; }
+.mark-dot[aria-pressed=true]::before { background: #111; }
+.mark-thumb span { display: flex; width: 24px; background: #ccc; }
+.mark-thumb i { width: 8px; height: 8px; background: #111; }
+.mark-thumb[aria-pressed=true] span { justify-content: flex-end; }
+.idle-hover::after, .dead-idle::after { content: ""; position: absolute; right: 2px; top: 2px; width: 6px; height: 6px; background: #c00; animation: pulse 1s linear infinite; }
+@keyframes rare { 50% { opacity: 0.2; } }
+.dead-slow::after { content: ""; position: absolute; right: 2px; top: 2px; width: 6px; height: 6px; background: #c00; animation: rare 600s steps(1, end) infinite; }
+.disabled-after:disabled::after { content: ""; position: absolute; inset: 0; background: rgb(255 255 255 / 60%); }
+.focus-after:focus { outline: none; }
+button[aria-pressed]:hover { background: #ddd; }
+.focus-after:hover, .press-after:hover { background: #ddd; }
+.press-as-hover:active::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #06c; }
+.editable { position: relative; display: inline-block; border: 0; background: none; font: inherit; }
+.editable:hover::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px; background: #111; }
+.editable-focus { margin-top: 1500px; }
+.editable:focus { outline: none; }
+.editable:focus::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: #06c; }
+.tick-before[aria-pressed=true]::before { content: "\2713  "; }
+.mark-child i { display: inline-block; width: 8px; height: 8px; background: #111; }
+.mark-child[aria-pressed=true] i { border-radius: 0; transform: rotate(45deg); }
+.colour-before::before, .colour-child i { content: ""; display: inline-block; width: 8px; height: 8px; box-shadow: inset 0 0 0 4px #999; margin-right: 4px; }
+.colour-before[aria-pressed=true]::before, .colour-child[aria-pressed=true] i { box-shadow: inset 0 0 0 4px #06c; }
+</style></head><body>
+<button id="editable-fold" class="editable editable-fold">Fold</button>
+<p><button id="hover-after" class="hover-after">Send</button></p>
+<p><button id="hover-before" class="hover-before">Send</button></p>
+<p><button id="hover-outset" class="hover-outset">Send</button></p>
+<p><button id="hover-size" class="hover-size">Send</button></p>
+<p><button id="hover-scale" class="hover-scale">Send</button></p>
+<p><button id="hover-endless" class="hover-endless">Send</button></p>
+<p><button id="hover-late" class="hover-late">Send</button></p>
+<p><button id="dead" class="dead">Send</button></p>
+<p><button id="dead-idle" class="dead-idle">Send</button></p>
+<p><button id="focus-after" class="focus-after">Send</button></p>
+<p><button id="press-after" class="press-after">Send</button></p>
+<p><button id="press-as-hover" class="press-as-hover">Send</button></p>
+<p><button id="hover-child-colour" class="hover-child-colour"><span>Send</span></button></p>
+<p><button id="hover-child-transform" class="hover-child-transform"><span>Send</span></button></p>
+<p><button id="hover-child-after" class="hover-child-after"><span>Send</span></button></p>
+<p><button id="dead-slow" class="dead-slow">Send</button></p>
+<p><button id="disabled-dead" class="disabled-dead" disabled>Send</button></p>
+<p><button id="disabled-after" class="disabled-after" disabled>Send</button></p>
+<p><button id="editable" class="editable">Luc</button></p>
+<p class="editable-focus"><button id="editable-focus" class="editable">Moseley</button></p>
+<p><button id="tick-before" class="tick-before" aria-pressed="false">Bold</button></p>
+<p><button id="mark-child" class="mark-child" aria-pressed="false"><i></i>Pin</button></p>
+<p><button id="colour-before" class="colour-before" aria-pressed="false">Star</button></p>
+<p><button id="colour-child" class="colour-child" aria-pressed="false"><i></i>Flag</button></p>
+<p><span class="tip"><button id="dead-tip" class="dead-tip">Edit</button><span role="tooltip">Edit this row</span></span></p>
+<div class="row"><button id="dead-row" class="dead-row">Send</button></div>
+<p><button id="hover-wiggle" class="hover-wiggle"><i></i>Send</button></p>
+<p><button id="idle-hover" class="idle-hover">Send</button></p>
+<p class="off"><button id="disabled-off" class="disabled-off" disabled>Send</button></p>
+<p><button id="colour-oklch" class="colour-oklch" aria-pressed="false"><i></i>Mute</button></p>
+<p><button id="colour-spin" class="colour-spin" aria-pressed="false"><i></i>Live</button></p>
+<p><button id="mark-fill" class="mark-fill" aria-pressed="false"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="5"/></svg>Like</button></p>
+<p><button id="mark-dot" class="mark-dot" aria-pressed="false">Follow</button></p>
+<p><button id="mark-thumb" class="mark-thumb" aria-pressed="false"><span><i></i></span>Wifi</button></p>
+<p><button id="dead-layer" class="dead-layer">Menu</button></p>
+<script>
+document.getElementById("dead-layer").addEventListener("mousedown", () => {
+  document.body.append(Object.assign(document.createElement("div"), { className: "layer" }));
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[aria-pressed]");
+  if (b) b.setAttribute("aria-pressed", b.getAttribute("aria-pressed") !== "true");
+});
+</script></body></html>

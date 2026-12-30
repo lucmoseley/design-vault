@@ -6,9 +6,11 @@ between sudden jolts.
 USAGE
   python3 check-flow.py <url or file> --out DIR [--fps N] [--pause-ms MS]
         [--jolt-ratio R] [--view-cm CM] [--quiet MS] [--wait SEL]
-        [--timeout MS] [--viewport WxH] [--reduced-motion]
+        [--date YYYY-MM-DD] [--timeout MS] [--viewport WxH]
   python3 check-flow.py <url or file> --out DIR --records [--parts FILE]
-        [--table FILE] [--timeout MS] [--viewport WxH]
+        [--brief loop=SELECTOR] [--table FILE]
+        [--date YYYY-MM-DD] [--timeout MS] [--viewport WxH]
+        [--jobs N]
 
 It opens the page in the machine-wide Python Playwright. It lets the page play
 until every animation has finished, every script timer (setTimeout) has fired
@@ -68,7 +70,12 @@ and a Page Down and a touch drag must move it, none cancelled
 down again: an element moving at a rate neither the page's nor none for the
 table's run of steps is parallax, a fault on text or a control, and a parallax
 layer whose animation or transition runs again on the second way down replays,
-unless it also runs with the page at rest (vault.parallax). The declared
+unless it also runs with the page at rest (vault.parallax). Each stop is read
+once what its scroll started has ended, or 3 s later: its animations, and each
+setTimeout due within 0.5 s of the scroll that is set in the two frames after
+it, outside any timer's callback, or from the callback of another such timeout.
+It is rated by where the page then stands. Motion from a later timer, a
+setInterval or a promise the callback awaits is not waited for. The declared
 carousel is watched on the page's clock, which moves only by the check's
 own steps: it must not advance at phone width, under the record's, and at
 --viewport, which must be no narrower than that, each frame must hold the
@@ -89,9 +96,27 @@ control or on what its aria-controls or popovertarget names, else on its
 parent, must end inside the record's time
 (vault.motion-frequency). Every animation and transition rule
 must sit inside @media (update: fast), and no script animation may run once
-matchMedia says the screen updates slowly (vault.slow-update). A record whose
-part the declaration does not give is not judged. It prints each fault with
-its fix, writes DIR/motion.json and exits 0 with no fault, 1 with one.
+matchMedia says the screen updates slowly (vault.slow-update). Every style rule
+that moves something must sit where only prefers-reduced-motion: no-preference
+turns it on, and with reduce set no script may move anything on load or on
+scroll; a transition of `all`, or of a moving property listed beside colours,
+counts only where a rule for a state of the same element moves it or the page
+moves it on load or scroll (vault.motion-base). In the flash check's films no
+part, however small, may flicker faster than its rate past its luminance or
+red limits (vault.flicker-contrast). Each repeating CSS or script animation
+must end inside the record's time and not come to rest hidden; one --brief
+loop=SELECTOR names may go on, but not off screen nor once document.hidden is
+true. A loop drawn frame by frame, or inside the declared carousel, is not read
+(vault.loop-end). Each part that
+animates in on load or scroll must reach the same opacity and place with
+script off, again with every animation and transition removed, and again under
+reduced motion; a part that is on the page only once script has run, or not
+under reduced motion, or there gives way to a twin showing its text, is not
+judged there, nor is a property that comes to rest off its zero, such as a
+margin of 16px (vault.entrance-visible).
+A record whose part the declaration does not give is not judged. It prints
+each fault with its fix, writes DIR/motion.json and exits 0 with no fault, 1
+with one.
 
 EXITS 0 measured, no pause, jolt, jump or step / 1 measured, one or more (each
 printed) / 2 the arguments are wrong / 3 Playwright or its browser is missing,
@@ -235,7 +260,7 @@ COLLECTOR_JS = r"""
         const log = morphs.get(m.target) || [];
         const last = log[log.length - 1];
         if (last && last.frame === state.frame) last.value = value;
-        else log.push({ frame: state.frame, at: performance.now(), frameAt: state.frameAt, prevFrameAt: state.prevFrameAt, old: m.oldValue, value });
+        else log.push({ frame: state.frame, at: performance.now(), frameAt: state.frameAt, prevFrameAt: state.prevFrameAt, link, old: m.oldValue, value });
         morphs.set(m.target, log);
         state.lastNew = performance.now();
         continue;
@@ -339,11 +364,13 @@ STATUS_JS = (
   }
   const now = performance.now();
   const timers = [...f.pending.values()].map((t) => Math.max(0, t.due - now));
-  const morphed = [...f.morphs.values()].some(loop);
+  const morphLogs = [...f.morphs.values()];
+  const morphed = morphLogs.some(loop);
   // #469
-  const logs = [...f.rewrites.values()];
-  const looped = logs.some(loop);
-  const rewriting = logs.some((log) => {
+  const rewriteLogs = [...f.rewrites.values()];
+  const looped = rewriteLogs.some(loop);
+  // #812
+  const rewriting = [...rewriteLogs, ...morphLogs].some((log) => {
     const [last, prev] = log.slice(-2).reverse();
     return last.frame === f.frame && (!prev || prev.frame === last.frame - 1);
   });
@@ -495,6 +522,13 @@ PREPARE_JS = (
 }
 """
 )
+
+LUM_JS = r"""
+const lum = ([r, g, b]) => {
+  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
+  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+};
+"""
 
 CLIP_JS = r"""
 const clipRectGone = (cs, box) => {
@@ -816,11 +850,10 @@ def sweep(page):
 
 def measure(at, launch=None):
     with (
-        runner.chromium(launch=launch) as browser,
+        conditions.chromium(at, launch=launch) as browser,
         runner.new_context(
             browser,
             viewport=at.viewport_size,
-            reduced_motion="reduce" if at.reduced_motion else "no-preference",
         ) as context,
     ):
         context.set_default_timeout(at.timeout)
@@ -962,10 +995,13 @@ TABLE = os.path.join(HERE, "check-flow.table")
 
 pace = siblings.load(HERE, "flow-pace.py")
 records = siblings.load(HERE, "motion-records.py")
+motion_access = siblings.load(HERE, "motion-access.py")
 pointer = siblings.load(HERE, "drive-pointer.py")
 runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 answers_file = siblings.load(HERE, "answers-file.py")
+sheets = siblings.load(HERE, "sheets.py")
+progress = siblings.load(HERE, "progress.py")
 
 TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
@@ -995,10 +1031,12 @@ class Opener:
         self.browser, self.at, self.contexts = browser, at, []
 
     def __call__(self, viewport, *, extra=None, init=(), clock=False):
-        ctx = runner.new_context(self.browser, viewport=viewport, **(extra or {}))
+        ctx = runner.new_context(
+            self.browser, viewport=viewport, steps_clock=clock, **(extra or {})
+        )
         self.contexts.append(ctx)
         if clock:
-            start = time.time()
+            start = runner.start_time(self.browser)
             ctx.clock.install(time=start)
             ctx.clock.pause_at(start)
             ctx.add_init_script(SCROLL_ASKED_INIT)
@@ -1007,7 +1045,8 @@ class Opener:
         page = ctx.new_page()
         page.set_default_timeout(self.at.timeout)
         page.goto(self.at.url, wait_until="load", timeout=runner.LOAD_TIMEOUT_MS)
-        conditions.refuse_failed_faces(page)
+        if (extra or {}).get("java_script_enabled", True):
+            conditions.refuse_failed_faces(page)
         return page
 
     def close(self):
@@ -1074,7 +1113,7 @@ def native_scroll_check(open_page, at, values, phone):
 
 def parallax_check(open_page, at, values, phone):
     v = values["parallax"]
-    page = open_page(at.viewport_size)
+    page = open_page(at.viewport_size, init=[records.TIMERS_INIT])
     _settle(page)
     els = page.evaluate(records.with_label(records.TRACK_JS, LABEL_JS), TRACK_CAP)
     height = page.evaluate("() => document.scrollingElement.scrollHeight - innerHeight")
@@ -1090,15 +1129,17 @@ def parallax_check(open_page, at, values, phone):
         return page.evaluate(records.SWEEP_JS, [ys, phase, SETTLE_MS])
 
     started = time_ms()
-    tops = sweep(stops, "down")
+    down = sweep(stops, "down")
     page.evaluate("(p) => { window.__phase = p; window.__ran.idle = {}; }", "idle")
     page.wait_for_timeout(time_ms() - started)
     sweep(stops[::-1], "up")
     sweep(stops, "again")
     first, again = records.replays(page.evaluate("() => window.__ran"))
     track = {
-        "scrolls": stops,
-        "elements": [{**el, "tops": [t[i] for t in tops]} for i, el in enumerate(els)],
+        "scrolls": [d["y"] for d in down],
+        "elements": [
+            {**el, "tops": [d["tops"][i] for d in down]} for i, el in enumerate(els)
+        ],
     }
     faults, layers = records.parallax_faults(track, v)
     return {
@@ -1292,6 +1333,7 @@ class _Film:
 
         if not self.frames:
             return np.zeros((0,)), []
+        self.frames.sort(key=lambda frame: frame[0])
         t0 = self.frames[0][0]
         self.frames = [(t, d) for t, d in self.frames if t - t0 <= seconds]
         size = self.page.viewport_size
@@ -1336,15 +1378,16 @@ def flash_check(open_page, at, values, phone):
             film.stop()
         films += batch
     point = records.with_label(records.POINT_JS, LABEL_JS)
-    faults, moved = [], False
+    faults, flickers, passed, unseen = [], [], [], []
     for k, film in enumerate(films):
         page = film.page
         rgb, times = film.read(v["watch"])
+        if not times:
+            unseen.append(f"screen {k + 1} gave no frame")
         if len(times) < 2:
             continue
-        if float(abs(rgb[1:] - rgb[:-1]).max()) > 0:
-            moved = True
-        for f in records.flash_faults(rgb, times, CELL_PX, v):
+        kinds = records.transitions(rgb, v)
+        for f in records.flash_faults(kinds, times, CELL_PX, v):
             x, y, w, h = f["box"]
             faults.append(
                 records.fault(
@@ -1357,7 +1400,27 @@ def flash_check(open_page, at, values, phone):
                     f"{v['share']:.0%} of a {v['field_w']:.0f}x{v['field_h']:.0f} px field",
                 )
             )
-    return {"flash": records.Answer(faults, moved, None)}
+        if "flicker" not in values:
+            continue
+        steady, sliding = records.flickers(kinds, times, CELL_PX, v)
+        under = records.with_label(records.UNDER_JS, LABEL_JS)
+        with sheets.held_css(page, "* { pointer-events: auto !important; }"):
+            for flicker in steady:
+                names = page.evaluate(under, flicker["points"])
+                flickers += records.flicker_faults(flicker, names, k + 1, v)
+            if sliding:
+                passed.append(
+                    f"{listed(page.evaluate(under, sliding))} on screen {k + 1}"
+                )
+    out = {"flash": records.Answer(faults, True, "; ".join(unseen) or None)}
+    if "flicker" in values:
+        why = list(unseen)
+        if passed:
+            why.append(
+                f"light and dark pass too fast by moving, at {'; '.join(passed)}"
+            )
+        out["flicker"] = records.Answer(flickers, True, "; ".join(why) or None)
+    return out
 
 
 def _rest(page, sel, axis):
@@ -1522,6 +1585,118 @@ def slow_update_check(open_page, at, values, phone):
     return {"slow-update": records.Answer(faults, got["any"], None)}
 
 
+def motion_base_check(open_page, at, values, phone):
+    def swept(**how):
+        page = open_page(at.viewport_size, init=[motion_access.LOG_INIT], **how)
+        motion_access.sweep(page, SETTLE_MS)
+        return page
+
+    page = swept(extra={"reduced_motion": "reduce"})
+    got = page.evaluate(
+        records.with_label(motion_access.BASE_RULES_JS, LABEL_JS), REWRITE_FRAMES
+    )
+    absent = [r["selector"] for r in got["rules"] if r["absent"]]
+    if absent:
+        present = swept().evaluate(motion_access.PRESENT_JS, absent)
+        gated = {s for s, there in zip(absent, present, strict=True) if there}
+        got["rules"] = [r for r in got["rules"] if r["selector"] not in gated]
+    why = [
+        f"cannot {verb} {', '.join(names)}"
+        for verb, names in (
+            ("read the stylesheet(s)", got["unread"]),
+            ("match the selector(s)", got["odd"]),
+        )
+        if names
+    ]
+    faults = motion_access.base_faults(got)
+    seen = got["any"] or bool(faults)
+    return {"motion-base": records.Answer(faults, seen, "; ".join(why) or None)}
+
+
+class BadSelectorError(Exception):
+    pass
+
+
+def loop_end_check(open_page, at, values, phone):
+    v = values["loop-end"]
+    named = at.brief.get("loop")
+    page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
+    if named and not page.evaluate(
+        "(s) => { try { document.querySelector(s); return true; } catch (e) { return false; } }",
+        named,
+    ):
+        raise BadSelectorError(named)
+    motion_access.sweep(page, SETTLE_MS, lambda p: p.evaluate(motion_access.LOOPS_JS))
+    loops = page.evaluate(
+        records.with_label(motion_access.LOOPS_END_JS, LABEL_JS),
+        [
+            v["most"] * 1000,
+            motion_access.LOOPS_CAP,
+            motion_access.STOPPED_MS,
+            named,
+            at.parts.get("carousel"),
+        ],
+    )
+    carousel = [loop["label"] for loop in loops if loop["inCarousel"]]
+    loops = [loop for loop in loops if not loop["inCarousel"]]
+    untested = [loop["label"] for loop in loops if loop["untested"]]
+    why = []
+    if carousel:
+        why.append(
+            f"{listed(carousel)} in the carousel, which vault.carousel-timing times"
+        )
+    if untested:
+        why.append(
+            f"{listed(untested)} not tried off screen or in a hidden tab, past the first {motion_access.LOOPS_CAP} long loops"
+        )
+    faults = motion_access.loop_faults(loops, v)
+    return {"loop-end": records.Answer(faults, bool(loops), "; ".join(why) or None)}
+
+
+def _matched(entered, how):
+    asked = [entered, "reduced_motion" in how.get("extra", {})]
+    return lambda page: page.evaluate(motion_access.MATCHED_JS, asked)
+
+
+def entrance_check(open_page, at, values, phone):
+    asked = [REWRITE_FRAMES, motion_access.ENTRANCE_RUNS, at.parts.get("carousel")]
+    page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
+    motion_access.sweep(
+        page, SETTLE_MS, lambda p: p.evaluate(motion_access.ENTRANCES_JS, asked)
+    )
+    entered = page.evaluate(records.with_label(motion_access.ENTERED_JS, LABEL_JS))
+    if not entered:
+        return {"entrance": records.Answer([], False, None)}
+    faults, why = [], []
+    shown = "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start"
+    replays = (
+        ("with script off", {"extra": {"java_script_enabled": False}}, shown),
+        (
+            "with every animation and transition removed",
+            {"init": [motion_access.NO_MOTION_INIT, motion_access.LOG_INIT]},
+            shown,
+        ),
+        (
+            "under reduced motion",
+            {"extra": {"reduced_motion": "reduce"}, "init": [motion_access.LOG_INIT]},
+            "show the part when the entrance is skipped",
+        ),
+    )
+    read = motion_access.sweep_together(
+        (
+            (open_page(at.viewport_size, **how), _matched(entered, how))
+            for _, how, _ in replays
+        ),
+        SETTLE_MS,
+    )
+    for (when, _, fix), got in zip(replays, read, strict=True):
+        short, absent = motion_access.entrance_faults(entered, got, when, fix)
+        faults += short
+        if absent:
+            why.append(f"{listed(absent)} cannot be found on the page {when}")
+    return {"entrance": records.Answer(faults, True, "; ".join(why) or None)}
+
+
 RUNS = {
     "native-scroll": native_scroll_check,
     "parallax": parallax_check,
@@ -1531,27 +1706,58 @@ RUNS = {
     "drag-release": drag_check,
     "frequent": frequent_check,
     "slow-update": slow_update_check,
+    "motion-base": motion_base_check,
+    "flicker": flash_check,
+    "loop-end": loop_end_check,
+    "entrance": entrance_check,
 }
+
+
+# #901
+FILMED = {flash_check}
+
+
+def apart(checks):
+    alone = [check for check in checks if check in FILMED]
+    return alone, [check for check in checks if check not in FILMED]
 
 
 def run_records(at, launch=None):
     phone = (conditions.PHONE_WIDTH, conditions.HEIGHTS[0], conditions.PHONE)
     values = {line.mode: line.value for line in at.lines}
-    out = {}
-    with runner.chromium(launch=launch) as browser:
+    out, checks = {}, {}
+    for mode in values:
+        why = records.missing(mode, at.parts)
+        if why:
+            out[mode] = records.Answer(None, False, why)
+        else:
+            checks[RUNS[mode]] = None
+
+    def share(browser, mine, step):
         open_page = Opener(browser, at)
+        got = []
         try:
-            for mode in values:
-                if mode in out:
-                    continue
-                why = records.missing(mode, at.parts)
-                if why:
-                    out[mode] = records.Answer(None, False, why)
-                    continue
-                out.update(RUNS[mode](open_page, at, values, phone))
+            for check in mine:
+                got.append(check(open_page, at, values, phone))
                 open_page.close()
+                step()
         finally:
             open_page.close()
+        return got
+
+    with conditions.chromium(at, launch=launch) as browser:
+        alone, together = apart(checks)
+        answered = share(browser, alone, lambda: None)
+        answered += runner.spread_records(
+            browser,
+            together,
+            share,
+            jobs=at.jobs,
+            args=launch.args if launch else (),
+            tick=progress.Progress("flow").tick,
+        )
+        for got in answered:
+            out.update(got)
     return out
 
 
@@ -1559,12 +1765,22 @@ def records_main(at, launch=None):
     when, json_path = answers_file.start(at.out, "motion.json")
     importlib.import_module("numpy")
     importlib.import_module("PIL")
-    got, code = runner.run_browser(
-        lambda: run_records(at, launch),
-        at.timeout,
-        at.url,
-        (f"cannot check {at.url}, because this page:", "No motion record is answered."),
-    )
+    try:
+        got, code = runner.run_browser(
+            lambda: run_records(at, launch),
+            at.timeout,
+            at.url,
+            (
+                f"cannot check {at.url}, because this page:",
+                "No motion record is answered.",
+            ),
+        )
+    except BadSelectorError as exc:
+        print(
+            f"check-flow.py: --brief loop= is not a CSS selector: {exc}",
+            file=sys.stderr,
+        )
+        return 2
     if code:
         return code
     answer = records.answers(at.lines, got)
@@ -1595,6 +1811,7 @@ def records_main(at, launch=None):
         lines += [f"    - not judged, {why}" for why in rec["not_judged"]]
     lines.append(f"wrote {json_path}")
     print("\n".join(lines))
+    print(conditions.shown_line(at))
     return 1 if any(a.faults for a in got.values()) else 0
 
 
@@ -1636,11 +1853,6 @@ def parse(argv):
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
     p.add_argument("--viewport", default=conditions.DESKTOP, metavar="WxH")
     p.add_argument(
-        "--reduced-motion",
-        action="store_true",
-        help="measure the page's reduced-motion version",
-    )
-    p.add_argument(
         "--records",
         action="store_true",
         help="answer the motion rule records check-flow.table names, in place of the flow measures",
@@ -1652,8 +1864,15 @@ def parse(argv):
         help="with --records: the building session's parts declaration, for the records that read a part",
     )
     p.add_argument(
+        "--brief",
+        metavar="loop=SELECTOR",
+        help="with --records: the loops the brief names, which may repeat without end",
+    )
+    p.add_argument(
         "--table", default=TABLE, metavar="FILE", help="with --records: the rule table"
     )
+    runner.jobs_argument(p, "with --records: answer the records")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     if (
         at.fps < 1
@@ -1667,6 +1886,10 @@ def parse(argv):
     at.url = runner.page_url(p, at.url)
     if at.parts_file and not at.records:
         p.error("--parts goes with --records")
+    loop = re.fullmatch(r"loop=(.*\S)", at.brief or "")
+    if at.brief and not (at.records and loop):
+        p.error("--brief wants loop=SELECTOR, and goes with --records")
+    at.brief = {"loop": loop[1]} if loop else {}
     if at.records:
         try:
             with open(at.table, encoding="utf8") as fh:
@@ -1741,6 +1964,7 @@ def main(argv, launch=None):
             morph_path=morph_path,
         )
     )
+    print(conditions.shown_line(at))
     return (
         1
         if result["pauses"] or result["jolts"] or result["jumps"] or result["steps"]

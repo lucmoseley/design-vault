@@ -7,7 +7,7 @@ USAGE
   python3 check-style.py <page> --out DIR [--table FILE] [--parts FILE]
         [--part NAME=SELECTOR]… [--brief KEY=VALUE]… [--step PX]
         [--devices LOW-HIGH] [--widths LOW-HIGH] [--one-page] [--jobs N]
-        [--timeout MS]
+        [--date YYYY-MM-DD] [--timeout MS]
 
 THE TABLE, by default check-style.table beside this script, holds probe.py's
 lines in blocks. A block runs from its
@@ -18,6 +18,7 @@ page as it loads:
                      scheme=dark, forced_colours, print, rtl, locale=TAG,
                      pointer=coarse or pointer=fine, block=image, script or
                      font
+  under each scheme  as the page loads, then under scheme=dark
   at LOW-HIGH        only at the sweep's widths from LOW to HIGH px
   across pages       on every page the page's links reach on its site
                      (check-cross.py's crawl), each read once at
@@ -29,10 +30,44 @@ page as it loads:
   compare A B        each line's MUST is `same`: every element's value
                      under condition A equals its value under B, at each
                      width
+  type sizes         lines of record id | check | value, read off the text
+                     the page draws at PHONE_WIDTH and DESKTOP_WIDTH, or the
+                     nearest --devices holds, logos and text inside images
+                     aside:
+                       site-sizes <= N       distinct text sizes at one width
+                                             on every page the links reach,
+                                             or on the page with --one-page
+                       screen-sizes <= N     distinct text sizes in any one
+                                             screen of the page
+                       heading-order         each heading is larger than the
+                                             ones under it, or as large and
+                                             heavier, and no smaller than the
+                                             text it heads; a hero's or
+                                             banner's largest heading aside
+                       largest <= Npx        no text of more than one word is
+                                             over N px
+                       span <= N             the largest size is N times the
+                                             smallest at most, single words
+                                             and numerals aside
+                       body-growth between A and B
+                                             desktop body size over phone's
+                       heading-shrink > N x body
+                                             each heading over N times the
+                                             body at desktop width is smaller
+                                             on a phone, the largest reduced
+                                             most and none passing a larger
+                                             one. Where every such heading
+                                             keeps one size, --brief kind=app
+                                             leaves the record out, and with
+                                             no kind= it is not judged
   when KEY=VALUE     only where --brief gives KEY that value; where --brief
                      gives KEY none, the block's records are not judged
 
 `define $NAME = TEXT` lines name text the lines below use as $NAME.
+
+Text a page reveals on scroll is judged, listed as not judged or left out, in
+every block, as probe.py says. A linked page that never ends as it is scrolled is
+listed as not read.
 
 Each record id's finding is fail where any line misses in any block, else
 not judged where any could not be compared, else pass, else no match. DIR/style.json
@@ -42,8 +77,9 @@ the whole device range, prints NOT A GATING SWEEP.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments, the table or a
 selector is wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not
-render in time / 5 the browser refused the page / 7 a call hung that would never
-return. Exits 0 and 1 print on stdout; the rest print on stderr.
+render in time / 5 the browser refused the page / 6 a web face the page uses never
+loaded, or the page never ends as it is scrolled / 7 a call hung that would never return. Exits 0, 1 and 6 print on stdout;
+the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -67,7 +103,9 @@ import siblings  # noqa: E402
 
 
 probe = siblings.load(HERE, "probe.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 cross = siblings.load(HERE, "check-cross.py")
+type_sizes = siblings.load(HERE, "type-sizes.py")
 conditions = siblings.load(HERE, "conditions.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 layout = probe.layout
@@ -78,6 +116,8 @@ progress = siblings.load(HERE, "progress.py")
 TABLE = os.path.join(HERE, "check-style.table")
 ACROSS_WIDTH = conditions.DESKTOP_WIDTH
 SAME = "same"
+TYPE_SIZES = "type sizes"
+EACH_SCHEME = "under each scheme"
 DEFAULT = "page as it loads"
 
 Block = collections.namedtuple("Block", "kind header given span brief compare rules")
@@ -89,28 +129,28 @@ TableError = rule_table.TableError
 
 def parse(text):
     names, blocks = {}, []
-    current = _block("plain", DEFAULT)
+    current = [_block("plain", DEFAULT)]
     pending = []
 
     def close():
         nonlocal pending
         if pending:
-            blocks.append(current._replace(rules=_rules(pending, current)))
+            blocks.extend(b._replace(rules=_rules(pending, b)) for b in current)
         pending = []
 
     for n, line in rule_table.lines(text):
         try:
             m = re.fullmatch(r"define\s+\$([\w-]+)\s*=\s*(.+)", line)
-            header = None if m else _header(line)
+            headers = None if m else _headers(line)
             if m:
-                names[m[1]] = m[2].strip()
-            elif header is None:
+                names[m[1]] = _expand(m[2].strip(), names)
+            elif headers is None:
                 pending.append((n, _expand(line, names)))
         except TableError as exc:
             raise TableError(f"line {n}: {exc}: {line}") from None
-        if header is not None:
+        if headers is not None:
             close()
-            current = header
+            current = headers
     close()
     if not blocks:
         raise TableError("the table holds no rule")
@@ -122,11 +162,20 @@ def _block(kind, header, **fields):
     return Block(kind, header, **{**base, **fields})
 
 
+def _headers(line):
+    if line == EACH_SCHEME:
+        return [_header("end"), _header("under scheme=dark")]
+    header = _header(line)
+    return None if header is None else [header]
+
+
 def _header(line):
     if line == "end":
         return _block("plain", DEFAULT)
     if line == "across pages":
         return _block("across", line)
+    if line == TYPE_SIZES:
+        return _block("sizes", line)
     word, _, rest = line.partition(" ")
     if word == "under" and rest:
         return _block("plain", line, given=_conditions(rest))
@@ -150,12 +199,19 @@ def _header(line):
     return None
 
 
+FLAGGED = {
+    "forced_colours": {"forced_colours": True},
+    "print": {"print_media": True},
+    "rtl": {"direction": "rtl"},
+}
+
+
 def _conditions(text):
     given = {}
     for word in text.split():
         key, eq, value = word.partition("=")
-        if key in ("forced_colours", "print", "rtl") and not eq:
-            given["print_media" if key == "print" else key] = True
+        if word in FLAGGED:
+            given |= FLAGGED[word]
         elif key in ("scheme", "locale", "pointer") and value:
             given[key] = value
         elif key == "block" and value in conditions.BLOCKABLE:
@@ -181,6 +237,8 @@ def _expand(line, names):
 
 
 def _rules(pending, block):
+    if block.kind == "sizes":
+        return [_size_line(n, line) for n, line in pending]
     out = []
     for n, line in pending:
         if block.kind == "compare":
@@ -204,6 +262,13 @@ def _rules(pending, block):
     return out
 
 
+def _size_line(n, line):
+    try:
+        return rule_table.parse(line, type_sizes.CHECKS, type_sizes.value_of)[0]
+    except TableError as exc:
+        raise TableError(f"line {n}: {str(exc).removeprefix('line 1: ')}") from None
+
+
 def plan(blocks, *, widths, brief):
     out, groups, across = {}, {}, []
     for block in blocks:
@@ -214,7 +279,7 @@ def plan(blocks, *, widths, brief):
                 continue
             if brief[key] != value:
                 continue
-        if block.kind == "across":
+        if block.kind in ("across", "sizes"):
             across.append(block)
             continue
         span = [w for w in widths if _within(block, w)]
@@ -238,6 +303,7 @@ def run(
     timeout,
     jobs=1,
     one_page=False,
+    devices=(conditions.LOW, conditions.HIGH),
 ):
     out, groups, across = plan(blocks, widths=widths, brief=brief)
     tick = progress.Progress("style").tick
@@ -266,9 +332,21 @@ def run(
                 (width, got[n]) for width, got in swept if n in got
             ]
     for done, block in enumerate(across, len(groups) + 1):
-        out[id(block)] = _across(
-            browser, url, block, parts=parts, timeout=timeout, one_page=one_page
-        )
+        if block.kind == "sizes":
+            out[id(block)] = _sizes(
+                browser,
+                url,
+                block,
+                parts=parts,
+                brief=brief,
+                timeout=timeout,
+                one_page=one_page,
+                devices=devices,
+            )
+        else:
+            out[id(block)] = _across(
+                browser, url, block, parts=parts, timeout=timeout, one_page=one_page
+            )
         tick(block=(done, total))
     for block in blocks:
         if id(block) in sides:
@@ -318,9 +396,17 @@ def _unbriefed(block, key):
 
 
 def _held(rule, subject, value, why, *, at):
+    return _entry(subject, value, why, line=rule.line, read=rule.read.text, at=at)
+
+
+def _sized(line, subject, value, why, *, at):
+    return _entry(subject, value, why, line=line.text, read=line.check, at=at)
+
+
+def _entry(subject, value, why, *, line, read, at):
     return {
-        "line": rule.line,
-        "read": rule.read.text,
+        "line": line,
+        "read": read,
         "subject": subject,
         "value": value,
         "why": why,
@@ -332,14 +418,16 @@ def _held(rule, subject, value, why, *, at):
 def _across(browser, url, block, *, parts, timeout, one_page):
 
     def read(page):
+        reveal.through(page)
         return probe.values(page, block.rules, parts)
 
-    pages, _ = cross.crawl(
+    pages, unread = cross.crawl(
         browser,
         url,
         read=read,
         timeout=timeout,
         follow=not one_page,
+        init_scripts=(reveal.WATCH_JS,),
         viewport={"width": ACROSS_WIDTH, "height": conditions.HEIGHTS[-1]},
     )
     out = {}
@@ -347,11 +435,11 @@ def _across(browser, url, block, *, parts, timeout, one_page):
         f = out.setdefault(rule.id, _finding(rule.id))
         pooled = collections.defaultdict(dict)
         judged = False
-        for page_url, got in pages.items():
-            for subject, group, value, why in got["read"][n]:
+        for page_url, got in cross.readings(pages, next(iter(pages))).items():
+            for subject, group, value, why, withheld in got[n]:
                 judged = True
                 where = f"{subject} on {page_url}"
-                if rule.read.distinct:
+                if rule.read.distinct and not withheld:
                     if not why and value is not None and value not in rule.read.excepts:
                         pooled[group].setdefault(value, page_url)
                     continue
@@ -372,8 +460,64 @@ def _across(browser, url, block, *, parts, timeout, one_page):
                 f["misses"].append(
                     _held(rule, s.subject, len(found), s.why, at=ACROSS_WIDTH)
                 )
+        f["unjudged"] += [
+            _held(rule, page, None, f"not read: {why}", at=ACROSS_WIDTH)
+            for page, why in unread
+        ]
         if judged:
             f["_judged"] = True
+    return _answered(out)
+
+
+def _sizes(browser, url, block, *, parts, brief, timeout, one_page, devices):
+    low, high = devices
+    reads, homes = {}, {}
+
+    def read(page):
+        reveal.through(page)
+        got = type_sizes.read(page, hero=parts.get("hero"), logo=parts.get("logo"))
+        return {**got, "unread": reveal.unread_texts(page)}
+
+    out = {line.id: _finding(line.id) for line in block.rules}
+    for want in (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH):
+        width = min(max(want, low), high)
+        if width in reads:
+            continue
+        pages, unread = cross.crawl(
+            browser,
+            url,
+            read=read,
+            timeout=timeout,
+            follow=not one_page,
+            init_scripts=(reveal.WATCH_JS,),
+            viewport={
+                "width": width,
+                "height": conditions.height_at(width, conditions.HEIGHTS),
+            },
+            **conditions.device(width),
+        )
+        homes[width] = next(iter(pages))
+        reads[width] = cross.readings(pages, homes[width])
+        for line in block.rules:
+            if line.check == "site-sizes":
+                out[line.id]["unjudged"] += [
+                    _sized(line, page, None, f"not read: {why}", at=width)
+                    for page, why in unread
+                ]
+            for page, got in reads[width].items():
+                if page == homes[width] or line.check == "site-sizes":
+                    out[line.id]["unjudged"] += [
+                        _sized(line, f"{subject} on {page}", None, why, at=width)
+                        for subject, why in got["unread"]
+                    ]
+    for got in type_sizes.judge(block.rules, reads, homes=homes, brief=brief):
+        f = out[got.line.id]
+        if got.verdict != "unjudged":
+            f["_judged"] = True
+        if got.verdict != "pass":
+            f["misses" if got.verdict == "miss" else "unjudged"].append(
+                _sized(got.line, got.subject, got.value, got.why, at=got.width)
+            )
     return _answered(out)
 
 
@@ -385,25 +529,31 @@ def _compared(block, one, other):
             f = out.setdefault(rule.id, _finding(rule.id))
             under = collections.defaultdict(list)
             for b in second[n]:
-                under[b[0]].append(b)
+                under[b.subject].append(b)
             for a in first[n]:
                 f["_judged"] = True
-                b = under[a[0]].pop(0) if under[a[0]] else None
-                if b is None:
-                    why = f"{a[2]} under {names[0]}, absent under {names[1]}"
-                    f["misses"].append(_held(rule, a[0], a[2], why, at=width))
-                elif a[3] or b[3]:
+                b = under[a.subject].pop(0) if under[a.subject] else None
+                if b is None and not a.unread:
+                    why = f"{a.value} under {names[0]}, absent under {names[1]}"
+                    f["misses"].append(_held(rule, a.subject, a.value, why, at=width))
+                elif b is None or a.why or b.why:
                     f["unjudged"].append(
-                        _held(rule, a[0], a[2], a[3] or b[3], at=width)
+                        _held(rule, a.subject, a.value, a.why or b.why, at=width)
                     )
-                elif probe.plain(a[2]) != probe.plain(b[2]):
-                    why = f"{a[2]} under {names[0]}, {b[2]} under {names[1]}"
-                    f["misses"].append(_held(rule, a[0], a[2], why, at=width))
+                elif probe.plain(a.value) != probe.plain(b.value):
+                    why = f"{a.value} under {names[0]}, {b.value} under {names[1]}"
+                    f["misses"].append(_held(rule, a.subject, a.value, why, at=width))
             for rest in under.values():
                 for b in rest:
                     f["_judged"] = True
-                    why = f"absent under {names[0]}, {b[2]} under {names[1]}"
-                    f["misses"].append(_held(rule, b[0], b[2], why, at=width))
+                    why = (
+                        b.why
+                        if b.unread
+                        else f"absent under {names[0]}, {b.value} under {names[1]}"
+                    )
+                    f["unjudged" if b.unread else "misses"].append(
+                        _held(rule, b.subject, b.value, why, at=width)
+                    )
     return _answered(out)
 
 
@@ -484,6 +634,7 @@ def parse_args(argv):
         action="store_true",
         help="read only the page given in the across pages blocks, not the pages it links",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     probe.page_options(p, at)
     at.heights = conditions.HEIGHTS
@@ -512,7 +663,7 @@ def main(argv):
     blocks = [without(b, at.parts) for b in at.blocks]
 
     def go():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return run(
                 browser,
                 at.url,
@@ -524,10 +675,13 @@ def main(argv):
                 timeout=at.timeout,
                 jobs=at.jobs,
                 one_page=at.one_page,
+                devices=at.devices,
             )
 
     try:
-        got, code = runner.run_browser(go, at.timeout, at.url)
+        got, code = runner.run_browser(
+            go, at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except probe.ProbeError as exc:
         p.print_usage(sys.stderr)
         print(f"check-style.py: error: {exc}", file=sys.stderr)
@@ -552,11 +706,14 @@ def main(argv):
         findings=found,
     )
     print(report(at, widths, found, looping=looping, json_path=json_path))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 
 # #274
 def without(block, parts):
+    if block.kind == "sizes":
+        return block
 
     def reads(rule):
         named = {rule.select.value} if rule.select.source == "part" else set()

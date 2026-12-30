@@ -110,7 +110,7 @@ Records: `vault.offer-deadline`, `vault.offer-end-date`.
 
 Records: `vault.exit-warning`, `vault.exit-warning-look`.
 
-- **Why.** A modal before every external link is a roadblock visitors learn to dismiss unread (USWDS, Link). The link text and an external-link indicator say where it goes before the click.
+- **Why.** A modal before every external link is a roadblock visitors learn to dismiss unread (USWDS, Link). The link text says where it goes before the click.
 - **Trade-off.** A booking handed to another business's site is a real change of who serves the visitor; a project may keep one short notice there, as Manta's rules file does.
 
 ### Data has three more states
@@ -132,4 +132,4 @@ Records: `vault.error-page`, `vault.missing-page`.
 Record: `vault.illustration-detail`.
 
 - **Why.** An illustration explains by leaving things out: the fewest elements, flat colour and no decorative shadow keep the message visible (GOV.UK, Images). One set of line widths and radii makes a set read as one family.
-- **Trade-off.** A brand's illustration style may be richer; a project's rules file wins, and art kept out of the working zone (`vault.decoration-place`) can carry more detail.
+- **Trade-off.** A brand's illustration style may be richer; a project's rules file wins, and art kept out of the working zone (`vault.decoration-place`) can carry more detail. The number of colours is the project's to set: the founder ruled a cap unjustified before trials (design-vault#2).

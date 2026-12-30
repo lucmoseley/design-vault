@@ -102,7 +102,7 @@ function alreadyRendered(job) {
   return fs.readdirSync(job.roundDir).some((file) => file === job.stem || file.startsWith(`${job.stem}.`));
 }
 
-function spentIn(roundDir) {
+function readSpent(roundDir) {
   const file = path.join(roundDir, LEDGER);
   if (!fs.existsSync(file)) return 0;
   const bySubmission = new Map();
@@ -417,7 +417,7 @@ async function runBatch(ctx, checked, roundDirs, ceiling, options, log) {
   for (const roundDir of roundDirs) {
     const round = path.basename(roundDir);
     const batch = priced.filter((job) => job.roundDir === roundDir).reduce((sum, job) => sum + job.price.usd, 0);
-    const spent = spentIn(roundDir);
+    const spent = readSpent(roundDir);
     log(`${round}: this batch ${dollars(batch)}, already spent ${dollars(spent)}, ceiling ${ceiling === undefined ? "unset" : dollars(ceiling)}`);
     if (ceiling !== undefined && spent + batch > ceiling + 1e-9) over.push(round);
   }
@@ -512,7 +512,7 @@ async function runBatch(ctx, checked, roundDirs, ceiling, options, log) {
     if (!succeeded) failed++;
   }
   for (const roundDir of roundDirs) {
-    log(`${path.basename(roundDir)} has spent ${dollars(spentIn(roundDir))} of ${dollars(ceiling)}`);
+    log(`${path.basename(roundDir)} has spent ${dollars(readSpent(roundDir))} of ${dollars(ceiling)}`);
   }
   return failed;
 }

@@ -2,8 +2,9 @@
 """USAGE
   python3 check-layout.py <url or file> --out DIR [--cta SELECTOR] [--step PX]
         [--devices LOW-HIGH] [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N]
-        [--timeout MS] [--text spacing|zoom|size]… [--table FILE]
-        [--records [--parts FILE] [--brief kind=app|site] [--brief page=reading|default|canvas]]
+        [--date YYYY-MM-DD] [--timeout MS] [--text spacing|zoom|size]… [--table FILE]
+        [--records [--parts FILE] [--brief kind=app|site] [--brief page=reading|default|canvas]
+        [--brief density=dense|open]]
         [--focal SELECTOR=X,Y,W,H]…
 
 It loads the page afresh at each width, every --step px (5) from 320 to 1920
@@ -94,11 +95,18 @@ The values come from THE TABLE, check-layout.table beside this script or
 layout.json's "text" holds each mode's record, value and findings, and
 for size the default text sizes set, proportional and monospace, in px.
 
+vault.line-length also counts the lines each closed <details> holds, opened as
+check-measure.py opens it; nothing else here reads them.
+
 --records runs each table line whose mode is a check of layout-records.py
 (its CHECKS), at every width and on loads of its own: zoomed and with a larger
-default text size, script off, an emulated safe-area inset and each popover
-or menu opened. --parts is the round's parts declaration, which names the
-card, the logo, the empty state and the category tile; --brief gives the brief's facts a check reads. A record
+default text size, script off, emulated safe-area insets, windows under 480 px
+tall, right to left beside left to right (layout-loads.py), each popover
+or menu opened, at phone width beside desktop width, and in each language the
+page links with hreflang (layout-spacing.py). --parts is the round's parts
+declaration, which names the card, the logo, the empty state, the category
+tile, the badge, the tag and the dialog, a part it gives null being one the
+page has none of; --brief gives the brief's facts a check reads: density=dense says the view is a dense working one. A record
 answers fail where any of its checks found a fault at any width, not judged
 where a check lacks a part or fact, pass where a check found something it
 applies to, else no match; layout.json's "records" holds the answers, what
@@ -149,6 +157,7 @@ crash_exit.guard(__name__)
 import argparse  # noqa: E402
 import collections  # noqa: E402
 import copy  # noqa: E402
+import functools  # noqa: E402
 import re  # noqa: E402
 
 import siblings  # noqa: E402
@@ -163,6 +172,10 @@ page_shot = siblings.load(HERE, "page-shot.py")
 
 
 records = siblings.load(HERE, "layout-records.py")
+details = siblings.load(HERE, "drive-details.py")
+loads = siblings.load(HERE, "layout-loads.py")
+spacing = siblings.load(HERE, "layout-spacing.py")  # ruling:R957-1
+page_icons = siblings.load(HERE, "page-icons.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 sheets = siblings.load(HERE, "sheets.py")
 
@@ -180,6 +193,8 @@ SHOT_WIDTHS = (
 )  # guess, #501
 # Zoom must reach 200%: https://www.w3.org/WAI/standards-guidelines/act/rules/b4f0c3/
 ZOOM = 2
+DESK_FROM = conditions.BANDS[2][1]
+NO_PAGE = 400
 SCALE_SLACK = 0.01  # guess, #501
 SCALABLE_WORDS = ("yes", "device-width", "device-height")
 MAX_SCALE_WORDS = ("device-width", "device-height")
@@ -224,7 +239,27 @@ MODES = {
 }
 Mode = collections.namedtuple("Mode", "id name value")
 RECORD_KINDS = tuple(Kind(name, name, None) for name in records.CHECKS)
-APART = ("fluid-zoom", "tabs-narrow", "popover-sheet", "line-length", "phone-width")
+APART = (
+    "fluid-zoom",
+    "tabs-narrow",
+    "popover-sheet",
+    "line-length",
+    "phone-width",
+    "fluid-width",
+    "text-resize",
+    "icon-grow",
+    "short-viewport",
+    "safe-area",
+    "rtl-layout",
+    "large-spaces",
+    "translated-column",
+)
+READS_LINE = (
+    ("content-width", "line-length"),
+    ("column-span", "content-width"),
+    ("box-padding", "content-width"),
+)
+RESIZED = {k.key: k.title for k in TEXT_KINDS if k.fails}
 UNREAD = "a style sheet from another origin cannot be read"
 
 
@@ -476,7 +511,29 @@ async ({ cta, focal }) => {
   const crosses = (a, b) => { const c = intersect(a, b); return w(c) > CROSS && h(c) > CROSS; };
   const within = (a, b) => a.left >= b.left - EDGE && a.right <= b.right + EDGE && a.top >= b.top - EDGE && a.bottom <= b.bottom + EDGE;
   const pairs = new Map();
-  const note = (subject, detail) => { if (!pairs.has(subject) || detail.startsWith('hidden')) pairs.set(subject, detail); };
+  const note = (subject, detail, clears = false) => {
+    const had = pairs.get(subject);
+    if (!had || (had.clears && !clears) || detail.startsWith('hidden')) pairs.set(subject, { detail, clears });
+  };
+  const pinOf = (el) => {
+    for (let e = el; e; e = e.parentElement) if (['fixed', 'sticky'].includes(css(e).position)) return e;
+    return null;
+  };
+  const scrollLeft = (el) => {
+    let left = document.documentElement.scrollHeight - innerHeight;
+    for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement) {
+      if (/auto|scroll/.test(css(e).overflowY)) left += e.scrollHeight - e.clientHeight;
+    }
+    return left;
+  };
+  const scrollsClear = (a, b) => {
+    const pins = [pinOf(a.el), pinOf(b.el)];
+    if (!pins[0] === !pins[1]) return false;
+    const [pin, flowing] = pins[0] ? [pins[0], b] : [pins[1], a];
+    const over = pin.getBoundingClientRect().top;
+    const end = flowing.block ? Math.max(flowing.r.bottom, flowing.block.getBoundingClientRect().bottom) : flowing.r.bottom;
+    return over >= Math.min(h(a.r), h(b.r)) && end - scrollLeft(flowing.el) <= over + EDGE;
+  };
 
   const sorted = texts.slice().sort((a, b) => a.r.top - b.r.top);
   for (let i = 0; i < sorted.length; i++) {
@@ -485,7 +542,7 @@ async ({ cta, focal }) => {
       const b = sorted[j];
       if (a.block === b.block || !crosses(a.r, b.r)) continue;
       const names = [label(a.block), label(b.block)].sort();
-      note(`${names[0]} and ${names[1]}`, 'text lines cross');
+      note(`${names[0]} and ${names[1]}`, 'text lines cross', scrollsClear(a, b));
     }
   }
 
@@ -494,7 +551,7 @@ async ({ cta, focal }) => {
     for (const im of images) {
       if (im.el.contains(t.el) || t.el.contains(im.el) || !crosses(t.r, im.r)) continue;
       const subject = `${label(t.block)} text and ${label(im.el)}`;
-      if (!within(t.r, im.r)) note(subject, 'the text crosses the image\'s edge');
+      if (!within(t.r, im.r)) note(subject, 'the text crosses the image\'s edge', scrollsClear(t, im));
       else stackCheck.push({ t, im, subject });
     }
   }
@@ -512,7 +569,7 @@ async ({ cta, focal }) => {
   }
   release();
   scrollTo({ top: 0, left: 0, behavior: 'instant' });
-  for (const [subject, detail] of pairs) add('overlap', subject, detail);
+  for (const [subject, { detail, clears }] of pairs) faults.push({ kind: 'overlap', subject, detail, clears });
 
   if (cta !== null) {
     const matched = matching(cta);
@@ -746,10 +803,6 @@ def span(held):
     )
 
 
-def stamp(when):
-    return when.strftime("%Y%m%dT%H%M%SZ")
-
-
 def load(page, url, width, heights, *, view=None):
     w, h = view or (width, conditions.height_at(width, heights))
     page.set_viewport_size({"width": w, "height": h})
@@ -764,7 +817,11 @@ def load_drawn(page, url, width, heights, *, view=None):
 
 
 def unplaced(fault):
-    return {k: v for k, v in fault.items() if k not in ("place", "share", "reflow")}
+    return {
+        k: v
+        for k, v in fault.items()
+        if k not in ("place", "share", "reflow", "clears")
+    }
 
 
 def text_faults(base, got, *, grow=None):
@@ -827,19 +884,57 @@ def zoomed_at(page_as, at, width, base):
     return text_faults(base, got, grow=factor)
 
 
-def sized_at(page_as, at, width, base, *, raised):
-    page = page_as(conditions.device(width), raised)
-    load_drawn(page, at.url, width, at.heights)
-    return text_faults(base, measure(page, None), grow=at.modes["size"].value)
+def resize_faults(base, sized, size):
+    kept, still = (
+        {**got, "faults": [f for f in got["faults"] if not f.get("clears")]}
+        for got in (base, sized)
+    )
+    return [
+        {
+            "kind": "text-resize",
+            "subject": f["subject"],
+            "detail": f"{RESIZED[f['kind']]}, with text at {size * 100:g}%: {f['detail']}",
+        }
+        for f in text_faults(kept, still)
+        if f["kind"] in RESIZED
+    ]
+
+
+RECORD_SIZES = {
+    "fluid-zoom": "grow",
+    "label-value": "size",
+    "text-resize": "size",
+    "icon-grow": "size",
+}
 
 
 class Records:
     def __init__(self, at):
         self.checks = at.checks
-        self.read = flow.CLIP_JS + records.with_label(records.READ_JS, flow.LABEL_JS)
+        self.read = (
+            flow.CLIP_JS
+            + page_icons.ICONS_JS
+            + records.with_label(records.READ_JS, flow.LABEL_JS)
+        )
         self.fluid = records.with_label(records.FLUID_JS, flow.LABEL_JS)
+        self.growth = (
+            flow.CLIP_JS
+            + page_icons.ICONS_JS
+            + records.with_label(page_icons.GROWTH_JS, flow.LABEL_JS)
+        )
         self.inset = records.with_label(records.INSET_JS, flow.LABEL_JS)
         self.sheet = records.with_label(records.SHEET_JS, flow.LABEL_JS)
+        self.scripts = {
+            name: flow.CLIP_JS + records.with_label(js, flow.LABEL_JS)
+            for name, js in (
+                ("containers", loads.CONTAINERS_JS),
+                ("pinned", loads.PINNED_JS),
+                ("covered", loads.COVERED_JS),
+                ("edges", loads.EDGES_JS),
+                ("mirror", loads.MIRROR_JS),
+                ("words", spacing.WORDS_JS),
+            )
+        }
         self.measure = (
             siblings.load(HERE, "check-measure.py")
             if "line-length" in self.checks
@@ -849,6 +944,7 @@ class Records:
             siblings.load(HERE, "box-edge.py") if "text-edge" in self.checks else None
         )
         self.found = collections.defaultdict(list)
+        self.in_views = []
         self.seen = set()
         self.notes = []
         self.unmet = {}
@@ -903,8 +999,8 @@ class Records:
         }
 
 
-def read_records(page, at, width, rec, *, page_as, raised, safe):
-    args = {
+def record_args(at, width, rec):
+    return {
         "parts": at.parts,
         "brief": at.brief,
         "phone": rec.phone(width),
@@ -912,10 +1008,44 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         "snap": records.SNAP,
         "phrase": records.PHRASE,
         "barShare": records.BAR_SHARE,
+        "split": spacing.SPLIT,
+        "icons": page_icons.MEASURES,
+        **(
+            {"shortLines": rec.checks["line-length"].value["short_lines"]}
+            if "line-length" in rec.checks
+            else {}
+        ),
     }
+
+
+def read_lines(page, rec):  # ruling:R927-1
+
+    def read(page, opened=None):
+        blocks = page.evaluate(rec.measure.LINES_JS, opened)
+        facts = page.evaluate(
+            records.LINE_FACTS_JS,
+            [[b["at"] for b in blocks], records.FILL_PROBE, records.EDGE],
+        )
+        return blocks, facts
+
+    blocks, facts = read(page)
+    readings, unread = details.read_each_opened(page, read)
+    for more, more_facts in readings:
+        blocks += more
+        facts += more_facts
+    return blocks, facts, unread
+
+
+def read_records(viewer, page, width, rec):
+    at, raised = viewer.at, viewer.record_sizes
+    args = record_args(at, width, rec)
     got = page.evaluate(rec.read, {**args, "lines": rec.lines()})
     uneven = records.uneven_columns(got["textColumns"])
     rec.add(width, got["faults"], got["seen"])
+    if "fluid-width" in rec.checks:
+        got["notes"]["containers"] = page.evaluate(
+            rec.scripts["containers"], records.EDGE
+        )
     rec.notes.append((width, got["notes"]))
     rec.navs.append((width, got["navs"]))
     rec.bars.update(got["bars"])
@@ -923,11 +1053,9 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         rec.unmet[mode] = UNREAD
     checks = rec.checks
     if "line-length" in checks:
-        blocks = page.evaluate(rec.measure.LINES_JS)
-        facts = page.evaluate(
-            records.LINE_FACTS_JS,
-            [[b["at"] for b in blocks], records.FILL_PROBE, records.EDGE],
-        )
+        blocks, facts, unread = read_lines(page, rec)
+        if unread:
+            rec.unmet["line-length"] = "; ".join(unread)
         rec.add(
             width,
             records.line_faults(blocks, facts, checks["line-length"].value),
@@ -941,7 +1069,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
         if base:
             v = checks["fluid-zoom"].value
             tall = conditions.height_at(width, at.heights)
-            zoom = page_as(
+            zoom = viewer.page_as(
                 {**conditions.device(width), "device_scale_factor": v["zoom"]}
             )
             load_drawn(
@@ -955,8 +1083,7 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
                 int(k): [None, px * v["zoom"]]
                 for k, (_, px) in zoom.evaluate(records.SIZES_JS, list(base)).items()
             }
-            sized = page_as(conditions.device(width), raised["fluid-zoom"])
-            load_drawn(sized, at.url, width, at.heights)
+            sized = viewer.page_raised(width, raised["fluid-zoom"])
             sized_px = {
                 int(k): val
                 for k, val in sized.evaluate(records.SIZES_JS, list(base)).items()
@@ -967,9 +1094,10 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
                 ["fluid-zoom"],
             )
     if "label-value" in checks and "label-value" in got["seen"]:
-        sized = page_as(conditions.device(width), raised["label-value"])
-        load_drawn(sized, at.url, width, at.heights)
+        sized = viewer.page_raised(width, raised["label-value"])
         more = sized.evaluate(rec.read, {**args, "lines": rec.lines(("label-value",))})
+        if more["pageGrown"]:
+            viewer.reload_next(sized)
         size = checks["label-value"].value["size"]
         rec.add(
             width,
@@ -979,8 +1107,8 @@ def read_records(page, at, width, rec, *, page_as, raised, safe):
             ],
         )
     if "safe-bottom" in checks and rec.phone(width):
-        load_drawn(safe, at.url, width, at.heights)
-        got = safe.evaluate(
+        load_drawn(viewer.safe, at.url, width, at.heights)
+        got = viewer.safe.evaluate(
             rec.inset, [checks["safe-bottom"].value["inset"], records.EDGE]
         )
         rec.add(width, got["faults"], ["safe-bottom"] if got["seen"] else [])
@@ -1015,6 +1143,13 @@ def records_after(browser, at, rec, page_as, *, tick):
             rec.seen.add("logo-version")
         for w, faults in records.logo_faults(logos):
             rec.add(w, faults)
+    if "fluid-width" in checks:
+        chains = sorted((w, n["containers"]) for w, n in rec.notes)
+        if any(chain for _, chain in chains):
+            rec.seen.add("fluid-width")
+        for w, faults in loads.container_faults(chains, records.EDGE).items():
+            rec.add(w, faults)
+    _in_views(browser, at, rec, page_as, tick=tick)
     if "tabs-narrow" in checks:
         off = runner.new_context(browser, java_script_enabled=False, **conditions.PHONE)
         off.set_default_timeout(at.timeout)
@@ -1072,13 +1207,148 @@ def records_after(browser, at, rec, page_as, *, tick):
             tick(popover=(n, len(popped)))
 
 
+def _in_views(browser, at, rec, page_as, *, tick):
+    checks = rec.checks
+
+    def load_view(page, view):
+        load_drawn(page, at.url, view[0], at.heights, view=view)
+
+    def short():
+        page = page_as(conditions.PHONE)
+        under = checks["short-viewport"].value["under"]
+        return loads.pinned_faults(
+            page, load_view, rec.scripts, under=under, edge=records.EDGE
+        )
+
+    def safe():
+        context = runner.new_context(browser, **conditions.PHONE)
+        context.set_default_timeout(at.timeout)
+        try:
+            page = context.new_page()
+            return loads.edge_faults(page, load_view, rec.scripts, edge=records.EDGE)
+        finally:
+            context.close()
+
+    def mirror():
+        low, high = at.devices
+        found, seen = {}, False
+        for width in {min(max(w, low), high) for w in loads.MIRRORED_AT}:
+            read = []
+            for direction in ("ltr", "rtl"):
+                with conditions.open_page(
+                    browser,
+                    at.url,
+                    direction=direction,
+                    width=width,
+                    viewport={
+                        "width": width,
+                        "height": conditions.height_at(width, at.heights),
+                    },
+                    timeout=at.timeout,
+                ) as page:
+                    conditions.settle_drawn(page)
+                    read.append(
+                        page.evaluate(
+                            rec.scripts["mirror"], [at.parts.get("logo"), records.EDGE]
+                        )
+                    )
+            why = loads.unmirrored(*read)
+            if why:
+                rec.unmet["rtl-layout"] = why
+                return {}, False
+            found[width] = loads.mirror_faults(*read)
+            seen = seen or loads.mirrored(read[0])
+        return found, seen
+
+    def spaces():
+        low, high = at.devices
+        v = checks["large-spaces"].value
+        phone, desk = (
+            max(conditions.PHONE_WIDTH, low),
+            min(conditions.DESKTOP_WIDTH, high),
+        )
+        if not (rec.phone(phone) and desk >= DESK_FROM):
+            rec.unmet["large-spaces"] = (
+                "the device range holds no phone width beside a desktop one"
+            )
+            return {}, False
+        read = []
+        for width in (desk, phone):
+            page = page_as(conditions.device(width))
+            load_drawn(page, at.url, width, at.heights)
+            args = {**record_args(at, width, rec), "lines": {"large-spaces": v}}
+            read.append(page.evaluate(rec.read, args)["notes"]["spaces"])
+        faults, seen = spacing.space_faults(*read, v, edge=records.EDGE)
+        return {phone: faults}, seen
+
+    def languages():
+        return translations(at, rec, page_as)
+
+    asked = [
+        (name, judge)
+        for name, judge in (
+            ("short-viewport", short),
+            ("safe-area", safe),
+            ("rtl-layout", mirror),
+            ("large-spaces", spaces),
+            ("translated-column", languages),
+        )
+        if name in checks
+    ]
+    for n, (name, judge) in enumerate(asked, 1):
+        found, seen = judge()
+        rec.in_views += sorted(found.items())
+        if seen:
+            rec.seen.add(name)
+        tick(view=(n, len(asked)))
+
+
+def translations(at, rec, page_as):
+    from playwright.sync_api import Error as PlaywrightError
+
+    low, high = at.span
+    widths = [w for w in SHOT_WIDTHS if low <= w <= high] or [low]
+    first = page_as(conditions.device(widths[0]))
+    load_drawn(first, at.url, widths[0], at.heights)
+    served = first.evaluate(spacing.LANGUAGES_JS)
+    if not served["others"]:
+        return {}, False
+    found, seen = collections.defaultdict(list), False
+    own = {"lang": served["own"] or "its own language", "url": at.url, "far": False}
+    for page_in in (own, *served["others"]):
+        if page_in["far"]:
+            rec.unmet["translated-column"] = (
+                f"its {page_in['lang']} page is on another site, {page_in['url']}"
+            )
+            continue
+        for width in widths:
+            page = page_as(conditions.device(width))
+            try:
+                load_drawn(page, page_in["url"], width, at.heights)
+            except PlaywrightError as exc:
+                if "net::ERR_" not in str(exc):
+                    raise
+                expected(exc, "said as not judged")
+                status = "nothing"
+            else:
+                status = page.evaluate(spacing.STATUS_JS)
+            if status == "nothing" or status >= NO_PAGE:
+                rec.unmet["translated-column"] = (
+                    f"its {page_in['lang']} page, {page_in['url']}, answers {status}"
+                )
+                break
+            words = page.evaluate(rec.scripts["words"], records.EDGE)
+            seen = seen or words["held"]
+            found[width] += spacing.word_faults(words, page_in["lang"])
+    return found, seen
+
+
 class Viewer:
     def __init__(self, browser, at, rec):
-        self.browser, self.at, self.pages = browser, at, {}
+        self.browser, self.at, self.pages, self.loaded_width = browser, at, {}, {}
         defaults = (
             self.page_at(conditions.LOW).evaluate(DEFAULT_SIZES_JS)
-            if "size" in at.text
-            or (rec and {"fluid-zoom", "label-value"} & set(at.checks))
+            if "size" in at.text or (rec and RECORD_SIZES.keys() & set(at.checks))
             else None
         )
         self.raised = None
@@ -1087,7 +1357,7 @@ class Viewer:
             self.raised = tuple(round(px * factor) for px in defaults)
         self.safe, self.record_sizes = None, {}
         if rec:
-            for name, key in (("fluid-zoom", "grow"), ("label-value", "size")):
+            for name, key in RECORD_SIZES.items():
                 if name in at.checks:
                     factor = at.checks[name].value[key]
                     self.record_sizes[name] = tuple(
@@ -1117,6 +1387,16 @@ class Viewer:
             self.pages[key] = page
         return self.pages[key]
 
+    def page_raised(self, width, sizes):
+        page = self.page_as(conditions.device(width), sizes)
+        if self.loaded_width.get(page) != width:
+            load_drawn(page, self.at.url, width, self.at.heights)
+            self.loaded_width[page] = width
+        return page
+
+    def reload_next(self, page):
+        del self.loaded_width[page]
+
     def page_at(self, width):
         return self.page_as(conditions.device(width))
 
@@ -1131,15 +1411,35 @@ def at_width(viewer, at, width, rec):
         load_drawn(mobile, at.url, width, at.heights)
         faults = faults + viewport_faults(width, mobile.evaluate(VIEWPORT_JS))
     part = rec.fresh() if rec else None
+    icons = (
+        page.evaluate(rec.growth, {"asked": None, **page_icons.measures(at.parts)})
+        if part and "icon-grow" in rec.checks
+        else []
+    )
     if part:
-        read_records(
-            page,
-            at,
+        read_records(viewer, page, width, part)
+    sized = functools.cache(
+        lambda raised: measure(viewer.page_raised(width, raised), None)
+    )
+    if part and "text-resize" in rec.checks:
+        size = rec.checks["text-resize"].value["size"]
+        part.add(
             width,
-            part,
-            page_as=viewer.page_as,
-            raised=viewer.record_sizes,
-            safe=viewer.safe,
+            resize_faults(base, sized(viewer.record_sizes["text-resize"]), size),
+            ["text-resize"] if base["sizes"] else [],
+        )
+    if icons:
+        raised = viewer.record_sizes["icon-grow"]
+        sized(raised)
+        grown = viewer.page_raised(width, raised).evaluate(
+            rec.growth,
+            {"asked": [i["at"] for i in icons], **page_icons.measures(at.parts)},
+        )
+        size = rec.checks["icon-grow"].value["size"]
+        part.add(
+            width,
+            page_icons.growth_faults(icons, grown, size=size, slack=GROW_SLACK),
+            ["icon-grow"],
         )
     text = {}
     if "spacing" in at.text:
@@ -1149,7 +1449,9 @@ def at_width(viewer, at, width, rec):
         if got is not None:
             text["zoom"] = got
     if "size" in at.text:
-        text["size"] = sized_at(viewer.page_as, at, width, base, raised=viewer.raised)
+        text["size"] = text_faults(
+            base, sized(viewer.raised), grow=at.modes["size"].value
+        )
     return width, looping, base["arts"], faults, part, text
 
 
@@ -1159,7 +1461,7 @@ def run(at, when):
     text = {name: [] for name in at.text}
     rec = Records(at) if at.records else None
     tick = progress.Progress("layout").tick
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         viewer = Viewer(browser, at, rec)
 
         def share(own, some, step):
@@ -1188,7 +1490,7 @@ def run(at, when):
         for n, width in enumerate(shooting, 1):
             page = viewer.page_at(width)
             load_drawn(page, at.url, width, at.heights)
-            path = os.path.join(at.out, f"layout-{width}-{stamp(when)}.png")
+            path = os.path.join(at.out, f"layout-{width}-{conditions.stamp(when)}.png")
             page_shot.save(page, path)
             shots.append(path)
             tick(screenshot=(n, len(shooting)))
@@ -1455,6 +1757,7 @@ def parse(argv):
         metavar="SELECTOR=X,Y,W,H",
         help="an art's element and the focal box its brief declares, in the art file's pixels, that must stay wholly in view",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     focal = []
     for value in at.focal:
@@ -1493,7 +1796,8 @@ def parse(argv):
         probe = siblings.load(HERE, "probe.py")
         try:
             with open(at.parts_file, encoding="utf8") as fh:
-                at.parts = probe.declared_parts(fh.read())[0]
+                selected, nulls = probe.declared_parts(fh.read())
+            at.parts = {**nulls, **selected}
         except OSError as exc:
             p.error(f"cannot read --parts {at.parts_file}: {exc.strerror}")
         except probe.DeclarationError as exc:
@@ -1509,6 +1813,9 @@ def parse(argv):
                     at.checks[name] = mode
         if "phone-width" not in at.checks:
             p.error(f"{at.table} has no phone-width line, which --records needs")
+        for name, needed in READS_LINE:
+            if name in at.checks and needed not in at.checks:
+                p.error(f"{at.table} has no {needed} line, which {name} needs")
     if at.step < 1:
         p.error("--step wants 1 or more")
     wants = f"--heights wants three heights in px, e.g. {','.join(map(str, conditions.HEIGHTS))}"
@@ -1555,6 +1862,8 @@ def main(argv):
         at.unmet.update(rec.unmet)
         swept = [(w, rec.found.get(w, [])) for w in sorted(rec.found)]
         record_runs = ranges(swept, RECORD_KINDS)
+        for view in rec.in_views:
+            record_runs += ranges([view], RECORD_KINDS)
         by_mode = collections.defaultdict(list)
         for r in record_runs:
             by_mode[r["kind"]].append(r)
@@ -1608,6 +1917,7 @@ def main(argv):
             json_path=json_path,
         )
     )
+    print(conditions.shown_line(at))
     if at.records:
         print(record_report(at, record_runs, record_answers))
     lost = [r for rs in text_runs.values() for r in failing(rs, TEXT_KINDS)]

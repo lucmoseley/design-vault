@@ -230,7 +230,7 @@ What a page says and in what order: proof and trust among it. The form is [rules
 ### vault.offer-deadline
 - applies-when: web-surface; every offer, price or availability shown as ending at a time
 - question: Is each deadline real, and shown as a plain end date and time with its time zone, with no ticking countdown, no timer that resets or reappears, and no urgency styling (flashing, red, scarcity badges) on it?
-- answered-by: look
+- answered-by: builder
 - writes: deadline display
 - yields-to: vault.offer-end-date
 - source: Digital Markets, Competition and Consumers Act 2024, Schedule 20, paragraph 7 (in force 6 Apr 2025): "Falsely stating that a product will only be available for a limited time" is banned; the house's no-urgency-theatre line, design-rules-census B49 (design-vault#104 W8); strength: the house's no-urgency line, over law for a false deadline
@@ -291,15 +291,30 @@ What a page says and in what order: proof and trust among it. The form is [rules
 
 ### vault.element-count
 - applies-when: any; every element on the page
-- question: Does every element on the page carry information or a feeling the visitor needs for the page's task, with nothing irrelevant or rarely needed competing with it, rarely used features shown on demand, and nothing the task needs removed to look minimal?
+- question: Does every element on the page carry information or a feeling the visitor needs for the page's task, with nothing irrelevant or rarely needed competing with it, rarely used features shown on demand, and nothing the task needs removed to look minimal; and is each part's text no longer than its job needs, with nothing restated, no method or background prose above or among what the reader came for, and no caveat in the body that changes nothing for them, text the reader came to read (an article, a guide's steps, terms the law requires) passing at its natural length, and a part over its listed length passing where no words are wasted?
 - answered-by: whole-page
 - writes: element count
 - yields-to: none
-- source: NN/g, Fessenden, "Aesthetic and Minimalist Design" (2021), Nielsen's heuristic 8: "Interfaces should not contain information which is irrelevant or rarely needed", and "Every extra unit of information in an interface competes with the relevant units of information"; a design that meets it is "not obligated to be minimalist" (as read Oct 2026); strength: published usability heuristic
+- source: NN/g, Fessenden, "Aesthetic and Minimalist Design" (2021), Nielsen's heuristic 8: "Interfaces should not contain information which is irrelevant or rarely needed", and "Every extra unit of information in an interface competes with the relevant units of information"; a design that meets it is "not obligated to be minimalist" (as read Oct 2026); NN/g, Morkes and Nielsen, "Concise, SCANNABLE, and Objective" (1997): a site written concisely scored 58% higher in measured usability; NN/g, Nielsen, "Progressive Disclosure" (2006): show up front what users frequently need, and designs past two levels "typically have low usability"; A List Apart, van Nues and Overkamp, "Priority Guides" (2018): ask of each topic whether it "should really be on the page at all" (all three as read Dec 2026); no source sets a length for each part of a page, so a brief's listed length is the session's own judgement; strength: published usability heuristic for the elements, one measured study for shorter text, a house inference for which prose is padding
 - era: timeless
 - owner: vault
 - stage: function
-- target: Give the page only the elements its task needs, show rarely used features on demand, and keep everything the task needs however busy it looks.
+- target: Give the page only the elements its task needs, show rarely used features on demand, and keep everything the task needs however busy it looks. Write each part's text no longer than its job needs, using the brief's listed length as a guide: say a thing once, fold method notes, history and background one level down behind a clear control, never past two, and keep in the body only the caveats that change what the reader decides or does, at their shortest, beside what they change. Give text the reader came to read its natural length, and report words you may not change that run long rather than trim them.
 - reasons: design-critique/references/house-principles.md#every-element-earns-its-place
 - ledger: PAG-67
+- status: live
+
+### vault.heading-describes
+- applies-when: web-surface; every heading, new or kept from existing content, and each jump link or tab that names the same section
+- question: Reading the headings alone, can a visitor predict what each section holds, with none implying a condition, audience or scope its section does not have, and each using the project glossary's term where the page's readers use or are taught it, or those readers' own plain word where they do not, and never a word the glossary lists to avoid for that thing unless it is the outside reader's own, a heading that meets all this passing however short it is or however much better it could be worded, and a page with no headings or a project with no glossary passing on that point?
+- answered-by: whole-page
+- writes: heading wording
+- yields-to: none
+- source: WCAG 2.2 SC 2.4.6, Headings and Labels, and its Understanding page (as read Dec 2026): headings are descriptive where provided, so that people can "predict what each section contains", and an inaccurate or unclear one fails; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): specific, in the user's language, and making sense out of context; the implied condition, audience or scope is the house's inference from "inaccurate" and the founder's words on health-and-fitness#380; strength: WCAG 2.2 AA for saying what the section holds, published guidance for the reader's words, a house inference for the implied scope
+- era: timeless
+- owner: vault
+- stage: function
+- target: Name each section by what is in it, so the headings alone tell a visitor where to go. A section everyone needs never sounds meant for some days or some people. Take the term from the project's glossary where this page's readers know it or are being taught it, and the plain word they would say themselves where they are outsiders; keep off the words the glossary avoids, unless one is what those outsiders say. Hold each jump link and tab to the same, and reword a kept heading that fails, or report it where the page's words may not change.
+- reasons: design-critique/references/lists-and-headings.md#what-a-heading-says
+- ledger: OTH-50
 - status: live

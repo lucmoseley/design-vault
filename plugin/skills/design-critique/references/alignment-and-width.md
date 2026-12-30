@@ -12,7 +12,7 @@ Record: `vault.line-length`.
 
 - **Why.** Very long lines tire readers and make the next line hard to find; very short ones break the reading rhythm (Baymard 2022). The 45–75 range was set for a single column of a serif text face at text size (Bringhurst), so other roles take their own: columns narrower (40–50), large text shorter, since it fills the width with fewer characters (USWDS), and short passages are read too briefly for the range to matter (USWDS). The count is of characters as set, so a wide or narrow face is already in it; line height rises with the count by `vault.type-leading`.
 - **Trade-off.** A phone column cannot reach 50 characters at a readable size; a short line beats sideways scrolling (Typography Handbook 2026), so the floor lifts there.
-- **Clash.** Butterick allows 45–90 and WCAG's AAA ceiling is 80; the house holds body text to Baymard's 50–75, inside both. Typography Handbook wants captions at 35–50 where USWDS lets them run longer; the house sets only WCAG's 80 ceiling on them, and its three-line bound for a short passage follows USWDS's "captions of fewer than three lines" loosely. Butterick keeps the range on small screens by scaling size and width together; the house leaves size to `vault.type-size` and lets the phone line run short.
+- **Clash.** Butterick allows 45–90 and WCAG's AAA ceiling is 80; the house holds body text to Baymard's 50–75, inside both. Typography Handbook wants captions at 35–50 where USWDS lets them run longer; the house sets only WCAG's 80 ceiling on them, and its three-line bound for a short passage follows USWDS's "captions of fewer than three lines" loosely. Butterick keeps the range on small screens by scaling size and width together; the house leaves size to `vault.type-size` and lets the phone line run short. `vault.content-width` asks a long page of like items to fill a wide window: the range caps each column, so the page meets both with more columns, never with one narrow layout.
 
 ### Cap the measure in a font-relative unit
 
@@ -74,9 +74,10 @@ Record: `vault.side-indent`.
 
 Record: `vault.content-width`.
 
-- **Why.** Uncapped content on a wide screen stretches text lines and pulls related parts apart (Atlassian). A reading page caps narrower to hold the line length; dashboards and directories need more room; a board or canvas needs all of it (Atlassian). Footer bands at one width read as one footer (USWDS). An empty state's text sits on six grid columns, or four in a narrow container (Atlassian).
+- **Why.** Uncapped content on a wide screen stretches text lines and pulls related parts apart (Atlassian). A page of continuous prose caps narrower to hold the line length; dashboards and directories need more room; a board or canvas needs all of it (Atlassian). Footer bands at one width read as one footer (USWDS). An empty state's text sits on six grid columns, or four in a narrow container (Atlassian).
+- **Why a floor.** A long page costs the reader scrolling, and a condensed layout keeps related content in one view (NN/g, 2023). Prose cannot use the width, since its lines would run too long, but a list, steps, a reference or repeated blocks can: in grid columns, or beside an index or pane. A list set in CSS text columns taller than the screen makes the reader scroll back up (`vault.text-columns`). The floor is the founder's ruling (health-and-fitness#959); no source read gives a pixel figure for it, so it takes the default page's.
 - **Trade-off.** A cap leaves empty sides on a very wide screen; a page of wide data may need the cap raised, as GOV.UK allows.
-- **Clash.** The house takes the range of design systems' values, not one system's number. A project's rules file may set its own.
+- **Clash.** The house takes the range of design systems' values, not one system's number. NN/g argues against stretched content as well as sparse: fill the width with more columns, not wider gaps or longer lines. A project's rules file may set its own.
 
 ### Capped blocks sit centred
 
@@ -99,14 +100,22 @@ Records: `vault.alignment-lines`, `vault.alignment-break`, `vault.alignment-line
 Records: `vault.optical-alignment`, `vault.optical-icon`.
 
 - **Why.** The eye aligns what it sees, not the boxes: a padded column's text sits lower than its box, and an icon's shape rarely fills its frame (Refactoring UI, Krehel).
-- **Trade-off.** Optical fixes are by eye, so no script can check them; this record is answered by look, on the render.
+- **Trade-off.** A script reads only the padded column's text offset; an icon's balance is by eye, so `vault.optical-icon` is judged by eye, on the render.
 - **Clash.** None: `vault.alignment-lines` places top-level containers on the grid, and this record aligns the content inside them.
+
+### The top line of side-by-side panes
+
+Record: `vault.pane-top-line`.
+
+- **Why.** Panes set side by side are read as one row, so a pane level with its neighbour's page title reads as belonging to the title, not to the content it describes (Refactoring UI moves a sidebar down to the list's content; Apple HIG titles a split view once, above the whole).
+- **Trade-off.** A title spanning both panes takes height from the pane, which may then scroll sooner.
+- **Clash.** None.
 
 ### Table alignment
 
 Record: `vault.table-align`.
 
-- **Why.** Right-aligned numbers at one precision put units under units, so magnitude can be compared down a column (Rutter, GOV.UK); `vault.figures` gives them the tabular figures that keep digits in line. Text reads best from a fixed left edge, in a table as anywhere. A heading aligned as its data sits over it. USWDS gives no right alignment to figures nobody adds up, such as a phone number or a date.
+- **Why.** Right-aligned numbers at one precision put units under units, so magnitude can be compared down a column (Rutter, GOV.UK); `vault.figures` gives them the tabular figures that keep digits in line. Text reads best from a fixed left edge, in a table as anywhere. A heading aligned as its data sits over it. USWDS gives no right alignment to figures nobody adds up, such as a phone number or a date. A dash, N/A or label standing where a number would be sits at the numbers' edge, so the column keeps one edge; a house reading.
 - **Trade-off.** Decimal alignment has no dependable CSS yet (Rutter); padding values to one precision does the same job.
 - **Clash.** Butterick allows a heading aligned against its data where it looks better, and right-aligns invoice numbers; the house follows Rutter, GOV.UK and MDN for headings, and leaves IDs to the project.
 
@@ -114,6 +123,6 @@ Record: `vault.table-align`.
 
 Record: `vault.table-width`.
 
-- **Why.** A table is scanned down columns, not read along lines, so the prose line length does not bind it (Rutter). On a narrow screen, number tables read best scrolled sideways and directory lists stacked (USWDS).
-- **Trade-off.** A sideways scroll hides columns; keeping columns few avoids it (USWDS).
+- **Why.** A table is scanned down columns, not read along lines, so the prose line length does not bind it (Rutter). A column is sized by its data (Rutter), so a block set beside a table that makes its cells wrap takes room the data needed; calling that wrap a fault is a house reading. No source limits row height, so none is set. On a narrow screen, number tables read best scrolled sideways and directory lists stacked (USWDS).
+- **Trade-off.** A sideways scroll hides columns; keeping columns few avoids it (USWDS). The block that sat beside the table goes above or below it, pushing one of the two down.
 - **Clash.** `vault.reflow` forbids page-level sideways scroll, so the table scrolls inside its own box.

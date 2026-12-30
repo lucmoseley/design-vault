@@ -1,6 +1,5 @@
 import collections
 import concurrent.futures
-import contextlib
 import json
 import os
 import pathlib
@@ -49,9 +48,12 @@ sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
 style = siblings.load(SCRIPTS, "check-style.py")
+runner = siblings.load(SCRIPTS, "runner.py")
+conditions = siblings.load(SCRIPTS, "conditions.py")
 RAN = {}
 KEYS = {}
 WORK = []
+BROWSER = None
 
 
 def check(page, out):
@@ -88,6 +90,8 @@ def setUpModule():
             got = json.load(fh)
         RAN[name] = (proc, got["findings"])
         KEYS[name] = list(got)
+    global BROWSER
+    BROWSER = unittest.enterModuleContext(runner.chromium())
 
 
 def tearDownModule():
@@ -111,10 +115,14 @@ def read_records():
     return records
 
 
-def table_ids():
+def table_ids(*, sized=True):
     with open(TABLE, encoding="utf8") as fh:
         blocks = style.parse(fh.read())
-    return list(dict.fromkeys(r.id for b in blocks for r in b.rules))
+    return list(
+        dict.fromkeys(
+            r.id for b in blocks if sized or b.kind != "sizes" for r in b.rules
+        )
+    )
 
 
 class Pages(unittest.TestCase):
@@ -142,7 +150,8 @@ class Pages(unittest.TestCase):
         self.assertEqual(proc.returncode, 1, proc.stderr)
         by_id = {f["id"]: f for f in found}
         self.assertEqual(sorted(by_id), sorted(table_ids()))
-        for rid, f in by_id.items():
+        for rid in table_ids(sized=False):
+            f = by_id[rid]
             with self.subTest(rid):
                 self.assertEqual(f["answer"], "fail")
                 subjects = [m["subject"] for m in f["misses"]]
@@ -232,6 +241,9 @@ class Pages(unittest.TestCase):
         self.assertIn("--widths wants LOW-HIGH within", proc.stderr)
 
 
+DARK = "@media (prefers-color-scheme: dark) { body { background: #111 } %s }"
+
+
 def paged(body, css=""):
     return (
         '<!doctype html><html lang="en"><meta charset="utf-8"><title>Page</title>'
@@ -258,15 +270,19 @@ AT_THE_CUT_OFF = {
     "japanese": "朝食は7時から10時まで食堂で出します",
 }
 UNDER_40_A_LINE = "body { font: 16px/1.5 monospace }"
+HELD_IN = {
+    "figcaption": '<figure><figcaption id="in">%s</figcaption></figure>',
+    "caption": '<table style="width: 100%%"><caption id="in">%s</caption><tr><td>Loft</td></tr></table>',
+    "dt": '<dl><dt id="in">%s</dt><dd>Loft</dd></dl>',
+    "td": '<table><tr><td id="in">%s</td></tr></table>',
+    "th": '<table><tr><th id="in">%s</th></tr></table>',
+}
 
 
 class RecordsOnAPage(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        stack = contextlib.ExitStack()
-        cls.addClassCleanup(stack.close)
-        cls.browser = stack.enter_context(style.runner.chromium())
-        cls.folder = pathlib.Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        cls.folder = pathlib.Path(cls.enterClassContext(tempfile.TemporaryDirectory()))
 
     def finding(
         self,
@@ -291,7 +307,7 @@ class RecordsOnAPage(unittest.TestCase):
             if headers is None or b.header in headers
         ]
         ran, _ = style.run(
-            self.browser,
+            BROWSER,
             page.as_uri(),
             [b for b in blocks if b.rules],
             widths=list(widths),
@@ -302,6 +318,203 @@ class RecordsOnAPage(unittest.TestCase):
         )
         (found,) = style.for_every([rid], style.merged(ran))
         return found
+
+    def answers(self, rid, cases):
+        for (css, body), answer in cases.items():
+            with self.subTest(css=css, body=body):
+                got = self.finding(rid, body, css=css, widths=(320, 1024))
+                self.assertEqual(got["answer"], answer, got)
+
+    def test_a_breakpoint_is_in_em_or_rem_unless_its_layout_is_of_images_795(self):
+        text = '<div class="a">Quiet rooms</div>'
+        image = '<div class="a"><img alt="" width="9" height="9"></div>'
+        rule = "{ .a { margin: 0 } }"
+        self.answers(
+            "vault.breakpoint-unit",
+            {
+                (f"@media (min-width: 40em) {rule}", text): "pass",
+                (f"@media (width >= 40rem) {rule}", text): "pass",
+                (f"@media (min-width: 640px) {rule}", text): "fail",
+                (f"@media (width >= 640px) {rule}", text): "fail",
+                (f"@media (max-height: 480px) {rule}", text): "fail",
+                (f"@container (min-width: 640px) {rule}", text): "fail",
+                (f"@media (min-width: 640px) {rule}", image): "no match",
+                (f"@media (min-width: 640px) {rule}", "<p>Prose</p>"): "fail",
+                (f"@media (min-resolution: 2dppx) {rule}", text): "no match",
+            },
+        )
+
+    def test_a_sheets_own_media_attribute_is_a_breakpoint_795(self):
+        sheet = '<style media="(min-width: {})">p {{ margin: 0 }}</style><p>Prose</p>'
+        self.answers(
+            "vault.breakpoint-unit",
+            {("", sheet.format("640px")): "fail", ("", sheet.format("40em")): "pass"},
+        )
+
+    def test_a_red_or_green_link_in_words_is_underlined_whatever_its_shade_960(self):
+        words = '<p>Read the <a href="#a">guide</a> first.</p>'
+        self.answers(
+            "vault.link-red-green",
+            {
+                ("a { color: #b91c1c; text-decoration: none }", words): "fail",
+                ("a { color: #15803d; text-decoration: none }", words): "fail",
+                ("a { color: #15803d }", words): "pass",
+                (
+                    "a { color: #b91c1c; text-decoration: none; border-bottom: 1px solid }",
+                    words,
+                ): "pass",
+                (
+                    "a { color: #b91c1c; text-decoration: none; background: linear-gradient(red, red) 0 100% / 100% 1px no-repeat }",
+                    words,
+                ): "not judged",
+                (
+                    "a { color: #b91c1c; text-decoration: underline transparent }",
+                    words,
+                ): "fail",
+                (
+                    "a { color: #b91c1c; text-decoration: none; box-shadow: 0 1px 0 0 }",
+                    words,
+                ): "not judged",
+                (
+                    "a { color: #b91c1c; text-decoration: none; box-shadow: inset 0 -1px 0 }",
+                    words,
+                ): "not judged",
+                ("a { color: #1d4ed8; text-decoration: none }", words): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none; border: 1px solid }",
+                    words,
+                ): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none }",
+                    '<p><a href="#a">Guide</a></p>',
+                ): "no match",
+                (
+                    "a { color: #b91c1c; text-decoration: none }",
+                    "<nav>Go to " + words + "</nav>",
+                ): "no match",
+            },
+        )
+
+    def test_a_link_underline_is_one_solid_line_1px_to_a_tenth_em_960(self):
+        words = '<p style="font-size: 20px">Read the <a href="#a">guide</a>.</p>'
+        self.answers(
+            "vault.link-underline-weight",
+            {
+                ("", words): "pass",
+                ("a { text-decoration-thickness: max(1px, 0.07em) }", words): "pass",
+                ("a { text-decoration-thickness: 10% }", words): "pass",
+                ("a { text-decoration-thickness: from-font }", words): "pass",
+                ("a { text-decoration-thickness: 0.12em }", words): "fail",
+                ("a { text-decoration-thickness: 0.5px }", words): "fail",
+                ("a { text-decoration-style: dotted }", words): "fail",
+                ("a { text-decoration: none }", words): "no match",
+                (
+                    "a { text-decoration: none; border-bottom: 1px dashed }",
+                    words,
+                ): "fail",
+                (
+                    "a { text-decoration: none; display: inline-block; background: #3498db; border-bottom: 3px solid }",
+                    words,
+                ): "no match",
+                (
+                    "a { text-decoration-thickness: 4px }",
+                    '<nav><a href="#a">Rooms</a></nav>',
+                ): "no match",
+            },
+        )
+
+    def test_a_link_underline_sits_a_tenth_to_a_quarter_em_down_960(self):
+        words = '<p style="font: 20px sans-serif">Read the <a href="#a">guide</a>.</p>'
+        self.answers(
+            "vault.link-underline-offset",
+            {
+                ("", words): "fail",
+                ("a { text-underline-offset: 0.15em }", words): "pass",
+                ("a { text-underline-offset: 15% }", words): "pass",
+                ("a { text-underline-offset: 0.05em }", words): "fail",
+                ("a { text-underline-offset: 0.3em }", words): "fail",
+                ("a { text-underline-position: from-font }", words): "pass",
+                (
+                    "a { text-underline-position: from-font; text-underline-offset: 2px }",
+                    words,
+                ): "not judged",
+                ("a { text-underline-position: under }", words): "pass",
+                (
+                    "a { text-underline-position: under; text-underline-offset: 4px }",
+                    words,
+                ): "fail",
+                (
+                    "a { text-decoration: none; border-bottom: 1px solid; padding-bottom: 4px }",
+                    words,
+                ): "fail",
+            },
+        )
+
+    def test_a_full_height_section_is_in_svh_or_dvh_795(self):
+        box = '<section class="a">Rooms</section>'
+        self.answers(
+            "vault.full-height",
+            {
+                (".a { min-height: 100svh }", box): "pass",
+                (
+                    ".a { display: none } @media (min-width: 64em) { .a { display: block; height: 100vh } }",
+                    box,
+                ): "no match",
+                (".a { height: 100dvh }", box): "pass",
+                (".a { min-height: 100vh }", box): "fail",
+                (".a { height: 100lvh }", box): "fail",
+                (".a { height: calc(100vh - 4rem) }", box): "fail",
+                (":root { --full: 100vh } .a { min-height: var(--full) }", box): "fail",
+                (".a { min-height: 100vh; min-height: 100svh }", box): "pass",
+                (".a { min-height: 50vh }", box): "no match",
+            },
+        )
+
+    def test_a_fixed_font_size_is_in_rem_em_or_percent_795(self):
+        text = '<p class="a">Prose</p>'
+        self.answers(
+            "vault.font-unit",
+            {
+                (".a { font-size: 1.125rem }", text): "pass",
+                (".a { font-size: 110% }", text): "pass",
+                (".a { font-size: 18px }", text): "fail",
+                (".a { font-size: 13.5pt }", text): "fail",
+                (".a { font: 18px/1.5 serif }", text): "fail",
+                (":root { --body: 18px } .a { font-size: var(--body) }", text): "fail",
+                (
+                    ":root { --body: 16px } .a { font-size: calc(var(--body) * 1.125) }",
+                    text,
+                ): "fail",
+                (".a { font-size: calc(1rem + 2px) }", text): "pass",
+                (":root { --body: 1rem } .a { font-size: var(--body) }", text): "pass",
+                ("@media print { .a { font-size: 12pt } }", text): "no match",
+                (".a { font-size: clamp(16px, 4vw, 20px) }", text): "no match",
+                (".a { font-size: 18px }", '<p class="a"></p>'): "no match",
+            },
+        )
+
+    def test_the_root_size_is_left_alone_or_no_smaller_795(self):
+        sizes = {
+            "": "pass",
+            "100%": "pass",
+            "112.5%": "pass",
+            "1.125em": "pass",
+            "clamp(1rem, 0.9rem + 0.5vw, 1.25rem)": "pass",
+            "62.5%": "fail",
+            "99%": "fail",
+            "0.9em": "fail",
+            "16px": "fail",
+            "1.2vw": "fail",
+            "clamp(1rem, 2vw, 1.25rem)": "fail",
+            "clamp(0.8rem, 0.5rem + 1vw, 1.25rem)": "fail",
+        }
+        self.answers(
+            "vault.root-size",
+            {
+                (size and f"html {{ font-size: {size} }}", "<p>Prose</p>"): answer
+                for size, answer in sizes.items()
+            },
+        )
 
     def missed(self, rid, body, **given):
         found = self.finding(rid, body, **given)
@@ -919,7 +1132,7 @@ class RecordsOnAPage(unittest.TestCase):
             f'<div class="card"><p id="{n}">{text * 6}</p></div>' for n in "abc"
         )
         with open(TABLE, encoding="utf8") as fh:
-            narrow = re.search(r"vault\.hyphens-body .* measure < (\d+)", fh.read())[1]
+            narrow = re.search(r"define \$hyphenate-under = < (\d+)", fh.read())[1]
         css = (
             "body { margin: 0; font: 16px/1.5 monospace } p { margin: 0; hyphens: manual }"
             " .row { display: grid } .card { container-type: inline-size }"
@@ -1081,8 +1294,8 @@ class RecordsOnAPage(unittest.TestCase):
                 "a captioned figure and table",
                 f'<ul><li id="w">Now<figure><figcaption>{TALE}</figcaption></figure>'
                 f"<table><caption>{TALE}</caption><tr><th>{TALE}</th></tr>"
-                f"<tr><td>{TALE}</td></tr></table></li></ul>",
-                [],
+                f'<tr><td id="in">{TALE}</td></tr></table></li></ul>',
+                ["td#in"],
             ),
             (
                 "a quotation nested in an item",
@@ -1199,6 +1412,231 @@ class RecordsOnAPage(unittest.TestCase):
                     ("fail" if want else "pass", want),
                 )
 
+    def test_centred_text_is_judged_in_a_caption_a_term_and_a_cell_932(self):
+        short = "Quiet rooms by the sea"
+        for tag, body in HELD_IN.items():
+            for text, align, want in (
+                (TALE, "center", ("fail", [f"{tag}#in"])),
+                (short, "center", ("pass", [])),
+                (TALE, "start", ("pass", [])),
+            ):
+                with self.subTest(tag, text=text, align=align):
+                    got = self.missed(
+                        "vault.centred-text",
+                        f'<p style="text-align: center">{short}</p>{body % text}',
+                        css=f"#in {{ text-align: {align} }}",
+                    )
+                    self.assertEqual(got, want)
+        for tag in ("caption", "th"):
+            with self.subTest(tag, align="the browser's own"):
+                got = self.missed("vault.centred-text", HELD_IN[tag] % TALE)
+                self.assertEqual(got, ("fail", [f"{tag}#in"]))
+
+    def test_hyphens_are_judged_in_a_cell_of_text_and_no_caption_or_term_932(self):
+        cell = HELD_IN["td"]
+        narrow = cell % TALE
+        wide = cell % f"{TALE} {TALE}"
+        auto = "hyphens: auto"
+        justify = "text-align: justify"
+        no_lang = "<script>document.documentElement.removeAttribute('lang')</script>"
+        for name, body, css, width, want in (
+            ("a narrow cell", narrow, "", 320, ["td#in"]),
+            ("a narrow hyphenated cell", narrow, auto, 320, []),
+            ("a cell in no language", narrow + no_lang, auto, 320, ["td#in"]),
+            ("a wide hyphenated cell", wide, auto, 640, ["td#in"]),
+            ("a wide cell", wide, "", 640, []),
+            (
+                "a justified phrase",
+                cell % "Quiet rooms by the sea",
+                justify,
+                320,
+                ["td#in"],
+            ),
+            ("a justified figure", cell % "020 7946 0018", justify, 320, []),
+            *(
+                (tag, HELD_IN[tag] % TALE, "", 320, [])
+                for tag in ("figcaption", "caption", "dt", "th")
+            ),
+        ):
+            with self.subTest(name):
+                _, got = self.missed(
+                    "vault.hyphens-body",
+                    body,
+                    css=f"{UNDER_40_A_LINE} #in {{ {css} }}",
+                    widths=(width,),
+                )
+                self.assertEqual(got, want)
+
+    def test_line_height_is_judged_in_a_term_and_a_cell_that_wrap_932(self):
+        two = "Quiet rooms a short walk from the harbour"
+        for tag in ("dt", "td", "th"):
+            for name, text, height, lang, missed in (
+                ("three tight lines", TALE, 0.9, "en", True),
+                ("three loose lines", TALE, 1.7, "en", True),
+                ("three lines in the band", TALE, 1.5, "en", False),
+                ("two tight lines", two, 1.2, "en", True),
+                ("two lines", two, 1.35, "en", False),
+                ("two lines of German", two, 1.35, "de", True),
+                ("two open lines of German", two, 1.45, "de", False),
+                ("three lines of German", TALE, 1.5, "de", True),
+                ("three open lines of German", TALE, 1.6, "de", False),
+                ("one tight line", "Quiet rooms", 1, "en", False),
+            ):
+                with self.subTest(tag, text=name):
+                    _, got = self.missed(
+                        "vault.type-leading",
+                        f'<div lang="{lang}">{HELD_IN[tag] % text}</div>',
+                        css=f"{UNDER_40_A_LINE} dd {{ line-height: 1.6 }} #in {{ line-height: {height} }}",
+                    )
+                    self.assertEqual(set(got), {f"{tag}#in"} if missed else set())
+
+    def test_a_wide_cells_line_height_takes_the_band_of_its_measure_932(self):
+        for tag in ("dt", "td", "th"):
+            for width, height, want in (
+                (500, 1.35, {f"{tag}#in"}),
+                (500, 1.5, set()),
+                (500, 1.65, {f"{tag}#in"}),
+                (800, 1.35, {f"{tag}#in"}),
+                (800, 1.65, set()),
+                (800, 1.75, {f"{tag}#in"}),
+            ):
+                with self.subTest(tag, width=width, height=height):
+                    got = self.finding(
+                        "vault.type-leading",
+                        HELD_IN[tag] % f"{TALE} {TALE}",
+                        css=f"{UNDER_40_A_LINE} #in {{ line-height: {height} }}",
+                        widths=(width,),
+                    )
+                    self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_the_block_that_sets_a_cells_text_is_the_one_judged_932(self):
+        for rid, outer, inner in (
+            ("vault.centred-text", "text-align: center", "text-align: left"),
+            ("vault.hyphens-body", "hyphens: manual", "hyphens: auto"),
+            ("vault.type-leading", "line-height: 1.1", "line-height: 1.5"),
+        ):
+            for name, on_cell, on_block, want in (
+                ("a block set right in a cell set wrong", outer, inner, set()),
+                ("a block set wrong in a cell set right", inner, outer, {"div#set"}),
+            ):
+                with self.subTest(rid, case=name):
+                    block = f'<div id="set" style="{on_block}"><b>{TALE}</b></div>'
+                    got = self.finding(
+                        rid,
+                        HELD_IN["td"] % block,
+                        css=f"{UNDER_40_A_LINE} #in {{ {on_cell} }}",
+                    )
+                    self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_short_lines_stacked_in_a_cell_are_no_passage_932(self):
+        stacks = {
+            "blocks": "<div>12</div><div>£90</div><div>2 nights</div><div>3 left</div>",
+            "breaks": "Mon<br>Tue<br>Wed<br>Thu<br>Fri",
+        }
+        css = f"{UNDER_40_A_LINE} #in {{ text-align: center; line-height: 1.1 }}"
+        for tag in ("dt", "td", "th"):
+            for name, text in stacks.items():
+                for rid in ("vault.centred-text", "vault.type-leading"):
+                    with self.subTest(tag, text=name, rid=rid):
+                        got = self.finding(rid, HELD_IN[tag] % text, css=css)
+                        self.assertEqual(got["misses"], [])
+
+    def test_a_wrapper_in_a_cell_is_judged_wherever_the_table_or_figure_sits_932(self):
+        wrapper = f'<span id="set">{TALE} {TALE}</span>'
+        css = f"{UNDER_40_A_LINE} #set {{ display: block; text-align: center; line-height: 1.1 }}"
+        for around in ("<ul><li>%s</li></ul>", "<blockquote>%s</blockquote>"):
+            for tag, held in HELD_IN.items():
+                for rid, judged in (
+                    ("vault.centred-text", HELD_IN),
+                    ("vault.type-leading", ("dt", "td", "th")),
+                    ("vault.hyphens-body", ("td",)),
+                ):
+                    with self.subTest(tag, around=around, rid=rid):
+                        _, got = self.missed(rid, around % held % wrapper, css=css)
+                        self.assertEqual("span#set" in got, tag in judged, got)
+
+    def test_a_cells_own_text_and_its_block_are_each_judged_932(self):
+        for own, inner, want in ((1.1, 1.5, {"td#in"}), (1.5, 1.1, {"div#set"})):
+            with self.subTest(own=own, inner=inner):
+                block = f'{TALE}<div id="set" style="line-height: {inner}">{TALE} {TALE}</div>'
+                got = self.finding(
+                    "vault.type-leading",
+                    HELD_IN["td"] % block,
+                    css=f"{UNDER_40_A_LINE} #in {{ line-height: {own} }}",
+                )
+                self.assertEqual({m["subject"] for m in got["misses"]}, want)
+
+    def test_two_short_passages_in_a_cell_are_not_one_long_one_932(self):
+        two = "We rose at dawn and walked the long road down"
+        css = f"{UNDER_40_A_LINE} #in {{ line-height: 1.7; hyphens: manual }}"
+        for tag in ("dt", "td", "th"):
+            for rid in ("vault.type-leading", "vault.hyphens-body"):
+                with self.subTest(tag, rid=rid):
+                    got = self.finding(rid, HELD_IN[tag] % f"{two}<br>{two}", css=css)
+                    self.assertEqual(got["misses"], [])
+
+    def test_text_a_cell_holds_under_another_name_is_not_the_cells_932(self):
+        prose = {"p", "li", "dd", "blockquote"}
+        headings = {"h1", "h2", "h3", "h4", "h5", "h6"}
+        captions, cells = {"figcaption", "caption"}, {"dt", "th"}
+        inside = {"li": "<ul>%s</ul>", "dd": "<dl>%s</dl>", "dt": "<dl>%s</dl>"}
+        inside |= {"th": "<table><tr>%s</tr></table>", "caption": "<table>%s</table>"}
+        inside |= {"figcaption": "<figure>%s</figure>"}
+        held = "".join(
+            inside.get(name, "%s")
+            % f'<{name} id="own-{name}">{TALE} {TALE}<span id="set-{name}">{TALE} {TALE}</span></{name}>'
+            for name in sorted(
+                prose | headings | captions | cells | {"pre", "code", "button"}
+            )
+        )
+        held += f'<div role="button" id="own-role">{TALE}<span id="set-role">{TALE}</span></div>'
+        css = f"{UNDER_40_A_LINE} #in * {{ line-height: 1.1; text-align: center; white-space: normal }}"
+        for rid, own, wrapped in (
+            ("vault.centred-text", prose | captions | cells, captions | cells),
+            ("vault.type-leading", prose | headings | captions | cells, cells),
+            ("vault.hyphens-body", prose, set()),
+        ):
+            with self.subTest(rid):
+                _, got = self.missed(
+                    rid, HELD_IN["td"] % held, css=f"{css} span {{ display: block }}"
+                )
+                names = {n.split("#")[-1] for n in got}
+                self.assertEqual(
+                    names, {f"own-{n}" for n in own} | {f"set-{n}" for n in wrapped}
+                )
+
+    def test_a_cell_with_no_words_to_hyphenate_is_not_asked_to_932(self):
+        for name, text in (
+            (
+                "an email address",
+                "bookings@harbour-rooms.example " * 5,
+            ),
+            ("a word after an address", "bookings@harbour-rooms.example tel " * 5),
+            ("account numbers", "GB29 NWBK 6016 1331 9268 19 " * 5),
+            ("a command", f"<code>{TALE}</code>"),
+            ("a command after a word", f"Type <code>{TALE}</code> here"),
+            ("Japanese", "朝食は七時から十時まで食堂で出します。" * 6),
+            ("Arabic", "يقدم الإفطار حتى الظهر في القاعة " * 6),
+        ):
+            with self.subTest(name):
+                got = self.finding(
+                    "vault.hyphens-body",
+                    HELD_IN["td"] % text,
+                    css=f"{UNDER_40_A_LINE} #in {{ overflow-wrap: anywhere }}",
+                )
+                self.assertEqual(got["misses"], [])
+
+    def test_a_caption_of_many_lines_keeps_the_caption_line_height_932(self):
+        for tag in ("figcaption", "caption"):
+            for height, want in ((1.35, []), (1.5, [f"{tag}#in"])):
+                with self.subTest(tag, height=height):
+                    _, got = self.missed(
+                        "vault.type-leading",
+                        HELD_IN[tag] % TALE,
+                        css=f"#in {{ line-height: {height} }}",
+                    )
+                    self.assertEqual(got, want)
+
     def test_a_wrappers_alignment_is_not_counted_beside_its_paragraphs_874(self):
         for align, want in (("start", "pass"), ("end", "fail")):
             with self.subTest(align):
@@ -1312,9 +1750,1153 @@ class RecordsOnAPage(unittest.TestCase):
                 )
                 self.assertEqual(misses, want)
 
+    def test_a_column_is_judged_on_the_text_it_draws_and_the_edge_it_sits_at_936(self):
+        sr = "position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"
+        css = (
+            ":where(th, td:not([align])) { text-align: start } .n { text-align: end }"
+            f" .r {{ text-align: right }} .l {{ text-align: left }} .sr {{ {sr} }}"
+        )
+        head = "<tr><th>Room</th><th class=n>Price</th></tr>"
+        price = "<tr><td>Garden</td><td class=n>£40</td></tr>"
+
+        def cell(text, side="n"):
+            return f'{head}{price}<tr><td>Attic</td><td class="{side}" id="c">{text}</td></tr>'
+
+        column = ["table#t column 2"]
+
+        def column_of(*cells):
+            return head + "".join(
+                f'<tr><td>Attic</td><td class="n">{text}</td></tr>' for text in cells
+            )
+
+        for name, body, want, *direction in (
+            ("a zero-width space", cell("&#8203;", ""), []),
+            ("a soft hyphen", cell("&shy;", ""), []),
+            ("visually-hidden text", cell('<span class="sr">none</span>', ""), []),
+            (
+                "hidden text",
+                cell('<span style="visibility: hidden">none</span>', ""),
+                [],
+            ),
+            (
+                "a number beside visually-hidden text",
+                cell('£55<span class="sr"> a night</span>', ""),
+                ["td#c", *column],
+            ),
+            ("a dash", cell("&mdash;"), []),
+            ("N/A", cell("N/A"), []),
+            ("a word", cell("Free"), []),
+            ("a dash set against its numbers", cell("&mdash;", ""), column),
+            (
+                "a label in a number column",
+                "<tr><th>Item</th><th>Note</th><th class=n>Rate</th><th class=n>Amount</th></tr>"
+                "<tr><td>Bed</td><td>Twin</td><td class=n>£40</td><td class=n>£80</td></tr>"
+                "<tr><td colspan=2></td><td class=n>Total</td><td class=n>£80</td></tr>",
+                [],
+            ),
+            (
+                "a text cell right-aligned in a text column",
+                f'{head}{price}<tr><td class="n" id="c">Attic</td><td class=n>£40</td></tr>',
+                ["td#c", "table#t column 1"],
+            ),
+            (
+                "a word across a text and a number column",
+                f'{head}{price}<tr><td class="n" colspan="2" id="c">Attic</td></tr>',
+                ["td#c"],
+            ),
+            (
+                "a left heading over cells at the start",
+                "<tr><th class=l>Room</th></tr><tr><td>Attic</td></tr>",
+                [],
+            ),
+            ("right and end", cell("£55", "r"), []),
+            (
+                "a zero-width space inside a number",
+                cell("£5&#8203;5", ""),
+                ["td#c", *column],
+            ),
+            ("text at no size", cell('<span style="font-size: 0">x</span>', ""), []),
+            (
+                "text set off the page",
+                cell('<div style="text-indent: -9999px">x</div>', ""),
+                [],
+            ),
+            (
+                "the body of a closed details",
+                cell("<details><summary>£55</summary>a night</details>", ""),
+                ["td#c", *column],
+            ),
+            (
+                "a number in a box of no display",
+                cell('<span style="display: contents">£55</span>', ""),
+                ["td#c", *column],
+            ),
+            ("numbers in two blocks", cell("<div>4</div><div>0</div>", ""), column),
+            (
+                "a text column with one number",
+                '<tr><td class=n id="a">Gas</td></tr><tr><td class=n>3</td></tr><tr><td class=n id="b">Yes</td></tr>',
+                ["td#a", "td#b"],
+            ),
+            (
+                "two numbers beside Free and N/A",
+                column_of("£40", "£50", "Free", "N/A"),
+                [],
+            ),
+            ("two dashes under one price", column_of("£40", "&mdash;", "&mdash;"), []),
+            (
+                "a word across a number column",
+                column_of("£40", "&mdash;") + "<tr><td colspan=2>Upstairs</td></tr>",
+                [],
+            ),
+            (
+                "two heading rows over a number column",
+                "<tr><th>Stay</th><th class=n>Per night</th></tr>"
+                + column_of("£40", "&mdash;"),
+                [],
+            ),
+            ("a dash under a bare thousand", column_of("1200", "&mdash;"), []),
+            ("a dash under a unit", column_of("12 kg", "&mdash;"), []),
+            ("a dash under another currency", column_of("40 €", "&mdash;"), []),
+            *(
+                (f"a dash under {amount}", column_of(amount, "&mdash;"), [])
+                for amount in (
+                    "1&nbsp;200",
+                    "45 mins",
+                    "2 nights",
+                    "US$40",
+                    "CHF 40",
+                    "40&deg;C",
+                    "10:30",
+                    "£40/night",
+                    "£40.00*",
+                    "(£40)",
+                    "-40%",
+                )
+            ),
+            (
+                "a word under dates",
+                '<tr><td class=n>3 Jan</td></tr><tr><td class=n>4 Feb</td></tr><tr><td class=n id="c">TBC</td></tr>',
+                ["td#c"],
+            ),
+            (
+                "text of its own direction set left",
+                "<tr><td class=l>Anna Reid</td></tr><tr><td class=l dir=auto>&#1513;&#1500;&#1493;&#1501;</td></tr>",
+                [],
+            ),
+            (
+                "a heading opposite a number of its own direction",
+                "<tr><th class=l>Price</th></tr><tr><td class=n dir=ltr>40</td></tr>",
+                ["table#t column 1"],
+                "rtl",
+            ),
+            (
+                "numbers at the start, right to left",
+                "<tr><th>Price</th></tr><tr><td>£40</td></tr>",
+                [],
+                "rtl",
+            ),
+            (
+                "text past the left of a right-to-left box",
+                '<tr><td class=l id="c"><div style="position: absolute; left: -3000px; width: 3500px; text-align: left">Attic</div></td></tr>',
+                ["td#c"],
+                "rtl",
+            ),
+            (
+                "text of its own direction",
+                "<tr><td>Anna Reid</td></tr><tr><td dir=auto>&#1513;&#1500;&#1493;&#1501;</td></tr>",
+                [],
+            ),
+            (
+                "an align of center",
+                '<tr><td align="center">4 2</td></tr><tr><td style="text-align: center">4 2</td></tr>',
+                [],
+            ),
+            (
+                "align attributes",
+                '<tr><td align="left">Garden</td><td align="right">£40</td></tr>'
+                "<tr><td>Attic</td><td class=n>£55</td></tr>",
+                [],
+            ),
+            (
+                "left against start, right to left",
+                "<tr><th class=l>Room</th></tr><tr><td>Attic</td></tr>",
+                ["table#t column 1"],
+                "rtl",
+            ),
+            (
+                "words all set left, right to left",
+                '<tr><td class=l id="c">Attic</td></tr>',
+                ["td#c"],
+                "rtl",
+            ),
+            (
+                "numbers at the end, right to left",
+                "<tr><th class=l>Price</th></tr><tr><td class=l>£40</td></tr><tr><td class=n>£55</td></tr>",
+                [],
+                "rtl",
+            ),
+        ):
+            with self.subTest(name):
+                _, misses = self.missed(
+                    "vault.table-align",
+                    f'<table id="t" dir="{(direction or ["ltr"])[0]}">{body}</table>',
+                    css=css,
+                )
+                self.assertEqual(misses, want)
+
+    def test_an_align_attribute_centres_text_as_its_keyword_does_936(self):
+        self.answers(
+            "vault.text-align",
+            {("", '<p align="center">Quiet rooms</p>'): "pass"},
+        )
+
+    def answer_and_reads(self, rid, body, css="", *, parts=None):
+        got = self.finding(rid, body, css=css, parts=parts, widths=(1024,))
+        return got["answer"], {m["read"] for m in got["misses"] + got["unjudged"]}
+
+    def reads(self, rid, cases, *, parts=None, css=""):
+        for name, (body, more, answer, reads) in cases.items():
+            with self.subTest(name):
+                self.assertEqual(
+                    self.answer_and_reads(rid, body, css + more, parts=parts),
+                    (answer, reads),
+                )
+
+    def test_small_coloured_text_takes_a_strong_dark_step_948(self):
+        chroma, light = "style:color as oklch-c", "style:color as oklch-l"
+
+        def line(colour, size="16px", weight=400):
+            return f'<div style="color: {colour}; font-size: {size}; font-weight: {weight}">Late</div>'
+
+        weak, strong, pale = "#4f7f7a", "#b91c1c", "#e08070"
+        self.reads(
+            "vault.text-colour-strength",
+            {
+                "weak": (line(weak), "", "fail", {chroma}),
+                "strong": (line(strong), "", "pass", set()),
+                "light": (line("#ef4444"), "", "fail", {light}),
+                "just too light": (line("#8b5cf6"), "", "fail", {light}),
+                "weak, just under 24px": (line(weak, "23px"), "", "fail", {chroma}),
+                "light, just under 24px": (
+                    line("#ef4444", "23px"),
+                    "",
+                    "fail",
+                    {light},
+                ),
+                "weak, bold and large": (line(weak, "19px", 700), "", "pass", set()),
+                "weak and large": (line(weak, "24px"), "", "pass", set()),
+                "pale and large": (line(pale, "24px"), "", "fail", {"contrast"}),
+                "pale, bold and large": (
+                    line(pale, "19px", 700),
+                    "",
+                    "fail",
+                    {"contrast"},
+                ),
+                "at 7:1": (line("#1a5a54"), "", "no match", set()),
+                "grey": (line("#767676"), "", "no match", set()),
+                "on dark": (
+                    f'<div style="background: #111">{line(weak)}</div>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a link in running text": (
+                    f'<p>See <a href="#" style="color: {weak}">the rooms</a>.</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a link laid out beside other words": (
+                    f'<div style="display: flex"><b>Manta</b><a href="#" style="color: {weak}">Rooms</a></div>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link beside the name in a menu": (
+                    f'<nav><b>Manta</b> <a href="#" style="color: {weak}">Rooms</a></nav>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link after a paragraph": (
+                    f'<div><p>Two beds.</p><a href="#" style="color: {weak}">Read more</a></div>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link after a field": (
+                    f'<div>Password <input> <a href="#" style="color: {weak}">Forgot it?</a></div>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+                "a link in bold in running text": (
+                    f'<p>See <b><a href="#" style="color: {weak}">the rooms</a></b>.</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a link in a menu": (
+                    f'<nav><a href="#" style="color: {weak}">Rooms</a> <a href="#" style="color: #000">Book</a></nav>',
+                    "",
+                    "fail",
+                    {chroma},
+                ),
+            },
+        )
+
+    def test_each_status_keeps_its_hue_in_each_scheme_948(self):
+        kinds = ("error", "warning", "success", "information", "emergency")
+        parts = {f"status-{k}": f".{k}" for k in kinds}
+        fill, edge, icon = (f"paint:{k} as oklch-h" for k in ("fill", "edge", "icon"))
+
+        def mark(kind, css="", inside=""):
+            return f'<div class="{kind}" style="{css}">{inside}</div>'
+
+        def svg(colour):
+            return f'<svg width="20" height="20"><circle cx="9" cy="9" r="9" fill="{colour}"/></svg>'
+
+        red, amber, orange = "#dc2626", "#ffc107", "#d97706"
+        green, blue = "#16a34a", "#2563eb"
+        error = mark("error", f"background: {red}")
+        picture = "<img alt='' width=20 height=20 src='data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22/>'>"
+        self.reads(
+            "vault.status-hue",
+            {
+                "each in its hue": (
+                    error
+                    + mark("warning", f"background: {amber}")
+                    + mark("success", "", svg(green))
+                    + mark("information", f"border: 1px solid {blue}"),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a green fill": (
+                    mark("error", f"background: {green}"),
+                    "",
+                    "fail",
+                    {fill},
+                ),
+                "a green edge on a pale tint": (
+                    mark(
+                        "error", f"background: #fee2e2; border-left: 4px solid {green}"
+                    ),
+                    "",
+                    "fail",
+                    {edge},
+                ),
+                "a green dot": (
+                    mark(
+                        "error",
+                        "",
+                        f'<i class="dot" style="background: {green}"></i> Late',
+                    ),
+                    ".dot { display: inline-block; width: 8px; height: 8px }",
+                    "fail",
+                    {icon},
+                ),
+                "a green bar beside it": (
+                    mark("error", "", "Late"),
+                    f".error::before {{ content: ''; background: {green} }}",
+                    "fail",
+                    {icon},
+                ),
+                "a green glyph": (
+                    mark("error", "", f'<i style="color: {green}">&#xe001;</i> Late'),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "a green tick beside it": (
+                    mark("error", "", "Late"),
+                    f".error::before {{ content: '\\2713'; color: {green} }}",
+                    "fail",
+                    {icon},
+                ),
+                "words in a font stack that names a symbol font": (
+                    mark(
+                        "warning",
+                        "color: #854d0e; font-family: system-ui, 'Segoe UI Symbol'",
+                        "Late",
+                    ),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a glyph of an icon font": (
+                    mark(
+                        "error",
+                        "",
+                        f"<i style=\"color: {green}; font-family: 'Material Icons'\">error</i> Late",
+                    ),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "an arrow in its words": (
+                    mark("error", f"color: {blue}", "<b>\u2192</b>"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "an emoji": (
+                    mark("error", "", "<i>&#x26a0;&#xfe0f;</i> Late"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a tall green bar": (
+                    mark(
+                        "error",
+                        "",
+                        f'<i style="display: block; width: 4px; height: 90px; background: {green}"></i>',
+                    ),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "a divider between its words": (
+                    mark(
+                        "error",
+                        "",
+                        '<i style="display: block; height: 1px; background: #999"></i>',
+                    ),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "an icon in an image file and a grey border": (
+                    mark("error", "border: 1px solid #9ca3af", picture),
+                    "",
+                    "not judged",
+                    {"paint:icon"},
+                ),
+                "a green ring": (
+                    mark("error", f"box-shadow: 0 0 0 2px {green}", "Late"),
+                    "",
+                    "fail",
+                    {edge},
+                ),
+                "a soft green shadow": (
+                    mark("error", f"box-shadow: 0 0 9px 2px {green}", "Late"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a green outline": (
+                    mark("error", f"outline: 2px solid {green}", "Late"),
+                    "",
+                    "fail",
+                    {edge},
+                ),
+                "an icon in an image file": (
+                    mark("error", "background: #fee2e2", picture),
+                    "",
+                    "not judged",
+                    {"paint:icon"},
+                ),
+                "a picture in a red banner": (
+                    mark("error", f"background: {red}", picture),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "words alone": (
+                    mark("error", "color: #b91c1c", "Late"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "grey in the dark scheme alone": (
+                    '<div class="error">Late</div>',
+                    f".error {{ background: {red} }}"
+                    + DARK % ".error { background: #777 }",
+                    "fail",
+                    {"paint:strongest as oklch-c"},
+                ),
+                "a dark card with red words": (
+                    '<div class="error">Late</div>',
+                    ".error { color: #b91c1c }"
+                    + DARK % ".error { background: #1f2937; color: #f87171 }",
+                    "no match",
+                    set(),
+                ),
+                "a red icon": (mark("success", "", svg(red)), "", "fail", {icon}),
+                "a button's own icon": (
+                    mark(
+                        "error",
+                        f"background: {red}",
+                        f"<button>{svg(blue)}</button>",
+                    ),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a grey error": (
+                    mark("error", "background: #777"),
+                    "",
+                    "fail",
+                    {"paint:strongest as oklch-c"},
+                ),
+                "grey information": (
+                    mark("information", "background: #777"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a pale tint alone": (
+                    mark("error", "background: #dcfce7"),
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a yellow icon on white": (
+                    mark("warning", "", svg(amber)),
+                    "",
+                    "fail",
+                    {icon},
+                ),
+                "an orange icon on white": (
+                    mark("warning", "", svg(orange)),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a yellow icon on a dark ground": (
+                    f'<div style="background: #111">{mark("warning", "", svg(amber))}</div>',
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "purple in the dark scheme alone": (
+                    '<div class="information"></div>',
+                    f".information {{ background: {blue}; height: 9px }}"
+                    + DARK % ".information { background: #7c3aed }",
+                    "fail",
+                    {fill},
+                ),
+                "an emergency": (
+                    error + mark("emergency", "background: #7f1d1d; color: white"),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "an emergency lighter than the error": (
+                    error + mark("emergency", "background: #ef4444; color: white"),
+                    "",
+                    "fail",
+                    {"paint:fill as oklch-l"},
+                ),
+                "an emergency with black text": (
+                    error + mark("emergency", "background: #7f1d1d; color: black"),
+                    "",
+                    "fail",
+                    {"style:color as hex"},
+                ),
+                "an emergency in blue": (
+                    error + mark("emergency", "background: #1e3a8a; color: white"),
+                    "",
+                    "fail",
+                    {fill},
+                ),
+                "an emergency with no fill": (
+                    error + mark("emergency", "color: white"),
+                    "",
+                    "fail",
+                    {"style:background-color as alpha"},
+                ),
+            },
+            parts=parts,
+        )
+
+    def test_a_switch_is_read_in_both_its_states_948(self):
+        action = '<button class="go">Book</button>'
+
+        def hidden(on="", attrs=""):
+            return f'<label class="s"><input type="checkbox" {on} {attrs}><span class="t"></span></label>'
+
+        def tracks(off="#767676", on="#1d4ed8"):
+            return (
+                ".s input { position: absolute; opacity: 0 } .go { background: #1d4ed8 }"
+                ".t { display: inline-block; width: 44px; height: 24px; border-radius: 12px;"
+                f" background: {off}; transition: background 9s }}"
+                f" input:checked + .t {{ background: {on} }}"
+            )
+
+        def scripted(checked, look=""):
+            return f'<button role="switch" aria-checked="{checked}" class="b {look}"></button>'
+
+        by_script = (
+            ".b { width: 44px; height: 24px; border: 0; background: #767676 }"
+            " .b.on, .b[data-state=checked] { background: #1d4ed8 }"
+        )
+        contrast, off, on = (
+            "switch-contrast",
+            "switch:off as oklch-c",
+            "switch:on as hex",
+        )
+        self.reads(
+            "vault.switch-on",
+            {
+                "the action colour": (hidden() + action, tracks(), "pass", set()),
+                "success green": (
+                    hidden() + action,
+                    tracks(on="#15803d"),
+                    "pass",
+                    set(),
+                ),
+                "another colour": (
+                    hidden() + action,
+                    tracks(on="#7c3aed"),
+                    "fail",
+                    {on},
+                ),
+                "a red": (hidden() + action, tracks(on="#dc2626"), "fail", {on}),
+                "a grey": (hidden() + action, tracks(on="#555"), "fail", {on}),
+                "faint on": (
+                    hidden("checked"),
+                    tracks(on="#86efac"),
+                    "fail",
+                    {contrast},
+                ),
+                "tinted off": (
+                    hidden("checked"),
+                    tracks(off="#93c5fd"),
+                    "fail",
+                    {off},
+                ),
+                "set by an attribute": (
+                    '<button role="switch" aria-checked="false" data-state="unchecked" class="b"></button>',
+                    by_script,
+                    "pass",
+                    set(),
+                ),
+                "set by a script": (
+                    scripted("false"),
+                    by_script,
+                    "not judged",
+                    {contrast},
+                ),
+                "set by a script, and shown by another": (
+                    scripted("false") + scripted("true", "on"),
+                    by_script,
+                    "pass",
+                    set(),
+                ),
+                "with no fill": (
+                    '<button role="switch" aria-checked="true" style="background: none">On</button>',
+                    "",
+                    "not judged",
+                    {contrast, off},
+                ),
+                "disabled": (
+                    hidden(attrs="disabled"),
+                    tracks(on="#86efac"),
+                    "no match",
+                    set(),
+                ),
+                "one of two action colours": (
+                    hidden()
+                    + action
+                    + '<button class="go" style="background: #fff">Book</button>',
+                    tracks(),
+                    "pass",
+                    set(),
+                ),
+                "faint by its opacity": (
+                    hidden(),
+                    tracks(on="#15803d") + ".s input:checked + .t { opacity: 0.4 }",
+                    "fail",
+                    {contrast},
+                ),
+                "drawn before its label": (
+                    '<input type="checkbox" id="late" class="gone"><label for="late" class="l">Late</label>',
+                    ".gone { display: none } .l::before { content: ''; display: inline-block; width: 44px;"
+                    " height: 24px; border-radius: 12px; background: #767676 }"
+                    " .gone:checked + .l::before { background: #86efac }",
+                    "fail",
+                    {contrast},
+                ),
+                "after the page fades in": (
+                    f'<main style="animation: f 0.1s both">{hidden()}</main>{action}',
+                    tracks() + "@keyframes f { from { opacity: 0 } to { opacity: 1 } }",
+                    "pass",
+                    set(),
+                ),
+                "filled by a gradient": (
+                    hidden(),
+                    tracks(on="linear-gradient(#15803d, #166534)"),
+                    "not judged",
+                    {contrast, off},
+                ),
+                "a wide faint one": (
+                    hidden(attrs="role='switch'"),
+                    tracks(on="#86efac") + ".t { width: 120px !important }",
+                    "fail",
+                    {contrast},
+                ),
+                "one drawn too wide to find": (
+                    hidden(attrs="role='switch'"),
+                    tracks() + ".t { width: 300px !important }",
+                    "not judged",
+                    {contrast, off},
+                ),
+                "a checkbox beside a count": (
+                    '<label><input type="checkbox" class="box"> Pool <b class="count">24</b></label>',
+                    ".box { appearance: none; width: 16px; height: 16px; border: 1px solid }"
+                    " .count { display: inline-block; width: 32px; height: 20px; border-radius: 10px; background: #e5e7eb }",
+                    "no match",
+                    set(),
+                ),
+                "a day picked by its chip": (
+                    '<label class="s"><input type="checkbox"><span class="t">Mon</span></label>',
+                    tracks(on="#86efac"),
+                    "no match",
+                    set(),
+                ),
+                "a square checkbox": (
+                    hidden(),
+                    tracks(on="#86efac") + ".t { width: 24px !important }",
+                    "no match",
+                    set(),
+                ),
+                "a wide square-cornered checkbox": (
+                    '<label class="s"><input type="checkbox"><span class="t"></span></label>',
+                    tracks(on="#86efac") + ".t { border-radius: 0 !important }",
+                    "no match",
+                    set(),
+                ),
+                "a pill with no switch role": (
+                    '<label class="s"><input type="checkbox"><span class="t"></span></label>',
+                    tracks(on="#86efac"),
+                    "fail",
+                    {contrast},
+                ),
+                "the browser's own": (
+                    '<input type="checkbox" role="switch">',
+                    "",
+                    "no match",
+                    set(),
+                ),
+            },
+            parts={"primary-action": ".go"},
+        )
+
+    def test_a_switchs_track_is_no_page_ground_948(self):
+        track = '<span style="display: inline-block; width: 44px; height: 24px; background: #767676"></span>'
+        pill = track.replace("height: 24px", "height: 24px; border-radius: 12px")
+        self.reads(
+            "vault.ground-step",
+            {
+                "a track": (
+                    f'<label><input type="checkbox" role="switch" class="gone">{track}</label>'
+                    f'<button role="switch" style="background: #fff">{track}</button>',
+                    ".gone { position: absolute; opacity: 0 }",
+                    "no match",
+                    set(),
+                ),
+                "a pill with no switch role": (
+                    f'<label><input type="checkbox" class="gone">{pill}</label>',
+                    ".gone { position: absolute; opacity: 0 }",
+                    "no match",
+                    set(),
+                ),
+                "the switch itself": (
+                    '<label><input type="checkbox" role="switch" class="own"></label>',
+                    ".own { appearance: none; width: 44px; height: 24px; background: #767676 }",
+                    "no match",
+                    set(),
+                ),
+                "a band after a switch": (
+                    f'<label><input type="checkbox" role="switch" class="gone">{track}</label>'
+                    '<section style="background: #999; height: 200px">Rooms</section>',
+                    ".gone { position: absolute; opacity: 0 }",
+                    "fail",
+                    {"page-contrast"},
+                ),
+                "a pill beside the browser's own switch": (
+                    f'<label><input type="checkbox" role="switch">{pill}</label>',
+                    "",
+                    "fail",
+                    {"page-contrast"},
+                ),
+                "a band": (track, "", "fail", {"page-contrast"}),
+            },
+        )
+
+    def test_switches_are_on_in_one_colour_across_the_site_948(self):
+        switch = '<label><input type="checkbox" role="switch"></label>'
+
+        def look(on):
+            return (
+                "input { appearance: none; width: 44px; height: 24px; background: #767676 }"
+                f" input:checked {{ background: {on} }}"
+            )
+
+        for other, answer in (("#15803d", "pass"), ("#166534", "fail")):
+            with self.subTest(other):
+                (self.folder / "other.html").write_text(
+                    paged(switch, look(other)), encoding="utf8"
+                )
+                got = self.finding(
+                    "vault.switch-on",
+                    switch + '<a href="other.html">Other</a>',
+                    css=look("#15803d"),
+                    headers=["across pages"],
+                )
+                self.assertEqual(got["answer"], answer, got)
+
+    def test_reading_a_switch_leaves_it_as_it_was_948(self):
+        body = (
+            '<label><input type="checkbox" role="switch" checked></label>'
+            '<button role="switch" aria-checked="true" data-state="checked"><i data-checked></i></button>'
+        )
+        css = "input { appearance: none; width: 44px; height: 24px; background: #555 }"
+        rules = style.probe.parse("A | all css:[role=switch] | switch:on | present")
+        page = BROWSER.new_page()
+        self.addCleanup(page.close)
+        page.set_content(paged(body, css))
+        state = "[document.body.innerHTML, document.querySelector('input').checked, document.adoptedStyleSheets.length]"
+        before = page.evaluate(state)
+        style.probe.read(page, rules)
+        self.assertEqual(page.evaluate(state), before)
+
+    def test_a_browsers_own_control_takes_the_action_colour_948(self):
+        same, clear = "style:accent-color as hex", "accent-contrast"
+        box, bar = '<input type="checkbox">', '<progress value="0.5"></progress>'
+        action = '<button class="go">Book</button>'
+        go = ".go { background: #1d4ed8 }"
+        self.reads(
+            "vault.native-accent",
+            {
+                "unset": (box, "", "fail", {"style:accent-color"}),
+                "unset on a bar": (bar, "", "fail", {"style:accent-color"}),
+                "the action colour, written another way": (
+                    box + bar + action,
+                    go + "html { accent-color: rgb(11.3725% 30.5882% 84.7059%) }",
+                    "pass",
+                    set(),
+                ),
+                "another colour": (
+                    box + action,
+                    go + "html { accent-color: #15803d }",
+                    "fail",
+                    {same},
+                ),
+                "another colour on a bar": (
+                    bar + action,
+                    go + "html { accent-color: #15803d }",
+                    "fail",
+                    {same},
+                ),
+                "one of two action colours": (
+                    box
+                    + action
+                    + '<button class="go" style="background: #fff">Book</button>',
+                    go + "html { accent-color: #1d4ed8 }",
+                    "pass",
+                    set(),
+                ),
+                "faint": (box, "html { accent-color: #fbbf24 }", "fail", {clear}),
+                "faint on a bar": (
+                    bar,
+                    "html { accent-color: #fbbf24 }",
+                    "fail",
+                    {clear},
+                ),
+                "faint in the dark scheme alone": (
+                    box,
+                    "html { accent-color: #1e3a8a }" + DARK % "",
+                    "fail",
+                    {clear},
+                ),
+                "lighter in the dark scheme": (
+                    box + action,
+                    go
+                    + "html { accent-color: #1d4ed8 }"
+                    + DARK % "html { accent-color: #60a5fa }",
+                    "pass",
+                    set(),
+                ),
+                "drawn by the page": (
+                    '<input type="checkbox" style="appearance: none">'
+                    '<progress style="background: #eee"></progress>'
+                    '<input type="checkbox" disabled>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+            },
+            parts={"primary-action": ".go"},
+        )
+
+    def test_a_skeleton_is_a_faint_grey_in_every_colour_it_shows_948(self):
+        least, most = "shade:least", "shade:most"
+        tint, chroma = "shade:saturation", "shade:chroma"
+
+        def block(css):
+            return f'<div class="k" style="{css}"></div>'
+
+        self.reads(
+            "vault.skeleton-colour",
+            {
+                "a grey": (block("background: #e5e5e5"), "", "pass", set()),
+                "a strong grey": (block("background: #aaa"), "", "fail", {most}),
+                "a grey too faint": (block("background: #fcfcfc"), "", "fail", {least}),
+                "a status tint": (
+                    block("background: #fecaca"),
+                    "",
+                    "fail",
+                    {tint, chroma},
+                ),
+                "a pale violet": (block("background: #d8d0e8"), "", "fail", {chroma}),
+                "a cream": (block("background: #f7f1e6"), "", "pass", set()),
+                "after the page fades in": (
+                    f'<main style="animation: f 0.1s both">{block("background: #e5e5e5")}</main>',
+                    "@keyframes f { from { opacity: 0 } to { opacity: 1 } }",
+                    "pass",
+                    set(),
+                ),
+                "in a group hidden after loading": (
+                    f'<div style="opacity: 0">{block("background: #e5e5e5")}</div>',
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a pale status tint": (
+                    block("background: #fef2f2"),
+                    "",
+                    "fail",
+                    {tint},
+                ),
+                "a blue grey": (block("background: #cbd5e1"), "", "pass", set()),
+                "too faint by its opacity": (
+                    block("background: #ccc; opacity: 0.05"),
+                    "",
+                    "fail",
+                    {least},
+                ),
+                "a strong grey under a light opacity": (
+                    block("background: #aaa; opacity: 0.4"),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a pulse on the group": (
+                    f'<div style="animation: p 1s infinite">{block("background: #e5e5e5")}</div>',
+                    "@keyframes p { 50% { opacity: 0.1 } }",
+                    "fail",
+                    {least},
+                ),
+                "a shimmer's own keyframes": (
+                    '<div class="k over"></div>',
+                    ".k { background: #e5e5e5 } .over::after { content: ''; animation: p 1s infinite }"
+                    " @keyframes p { 50% { background-color: #888 } }",
+                    "fail",
+                    {most},
+                ),
+                "a shimmer at a low opacity": (
+                    '<div class="k over"></div>',
+                    ".k { background: #e5e5e5 } .over::after { content: ''; background: #888; opacity: 0.1 }",
+                    "pass",
+                    set(),
+                ),
+                "hidden after loading": (
+                    block("background: #aaa; display: none"),
+                    "",
+                    "fail",
+                    {most},
+                ),
+                "a shimmer": (
+                    block("background: linear-gradient(90deg, #e5e5e5, #f4f4f4)"),
+                    "",
+                    "pass",
+                    set(),
+                ),
+                "a shimmer to the ground": (
+                    block("background: linear-gradient(90deg, #e5e5e5, #fff)"),
+                    "",
+                    "fail",
+                    {least},
+                ),
+                "a shimmer laid over it": (
+                    '<div class="k over"></div>',
+                    ".k { background: #e5e5e5 } .over::after { content: '';"
+                    " background: linear-gradient(90deg, transparent, rgb(0 0 0 / 0.5)) }",
+                    "fail",
+                    {most},
+                ),
+                "a pulse that fades out": (
+                    block("background: #e5e5e5; animation: p 1s infinite"),
+                    "@keyframes p { 50% { opacity: 0.1 } }",
+                    "fail",
+                    {least},
+                ),
+                "a pulse to a colour": (
+                    block("background: #e5e5e5; animation: p 1s infinite"),
+                    "@keyframes p { 50% { background-color: #fecaca } }",
+                    "fail",
+                    {tint, chroma},
+                ),
+                "a tinted grey in the dark scheme": (
+                    '<div class="k"></div>',
+                    ".k { background: #e5e5e5; height: 9px }"
+                    + DARK % ".k { background: #1e293b }",
+                    "pass",
+                    set(),
+                ),
+                "a colour in the dark scheme alone": (
+                    '<div class="k"></div>',
+                    ".k { background: #e5e5e5; height: 9px }"
+                    + DARK % ".k { background: #2a2350 }",
+                    "fail",
+                    {chroma},
+                ),
+                "an outline": (
+                    block("border: 1px solid #ccc"),
+                    "",
+                    "not judged",
+                    {least, most, tint, chroma},
+                ),
+            },
+            parts={"skeleton": ".k"},
+            css=".k { height: 20px }",
+        )
+
+    def test_a_selection_sets_both_colours_clear_of_each_ground_948(self):
+        words = "<p>Quiet <b>rooms</b></p>"
+        band = '<div style="background: #bfdbfe">Late arrivals</div>'
+        self.reads(
+            "vault.selection-colour",
+            {
+                "both": (
+                    words,
+                    "::selection { background: #bfdbfe; color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "both, by a variable": (
+                    words,
+                    ":root { --t: #bfdbfe } ::selection { background: var(--t); color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "both, by two rules": (
+                    words,
+                    "p::selection, p *::selection { background: #bfdbfe }"
+                    " p::selection, p *::selection { color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "its own text colour, set again": (
+                    words,
+                    "p { color: #111 } ::selection { background: #bfdbfe; color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "a text colour on no fill": (
+                    words,
+                    "::selection { background: transparent; color: #dc2626 }",
+                    "fail",
+                    {"selection-set"},
+                ),
+                "none": (words, "p { color: #333 }", "no match", set()),
+                "none, on words whose colour is forced": (
+                    '<p class="forced">Quiet rooms</p><p>by the sea</p>',
+                    ".forced { color: #333 !important }",
+                    "no match",
+                    set(),
+                ),
+                "none, beside words forced inline before them": (
+                    '<p style="color: #333 !important">Quiet rooms</p><p>by the sea</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "none, beside words forced inline after them": (
+                    '<p>Quiet rooms</p><p style="color: #333 !important">by the sea</p>',
+                    "",
+                    "no match",
+                    set(),
+                ),
+                "a fill alone, on words whose colour is forced": (
+                    words,
+                    "p { color: #111 !important } ::selection { background: #bfdbfe }",
+                    "fail",
+                    {"selection-set"},
+                ),
+                "a fill alone": (
+                    words,
+                    "::selection { background: #bfdbfe }",
+                    "fail",
+                    {"selection-set"},
+                ),
+                "a fill alone, by a variable": (
+                    words,
+                    ":root { --t: #bfdbfe } ::selection { background: var(--t) }",
+                    "fail",
+                    {"selection-set"},
+                ),
+                "a text colour alone": (
+                    words,
+                    "::selection { color: #111 }",
+                    "fail",
+                    {"selection-set"},
+                ),
+                "faint text": (
+                    words,
+                    "::selection { background: #bfdbfe; color: #60a5fa }",
+                    "fail",
+                    {"selection-contrast"},
+                ),
+                "lost on one ground": (
+                    words + band,
+                    "::selection { background: #bfdbfe; color: #111 }",
+                    "fail",
+                    {"selection-distance"},
+                ),
+                "lost on the dark ground alone": (
+                    words,
+                    "::selection { background: #1c1c1c; color: #fff }" + DARK % "",
+                    "fail",
+                    {"selection-distance"},
+                ),
+                "a see-through tint": (
+                    words,
+                    "::selection { background: rgb(0 90 255 / 0.25); color: #111 }",
+                    "pass",
+                    set(),
+                ),
+                "no rule": (words, "", "no match", set()),
+            },
+        )
+
     def missed_figures(self, numeric, body):
         css = f"body {{ font-variant-numeric: {numeric} }}"
         return set(self.missed("vault.figures", body, css=css)[1])
+
+    def test_a_space_up_to_8px_takes_a_2px_step_and_a_larger_one_4px_791(self):
+        sizes = {"two": 2, "five": 5, "six": 6, "eight": 8, "ten": 10, "twelve": 12}
+        off_step = {"five", "ten"}
+        for prop in (
+            "padding-top",
+            "padding-left",
+            "margin-top",
+            "row-gap",
+            "column-gap",
+        ):
+            for sign in ("", "-") if prop == "margin-top" else ("",):
+                with self.subTest(prop=prop, sign=sign):
+                    body = "".join(
+                        f'<p id="{name}" style="{prop}: {sign}{px}px">Text</p>'
+                        for name, px in sizes.items()
+                    )
+                    _, missed = self.missed("vault.spacing-step", body)
+                    self.assertEqual(
+                        {subject.split(" on ")[0] for subject in missed},
+                        {f"p#{name}" for name in off_step},
+                    )
 
     def test_proportional_figures_miss_on_a_value_and_not_in_a_sentence_891(self):
         cells = "".join(f'<td id="{n}">{t}</td>' for n, t in AT_THE_CUT_OFF.items())
@@ -1420,6 +3002,242 @@ class AcrossPages(unittest.TestCase):
         self.assertEqual((subjects, read), (["p#own"], "page"))
         self.assertIn("across pages: only the page given (--one-page)", printed)
 
+    def test_a_linked_page_that_does_not_load_leaves_the_site_unjudged_795(self):
+        class HangsUp(localhost.QuietFiles):
+            def send_head(self):
+                return None if self.path == "/gone.html" else super().send_head()
+
+        blocks = style.parse(
+            "across pages\nS | css:p | style:padding-top | multiple of 4px\n"
+            "\ntype sizes\nT | site-sizes | <= 9\n"
+        )
+        with tempfile.TemporaryDirectory() as folder:
+            pathlib.Path(folder, "index.html").write_text(
+                paged('<p>Own</p><a href="gone.html">Gone</a>'), encoding="utf8"
+            )
+            with localhost.served(HangsUp, folder) as url:
+                found, _ = style.run(
+                    BROWSER,
+                    f"{url}/index.html",
+                    blocks,
+                    widths=[],
+                    heights=conditions.HEIGHTS,
+                    parts={},
+                    brief={},
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+        for _, (f,) in found:
+            with self.subTest(f["id"]):
+                self.assertEqual(f["answer"], "not judged")
+                self.assertTrue(
+                    all(u["subject"].endswith("/gone.html") for u in f["unjudged"])
+                )
+
+    def test_a_drawing_and_an_error_page_set_no_sizes_795(self):
+        drawing = '<svg xmlns="http://www.w3.org/2000/svg"><text>Map</text></svg>'
+        blocks = style.parse("type sizes\nT | site-sizes | <= 1\n")
+        with tempfile.TemporaryDirectory() as folder:
+            site = pathlib.Path(folder)
+            (site / "map.svg").write_text(drawing, encoding="utf8")
+            (site / "index.html").write_text(
+                '<!doctype html><title>Home</title><p style="font-size: 18px">Own'
+                ' <a href="map.svg">Map</a> <a href="none.html">None</a>',
+                encoding="utf8",
+            )
+            with localhost.served(directory=folder) as url:
+                pages, unread = style.cross.crawl(
+                    BROWSER,
+                    f"{url}/index.html",
+                    read=style.cross.body_sizes,
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+                found, _ = style.run(
+                    BROWSER,
+                    f"{url}/index.html",
+                    blocks,
+                    widths=[],
+                    heights=conditions.HEIGHTS,
+                    parts={},
+                    brief={},
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+        self.assertEqual((len(pages), unread), (3, []))
+        bodies = style.cross.readings(pages, next(iter(pages)))
+        self.assertEqual([b["body"] for b in bodies.values()], [18, None])
+        ((_, (f,)),) = found
+        self.assertEqual(f["answer"], "pass", f)
+
+
+class ScrollReveals(unittest.TestCase):  # #929
+    def answers(self, table, on_seen, css=""):
+        blocks = style.parse(table)
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "p.html")
+            page.write_text(
+                paged(
+                    '<p id="top">Some text at the top</p><section><p id="late">Some late text</p></section>'
+                    "<script>new IntersectionObserver((seen) => { for (const s of seen)"
+                    f" {on_seen}; }}).observe(document.querySelector('section'));</script>",
+                    "p { font-size: 16px } #late { font-size: 40px }"
+                    " section { margin-top: 3000px; opacity: 0 } .in { opacity: 1 }"
+                    + css,
+                ),
+                encoding="utf8",
+            )
+            found, _ = style.run(
+                BROWSER,
+                page.as_uri(),
+                blocks,
+                widths=[320],
+                heights=conditions.HEIGHTS,
+                parts={},
+                brief={},
+                timeout=runner.LOAD_TIMEOUT_MS,
+            )
+        ((_, (f,)),) = found
+        return f
+
+    ONCE = "if (s.isIntersecting) s.target.classList.add('in')"
+    WHILE_SEEN = "s.target.classList.toggle('in', s.isIntersecting)"
+    THEN_GONE = (
+        "if (s.isIntersecting) { s.target.classList.add('in');"
+        " setTimeout(() => s.target.remove(), 200) }"
+    )
+    TABLES = {
+        "at every width": "A | css:p | style:font-size | <= 16px",
+        "across pages": "across pages\nA | css:p | style:font-size | <= 16px",
+        "distinct across pages": "across pages\nA | css:p | distinct style:font-size | <= 1",
+        "site sizes": "type sizes\nA | site-sizes | <= 1",
+        "largest size": "type sizes\nA | largest | <= 30px",
+    }
+
+    def test_every_block_judges_text_an_observer_reveals(self):
+        for name, table in self.TABLES.items():
+            with self.subTest(name):
+                f = self.answers(table, self.ONCE)
+                self.assertEqual((f["answer"], f["unjudged"]), ("fail", []))
+
+    def test_every_block_lists_text_drawn_only_while_in_view(self):
+        for name, table in self.TABLES.items():
+            with self.subTest(name):
+                f = self.answers(table, self.WHILE_SEEN)
+                self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
+                for held in f["unjudged"]:
+                    self.assertIn("p#late", held["subject"])
+                    self.assertEqual(held["why"], style.reveal.SEEN_ONCE)
+
+    def test_every_block_lists_text_the_page_removes_once_passed(self):
+        for name, table in self.TABLES.items():
+            with self.subTest(name):
+                f = self.answers(table, self.THEN_GONE)
+                self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
+                self.assertIn("p#late", f["unjudged"][0]["subject"])
+
+    def test_a_linked_page_that_never_ends_is_listed_and_the_rest_answered(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            unittest.mock.patch.object(conditions, "SCREENS_MOST", 5),
+        ):
+            home = pathlib.Path(folder, "index.html")
+            home.write_text(paged('<p>Home <a href="feed.html">Feed</a></p>'), "utf8")
+            pathlib.Path(folder, "feed.html").write_text(
+                paged(
+                    "<p>Feed</p><footer>End</footer><script>"
+                    "new IntersectionObserver(([s], self) => { if (!s.isIntersecting) return;"
+                    " const more = document.createElement('div'); more.style.height = '9000px';"
+                    " s.target.before(more); self.unobserve(s.target); self.observe(s.target); })"
+                    ".observe(document.querySelector('footer'))</script>"
+                ),
+                "utf8",
+            )
+            for table in (
+                "across pages\nA | css:p | style:color | present",
+                "type sizes\nA | site-sizes | <= 1",
+            ):
+                with self.subTest(table):
+                    found, _ = style.run(
+                        BROWSER,
+                        home.as_uri(),
+                        style.parse(table),
+                        widths=[320],
+                        heights=conditions.HEIGHTS,
+                        parts={},
+                        brief={},
+                        timeout=runner.LOAD_TIMEOUT_MS,
+                    )
+                    ((_, (f,)),) = found
+                    self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
+                    for held in f["unjudged"]:
+                        self.assertTrue(held["subject"].endswith("feed.html"))
+                        self.assertIn("not read: runs past 5 screens", held["why"])
+
+    def test_a_linked_page_that_never_ends_still_has_its_links_followed(self):
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            unittest.mock.patch.object(conditions, "SCREENS_MOST", 5),
+        ):
+            for name, body in {
+                "index": '<p>Home <a href="feed.html">Feed</a></p>',
+                "feed": '<p><a href="deep.html">Deep</a></p><script>addEventListener('
+                "'scroll', () => { const more = document.createElement('div');"
+                " more.style.height = '9000px'; document.body.append(more); })</script>"
+                '<div style="height: 3000px"></div>',
+                "deep": '<p style="font-size: 40px">Deep words</p>',
+            }.items():
+                pathlib.Path(folder, f"{name}.html").write_text(paged(body), "utf8")
+            home = pathlib.Path(folder, "index.html").as_uri()
+            ((_, (f,)),), _ = style.run(
+                BROWSER,
+                home,
+                style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
+                widths=[320],
+                heights=conditions.HEIGHTS,
+                parts={},
+                brief={},
+                timeout=runner.LOAD_TIMEOUT_MS,
+            )
+        self.assertEqual(f["answer"], "fail")
+        self.assertIn("deep.html", f["misses"][0]["subject"])
+        self.assertIn("feed.html", f["unjudged"][0]["subject"])
+
+    def test_a_linked_page_with_a_failed_face_is_judged_whether_or_not_it_scrolls(self):
+        for script in ("", "<script>addEventListener('scroll', () => {})</script>"):
+            with self.subTest(script), tempfile.TemporaryDirectory() as folder:
+                home = pathlib.Path(folder, "index.html")
+                home.write_text(paged('<p>Home <a href="two.html">Two</a></p>'), "utf8")
+                pathlib.Path(folder, "two.html").write_text(
+                    paged(
+                        '<p id="big">Some big text</p>' + script,
+                        "@font-face { font-family: Gone; src: url(gone.woff2) }"
+                        " #big { font: 40px Gone }",
+                    ),
+                    "utf8",
+                )
+                ((_, (f,)),), _ = style.run(
+                    BROWSER,
+                    home.as_uri(),
+                    style.parse("across pages\nA | css:p | style:font-size | <= 20px"),
+                    widths=[320],
+                    heights=conditions.HEIGHTS,
+                    parts={},
+                    brief={},
+                    timeout=runner.LOAD_TIMEOUT_MS,
+                )
+                self.assertEqual(f["answer"], "fail")
+
+    def test_a_compare_lists_text_drawn_only_while_in_view_on_either_side(self):
+        table = "compare scheme={} scheme={}\nA | css:p | style:color | same"
+        for first, second in (("light", "dark"), ("dark", "light")):
+            for name, css in {
+                "both": "",
+                "one": "@media (prefers-color-scheme: dark) { section { display: none } }",
+            }.items():
+                with self.subTest(name, first=first):
+                    f = self.answers(table.format(first, second), self.WHILE_SEEN, css)
+                    self.assertEqual((f["answer"], f["misses"]), ("not judged", []))
+                    (held,) = f["unjudged"]
+                    self.assertEqual(held["why"], style.reveal.SEEN_ONCE)
+
 
 class Records(unittest.TestCase):
     def test_every_record_the_table_answers_names_this_script(self):
@@ -1457,6 +3275,24 @@ class Records(unittest.TestCase):
 
 
 class Table(unittest.TestCase):
+    def test_a_name_may_stand_on_a_longer_one_defined_above_it_960(self):
+        (block,) = style.parse(
+            "define $long-name = css:p\ndefine $mid = $long-name, b\nA | $mid | tag | = p\n"
+        )
+        self.assertEqual(block.rules[0].select.text, "css:p, b")
+
+    def test_a_block_under_each_scheme_runs_in_both_948(self):
+        line = "%s | css:p | text | present\n"
+        blocks = style.parse(line % "A" + "under each scheme\n" + line % "B")
+        self.assertEqual(
+            [(b.header, b.given, [r.id for r in b.rules]) for b in blocks],
+            [
+                (style.DEFAULT, {}, ["A"]),
+                (style.DEFAULT, {}, ["B"]),
+                ("under scheme=dark", {"scheme": "dark"}, ["B"]),
+            ],
+        )
+
     def test_a_bad_table_names_its_line(self):
         for text, why in (
             ("A | css:p | $gap | = 0", r"line 1: \$gap is not defined above"),

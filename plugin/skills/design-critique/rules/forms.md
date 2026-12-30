@@ -5,7 +5,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 ### vault.high-stakes
 - applies-when: has-payment-control; every control at the step where a visitor pays or books, its error states included
 - question: At the step where a visitor pays or books, does every control keep its conventional look: a field an edged box with its label outside it, a button a filled or edged shape with a verb on it, a link underlined or in the link colour, a checkbox or radio close to the browser's own?
-- answered-by: look
+- answered-by: builder
 - writes: high-stakes signifier
 - yields-to: none
 - source: Norman, "Emotion and design" (2002), on use under stress; Google's M3 Expressive research (2025); strength: published research and design-system guidance
@@ -459,7 +459,7 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-state.py, its reload line
 - reasons: design-critique/references/interaction-and-forms.md#answers-are-asked-once-and-kept
 - ledger: FRM-11
-- status: staged
+- status: live
 
 ### vault.form-help-link
 - applies-when: web-surface; every form taller than one screen
@@ -643,4 +643,20 @@ Collecting input: fields, choice controls, and the step where a visitor pays or 
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/edges-and-contrast.md#disabled-controls
 - ledger: COL-65
+- status: live
+
+### vault.field-name
+- applies-when: web-surface; every form field
+- question: Does every form field have an accessible name?
+- answered-by: script
+- writes: field accessible name presence
+- yields-to: none
+- source: WCAG 2.2 success criteria 1.3.1 Info and Relationships and 4.1.2 Name, Role, Value; strength: WCAG 2.2 A
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Label every field with a `label` element, or `aria-labelledby` or `aria-label` where it shows no label.
+- script: check-markup.py
+- reasons: design-critique/references/markup-and-navigation.md#controls-fields-images-and-frames-have-names
+- ledger: none
 - status: live

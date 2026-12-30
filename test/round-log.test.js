@@ -24,6 +24,7 @@ const picked = {
   agree: false,
 };
 const noLeader = { ...picked, round: 1, first_pick: null, reason: "none carries the weight yet", confidence: null, agree: null };
+const oneCandidate = { ...picked, round: 6, first_pick: null, reason: "one-candidate pass; his answer: no, the warm-up is too far down", confidence: null, critic_pick: null, agree: null, splits: 3, settled: 2 };
 const changed = { ...picked, round: 3, first_pick: "v2-slow", critic_pick: "v2-slow", agree: true, final_pick: "v1-fast" };
 const counted = { ...picked, round: 4, rejections: 3, on_weakest: 1 };
 const settled = { ...picked, round: 5, splits: 4, settled: 3 };
@@ -37,12 +38,27 @@ test("a leader row, a no-leader row, a changed-pick row and rows with weakest-pa
   assert.deepEqual(checkRoundLog(""), []);
 });
 
+test("a one-candidate pass's row passes, with no pick of his or the critic's (#777)", () => {
+  assert.deepEqual(checkRoundLog(log(oneCandidate)), []);
+});
+
 test("a round dated after #170's landing day must carry the settle counts, so a skipped count is not read as no splits (#234)", () => {
   assert.deepEqual(checkRoundLog(log({ ...picked, date: "2026-10-15" })), []);
   assert.deepEqual(checkRoundLog(log({ ...settled, date: "2026-10-16", splits: 0, settled: 0 })), []);
   for (const date of ["2026-10-16", "2027-01-02"]) assert.deepEqual(rules(checkRoundLog(log({ ...picked, date }))), ["settle"], date);
   assert.deepEqual(rules(checkRoundLog(log({ ...picked, date: "2026-10-16", splits: 2 }))), ["settle"]);
   assert.deepEqual(rules(checkRoundLog(log({ ...picked, date: "2026-10-16", settled: 0 }))), ["settle"]);
+});
+
+test("a round dated after #994 keeps the gate critic's answer beside the settle critic's", () => {
+  const row = { ...settled, date: "2026-12-31", first_settle: { no: { yes: 1, no: 1 }, unsure: { unsure: 1 } } };
+  assert.deepEqual(checkRoundLog(log(row)), []);
+  assert.deepEqual(checkRoundLog(log({ ...row, first_settle: {} })), []);
+  assert.deepEqual(checkRoundLog(log({ ...settled, date: "2026-12-30" })), []);
+  const { first_settle, ...without } = row;
+  assert.deepEqual(rules(checkRoundLog(log(without))), ["settle"]);
+  for (const bad of [[], { maybe: { no: 1 } }, { no: 1 }, { no: { No: 1 } }, { no: { no: 0 } }, { no: { no: 5 } }, { no: { yes: 4 } }])
+    assert.deepEqual(rules(checkRoundLog(log({ ...row, first_settle: bad }))), ["settle"], JSON.stringify(bad));
 });
 
 test("each malformed row draws its own rule", () => {
@@ -271,9 +287,9 @@ test("only a change to a record a gate list carries makes calibration due, not o
   assert.deepEqual(run(), [], "a staged record added");
   commit(vault, "2026-10-04T10:00:00Z", `${store}/content.md`, live + kept + record("vault.staged", { status: "staged", question: "Reworded?" }));
   assert.deepEqual(run(), [], "a staged record edited");
-  const others = ["builder", "whole-page", "type"].map((by) => record(`vault.${by}`, { "answered-by": by })).join("");
+  const others = ["builder", "whole-page"].map((by) => record(`vault.${by}`, { "answered-by": by })).join("");
   commit(vault, "2026-10-05T10:00:00Z", `${store}/system.md`, others);
-  assert.deepEqual(run(), [], "live builder, whole-page and type records added");
+  assert.deepEqual(run(), [], "live builder and whole-page records added");
   fs.writeFileSync(path.join(vault, store, "layout.md"), live);
   commit(vault, "2026-10-06T10:00:00Z", `${store}/content.md`, staged + kept);
   assert.deepEqual(run(), [], "a live record moved to another file");

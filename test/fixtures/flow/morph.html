@@ -1,8 +1,5 @@
 <!doctype html>
-<!-- A morph between two arches of one command structure (design-vault#72): at
-     both ends the outline and its window, a hole, are each M, five C and Z, and
-     a script interpolates the numbers one by one over 1000 ms, eased in and
-     out. It has no pause or jolt, and every frame's d is curves. -->
+<!-- #72 -->
 <html><body>
 <svg width="320" height="320" viewBox="0 0 320 320">
   <path id="arch" fill="#333" fill-rule="evenodd"
@@ -16,7 +13,7 @@ const ease = (p) => p * p * (3 - 2 * p);
 let first = null;
 requestAnimationFrame(function tick(now) {
   if (first === null) first = now;
-  const p = ease(Math.min(1, (now - first) / 1000));
+  const p = ease(Math.min(1, (now - first) / 500));
   path.setAttribute("d", from.map((a, i) => (isNaN(a) ? a : (+a + (to[i] - a) * p).toFixed(2))).join(" "));
   if (p < 1) requestAnimationFrame(tick);
 });

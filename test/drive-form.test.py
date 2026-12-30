@@ -11,7 +11,6 @@ HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402
 import localhost  # noqa: E402
-import worker_browser  # noqa: E402
 
 RUNNER = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "runner.py"
@@ -32,7 +31,7 @@ SHIPPED_QUIET_MS = driver.QUIET_MS
 QUIET_MS = 250
 QUIET_PATCH = unittest.mock.patch.object(driver, "QUIET_MS", QUIET_MS)
 QUIET_PATCH.start()
-browser = worker_browser.opener(runner)
+browser = child.per_process(runner.chromium)
 
 
 def shared_page(case):
@@ -100,10 +99,7 @@ class BookFilled(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.page = shared_page(cls)
-        cls.typed = filled(cls.page, "#book", bad=["#tel"])
-
-    def test_a_token_with_section_and_detail_words_gives_its_field_name(self):
-        self.assertEqual(self.typed["#tel"].value, "call me")
+        cls.typed = filled(cls.page, "#book")
 
     def test_types_key_by_key(self):
         self.assertEqual(self.page.locator("#given").get_attribute("data-inputs"), "3")
@@ -410,6 +406,13 @@ class Values(unittest.TestCase):
         )
         self.assertEqual(self.good["#v-login"].value, "ada.lovelace")
 
+    def test_a_token_with_section_and_detail_words_gives_its_field_name(self):
+        self.assertEqual(self.good["#v-tel"].value, "+44 20 7946 0958")
+        self.assertEqual(
+            (self.bad["#v-tel"].value, self.bad["#v-tel"].planted),
+            ("call me", "malformed tel"),
+        )
+
     def test_a_type_with_its_own_syntax_outranks_the_token(self):
         self.assertEqual(self.good["#v-email"].value, "ada.lovelace@example.com")
         self.assertTrue(self.good["#v-email"].valid)
@@ -448,4 +451,4 @@ class Values(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main(workers=4)  # measured 4.2-6.9 s, against 11.8-19.1 s on one, #767
+    child.main(workers=child.CHROMIUM_WORKERS)

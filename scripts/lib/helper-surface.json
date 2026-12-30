@@ -46,12 +46,14 @@
 		"plugin/skills/design-round/scripts/check-text.py": {},
 		"plugin/skills/design-round/scripts/client.js": {},
 		"plugin/skills/design-round/scripts/contact-sheet.py": {},
+		"plugin/skills/design-round/scripts/critic-facts.py": {},
 		"plugin/skills/design-round/scripts/cutout.py": {},
 		"plugin/skills/design-round/scripts/face-profile.py": {},
 		"plugin/skills/design-round/scripts/fall.js": {},
 		"plugin/skills/design-round/scripts/higgsfield.js": {},
 		"plugin/skills/design-round/scripts/look-renders.py": {},
 		"plugin/skills/design-round/scripts/look.py": {},
+		"plugin/skills/design-round/scripts/page-slices.py": {},
 		"plugin/skills/design-round/scripts/parts-map.py": {},
 		"plugin/skills/design-round/scripts/probe.py": {},
 		"plugin/skills/design-round/scripts/video-sheet.py": {},
@@ -68,6 +70,11 @@
 		"test/load/renderer-kill.py": {},
 		"test/load/sibling-shots.py": {},
 		"test/run-lanes.sh": {},
-		"validate.js": {}
+		"validate.js": {},
+		"plain-critic.py": {},
+		"gate-critics.py": {},
+		"plain-critic-log.mts": {},
+		"plugin/hooks/round-record-guard.sh": {},
+		"plugin/hooks/round-record-guard.mts": {}
 	}
 }

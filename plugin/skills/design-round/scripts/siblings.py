@@ -2,6 +2,9 @@ import importlib.util
 import os
 import sys
 
+# measured: numpy loads in 0.07 s of CPU, not 0.37 s, without a thread per core, #974
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+
 
 def load(here, file):
     path = os.path.realpath(os.path.join(here, file))

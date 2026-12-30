@@ -19,7 +19,10 @@ define $drop-control = :has(input[type=file i], button, label)
 define $file-input-near = :has(input[type=file i])
 define $columns = [^␤]*[^␠␉␤](?:␠{2,}|␉)[^␠␉␤][^␤]*␤[^␤]*[^␠␉␤](?:␠{2,}|␉)[^␠␉␤]
 define $control-role = (?i)^(button|link|checkbox|radio|switch|textbox|searchbox|combobox|listbox|option|slider|spinbutton)$
-define $restated = css:button[role=button i], a[href][role=link i], input[type=checkbox i][role=checkbox i], input[type=radio i][role=radio i], select[role=combobox i], select[role=listbox i], textarea[role=textbox i], nav[role=navigation i], main[role=main i], ul[role=list i], ol[role=list i], li[role=listitem i], table[role=table i], h1[role=heading i], h2[role=heading i], h3[role=heading i], h4[role=heading i], h5[role=heading i], h6[role=heading i], progress[role=progressbar i], article[role=article i], aside[role=complementary i], dialog[role=dialog i]
+define $restated = css:button[role=button i], a[href][role=link i], input[type=checkbox i][role=checkbox i], input[type=radio i][role=radio i], select[role=combobox i], select[role=listbox i], textarea[role=textbox i], nav[role=navigation i], main[role=main i], li[role=listitem i], table[role=table i], h1[role=heading i], h2[role=heading i], h3[role=heading i], h4[role=heading i], h5[role=heading i], h6[role=heading i], progress[role=progressbar i], article[role=article i], aside[role=complementary i], dialog[role=dialog i]
+define $list-role = :is(ul, ol)[role=list i]
+# Safari drops an unmarked list's role outside a nav: https://developer.mozilla.org/en-US/docs/Web/CSS/list-style
+define $unmarked-list = :is(ul, ol):not(nav *, [role=navigation i] *, [role]:not([role=list i])) > li:not(li ~ li)
 define $overridden = css:button[role]:not([role=button i]), a[href][role]:not([role=link i]), select[role]:not([role=combobox i], [role=listbox i]), textarea[role]:not([role=textbox i]), :is(h1, h2, h3, h4, h5, h6)[role]:not([role=heading i])
 define $in-dialog = dialog *, [role=dialog i] *, [role=alertdialog i] *
 define $in-region = main *, [role=main i] *, article *, section *, aside *, form *, $in-dialog
@@ -32,6 +35,8 @@ define $copyright = (?i)©[^␤]*$year|$year\s*©|(^|␤\s*)copyright\b[^␤]*$y
 define $legal-word = our|your|the|site|website|data|legal|privacy|terms|imprint|impressum|accessibility|statement|policy|policies|notice|conditions|use|service|services|sale|booking|of|and|cookies?|security|protection|choices|centre|center
 define $legal = (?i)^(?=.*\b(privacy|terms|imprint|impressum|accessibility statement)\b)(\W*\b($legal-word)\b)+(\W*opens in (a )?new (tab|window))?\W*$
 define $home = ^https?://[^/]+/?$
+define $new-tab = (?i)\bnew (browser )?(tab|window)\b|\b(another|separate) (tab|window)\b|\b(nueva|otra) (pestaña|ventana)\b|\b(pestaña|ventana) nueva\b|\b(nouvel onglet|nouvelle fenêtre)\b|\bneue[mnrs]? (tab|fenster|registerkarte)\b|\bnuov[ao] (scheda|finestra)\b|\b(nova|novo) (aba|guia|janela|separador)\b|\bnieuw (tabblad|venster)\b
+define $file-size = (?i)\d\s?((kilo|mega|giga)?(bytes?|octets?)|[kmg]i?b|[kmg]o|pages?|pp|páginas?|seiten?|pagin[ae]|pagina's|min(ute|uto)?s?|sec(ond)?s?|h(ou)?rs?)\b|\d:\d\d\b
 
 # Buttons
 vault.help-button | role:button where attr:data-vault-name matches (?i)\bhelp\b | count | <= 1
@@ -41,6 +46,25 @@ vault.button-icon-side | role:button where attr:data-vault-side present where at
 # Imagery
 vault.current-icon | css:svg[data-vault-ink-lead] | attr:data-vault-ink-lead | >= 1.25
 vault.icon-optical-size | css::is(a, button, [role=button], [role=tab], label, li) svg[data-vault-stroke-scale] | attr:data-vault-stroke-scale | = 1
+vault.icon-size | css:[data-vault-icon-size] | attr:data-vault-icon-size | in 12 or 16 or 20 or 24 or 32 or 40 or 48
+# guess: 3 sizes, a tile 4 px off its text and a label 0.125em off its icon, #947 ruling:R947-1
+vault.icon-size | css:[data-vault-icon-size] | distinct attr:data-vault-icon-size | <= 3
+vault.icon-label-size | css:[data-vault-label-share] where attr:data-vault-icon-size != 12 | attr:data-vault-label-share | between 1 and 1.5
+vault.icon-label-size | css:[data-vault-line-share] where attr:data-vault-icon-size != 12 | attr:data-vault-line-share | <= 1
+vault.icon-label-size | css:[data-vault-tile-off] | attr:data-vault-tile-off | <= 4
+vault.icon-label-place | css:[data-vault-label-off] | attr:data-vault-label-off | <= 0.125
+vault.avatar-gap | css:[data-vault-lead-gap] | attr:data-vault-lead-gap | between 12 and 24
+vault.avatar-gap | css:[data-vault-lead-gaps] | attr:data-vault-lead-gaps | = 1
+vault.icon-stroke | css:[data-vault-stroke-thinnest] | attr:data-vault-stroke-thinnest | >= 1
+vault.icon-stroke | css:[data-vault-stroke] | attr:data-vault-stroke | >= self attr:data-vault-stroke-least
+vault.icon-stroke | css:[data-vault-stroke] | attr:data-vault-stroke | <= self attr:data-vault-stroke-most
+vault.icon-ends | css:[data-vault-caps] | attr:data-vault-caps | not matches \s
+vault.icon-ends | css:[data-vault-caps] | distinct attr:data-vault-caps | <= 1
+vault.icon-ends | css:[data-vault-joins] | attr:data-vault-joins | not matches \s
+vault.icon-ends | css:[data-vault-joins] | distinct attr:data-vault-joins | <= 1
+vault.icon-colour | all css:[data-vault-fixed-fill] | authored:fill | matches (?i)currentcolor|var\(
+vault.icon-colour | all css:[data-vault-fixed-stroke] | authored:stroke | matches (?i)currentcolor|var\(
+vault.icon-colour | css:[data-vault-icon-size] | attr:data-vault-icon-file | absent
 vault.favicon | all css:link[rel~=icon i][sizes=any i]:is([type="image/svg+xml" i], [href*=".svg" i]) | count | >= 1
 vault.favicon | all css:link[rel~=icon i][href*=".ico" i] | count | >= 1
 vault.favicon | all css:link[rel~=icon i][href*=".ico" i] | attr:sizes | = 48x48
@@ -76,6 +100,8 @@ vault.paste-allowed | $sign-in-field | attr:data-vault-paste | absent
 # Markup: native elements, landmarks, names, tables
 vault.native-html | css::is(div, span)[role] | attr:role | not matches $control-role
 vault.native-html | $restated | count | = 0
+vault.native-html | css:$list-role > li:not(li ~ li) where style:list-style-type != none | count | = 0
+vault.native-html | css::is(nav, [role=navigation i]) $list-role | count | = 0
 vault.native-html | $overridden | count | = 0
 vault.landmark-elements | css:[role=banner i], [role=navigation i], [role=contentinfo i] | count | = 0
 vault.landmark-elements | css::is(div, section):is($footer-name, $footer-name-outer):not(footer *, :has(footer)) | tag | = footer
@@ -108,6 +134,27 @@ vault.grabber | part:resizable-sheet | attr:data-vault-top-control | = 1
 vault.list-markup | css:p:not(li p), div$phrasing-only:not(li div) | text | not matches $bullet
 vault.list-markup | css:body *:not(li, summary) | style:display | != list-item
 vault.typed-rules | css:body *$phrasing-only$not-code | text | not matches $typed-rule
+vault.heading-outline | all css:[data-vault-step-down] | attr:data-vault-step-down | <= 1
+vault.heading-levels | css:html:not([data-vault-contents]) where attr:data-vault-heading-levels present | attr:data-vault-heading-levels | <= 3
+vault.heading-levels | css:html[data-vault-contents] where attr:data-vault-heading-levels present | attr:data-vault-heading-levels | <= 4
+vault.heading-indent | css:[data-vault-heading-indents] | attr:data-vault-heading-indents | <= 1
+vault.marker-size | css:[data-vault-marker-size] | attr:data-vault-marker-size | between 0.75 and 1
+# measured: a bullet character is 0.2 to 0.37em across, #958 ruling:R958-1
+vault.marker-size | css:[data-vault-dot-size] | attr:data-vault-dot-size | between 0.15 and 0.4
+vault.marker-colour | css:[data-vault-marker-colour] | attr:data-vault-marker-colour | in text or accent
+vault.unstyled-list-role | css:$unmarked-list where style:list-style-type = none where style:list-style-image = none | parent attr:role | = list
+vault.marker-outside | css:[data-vault-marker-place] | attr:data-vault-marker-place | = outside
+vault.list-indent | css:[data-vault-indent] | attr:data-vault-indent | >= self attr:data-vault-indent-least
+vault.list-indent | css:[data-vault-indent] | attr:data-vault-indent | <= self attr:data-vault-indent-most
+vault.list-indent | css:[data-vault-marker-room] | attr:data-vault-marker-room | >= self attr:data-vault-marker-width
+vault.list-item-space | css:[data-vault-items-wrap="0"] | attr:data-vault-item-gap-least | >= 0.25
+vault.list-item-space | css:[data-vault-items-wrap="0"] | attr:data-vault-item-gap-most | <= 0.5
+vault.list-item-space | css:[data-vault-items-wrap="1"] | attr:data-vault-item-gap-least | >= 0.5
+vault.list-item-space | css:[data-vault-items-wrap="1"] | attr:data-vault-item-gap-most | <= 0.8
+vault.list-item-space | css:[data-vault-paragraph-gap] | attr:data-vault-item-gap-most | < self attr:data-vault-paragraph-gap
+
+when css:html[data-vault-headings]
+vault.one-h1 | all css:[data-vault-heading="1"] | count | = 1
 
 when part:pull-to-refresh
 vault.drag-buttons | role:button where attr:data-vault-name matches (?i)\b(refresh|reload)\b | count | >= 1
@@ -130,3 +177,45 @@ vault.rtl-fixed-icons | css:[data-vault-icon-name] where attr:data-vault-icon-na
 on missing page
 vault.missing-page | css:html | attr:data-vault-status | = 404
 vault.missing-page | css:a where attr:data-vault-href matches $home | count | >= 1
+
+under orientation
+vault.orientation | css:html | attr:data-vault-locks | absent
+vault.orientation | css:html | attr:data-vault-turned | absent
+vault.orientation | css:html | attr:data-vault-turn-asked | absent
+# guess, #795
+vault.orientation | css:html where attr:data-vault-shown-share matches . | attr:data-vault-shown-share | >= 0.5
+
+# Links
+vault.link-text-unique | all css:[data-vault-name-leads-to] | attr:data-vault-name-leads-to | not matches \s
+vault.link-count | css:[data-vault-sentence-links] | attr:data-vault-sentence-links | <= 2
+vault.link-count | css:[data-vault-paragraph-links] | attr:data-vault-paragraph-links | <= 3
+vault.new-tab-mark | all css:[data-vault-new-tab] where attr:data-vault-new-tab-lang in en or es or fr or de or it or pt or nl | attr:data-vault-new-tab | matches $new-tab
+vault.external-mark | css:[data-vault-external-mark] | attr:data-vault-external-mark | != none
+vault.external-mark | css:[data-vault-external-mark] | distinct attr:data-vault-external-mark except none | <= 1
+vault.file-link | all css:[data-vault-file-format] | attr:data-vault-file-format | = 1
+vault.file-link | all css:[data-vault-file-said] | attr:data-vault-file-said | matches $file-size
+vault.phone-link | css:[data-vault-phone] | attr:data-vault-phone | matches ^([^→]+→ tel:\+[1-9]\d{6,14}( / |$))+$
+vault.phone-link | css:[data-vault-phone] | attr:data-vault-phone-same | = 1
+end
+
+vault.served-html | css::root:not([data-vault-unlisted]) | attr:data-vault-js-only | absent
+
+when css::root:not([data-vault-unlisted])
+vault.meta-description | all css:meta[name=description i] | count | = 1
+vault.meta-description | all css:meta[name=description i] | attr:content | matches \S
+vault.share-tags | all css:meta[property="og:title" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:type" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:image" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:url" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:image" i] | attr:data-vault-loaded | >= 1
+end
+
+when css::root:is([data-vault-canonical-moved], :has(link[rel~=canonical i]))
+vault.canonical | all css:link[rel~=canonical i] | count | <= 1
+vault.canonical | all css:link[rel~=canonical i] | attr:href | matches (?i)^https?://
+vault.canonical | css::root | attr:data-vault-canonical-moved | absent
+end
+
+when all css:script[type="application/ld+json" i]
+vault.json-ld | all css:script[type="application/ld+json" i] | attr:data-vault-jsonld | = typed
+end

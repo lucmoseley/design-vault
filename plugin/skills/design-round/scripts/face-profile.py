@@ -28,7 +28,7 @@ letter-spacing, word-spacing or text-transform:
             stops moving; null where opsz moves the ink alone
 
 Each setting also gives the faces DevTools says drew its first element's
-text (`rendered`, a fallback face showing where a web font failed) and its
+text (`rendered`) and its
 characters by role: heading (h1–h6, role=heading), code (code, kbd, samp,
 pre), control (button, input, select, textarea, label) and body, the rest.
 The body setting is the one holding the most body characters at a width; a
@@ -40,7 +40,8 @@ profile(page).
 
 EXITS 0 the profile is written / 2 the arguments are wrong / 3 Playwright or its
 browser is missing / 4 the page did not render in time / 5 the browser refused
-the page / 6 the page draws no text at any width / 7 a call hung that would never
+the page / 6 the page draws no text at any width, or a web face it uses never
+loaded / 7 a call hung that would never
 return. Exits 0 and 6 print on stdout; the rest on stderr.
 """
 
@@ -91,7 +92,7 @@ LADDER = (  # guess, #501
     1000,
 )
 STEM_PX = 200  # guess, #501
-WIDTH_PX = 1000  # measured 1% rounding at 100 px, #501
+WIDTH_PX = 1000  # measured under 0.01% rounding at 100 and 1000 px, #861
 MOVED_PX = 0.5  # guess, #501
 AT_END_PX = MOVED_PX / 10  # guess, #501
 INKED = 0.5  # guess, #501
@@ -128,7 +129,8 @@ TEXT_JS = r"""
 RULER_JS = r"""
 () => {
   const base = 'position:absolute;left:0;top:0;margin:0;padding:0;border:0;letter-spacing:normal;' +
-    'word-spacing:normal;text-transform:none;line-height:normal;white-space:pre;';
+    'word-spacing:normal;text-transform:none;line-height:normal;white-space:pre;' +
+    'transition:none!important;animation:none!important;';
   const box = document.createElement('div');
   const line = document.createElement('span');
   box.style.cssText = base + 'visibility:hidden;height:0;width:1000ex';
@@ -144,24 +146,58 @@ RULER_JS = r"""
     line.textContent = __PANGRAM__;
     return { ex: box.getBoundingClientRect().width / 1000, line: line.getBoundingClientRect().width };
   };
-  window.__faceShow = (setting, extra) => {
-    let shot = document.getElementById('__face-shot');
-    if (!shot) {
-      shot = document.createElement('div');
-      shot.id = '__face-shot';
-      document.body.append(shot);
+  const host = document.createElement('div');
+  host.popover = 'manual';
+  const root = host.attachShadow({ mode: 'open' });
+  const own = new CSSStyleSheet();
+  const boxless = { display: 'block', position: 'fixed', left: '0', top: '0', width: '100%', height: '100%',
+    margin: '0', border: '0', padding: '0', background: 'none', overflow: 'visible', transform: 'none',
+    translate: 'none', scale: 'none', rotate: 'none', zoom: '1', opacity: '1', filter: 'none', contain: 'none',
+    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', outline: 'none', 'writing-mode': 'horizontal-tb', direction: 'ltr',
+    visibility: 'visible' };
+  own.replaceSync(':host{' + Object.entries(boxless).map(([p, v]) => `${p}:${v}!important`).join(';') + '}' +
+    ':host::before,:host::after,:host::backdrop{display:none!important}');
+  root.adoptedStyleSheets = [own];
+  window.__faceShow = (wanted) => {
+    root.replaceChildren();
+    document.body.append(host);
+    host.showPopover();
+    const rects = [];
+    let x = 0, y = 0, below = 0;
+    for (const [setting, extra] of wanted) {
+      const shot = document.createElement('div');
+      root.append(shot);
+      shot.style.cssText = base + 'position:fixed;z-index:2147483647;background:#fff;color:#000;' +
+        'text-shadow:none;-webkit-text-stroke:0;filter:none;transform:none;opacity:1;padding:8px 40px'; // guess, #501
+      apply(shot, setting, extra);
+      shot.textContent = 'l';
+      const put = () => {
+        shot.style.left = `${x}px`;
+        shot.style.top = `${y}px`;
+        return shot.getBoundingClientRect();
+      };
+      let r = put();
+      if (rects.length && r.right > innerWidth) {
+        x = 0;
+        y = below;
+        r = put();
+      }
+      const fits = r.right <= innerWidth && r.bottom <= innerHeight &&
+        rects.every((o) => r.left >= o.x + o.width || r.top >= o.y + o.height);
+      if (rects.length && !fits) {
+        shot.remove();
+        break;
+      }
+      rects.push({ x: r.left, y: r.top, width: r.width, height: r.height });
+      x = Math.ceil(r.right);
+      below = Math.max(below, Math.ceil(r.bottom));
     }
-    shot.style.cssText = base + 'position:fixed;z-index:2147483647;background:#fff;color:#000;' +
-      'text-shadow:none;-webkit-text-stroke:0;filter:none;transform:none;opacity:1;padding:8px 40px'; // guess, #501
-    apply(shot, setting, extra);
-    shot.textContent = 'l';
-    const r = shot.getBoundingClientRect();
-    return { x: r.left, y: r.top, width: r.width, height: r.height };
+    return rects;
   };
   window.__faceDone = () => {
     box.remove();
     line.remove();
-    document.getElementById('__face-shot')?.remove();
+    host.remove();
   };
 }
 """.replace("__PANGRAM__", json.dumps(PANGRAM))
@@ -182,11 +218,10 @@ def variation(setting, **axes):
     return ", ".join(f'"{tag}" {value:g}' for tag, value in held.items()) or "normal"
 
 
-def stem_of(png):
+def stem_of(shot):
     import numpy as np
-    from PIL import Image
 
-    ink = 1 - np.asarray(Image.open(io.BytesIO(png)).convert("L"), dtype=float) / 255
+    ink = 1 - np.asarray(shot, dtype=float) / 255
     rows = np.flatnonzero(ink.max(axis=1) > INKED)
     if not len(rows):
         return 0.0
@@ -202,12 +237,37 @@ class Ruler:
             "([s, e]) => window.__faceRuler(s, e)", [setting, extra]
         )
 
-    def stem(self, setting, **extra):
-        box = self.page.evaluate(
-            "([s, e]) => window.__faceShow(s, e)",
-            [setting, {"font-size": f"{STEM_PX}px", **extra}],
-        )
-        return stem_of(self.page.screenshot(clip=box, animations="disabled"))
+    def stems(self, wanted):
+        from PIL import Image
+
+        wanted = [[s, {"font-size": f"{STEM_PX}px", **extra}] for s, extra in wanted]
+        found = []
+        while len(found) < len(wanted):
+            boxes = self.page.evaluate(
+                "(w) => window.__faceShow(w)", wanted[len(found) :]
+            )
+            left = min(b["x"] for b in boxes)
+            top = min(b["y"] for b in boxes)
+            clip = {
+                "x": left,
+                "y": top,
+                "width": max(b["x"] + b["width"] for b in boxes) - left,
+                "height": max(b["y"] + b["height"] for b in boxes) - top,
+            }
+            png = self.page.screenshot(clip=clip, animations="disabled")
+            shot = Image.open(io.BytesIO(png)).convert("L")
+            for b in boxes:
+                x, y = b["x"] - left, b["y"] - top
+                edges = (x, y, x + b["width"], y + b["height"])
+                limits = (*shot.size, *shot.size)
+                found.append(
+                    stem_of(
+                        shot.crop(
+                            [min(int(e), m) for e, m in zip(edges, limits, strict=True)]
+                        )
+                    )
+                )
+        return found
 
     def width_at(self, setting, axes):
         return self.line(
@@ -218,24 +278,38 @@ class Ruler:
             },
         )["line"]
 
-    def stem_at(self, setting, axes):
-        return self.stem(
-            setting, **{"font-variation-settings": variation(setting, **axes)}
+    def axes(self, settings):
+        ends = [
+            (n, tag, {tag: value})
+            for n in range(len(settings))
+            for tag in AXES
+            for value in BEYOND[tag]
+        ]
+        stems = self.stems(
+            [
+                (
+                    settings[n],
+                    {"font-variation-settings": variation(settings[n], **end)},
+                )
+                for n, _, end in ends
+            ]
         )
-
-    def axes(self, setting):
-        found = {}
-        for tag in AXES:
-            low, high = ({tag: v} for v in BEYOND[tag])
-            moved_width = (
-                abs(self.width_at(setting, low) - self.width_at(setting, high))
-                > MOVED_PX
-            )
-            moved_ink = (
-                abs(self.stem_at(setting, low) - self.stem_at(setting, high)) > MOVED_PX
-            )
-            found[tag] = moved_width or moved_ink
-        return found
+        inked = {}
+        for (n, tag, _), stem in zip(ends, stems, strict=True):
+            inked.setdefault((n, tag), []).append(stem)
+        out = []
+        for n, setting in enumerate(settings):
+            found = {}
+            for tag in AXES:
+                low, high = ({tag: v} for v in BEYOND[tag])
+                moved_width = (
+                    abs(self.width_at(setting, low) - self.width_at(setting, high))
+                    > MOVED_PX
+                )
+                low_stem, high_stem = inked[n, tag]
+                found[tag] = moved_width or abs(low_stem - high_stem) > MOVED_PX
+            out.append(found)
+        return out
 
     def opsz_range(self, setting):
         widths = [self.width_at(setting, {"opsz": v}) for v in LADDER]
@@ -267,6 +341,12 @@ def rendered(page, mark):
         devtools.detach()
 
 
+def font_of(setting):
+    return tuple(
+        setting[k] for k in ("font-family", "font-weight", "font-style", "font-stretch")
+    )
+
+
 def profile(page):
     texts = page.evaluate(TEXT_JS)
     groups = {}
@@ -280,27 +360,21 @@ def profile(page):
         g["roles"][t["role"]] += t["chars"]
     page.evaluate(RULER_JS)
     ruler = Ruler(page)
-    by_font = {}
-    out = []
+    read = []
     try:
+        fonts = {}
+        for g in groups.values():
+            fonts.setdefault(font_of(g["setting"]), g["setting"])
+        by_font = {
+            font: (axes, ruler.opsz_range(s) if axes["opsz"] else None)
+            for (font, s), axes in zip(
+                fonts.items(), ruler.axes(list(fonts.values())), strict=True
+            )
+        }
         for g in groups.values():
             s = g["setting"]
             size = float(s["font-size"].removesuffix("px"))
-            font = json.dumps(
-                {
-                    k: s[k]
-                    for k in (
-                        "font-family",
-                        "font-weight",
-                        "font-style",
-                        "font-stretch",
-                    )
-                }
-            )
-            if font not in by_font:
-                axes = ruler.axes(s)
-                by_font[font] = (axes, ruler.opsz_range(s) if axes["opsz"] else None)
-            axes, span = by_font[font]
+            axes, span = by_font[font_of(s)]
             opsz = variations(s).get("opsz")
             if opsz is None and axes["opsz"] and s["font-optical-sizing"] == "auto":
                 opsz = size
@@ -310,6 +384,12 @@ def profile(page):
             pin = {"font-optical-sizing": "none"}
             if in_use is not None:
                 pin["font-variation-settings"] = variation(s, opsz=in_use)
+            read.append((g, s, size, axes, span, in_use, pin))
+        out = []
+        stems = ruler.stems([(s, pin) for _, s, *_, pin in read])
+        for (g, s, size, axes, span, in_use, pin), stem in zip(
+            read, stems, strict=True
+        ):
             line = ruler.line(s)
             pangram = ruler.line(s, **{"font-size": f"{WIDTH_PX}px", **pin})["line"]
             out.append(
@@ -325,7 +405,7 @@ def profile(page):
                     "size_adjust": s["font-size-adjust"],
                     "xheight": round(line["ex"] / size, 4),
                     "width": round(pangram / len(PANGRAM) / WIDTH_PX, 4),
-                    "stem": round(ruler.stem(s, **pin) / STEM_PX, 4),
+                    "stem": round(stem / STEM_PX, 4),
                     "axes": [tag for tag in AXES if axes[tag]],
                     "opsz": {"in_use": in_use, "range": span} if axes["opsz"] else None,
                     "roles": g["roles"],
@@ -405,7 +485,7 @@ def run(at):
             ) as page:
                 if at.wait:
                     page.wait_for_selector(at.wait, timeout=at.timeout)
-                conditions.settle(page)
+                conditions.settle_drawn(page)
                 found[w] = profile(page)
     return found
 
@@ -415,7 +495,12 @@ def main(argv):
     path = os.path.join(at.out, "face-profile.json")
     if os.path.exists(path):
         os.remove(path)
-    found, code = runner.run_browser(lambda: run(at), at.timeout, at.url)
+    found, code = runner.run_browser(
+        lambda: run(at),
+        at.timeout,
+        at.url,
+        (f"cannot profile {at.url}, because this page:", "No profile is written."),
+    )
     if code:
         return code
     os.makedirs(at.out, exist_ok=True)

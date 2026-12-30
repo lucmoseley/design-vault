@@ -170,7 +170,8 @@ def render_svg(browser, text, size, scale):
             "</body></html>"
         )
         page.evaluate("document.querySelector('img').decode()")
-        png = page.screenshot(
+        png = page_shot.shot(
+            page,
             clip={"x": 0, "y": 0, "width": w / scale, "height": h / scale},
             omit_background=True,
         )

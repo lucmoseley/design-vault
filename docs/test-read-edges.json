@@ -16,54 +16,74 @@
 			"test/calibration-log.test.js",
 			"test/corrections-log.test.js"
 		],
+		"CLAUDE.md": [
+			"test/round-end-guard.test.js"
+		],
 		"README.md": [
 			"test/failed-files.test.js",
 			"test/rule-triggers.test.js"
 		],
 		"app.js": [
 			"test/gate-since.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"bundle.js": [
 			"test/bundle.test.js",
 			"test/ingest.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"calibration-critic.js": [
 			"test/calibration-critic.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"calibration-log.js": [
 			"test/bundle.test.js",
 			"test/calibration-log.test.js",
 			"test/calibration-score.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"calibration-packet.js": [
 			"test/calibration-critic.test.js",
 			"test/calibration-packet.test.js",
 			"test/calibration-score.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"calibration-score.js": [
 			"test/calibration-score.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
+		],
+		"confined-child.json": [
+			"test/calibration-critic.test.js",
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"corrections-log.js": [
 			"test/bundle.test.js",
 			"test/corrections-log.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"critic-examples.js": [
 			"test/critic-examples.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
+		],
+		"critic_round.py": [
+			"test/select-suites.test.js"
 		],
 		"data/calibration-log.jsonl": [
 			"test/bundle.test.js",
 			"test/round-log.test.js"
 		],
 		"data/corrections-log.jsonl": [
-			"test/bundle.test.js"
+			"test/bundle.test.js",
+			"test/corrections-log.test.js"
 		],
 		"data/gallery.json": [
 			"test/bundle.test.js",
@@ -71,6 +91,9 @@
 			"test/rule-triggers.test.js",
 			"test/select-suites.test.js",
 			"test/validate.test.js"
+		],
+		"data/plain-critic-log.jsonl": [
+			"test/bundle.test.js"
 		],
 		"data/round-log.jsonl": [
 			"test/bundle.test.js",
@@ -87,13 +110,23 @@
 			"test/gate-wording.test.js"
 		],
 		"docs/coverage-ledger.json": [
-			"test/ledger-check.test.js"
+			"test/ledger-check.test.js",
+			"test/ledger-upkeep.test.js"
 		],
 		"docs/research/adopt-or-build.md": [
 			"test/select-suites.test.js"
 		],
 		"docs/research/surface-styling.md": [
 			"test/ledger-check.test.js"
+		],
+		"gate-critics.py": [
+			"test/select-suites.test.js"
+		],
+		"gate_inputs.py": [
+			"test/select-suites.test.js"
+		],
+		"gate_needs.py": [
+			"test/select-suites.test.js"
 		],
 		"git-read.js": [
 			"test/bundle.test.js",
@@ -116,18 +149,27 @@
 		"ingest.js": [
 			"test/ingest.test.js",
 			"test/rule-store-pointers.test.js",
-			"test/rule-triggers.test.js"
+			"test/rule-triggers.test.js",
+			"test/select-suites.test.js"
+		],
+		"kits/recall/pages.json": [
+			"test/corrections-log.test.js"
+		],
+		"ledger-stop-numbers.py": [
+			"test/select-suites.test.js"
 		],
 		"ledger-upkeep.js": [
 			"test/ledger-check.test.js",
 			"test/ledger-upkeep.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"log-gate.js": [
 			"test/calibration-log.test.js",
 			"test/corrections-log.test.js",
 			"test/round-log.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"package-lock.json": [
 			"test/ledger-check.test.js",
@@ -139,6 +181,14 @@
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
 			"test/plugin-deps.test.js",
+			"test/select-suites.test.js"
+		],
+		"plain-critic-log.mts": [
+			"test/bundle.test.js",
+			"test/plain-critic-log.test.js"
+		],
+		"plain-critic.py": [
+			"test/round-record-guard.test.js",
 			"test/select-suites.test.js"
 		],
 		"plugin-deps.js": [
@@ -154,6 +204,16 @@
 		],
 		"plugin/.claude-plugin/plugin.json": [
 			"test/plugin-manifest.test.js"
+		],
+		"plugin/hooks/hooks.json": [
+			"test/round-commit-guard.test.js",
+			"test/round-end-guard.test.js"
+		],
+		"plugin/hooks/round-record-guard.mts": [
+			"test/round-record-guard.test.js"
+		],
+		"plugin/hooks/round-record-guard.sh": [
+			"test/round-record-guard.test.js"
 		],
 		"plugin/package.json": [
 			"test/chromium-suites.test.js",
@@ -290,6 +350,9 @@
 			"test/gate.test.js",
 			"test/rule-store-pointers.test.js"
 		],
+		"plugin/skills/design-project/SKILL.md": [
+			"test/client.test.js"
+		],
 		"plugin/skills/design-project/references/fit-gate.md": [
 			"test/fit-gate-template.test.js",
 			"test/gate.test.js"
@@ -302,6 +365,8 @@
 			"test/select-suites.test.js"
 		],
 		"plugin/skills/design-round/SKILL.md": [
+			"test/client.test.js",
+			"test/gate-select.test.js",
 			"test/gate-wording.test.js",
 			"test/gate.test.js"
 		],
@@ -315,7 +380,8 @@
 			"test/gate-recheck.test.js",
 			"test/gate-select.test.js",
 			"test/gate-tally.test.js",
-			"test/gate.test.js"
+			"test/gate.test.js",
+			"test/round-end-guard.test.js"
 		],
 		"plugin/skills/design-round/scripts/check-curves.js": [
 			"test/check-curves.test.js"
@@ -356,7 +422,8 @@
 			"test/gate-recheck.test.js",
 			"test/gate-select.test.js",
 			"test/gate-tally.test.js",
-			"test/gate.test.js"
+			"test/gate.test.js",
+			"test/round-end-guard.test.js"
 		],
 		"plugin/skills/design-round/scripts/higgsfield-api.js": [
 			"test/higgsfield.test.js"
@@ -377,7 +444,8 @@
 			"test/gate-recheck.test.js",
 			"test/gate-select.test.js",
 			"test/gate-tally.test.js",
-			"test/gate.test.js"
+			"test/gate.test.js",
+			"test/round-end-guard.test.js"
 		],
 		"plugin/skills/design-round/vendor/axe-core/LICENSE": [
 			"test/vendor-axe.test.js"
@@ -390,40 +458,49 @@
 		],
 		"release-check.js": [
 			"test/release-check.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"repo-markdown.js": [
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"round-log.js": [
 			"test/bundle.test.js",
 			"test/round-log.test.js",
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"rule-triggers.js": [
 			"test/rule-store-pointers.test.js",
-			"test/rule-triggers.test.js"
+			"test/rule-triggers.test.js",
+			"test/select-suites.test.js"
 		],
 		"rule-triggers.json": [
 			"test/rule-triggers.test.js"
 		],
 		"scripts/lib/resolve-core.js": [
+			"test/chromium-suites.test.js",
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
 			"test/npm-preflight.test.js",
 			"test/rule-triggers.test.js",
 			"test/run-lanes.test.js",
 			"test/select-suites.test.js",
-			"test/suite-budget.test.js"
+			"test/suite-budget.test.js",
+			"test/suite-needs.test.js"
 		],
 		"search.js": [
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"server.py": [
+			"test/select-suites.test.js",
 			"test/server.test.js"
 		],
 		"specimens.js": [
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		],
 		"test/all.sh": [
 			"test/chromium-suites.test.js",
@@ -475,6 +552,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/check-access-schemes.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/check-access.test.py": [
 			"test/chromium-suites.test.js",
 			"test/ledger-check.test.js",
@@ -515,6 +596,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/check-load-files.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/check-load-vitals.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -653,6 +738,10 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/critic-facts.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/cutout.test.py": [
 			"test/failed-files.test.js",
 			"test/ledger-check.test.js",
@@ -666,6 +755,10 @@
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
+		],
+		"test/detect-page.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
 		],
 		"test/drive-form.test.py": [
 			"test/ledger-check.test.js",
@@ -721,6 +814,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-tier01-alike.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-tier01-clean.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -753,6 +850,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-tier01-redrawn.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-tier01-unneeded-schemes.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -773,7 +874,19 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/details-click.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/details-clip.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/details-closed.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/details-dark.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -781,7 +894,19 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/details-link.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/details-open.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/details-refuses.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/details-stuck.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -893,6 +1018,22 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/schemes-clean.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/schemes-edge.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/schemes-fault.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/schemes-root.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/settling.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -910,6 +1051,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/target-pointer-clean.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/target-pointer-details.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1242,6 +1387,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/flow/access-clean.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/access-fault.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/flow/canvas.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1267,6 +1420,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/flow/embed.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/flicker.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1383,6 +1540,18 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/flow/scroll-timeline.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/scroll-timer-drift.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/scroll-timer-snap.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/flow/scroll-timer-ticker.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1562,14 +1731,6 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/fixtures/gate/affordance/critic-b.json": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/gate/affordance/critic-c.json": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
 		"test/fixtures/gate/affordance/gate.md": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1615,6 +1776,7 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/gate/bad-level.md": [
+			"test/gate.test.js",
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1722,6 +1884,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/gate/record-output-named.md": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/gate/record-owed-look.md": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1743,14 +1909,7 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/gate/tally/critic-a.json": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/gate/tally/critic-b.json": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
-		"test/fixtures/gate/tally/critic-c.json": [
+			"test/gate-tally.test.js",
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1823,7 +1982,79 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/details-face.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/details-lines.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/details-open.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/details-refuses.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-article.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-blocks.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-columns.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-essay.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-gutters.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-index.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-narrow-list.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-one-screen.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-pane.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-posts.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-questions.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-routine.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-settings.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-shell.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/fill-table.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -1995,6 +2226,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/layout/table-wrap-fault.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/layout/table-wrap-passes.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/layout/text-spacing-clean.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2119,6 +2358,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/load/@vite/client": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/load/after-load.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2128,6 +2371,18 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/load/blank.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/blocks-below-screen.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/blocks-while-loading.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/covered-control.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2147,11 +2402,31 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/load/dev-next-old.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/dev-next.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/dev-vite.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/dev-webpack.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/load/distinct.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/load/flex.woff": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/flex.woff2": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2175,6 +2450,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/load/many-controls.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/load/near.ttf": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2191,7 +2470,75 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/load/new-tab.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/off-screen-controls.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/photo.svg": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/load/plain.ttf": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/quick-controls.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/redirects.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/reserved-by-css.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/route-change.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/shift-late.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/shift-on-scroll.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/shift-on-tap.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/sized-image.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/slow-control.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/slow-key.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/unsized-below-fold.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/unsized-image.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/load/unsized-video.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/look-first/transcript.jsonl": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2220,6 +2567,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/look/driven.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/look/dusk.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2343,11 +2694,67 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/delegated-above.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-back.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-leaves.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-logger.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-menu.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-pane.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-reads.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-redrawn.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-table.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-tests.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/delegated-within.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/details-closed.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/details-nested.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/details-open.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/details-opening.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/parts/details-refuses.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2511,6 +2918,18 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/probe/dom-head-clean.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/dom-head-fault-one.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/probe/dom-head-fault.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/probe/dom-icons/captions.vtt": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2627,6 +3046,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/state/drawn-script.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/drawn-states.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/state/exit.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2659,6 +3086,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/state/submits-nothing.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/state/tabs.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -2672,6 +3103,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/state/tier01-fault.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/state/toast-leaves.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -2704,6 +3139,10 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/text/countdown.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/text/dated-row.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3055,6 +3494,10 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/gate-critics.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/gate-files.js": [
 			"test/gate-affordance.test.js",
 			"test/gate-list.test.js",
@@ -3119,16 +3562,33 @@
 			"test/ledger-check.test.js",
 			"test/meminfo.contract.test.js",
 			"test/npm-preflight.test.js",
+			"test/proc.contract.test.js",
 			"test/ps.contract.test.js",
 			"test/select-suites.test.js",
 			"test/suite-budget.test.js",
 			"test/suite-needs.test.js"
+		],
+		"test/lane-width.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/lane_width.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
 		],
 		"test/late-edge.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/late-input.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/layout-loads.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/layout-spacing.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3204,7 +3664,15 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/page-date.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/page-shot.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/page-slices.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3224,6 +3692,24 @@
 		"test/pause-answer.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
+		],
+		"test/plain-critic-log.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/plain-critic.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/plan-shard.js": [
+			"test/chromium-suites.test.js",
+			"test/failed-files.test.js",
+			"test/ledger-check.test.js",
+			"test/npm-preflight.test.js",
+			"test/select-suites.test.js",
+			"test/suite-budget.test.js",
+			"test/suite-needs.test.js"
 		],
 		"test/planted-faults-runner.test.py": [
 			"test/ledger-check.test.js",
@@ -3247,6 +3733,15 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/proc-fake.js": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/proc.contract.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/progress.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -3264,11 +3759,19 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/recall-due.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/recall-scoring.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
 		"test/recall.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/refused_capture.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3295,7 +3798,26 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/round-commit-guard.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/round-end-guard.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/round-log.test.js": [
+			"test/ledger-check.test.js",
+			"test/no-git-env.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/round-owed.test.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/round-record-guard.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
@@ -3393,12 +3915,34 @@
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/suite-key.js": [
+			"test/chromium-suites.test.js",
+			"test/failed-files.test.js",
+			"test/ledger-check.test.js",
+			"test/npm-preflight.test.js",
+			"test/select-suites.test.js",
+			"test/suite-budget.test.js",
+			"test/suite-needs.test.js"
+		],
 		"test/suite-needs.test.js": [
 			"test/ledger-check.test.js",
 			"test/no-git-env.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/suite-seconds.json": [
+			"test/chromium-suites.test.js",
+			"test/failed-files.test.js",
+			"test/ledger-check.test.js",
+			"test/npm-preflight.test.js",
+			"test/select-suites.test.js",
+			"test/suite-budget.test.js",
+			"test/suite-needs.test.js"
+		],
 		"test/two_origins.py": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/type-sizes.test.py": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
@@ -3437,18 +3981,16 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
-		"test/worker_browser.py": [
-			"test/ledger-check.test.js",
-			"test/select-suites.test.js"
-		],
 		"validate.js": [
 			"test/bundle.test.js",
 			"test/ingest.test.js",
 			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js",
 			"test/validate.test.js"
 		],
 		"view.js": [
-			"test/rule-store-pointers.test.js"
+			"test/rule-store-pointers.test.js",
+			"test/select-suites.test.js"
 		]
 	}
 }

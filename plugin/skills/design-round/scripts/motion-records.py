@@ -15,6 +15,11 @@ colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
 
+FLICKER_POINTS = 400  # guess, #945
+FLICKER_REACH = 6  # guess, #945: cells, 24 px
+FLICKER_TOGETHER = 0.85  # measured, #955: text at 15 fps or more reaches 0.73
+FLICKER_BLUR = 2  # measured, #955: unaveraged, text at 15 fps or more reaches 0.89
+FLICKER_BODY = 2  # guess, #945: cells each way, 20 px
 NUMBER = r"(\d+(?:\.\d+)?)"
 Check = collections.namedtuple("Check", "pattern parse needs")
 Line = collections.namedtuple("Line", "id mode value raw")
@@ -67,8 +72,13 @@ CHECKS = {
     ),
     "frequent": Check(rf"under {NUMBER}", _numbers("under"), ()),
     "slow-update": Check(r"none", _none, ()),
+    "motion-base": Check(r"none", _none, ()),
+    "flicker": Check(r"none", _none, ()),
+    "loop-end": Check(rf"at most {NUMBER} s", _numbers("most"), ()),
+    "entrance": Check(r"none", _none, ()),
 }
 
+SHARED_READS = {"replay": "parallax", "flicker": "flash"}
 DRAG_PARTS = ("bottom-sheet", "card")
 
 
@@ -104,10 +114,11 @@ def parse_table(text):
             )
         lines.append(Line(fields[0], fields[1], value, line))
     modes = {line.mode for line in lines}
-    if "replay" in modes and "parallax" not in modes:
-        raise TableError(
-            "a replay line reads parallax's sweep, so it needs a parallax line"
-        )
+    for mode, read in SHARED_READS.items():
+        if mode in modes and read not in modes:
+            raise TableError(
+                f"a {mode} line shares {read}'s read, so it needs a {read} line"
+            )
     return lines
 
 
@@ -422,7 +433,7 @@ def chromaticity(rgb):
 def luminance_transitions(lum, v):
     import numpy as np
 
-    out = np.zeros(lum.shape, dtype=bool)
+    out = np.zeros(lum.shape, dtype=np.int8)
     hi, lo = lum[0].copy(), lum[0].copy()
     way = np.zeros(lum.shape[1:], dtype=np.int8)
     for t in range(1, lum.shape[0]):
@@ -431,7 +442,7 @@ def luminance_transitions(lum, v):
         up = (x - lo >= v["luminance"]) & (way != 1) & (lo < v["darker"])
         down = (hi - x >= v["luminance"]) & (way != -1) & (x < v["darker"])
         hit = up | down
-        out[t] = hit
+        out[t] = up.astype(np.int8) - down
         way = np.where(up, 1, np.where(down, -1, way)).astype(np.int8)
         hi, lo = np.where(hit, x, hi), np.where(hit, x, lo)
     return out
@@ -441,13 +452,13 @@ def red_transitions(uv, share, v):
     import numpy as np
 
     n = uv.shape[0]
-    out = np.zeros(uv.shape[:-1], dtype=bool)
+    out = np.zeros(uv.shape[:-1], dtype=np.int8)
     anchor_uv, anchor_red = uv[0].copy(), share[0] >= v["red"]
     for t in range(1, n):
         dist = np.sqrt(((uv[t] - anchor_uv) ** 2).sum(axis=-1))
         red = share[t] >= v["red"]
         hit = (dist > v["chroma"]) & (red | anchor_red)
-        out[t] = hit
+        out[t] = np.where(hit, np.where(red, 1, -1), 0)
         anchor_uv = np.where(hit[..., None], uv[t], anchor_uv)
         anchor_red = np.where(hit, red, anchor_red)
     return out
@@ -461,39 +472,48 @@ def box_sum(mask, h, w):
     return s[h:, w:] - s[:-h, w:] - s[h:, :-w] + s[:-h, :-w]
 
 
-def flash_faults(rgb, times, px, v):
-    import numpy as np
-
+def transitions(rgb, v):
     lum = colour_space.linear_luminance(colour_space.lin(rgb))
     uv, share = chromaticity(rgb)
-    kinds = {
+    return {
         "general": luminance_transitions(lum, v),
         "red": red_transitions(uv, share, v),
     }
+
+
+def over_rate(hits, times, v):
+    import numpy as np
+
+    times = np.asarray(times)
+    cum = np.concatenate(
+        [np.zeros((1, *hits.shape[1:]), dtype=np.int32), (hits != 0).cumsum(0)]
+    )
+    start = 0
+    for end in range(len(times)):
+        while times[end] - times[start] >= 1 - 1e-3:
+            start += 1
+        count = cum[end + 1] - cum[start]
+        flashing = count > 2 * v["flashes"]
+        if flashing.any():
+            yield float(times[start]), count, flashing
+
+
+def flash_faults(kinds, times, px, v):
+    import numpy as np
+
     fh = max(1, round(v["field_h"] / px))
     fw = max(1, round(v["field_w"] / px))
     limit = v["share"] * fh * fw
-    times = np.asarray(times)
     out = []
     for kind, hits in kinds.items():
-        cum = np.concatenate(
-            [np.zeros((1, *hits.shape[1:]), dtype=np.int32), hits.cumsum(0)]
-        )
-        start = 0
-        for end in range(len(times)):
-            while times[end] - times[start] >= 1 - 1e-3:
-                start += 1
-            count = cum[end + 1] - cum[start]
-            flashing = count > 2 * v["flashes"]
-            if not flashing.any():
-                continue
+        for from_s, count, flashing in over_rate(hits, times, v):
             area = box_sum(flashing, fh, fw)
             if area.max() > limit:
                 y, x = np.unravel_index(area.argmax(), area.shape)
                 out.append(
                     {
                         "kind": kind,
-                        "from_s": float(times[start]),
+                        "from_s": from_s,
                         "box": [int(x * px), int(y * px), int(fw * px), int(fh * px)],
                         "transitions": int(count.max()),
                         "share": float(area.max() / (fh * fw)),
@@ -501,6 +521,112 @@ def flash_faults(rgb, times, px, v):
                 )
                 break
     return out
+
+
+def around(cells, reach):
+    import numpy as np
+
+    h, w = cells.shape[-2:]
+    lead = [(0, 0)] * (cells.ndim - 2)
+    s = np.pad(
+        cells.astype(np.result_type(cells, np.int32)).cumsum(-2).cumsum(-1),
+        (*lead, (1, 0), (1, 0)),
+    )
+    top, bottom = (np.clip(np.arange(h) + d, 0, h) for d in (-reach, reach + 1))
+    left, right = (np.clip(np.arange(w) + d, 0, w) for d in (-reach, reach + 1))
+    rows = s[..., bottom, :] - s[..., top, :]
+    return rows[..., right] - rows[..., left]
+
+
+def fastest(hits, times, v):
+    import numpy as np
+
+    most = np.zeros(hits.shape[1:], dtype=np.int32)
+    for _, count, flashing in over_rate(hits, times, v):
+        most = np.maximum(most, np.where(flashing, count, 0))
+    return most
+
+
+def in_step(hits, cells, joined):
+    import numpy as np
+    from scipy import ndimage
+
+    r = FLICKER_REACH
+    rows, cols = (np.flatnonzero(cells.any(axis)) for axis in (1, 0))
+    box = np.s_[rows[0] : rows[-1] + 1, cols[0] : cols[-1] + 1]
+    part, _ = ndimage.label(joined)
+    part = np.where(cells, part, 0)[box]
+    signs = np.where(part, hits[(slice(None), *box)], 0).astype(np.int16)
+    signs = signs[signs.any((1, 2))]
+    h, w = part.shape
+    signs_wide, part_wide = np.pad(signs, ((0, 0), (r, r), (r, r))), np.pad(part, r)
+    agree, near = np.zeros((h, w)), np.zeros((h, w))
+    for dy in range(2 * r + 1):
+        for dx in range(2 * r + 1):
+            there = np.s_[dy : dy + h, dx : dx + w]
+            same = (part > 0) & (part_wide[there] == part)
+            agree += same * abs((signs * signs_wide[(slice(None), *there)]).sum(0))
+            near += same
+    share = agree / np.maximum(1, abs(signs).sum(0) * near)
+    out = np.zeros(cells.shape)
+    out[box] = share
+    return out
+
+
+def flickers(kinds, times, px, v):
+    import numpy as np
+
+    out, passing = [], []
+    for kind, hits in kinds.items():
+        most = fastest(hits, times, v)
+        if not most.any():
+            continue
+        fast = most > 0
+        half_rate = fastest(hits, times, {"flashes": v["flashes"] / 2}) > 0
+        together = around(in_step(hits, fast, half_rate), FLICKER_BLUR) / np.maximum(
+            1, around(fast, FLICKER_BLUR)
+        )
+        steady = fast & (together >= FLICKER_TOGETHER)
+
+        def points(mask):
+            ys, xs = np.nonzero(mask)
+            every = max(1, math.ceil(len(ys) / FLICKER_POINTS))
+            return [
+                [float((x + 0.5) * px), float((y + 0.5) * px)]
+                for y, x in zip(ys[::every], xs[::every], strict=True)
+            ]
+
+        if steady.any():
+            out.append(
+                {
+                    "kind": kind,
+                    "transitions": int(most[steady].max()),
+                    "points": points(steady),
+                }
+            )
+        whole = around(fast, FLICKER_BODY) == (2 * FLICKER_BODY + 1) ** 2
+        passing += points(whole & ~steady)
+    return out, passing
+
+
+def flicker_faults(flicker, names, screen, v):
+    if flicker["kind"] == "red":
+        swing, keep = "it turns to or from saturated red", "free of saturated red"
+    else:
+        swing = (
+            f"its luminance swings by {v['luminance']:.0%} or more, "
+            f"its darker state below {v['darker']:.2f}"
+        )
+        keep = f"under {v['luminance']:.0%} of the luminance range"
+    return [
+        fault(
+            "flicker",
+            name,
+            f"flickers up to {flicker['transitions']} transitions within one second (screen {screen}), and {swing}",
+            f"slow it to {v['flashes']:.0f} flashes in any second, or keep its change {keep}",
+        )
+        for name in names
+    ]
 
 
 def with_label(js, label_js):
@@ -566,13 +692,56 @@ async ([still, cap]) => {
 }
 """
 
+TIMER_MS = 500  # guess, #762 ruling:R762-1
+
+TIMERS_INIT = r"""
+(() => {
+  const set = window.setTimeout, every = window.setInterval;
+  const pending = new Set();
+  let until = 0, open = false, inside = null;
+  const run = (fn, ours, id) => function (...got) {
+    pending.delete(id());
+    const outer = inside;
+    inside = ours;
+    try { fn.apply(this, got); } finally { inside = outer; }
+  };
+  window.setTimeout = function (fn, ms, ...args) {
+    if (typeof fn !== 'function') return set.call(this, fn, ms, ...args);
+    const ours = (inside ?? open) && performance.now() + (Number(ms) || 0) <= until;
+    const id = set.call(this, run(fn, ours, () => id), ms, ...args);
+    if (ours) pending.add(id);
+    return id;
+  };
+  window.setInterval = function (fn, ms, ...args) {
+    return every.call(this, typeof fn === 'function' ? run(fn, false, () => null) : fn, ms, ...args);
+  };
+  for (const name of ['clearTimeout', 'clearInterval']) {
+    const clear = window[name];
+    window[name] = function (id) {
+      pending.delete(id);
+      clear.call(this, id);
+    };
+  }
+  window.__timers = {
+    watch() { pending.clear(); until = performance.now() + TIMER_MS; open = true; },
+    async wait(end, frame) {
+      open = false;
+      if (!pending.size) return;
+      while (pending.size && performance.now() < end) await frame();
+      await frame(); await frame();
+    },
+  };
+})();
+""".replace("TIMER_MS", str(TIMER_MS))
+
 # #750
 SETTLE_JS = r"""
-async (cap, before) => {
+async (cap, before, after) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   await frame(); await frame();
-  const started = before && document.getAnimations().filter((a) => !before.has(a));
   const end = performance.now() + cap;
+  if (after) await after(end, frame);
+  const started = before && document.getAnimations().filter((a) => !before.has(a));
   while (performance.now() < end) {
     const busy = (started || document.getAnimations()).some((a) => a.playState === 'running' &&
       a.timeline === document.timeline && Number.isFinite(a.effect.getComputedTiming().endTime));
@@ -638,9 +807,10 @@ SWEEP_JS = (
   const out = [];
   for (const y of ys) {
     const before = new Set(document.getAnimations());
+    window.__timers.watch();
     scrollTo({ top: y, behavior: 'instant' });
-    await settle(cap, before);
-    out.push(tops());
+    await settle(cap, before, window.__timers.wait);
+    out.push({ y: scrollY, tops: tops() });
   }
   return out;
 }"""
@@ -785,37 +955,81 @@ async () => {
 }
 """
 
+VAR_DEPTH = 9  # guess, #945
+RULES_JS = r"""
+const DYNAMIC = /(?<!\\):(hover|active|focus-visible|focus-within|focus|checked|target|open)(?![\w-])/g;
+const oddSelectors = new Set();
+const elementsOf = (selector) => {
+  const still = selector.replace(/(^|[\s,>+~(])?(?<!\\)::[\w-]+(\([^()]*\))?/g, (_, before) => (before === undefined ? '' : before + '*'))
+    .replace(/:not\((?:[^()]|\([^()]*\))*\)/g, (not) => (not.search(DYNAMIC) < 0 ? not : ':is(*)'))
+    .replace(DYNAMIC, ':is(*)');
+  try { return [...document.querySelectorAll(still)]; } catch (e) { oddSelectors.add(selector); return []; }
+};
+const VAR = /var\(\s*(--[\w-]+)\s*(?:,((?:[^()]|\([^()]*\))*))?\)/g;
+const plain = (v, el) => {
+  const st = getComputedStyle(el || document.documentElement);
+  for (let n = 0; n < VAR_DEPTH && v.includes('var('); n++) v = v.replace(VAR, (_, name, other) => st.getPropertyValue(name) || other || '');
+  return v;
+};
+const scratch = document.createElement('i').style;
+const valueOf = (st, prop, selector) => {
+  const short = prop.split('-')[0], own = st.getPropertyValue(prop), set = own || st.getPropertyValue(short);
+  if (!/(var|calc)\(/.test(set)) return own;
+  scratch.cssText = '';
+  scratch.setProperty(own ? prop : short, plain(set, selector && elementsOf(selector)[0]));
+  return scratch.getPropertyValue(prop);
+};
+const lasts = (d) => +(d.match(/[\d.]+/) || [0])[0] > 0;
+const selectorOf = (r) => {
+  if (!r) return '';
+  const outer = selectorOf(r.parentRule);
+  if (!r.selectorText) return outer;
+  if (!outer) return r.selectorText;
+  return r.selectorText.includes('&') ? r.selectorText.replaceAll('&', `:is(${outer})`) : `:is(${outer}) ${r.selectorText}`;
+};
+const readRules = (holds) => {
+  const rules = [], keyframes = [], unread = [];
+  const walk = (list, held, where) => {
+    for (const r of list) {
+      if (r.type === CSSRule.MEDIA_RULE) { walk(r.cssRules, held || holds(r.media.mediaText), where); continue; }
+      if (r.type === CSSRule.KEYFRAMES_RULE) { keyframes.push(r); continue; }
+      if (r.type === CSSRule.IMPORT_RULE) { if (r.styleSheet) readSheet(r.styleSheet, held); continue; }
+      if (r.style) rules.push({ where, selector: selectorOf(r), style: r.style, held });
+      if (r.cssRules) walk(r.cssRules, held, where);
+    }
+  };
+  const readSheet = (sh, held) => {
+    const where = sh.href ? sh.href.split('/').pop() : 'the page\'s <style>';
+    try { walk(sh.cssRules, held || (sh.media.length > 0 && holds(sh.media.mediaText)), where); } catch (e) { unread.push(where); }
+  };
+  for (const sh of [...document.styleSheets, ...document.adoptedStyleSheets]) readSheet(sh, false);
+  return { rules, keyframes, unread };
+};
+""".replace("VAR_DEPTH", str(VAR_DEPTH))
+
 SLOW_JS = (
     "() => {"
     + "LABEL"
+    + RULES_JS
     + r"""
   const FAST = /\(\s*update\s*:\s*fast\s*\)/;
-  const moves = (st) => {
+  const moves = (st, selector) => {
     const sets = [];
-    const names = st.getPropertyValue('animation-name');
+    const names = valueOf(st, 'animation-name', selector);
     if (names && names.split(',').some((n) => n.trim() && n.trim() !== 'none')) sets.push('animation ' + names.trim());
-    const ds = st.getPropertyValue('transition-duration');
-    if (ds && ds.split(',').some((d) => parseFloat(d) > 0)) sets.push('transition ' + (st.getPropertyValue('transition-property') || 'all').trim());
+    const ds = valueOf(st, 'transition-duration', selector);
+    if (ds && ds.split(',').some(lasts)) sets.push('transition ' + (valueOf(st, 'transition-property', selector) || 'all').trim());
     return sets;
   };
-  const rules = [], unread = [];
+  const read = readRules((media) => FAST.test(media) && !/^\s*not\b/.test(media));
+  const { unread } = read, rules = [];
   let any = false;
-  const walk = (list, fast, where) => {
-    for (const r of list) {
-      if (r.type === CSSRule.MEDIA_RULE) { walk(r.cssRules, fast || (FAST.test(r.conditionText) && !/^\s*not\b/.test(r.conditionText)), where); continue; }
-      if (r.type === CSSRule.IMPORT_RULE && r.styleSheet) { readSheet(r.styleSheet); continue; }
-      if (r.style) {
-        const sets = moves(r.style);
-        if (sets.length) { any = true; if (!fast) rules.push({ where: `${where}: ${r.selectorText}`, sets: sets.join(', ') }); }
-      }
-      if (r.cssRules && r.type !== CSSRule.KEYFRAMES_RULE) walk(r.cssRules, fast, where);
-    }
-  };
-  const readSheet = (sh) => {
-    const where = sh.href ? sh.href.split('/').pop() : 'the page\'s <style>';
-    try { walk(sh.cssRules, false, where); } catch (e) { unread.push(where); }
-  };
-  for (const sh of document.styleSheets) readSheet(sh);
+  for (const r of read.rules) {
+    const sets = moves(r.style, r.selector);
+    if (!sets.length) continue;
+    any = true;
+    if (!r.held) rules.push({ where: `${r.where}: ${r.selector}`, sets: sets.join(', ') });
+  }
   for (const el of document.querySelectorAll('[style]')) {
     const sets = moves(el.style);
     if (sets.length) { any = true; rules.push({ where: `${label(el)}'s style attribute`, sets: sets.join(', ') }); }
@@ -844,6 +1058,25 @@ POINT_JS = (
     + r"""
   const el = document.elementFromPoint(x, y);
   return el ? label(el) : 'the screen';
+}
+"""
+)
+
+UNDER_JS = (
+    "(points) => {"
+    + "LABEL"
+    + r"""
+  const animates = (el) => el.getAnimations().length > 0
+    || [null, '::before', '::after'].some((p) => getComputedStyle(el, p).animationName !== 'none');
+  const found = new Map();
+  for (const [x, y] of points) {
+    const stack = document.elementsFromPoint(x, y);
+    const el = stack.find(animates) || stack[0];
+    if (el) found.set(el, (found.get(el) || 0) + 1);
+  }
+  const mostlyOwn = new Map([...found].filter(([el, n]) => n * 2 > [...found].reduce((sum, [e, m]) => sum + (el.contains(e) ? m : 0), 0)));
+  const outer = [...mostlyOwn.keys()].filter((el) => { for (let e = el.parentElement; e; e = e.parentElement) if (mostlyOwn.has(e)) return false; return true; });
+  return [...new Set(outer.map((el) => label(el)))];
 }
 """
 )

@@ -1,0 +1,10 @@
+Gate list for web-surface, has-cta, has-motion: 3 question(s).
+
+Look questions, for the critics:
+
+1. vault.axis-range: Does each chart's value axis fit its data, so that its main marks (points, averages, central intervals) use the plot's width? A bar on a linear axis starts at 0; points, lines and intervals need not, and a shortened axis shows its range. One long interval or outlier does not justify a wide axis: it may run past the end, marked and explained in the key. A full scale passes where the brief or the page gives the reason, such as showing a part of a whole or that every value is small, never that the chart was drawn so before. Charts read against each other share one range.
+   Applies to: every chart with a value axis
+2. vault.column-format: Do all cells of each column use one unit, one notation and one symbol treatment? An icon beside one count and a bare number for another fails. A plain 0, a floor such as "<1%", an empty cell for what does not apply, and words naming the kind of count beside a 0 pass; how many decimal places is not asked here.
+   Applies to: every data table
+3. vault.grouped-rows: Is each set of rows that belongs together shown as a group: a short group heading, its members under it, and more space around the group than inside it, with no blank spacer row? A sentence or a run of links listing the members, set as one row among the data rows, fails. Where the group has a value of its own and the column draws its values as marks, the group's value is drawn too.
+   Applies to: rows of a data table that belong together

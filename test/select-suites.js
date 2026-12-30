@@ -63,10 +63,11 @@ function pathsNamedIn(tree, file) {
   for (const [run] of text.matchAll(RUN_OF_PARTS)) {
     const parts = [...run.matchAll(/["']([^"']+)["']/g)].map((m) => m[1]);
     const lone = parts.length === 1 && !parts[0].includes("/");
-    const bases = lone ? [path.posix.dirname(file)] : [path.posix.dirname(file), "."];
+    const bases = [path.posix.dirname(file), "."];
     for (const base of bases) {
       const rel = path.posix.join(base, ...parts).replace(/\/+$/, "");
       if (rel === "." || rel.startsWith("..") || file.startsWith(`${rel}/`) || !tree.isPath(rel)) continue;
+      if (lone && base === "." && !tree.isFile(rel)) continue;
       out.push({ rel, lone });
       break;
     }
@@ -74,7 +75,7 @@ function pathsNamedIn(tree, file) {
   return out;
 }
 
-function reads(tree, entries) {
+function reads(tree, namedIn, entries) {
   const seen = new Set(entries);
   const followed = new Set();
   const queue = [...entries];
@@ -87,7 +88,7 @@ function reads(tree, entries) {
       continue;
     }
     if (!isCode(file)) continue;
-    for (const { rel, lone } of pathsNamedIn(tree, file)) {
+    for (const { rel, lone } of namedIn(file)) {
       if (seen.has(rel)) continue;
       seen.add(rel);
       if (!lone || tree.isFile(rel)) queue.push(rel);
@@ -116,15 +117,21 @@ function registryChange(before, after) {
   return registryLines(after).filter((l) => !had.has(l)).map(suiteOf);
 }
 
-function plan(suites, staged, side = {}) {
+const readingOnce = (tree) => {
+  const named = new Map();
+  return (file) => named.get(file) ?? named.set(file, pathsNamedIn(tree, file)).get(file);
+};
+
+function plan(suites, staged, side = {}, namedNow = readingOnce(WORK_TREE)) {
   const changed = staged.filter((p) => RUNNER.has(p));
   const relisted = changed.length === 1 && changed[0] === "test/all.sh" ? registryChange(side.before, side.after) : null;
   if (changed.length && !relisted) return { all: `${changed[0]} is staged, and it decides which suites run` };
-  const readIn = (tree, listed) => new Map(listed.map((s) => [s, reads(tree, entries(tree, s))]));
-  const readToday = readIn(WORK_TREE, suites);
+  const readIn = (tree, namedIn, listed) => new Map(listed.map((s) => [s, reads(tree, namedIn, entries(tree, s))]));
+  const readToday = readIn(WORK_TREE, namedNow, suites);
   const gone = new Set(side.gone ?? []);
   const sideSuites = side.before != null && REGISTRY.test(side.before) ? registryLines(side.before).map(suiteOf) : [];
-  const readAtSide = gone.size ? readIn(readCommitTree(side.rev), sideSuites) : null;
+  const treeAtSide = gone.size ? readCommitTree(side.rev) : null;
+  const readAtSide = treeAtSide && readIn(treeAtSide, readingOnce(treeAtSide), sideSuites);
   const readFor = (p) => (gone.has(p) ? readAtSide : readToday);
   const stray = staged.find((p) => MUST_BE_READ.test(p) && ![...readFor(p).values()].some((r) => isPlacedBy(r, p)));
   if (stray) return { all: `${stray} is staged, and no suite is known to read it` };
@@ -139,7 +146,8 @@ function plan(suites, staged, side = {}) {
 }
 
 function planSides(suites, sides, after) {
-  const plans = sides.map((side) => ({ label: side.label, ...plan(suites, side.staged, { ...side, after }) }));
+  const namedNow = readingOnce(WORK_TREE);
+  const plans = sides.map((side) => ({ label: side.label, ...plan(suites, side.staged, { ...side, after }, namedNow) }));
   const choosing = plans.filter((p) => !p.all);
   if (!choosing.length) return { all: plans[0].all };
   return {

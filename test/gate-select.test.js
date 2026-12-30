@@ -36,7 +36,6 @@ const GATE = gateFile("gate.md", [
   ["vault.order-whole", { by: "whole-page", stage: "role", reasons: ORDER }],
   ["vault.cta-whole", { by: "whole-page", stage: "function", when: "web-surface and has-cta" }],
   ["vault.motion-whole", { by: "whole-page", stage: "treatment", when: "has-motion" }],
-  ["vault.scale-type", { by: "type", stage: "role" }],
   ["vault.card-build", { by: "builder", stage: "treatment", parts: "card" }],
   ["vault.field-build", { by: "builder", stage: "treatment", parts: "textbox, combobox" }],
   ["vault.edge-build", { by: "builder", stage: "treatment" }],
@@ -49,7 +48,6 @@ const GATE = gateFile("gate.md", [
   ["vault.later-look", { by: "look", stage: "treatment", status: "staged" }],
   ["vault.later-build", { by: "builder", stage: "function", status: "staged" }],
   ["vault.later-whole", { by: "whole-page", stage: "role", status: "staged" }],
-  ["vault.later-type", { by: "type", stage: "role", status: "staged" }],
   ["vault.later-script", { by: "script", stage: "value", script: "check-load.py", status: "staged" }],
   ["vault.print-build", { by: "builder", stage: "role", when: "print" }],
 ]);
@@ -69,6 +67,11 @@ const PARTS_MAP = writeText("parts.json", JSON.stringify({
   ],
 }));
 const builder = (stage, ...args) => ["--asset", "web-surface", "--reader", "builder", "--stage", stage, ...args];
+const refused = (args, pattern) => {
+  const r = list(args);
+  assert.equal(r.status, 2, r.out + r.err);
+  assert.match(r.err, pattern);
+};
 
 test("the gate list keeps its look, script and code split, and a record whose script is owed joins the look questions marked script owed (#273)", () => {
   const out = ok(list(["--asset", "web-surface"]));
@@ -86,7 +89,6 @@ test("a staged record is left out of every reader's list unless --staged is give
     [builder("direction"), "vault.later-build"],
     [builder("build", "--parts", DECLARED({})), "vault.later-build"],
     [["--asset", "web-surface", "--reader", "whole-page"], "vault.later-whole"],
-    [["--asset", "web-surface", "--reader", "type"], "vault.later-type"],
     [["--asset", "web-surface", "--reader", "script"], "vault.later-script"],
   ];
   for (const [args, id] of readers) {
@@ -104,7 +106,7 @@ test("tally reads the list --staged gives, so the critics answer a staged look q
   ]);
   const said = (answer) => ({ answer, evidence: `said ${answer}` });
   const answered = writeText("answered.json", JSON.stringify({ answers: { c1: {} } }));
-  const critics = [1, 2, 3].flatMap(() => ["--critic", writeText("critic.json", JSON.stringify({ answers: { c1: { "vault.walk-look": said("Yes") } }, clashes: [] }))]);
+  const critics = ["--critic", writeText("critic.json", JSON.stringify({ answers: { c1: { "vault.walk-look": said("Yes") } }, clashes: [] }))];
   assert.match(ok(run("tally", "--asset", "web-surface", "--answered", answered, ...critics, gate)), /on 1 question\(s\)/);
   const r = run("tally", "--asset", "web-surface", "--staged", "--answered", answered, ...critics, gate);
   assert.equal(r.status, 1, r.out + r.err);
@@ -113,21 +115,32 @@ test("tally reads the list --staged gives, so the critics answer a staged look q
 
 test("the builder's direction stage gives the targets of the function and role records for the asset and facts, whatever answers them, whole-page records included", () => {
   const out = ok(list(builder("direction")));
-  assert.deepEqual(ids(out), ["vault.walk-look", "vault.walk-code", "vault.order-whole", "vault.scale-type"]);
+  assert.deepEqual(ids(out), ["vault.walk-look", "vault.walk-code", "vault.order-whole"]);
   assert.match(out, /^1\. vault\.walk-look \(function\): Build to vault\.walk-look\.\n {3}Applies to: the vault\.walk-look part$/m);
   assert.doesNotMatch(out, /Does vault\.\S+ hold/);
-  assert.deepEqual(ids(ok(list([...builder("direction"), "--fact", "has-cta"]))), ["vault.walk-look", "vault.walk-code", "vault.cta-whole", "vault.order-whole", "vault.scale-type"]);
+  assert.deepEqual(ids(ok(list([...builder("direction"), "--fact", "has-cta"]))), ["vault.walk-look", "vault.walk-code", "vault.cta-whole", "vault.order-whole"]);
   assert.ok(!ids(ok(list(["--asset", "print", "--reader", "builder", "--stage", "direction"]))).includes("vault.walk-look"));
   assert.ok(ids(ok(list(["--asset", "print", "--reader", "builder", "--stage", "direction"]))).includes("vault.print-build"));
+});
+
+test("a question or target that names `output` is printed with its lookup, whichever reader takes it, and one that does not is printed without (#779)", () => {
+  const buildLookupRecord = (id, by, words) => record(id, { by, stage: "role" })
+    .replace(`Does ${id} hold?`, `Does ${id} hold by ${words}?`).replace(`Build to ${id}.`, `Build to ${id} by ${words}.`)
+    .replace("- reasons:", "- inputs: the energy\n- output: calm: a tenth\n- reasons:");
+  const gate = writeText("lookup.md", `# lookup.md\n\n${buildLookupRecord("vault.share-whole", "whole-page", "`output`")}\n\n${buildLookupRecord("vault.share-look", "look", "`output`")}\n\n${buildLookupRecord("vault.plain-whole", "whole-page", "eye")}\n`);
+  const lookups = (...args) => [...ok(run("list", "--asset", "web-surface", ...args, gate)).matchAll(/^\d+\. (\S+) [^\n]*\n {3}Applies to: [^\n]*\n {3}`output`: calm: a tenth$/gm)].map((m) => m[1].replace(/:$/, ""));
+  assert.deepEqual(lookups("--reader", "whole-page"), ["vault.share-whole"]);
+  assert.deepEqual(lookups("--reader", "builder", "--stage", "direction").sort(), ["vault.share-look", "vault.share-whole"]);
+  assert.deepEqual(lookups("--look"), ["vault.share-look"]);
 });
 
 test("the build stage adds the treatment records for the parts the candidate declares, every treatment record naming no part, and the builder's own value records", () => {
   const out = ok(list(builder("build", "--parts", DECLARED({ card: ".card" }))));
   assert.deepEqual(ids(out), [
-    "vault.walk-look", "vault.walk-code", "vault.order-whole", "vault.scale-type",
+    "vault.walk-look", "vault.walk-code", "vault.order-whole",
     "vault.card-build", "vault.edge-build", "vault.focus-script", "vault.space-build",
   ]);
-  assert.match(out, /for a candidate with card: 8 record\(s\)/);
+  assert.match(out, /for a candidate with card: 7 record\(s\)/);
 });
 
 test("the build stage reads a parts map's roles as the candidate's parts, and joins it with a declaration", () => {
@@ -174,6 +187,36 @@ test("each sweep the finish stage lists, check-style.py's and check-layout.py's,
   ]);
 });
 
+test("the finish stage passes the round's date to each script that takes one, and to no other (#928)", () => {
+  const dated = gateFile("dated.md", [
+    ["vault.style-script", { by: "script", stage: "value", script: "check-style.py <page> --out <dir>" }],
+    ["vault.text-script", { by: "script", stage: "value", script: "check-text.py <page> --out <dir>" }],
+    ["vault.curves-script", { by: "script", stage: "value", script: "check-curves.js <file>" }],
+    ["vault.size-script", { by: "script", stage: "value", script: "check-render.py <render>" }],
+    ["vault.time-script", { by: "script", stage: "value", script: "check-state.py, its time-limit line" }],
+    ["vault.energy-script", { by: "script", stage: "value", script: "check-dom.py <page> --brief energy=<calm, or loud>" }],
+    ["vault.focal-script", { by: "script", stage: "value", script: "check-access.py <page> --focal <selector>=x,y,w,h, its focal line" }],
+    ["vault.drafts-script", { by: "script", stage: "value", script: "check-frames.py hash <draft> --check <draft>/hashes.json" }],
+  ]);
+  const out = ok(list(builder("finish", "--devices", "1332-1536", "--date", "2026-12-20"), [dated]));
+  assert.deepEqual([...out.matchAll(/^\d+\. (.+)$/gm)].map((m) => m[1]).sort(), [
+    "check-access.py <page> --focal <selector>=x,y,w,h --date 2026-12-20, its focal line",
+    "check-curves.js <file>",
+    "check-dom.py <page> --brief energy=<calm, or loud> --date 2026-12-20",
+    "check-frames.py hash <draft> --check <draft>/hashes.json",
+    "check-render.py <render>",
+    "check-state.py --date 2026-12-20, its time-limit line",
+    "check-style.py <page> --out <dir> --devices 1332-1536 --date 2026-12-20",
+    "check-text.py <page> --out <dir> --date 2026-12-20",
+  ]);
+  assert.match(out, /^The page is shown on 2026-12-20 by each script that takes a --date\.$/m);
+});
+
+test("the round's date is refused where it is no day, and outside the finish stage (#928)", () => {
+  for (const day of ["2026-13-01", "2026-02-30", "tomorrow"]) refused(builder("finish", "--date", day), /--date wants a day as YYYY-MM-DD/);
+  refused(builder("direction", "--date", "2026-12-20"), /--date is the finish stage's alone/);
+});
+
 test("the finish stage gives each sweep one line, every option its records owe, a required option over its optional copy, answering all their records (#846)", () => {
   const sweeps = gateFile("sweeps.md", [
     ["vault.reflow-plain", { by: "script", stage: "value", script: "check-layout.py" }],
@@ -213,11 +256,6 @@ test("the finish stage gives each sweep the device range the rules file or the b
 });
 
 test("a device range off the sweep's 320-2560 px, unread, or given outside the finish stage is refused (#835)", () => {
-  const refused = (args, pattern) => {
-    const r = list(args);
-    assert.equal(r.status, 2, r.out + r.err);
-    assert.match(r.err, pattern);
-  };
   refused(builder("finish", "--devices", "200-1536"), /--devices wants <low>-<high> within 320-2560, not 200-1536/);
   refused(builder("finish", "--devices", "1536-1332"), /--devices wants/);
   refused(builder("finish", "--rules", writeText("bad.md", "Widths: a laptop\n")), /Widths: line reads "a laptop", not <low>-<high> px within 320-2560/);
@@ -226,13 +264,12 @@ test("a device range off the sweep's 320-2560 px, unread, or given outside the f
   refused(builder("direction", "--devices", "1332-1536"), /--rules, --devices and --phone are the finish stage's alone/);
 });
 
-test("the whole-page and type critics' readers give the records each answers, coarse to fine, and the reference sections they cite", () => {
+test("the whole-page critic's reader gives the records it answers, coarse to fine, and the reference sections they cite", () => {
   const out = ok(list(["--asset", "web-surface", "--fact", "has-cta", "--fact", "has-motion", "--reader", "whole-page"]));
   assert.deepEqual(ids(out), ["vault.cta-whole", "vault.order-whole", "vault.motion-whole"]);
   assert.match(out, /^1\. vault\.cta-whole \(function\): Does vault\.cta-whole hold\?$/m);
   assert.match(out, new RegExp(`Reference sections they cite, in skills/:\\n\\n- ${WALK}: vault\\.cta-whole, vault\\.motion-whole\\n- ${ORDER}: vault\\.order-whole\\n$`));
   assert.deepEqual(ids(ok(list(["--asset", "web-surface", "--reader", "whole-page"]))), ["vault.order-whole"]);
-  assert.deepEqual(ids(ok(list(["--asset", "web-surface", "--reader", "type"]))), ["vault.scale-type"]);
 });
 
 test("the script reader gives every record a script answers with its script, an owed one marked so", () => {
@@ -266,7 +303,7 @@ test("a list of 21 look questions runs in 2 passes, its function and role questi
   const project = gateFile("project.md", [["demo.unstaged", { by: "look" }]]);
   const out = ok(list(["--asset", "web-surface", "--look"], [longGate(11, 9), project]));
   assert.match(out, /^Gate list for web-surface: 21 question\(s\)\.$/m);
-  assert.match(out, /^Look questions, for the critics, in 2 passes of at most 20, as there are more than 20, each to a fresh trio:$/m);
+  assert.match(out, /^Look questions, for the critics, in 2 passes of at most 20, as there are more than 20, each to a fresh critic:$/m);
   assert.deepEqual(passesOf(out), [
     { label: "function and role: function: long; role: long; no stage: project", ids: [...passOrder("coarse", 11), "demo.unstaged"] },
     { label: "treatment and value, once the function and role passes' fixes land: treatment: long; value: long", ids: passOrder("fine", 9) },
@@ -356,7 +393,7 @@ test("tally on a split list needs --pass, and tallies that pass's look answers w
   const passIds = (pass) => (pass === 1 ? Array.from({ length: 11 }, (_, i) => `vault.coarse-${i}`) : Array.from({ length: 10 }, (_, i) => `vault.fine-${i}`));
   const critic = (name, questions) => writeText(name, JSON.stringify({ answers: { c1: Object.fromEntries(questions.map((id) => [id, said("Yes")])) }, clashes: [] }));
   const tally = (pass, questions) => {
-    const critics = ["a", "b", "c"].flatMap((c) => ["--critic", critic(`critic-${c}-${pass}.json`, questions)]);
+    const critics = ["--critic", critic(`critic-a-${pass}.json`, questions)];
     return run("tally", "--asset", "web-surface", "--answered", answered, ...critics, ...(pass ? ["--pass", String(pass)] : []), long, scripted);
   };
   const whole = tally(null, [...passIds(1), ...passIds(2)]);
@@ -378,7 +415,7 @@ test("tally tallies any pass of a list of 3 or more, and refuses a pass the list
   const answered = writeText("answered.json", JSON.stringify({ answers: { c1: {} } }));
   const critic = (name, questions) => writeText(name, JSON.stringify({ answers: { c1: Object.fromEntries(questions.map((id) => [id, said("Yes")])) }, clashes: [] }));
   const tally = (pass) => {
-    const critics = ["a", "b", "c"].flatMap((c) => ["--critic", critic(`critic-${c}.json`, named("c", "treatment", 5))]);
+    const critics = ["--critic", critic("critic-a.json", named("c", "treatment", 5))];
     return run("tally", "--asset", "web-surface", "--answered", answered, ...critics, "--pass", String(pass), gate);
   };
   const out = ok(tally(3));
@@ -397,10 +434,12 @@ test("tally counts the questions whose script is owed apart, and the critics ans
   const said = (answer) => ({ answer, evidence: `said ${answer}` });
   const answered = writeText("answered.json", JSON.stringify({ answers: { c1: { "vault.contrast-script": said("pass") } } }));
   const critic = (owed) => writeText("critic.json", JSON.stringify({ answers: { c1: { "vault.walk-look": said("Yes"), "vault.measure-owed": said(owed) } }, clashes: [] }));
-  const critics = [critic("No"), critic("No"), critic("No")].flatMap((c) => ["--critic", c]);
-  const out = ok(run("tally", "--asset", "web-surface", "--answered", answered, ...critics, gate));
+  const critics = ["--critic", critic("No")];
+  const tallied = run("tally", "--asset", "web-surface", "--answered", answered, ...critics, gate);
+  assert.equal(tallied.status, 3, tallied.out + tallied.err);
+  const { out } = tallied;
   assert.match(out, /^Tally of 1 candidate\(s\) on 3 question\(s\), 1 of them script owed, from /m);
-  assert.match(out, /^ {2}2\. vault\.measure-owed \(script owed, so look\): fault, 3 No$/m);
+  assert.match(out, /^ {2}2\. vault\.measure-owed \(script owed, so look\): for a settle critic, 1 No$/m);
   const scripted = writeText("answered.json", JSON.stringify({ answers: { c1: { "vault.contrast-script": said("pass"), "vault.measure-owed": said("pass") } } }));
   const r = run("tally", "--asset", "web-surface", "--answered", scripted, ...critics, gate);
   assert.equal(r.status, 1, r.out + r.err);
@@ -410,11 +449,12 @@ test("tally counts the questions whose script is owed apart, and the critics ans
 test("tally takes a parts map carrying the building session's declaration as it takes the map alone", () => {
   const fixtures = path.join(__dirname, "fixtures", "gate", "affordance");
   const tally = (parts) => run("tally", "--asset", "web-surface", "--answered", path.join(fixtures, "answered.json"),
-    ...["a", "b", "c"].flatMap((c) => ["--critic", path.join(fixtures, `critic-${c}.json`)]),
+    "--critic", path.join(fixtures, "critic-a.json"),
     ...["pill", "hidden", "minor", "split", "clean", "unlisted"].flatMap((c) => ["--parts", `${c}=${parts(path.join(fixtures, `parts-${c}.json`))}`]),
     path.join(fixtures, "gate.md"));
-  const plain = ok(tally((f) => f));
-  assert.equal(ok(tally((f) => buildCopy(f, (data) => (data.declared = { card: ".card" })))), plain);
+  const plain = tally((f) => f);
+  assert.equal(plain.status, 3, plain.out + plain.err);
+  assert.equal(tally((f) => buildCopy(f, (data) => (data.declared = { card: ".card" }))).out, plain.out);
 });
 
 test("list refuses a --parts file that is neither a parts map nor a declaration, or declares a part outside the vocabulary, with exit 1", () => {
@@ -435,11 +475,11 @@ test("list refuses a --parts file that is neither a parts map nor a declaration,
 
 test("list refuses a reader, stage or parts flag given where it does not belong, with exit 2", () => {
   const refusals = [
-    [["--asset", "web-surface", "--reader", "layout"], /--reader is layout, not one of gate, builder, whole-page, type, script/],
+    [["--asset", "web-surface", "--reader", "layout"], /--reader is layout, not one of gate, builder, whole-page, script/],
     [["--asset", "web-surface", "--reader", "builder"], /--reader builder takes --stage direction, build, finish, not none/],
     [builder("sketch"), /takes --stage direction, build, finish, not sketch/],
     [["--asset", "web-surface", "--stage", "build"], /--stage is the builder's, not --reader gate's/],
-    [["--asset", "web-surface", "--reader", "type", "--look"], /--look, --answered and --pass are the gate list's, not --reader type's/],
+    [["--asset", "web-surface", "--reader", "whole-page", "--look"], /--look, --answered and --pass are the gate list's, not --reader whole-page's/],
     [builder("build"), /--stage build needs the parts the candidate has/],
     [builder("direction", "--parts", PARTS_MAP), /--parts is the build stage's alone/],
   ];
@@ -482,7 +522,7 @@ test("the parts vocabulary is the one rules.md lists, and every part it takes fr
 
 test("design-round §1c's three stage commands run as written on the vault's store, its parts declaration in the form gate.js reads", () => {
   const root = path.join(__dirname, "..", "plugin", "skills");
-  const section = fs.readFileSync(path.join(root, "design-round", "SKILL.md"), "utf8").split("### 1c. The building session")[1].split(/\n##? /)[0];
+  const section = fs.readFileSync(path.join(__dirname, "..", "plugin", "skills", "design-round", "SKILL.md"), "utf8").split("### 1c. The building session")[1].split(/\n##? /)[0];
   const commands = [...section.matchAll(/`node gate\.js list ([^`]*?) > [^`]*`/g)].map((m) => m[1]);
   assert.deepEqual(commands.map((c) => c.match(/--stage (\w+)/)?.[1]), ["direction", "build", "finish"]);
   const form = '{"declared": {<part>: <its CSS selector, or null>}}';
@@ -494,6 +534,7 @@ test("design-round §1c's three stage commands run as written on the vault's sto
       .replace("<asset>", "--asset web-surface")
       .replace("<round folder>/<candidate>/parts-declared.json", declared)
       .replace("<the project's rules file>", writeText("brand-sheet.md", "- **Widths:** 1332-1536 px\n"))
+      .replace("<the round's date>", "2026-12-20")
       .replace(/ \[[^\]]*\]/g, "")
       .replace("<gate files>", path.join(root, "design-critique", "rules"));
     const r = run("list", ...args.split(" "));

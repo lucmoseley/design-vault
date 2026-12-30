@@ -167,9 +167,9 @@ function main(argv) {
     manifest = JSON.parse(fs.readFileSync(manifestFile, "utf8"));
     if (manifest === null || typeof manifest !== "object" || Array.isArray(manifest)) throw new Error(`${options.manifest} is not a manifest object`);
     base = path.dirname(manifestFile);
-    const log = (option, vaultPath, gate) => readLog(path.resolve(options[option] ?? path.join(__dirname, vaultPath)), options[option] !== null, gate);
-    roundRows = log("round-log", ROUND_LOG, { name: "the round log", check: roundLog.checkRoundLog });
-    correctionRows = log("corrections-log", CORRECTIONS_LOG, { name: "the corrections log", check: correctionsLog.checkCorrectionsLog });
+    const readOptionLog = (option, vaultPath, gate) => readLog(path.resolve(options[option] ?? path.join(__dirname, vaultPath)), options[option] !== null, gate);
+    roundRows = readOptionLog("round-log", ROUND_LOG, { name: "the round log", check: roundLog.checkRoundLog });
+    correctionRows = readOptionLog("corrections-log", CORRECTIONS_LOG, { name: "the corrections log", check: correctionsLog.checkCorrectionsLog });
     if (fs.existsSync(path.resolve(options.out))) throw new Error(`${options.out} already exists — a packet is written fresh`);
   } catch (error) {
     console.error(`calibration-packet.js: ${error.message.split("\n")[0]}`);

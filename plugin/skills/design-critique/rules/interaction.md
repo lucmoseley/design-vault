@@ -126,8 +126,8 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - status: live
 
 ### vault.press-state
-- applies-when: web-surface; every part a visitor can press or tap
-- question: Does a press, touch included, go down (a smaller shadow, a darker fill or a slight scale-down) and never up, in the project's own pressed state, with no ripple unless the project's value system holds one?
+- applies-when: web-surface; every part a visitor can press or tap, text links aside (`vault.link-press`)
+- question: Does a press on any part but a text link, touch included, go down (a smaller shadow, a darker fill or a slight scale-down) and never up, in the project's own pressed state, with no ripple unless the project's value system holds one?
 - answered-by: builder
 - writes: press feedback
 - yields-to: level 2
@@ -135,7 +135,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - era: dated 2027-10-14
 - owner: vault
 - stage: treatment
-- target: Show every press by the project's own pressed state, moving down: a smaller shadow, a darker fill or a slight scale-down.
+- target: Show every press but a text link's by the project's own pressed state, moving down: a smaller shadow, a darker fill or a slight scale-down.
 - reasons: design-critique/references/surface-styling.md#hover-signals
 - ledger: BTN-70, BTN-71, COL-43, COL-67, MOT-35, NAV-46, OTH-21, STA-18, STA-20, STA-32
 - status: live
@@ -153,7 +153,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - target: Give every control distinct rest, hover, focus and press states, and a disabled look apart from its live one.
 - script: check-state.py, its states line
 - reasons: design-critique/references/surface-styling.md#hover-signals
-- ledger: BTN-70, OTH-20
+- ledger: BTN-70, OTH-20, TXL-6
 - status: live
 
 ### vault.toggle-state
@@ -329,7 +329,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-state.py, its slider-wheel line
 - reasons: design-critique/references/page-behaviour.md#native-scrolling
 - ledger: NEW1-41
-- status: staged
+- status: live
 
 ### vault.drag-tracking
 - applies-when: web-surface; every custom slider thumb
@@ -602,7 +602,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - parts: editable-value
 - reasons: design-critique/references/page-behaviour.md#nothing-on-hover-alone
 - ledger: FRM-92
-- status: staged
+- status: live
 
 ### vault.hover-content
 - applies-when: web-surface; every tooltip, popover or other content that appears on hover or focus
@@ -689,7 +689,7 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - answered-by: script
 - writes: focus colour reuse
 - yields-to: none
-- source: GOV.UK Design System Colour, `focus` #ffdd00, "Only use this colour to indicate which element is focused on", paired with black for light grounds; @atlaskit/tokens 20.6.1 `color.border.focused`, "Do not use to indicate selection or hover alone", kept apart from `color.border.selected` (both as read Oct 2026); Chromium's default ring since Chrome 83, "a thick dark ring with a thin white outline", for "both light and dark backgrounds" (2020); W3C technique C40, the two-colour indicator (WCAG 2.2, 2023); strength: design-system guidance
+- source: GOV.UK Design System Colour, `focus` #ffdd00, "Only use this colour to indicate which element is focused on"; @atlaskit/tokens 20.6.1 `color.border.focused`, "Do not use to indicate selection or hover alone", kept apart from `color.border.selected` (both as read Oct 2026); strength: design-system guidance
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -697,4 +697,20 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - script: check-access.py <page> --out <dir>
 - reasons: design-critique/references/edges-and-contrast.md#one-focus-colour
 - ledger: STA-7
+- status: live
+
+### vault.link-press
+- applies-when: web-surface; every text link
+- question: While a text link is held down, does its text, its underline or its ground change colour, with no word moving or changing size?
+- answered-by: builder
+- writes: text link press colour
+- yields-to: level 2
+- source: MDN, "Styling links" (as read Dec 2026): make links react "in some way when hovered/focused, and in a slightly different way when activated"; GOV.UK Frontend, functional colours (as read Dec 2026): link blue, a darker blue on hover, black when active; strength: platform documentation
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Step the colour once for hover and once more for `:active`, darker on a light ground and lighter on a dark one, and write the `:active` rule last.
+- parts: link
+- reasons: design-critique/references/links.md#a-pressed-link
+- ledger: TXL-6
 - status: live

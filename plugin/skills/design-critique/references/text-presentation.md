@@ -53,7 +53,7 @@ Record: `vault.heading-space`.
 Record: `vault.body-ink`.
 
 - **Why.** Reading speed holds steady over a wide range of contrast, so a dark grey near 12:1 reads as well as black, and on a screen that glows it is gentler; USWDS adds that pure black on white troubles some readers with dyslexia or light sensitivity.
-- **Trade-off.** A grey too light becomes the fashionable low-contrast grey that NN/g calls illegible; below 7:1 small text suffers for readers with weaker sight.
+- **Trade-off.** A grey too light becomes the fashionable low-contrast grey that NN/g calls illegible; below 7:1 small text suffers for readers with weaker sight. Setting that grey loose, at a line height near 2, for a clean look makes a long text harder still to read (Latin, 2017); space around the text gives the same calm.
 - **Clash.** The contrast floor (WCAG 2.2 SC 1.4.3) beats it. `vault.text-tint` sets the grey's hue; this record sets only its darkness.
 
 ### Two text colours per ground

@@ -13,8 +13,11 @@ rings are drawn, coloured and triggered.
 
 USAGE
   python3 check-access.py <url or file> --out DIR [--logotype SELECTOR]… [--parts FILE]
-        [--contrast-table FILE] [--timeout MS] [--jobs N]
-  python3 check-access.py <url or file> --out DIR --pointer [--pointer-table FILE] [--timeout MS]
+        [--contrast-table FILE] [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
+  python3 check-access.py <url or file> --out DIR --pointer [--pointer-table FILE]
+        [--date YYYY-MM-DD] [--timeout MS]
+  python3 check-access.py <url or file> --out DIR --schemes [--logotype SELECTOR]… [--parts FILE]
+        [--contrast-table FILE] [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
 
 It loads the page at conditions.py's desktop and phone widths, the latter
 with a touch screen, each in a browser of its own where --jobs and free
@@ -26,7 +29,8 @@ conditions.py does, and measures each question at both:
   placeholder, against what is drawn behind it, read
   from a screenshot taken with the text made invisible, so a photo, gradient
   or overlapping box counts as it is drawn. Only the pixels a glyph covers are
-  read, found by drawing the text black and then white, and the worst of them
+  read, found by drawing the text black and then white and keeping those that
+  differ by more than access-pixels.py's PAINT_NOISE, and the worst of them
   is the figure, as WCAG F83 asks of the background behind each letter. On a
   page whose size changes between those shots, even when they are taken
   again, each text's whole box is read, and a note says so. A
@@ -109,14 +113,18 @@ conditions.py does, and measures each question at both:
   colours of its own: a filled mark against the ground, the stroke round it
   and every filled mark beside it, a line only against the ground, at the
   table's figure. A shape whose fill encloses no area is a line. The box
-  holding every other mark is the plot's ground. A mark matching the
+  holding every other mark is the plot's ground, unless it is an open line or
+  curve. Ground outside the chart's own box is read only where a mark has none
+  inside it. A mark matching the
   declaration's unneeded-mark, or inside an element matching it, is measured
   and, where it falls short, listed as exempt, not faulted; every other mark
   is read in a shot with it hidden, against what is there without it. An
   unneeded-mark matching no mark of the chart, or declared with no chart, is
   a note. Whether a visitor needs each exempt mark is vault.chart-carried's. A
-  chart on a canvas or image, or a mark painted with a gradient or pattern,
-  cannot be measured. With no chart declared, each canvas, and each outermost
+  chart on a canvas or image, a mark painted with a gradient or pattern, or a
+  chart whose marks show in none of its shots or are replaced by the page
+  between them, cannot be measured. Each chart and its box keep their size
+  while it is shot. With no chart declared, each canvas, and each outermost
   SVG holding a polyline or three or more paths, rects, lines, circles,
   ellipses or polygons, longer than an icon and not hidden as decoration,
   cannot be measured, and its reason says no chart was declared;
@@ -142,7 +150,7 @@ conditions.py does, and measures each question at both:
   or one of its radio group or composite widget did, or another link to the
   same address did. A handler a page sets on the document for many parts is
   not seen. A note names each closed <details> holding a part a pointer can
-  work;
+  work that the check could not open;
 - vault.focus: at each forward stop, once its transitions end, the region
   judged and STILL_MARGIN px around it are shot focused, then blurred, twice
   over; a pixel that differs between the two shots of one state moves by
@@ -243,8 +251,13 @@ conditions.py does, and measures each question at both:
   did not draw at rest, and a text field, one of each class list, clicked into
   must draw some change.
 
-What a closed <details> holds, all but its first <summary>, is not drawn, so
-no question judges it.
+Each closed <details> whose <summary> a person could click is then opened, on
+a load of its own, one nested in another after it, a `name` group one member at
+a time, and menus whose panels cross one at a time. Only what it holds is
+judged there, so what an open panel covers or pushes down is not failed for
+that. vault.pause, vault.menu-focus, what vault.carousel-focus and
+vault.focus-visible find by driving, and --schemes read the closed page. One
+the page replaces or keeps changing as it opens cannot be measured.
 
 The walked questions read the page's own Tab stops, not those inside a frame,
 and a note says where focus entered one.
@@ -255,6 +268,36 @@ access-pointer.py, with its coarse floor read from check-access-pointer.table
 beside this script or --pointer-table FILE. It reads neither --parts nor
 --contrast-table.
 
+--schemes answers three questions alone, into DIR/schemes.json, from loads of
+the page light, dark, each of these under prefers-contrast: more, and under
+forced colours with each:
+
+- vault.dark-palette, where a dark scheme changes any colour the page draws:
+  each link on no fill of its own, and each text or icon up to
+  access-contrast.py's STRAY_CHART_PX in a hue, must hold in dark the rung of
+  the contrast ladder it holds in light, and a text keep its hue within
+  HUE_KEPT degrees; each opaque box holding text or an icon that is lighter
+  than the middle of the table's two container tones in light must be darker
+  than it in dark, and hold its hue. The declared brand-fill, and a box that
+  sets a light color-scheme of its own, are listed as exempt. A
+  filter: invert() on the root, the body or a box over INVERT_SHARE of the
+  page, in dark alone, fails, and nothing else is read;
+- vault.more-contrast: in each theme the page ships, each text, icon, edge,
+  state and chart mark vault.contrast-ladder reads on its role's lower rung
+  must read higher once more contrast is asked for;
+- vault.forced-marks: each text, icon, state and chart mark the light page
+  draws must still show under forced colours, at the table's icon figure or
+  what it had on the page if that is less. An icon is an inline SVG, an SVG
+  image, a masked box, or an empty box or ::before or ::after drawn by its
+  background, in a control with no text or no longer than STRAY_CHART_PX; one
+  drawn behind text or a smaller icon is a ground, and left out. A state is a
+  checkbox or radio the page draws, or a part with aria-checked,
+  aria-selected, aria-pressed or aria-current, read against its look turned
+  off, with the class and data attributes of a neighbour in the other state.
+  The marks of the declared chart are read one by one, its unneeded-mark listed
+  as exempt. Each part setting forced-color-adjust: none must be the declared
+  chart, swatch or colour-picker, or lie in it.
+
 Each question's answer is "pass", "fail" or "cannot measure"; a question
 that cannot be measured goes to the look critics. Pure decoration is
 exempt from contrast but still reported: say so beside it in the round folder.
@@ -264,8 +307,10 @@ exemption and note and the widths it holds at, deleting any an earlier run left 
 
 --parts is the building session's parts declaration, {"declared": {<part>:
 <its CSS selector, or null>}}, naming the declared chart, its unneeded-mark
-(the marks in it a visitor needs no contrast on) and the carousel; null
-declares the page has none. Its carousel is also the one vault.carousel-focus judges.
+(the marks in it a visitor needs no contrast on), the carousel, the swatch
+and colour-picker, whose colours are their content, and the brand-fill, each
+box filled in a brand colour; null declares the page has none. Its carousel is
+also the one vault.carousel-focus judges.
 --contrast-table, check-access-contrast.table by default, gives every contrast
 figure.
 
@@ -274,7 +319,8 @@ wrong, a --logotype or --parts selector that is no CSS selector, a --parts file
 that is not a declaration and a --contrast-table or --pointer-table line it
 cannot run included / 3 Playwright, its browser, numpy or Pillow is missing / 4
 the page did not render in time / 5 the browser refused the page / 6 no fault,
-but a question cannot be measured / 7 a call hung that would never return. Exits
+but a question cannot be measured, or a web face the page uses never loaded, so
+none is answered / 7 a call hung that would never return. Exits
 0, 1 and 6 print on stdout; the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
@@ -291,6 +337,7 @@ crash_exit.guard(__name__)
 
 import argparse  # noqa: E402
 import collections  # noqa: E402
+import functools  # noqa: E402
 import io  # noqa: E402
 import itertools  # noqa: E402
 import json  # noqa: E402
@@ -309,11 +356,13 @@ progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 maths = siblings.load(HERE, "access-pixels.py")
 prelude = siblings.load(HERE, "access-page.py")
+details = siblings.load(HERE, "drive-details.py")
 answering = siblings.load(HERE, "access-answers.py")
 pseudo_boxes = siblings.load(HERE, "access-boxes.py")
 keys = siblings.load(HERE, "access-keys.py")
 contrasts = siblings.load(HERE, "access-contrast.py")
 pointing = siblings.load(HERE, "access-pointer.py")
+scheming = siblings.load(HERE, "access-schemes.py")
 drive_pointer = siblings.load(HERE, "drive-pointer.py")
 sheets = siblings.load(HERE, "sheets.py")
 
@@ -347,7 +396,7 @@ MEASURE_JS = (
     for (let n = walker.nextNode(); n; n = walker.nextNode()) {
       const el = n.parentElement;
       if (!/\S/.test(n.data) || !el || ['SCRIPT', 'STYLE', 'NOSCRIPT', 'TEMPLATE', 'TITLE', 'OPTION', 'TEXTAREA'].includes(el.tagName)) continue;
-      if (!shown(n) || disabled(el) || skip(el)) continue;
+      if (!shown(n) || disabled(el) || skip(el) || !inScope(el)) continue;
       range.selectNodeContents(n);
       const rects = [...range.getClientRects()].map((r) => visiblePart(el, box(r))).filter((r) => !empty(r));
       if (!rects.length) continue;
@@ -357,7 +406,8 @@ MEASURE_JS = (
         let why = null;
         if (el.closest('svg')) why = 'is SVG text';
         else if (clipped(ancestors(el).map(css))) why = 'is filled with a background';
-        texts.set(el, { subject: label(el), color: fillOf(cs, opacity(el)), size, weight, why, logotype: logotype(el), rects: [] });
+        const link = el.closest('a[href]'), own = link && css(link);
+        texts.set(el, { subject: label(el), link: !!link && !painted(own.backgroundColor) && own.backgroundImage === 'none', color: fillOf(cs, opacity(el)), size, weight, why, logotype: logotype(el), rects: [] });
       }
       const t = texts.get(el);
       t.rects.push(...rects);
@@ -366,7 +416,7 @@ MEASURE_JS = (
 
     const OWN = 'input:not([type=hidden]), textarea, select';
     for (const el of [top, ...top.querySelectorAll(OWN)].filter((e) => e.matches(OWN))) {
-      if (!shown(el) || disabled(el) || skip(el)) continue;
+      if (!shown(el) || disabled(el) || skip(el) || !inScope(el)) continue;
       const kind = el.localName === 'input' ? el.type : el.localName;
       if (el.localName === 'input' && !FIELD.test(kind) && !/^(submit|reset|button)$/.test(kind)) continue;
       const value = el.localName === 'select' ? (el.selectedOptions[0] || {}).text || '' : el.value;
@@ -396,7 +446,7 @@ MEASURE_JS = (
   window.__generated = [];
   const unread = [];
   for (const el of [document.body, ...document.body.querySelectorAll('*')]) {
-    if (el.closest('svg') || !shown(el) || disabled(el)) continue;
+    if (el.closest('svg') || !shown(el) || disabled(el) || !inScope(el)) continue;
     for (const pseudo of ['::before', '::after']) {
       const cs = getComputedStyle(el, pseudo);
       if (!holdsText(cs.content) || cs.display === 'none' || cs.visibility !== 'visible' || cs.opacity === '0') continue;
@@ -415,7 +465,7 @@ MEASURE_JS = (
   const controls = [];
   window.__boxEls = [];
   for (const el of document.querySelectorAll(`input, textarea, select, ${ROLES}`)) {
-    if (!shown(el) || disabled(el)) continue;
+    if (!shown(el) || disabled(el) || !inScope(el)) continue;
     const kind = el.localName === 'input' ? el.type : el.localName;
     const own = (kind === 'checkbox' || kind === 'radio') && css(el).appearance === 'none';
     if (el.localName === 'input' && !FIELD.test(kind) && !own) continue;
@@ -461,15 +511,20 @@ MEASURE_JS = (
   blank.remove();
   const reach = (t, r) => Math.hypot(Math.max(r.left - t.cx, 0, t.cx - r.right), Math.max(r.top - t.cy, 0, t.cy - r.bottom));
   const targetFaults = [];
+  const under = (o, t) => {
+    if (inScope(o.el)) return false;
+    const x = Math.min(Math.max(t.cx, o.r.left), o.r.right), y = Math.min(Math.max(t.cy, o.r.top), o.r.bottom);
+    return window.__scope.some((d) => panelOf(d).some((r) => r.left <= x && x <= r.right && r.top <= y && y <= r.bottom));
+  };
   for (const t of targets) {
-    if (!t.small || t.exempt) continue;
-    const near = targets.find((o) => o !== t && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
+    if (!t.small || t.exempt || !inScope(t.el)) continue;
+    const near = targets.find((o) => o !== t && !under(o, t) && (reach(t, o.r) < MIN_TARGET / 2 || (o.small && Math.hypot(o.cx - t.cx, o.cy - t.cy) < MIN_TARGET)));
     if (near) targetFaults.push({ subject: label(t.el), detail: `is ${Math.round(t.r.width)}x${Math.round(t.r.height)} px, and a ${MIN_TARGET} px circle on it reaches ${label(near.el)}` });
   }
 
   const linkFaults = [];
   document.querySelectorAll('a[href]').forEach((a) => {
-    if (!shown(a) || !/\S/.test(a.textContent) || !inText(a) || cued(a)) return;
+    if (!shown(a) || !inScope(a) || !/\S/.test(a.textContent) || !inText(a) || cued(a)) return;
     const ratio = contrast(rgba(css(a).color), rgba(css(textBesideOf(a)).color));
     if (ratio < LINK_RATIO) {
       linkFaults.push({ subject: label(a), detail: `is told from the text around it by colour alone, at ${ratio.toFixed(2)}:1; ${LINK_RATIO}:1 or an underline is needed` });
@@ -587,7 +642,7 @@ WANTED_JS = (
   const wanted = [], shut = new Set();
   for (const el of document.body.querySelectorAll('*')) {
     const why = what(el);
-    if (!why || disabled(el) || el.closest('[inert]')) continue;
+    if (!why || disabled(el) || el.closest('[inert]') || !inScope(el)) continue;
     const r = el.getBoundingClientRect();
     if (empty(box(r))) continue;
     if (!shown(el)) {
@@ -650,9 +705,9 @@ async (back) => {
   if (seen.has(el)) return { end: true };
   seen.add(el);
   w.reached.add(el);
-  if (open) return { frame: true };
+  if (open) return { frame: true, outside: !inScope(el) };
   w.els.push(el);
-  const stop = { i: w.els.length - 1, subject: label(el), unreadable: frame, part: null, region: null, cover: null, covered: false, need: 0 };
+  const stop = { i: w.els.length - 1, outside: !inScope(el), subject: label(el), unreadable: frame, part: null, region: null, cover: null, covered: false, need: 0 };
   const view = [0, 0, document.documentElement.clientWidth, innerHeight];
   const showing = (e) => meet(visiblePart(e, box(e.getBoundingClientRect())), view);
   let shows = el, part = showing(el);
@@ -1184,21 +1239,26 @@ def stop_at(frame, back, entered):
     if stop.get("unreadable"):
         stop["at"] = frame
         return stop
+    outside = stop.get("outside")
     got = stop_at(inner, back, entered)
     if "subject" not in got:
         return {"inside": True} if got.get("end") else got
     at = got.pop("at")
     stop = frame.evaluate(prelude.page_js(THROUGH_JS), got)
     stop["at"] = at
+    stop["outside"] = outside
     return stop
 
 
-def tab_walk(page, carousels):
+SHUT_NOTE = " is closed and holds a part a pointer can work, and the check could not open it: nothing in it was judged, for any question"
+
+
+def tab_walk(page, carousels, rings):
     sheets.add_css(page, "*, html { scroll-behavior: auto !important }")
     focusable = page.evaluate(prelude.page_js(WANTED_JS))
     keys.mark(page, carousels)
     drop_focus_at_top(page)
-    faults, notes, cut, entered, readings, unseen = {}, [], [], {}, [], set()
+    faults, notes, cut, entered, unseen = {}, [], [], {}, set()
     for key in ("Tab", "Shift+Tab"):
         n = 0
         while n < 2 * (focusable + sum(entered.values())) + WALK_SLACK:
@@ -1210,7 +1270,7 @@ def tab_walk(page, carousels):
             stop = stop_at(page.main_frame, key != "Tab", entered)
             if stop.get("end"):
                 break
-            if stop.get("inside") or stop.get("datePart") or stop.get("body"):
+            if any(stop.get(k) for k in ("inside", "datePart", "body", "outside")):
                 continue
             if stop["unreadable"] and key == "Tab":
                 note = (
@@ -1222,7 +1282,7 @@ def tab_walk(page, carousels):
             if key == "Tab" and not stop["unreadable"]:
                 reading = keys.ring(stop["at"], stop["i"])
                 reading.update(i=stop["i"], main=stop["at"] == page.main_frame)
-                readings.append(reading)
+                rings.append(reading)
             if stop["subject"] in faults or (key != "Tab" and not stop["covered"]):
                 continue
             fault, undrawn = focus_fault(page, stop, key)
@@ -1236,10 +1296,9 @@ def tab_walk(page, carousels):
             )
     unreached = page.evaluate(prelude.page_js(KEYBOARD_JS))
     shut_notes = [
-        f"{subject} is closed and holds a part a pointer can work: nothing in it was judged, for any question"
-        for subject in page.evaluate("() => window.__shut")
+        f"{subject}{SHUT_NOTE}" for subject in page.evaluate("() => window.__shut")
     ]
-    walked = keys.walked(page, readings, unseen)
+    walked = keys.walked(page, rings, unseen)
     for judged in walked.values():
         judged.unmeasured.extend(cut)
     return {
@@ -1659,6 +1718,46 @@ def contrast_answers(page, at, texts, table):
     return found, readings
 
 
+NAME_AT_LOAD_JS = "() => document.querySelectorAll('details').forEach((d) => { d.__label = label(d); })"
+
+
+def opened_states(browser, at, width, read, **options):
+    with conditions.open_page(
+        browser,
+        at.url,
+        width=width,
+        timeout=at.timeout,
+        init_scripts=(LISTEN_JS,),
+        **options,
+    ) as page:
+        conditions.settle_drawn(page)
+        page.evaluate(prelude.labelled_js(NAME_AT_LOAD_JS))
+
+        def settled(page):
+            conditions.settle(page)
+            return read(page)
+
+        return details.read_each_scoped(page, settled)
+
+
+def read_opened(page, at, rings):  # ruling:R927-3
+    got, shots = read_texts(page, at.logotype)
+    measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
+    merge(measured, tab_walk(page, at.carousels, rings))
+    answered, readings = judge(got, shots, measured, at.table)
+    opened = page.evaluate(
+        prelude.labelled_js("() => window.__scope.map((d) => d.__label ?? label(d))")
+    )
+    return answered, readings + contrast_readings, opened
+
+
+def read_scheme(page, at, table):
+    got, shots = read_texts(page, at.logotype)
+    judged, readings = judge(got, shots, {}, table)
+    measured, contrast_readings = contrast_answers(page, at, None, table)
+    return judged, measured, readings + contrast_readings
+
+
 def theme_answer(browser, at, width, *, light, answered, readings):
     out, shipped = answering.unjudged(), []
     for name, options in contrasts.SCHEMES:
@@ -1670,23 +1769,32 @@ def theme_answer(browser, at, width, *, light, answered, readings):
             init_scripts=(LISTEN_JS,),
             **options,
         ) as page:
-            conditions.settle(page)
+            conditions.settle_drawn(page)
             if contrasts.signature(page) == light:
                 continue
             shipped.append(name)
             table = contrasts.scheme_table(name, at.table)
-            got, shots = read_texts(page, at.logotype)
-            judged, judge_readings = judge(got, shots, {}, table)
-            measured, contrast_readings = contrast_answers(page, at, None, table)
-            found = contrasts.scheme(name, judged, measured, answered)
-            if name == "dark":
-                found.faults.extend(
-                    contrasts.rung_drops(
-                        readings, judge_readings + contrast_readings, at.table
-                    )
+            judged, measured, dark = read_scheme(page, at, table)
+            found = [contrasts.scheme(name, judged, measured, answered)]
+            if details.has_shut(page):
+                opened, unread = opened_states(
+                    browser,
+                    at,
+                    width,
+                    functools.partial(read_scheme, at=at, table=table),
+                    **options,
                 )
-            for mine, theirs in zip(out, found, strict=True):
-                mine.extend(theirs)
+                out.unmeasured.extend(unread)
+                for more_judged, more_measured, more_readings in opened:
+                    found.append(
+                        contrasts.scheme(name, more_judged, more_measured, answered)
+                    )
+                    dark += more_readings
+            if name == "dark":
+                found[0].faults.extend(contrasts.rung_drops(readings, dark, at.table))
+            for one in found:
+                for mine, theirs in zip(out, one, strict=True):
+                    mine.extend(theirs)
     if not shipped:
         out.notes.append(
             "the page draws the same colours in a dark scheme and under more contrast, so it ships its light one alone"
@@ -1702,6 +1810,33 @@ def merge(into, more):
             mine.extend(theirs)
 
 
+def every_reading(page, at):
+    table = contrasts.reading_table(at.table)
+    bad = page.evaluate(
+        prelude.page_js("(selectors) => badSelectors(selectors)"),
+        list(at.parts.values()),
+    )
+    if bad:
+        raise BadSelectorError("--parts", bad)
+    got, shots = read_texts(page, at.logotype)
+    _, judged = judge(got, shots, {}, table)
+    parts = {p: s for p, s in at.parts.items() if p != "carousel"}
+    held = argparse.Namespace(url=at.url, parts=parts, absent={*at.absent, "carousel"})
+    _, found = contrast_answers(page, held, None, table)
+    return scheming.Read(got, got["phased"] or [(None, shots)], judged + found)
+
+
+def scheme_answers(browser, at, name, width):
+    found, looping = scheming.Schemes(
+        browser,
+        at,
+        width,
+        read=lambda page: every_reading(page, at),
+        scripts=(LISTEN_JS,),
+    ).answer()
+    return (name, found), looping
+
+
 def viewport_answers(browser, at, name, width):
     with conditions.open_page(
         browser,
@@ -1710,36 +1845,55 @@ def viewport_answers(browser, at, name, width):
         timeout=at.timeout,
         init_scripts=(LISTEN_JS,),
     ) as page:
-        looping = conditions.settle(page)
+        looping = conditions.settle_drawn(page)
         got, shots = read_texts(page, at.logotype)
         measured, contrast_readings = contrast_answers(page, at, (got, shots), at.table)
         light = contrasts.signature(page)
-        merge(measured, tab_walk(page, at.carousels))
+        shut = details.has_shut(page)
+        rings = []
+        merge(measured, tab_walk(page, at.carousels, rings))
+        standing = set(measured)
         driven, measured["vault.pause"] = motion_answers(
             page.context, at.url, at.carousels, mouse=name == "desktop"
         )
         merge(measured, driven)
     answered, judge_readings = judge(got, shots, measured, at.table)
+    readings = judge_readings + contrast_readings
+    if shut:
+        opened, unread = opened_states(
+            browser, at, width, functools.partial(read_opened, at=at, rings=rings)
+        )
+        shown = set()
+        for more, more_readings, labels in opened:
+            merge(answered, more)
+            readings += more_readings
+            shown.update(labels)
+        notes = answered["vault.keyboard"].notes
+        notes[:] = [n for n in notes if n.removesuffix(SHUT_NOTE) not in shown]
+        for qid, judged in answered.items():
+            closed_only = {*driven, "vault.pause"} - standing | {"vault.skip-link"}
+            if qid not in closed_only:
+                judged.unmeasured.extend(unread)
     answered["vault.theme-contrast"] = theme_answer(
         browser,
         at,
         width,
         light=light,
         answered=answered,
-        readings=judge_readings + contrast_readings,
+        readings=readings,
     )
     return (name, answered), looping
 
 
-def run(at):
+def run(at, answer=viewport_answers):
     def share(browser, viewports, step):
         got = []
         for name, width, _ in viewports:
-            got.append(viewport_answers(browser, at, name, width))
+            got.append(answer(browser, at, name, width))
             step()
         return got
 
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         got = runner.spread(
             browser,
             list(conditions.VIEWPORTS),
@@ -1788,10 +1942,21 @@ def parse(argv):
         metavar="SELECTOR",
         help="a CSS selector for a logotype, whose text is exempt from contrast; repeatable",
     )
-    p.add_argument(
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument(
         "--pointer",
-        action="store_true",
+        dest="mode",
+        action="store_const",
+        const="pointer",
+        default="access",
         help="answer only vault.coarse-target, under a coarse and a fine pointer, into pointer.json",
+    )
+    mode.add_argument(
+        "--schemes",
+        dest="mode",
+        action="store_const",
+        const="schemes",
+        help="answer only vault.dark-palette, vault.more-contrast and vault.forced-marks, into schemes.json",
     )
     p.add_argument(
         "--pointer-table",
@@ -1811,7 +1976,7 @@ def parse(argv):
         "--parts",
         dest="parts_file",
         metavar="FILE",
-        help="the building session's parts declaration, naming the chart, its unneeded-mark and the carousel, or null where the page has none; its carousel is also the one vault.carousel-focus judges",
+        help="the building session's parts declaration, naming the chart, its unneeded-mark, the carousel, the swatch, the colour-picker and the brand-fill, or null where the page has none; its carousel is also the one vault.carousel-focus judges",
     )
     p.add_argument(
         "--contrast-table",
@@ -1819,9 +1984,10 @@ def parse(argv):
         metavar="FILE",
         help="the contrast figures, one line per record value",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
-    if at.pointer:
+    if at.mode == "pointer":
         try:
             with open(at.pointer_table, encoding="utf8") as fh:
                 at.pointer_floor = pointing.parse_table(fh.read(), prelude.MIN_TARGET)
@@ -1853,23 +2019,30 @@ def parse(argv):
 
 def pointer_run(at):
     # #317
-    with runner.chromium(("--allow-file-access-from-files",)) as browser:
+    with conditions.chromium(at, ("--allow-file-access-from-files",)) as browser:
         return pointing.run(browser, at)
 
 
 Mode = collections.namedtuple("Mode", "report run questions")
 MODES = {
-    False: Mode("access.json", run, answering.QUESTIONS),
-    True: Mode("pointer.json", pointer_run, (pointing.QUESTION,)),
+    "access": Mode("access.json", run, answering.QUESTIONS),
+    "pointer": Mode("pointer.json", pointer_run, (pointing.QUESTION,)),
+    "schemes": Mode(  # ruling:R938-1
+        "schemes.json",
+        functools.partial(run, answer=scheme_answers),
+        scheming.QUESTIONS,
+    ),
 }
 
 
 def main(argv):
     at = parse(argv)
-    mode = MODES[at.pointer]
+    mode = MODES[at.mode]
     when, json_path = answers_file.start(at.out, mode.report)
     try:
-        got, code = runner.run_browser(lambda: mode.run(at), at.timeout, at.url)
+        got, code = runner.run_browser(
+            lambda: mode.run(at), at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except BadSelectorError as exc:
         print(
             f"check-access.py: {exc.option} is not a CSS selector: {', '.join(exc.selectors)}",
@@ -1897,6 +2070,7 @@ def main(argv):
             questions=mode.questions,
         )
     )
+    print(conditions.shown_line(at))
 
     verdicts = {r["answer"] for r in result.values()}
     return 1 if "fail" in verdicts else 6 if "cannot measure" in verdicts else 0

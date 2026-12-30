@@ -34,6 +34,11 @@
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/ledger-upkeep.js\"",
             "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/kits/recall/tools/recall.py\" due --file",
+            "timeout": 60
           }
         ]
       }
@@ -45,7 +50,8 @@
           {
             "type": "command",
             "command": "node \"$CLAUDE_PROJECT_DIR/rule-triggers.js\"",
-            "timeout": 10
+            "timeout": 10,
+            "onFailure": "block"
           }
         ]
       }
@@ -63,12 +69,12 @@
       "source": {
         "source": "git",
         "url": "https://github.com/lucmoseley/workflow-core.git",
-        "ref": "v4.16.0"
+        "ref": "v4.18.0"
       }
     }
   },
   "outputStyle": "workflow-core:Core voice",
-  "autoCompactWindow": 320000,
+  "autoCompactWindow": 250000,
   "autoMemoryEnabled": false,
   "bashOutputMaxChars": 10000
 }

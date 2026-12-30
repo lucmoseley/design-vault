@@ -1,5 +1,4 @@
 import base64
-import io
 import math
 import os
 import subprocess
@@ -9,7 +8,6 @@ import unittest
 
 import numpy as np
 from PIL import Image, ImageDraw
-from playwright.sync_api import Error
 
 SCRIPT = os.path.join(
     os.path.dirname(__file__),
@@ -29,6 +27,7 @@ REQUIREMENTS = os.path.realpath(
 SCRIPTS = os.path.dirname(SCRIPT)
 sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
+from refused_capture import RefusingPage  # noqa: E402
 
 overlay = siblings.load(SCRIPTS, "check-overlay.py")
 ARCH = (
@@ -317,48 +316,14 @@ class Overlay(unittest.TestCase):
 
 
 class UncapturedScreenshots(unittest.TestCase):
-    class Page:
-        def __init__(
-            self,
-            fails,
-            message="Protocol error (Page.captureScreenshot): Unable to capture screenshot",
-        ):
-            self.fails, self.message, self.shots = fails, message, 0
-
-        def set_content(self, html):
-            pass
-
-        def evaluate(self, script):
-            pass
-
-        def screenshot(self, **kwargs):
-            self.shots += 1
-            if self.shots <= self.fails:
-                raise Error(self.message)
-            png = io.BytesIO()
-            Image.new("RGBA", (2, 2), (0, 0, 0, 255)).save(png, "PNG")
-            return png.getvalue()
-
     FILE = {"mime": "image/svg+xml", "data": b"<svg/>"}
 
-    def test_a_screenshot_the_browser_could_not_capture_is_taken_again_136(self):
-        page = self.Page(fails=1)
+    def test_a_screenshot_the_browser_could_not_capture_is_taken_again_136_paired_with_test_a_screenshot_never_captured_still_raises(
+        self,
+    ):
+        page = RefusingPage()
         self.assertEqual(overlay.draw(page, self.FILE, (2, 2)).shape, (2, 2, 4))
         self.assertEqual(page.shots, 2)
-
-    def test_a_screenshot_never_captured_still_refuses(self):
-        page = self.Page(fails=99)
-        with self.assertRaisesRegex(Error, overlay.UNCAPTURED):
-            overlay.draw(page, self.FILE, (2, 2))
-        self.assertEqual(page.shots, overlay.SHOTS)
-
-    def test_another_browser_error_is_not_retried(self):
-        page = self.Page(
-            fails=1, message="Target page, context or browser has been closed"
-        )
-        with self.assertRaisesRegex(Error, "has been closed"):
-            overlay.draw(page, self.FILE, (2, 2))
-        self.assertEqual(page.shots, 1)
 
 
 class MissingPackages(unittest.TestCase):
@@ -372,4 +337,4 @@ class MissingPackages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

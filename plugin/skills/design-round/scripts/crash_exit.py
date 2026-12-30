@@ -9,6 +9,13 @@ PIP_INSTALL = f"python3 -m pip install --only-binary :all: -r {REQUIREMENTS}"
 CANNOT_RUN = 2  # #543
 MISSING = 3
 IMPORTED_AS = {"PIL": "pillow"}
+# How `playwright==1.66.1` names a dead renderer, SIGTERM or SIGKILL alike, measured in #984.
+RENDERER_DIED = (
+    "Target crashed",
+    "Page crashed",
+    "Navigation failed because page crashed!",
+)
+DIED = "its page's renderer died"
 
 
 def guard(name):

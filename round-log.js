@@ -10,21 +10,22 @@
  * confidence null; agree is null wherever either pick is null. Once his notes on the round are logged as corrections,
  * a round whose record named weakest parts adds rejections, how many of them reject a candidate's trait, and
  * on_weakest, how many of those fall on a named weakest part. A round dated from SETTLES_FROM carries splits, how many
- * look answers the gate check's three critics split on, and settled, how many of those a settle critic answered Yes
- * or No; an older one may.
+ * questions and parts the gate check sent to a settle critic, and settled, how many of those it answered Yes or No; an
+ * older one may. A round with splits, dated from FIRST_SETTLE_FROM, carries first_settle, the look questions among them,
+ * vault.affordance's parts left out, counted by the gate critic's answer and then the settle critic's: {"no": {"yes": 1, "no": 2}}.
  *
  * A clean run, save --staged, also prints "calibration due", giving each reason, once the last row of
  * data/calibration-log.jsonl is out of date: ten rows have landed here since its round_log_rows; --model, the critics'
  * Claude model, is not its model; or a commit after the one that logged the run changed a record a gate list carries
  * in the vault's gate or a --gate file (a project's gate). A rules file calls no run, and nor does a staged record or
- * one the builder or the whole-page or type critic answers. design-round §0 reads the line.
+ * one the builder or the whole-page critic answers. design-round §0 reads the line.
  *
  * Its exit codes are log-gate.js's.
  */
 "use strict";
 const fs = require("fs");
 const path = require("path");
-const { isText, isDate, parseRows, runGate } = require("./log-gate.js");
+const { TICKET, isObject, isText, isDate, parseRows, runGate } = require("./log-gate.js");
 const { gitIn } = require("./git-read.js");
 const { parseGate, isGateQuestion } = require("./plugin/skills/design-round/scripts/gate-form.js");
 
@@ -33,14 +34,30 @@ const CALIBRATION_LOG = "data/calibration-log.jsonl";
 const VAULT_STORE = "plugin/skills/design-critique/rules";
 // #100
 const CALIBRATION_EVERY = 10;
-const FIELDS = ["date", "project", "ticket", "round", "first_pick", "reason", "confidence", "critic_pick", "agree", "final_pick", "rejections", "on_weakest", "splits", "settled"];
+const FIELDS = ["date", "project", "ticket", "round", "first_pick", "reason", "confidence", "critic_pick", "agree", "final_pick", "rejections", "on_weakest", "splits", "settled", "first_settle"];
 const ADDED_LATER = ["final_pick", "rejections", "on_weakest"];
 // #170
 const SETTLES_FROM = "2026-10-16";
-const TICKET = /^[\w.-]+\/[\w.-]+#[1-9]\d*$/;
+const FIRST_SETTLE_FROM = "2026-12-31"; // ruling:R963-1
 
 const isPick = (value) => value === null || isText(value);
 const isCount = (value) => Number.isInteger(value) && value >= 0;
+const ANSWERS = ["yes", "no", "unsure"];
+
+function firstSettle(value) {
+  if (!isObject(value)) return null;
+  let all = 0;
+  let answered = 0;
+  for (const [first, by] of Object.entries(value)) {
+    if (!ANSWERS.includes(first) || !isObject(by)) return null;
+    for (const [settle, n] of Object.entries(by)) {
+      if (!ANSWERS.includes(settle) || !(isCount(n) && n > 0)) return null;
+      all += n;
+      if (settle !== "unsure") answered += n;
+    }
+  }
+  return { all, answered };
+}
 function checkRoundLog(text, previousText = "") {
   const faults = [];
   const fault = (rule, message) => faults.push(`${rule}: ${message}`);
@@ -77,7 +94,13 @@ function checkRoundLog(text, previousText = "") {
         fault(rule, `${at}: ${whole} ${JSON.stringify(row[whole])} and ${part} ${JSON.stringify(row[part])} are not whole numbers from 0, ${part} at most ${whole}`);
     }
     if (isDate(row.date) && row.date >= SETTLES_FROM && !("splits" in row) && !("settled" in row))
-      fault("settle", `${at}: splits and settled are missing — a round dated from ${SETTLES_FROM} carries the gate check's counts, 0 and 0 where its critics split on nothing`);
+      fault("settle", `${at}: splits and settled are missing — a round dated from ${SETTLES_FROM} carries the gate check's counts, 0 and 0 where it sent no settle critic anything`);
+    if ("first_settle" in row) {
+      const counted = firstSettle(row.first_settle);
+      if (!(counted && counted.all <= row.splits && counted.answered <= row.settled))
+        fault("settle", `${at}: first_settle ${JSON.stringify(row.first_settle)} does not count answers, yes, no or unsure, by the gate critic's then the settle critic's, within splits and settled`);
+    } else if (isDate(row.date) && row.date >= FIRST_SETTLE_FROM && "splits" in row)
+      fault("settle", `${at}: first_settle is missing — a round dated from ${FIRST_SETTLE_FROM} carries it, {} where no look question was settled`);
   }
 
   const before = parseRows(previousText, (rule, message) => fault("previous", `HEAD's log, ${message}`));
@@ -119,7 +142,7 @@ function repoOf(file) {
 // git 2.45 prints %cI's zero offset as Z, not +00:00: https://github.com/git/git/blob/v2.45.0/Documentation/RelNotes/2.45.0.txt
 const commitTime = (seconds) => new Date(Number(seconds) * 1000).toISOString().replace(".000Z", "Z");
 
-function lastCommitted(file) {
+function readLastCommitted(file) {
   const git = repoOf(file);
   const seconds = git && git("log", "-1", "--format=%ct", "--", path.basename(file)).trim();
   return seconds ? commitTime(seconds) : null;
@@ -133,12 +156,12 @@ const gateRecords = (texts) =>
     .sort()
     .join("\n");
 
-function lastGateChange(file, since) {
+function readLastGateChange(file, since) {
   const git = repoOf(file);
   if (!git) return null;
   const name = path.basename(file);
   const blobs = new Map();
-  const records = (commit) =>
+  const readRecords = (commit) =>
     commit
       ? gateRecords(
           git("ls-tree", "-r", "-z", commit, "--", name)
@@ -158,7 +181,7 @@ function lastGateChange(file, since) {
     .map((line) => line.split("\t"))
     .map(([commit, parents, seconds]) => [commit, parents, commitTime(seconds)])
     .filter(([, , time]) => Date.parse(time) > Date.parse(since));
-  for (const [commit, parents, time] of commits) if (records(commit) !== records(parents.split(" ")[0])) return time;
+  for (const [commit, parents, time] of commits) if (readRecords(commit) !== readRecords(parents.split(" ")[0])) return time;
   return null;
 }
 
@@ -184,12 +207,12 @@ function calibrationReasons(text, calibrationText, options) {
     else if (options.model !== last.model) reasons.push(`the critics' model is ${options.model}, and the last run's was ${last.model}`);
   }
   read(() => {
-    const landed = lastCommitted(path.join(__dirname, CALIBRATION_LOG));
+    const landed = readLastCommitted(path.join(__dirname, CALIBRATION_LOG));
     if (!landed) return;
     const gate = path.join(__dirname, VAULT_STORE);
     for (const file of [...(fs.existsSync(gate) ? [gate] : []), ...options.gate.map((f) => path.resolve(f))]) {
       read(() => {
-        const changed = lastGateChange(file, landed);
+        const changed = readLastGateChange(file, landed);
         if (changed) reasons.push(`${path.relative(process.cwd(), file) || file} changed at ${changed}, after the last run was logged`);
       });
     }

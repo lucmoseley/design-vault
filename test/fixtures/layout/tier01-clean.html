@@ -7,9 +7,9 @@
 <!-- Meets every check-layout.py --records check at 390, 700, 1010, 1320 and 1400 px (#311); test/check-layout.test.py sweeps it with tier01-parts.json and --brief kind=site. -->
 <style>
   * { box-sizing: border-box; }
-  body { margin: 0; font: 16px/1.5 monospace; }
+  body { margin: 0; padding-top: env(safe-area-inset-top); font: 16px/1.5 monospace; }
   img { display: block; max-width: 100%; height: auto; }
-  .wrap { max-width: 1200px; margin-inline: auto; padding: 0 24px; }
+  .wrap { max-width: 1200px; margin-inline: auto; padding: 0 max(24px, env(safe-area-inset-right)) 0 max(24px, env(safe-area-inset-left)); }
   header { padding: 8px 0; }
   header .wrap { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: center; }
   .logo .full { display: none; }
@@ -39,7 +39,9 @@
   .card h3, .card p { margin: 0; }
   .mo { container-type: inline-size; }
   @container (min-width: 25em) { .media { display: flex; gap: 12px; } }
-  .bar { position: fixed; left: 0; right: 0; bottom: 0; min-height: 8svh; display: flex; align-items: flex-end; padding-bottom: env(safe-area-inset-bottom); background: #fff; }
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; min-height: 8svh; display: flex; align-items: flex-end; padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); background: #fff; }
+  @media (height < 480px) { .bar { position: static; } }
+  footer { padding-bottom: env(safe-area-inset-bottom); }
   .padded > div { padding-left: 24px; }
   .card-like { background: #eee; padding-left: 24px; }
   .capped { max-width: 600px; margin-inline: auto; }
@@ -135,6 +137,7 @@
     <div role="tabpanel" id="t1"><p>Rooms panel.</p></div>
     <div role="tabpanel" id="t2"><p>Prices panel.</p></div>
     <div class="pair"><span>Check-in</span><span>From two in the afternoon</span></div>
+    <p><svg viewBox="0 0 24 24" aria-hidden="true" style="width: 1.25em; height: 1.25em" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg> Lockers</p>
   </section>
 </main>
 <aside><h2>Nearby</h2><p>The castle is a short walk up the hill.</p></aside>

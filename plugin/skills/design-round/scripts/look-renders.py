@@ -5,9 +5,9 @@ for.
 USAGE
   python3 look-renders.py contacts <url or file> --contact NAME=[SELECTOR@]X,Y
         [--contact …] --out DIR [--times MS,MS,…] [--width W] [--height H]
-        [--wait SEL] [--timeout MS]
+        [--wait SEL] [--date YYYY-MM-DD] [--timeout MS]
   python3 look-renders.py bends <url or file> --out DIR [--width W]
-        [--height H] [--wait SEL] [--timeout MS]
+        [--height H] [--wait SEL] [--date YYYY-MM-DD] [--timeout MS]
 
 `contacts`: at device scales 1, 2 and 3, and at each frame check-frames.py
 hash renders (time zero, every key frame and the end, or --times), it loads
@@ -44,8 +44,8 @@ refuses. --width and --height frame the page as the motion scripts do
 file larger than that is framed at its drawn size, which the report and
 renders.json give. A sheet fits the standard image tier.
 
-EXITS 0 written / 2 the arguments are wrong / 3 Playwright, its browser, numpy
-or Pillow is missing / 4 the page did not render in time / 5 the browser refused
+EXITS 0 written / 2 the arguments are wrong, or DIR holds a renders.json this
+script did not write / 3 Playwright, its browser, numpy or Pillow is missing / 4 the page did not render in time / 5 the browser refused
 the page / 6 the page cannot be rendered frame by frame, a contact is not on it,
 or a shape's path data cannot be read (the rest are still written) / 7 a call
 hung that would never return. Exits 0 and 6 print on stdout; the rest print on
@@ -66,7 +66,6 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
-from fail_open import expected  # noqa: E402
 
 
 frames = siblings.load(HERE, "check-frames.py")
@@ -181,6 +180,7 @@ def parse(argv):
         s.add_argument(
             "--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS"
         )
+        conditions.add_date(s)
     contacts.add_argument(
         "--contact", action="append", required=True, metavar="NAME=[SELECTOR@]X,Y"
     )
@@ -504,35 +504,23 @@ MODES = {
 }
 
 
-def clear(out):
-    path = os.path.join(out, "renders.json")
-    try:
-        with open(path, encoding="utf8") as fh:
-            old = json.load(fh)
-    except FileNotFoundError as exc:
-        expected(exc, "no earlier run to clear")
-        return
-    except ValueError as exc:
-        sys.exit(
-            f"look-renders.py: {path} does not parse ({exc}); delete it and the renders beside it"
-        )
-    named = old.get("sheets", []) + [
-        r["file"] for r in old.get("shots", []) + old.get("bends", []) if "file" in r
-    ]
-    for name in named + ["renders.json"]:
-        path = os.path.join(out, os.path.basename(name))
-        if os.path.isfile(path):
-            os.remove(path)
+def images_of(run):
+    rows = run.get("shots", []) + run.get("bends", [])
+    return run.get("sheets", []) + [r["file"] for r in rows if "file" in r]
+
+
+def clear(prog, out):
+    conditions.clear_run(prog, out, "renders.json", images_of)
 
 
 def main(argv):
     args = parse(argv)
     render, lay_out, report = MODES[args.mode]
     os.makedirs(args.out, exist_ok=True)
-    clear(args.out)
+    clear("look-renders.py", args.out)
 
     def run():
-        with runner.chromium(frames.HASH_ARGS) as browser:
+        with conditions.chromium(args, frames.HASH_ARGS) as browser:
             return render(browser, args)
 
     result, code = runner.run_browser(
@@ -553,6 +541,7 @@ def main(argv):
         fh.write("\n")
     said, code = report(args, result)
     print(said)
+    print(conditions.shown_line(args))
     return code
 
 

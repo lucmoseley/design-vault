@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" id="f-root-size">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -47,6 +47,11 @@ button:disabled { background: #ededed; color: #595959; }
 .tag { background: #ededed; border-radius: 999px; padding: 0 0.5rem; }
 .list-head { background: #ededed; padding: 0.5rem; }
 .band { height: 0.5rem; background-image: linear-gradient(in oklab, #ededed, #dcdcdc, #ededed); }
+.switch input { position: absolute; opacity: 0; }
+.track { display: inline-block; width: 44px; height: 24px; border-radius: 12px; background: #767676; transition: background 0.2s; }
+.switch input:checked + .track { background: #93c5fd; }
+.skeleton { height: 1rem; background: #bfdbfe; }
+#f-selection-colour::selection { background: #fafafa; color: #1a1a1a; }
 hr { border: 0; border-top: 1px solid #d4d4d4; }
 img { outline: 1px solid rgba(0, 0, 0, 0.1); outline-offset: -1px; }
 img.pixel { image-rendering: pixelated; }
@@ -68,6 +73,7 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
 .pic { position: relative; height: 8rem; background: url("data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAIAAAAmkwkpAAAAJElEQVR4nGM8ceLEhg0bGBgYGBgYmOAsBgYGJgYkgOAcOXIEACgbCMzch5TjAAAAAElFTkSuQmCC") center / cover; }
 .pic > * { position: absolute; }
 @media (max-width: 640px) { table.stack tr { display: block; } }
+@media (min-width: 600px) { #f-breakpoint-unit { margin: 0 0 1rem; } }
 @media print { #f-table-print-header { display: table-row-group; } }
 #f-caption-colours::cue { color: #ff0; background-color: rgba(0, 0, 0, 0.3); }
 #f-caption-colours.bare::cue { background-color: #fff; }
@@ -176,6 +182,9 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <table><tbody><tr><td id="f-figures" class="num" style="font-variant-numeric: normal">£12</td></tr></tbody></table>
   <p>An <em id="f-emphasis-form" style="text-decoration: underline">underlined</em> word.</p>
   <p>A <strong id="f-emphasis-cue" style="font-size: 1.25em">bigger</strong> word.</p>
+  <p id="f-font-unit" style="font-size: 18px">Prose in fixed pixels.</p>
+  <p id="f-breakpoint-unit">Prose laid out from a pixel breakpoint.</p>
+  <div id="f-full-height" style="min-height: 100vh"></div>
   <p id="f-type-size" style="font-size: 15px">Small prose.</p>
   <table><tbody><tr><td id="f-type-size-tall" style="font-size: 13.5px">Garden</td><td id="f-type-size-short" style="font-size: 14px; font-size-adjust: 0.45">Harbour</td></tr></tbody></table>
   <p id="f-type-size-nearest" style="font-size: 17px; font-size-adjust: 0.481">Prose rounded to the nearest pixel.</p>
@@ -207,6 +216,9 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <span class="badge" id="f-badge-case" style="text-transform: uppercase; letter-spacing: 0.06em">Popular</span>
   <textarea id="f-spelling-mark" aria-label="Spelling" spellcheck="false"></textarea>
   <a id="f-skip-ink" href="#faults" style="text-decoration-skip-ink: none">Ink through</a>
+  <p>Read the <a id="f-link-red-green" href="#faults" style="color: #b91c1c; text-decoration: none">red guide</a> before you book.</p>
+  <p>Read the <a id="f-link-underline-weight" href="#faults" style="text-decoration-thickness: 4px">thick guide</a> before you book.</p>
+  <p>Read the <a id="f-link-underline-offset" href="#faults" style="text-underline-offset: 0.5em">low guide</a> before you book.</p>
   <span id="f-text-stroke" style="-webkit-text-stroke: 1px #1a1a1a">Stroked</span>
   <ruby id="f-ruby-position" style="ruby-position: under">漢<rt>kan</rt></ruby>
   <p id="f-white-space" style="white-space: pre">Kept   spaces.</p>
@@ -235,6 +247,12 @@ footer > .legal { background: #ededed; padding: 0.5rem; }
   <span class="tag" id="f-tag-shape" style="border-radius: 4px">Square</span>
   <table><thead id="f-table-print-header"><tr><th scope="col">Room</th></tr></thead><tbody><tr><td>Garden</td></tr></tbody></table>
   <div id="f-spacing-step" style="padding-top: 5px">Off the grid</div>
+  <label class="switch">Late arrival <input type="checkbox" role="switch" id="f-switch-on"><span class="track"></span></label>
+  <div id="f-text-colour-strength" style="color: #4f7f7a">Booking closes at noon</div>
+  <svg class="status-error" id="f-status-hue" width="24" height="24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#16a34a"/></svg>
+  <input type="checkbox" id="f-native-accent" aria-label="Late arrival">
+  <div class="skeleton" id="f-skeleton-colour"></div>
+  <div id="f-selection-colour">Quiet rooms by the harbour</div>
   <div id="f-calm-colour-share" style="height: 300vh; background: #fde68a"></div>
   </section>
 </main>

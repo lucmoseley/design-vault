@@ -3,6 +3,7 @@ import re
 import subprocess
 import sys
 import tempfile
+import types
 import unittest
 
 from PIL import Image, ImageDraw
@@ -14,6 +15,10 @@ import child  # noqa: E402
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "check-logo.py"
 )
+sys.path.insert(0, os.path.dirname(SCRIPT))
+import siblings  # noqa: E402
+from refused_capture import RefusingPage  # noqa: E402
+
 NAVY, RED, CREAM = (20, 40, 120), (220, 60, 40), (245, 240, 230)
 BOX = (300, 140, 200, 120)
 TIMEOUT_S = 180  # guess, #501
@@ -590,6 +595,18 @@ class OnAPage(Fixtures):
         self.assertEqual(code, 6, out)
         self.assertIn("--at #absent matches 0 elements, not one", out)
         self.assertIn("Compare it with the file by eye.", out)
+
+
+class UncapturedScreenshot(unittest.TestCase):
+    def test_an_svg_the_browser_could_not_capture_is_drawn_again_811_paired_with_test_a_screenshot_never_captured_still_raises(
+        self,
+    ):
+        logo_check = siblings.load(os.path.dirname(SCRIPT), "check-logo.py")
+        page = RefusingPage(size=(4, 4), colour=NAVY)
+        browser = types.SimpleNamespace(new_page=lambda **options: page)
+        drawn = logo_check.render_svg(browser, "<svg/>", (4, 4), 1)
+        self.assertEqual(drawn.getpixel((0, 0)), (*NAVY, 255))
+        self.assertEqual(page.shots, 2)
 
 
 if __name__ == "__main__":

@@ -1,1 +1,2 @@
 .claude/declines/register.jsonl merge=union
+.claude/rulings/delegated.jsonl merge=union

@@ -12,7 +12,7 @@
 Inputs come from the kit (fixtures/, prompts/, packets/); everything a run writes goes to the work folder, $KIT_WORK
 or .claude/tmp/planted-faults/. Each critic runs in its own folder, runs/r<k>/<critic>/<cid>/; a gate critic answers
 for up to 6 candidates at once, in runs/r<k>/<load>/p<pass>-<a|b|c>/g-<ids>/. Finished children are skipped, so a
-rerun resumes. A usage-limit reply stops the run.
+rerun resumes. A usage-limit reply stops the run. --jobs counts dispatches for gate, each of three repeats at once.
 """
 
 import argparse
@@ -22,6 +22,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import pathlib
 import time
@@ -29,27 +30,21 @@ from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 VAULT = ROOT.parents[1]
-sys.path.append(str(VAULT / "plugin/skills/design-round/scripts"))
+sys.path += [
+    str(VAULT / "plugin/skills/design-round/scripts"),
+    str(ROOT / "tools"),
+    str(VAULT),
+]
 from fail_open import expected, fail_open  # noqa: E402
+import look_first  # noqa: E402
 import siblings  # noqa: E402
+import gate_needs  # noqa: E402
 
 WORK = pathlib.Path(
     os.environ.get("KIT_WORK") or VAULT / ".claude/tmp/planted-faults"
 ).resolve()
-MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-5")
-CONFINED = [
-    "--print",
-    "--restricted",
-    "--safe-mode",
-    "--strict-mcp-config",
-    "--permission-prompts",
-    "none",
-    "--no-session-persistence",
-    "--output-format",
-    "stream-json",
-    "--verbose",
-]
-READ_ONLY = ["--tools", "Read,Glob,Grep", "--permission-mode", "dontAsk"]
+MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
+CONFINED = json.loads((VAULT / "confined-child.json").read_text())
 TIMEOUT = 40 * 60
 # #238
 FIXROOT = WORK / "chain-work"
@@ -77,9 +72,21 @@ RULES = {
     "WT": None,
     "WN": None,
     "TN": None,
-    "WM": None,
+    "WO": None,
+    "WB": None,
+    "WM": [
+        "records.md",
+        "house-principles.md",
+        "first-visit-trust.md",
+        "tone.md",
+        "lenses.md",
+    ],
     "WV0": None,
     "WV1": None,
+    "WQ0": None,
+    "WQ1": None,
+    "WE0": None,
+    "WE1": None,
 }
 REFS = {
     "W0": "refs-268/old",
@@ -91,9 +98,15 @@ REFS = {
     "WT": "refs-293/new-w",
     "WN": "refs-294/new-w",
     "TN": "refs-292/new-t",
-    "WM": "refs-294/new-w",
+    "WO": "refs-294/new-w",
+    "WB": "refs-941/w",
+    "WM": "refs-941/w",
     "WV0": "refs-502/old-w",
     "WV1": "refs-502/new-w",
+    "WQ0": "refs-972/old",
+    "WQ1": "refs-972/new-w",
+    "WE0": "refs-1014/today",
+    "WE1": "refs-1014/with-gate",
 }
 PROMPT = {
     "WL": "W1",
@@ -101,10 +114,32 @@ PROMPT = {
     "TS": "TT1",
     "WT": "W1",
     "TN": "TT1",
-    "WV0": "WM",
-    "WV1": "WM",
+    "WB": "WO",
+    "WV0": "WO",
+    "WV1": "WO",
+    "WQ0": "WM",
+    "WQ1": "WM",
+    "WE0": "WM",
+    "WE1": "WG",
 }
-BRIEF = {c: "brief-tone.md" for c in ("WN", "TN", "WM", "WV0", "WV1")}
+WHOLE_PROMPTS = ("WM", "WO", "WG")
+LOOK_FIRST = ("WM", "WG")
+GATE_PLANT_CRITICS = ("WE0", "WE1")
+BRIEF = {
+    c: "brief-tone.md"
+    for c in (
+        "WN",
+        "TN",
+        "WO",
+        "WB",
+        "WM",
+        "WV0",
+        "WV1",
+        "WQ0",
+        "WQ1",
+        *GATE_PLANT_CRITICS,
+    )
+}
 GATE = {
     "G-old": {"lists": "gate-415", "role": "old", "flags": [], "facts": ["has-cta"]},
     "G-new": {
@@ -139,13 +174,59 @@ GATE = {
         "flags": ["--staged"],
         "facts": ["has-cta", "has-motion"],
     },
+    "B1-old": {
+        "lists": "gate-793",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+    },
+    "B1-new": {
+        "lists": "gate-793",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+        "staged_only": True,
+    },
+    "B-971": {
+        "lists": "gate-971",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+        "staged_only": True,
+    },
+    "D-old": {
+        "lists": "gate-884",
+        "role": "old",
+        "flags": [],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+    },
+    "D-new": {
+        "lists": "gate-884",
+        "role": "new",
+        "flags": ["--staged"],
+        "facts": ["has-cta", "has-motion"],
+        "every_page": True,  # ruling:R793-3
+        "staged_only": True,
+    },
 }
-SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
-SHEETS = (
-    "  - `sheet/`: the page's motion from load. `sheet-desktop.png` and `sheet-phone.png` tile its frames from load to"
-    " its last frame, each labelled with its time, the step and window in each sheet's header; `sheet.json` names each"
-    " tile's time.\n"
+# #778
+DEVICES = ("1920x945", "390x664")
+SHOTS = (
+    "the page after its scripts ran, as a visitor sees it at two windows, "
+    + " and ".join(DEVICES)
+    + " px, one window at a time from the top down. `slice-<window>-NN-…png` is one window, `01` the first screen;"
+    " `sheet-<window>-NN-…png` sets several side by side at full size, each labelled. Slices can overlap where a fixed"
+    " part hides the page."
 )
+MOTION_SHOTS = (
+    " `sheet-desktop.png` and `sheet-phone.png` tile the page's motion from load, a frame every 0.25 s, each labelled"
+    " with its time."
+)
+SHEET_FILES = ("sheet-desktop.png", "sheet-phone.png", "sheet.json")
 GATE_CRITICS = ("a", "b", "c")
 LOOK_LIMIT = 20
 # guess, #415
@@ -153,14 +234,15 @@ RENDER_TIMEOUT = 300
 # guess, #720: one check-flow.py --records run of the plants' checks
 SCRIPT_TIMEOUT = 300
 GATE_GROUP = 6
+# guess, #228
+SHEETS_PER_DISPATCH = 30
 GATE_SCRIPTS = VAULT / "plugin/skills/design-round/scripts"
 FLOW_TABLE = GATE_SCRIPTS / "check-flow.table"
 MOTION_RECORDS = siblings.load(str(GATE_SCRIPTS), "motion-records.py")
 STORE = VAULT / "plugin/skills/design-critique/rules"
 PARTS_QUESTION = "vault.affordance"
+USAGE_LIMIT = "USAGE LIMIT:"
 LOOKED = ("yes", "no", "unsure")
-# guess, #712: enough of a bad answer to read what the critic gave
-BAD_ANSWER_SHOWN = 80
 QUESTION = re.compile(r"^\d+\. (vault\.[\w-]+)(?: \(script owed\))?: (.+)$", re.M)
 EXTRA = {
     "W3": "- `overview.png`: the whole desktop page at once, scaled down.\n",
@@ -181,17 +263,26 @@ def log(*a):
 
 
 def prompt_for(critic, cand):
+    name = PROMPT.get(critic, critic)
+    tail = (ROOT / "prompts/common-tail.md").read_text()
+    if name in WHOLE_PROMPTS:
+        whole = (ROOT / f"prompts/{name}.md").read_text()
+        shots = SHOTS
+        if shown_motion(critic, cand):
+            shots += MOTION_SHOTS
+        return whole.replace("{SHOTS}", shots) + tail
     head = (
         (ROOT / "prompts/common-head.md")
         .read_text()
         .replace("{EXTRA_FILES}\n", EXTRA.get(critic, ""))
+        .replace("{SHOTS}", SHOTS)
     )
     task = (
-        (ROOT / f"prompts/{PROMPT.get(critic, critic)}.md")
+        (ROOT / f"prompts/{name}.md")
         .read_text()
         .replace("{PERSONA}", META["persona"][META["project"][cand]])
     )
-    return head + task + (ROOT / "prompts/common-tail.md").read_text()
+    return head + task + tail
 
 
 def fill(folder, critic, packet):
@@ -221,7 +312,17 @@ def fence(text):
     return None
 
 
-def run_child(folder, prompt, flags, expect, *, valid=None, model=None):
+def transcript_events(text):
+    for line in text.splitlines():
+        try:
+            yield json.loads(line)
+        except json.JSONDecodeError as e:
+            expected(e, "the line is skipped")
+
+
+def run_child(
+    folder, prompt, expect, *, valid=None, model=None, look_first_check=False
+):
     model = model or MODEL
     done = folder / "result.json"
     if done.exists() and json.load(open(done)).get("parsed") is not None:
@@ -232,7 +333,7 @@ def run_child(folder, prompt, flags, expect, *, valid=None, model=None):
         t0 = time.time()
         try:
             p = subprocess.run(
-                [claude_bin(), *CONFINED, *flags, "--model", model],
+                [claude_bin(), *CONFINED, "--model", model],
                 cwd=folder,
                 input=prompt,
                 capture_output=True,
@@ -248,34 +349,28 @@ def run_child(folder, prompt, flags, expect, *, valid=None, model=None):
                 else (e.stdout or "")
             )
         (folder / "transcript.jsonl").write_text(out)
-        final = None
-        for line in out.splitlines():
-            try:
-                ev = json.loads(line)
-            except json.JSONDecodeError as e:
-                expected(e, "the line is skipped")
-                continue
-            if ev.get("type") == "result":
-                final = ev
+        events = list(transcript_events(out))
+        final = next((e for e in reversed(events) if e.get("type") == "result"), None)
         if final and final.get("api_error") == "usage_limit_reached":
-            log("USAGE LIMIT:", final.get("result"))
+            log(USAGE_LIMIT, final.get("result"))
             STOP.set()
             return False
         parsed = fence(final.get("result")) if final else None
-        missing = (
-            valid(parsed) if valid and parsed is not None and expect in parsed else []
-        )
+        answered = parsed is not None and expect in parsed
+        missing = valid(parsed) if valid and answered else []
+        if look_first_check and answered:
+            missing = missing + look_first.order_breaches(events, folder)
         if missing:
             (folder / "transcript.jsonl").rename(folder / f"transcript-{attempt}.jsonl")
             log(
-                "incomplete reply",
+                "refused reply",
                 folder.relative_to(WORK),
                 "attempt",
                 attempt,
                 missing[:5],
             )
             continue
-        if parsed is not None and expect in parsed:
+        if answered:
             json.dump(
                 {
                     "parsed": parsed,
@@ -306,7 +401,16 @@ def critic_job(run, critic, cid, *, packet=None, settled=None):
         fill(folder, critic, packet or WORK / "packets" / NAME[cid])
         if settled is not None:
             (folder / "settled.md").write_text(settled)
-    ok = run_child(folder, prompt_for(critic, NAME[cid]), READ_ONLY, "findings")
+        if shown_motion(critic, NAME[cid]):
+            for f in SHEET_FILES:
+                if f.endswith(".png"):
+                    shutil.copy(motion_sheet(NAME[cid]) / f, folder / "shots" / f)
+    ok = run_child(
+        folder,
+        prompt_for(critic, NAME[cid]),
+        "findings",
+        look_first_check=PROMPT.get(critic, critic) in LOOK_FIRST,
+    )
     log("done" if ok else "FAILED", f"r{run} {critic} {cid}")
     return ok
 
@@ -333,7 +437,7 @@ def parts_of(html, packet):
     )
     if mapped.returncode > 1 or not (packet / "pm/parts.json").exists():
         raise RuntimeError(
-            f"parts-map.py exit {mapped.returncode} on {html}: {mapped.stderr.strip()}"
+            f"parts-map.py exit {mapped.returncode} on {html}: {(mapped.stderr or mapped.stdout).strip()}"
         )
     subprocess.run(
         [
@@ -347,46 +451,68 @@ def parts_of(html, packet):
     )
 
 
-def render(page_dir, packet, parts=True):
-    packet.mkdir(parents=True, exist_ok=True)
-    if (packet / "overview.png").exists():
-        return
-    idx = page_dir / "index.html"
-    shots = packet / "shots"
-    if shots.exists():
-        shutil.rmtree(shots)
-    subprocess.run(
-        [sys.executable, str(ROOT / "tools/snap.py"), "shots", str(idx), str(shots)],
-        check=True,
+def run_script(script, *args):
+    p = subprocess.run(
+        [sys.executable, str(script), *map(str, args)],
         capture_output=True,
-        cwd=ROOT,
+        text=True,
+        cwd=VAULT,
         timeout=RENDER_TIMEOUT,
     )
+    if p.returncode:
+        said = (p.stderr or p.stdout).strip()
+        raise RuntimeError(f"{pathlib.Path(script).name} exited {p.returncode}: {said}")
+
+
+def render(page_dir, packet, parts=True):
+    packet.mkdir(parents=True, exist_ok=True)
+    if (packet / "overview.png").exists() and windows_of(packet) == list(DEVICES):
+        return
+    idx = page_dir / "index.html"
+    slices, shots = packet / "slices", packet / "shots"
+    for old in (slices, shots):
+        if old.exists():
+            shutil.rmtree(old)
+    devices = [x for d in DEVICES for x in ("--device", d)]
+    run_script(GATE_SCRIPTS / "page-slices.py", idx, *devices, "--out", slices)
+    shots.mkdir()
+    for device in sliced(packet):
+        for f in device["show"]:
+            shutil.copy(slices / f, shots / f)
     if parts:
         parts_of(idx, packet)
-    from PIL import Image
-    import glob
-
-    ims = [Image.open(f) for f in sorted(glob.glob(str(shots / "desktop-*.png")))]
-    full = Image.new("RGB", (1440, sum(i.height for i in ims)), "white")
-    y = 0
-    for i in ims:
-        full.paste(i, (0, y))
-        y += i.height
-    full.thumbnail((1568, 1568))
-    full.save(packet / "overview.png")
+    run_script(
+        ROOT / "tools/snap.py", "overview", idx, packet / "overview.png", DEVICES[0]
+    )
 
 
-def require_canary(*, model=None):
+def windows_of(packet):
+    if not (packet / "slices/slices.json").exists():
+        return []
+    return [d["device"] for d in sliced(packet)]
+
+
+def sliced(packet):
+    return json.load(open(packet / "slices/slices.json"))["devices"]
+
+
+def canary_gap():
     f = WORK / "canary.json"
     installed = subprocess.run(
         [claude_bin(), "--version"], capture_output=True, text=True
     ).stdout.split()[:1]
     held = json.load(open(f)) if f.exists() else {}
-    if not held.get("held") or [held.get("claude_code")] != installed:
+    if held.get("held") and [held.get("claude_code")] == installed:
+        return None
+    return f"no canary held on Claude Code {' '.join(installed) or '?'} in {f}"
+
+
+def require_canary(*, model=None):
+    gap = canary_gap()
+    if gap:
+        out = WORK / "canary.json"
         sys.exit(
-            f"no canary held on Claude Code {' '.join(installed) or '?'} in {f}: "
-            f"run node calibration-critic.js --canary --model {model or MODEL} --out {f} first"
+            f"{gap}: run node calibration-critic.js --canary --model {model or MODEL} --out {out} first"
         )
 
 
@@ -464,7 +590,7 @@ def fix_job(chain, step, findings):
             open(folder / "result.json", "w"),
         )
         return True, []
-    ok = run_child(folder, (ROOT / "prompts/fixer.md").read_text(), READ_ONLY, "fixes")
+    ok = run_child(folder, (ROOT / "prompts/fixer.md").read_text(), "fixes")
     if ok:
         res = json.load(open(folder / "result.json"))
         if "applied" not in res:
@@ -538,42 +664,76 @@ def page_facts(name):
 
 
 def suits(load, name):
-    return set(GATE[load]["facts"]) <= set(page_facts(name))
+    return GATE[load].get("every_page", False) or set(GATE[load]["facts"]) <= set(
+        page_facts(name)
+    )
 
 
 def has_motion(load):
     return "has-motion" in GATE[load]["facts"]
 
 
+def moves(load, cid):
+    return has_motion(load) and "has-motion" in page_facts(NAME[cid])
+
+
+def shown_motion(critic, name):
+    return critic in GATE_PLANT_CRITICS and "has-motion" in page_facts(name)
+
+
+def without_live_checks(record):
+    ready = "- status: staged" in record and "- script: owed" not in record
+    if ready or not re.search(r"^- answered-by: (look|script|code)\b", record, re.M):
+        return record
+    drop = "script|target" if "- stage: value" in record else "script"
+    record = re.sub(rf"^- ({drop}): .*\n", "", record, flags=re.M)
+    return re.sub(
+        r"^- answered-by: .*$", "- answered-by: whole-page", record, flags=re.M
+    )
+
+
+def staged_store(out):
+    for f in STORE.glob("*.md"):
+        records = re.split(r"^(?=### )", f.read_text(), flags=re.M)
+        (out / f.name).write_text("".join(map(without_live_checks, records)))
+    return out
+
+
 def gate_lists(loads):
     for load in loads:
-        out = lists_dir(load)
-        out.mkdir(parents=True, exist_ok=True)
-        for f in out.glob("look-*.txt"):
-            f.unlink()
-        cmd = ["node", str(GATE_SCRIPTS / "gate.js"), "list", "--asset", "web-surface"]
-        cmd += [x for fact in GATE[load]["facts"] for x in ("--fact", fact)]
-        cmd += GATE[load]["flags"] + ["--look"]
-        whole = subprocess.run(
-            [*cmd, str(STORE)], capture_output=True, text=True, check=True
-        ).stdout
-        m = re.search(r"in (\d+) passes of at most", whole)
-        if not m and len(QUESTION.findall(whole)) > LOOK_LIMIT:
-            sys.exit(
-                f"gate.js printed {load}'s list of over {LOOK_LIMIT} questions with no pass count this reads"
-            )
-        passes = int(m.group(1)) if m else 1
-        for n in range(1, passes + 1):
-            text = whole
-            if passes > 1:
-                text = subprocess.run(
-                    [*cmd, "--pass", str(n), str(STORE)],
-                    capture_output=True,
-                    text=True,
-                    check=True,
-                ).stdout
-            (out / f"look-{n}.txt").write_text(text)
-        log(load, passes, "pass(es),", len(QUESTION.findall(whole)), "questions")
+        with tempfile.TemporaryDirectory() as tmp:
+            staged_only = GATE[load].get("staged_only")
+            cut_lists(load, staged_store(pathlib.Path(tmp)) if staged_only else STORE)
+
+
+def cut_lists(load, store):
+    out = lists_dir(load)
+    out.mkdir(parents=True, exist_ok=True)
+    for f in out.glob("look-*.txt"):
+        f.unlink()
+    cmd = ["node", str(GATE_SCRIPTS / "gate.js"), "list", "--asset", "web-surface"]
+    cmd += [x for fact in GATE[load]["facts"] for x in ("--fact", fact)]
+    cmd += GATE[load]["flags"] + ["--look"]
+    whole = subprocess.run(
+        [*cmd, str(store)], capture_output=True, text=True, check=True
+    ).stdout
+    m = re.search(r"in (\d+) passes of at most", whole)
+    if not m and len(QUESTION.findall(whole)) > LOOK_LIMIT:
+        sys.exit(
+            f"gate.js printed {load}'s list of over {LOOK_LIMIT} questions with no pass count this reads"
+        )
+    passes = int(m.group(1)) if m else 1
+    for n in range(1, passes + 1):
+        text = whole
+        if passes > 1:
+            text = subprocess.run(
+                [*cmd, "--pass", str(n), str(store)],
+                capture_output=True,
+                text=True,
+                check=True,
+            ).stdout
+        (out / f"look-{n}.txt").write_text(text)
+    log(load, passes, "pass(es),", len(QUESTION.findall(whole)), "questions")
 
 
 def gate_passes(load):
@@ -605,28 +765,33 @@ def source(name):
     return META.get("sources", {}).get(name) or re.sub(r"-?p$", "", name)
 
 
-def gate_groups(cids):
+def sheets_of(cid, motion=False):
+    name = NAME[cid]
+    n = sum(d["sheets"] for d in sliced(WORK / "packets" / name))
+    if motion and "has-motion" in page_facts(name):
+        n += sum(f.endswith(".png") for f in SHEET_FILES)
+    return n
+
+
+def gate_groups(cids, sheets):
     by = {}
-    for cid in sorted(cids):
-        by.setdefault(META["project"][NAME[cid]], {}).setdefault(
-            source(NAME[cid]), []
-        ).append(cid)
+    for cid in cids:
+        by.setdefault(META["project"][NAME[cid]], []).append(cid)
     groups = []
-    for _, families in sorted(by.items()):
-        size = sum(len(f) for f in families.values())
-        mine = [
-            []
-            for _ in range(
-                max(-(-size // GATE_GROUP), *(len(f) for f in families.values()))
-            )
-        ]
-        for family in sorted(families.values(), key=lambda f: (-len(f), f)):
-            for cid in family:
-                min(mine, key=len).append(cid)
-        groups += [sorted(g) for g in mine]
-    for g in groups:
-        if len({source(NAME[c]) for c in g}) < len(g):
-            sys.exit(f"gate_groups put two copies of one page in {g}")
+    for _, mine in sorted(by.items()):
+        open_groups = []
+        for cid in sorted(mine, key=lambda c: (-sheets[c], c)):
+            for g in open_groups:
+                if (
+                    len(g) < GATE_GROUP
+                    and sum(sheets[c] for c in g) + sheets[cid] <= SHEETS_PER_DISPATCH
+                    and source(NAME[cid]) not in {source(NAME[c]) for c in g}
+                ):
+                    g.append(cid)
+                    break
+            else:
+                open_groups.append([cid])
+        groups += [sorted(g) for g in open_groups]
     return groups
 
 
@@ -651,89 +816,169 @@ def parts_key(name):
 def motion_sheet(name):
     sheet = WORK / "packets" / name / "sheet"
     if not (sheet / "sheet.json").exists():
-        subprocess.run(
-            [
-                sys.executable,
-                str(GATE_SCRIPTS / "contact-sheet.py"),
-                str(ROOT / "fixtures" / name / "index.html"),
-                "--out",
-                str(sheet),
-            ],
-            check=True,
-            capture_output=True,
-            cwd=VAULT,
-            timeout=RENDER_TIMEOUT,
-        )
+        with tempfile.TemporaryDirectory() as tmp:
+            shutil.copytree(ROOT / "fixtures/shared", pathlib.Path(tmp) / "shared")
+            page = pathlib.Path(tmp) / "page"
+            shutil.copytree(ROOT / "fixtures" / name, page)
+            run_script(
+                GATE_SCRIPTS / "contact-sheet.py", page / "index.html", "--out", sheet
+            )
     return sheet
-
-
-def part_ids(name):
-    return [
-        p["id"]
-        for p in json.load(open(WORK / "packets" / name / "pm/parts.json"))["parts"]
-    ]
-
-
-def gate_unanswered(parsed, group, qids):
-    answers = parsed.get("answers") if isinstance(parsed.get("answers"), dict) else {}
-    missing = []
-    for cid in group:
-        mine = answers.get(cid) if isinstance(answers.get(cid), dict) else {}
-        for q in qids:
-            a = mine.get(q)
-            if q == PARTS_QUESTION:
-                rows = a.get("parts") if isinstance(a, dict) else None
-                ok = isinstance(rows, dict) and all(
-                    isinstance(rows.get(p), dict)
-                    and str(rows[p].get("answer", "")).lower() in LOOKED
-                    for p in part_ids(NAME[cid])
-                )
-            else:
-                ok = isinstance(a, dict) and str(a.get("answer", "")).lower() in LOOKED
-            if not ok:
-                missing.append(
-                    f"{cid} {q}: {'absent' if a is None else json.dumps(a)[:BAD_ANSWER_SHOWN]}"
-                )
-    return missing
 
 
 def gate_folder(run, load, n, *, critic, group):
     return WORK / f"runs/r{run}/{load}/p{n}-{critic}/g-{'-'.join(group)}"
 
 
-def gate_job(run, load, n, *, critic, group):
-    folder = gate_folder(run, load, n, critic=critic, group=group)
-    if not (folder / "result.json").exists():
-        folder.mkdir(parents=True, exist_ok=True)
-        shutil.copy(lists_dir(load) / f"look-{n}.txt", folder / "look.txt")
-        for cid in group:
-            packet = WORK / "packets" / NAME[cid]
-            (folder / cid).mkdir(exist_ok=True)
-            shutil.copy(packet / "brief.md", folder / cid / "brief.md")
-            shutil.copytree(
-                packet / "shots", folder / cid / "shots", dirs_exist_ok=True
+def brief_parts(name):
+    text = (ROOT / "packets" / name / "brief.md").read_text()
+    dispatch, brief, rules = re.split(
+        r"^# The (?:round's brief|project: .*)\n|^# The project's rules file: .*\n",
+        text,
+        flags=re.M,
+    )
+    which = re.search(r"^This candidate: (.*)$", dispatch, re.M).group(1)
+    line = re.search(r"^Stand-ins: (.*)$", dispatch, re.M).group(1)
+    stand_ins = [] if line == "none." else [line]
+    return which, brief.strip(), rules.strip(), stand_ins
+
+
+def not_made(load, cid, questions):
+    lacks = {
+        "look/": "no contact or curve sheet was made",
+        "parts-declared.json": "its builder declared no parts",
+        "exempt.txt": "no contrast check was run",
+        "hidden-text.txt": "no text spacing check was run",
+    }
+    return {
+        q: why
+        for q in questions
+        for start, why in lacks.items()
+        if any(need.startswith(start) for need in gate_needs.needs_of(q) or ())
+    }
+
+
+def round_folder(run, load, n, group, *, critic):
+    folder = WORK / f"rounds/r{run}/{load}/p{n}/{'-'.join(group)}/{critic}"
+    gate = folder / "gate"
+    gate.mkdir(parents=True, exist_ok=True)
+    look = gate / f"look-{n}.txt"
+    shutil.copy(lists_dir(load) / f"look-{n}.txt", look)
+    called = {cid: f"v{i}-{cid}" for i, cid in enumerate(group, 1)}
+    for cid, name in called.items():
+        packet, out = WORK / "packets" / NAME[cid], folder / name
+        shutil.copytree(packet / "slices", out / "slices", dirs_exist_ok=True)
+        shutil.copytree(packet / "pm", out / "parts", dirs_exist_ok=True)
+        if moves(load, cid):
+            shutil.copytree(packet / "sheet", out / "sheet", dirs_exist_ok=True)
+    _, brief, rules, stand_ins = brief_parts(NAME[group[0]])
+    which = "".join(f"- `{v}`: {brief_parts(NAME[c])[0]}\n" for c, v in called.items())
+    (gate / "brief.md").write_text(f"# The candidates\n\n{which}\n{brief}\n")
+    (gate / "rules.md").write_text(rules + "\n")
+    questions = gate_questions(look)
+    plain = {
+        "project": META["project"][NAME[group[0]]],
+        "ticket": f"{load} {'-'.join(group)} {critic}",
+        "round": run,
+        "asset": "web-surface",
+        "model": MODEL,
+        "brief": "gate/brief.md",
+        "stand_ins": stand_ins,
+        "report": None,
+        "candidates": {v: [f"{v}/slices/slices.json"] for v in called.values()},
+    }
+    given = {
+        "brief": "gate/brief.md",
+        "brief_delta": None,
+        "motion_kinds": None,
+        "copy_bans": None,
+        "project_rules": ["gate/rules.md"],
+        "examples": None,
+        "pages": {
+            v: str(ROOT / "fixtures" / NAME[c] / "index.html")
+            for c, v in called.items()
+        },
+        "not_made": {v: not_made(load, c, questions) for c, v in called.items()},
+        "by_hand": [],
+        "date": None,
+    }
+    (gate / "plain-round.json").write_text(json.dumps(plain, indent=1))
+    (gate / "gate-round.json").write_text(json.dumps(given, indent=1))
+    return folder, called
+
+
+def gate_children(load):
+    return WORK / "children" / load
+
+
+def gate_job(run, load, n, *, group):
+    folders = {
+        c: gate_folder(run, load, n, critic=c, group=group) for c in GATE_CRITICS
+    }
+    if all((f / "result.json").exists() for f in folders.values()):
+        return True
+    if STOP.is_set():
+        return False
+    env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
+    env.pop("CLAUDE_CODE_SESSION_ID", None)
+    env["PLAIN_CRITIC_WORK"] = str(gate_children(load))
+    owed = {c: f for c, f in folders.items() if not (f / "result.json").exists()}
+    with ThreadPoolExecutor(len(owed)) as pool:
+        jobs = [
+            pool.submit(
+                gate_repeat, run, load, n, group=group, critic=c, out=out, env=env
             )
-            for f in (packet / "pm").glob("key*"):
-                shutil.copy(f, folder / cid / f.name)
-            if has_motion(load):
-                (folder / cid / "sheet").mkdir(exist_ok=True)
-                for f in SHEET_FILES:
-                    shutil.copy(packet / "sheet" / f, folder / cid / "sheet" / f)
-    qids = list(gate_questions(folder / "look.txt"))
-    ok = run_child(
-        folder,
-        (ROOT / "prompts/gate.md")
-        .read_text()
-        .replace("{SHEETS}", SHEETS if has_motion(load) else ""),
-        READ_ONLY,
-        "answers",
-        valid=lambda parsed: gate_unanswered(parsed, group, qids),
+            for c, out in owed.items()
+        ]
+    said = [job.result() for job in jobs]
+    failed = [
+        f"{c}: {why}" for c, (why, _) in zip(owed, said, strict=True) if why is not None
+    ]
+    left = sorted({q for _, asked_by_hand in said for q in asked_by_hand})
+    if failed:
+        status = f"FAILED ({'; '.join(failed)})"
+    elif left:
+        status = f"done, not asked as they need the page driven: {', '.join(left)};"
+    else:
+        status = "done"
+    log(status, f"r{run} {load} pass {n} {'-'.join(group)}")
+    return not failed
+
+
+def gate_repeat(run, load, n, *, group, critic, out, env):
+    folder, called = round_folder(run, load, n, group, critic=critic)
+    p = subprocess.run(
+        [
+            sys.executable,
+            str(VAULT / "gate-critics.py"),
+            str(folder),
+            "--pass",
+            str(n),
+        ],  # ruling:R793-4
+        capture_output=True,
+        text=True,
+        cwd=VAULT,
+        env=env,
     )
-    log(
-        "done" if ok else "FAILED",
-        f"r{run} {load} pass {n} critic {critic} {'-'.join(group)}",
+    (folder / "gate-critics.log").write_text(p.stdout + p.stderr)
+    if USAGE_LIMIT in p.stdout:
+        STOP.set()
+    hand = folder / f"gate/hand-{n}.txt"
+    left = list(gate_questions(hand)) if hand.exists() else []
+    if p.returncode != 0:
+        return (p.stdout + p.stderr).strip(), left
+    all_left = set(left) >= set(gate_questions(folder / f"gate/look-{n}.txt"))
+    said = (
+        {"answers": {v: {} for v in called.values()}, "clashes": []}
+        if all_left
+        else json.loads((folder / f"gate/critic-a-{n}.json").read_text())
     )
-    return ok
+    answers = {cid: said["answers"][v] for cid, v in called.items()}
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copy(folder / f"gate/look-{n}.txt", out / "look.txt")
+    parsed = {"answers": answers, "clashes": said["clashes"], "by_hand": left}
+    (out / "result.json").write_text(json.dumps({"parsed": parsed}, indent=1))
+    return None, left
 
 
 def script_records():
@@ -832,10 +1077,16 @@ def script_tally(runs, names):
 
 def usage():
     tot = {}
-    for f in WORK.glob("runs/**/result.json"):
+    ran = [(f, f.relative_to(WORK).parts[2]) for f in WORK.glob("runs/**/result.json")]
+    ran += [
+        (f, f.relative_to(WORK).parts[1])
+        for f in WORK.glob("children/*/runs/*/result.json")
+    ]
+    for f, key in ran:
         r = json.load(open(f))
-        u = r.get("usage") or {}
-        key = f.relative_to(WORK / "runs").parts[1]
+        if "usage" not in r:
+            continue
+        u = r["usage"] or {}
         if key == "chain":
             key = "fix"
         t = tot.setdefault(
@@ -856,10 +1107,12 @@ def usage():
         )
 
 
-def add_runs(ap):
-    ap.add_argument(
-        "--runs", type=lambda s: [int(r) for r in s.split(",")], default="1,2,3"
-    )
+def run_ids(text):
+    return [int(r) for r in text.split(",")]
+
+
+def add_runs(ap, runs=run_ids):
+    ap.add_argument("--runs", type=runs, default="1,2,3")
 
 
 def main():
@@ -945,6 +1198,9 @@ def main():
     require_canary()
     with ThreadPoolExecutor(a.jobs) as ex:
         if a.mode == "critics":
+            for cid in cands:
+                if any(shown_motion(c, NAME[cid]) for c in a.critics.split(",")):
+                    motion_sheet(NAME[cid])
             jobs = [
                 ex.submit(critic_job, r, c, cid)
                 for r in a.runs
@@ -955,15 +1211,24 @@ def main():
             for cid in cands:
                 parts_key(NAME[cid])
             for load in plan:
-                for cid in suited[load] if has_motion(load) else []:
-                    motion_sheet(NAME[cid])
+                for cid in suited[load]:
+                    if moves(load, cid):
+                        motion_sheet(NAME[cid])
+            groups = {
+                load: gate_groups(
+                    mine, {c: sheets_of(c, has_motion(load)) for c in mine}
+                )
+                for load, mine in suited.items()
+            }
+            for load in plan:
+                gate_children(load).mkdir(parents=True, exist_ok=True)
+                shutil.copy(WORK / "canary.json", gate_children(load) / "canary.json")
             jobs = [
-                ex.submit(gate_job, r, load, n, critic=critic, group=group)
+                ex.submit(gate_job, r, load, n, group=group)
                 for r in a.runs
                 for load, passes in plan.items()
                 for n in passes
-                for critic in GATE_CRITICS
-                for group in gate_groups(suited[load])
+                for group in groups[load]
             ]
         else:
             jobs = [ex.submit(chain_job, r, cid) for r in a.runs for cid in cands]

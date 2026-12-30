@@ -13,6 +13,7 @@ from PIL import Image
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
+import page_clock  # noqa: E402
 
 SCRIPT = os.path.join(
     HERE, "..", "plugin", "skills", "design-round", "scripts", "look.py"
@@ -28,6 +29,7 @@ LOOK_RENDERS = os.path.join(
 )
 PAGE = os.path.join(HERE, "fixtures", "look", "page.html")
 STAGGERED = os.path.join(HERE, "fixtures", "look", "staggered.html")
+DUSK = os.path.join(HERE, "fixtures", "look", "dusk.html")
 LATE = os.path.join(HERE, "fixtures", "look", "late.html")
 STILL = os.path.join(HERE, "fixtures", "look", "still.html")
 TIMED_CHAIN = os.path.join(HERE, "fixtures", "frames", "timed-chain.html")
@@ -207,40 +209,28 @@ class Page(unittest.TestCase):
             self.assertEqual(shot.size, (200, 100))
             self.assertEqual(shot.convert("RGB").getpixel((100, 50)), (0, 0, 0))
 
-    def test_zoom_after_waits_out_a_canvas_build_longer_than_the_settle_613(self):
+    def test_scheme_dark_loads_the_dark_theme_in_every_page_command(self):
         with tempfile.TemporaryDirectory() as d:
-            shots = {}
-            for name, extra in (
-                ("default", ()),
-                ("after", ("--after", str(SLOW_CANVAS_END_MS + BUILD_MARGIN_MS))),
+            shot = os.path.join(d, "zoom.png")
+            for scheme, extra, want in (
+                ("light", (), 255),
+                ("dark", ("--scheme", "dark"), 0),
             ):
-                out = os.path.join(d, f"{name}.png")
-                proc = run(
-                    "zoom",
-                    SLOW_CANVAS,
-                    "--clip",
-                    "0,0,100,100",
-                    "--scale",
-                    "1",
-                    "--out",
-                    out,
-                    *extra,
-                )
-                self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-                shots[name] = Image.open(out).convert("RGB").getpixel((50, 50))
-            self.assertEqual(shots, {"default": (255, 255, 255), "after": (0, 0, 0)})
-
-    def test_measure_after_finds_a_part_a_script_moves_later_than_the_settle_154(self):
-        found = {}
-        for name, extra in (
-            ("default", ()),
-            ("after", ("--after", str(ms_of(SLOW_MOVE, "END_MS") + BUILD_MARGIN_MS))),
-        ):
-            proc = run("measure", SLOW_MOVE, "--at", "350,50", *extra)
-            self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-            found[name] = proc.stdout
-        self.assertNotIn("div#mover", found["default"])
-        self.assertIn('"element": "div#mover"', found["after"])
+                with self.subTest(scheme):
+                    frames = os.path.join(d, scheme)
+                    for args in (
+                        ("zoom", DUSK, "--clip", "0,0,20,20", "--out", shot),
+                        ("scrub", DUSK, "--out", frames, "--until", "0"),
+                    ):
+                        proc = run(*args, *extra)
+                        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+                    for png in (shot, os.path.join(frames, "t00000.png")):
+                        grey = np.asarray(Image.open(png).convert("L"))
+                        self.assertEqual(grey[5, 5], want, png)
+                    proc = run("measure", DUSK, "--at", "5,5", *extra)
+                    self.assertIn(
+                        f'"background": "rgb({want}, {want}, {want})"', proc.stdout
+                    )
 
     def test_scrub_stops_the_fade_at_each_frame(self):
         with tempfile.TemporaryDirectory() as d:
@@ -274,6 +264,38 @@ SKIP, CARD, OPEN, NEXT, PANEL, LATE_BUTTON, SLOW, FAR = (
     (50, 740),
     (50, 2040),
 )
+
+
+class After(unittest.TestCase):  # #843
+    @classmethod
+    def setUpClass(cls):
+        stack = contextlib.ExitStack()
+        cls.addClassCleanup(stack.close)
+        browser = stack.enter_context(look.runner.chromium())
+        cls.browser = page_clock.HeldClockBrowser(browser)
+
+    def test_zoom_after_waits_out_a_canvas_build_longer_than_the_settle_613(self):
+        with tempfile.TemporaryDirectory() as d:
+            shots = {}
+            for name, extra in (
+                ("default", ()),
+                ("after", ("--after", str(SLOW_CANVAS_END_MS + BUILD_MARGIN_MS))),
+            ):
+                out = os.path.join(d, f"{name}.png")
+                args = ["zoom", SLOW_CANVAS, "--clip", "0,0,100,100", "--scale", "1"]
+                look.zoom(self.browser, look.parse([*args, "--out", out, *extra]))
+                with Image.open(out) as png:
+                    shots[name] = png.convert("RGB").getpixel((50, 50))
+            self.assertEqual(shots, {"default": (255, 255, 255), "after": (0, 0, 0)})
+
+    def test_measure_after_finds_a_part_a_script_moves_later_than_the_settle_154(self):
+        after = ("--after", str(ms_of(SLOW_MOVE, "END_MS") + BUILD_MARGIN_MS))
+        found = {}
+        for name, extra in (("default", ()), ("after", after)):
+            args = ["measure", SLOW_MOVE, "--at", "350,50", *extra]
+            found[name] = look.measure(self.browser, look.parse(args))
+        self.assertNotIn("div#mover", found["default"])
+        self.assertIn('"element": "div#mover"', found["after"])
 
 
 class Steps(unittest.TestCase):  # #873
@@ -493,4 +515,4 @@ class MissingPackages(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

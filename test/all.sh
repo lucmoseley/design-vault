@@ -3,7 +3,7 @@
 #   bash test/all.sh                          every suite; inside a commit, only the suites its staged files can break
 #   VAULT_ALL_SUITES=1 bash test/all.sh       every suite, inside a commit too
 #   bash test/all.sh [--plan] <test file>…    only those files: a .test.js one under node --test, any other by its suite
-#   bash test/all.sh [--plan] --shard=k/n     every nth suite of the list, from the kth on
+#   bash test/all.sh [--plan] --shard=k/n     the kth of n shares of the list, evened by test/suite-seconds.json
 #   --plan prints what would run and runs nothing. A red prints `FAIL <path>` per failing file.
 #   A missing tool fails the run naming its install step.
 
@@ -11,7 +11,8 @@ set -u
 # #491
 vault="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 cd "$vault" || exit 1
-export DESIGN_VAULT_NO_BROWSER_WAIT=1 # #923
+export DESIGN_VAULT_NO_BROWSER_WAIT=1                    # #923
+export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" # #974
 # code-edges loads: failed-files.js
 registry='node --test --test-reporter=./test/failed-files.js
 bash test/design-round-pointer.test.sh
@@ -19,12 +20,18 @@ python3 test/cutout.test.py	images
 python3 test/check-render.test.py	images
 python3 test/check-logo.test.py	images chromium
 python3 test/check-clip.test.py
+python3 test/detect-page.test.py	chromium
 python3 test/check-flow.test.py	chromium
 python3 test/runner.test.py	chromium
 python3 test/planted-faults-runner.test.py
 python3 test/planted-faults-score.test.py
 python3 test/recall.test.py
 python3 test/recall-scoring.test.py
+python3 test/recall-due.test.py
+python3 test/plain-critic.test.py
+python3 test/round-owed.test.py
+python3 test/gate-critics.test.py
+python3 test/critic-facts.test.py	images chromium
 python3 test/check-flow-records.test.py	images chromium
 python3 test/check-frames.test.py	chromium
 python3 test/check-overlay.test.py	images chromium
@@ -32,15 +39,19 @@ python3 test/check-measure.test.py	chromium
 python3 test/face-profile.test.py	images chromium
 python3 test/contact-sheet.test.py	images chromium
 python3 test/check-layout.test.py	chromium
+python3 test/layout-loads.test.py	chromium
+python3 test/layout-spacing.test.py	chromium
 python3 test/check-access.test.py	images chromium
+python3 test/lane-width.test.py
 python3 test/check-access-contrast.test.py	images chromium
 python3 test/check-access-pointer.test.py	images chromium
+python3 test/check-access-schemes.test.py	images chromium
 python3 test/page-clock.test.py	chromium
 python3 test/palette.test.py
 python3 test/colour-space.test.py	images
 python3 test/rule-table.test.py
 python3 test/answers-file.test.py
-python3 test/siblings.test.py
+python3 test/siblings.test.py	images
 python3 test/progress.test.py
 python3 test/crash-exit.test.py	images
 python3 test/browser-room.test.py	images chromium
@@ -48,13 +59,16 @@ python3 test/child.test.py	chromium
 python3 test/localhost.test.py
 python3 test/probe.test.py	chromium
 python3 test/page-shot.test.py	images chromium
+python3 test/page-slices.test.py	images chromium
 python3 test/parts-map.test.py	images chromium
 python3 test/look.test.py	images chromium
 python3 test/check-load.test.py	chromium
 python3 test/check-load-files.test.py	chromium
+python3 test/check-load-vitals.test.py	chromium
 python3 test/drive-overlay.test.py	chromium openssl
 python3 test/conditions.test.py	chromium
 python3 test/web-face.test.py	images chromium
+python3 test/page-date.test.py	images chromium npm
 python3 test/look-renders.test.py	images chromium npm
 python3 test/check-seams.test.py	images chromium npm
 python3 test/drive-form.test.py	chromium
@@ -62,6 +76,7 @@ python3 test/check-cross.test.py	chromium
 python3 test/check-dom.test.py	images chromium
 python3 test/check-markup.test.py	chromium
 python3 test/check-style.test.py	images chromium
+python3 test/type-sizes.test.py	images chromium
 python3 test/check-state.test.py	images chromium
 python3 test/check-text.test.py	chromium
 python3 test/load-timeout.test.py	images chromium
@@ -227,10 +242,9 @@ if ((in_commit)); then
   fi
 fi
 if [[ -n $shard ]]; then
-  shard_suites=() k=${shard%/*} n=${shard#*/}
-  for i in "${!run[@]}"; do ((i % n == k - 1)) && shard_suites+=("${run[i]}"); done
-  run=("${shard_suites[@]}")
-  ((${#run[@]})) || { echo "shard $shard holds no suite" && exit 0; }
+  plan="$(node "$vault/test/plan-shard.js" "${shard%/*}" "${shard#*/}" "${run[@]}")" || exit 1
+  [[ -n $plan ]] || { echo "shard $shard holds no suite" && exit 0; }
+  mapfile -t run <<<"$plan"
 fi
 if ((plan_only)); then
   printf 'RUN %s\n' "${run[@]}"

@@ -39,12 +39,13 @@ LINES = {
     ("vault.fill-text", "gap"): 2,
     ("vault.chart-contrast", "mark"): 1,
     ("vault.text-tint", "hued"): 1,
+    ("vault.dark-palette", "container"): 2,
 }
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 Table = collections.namedtuple(
     "Table",
-    "floors edge icon state thin_stem thin_weight aim more photo split gap gap_large mark hued",
+    "floors edge icon state thin_stem thin_weight aim more photo split gap gap_large mark hued pale",
 )
 
 QUESTIONS = (
@@ -117,6 +118,7 @@ def parse_table(text):
         gap_large,
         got["vault.chart-contrast", "mark"][0],
         got["vault.text-tint", "hued"][0],
+        sum(got["vault.dark-palette", "container"]) / 2,
     )
 
 
@@ -129,10 +131,15 @@ def scheme_table(name, table):
     return table
 
 
+def reading_table(table):
+    nothing = maths.Floors(1, 1, *table.floors[2:])
+    return table._replace(floors=nothing, edge=1, icon=1, state=1, photo=1, mark=1)
+
+
 PartReading = collections.namedtuple("PartReading", "subject role ratio")
 
 
-def _role_rungs(role, table):
+def role_rungs(role, table):
     return {
         "text": (table.floors.body, table.aim.body),
         "large text": (table.floors.large, table.aim.large),
@@ -145,13 +152,13 @@ def _role_rungs(role, table):
 
 
 def rung(ratio, role, table):
-    floor, top = _role_rungs(role, table)
+    floor, top = role_rungs(role, table)
     if ratio >= top:
         return top
     return floor if ratio >= floor else None
 
 
-def _worst(readings):
+def worst_by_part(readings):
     out = {}
     for r in readings:
         key = r.subject, r.role
@@ -160,9 +167,9 @@ def _worst(readings):
 
 
 def rung_drops(light, dark, table):
-    dark_worst = _worst(dark)
+    dark_worst = worst_by_part(dark)
     out = []
-    for (subject, role), light_ratio in _worst(light).items():
+    for (subject, role), light_ratio in worst_by_part(light).items():
         if (subject, role) not in dark_worst:
             continue
         dark_ratio = dark_worst[subject, role]
@@ -211,6 +218,7 @@ STRAY_CHART_PX = 48  # guess, #501
 STRAY_CHART_MARKS = 3  # guess, #501
 
 PAINT_JS = r"""
+const CONTROL = 'a[href], button, summary, input[type=button], input[type=submit], input[type=reset], [role=button], [role=link], [role=tab]';
 const SHAPES = 'path, rect, circle, ellipse, line, polyline, polygon';
 const solid = (p) => p !== 'none' && !/url\(/.test(p);
 const rectOf = (el) => visiblePart(el, box(el.getBoundingClientRect()));
@@ -223,7 +231,6 @@ MARK_JS = (
 ({ charts, carousels, unneeded, undeclared, STRAY_CHART_PX, STRAY_CHART_MARKS }) => {
   const bad = [...charts, ...carousels, ...unneeded].filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
   if (bad.length) return { bad };
-  const CONTROL = 'a[href], button, summary, input[type=button], input[type=submit], input[type=reset], [role=button], [role=link], [role=tab]';
   const SIDES = ['Top', 'Right', 'Bottom', 'Left'];
   const drawnSide = (cs, s) => parseFloat(cs[`border${s}Width`]) > 0 && !/none|hidden/.test(cs[`border${s}Style`]);
   const range = document.createRange();
@@ -253,7 +260,7 @@ MARK_JS = (
 
   const photo = [], iconOnly = [];
   for (const el of document.querySelectorAll(CONTROL)) {
-    if (!shown(el) || disabled(el)) continue;
+    if (!shown(el) || disabled(el) || !inScope(el)) continue;
     const rect = rectOf(el);
     if (empty(rect)) continue;
     const ground = under(el);
@@ -272,13 +279,13 @@ MARK_JS = (
       : SIDES.some((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`])) ? 'border' : null;
     el.setAttribute('data-contrast-glyph', '');
     if (kind) el.setAttribute('data-contrast-box', kind);
-    photo.push({ subject: label(el), rect, box: !!kind, why: null });
+    photo.push({ subject: label(el), rect, box: kind, why: null });
   }
 
   const dotRows = (root) => {
     const rows = new Map();
     for (const el of root.querySelectorAll(CONTROL)) {
-      if (!shown(el) || empty(rectOf(el)) || drawsText(el) || icons(el).length) continue;
+      if (!shown(el) || !inScope(el) || empty(rectOf(el)) || drawsText(el) || icons(el).length) continue;
       const up = el.parentElement, row = up.children.length === 1 && up.parentElement ? up.parentElement : up;
       if (!rows.has(row)) rows.set(row, []);
       rows.get(row).push(el);
@@ -288,6 +295,7 @@ MARK_JS = (
   const dots = [];
   const KEYS = ['backgroundColor', 'backgroundImage', 'width', 'height', 'borderTopLeftRadius', 'borderTopColor', 'borderTopWidth', 'borderTopStyle', 'boxShadow', 'transform', 'outlineStyle'];
   for (const sel of carousels) for (const c of document.querySelectorAll(sel)) {
+    if (!inScope(c)) continue;
     for (const [parent, row] of dotRows(c)) {
       const looks = row.map((el) => { const cs = css(el); return KEYS.map((k) => cs[k]).join('|'); });
       if (new Set(looks).size > 1) continue;
@@ -305,6 +313,7 @@ MARK_JS = (
   window.__contrastCarousels = [];
   const slides = [];
   for (const sel of carousels) for (const c of document.querySelectorAll(sel)) {
+    if (!inScope(c)) continue;
     const row = dotRows(c).map(([, r]) => r).find((r) => !r.some((e) => nameMatches(e, step))) || [];
     const next = row.length ? null : [...c.querySelectorAll(CONTROL)].find((e) => shown(e) && !disabled(e) && nameMatches(e, ahead)) || null;
     window.__contrastCarousels.push({ el: c, dots: row, next });
@@ -316,7 +325,7 @@ MARK_JS = (
   const states = [];
   window.__contrastStates = [];
   for (const el of document.querySelectorAll('input[type=checkbox], input[type=radio], [role=checkbox], [role=radio], [role=switch]')) {
-    if (disabled(el)) continue;
+    if (disabled(el) || !inScope(el)) continue;
     const native = el.localName === 'input';
     if (native && el.type === 'radio' && !el.checked) continue;
     const own = rectOf(el);
@@ -350,7 +359,7 @@ MARK_JS = (
     return pen.getImageData(0, 0, w, h).data.some((v, i) => i % 4 === 3 && v > FILL_ALPHA);
   };
   for (const sel of charts) for (const c of document.querySelectorAll(sel)) {
-    if (!shown(c)) continue;
+    if (!shown(c) || !inScope(c)) continue;
     if (c.matches('canvas, img') || c.querySelector('canvas, img')) {
       chartsOut.push({ subject: label(c), why: 'is drawn on a canvas or as an image, so its marks have no paint to read', marks: [], unneededFound: unneeded.some((s) => c.querySelector(s)) });
       continue;
@@ -385,7 +394,8 @@ MARK_JS = (
     const held = marks.length > 1 ? marks : patterned;
     const holdsAll = (k) => held.length > 0 && held.every((o) => o === marks[k] ||
       (marks[k].rect[0] <= o.rect[0] && marks[k].rect[1] <= o.rect[1] && marks[k].rect[2] >= o.rect[2] && marks[k].rect[3] >= o.rect[3]));
-    const kept = marks.filter((_, k) => !holdsAll(k));
+    const isLine = (m) => !m.bounded && m.el.matches('line, polyline, path') && !/z\s*$/i.test(m.el.getAttribute('d') ?? '');
+    const kept = marks.filter((m, k) => isLine(m) || !holdsAll(k));
     c.setAttribute('data-contrast-chart', '');
     const first = window.__contrastMarks.length;
     window.__contrastMarks.push(...kept.map((m) => ({ el: m.el, fill: !!m.fill, stroke: !!m.stroke, unneeded: m.unneeded })));
@@ -394,7 +404,7 @@ MARK_JS = (
   }
   const strayCharts = [];
   if (undeclared.chart) for (const el of document.querySelectorAll('canvas, svg')) {
-    if (el.parentElement.closest('svg') || !shown(el) || el.closest('[aria-hidden=true], [role=presentation], [role=none]')) continue;
+    if (el.parentElement.closest('svg') || !shown(el) || !inScope(el) || el.closest('[aria-hidden=true], [role=presentation], [role=none]')) continue;
     const r = rectOf(el);
     if (Math.max(r[2] - r[0], r[3] - r[1]) <= STRAY_CHART_PX) continue;
     const drawn = (q) => [...el.querySelectorAll(q)].filter((m) => !m.closest('defs, clipPath, mask, marker, pattern, symbol'));
@@ -405,7 +415,7 @@ MARK_JS = (
   const forced = [];
   window.__contrastForced = [];
   for (const el of document.querySelectorAll(CONTROL + ', [role=switch], [role=option]')) {
-    if (!shown(el) || disabled(el) || empty(rectOf(el)) || resting.some((r) => r.contains(el))) continue;
+    if (!shown(el) || !inScope(el) || disabled(el) || empty(rectOf(el)) || resting.some((r) => r.contains(el))) continue;
     const cs = css(el);
     if (SIDES.every((s) => drawnSide(cs, s) && painted(cs[`border${s}Color`]))) continue;
     const ground = backdrop(el.parentElement).slice(0, 3).join();
@@ -415,7 +425,7 @@ MARK_JS = (
     forced.push({ subject: label(el), by });
     window.__contrastForced.push(el);
   }
-  return { photo, iconOnly, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced };
+  return { photo, iconOnly, dots, strayDots, slides, states, charts: chartsOut, strayCharts, forced, scoped: !!window.__scope };
 }
 """.replace("FILL_SIDE", str(FILL_SIDE)).replace("FILL_ALPHA", str(FILL_ALPHA))
 )
@@ -440,7 +450,7 @@ FILLS_JS = (
     const icon = el.localName === 'svg' && !el.parentElement.closest('svg');
     if (charts.some((sel) => el.closest(sel))) continue;
     if (!icon && (el.closest('svg') || !drawsOwnText(el))) continue;
-    if (!shown(el) || disabled(el) || empty(rectOf(el))) continue;
+    if (!shown(el) || !inScope(el) || disabled(el) || empty(rectOf(el))) continue;
     const f = fillOf(el);
     if (!f) continue;
     const cs = css(el);
@@ -481,16 +491,19 @@ STATE_JS = r"""
 }
 """
 
+RESTORE_JS = r"""
+  const restore = (el, style, declared) => {
+    if (style === null) return el.removeAttribute('style');
+    el.style.cssText = declared; // #939
+    if (el.getAttribute('style') !== style) el.setAttribute('style', style);
+  };
+"""
 MARKS_JS = r"""
 (mode) => {
+RESTORE_JS
   const id = (n) => `rgb(${(n + 1) & 255}, ${((n + 1) >> 8) & 255}, ID_BLUE)`;
   window.__contrastMarks.forEach((m, k) => {
-    if (mode === null) {
-      if (m.style === undefined || m.style === null) return m.el.removeAttribute('style');
-      m.el.style.cssText = m.declared; // #939
-      if (m.el.getAttribute('style') !== m.style) m.el.setAttribute('style', m.style);
-      return;
-    }
+    if (mode === null) return restore(m.el, m.style ?? null, m.declared);
     m.style = m.el.getAttribute('style');
     m.declared = m.el.style.cssText;
     const s = m.el.style, set = (p, v) => s.setProperty(p, v, 'important');
@@ -504,7 +517,34 @@ MARKS_JS = r"""
     else { set('background-image', 'none'); set('box-shadow', 'none'); }
   });
 }
-""".replace("ID_BLUE", str(ID_BLUE))
+""".replace("ID_BLUE", str(ID_BLUE)).replace("RESTORE_JS", RESTORE_JS)
+# #848
+PIN_JS = r"""
+() => {
+  const boxes = new Set();
+  for (const c of document.querySelectorAll('[data-contrast-chart]')) {
+    boxes.add(c.parentElement).add(c);
+    for (const svg of c.querySelectorAll('svg')) if (!svg.parentElement.closest('svg')) boxes.add(svg);
+  }
+  const sized = [...boxes].map((el) => [el, el.getBoundingClientRect()]);
+  window.__contrastPinned = sized.map(([el, r]) => {
+    const was = { el, style: el.getAttribute('style'), declared: el.style.cssText };
+    const px = { width: r.width, height: r.height };
+    for (const [side, v] of Object.entries(px))
+      for (const p of [side, `min-${side}`, `max-${side}`]) el.style.setProperty(p, `${v}px`, 'important');
+    el.style.setProperty('box-sizing', 'border-box', 'important');
+    el.style.setProperty('flex', 'none', 'important');
+    return was;
+  });
+}
+"""
+UNPIN_JS = r"""
+() => {
+RESTORE_JS
+  for (const { el, style, declared } of window.__contrastPinned) restore(el, style, declared);
+}
+""".replace("RESTORE_JS", RESTORE_JS)
+ATTACHED_JS = "() => window.__contrastMarks.map((m) => m.el.isConnected)"
 CHART_CSS = "[data-contrast-chart], [data-contrast-chart] * { opacity: 1 !important; }"
 LABEL_CSS = (
     prelude.text_css("transparent")
@@ -547,7 +587,7 @@ SIGNATURE_JS = r"""
 """
 
 
-def _shoot(page, rects, pad=0):
+def shoot(page, rects, pad=0):
     return maths.full_page(page, [maths.around(r, pad) for r in rects])
 
 
@@ -555,11 +595,11 @@ def _recoloured(page, css, rects):
     out = []
     for fill, invert in (("rgb(0, 0, 0)", ""), ("rgb(255, 255, 255)", " invert(1)")):
         with sheets.held_css(page, css.format(fill=fill, invert=invert)):
-            out.append(_shoot(page, rects, RING_REACH))
+            out.append(shoot(page, rects, RING_REACH))
     black, white = out
     if black.shape != white.shape:
         return None
-    return black.paired(white, lambda a, b: (a != b).any(axis=-1))
+    return black.paired(white, maths.changed)
 
 
 def _clip(shape, rect, pad=0):
@@ -706,7 +746,12 @@ def _chart_faults(chart, shots, table):
         _mark_pixels(maths.window(shot, box), ground_px, marks)
         for shot in (shots.every, shots.needed)
     )
+    if marks and not any((owner >= 0).any() for owner, _ in (every, needed)):
+        return None
     ground_px = ground_px.astype(float)
+    left, top, right, bottom = _clip(shots.ground.shape, chart["rect"])
+    inside = np.zeros(ground_px.shape[:2], bool)
+    inside[top - box[1] : bottom - box[1], left - box[0] : right - box[0]] = True
     out, exempt, readings = [], [], []
     for k, mark in marks.items():
         owner, part = every if mark.get("unneeded") else needed
@@ -722,6 +767,9 @@ def _chart_faults(chart, shots, table):
         edge = _dilate(region, CHART_EDGE) & ~region
         nexts = []
         bare = edge & (owner < 0)
+        # #848
+        if (bare & inside).sum() >= ADJ_PX:
+            bare &= inside
         if bare.sum() >= ADJ_PX:
             ratios = colour_space.contrast(colour, ground_px[bare])
             i = int(np.argmin(ratios))
@@ -813,7 +861,7 @@ def _fill_faults(page, parts, table):
             yield (
                 phase,
                 entries,
-                (_shoot(page, [e["rect"] for e in entries]) if entries else None),
+                (shoot(page, [e["rect"] for e in entries]) if entries else None),
             )
 
     return fill_faults(held(), table)
@@ -834,7 +882,7 @@ def fill_faults(phased, table):
     return list(faults.values())
 
 
-def _mark(page, parts, absent):
+def mark_parts(page, parts, absent):
     page.evaluate(STRIP_JS)
     return page.evaluate(
         prelude.labelled_js(MARK_JS),
@@ -854,9 +902,17 @@ def _mark(page, parts, absent):
 Shots = collections.namedtuple("Shots", "drawn glyph boxed taken")
 
 
-def _shots(page, photo, icons=()):
-    rects = [c["rect"] for c in [*photo, *icons] if not c.get("why")]
-    drawn = _shoot(page, rects, RING_REACH)
+def _shots(page, photo, icons=(), *, cache):
+    measurable = [c for c in [*photo, *icons] if not c.get("why")]
+    rects = [c["rect"] for c in measurable]
+    drawn = shoot(page, rects, RING_REACH)
+    # #841
+    key = (
+        drawn.digest(),
+        tuple((c["subject"], c.get("box")) for c in measurable),
+    )
+    if key in cache:
+        return Shots(drawn, *cache[key])
     glyph = _recoloured(page, GLYPH_CSS, rects)
     boxed = (
         _recoloured(page, BOX_CSS, rects) if any(c.get("box") for c in photo) else None
@@ -868,6 +924,7 @@ def _shots(page, photo, icons=()):
     ):
         return None
     taken = glyph if boxed is None else glyph.paired(boxed, np.logical_or)
+    cache[key] = glyph, boxed, taken
     return Shots(drawn, glyph, boxed, taken)
 
 
@@ -908,7 +965,7 @@ def _press(page, handle, *, deck, dot):
     return settled
 
 
-def _slide_pass(fresh, parts, absent):
+def _slide_pass(fresh, parts, absent, cache):
     from playwright.sync_api import Error as PlaywrightError
 
     sightings, unread = [], []
@@ -917,9 +974,10 @@ def _slide_pass(fresh, parts, absent):
         deck_page = fresh()
         _slide_sightings(
             deck_page,
-            functools.partial(_mark, deck_page, parts, absent),
+            functools.partial(mark_parts, deck_page, parts, absent),
             sightings=sightings,
             unread=unread,
+            cache=cache,
         )
     except PlaywrightError as err:
         first = (str(err).strip().splitlines() or [""])[0]
@@ -933,7 +991,7 @@ def _slide_pass(fresh, parts, absent):
     return sightings, unread
 
 
-def _slide_sightings(page, mark, *, sightings, unread):
+def _slide_sightings(page, mark, *, sightings, unread, cache):
     page.evaluate(STAY_ON_PAGE_JS)
 
     def read(subject, where, held):
@@ -943,7 +1001,7 @@ def _slide_sightings(page, mark, *, sightings, unread):
             )
             return
         photo = mark()["photo"]
-        shots = _shots(page, photo) if photo else None
+        shots = _shots(page, photo, cache=cache) if photo else None
         if photo and shots is None:
             unread.append(
                 f"the page changed size between its shots {where}, so its controls were not read"
@@ -1046,7 +1104,7 @@ def _photo_verdict(photo, sightings, table):
 def measure(page, table, *, parts, absent, texts, fresh):
     readings, on_photo = [], []
     out = {qid: answering.unjudged() for qid in (*QUESTIONS, "vault.carousel-focus")}
-    got = _mark(page, parts, absent)
+    got = mark_parts(page, parts, absent)
     if "bad" in got:
         return got, readings
     photo, ladder, fills, chart_q, forced = (
@@ -1059,6 +1117,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
             "vault.forced-colours-edge",
         )
     )
+    page.evaluate(prelude.labelled_js(PIN_JS))
     photo.faults.extend(got["dots"])
     for d in got["strayDots"]:
         for q, left in (
@@ -1079,9 +1138,10 @@ def measure(page, table, *, parts, absent, texts, fresh):
         for s in got["strayCharts"]
     )
 
+    cache = {}
     glyphs = got["photo"] + got["iconOnly"]
     if glyphs:
-        shots = _shots(page, got["photo"], got["iconOnly"])
+        shots = _shots(page, got["photo"], got["iconOnly"], cache=cache)
         if shots is None:
             for q in (photo, ladder):
                 q.unmeasured.append(
@@ -1108,9 +1168,9 @@ def measure(page, table, *, parts, absent, texts, fresh):
 
     if got["states"]:
         marks = [s["rect"] for s in got["states"]]
-        on = _shoot(page, marks)
+        on = shoot(page, marks)
         page.evaluate(prelude.labelled_js(STATE_JS), False)
-        off = _shoot(page, marks)
+        off = shoot(page, marks)
         page.evaluate(prelude.labelled_js(STATE_JS), True)
         for s in got["states"]:
             ratio = state_figure(on, off, s["rect"]) if on.shape == off.shape else None
@@ -1140,7 +1200,11 @@ def measure(page, table, *, parts, absent, texts, fresh):
         chart_q.notes.append(
             f"--parts unneeded-mark {unneeded!r} is declared, but no chart is, so it exempts no mark"
         )
-    elif unneeded and not any(c["unneededFound"] for c in got["charts"]):
+    elif (
+        unneeded
+        and not got["scoped"]
+        and not any(c["unneededFound"] for c in got["charts"])
+    ):
         chart_q.notes.append(
             f"--parts unneeded-mark {unneeded!r} matches no mark of the declared chart "
             f"{parts['chart']!r}, so it exempts no mark"
@@ -1157,7 +1221,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
 
         def shot(mode):
             page.evaluate(prelude.labelled_js(MARKS_JS), mode)
-            taken = _shoot(page, areas, CHART_EDGE)
+            taken = shoot(page, areas, CHART_EDGE)
             page.evaluate(prelude.labelled_js(MARKS_JS), None)
             return taken
 
@@ -1168,13 +1232,25 @@ def measure(page, table, *, parts, absent, texts, fresh):
                 if any(m["unneeded"] for c in measured_charts for m in c["marks"]):
                     needed = shot("needed")
             shots = _ChartShots(every, needed, shot("hide"))
+        attached = page.evaluate(ATTACHED_JS)
         for c in measured_charts:
             if len({shot.shape for shot in shots}) > 1:
                 chart_q.unmeasured.append(
                     f"{c['subject']} changed size between its shots"
                 )
                 continue
-            faults, exempt, read = _chart_faults(c, shots, table)
+            if not all(attached[m["index"]] for m in c["marks"]):
+                chart_q.unmeasured.append(
+                    f"{c['subject']} had marks replaced by the page between its shots, so they were not read"
+                )
+                continue
+            found = _chart_faults(c, shots, table)
+            if found is None:
+                chart_q.unmeasured.append(
+                    f"{c['subject']} shows none of its marks in its shots, so they were not read"
+                )
+                continue
+            faults, exempt, read = found
             chart_q.faults.extend(faults)
             chart_q.exempt.extend(
                 {
@@ -1184,6 +1260,8 @@ def measure(page, table, *, parts, absent, texts, fresh):
                 for e in exempt
             )
             readings.extend(read)
+
+    page.evaluate(prelude.labelled_js(UNPIN_JS))
 
     if got["forced"]:
         page.emulate_media(forced_colors="active")
@@ -1203,7 +1281,7 @@ def measure(page, table, *, parts, absent, texts, fresh):
     page.evaluate(STRIP_JS)
 
     if any(d["media"] for d in got["slides"]):
-        more, unread = _slide_pass(fresh, parts, absent)
+        more, unread = _slide_pass(fresh, parts, absent, cache)
         on_photo += more
         photo.unmeasured.extend(unread)
     readings += _photo_verdict(photo, on_photo, table)

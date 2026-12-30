@@ -25,7 +25,7 @@ runGit("init", "-q");
 runGit("commit", "-q", "--allow-empty", "-m", "start");
 process.on("exit", () => fs.rmSync(scratch, { recursive: true, force: true }));
 
-function kindsOf(before, after, { others = {} } = {}) {
+function commitAndReadKinds(before, after, { others = {} } = {}) {
   fs.rmSync(path.join(scratch, "p"), { recursive: true, force: true });
   fs.mkdirSync(path.join(scratch, "p"));
   const write = (files) => {
@@ -41,36 +41,36 @@ function kindsOf(before, after, { others = {} } = {}) {
   write(after);
   return Object.fromEntries(readChangesSince("HEAD", ["p"], scratch).map((c) => [c.file.replace(/^p\//, ""), c.kinds]));
 }
-const pageKinds = (after) => kindsOf({ "index.html": PAGE }, { "index.html": after })["index.html"] ?? [];
-const cssOf = (before, after, others) => kindsOf({ "a.css": before }, { "a.css": after }, { others })["a.css"] ?? [];
+const readPageKinds = (after) => commitAndReadKinds({ "index.html": PAGE }, { "index.html": after })["index.html"] ?? [];
+const readCssKinds = (before, after, others) => commitAndReadKinds({ "a.css": before }, { "a.css": after }, { others })["a.css"] ?? [];
 
 test("a colour declaration or a colour token changed is colour alone (#837)", () => {
-  assert.deepEqual(pageKinds(PAGE.replace("color: red", "color: blue")), ["colour"]);
-  assert.deepEqual(pageKinds(PAGE.replace("--ink: #222", "--ink: oklch(40% 0.1 200)")), ["colour"]);
-  assert.deepEqual(cssOf("a{border-left-color:#000;margin:0}", "a{border-left-color:#111;margin:0}"), ["colour"]);
-  assert.deepEqual(cssOf("a{color:red}", "b{color:red}"), ["colour"]);
+  assert.deepEqual(readPageKinds(PAGE.replace("color: red", "color: blue")), ["colour"]);
+  assert.deepEqual(readPageKinds(PAGE.replace("--ink: #222", "--ink: oklch(40% 0.1 200)")), ["colour"]);
+  assert.deepEqual(readCssKinds("a{border-left-color:#000;margin:0}", "a{border-left-color:#111;margin:0}"), ["colour"]);
+  assert.deepEqual(readCssKinds("a{color:red}", "b{color:red}"), ["colour"]);
 });
 
 test("any other style change is layout: a style-queried token, a reorder beside a colour edit, a token with a tail, a string holding /* (#837)", () => {
-  assert.deepEqual(pageKinds(PAGE.replace("padding: 0", "padding: 4px")), ["layout"]);
-  assert.deepEqual(pageKinds(PAGE.replace("--ink: #222", "--ink: 2px")), ["colour", "layout"]);
-  assert.deepEqual(cssOf(":root{--ink:#222}@container style(--ink: #222){p{margin:0}}", ":root{--ink:#333}@container style(--ink: #222){p{margin:0}}"), ["layout"]);
-  assert.deepEqual(cssOf(":root{--ink:#222}", ":root{--ink:#333}", { "q.css": "@container style(--ink: #222){p{margin:0}}" }), ["layout"]);
-  assert.deepEqual(cssOf("a{color:red}a{color:blue}", "a{color:blue}a{color:red}"), ["layout"]);
-  assert.deepEqual(cssOf(".a{width:10px}.a{width:20px}.b{color:red}", ".a{width:20px}.a{width:10px}.b{color:blue}"), ["colour", "layout"]);
-  assert.deepEqual(cssOf("a{--o:hsl(0 0% 0%) solid 1px}", "a{--o:hsl(0 0% 0%) solid 2px}"), ["layout"]);
-  assert.deepEqual(cssOf('a{content:"/*";width:1px}', 'a{content:"/*";width:2px}'), ["layout"]);
-  assert.deepEqual(cssOf("a{background:red}", "a{background:url(x.png)}"), ["layout"]);
-  assert.deepEqual(cssOf("a{color:red}", "a{color:red}/* a note */"), []);
+  assert.deepEqual(readPageKinds(PAGE.replace("padding: 0", "padding: 4px")), ["layout"]);
+  assert.deepEqual(readPageKinds(PAGE.replace("--ink: #222", "--ink: 2px")), ["colour", "layout"]);
+  assert.deepEqual(readCssKinds(":root{--ink:#222}@container style(--ink: #222){p{margin:0}}", ":root{--ink:#333}@container style(--ink: #222){p{margin:0}}"), ["layout"]);
+  assert.deepEqual(readCssKinds(":root{--ink:#222}", ":root{--ink:#333}", { "q.css": "@container style(--ink: #222){p{margin:0}}" }), ["layout"]);
+  assert.deepEqual(readCssKinds("a{color:red}a{color:blue}", "a{color:blue}a{color:red}"), ["layout"]);
+  assert.deepEqual(readCssKinds(".a{width:10px}.a{width:20px}.b{color:red}", ".a{width:20px}.a{width:10px}.b{color:blue}"), ["colour", "layout"]);
+  assert.deepEqual(readCssKinds("a{--o:hsl(0 0% 0%) solid 1px}", "a{--o:hsl(0 0% 0%) solid 2px}"), ["layout"]);
+  assert.deepEqual(readCssKinds('a{content:"/*";width:1px}', 'a{content:"/*";width:2px}'), ["layout"]);
+  assert.deepEqual(readCssKinds("a{background:red}", "a{background:url(x.png)}"), ["layout"]);
+  assert.deepEqual(readCssKinds("a{color:red}", "a{color:red}/* a note */"), []);
 });
 
 test("a page's text, tags and script are told apart, and a file of no known kind is every kind (#837)", () => {
-  assert.deepEqual(pageKinds(PAGE.replace("Hi there", "Hello there")), ["text"]);
-  assert.deepEqual(pageKinds(PAGE.replace('class="t"', 'class="u"')), ["markup"]);
-  assert.deepEqual(pageKinds(PAGE.replace("let a = 1", "let a = 2")), ["script"]);
-  assert.deepEqual(kindsOf({ "app.js": "a" }, { "app.js": "b" })["app.js"], ["script"]);
-  assert.deepEqual(kindsOf({}, { "hero.png": "x" })["hero.png"], KINDS);
-  assert.deepEqual(kindsOf({ "a.css": "a{color:red}" }, { "a.css": null })["a.css"], ["colour"]);
+  assert.deepEqual(readPageKinds(PAGE.replace("Hi there", "Hello there")), ["text"]);
+  assert.deepEqual(readPageKinds(PAGE.replace('class="t"', 'class="u"')), ["markup"]);
+  assert.deepEqual(readPageKinds(PAGE.replace("let a = 1", "let a = 2")), ["script"]);
+  assert.deepEqual(commitAndReadKinds({ "app.js": "a" }, { "app.js": "b" })["app.js"], ["script"]);
+  assert.deepEqual(commitAndReadKinds({}, { "hero.png": "x" })["hero.png"], KINDS);
+  assert.deepEqual(commitAndReadKinds({ "a.css": "a{color:red}" }, { "a.css": null })["a.css"], ["colour"]);
 });
 
 test("each finish check reads its kinds: colour skips the sweep and --text but not --records or a project's own table (#837)", () => {

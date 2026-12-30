@@ -11,13 +11,13 @@
  * logged), each with his first pick among its candidates.
  *
  * The critics answer the look questions as the gates stand now, each round's gate_list. His verdicts,
- * from the logs: a round's first pick, which each critic's leader agrees with or not; a gate question worded as in
+ * from the logs: a round's first pick, which each critic's leader agrees with or not, save in a one-candidate round with no first pick; a gate question worded as in
  * the round's gate_list_then is a Yes on the candidate he picked first, and a No on a candidate an entry names whose ruling is that question's
  * rule; an entry's principle is a Yes on the candidate it names where he kept the trait, a No where he rejected it. Each critic's answer where his verdict is known is
  * counted: agreeing, Unsure, or a disagreement, listed with the question, lens or unlanded rule it turned on. A
  * question added or reworded since the round tests the rule, not the critic: the critics' answers on his first pick
  * are counted apart, in new_questions, and each No is printed as a pick of his the new rule would fail. The row also
- * sums the rounds' splits and settled from the round log, how often the settle step settled a split, and the
+ * sums the rounds' splits and settled from the round log, how often the settle step answered what was sent to it, and the
  * report says how many of the rounds carried those counts.
  *
  * Prints the result for the founder and writes the row to --row, once calibration-log.js passes it after the
@@ -30,7 +30,7 @@ const path = require("path");
 const { readLog, roundFolder, ROUND_LOG, CORRECTIONS_LOG } = require("./calibration-packet.js");
 const roundLog = require("./round-log.js");
 const correctionsLog = require("./corrections-log.js");
-const { roundAsked, answerFaults, questionTexts } = require("./calibration-critic.js");
+const { readRoundAsked, answerFaults, questionTexts } = require("./calibration-critic.js");
 const { checkCalibrationLog, CRITIC_LETTERS } = require("./calibration-log.js");
 const { parseFlags } = require("./log-gate.js");
 
@@ -86,9 +86,11 @@ function score(rounds) {
             if (a.answer === "unsure") critics[i].unsure++;
           }
 
-      pick.of++;
-      if (data.leader.candidate === row.first_pick) pick.agree++;
-      else disagreements.push({ kind: "pick", round: name, critic, founder: row.first_pick, leader: data.leader.candidate, turned_on: data.leader.turned_on });
+      if (row.first_pick !== null || asked.candidates.length > 1) {
+        pick.of++;
+        if (data.leader.candidate === row.first_pick) pick.agree++;
+        else disagreements.push({ kind: "pick", round: name, critic, founder: row.first_pick, leader: data.leader.candidate, turned_on: data.leader.turned_on });
+      }
 
       for (const q of ruleTests) {
         const { answer, evidence } = data.answers[row.first_pick][q];
@@ -124,7 +126,7 @@ function report(row, failedPicks, counted) {
   const line = (what, { agree, of, unsure }) =>
     of ? `${what}: ${agree} of ${of} agree (${Math.round((100 * agree) / of)}%, likely ${wilson(agree, of)})${unsure ? `, ${unsure} Unsure` : ""}` : `${what}: none of his verdicts to compare`;
   const { splits, settled } = row.settles;
-  const settle = splits ? `settled ${settled} of ${splits} splits (${Math.round((100 * settled) / splits)}%, likely ${wilson(settled, splits)}).` : "no split logged in these rounds.";
+  const settle = splits ? `${settled} of ${splits} question(s) sent to a settle critic answered Yes or No (${Math.round((100 * settled) / splits)}%, likely ${wilson(settled, splits)}).` : "nothing sent to a settle critic in these rounds.";
   const out = [
     `Calibration of ${row.rounds.length} round(s), three critics on ${row.model}, confined (canary held on Claude Code ${row.canary_held_on}).`,
     line("Leader picks", { ...row.pick, unsure: 0 }),
@@ -153,9 +155,9 @@ function main(argv) {
   let options, rounds, row, previous, failedPicks, counted;
   try {
     options = parseArgs(argv);
-    const log = (option, vaultPath, gate) => readLog(path.resolve(options[option] ?? path.join(__dirname, vaultPath)), options[option] !== null, gate);
-    const roundRows = log("round-log", ROUND_LOG, { name: "the round log", check: roundLog.checkRoundLog });
-    const corrections = log("corrections-log", CORRECTIONS_LOG, { name: "the corrections log", check: correctionsLog.checkCorrectionsLog });
+    const readOptionLog = (option, vaultPath, gate) => readLog(path.resolve(options[option] ?? path.join(__dirname, vaultPath)), options[option] !== null, gate);
+    const roundRows = readOptionLog("round-log", ROUND_LOG, { name: "the round log", check: roundLog.checkRoundLog });
+    const corrections = readOptionLog("corrections-log", CORRECTIONS_LOG, { name: "the corrections log", check: correctionsLog.checkCorrectionsLog });
     const calibrationFile = path.resolve(options["calibration-log"] ?? path.join(__dirname, CALIBRATION_LOG));
     previous = options["calibration-log"] || fs.existsSync(calibrationFile) ? fs.readFileSync(calibrationFile, "utf8") : "";
     const canary = readJson(path.join(options.answers, "canary.json"));
@@ -177,7 +179,7 @@ function main(argv) {
       if (!logged) throw new Error(`the round log holds no row for ${name}`);
       const folder = roundFolder(logged.row.project, r.tag);
       if (!folder) throw new Error(`${name}: ${JSON.stringify(logged.row.project)}'s ${JSON.stringify(r.tag)} names no packet folder — build the packet with calibration-packet.js`);
-      const asked = roundAsked(path.join(options.packet, folder));
+      const asked = readRoundAsked(path.join(options.packet, folder));
       let unchanged = [];
       if (typeof r.gate_list_then !== "string")
         faults.push(`${name}: the manifest names no gate_list_then, the look questions of the round's time, which his first pick is scored on (#232)`);

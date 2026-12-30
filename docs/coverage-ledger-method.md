@@ -21,7 +21,7 @@ One more source, VG (Vercel Web Interface Guidelines), is held out: it is coded 
 
 One coder per source. The coder reads no repository file, issue, `docs/research/` or `plugin/` file, so the house's view cannot steer what is found. Read every in-scope page as raw text (`curl -sL`, then strip the HTML), never through a summarising fetch tool.
 
-**Scope:** everything a builder decides that shows on a web page, conversion and trust included. Out: copy wording, technical SEO, page-speed engineering, back-end, native-only matters with no web equal, developer API use that changes nothing shown.
+**Scope:** everything a builder decides that shows on a web page, conversion and trust included. Wording is in where it names a thing, tells the visitor how to act, or reports what happened: headings, page titles, link text, labels and names of fields, buttons and other controls, instructions and hints, confirmations, error, empty, loading and success messages, badges, and text alternatives. Out: all other wording (what body text claims, persuasion, tone of voice, reading level, grammar, house style), technical SEO, page-speed engineering, back-end, native-only matters with no web equal, developer API use that changes nothing shown. `meta.wcag_wording` places every WCAG 2.2 A and AA criterion by this line.
 
 **One row = one decision:** one property of one element in one context, written as the builder's question ("How much letter-spacing on large headings?"). Split a row where the source answers differently by context; never split by value (16 px vs 18 px is one decision). A hard limit is a row (the decision it limits). A CSS feature is a row as the choice it opens. Code what the source names as a choice or rule, even with no answer.
 
@@ -83,7 +83,7 @@ Each tagged row also carries a `ruling`: `fill` true, or false with `why`. A row
 
 - **Tier 0:** `carry-*` and `*-defaults` batches.
 - **Tier 1:** #208's jobs, in its dependency order.
-- **Tiers 2–4:** every other job, by where most of its rows arise: on every served project, on one project only, or only in signed-in tools. Tier 2 is filled in batches of about 12 sessions, each tested before its records go live, and stops when a batch shows no gain (#417). A tier 3 or 4 job is filled only when the Manta roadmap card its rows serve gets a design-round ticket (#417).
+- **Tiers 2–4:** every other job, by where most of its rows arise: on every served project, on one project only, or only in signed-in tools. Tier 2 is filled in batches of about 12 sessions, each tested before its records go live, and stops when a batch shows no gain (#417). A tier 3 or 4 job is filled only when the Manta roadmap card its rows serve gets a design-round ticket (#417). Its `cards` names those cards by their ids in Manta's `docs/reference-roadmap.html`, and `--check` refuses one without it. `node ledger-upkeep.js --jobs-for-card <card>` prints a card's open jobs, and design-round's brief step files their fill tickets.
 - **Within a tier:** jobs go by rows times sources naming each (capped at 5) times projects reached, per estimated session (25 research rows, 40 condition or source rows, or 60 carry or default rows a session).
 
 A new row takes a tag and a ruling by the same tests, and joins its job's rank.
@@ -109,7 +109,7 @@ A method miss is a design decision the founder raises that the ledger holds no r
 ## 9. Refresh triggers
 
 - **A new impeccable version adopted:** re-code source I by §2, and re-check every `impeccable-only` verdict and every row tagged `fill: source`.
-- **A new WCAG version:** re-code source WC, and re-check every row whose `sources` include WC.
+- **A new WCAG version:** re-code source WC, re-check every row whose `sources` include WC, and place each new or changed A and AA criterion in `meta.wcag_wording`.
 - **A new project type:** re-tag `kinds` and re-rule (§6) the rows that kind of site raises, `meta.ruling.scope` gaining it, and check that some family's sources cover that kind of site.
 - **A founder lead:** §8.
 - **The yearly re-scan:** §7.

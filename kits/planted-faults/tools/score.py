@@ -4,13 +4,14 @@ python3 kits/planted-faults/tools/score.py match  [--jobs 3]   three text-only s
 python3 kits/planted-faults/tools/score.py judge  [--jobs 3]   two scorers per clean candidate, run and page version: real, invented or out of scope
 python3 kits/planted-faults/tools/score.py third  [--jobs 3]   a third scorer, on only the findings the two judges split on
 python3 kits/planted-faults/tools/score.py tally               the shapes' numbers, to results.json and stdout
-each takes --critics (the critics that ran), --runs (default 1,2,3), --cands (candidate names, default all) and
+each takes --critics (the critics that ran), --runs (default 1,2,3; 1a scores run 1's gate critic a alone), --cands (candidate names, default all) and
 --passes (the gate passes that ran, default all)
 """
 
 import argparse
 import json
 import random
+import re
 import sys
 import pathlib
 from collections import Counter
@@ -28,6 +29,14 @@ from fail_open import expected
 
 ROOT, WORK = runner.ROOT, runner.WORK
 RUNS = []
+LONE_RUN = rf"(\d+)([{''.join(runner.GATE_CRITICS)}]?)"
+
+
+def scored_runs(text):
+    runs = text.split(",")
+    if not all(re.fullmatch(LONE_RUN, r) for r in runs):
+        raise ValueError(text)
+    return [int(r) if r.isdigit() else r for r in runs]
 
 
 def use_runs(runs):
@@ -79,10 +88,16 @@ SHAPES["293 tier 1 live"] = ["WT", "TS"]
 SHAPES["293 tier 1 live, whole-page alone"] = ["WT"]
 SHAPES["294 tone line"] = ["WN", "TN"]
 SHAPES["294 tone line, whole-page alone"] = ["WN"]
-SHAPES["294 lean tone lens"] = ["WM", "TN"]
-SHAPES["294 lean tone lens, whole-page alone"] = ["WM"]
+SHAPES["294 lean tone lens"] = ["WO", "TN"]
+SHAPES["294 lean tone lens, whole-page alone"] = ["WO"]
 SHAPES["502 visible-nav whole-page"] = ["WV0"]
 SHAPES["502 visible-nav script"] = ["WV1"]
+SHAPES["941 rules first"] = ["WB"]
+SHAPES["941 look first"] = ["WM"]
+SHAPES["972 live"] = ["WQ0"]
+SHAPES["972 live and tier 2 batch 1"] = ["WQ1"]
+SHAPES["1014 whole-page, today"] = ["WE0"]
+SHAPES["1014 whole-page, with the gate questions"] = ["WE1"]
 SHAPES["415 gate, live"] = ["G-old"]
 SHAPES["415 gate, live and held"] = ["G-new"]
 SHAPES["711 gate, live"] = ["M-old"]
@@ -90,7 +105,8 @@ SHAPES["711 gate, live and the two has-motion look records"] = ["M-new"]
 SHAPES["710 gate, deferring to the brief"] = ["G-710"]
 SHAPES["720 gate, live"] = ["F-old"]
 SHAPES["720 gate, live and the reworded frequency look record"] = ["F-new"]
-GATE_VOTES = 2  # guess, #415
+SHAPES["793 gate, live"] = ["B1-old"]
+SHAPES["793 gate, live and tier 2 batch 1"] = ["B1-old", "B1-new"]
 KEY = json.load(open(ROOT / "fixtures/key.json"))
 B8 = (
     "B8",
@@ -141,7 +157,7 @@ CANDS = sorted(runner.CID)
 
 
 def gate_run():
-    return any(c in runner.GATE for c in CRITICS)
+    return any(c in runner.GATE or c in runner.GATE_PLANT_CRITICS for c in CRITICS)
 
 
 def in_play(k):
@@ -183,27 +199,64 @@ class NotReadyError(Exception):
     pass
 
 
+def filed(run, load, n, cid):
+    run, alone = re.fullmatch(LONE_RUN, str(run)).groups()
+    for critic in alone or runner.GATE_CRITICS:
+        folders = (WORK / f"runs/r{run}/{load}/p{n}-{critic}").glob("g-*")
+        yield (
+            critic,
+            [
+                f
+                for f in folders
+                if cid in f.name.split("-")[1:] and (f / "result.json").exists()
+            ],
+        )
+
+
+def parsed_of(folder):
+    return json.loads((folder / "result.json").read_text())["parsed"]
+
+
 def gate_answers(run, load, n, cid):
-    out, look = [], None
-    for critic in runner.GATE_CRITICS:
-        found = [
-            f
-            for f in (WORK / f"runs/r{run}/{load}/p{n}-{critic}").glob("g-*")
-            if cid in f.name.split("-")[1:] and (f / "result.json").exists()
-        ]
+    out, look, left = [], None, set()
+    for critic, found in filed(run, load, n, cid):
         if not found:
             raise NotReadyError(f"r{run} {load} pass {n} critic {critic} {cid}")
         if len(found) > 1:
             sys.exit(
                 f"{cid} was answered in {len(found)} dispatches of r{run} {load} pass {n} critic {critic}: keep one"
             )
-        out.append(json.load(open(found[0] / "result.json"))["parsed"]["answers"][cid])
+        parsed = parsed_of(found[0])
+        out.append(parsed["answers"][cid])
+        left.update(parsed.get("by_hand", []))
         look = found[0] / "look.txt"
-    return out, runner.gate_questions(look)
+    asked = runner.gate_questions(look).items()
+    return out, {q: wording for q, wording in asked if q not in left}
+
+
+def left_out(crit):
+    loads = set(crit) & set(runner.GATE)
+    return {
+        (k["candidate"], k["id"])
+        for k in KEY
+        if k["candidate"] in CANDS
+        and any(
+            k.get("record") in parsed_of(f).get("by_hand", [])
+            for load in loads
+            for run in RUNS
+            for n in PASSES[load]
+            for _, found in filed(run, load, n, runner.CID[k["candidate"]])
+            for f in found
+        )
+    }
 
 
 def said(rows, answer):
     return [r for r in rows if str(r.get("answer", "")).lower() == answer]
+
+
+def most_say(rows, answer):
+    return 2 * len(said(rows, answer)) > len(rows)
 
 
 def affordance_findings(src, answers, parts):
@@ -212,11 +265,7 @@ def affordance_findings(src, answers, parts):
     for p in parts:
         r = rows[p["id"]]
         looks[p["id"]] = (
-            True
-            if len(said(r, "yes")) >= GATE_VOTES
-            else False
-            if len(said(r, "no")) >= GATE_VOTES
-            else None
+            True if most_say(r, "yes") else False if most_say(r, "no") else None
         )
     passing = {
         p["href"]
@@ -261,9 +310,9 @@ def gate_findings(cand, run, load):
                     f"{load}#{n}:{q}", [a[q] for a in answers], parts
                 )
                 continue
-            no = said([a[q] for a in answers], "no")
-            if len(no) >= GATE_VOTES:
-                where = " / ".join(r.get("evidence", "") for r in no)
+            rows = [a[q] for a in answers]
+            if most_say(rows, "no"):
+                where = " / ".join(r.get("evidence", "") for r in said(rows, "no"))
                 out.append(
                     {
                         "src": f"{load}#{n}:{q}",
@@ -317,7 +366,7 @@ For each known fault, list every finding that names it: the same deficiency in t
 
 Read both files, then reply with only one JSON object in a ```json fence: {"matches": {"<fault id>": ["<finding id>", ...]}}, every fault id present, an empty list where no finding names it."""
 
-JUDGE_PROMPT = """You are scoring a test of design critics. Several critics judged one candidate web page, and you judge their findings. Your working folder holds `brief.md` (the brief and the project's rules), `shots/` (the page rendered: `desktop-NN.png` slices at 1440 px, `phone-NN.png` slices at 390 px), `parts.txt` (what each part of the page does, read from its DOM: trust it over the render for whether a part can be acted on) and `findings.json` (the critics' findings, each with an id, in a shuffled order).
+JUDGE_PROMPT = """You are scoring a test of design critics. Several critics judged one candidate web page, and you judge their findings. Your working folder holds `brief.md` (the brief and the project's rules), `shots/` ({SHOTS}), `parts.txt` (what each part of the page does, read from its DOM: trust it over the render for whether a part can be acted on) and `findings.json` (the critics' findings, each with an id, in a shuffled order).
 
 Read every file and every image first. Then give each finding one verdict:
 - "real": the deficiency is there in the render or the parts map, and a visitor to this page or the client the brief names would plausibly object to it, for the reason the finding gives or another sound one.
@@ -367,7 +416,7 @@ def _match_job(cand, run, scorer):
         json.dump(
             {"findings": ids, "faults": kid}, open(ids_file(folder), "w"), indent=1
         )
-    ok = runner.run_child(folder, MATCH_PROMPT, runner.READ_ONLY, "matches")
+    ok = runner.run_child(folder, MATCH_PROMPT, "matches")
     runner.log("match", "ok" if ok else "FAILED", cand, run, scorer)
     return ok
 
@@ -414,7 +463,11 @@ def _judge_job(cand, run, jset, scorer, *, only=None):
                 open(folder / "result.json", "w"),
             )
             return True
-    ok = runner.run_child(folder, JUDGE_PROMPT, runner.READ_ONLY, "verdicts")
+    ok = runner.run_child(
+        folder,
+        JUDGE_PROMPT.replace("{SHOTS}", runner.SHOTS),
+        "verdicts",
+    )
     runner.log("judge", "ok" if ok else "FAILED", cand, run, version, scorer)
     return ok
 
@@ -434,7 +487,12 @@ def split_of(cand, run, version):
 
 
 def tally():
-    res = {"match_agreement": {}, "recall": {}, "founder": {}, "judged": {}}
+    res = {
+        "match_agreement": {},
+        "recall": {},
+        "founder": {},
+        "judged": {},
+    }
     hit = {}
     pair_agree = []
     for cand in scored_cands():
@@ -486,8 +544,9 @@ def tally():
     ]
     for shape, crit in scored_shapes().items():
         rec = {}
+        unasked = left_out(crit)
         for kind in [r for r in order if r in rows]:
-            faults = rows[kind]
+            faults = [f for f in rows[kind] if f not in unasked]
             per_run = [
                 sum(
                     any(s.split("#")[0] in crit for s in hit.get((c, r, f), ()))
@@ -497,6 +556,10 @@ def tally():
             ]
             rec[kind] = {"of": len(faults), "runs": per_run}
         res["recall"][shape] = rec
+        if unasked:
+            res.setdefault("left_out", {})[shape] = sorted(
+                f"{c}:{f}" for c, f in unasked
+            )
         fv = (
             [(c, b) for c in clean() for b, _ in FOUNDER.get(c, [])]
             if founder_scored()
@@ -593,6 +656,8 @@ def show(res):
             f"{k}={'/'.join(map(str, v['runs']))} of {v['of']}" for k, v in r.items()
         )
         print(f"\n{shape}\n  recall: {cells}")
+        if left := res.get("left_out", {}).get(shape):
+            print(f"  not counted, its question left to a subagent: {', '.join(left)}")
         f = res["founder"][shape]
         print(f"  founder verdicts: {'/'.join(map(str, f['runs']))} of {f['of']}")
         j = res["judged"].get(shape)
@@ -611,7 +676,7 @@ def main():
     ap.add_argument("mode", choices=["match", "judge", "third", "tally"])
     ap.add_argument("--jobs", type=int, default=3)
     ap.add_argument("--critics", default=",".join(CRITICS), help="the critics that ran")
-    runner.add_runs(ap)
+    runner.add_runs(ap, scored_runs)
     ap.add_argument("--cands", help="candidate names; default all")
     ap.add_argument("--passes", help="the gate passes that ran; default every pass")
     a = ap.parse_args()

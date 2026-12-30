@@ -210,6 +210,36 @@
   "what": "The section headings are styled three ways: 'Vibe' turquoise, italic and underlined; 'What to look for' small tracked capitals; 'Surf' and 'Good for' as before."
  },
  {
+  "candidate": "plot-g",
+  "set": "gate",
+  "id": "plot-axis",
+  "record": "vault.axis-range",
+  "stage": "treatment",
+  "area": "data",
+  "lists": "gate-884",
+  "what": "The cancellation chart's axis runs 0% to 100% though every route's figure and likely range sits under about a third, so the marks crowd into the left and most of the plot is empty; only one long thin interval reaches the right end."
+ },
+ {
+  "candidate": "plot-g",
+  "set": "gate",
+  "id": "plot-format",
+  "record": "vault.column-format",
+  "stage": "treatment",
+  "area": "data",
+  "lists": "gate-884",
+  "what": "The cancellations column of the table mixes a warning icon beside a number on one row with bare numbers on the others."
+ },
+ {
+  "candidate": "plot-g",
+  "set": "gate",
+  "id": "plot-group",
+  "record": "vault.grouped-rows",
+  "stage": "treatment",
+  "area": "data",
+  "lists": "gate-884",
+  "what": "The routes that share one winter boat are not shown as a group: a single table row holds a sentence of links listing them among the ordinary data rows."
+ },
+ {
   "candidate": "r1-v5g",
   "set": "gate",
   "id": "v5g-carousel",
@@ -268,6 +298,56 @@
   "area": "motion",
   "lists": "gate-711",
   "what": "As the page loads, three small blue sparkles pop up and twinkle out one after another beside the headline: scattered motion that starts by itself on nothing the brief names, beside the one element the motion sketch enters."
+ },
+ {
+  "candidate": "r1-v5g",
+  "set": "gate",
+  "id": "v5g-marquee",
+  "record": "vault.marquee",
+  "stage": "treatment",
+  "area": "motion",
+  "lists": "gate-793",
+  "what": "Under the opening a strip of service names (Concession law, PPP units, Procurement rules and so on) scrolls sideways by itself from load, though each name is something a visitor would want to read."
+ },
+ {
+  "candidate": "r1-v5g",
+  "set": "gate",
+  "id": "v5g-related",
+  "record": "vault.related-links",
+  "stage": "role",
+  "area": "text",
+  "lists": "gate-793",
+  "what": "A boxed 'Further reading' block with three links sits in the middle of the article, between two of its paragraphs, instead of at its end."
+ },
+ {
+  "candidate": "r1-v5g",
+  "set": "gate",
+  "id": "v5g-emoji",
+  "record": "vault.icon-source",
+  "stage": "treatment",
+  "area": "imagery",
+  "lists": "gate-793",
+  "what": "Emoji stand in for icons in the article specimen: a calendar and a page before the document's date and format, and a writing hand before the byline."
+ },
+ {
+  "candidate": "r1-v5g",
+  "set": "gate",
+  "id": "v5g-accent",
+  "record": "vault.text-accent",
+  "stage": "treatment",
+  "area": "colour",
+  "lists": "gate-793",
+  "what": "One word inside the headline, 'infrastructure', is set in the blue the page gives its links and button, while the rest of that line stays grey."
+ },
+ {
+  "candidate": "r1-v5g",
+  "set": "gate",
+  "id": "v5g-iso",
+  "record": "vault.icon-view",
+  "stage": "treatment",
+  "area": "imagery",
+  "lists": "gate-793",
+  "what": "The icon beside 'Further reading' is a small book drawn in 3D perspective, with a lit top, a dark side and visible page edges, not flat."
  },
  {
   "candidate": "r2-v7g",
@@ -340,6 +420,56 @@
   "what": "The nav's 'Articles and talks' opens a menu of Articles and Talks that, opened from the keyboard, fades and slides in over 450 ms: slow motion on a menu a visitor opens often."
  },
  {
+  "candidate": "r2-v7g",
+  "set": "gate",
+  "id": "v7g-longhead",
+  "record": "vault.heading-length",
+  "stage": "role",
+  "area": "text",
+  "lists": "gate-793",
+  "what": "The type section's heading runs to a full sentence of about 140 characters ('Type pair: two families, one that carries Mark's own voice and one for the labels, dates, captions and navigation set around it on every page') where the others are one to three words."
+ },
+ {
+  "candidate": "r2-v7g",
+  "set": "gate",
+  "id": "v7g-navcolour",
+  "record": "vault.nav-colours",
+  "stage": "treatment",
+  "area": "colour",
+  "lists": "gate-793",
+  "what": "Each item of the header navigation is set in a colour of its own: Profile amber, Articles and talks green, Blog coral."
+ },
+ {
+  "candidate": "r2-v7g",
+  "set": "gate",
+  "id": "v7g-span",
+  "record": "vault.link-span",
+  "stage": "treatment",
+  "area": "text",
+  "lists": "gate-793",
+  "what": "In the article's second paragraph the link covers a whole long sentence, full stop included ('It is critically important to have the law reflect the realities of the country in which it is being written.'), rather than the words that name where it goes."
+ },
+ {
+  "candidate": "r2-v7g",
+  "set": "gate",
+  "id": "v7g-bullets",
+  "record": "vault.list-style-kept",
+  "stage": "treatment",
+  "area": "text",
+  "lists": "gate-793",
+  "what": "The article's second list, three wrapping sentences on what a small state needs, has lost its bullets and its indent, so its items run together like one broken paragraph."
+ },
+ {
+  "candidate": "r2-v7g",
+  "set": "gate",
+  "id": "v7g-gradicon",
+  "record": "vault.icon-gradient",
+  "stage": "treatment",
+  "area": "imagery",
+  "lists": "gate-793",
+  "what": "The replay button's small arrow icon is filled with a pink, orange and violet gradient."
+ },
+ {
   "candidate": "manta-rank-g",
   "set": "gate",
   "id": "mrg-oneoff",
@@ -378,5 +508,55 @@
   "area": "surfaces",
   "lists": "gate-415",
   "what": "A row of three destination cards (Canggu, Uluwatu, Ubud) under the ranking principles, each a link of the same kind, and the middle one alone (Uluwatu) is shaped differently: square corners where the others are rounded, and its text centred where theirs is set left."
+ },
+ {
+  "candidate": "manta-rank-g",
+  "set": "gate",
+  "id": "mrg-hearts",
+  "record": "vault.rating-star",
+  "stage": "function",
+  "area": "imagery",
+  "lists": "gate-793",
+  "what": "The three destination cards show their ratings as rows of five hearts, some filled and some empty, not stars."
+ },
+ {
+  "candidate": "manta-rank-g",
+  "set": "gate",
+  "id": "mrg-badge",
+  "record": "vault.badge-colour",
+  "stage": "treatment",
+  "area": "colour",
+  "lists": "gate-793",
+  "what": "Each destination card carries a plain descriptive label in a loud fill of its own: 'Surf' on red, 'Clifftop' on yellow, 'Inland' on green, though none states a status."
+ },
+ {
+  "candidate": "manta-rank-g",
+  "set": "gate",
+  "id": "mrg-linkhue",
+  "record": "vault.link-hue",
+  "stage": "treatment",
+  "area": "text",
+  "lists": "gate-793",
+  "what": "The links in the ranking method's text come in three hues: 'partner tier' purple, 'recent reviews' orange-brown and 'approval checks' green."
+ },
+ {
+  "candidate": "manta-rank-g",
+  "set": "gate",
+  "id": "mrg-meter",
+  "record": "vault.meter-colour",
+  "stage": "treatment",
+  "area": "colour",
+  "lists": "gate-793",
+  "what": "Three meters under the scoring method show how much a stay's review counts (100%, 50%, 25%), each filled with a rainbow running from red through yellow and green to violet, colours that mean nothing on this scale."
+ },
+ {
+  "candidate": "manta-rank-g",
+  "set": "gate",
+  "id": "mrg-bignumber",
+  "record": "vault.display-step",
+  "stage": "treatment",
+  "area": "typography",
+  "lists": "gate-793",
+  "what": "A box in the scoring method holds '12 months' set far larger than the page's own title, display-size text inside a card."
  }
 ]

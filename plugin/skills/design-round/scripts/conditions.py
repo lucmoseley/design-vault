@@ -1,3 +1,4 @@
+import argparse
 import contextlib
 import datetime
 import json
@@ -8,6 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
+from fail_open import expected  # noqa: E402
 
 runner = siblings.load(HERE, "runner.py")
 sheets = siblings.load(HERE, "sheets.py")
@@ -32,6 +34,7 @@ HEIGHTS = (664, 921, 768 - DESKTOP_BARS)  # measured 390x664, 768x921, #252
 MOTION_HEIGHTS = (*HEIGHTS[:2], DESKTOP_WINDOW[1])
 PHONE_WIDTH, DESKTOP_WIDTH = 390, DESKTOP_SCREEN[0]  # guess, #197
 PHONE = {"has_touch": True}  # #229
+PHONE_ACROSS = (844, 340)  # guess, #795: a phone on its side
 MOBILE = {**PHONE, "is_mobile": True}
 
 SETTLE_JS = r"""
@@ -76,18 +79,21 @@ FAILED_FACES_JS = r"""
 }
 """
 
-NOON_JS = "(day) => new Date(day + 'T12:00:00').getTime()"
-TODAY_JS = "() => { const d = new Date(); return [d.getFullYear(), d.getMonth() + 1, d.getDate()]; }"
-
+PLAIN_UA = (
+    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36"
+)
 SCHEMES = ("light", "dark")
 # https://playwright.dev/python/docs/api/class-browser#browser-new-context-option-color-scheme
 SCHEME_UNSET = "light"
 POINTERS = ("coarse", "fine")
 BLOCKABLE = ("script", "image")
+# guess, #778: about 130,000 px at a phone's 664, three times the longest page seen (#836)
+SCREENS_MOST = 200
 
-RTL_JS = r"""
+DIRECTION_JS = r"""
 (() => {
-  const set = () => document.documentElement.setAttribute('dir', 'rtl');
+  const set = () => document.documentElement.setAttribute('dir', '%s');
   if (document.documentElement) return set();
   new MutationObserver((_, observer) => {
     if (!document.documentElement) return;
@@ -96,6 +102,16 @@ RTL_JS = r"""
   }).observe(document, { childList: true });
 })();
 """
+
+
+EVERY_JS = r"""
+  const every = (within) => [...within.querySelectorAll('*')].flatMap((el) =>
+    [el, ...(el.shadowRoot ? every(el.shadowRoot) : [])]);
+"""
+
+
+def direction_js(direction):
+    return DIRECTION_JS % direction
 
 
 def height_at(width, heights):
@@ -130,14 +146,36 @@ def size_arg(p, flag, value, *, number=int, example=DESKTOP):
     return {"width": w, "height": h}
 
 
-def date_arg(p, flag, value):
+def day(value):
     try:
         date = datetime.date.fromisoformat(value)
     except ValueError:
         date = None
     if date is None or date.isoformat() != value:
-        p.error(f"{flag} wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {value!r}")
+        raise argparse.ArgumentTypeError(
+            f"wants a day as YYYY-MM-DD, e.g. 2026-12-20 — got {value!r}"
+        )
     return date
+
+
+def add_date(p):
+    p.add_argument(
+        "--date",
+        type=day,
+        metavar="YYYY-MM-DD",
+        help="the day to show the page on, at noon, a web worker's own code excepted; the machine's own time if not given",
+    )
+
+
+@contextlib.contextmanager
+def chromium(at, args=(), launch=None):
+    with runner.chromium(args, launch, date=at.date) as browser:
+        at.shown = runner.day_shown(browser)
+        yield browser
+
+
+def shown_line(at):
+    return f"shown on {at.shown}; --date {at.shown} shows that day again"
 
 
 def one_of(name, value, allowed):
@@ -154,11 +192,10 @@ def open_page(
     scheme=None,
     print_media=False,
     locale=None,
-    rtl=False,
+    direction=None,
     pointer=None,
     block=(),
     scripts_off=False,
-    date=None,
     init_scripts=(),
     width=None,
     timeout=None,
@@ -192,8 +229,8 @@ def open_page(
     try:
         if timeout is not None:
             context.set_default_timeout(timeout)
-        if rtl:
-            context.add_init_script(RTL_JS)
+        if direction:
+            context.add_init_script(direction_js(direction))
         for script in init_scripts:
             context.add_init_script(script)
         if block:
@@ -209,16 +246,34 @@ def open_page(
         page = context.new_page()
         if print_media:
             page.emulate_media(media="print")
-        if date is not None:
-            page.clock.install(time=page.evaluate(NOON_JS, date.isoformat()) / 1000)
         page.goto(url, wait_until="load")
         yield page
     finally:
         context.close()
 
 
-def date_shown(page):
-    return datetime.date(*page.evaluate(TODAY_JS))
+def clear_run(prog, out, manifest, images_of):
+    path = os.path.join(out, manifest)
+    try:
+        with open(path, encoding="utf8") as fh:
+            images = images_of(json.load(fh))
+    except FileNotFoundError as exc:
+        expected(exc, "no earlier run to clear")
+        return
+    except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        print(
+            f"{prog}: {path} is not a run this script wrote ({exc!r}); "
+            "delete it and the images beside it",
+            file=sys.stderr,
+        )
+        sys.exit(2)
+    for name in {*images, manifest}:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(os.path.join(out, os.path.basename(name)))
+
+
+def stamp(when):
+    return when.strftime("%Y%m%dT%H%M%SZ")
 
 
 def settle(page):
@@ -226,11 +281,18 @@ def settle(page):
 
 
 def family_by_failed_face(page):
-    page.wait_for_function(FACES_SETTLED_JS)
+    if not page.evaluate(FACES_SETTLED_JS):
+        page.wait_for_function(FACES_SETTLED_JS)
     if not page.evaluate(ANY_FAILED_FACE_JS):
         return {}
     texts = [text for _, text in sheets.attached(page)]
     return dict(page.evaluate(FAILED_FACES_JS, texts))
+
+
+def endless():
+    return runner.UnmeasurableError(
+        [f"runs past {SCREENS_MOST} screens, so it may never end"]
+    )
 
 
 def never_loaded(name):
@@ -249,3 +311,13 @@ def refuse_failed_faces(page):
     failed = failed_faces(page)
     if failed:
         raise runner.UnmeasurableError(failed)
+
+
+def settle_drawn(page):
+    looping = settle(page)
+    refuse_failed_faces(page)
+    return looping
+
+
+def cannot_check(url):
+    return (f"cannot check {url}, because this page:", "No question is answered.")

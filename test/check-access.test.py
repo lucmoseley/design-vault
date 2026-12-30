@@ -11,6 +11,7 @@ import tempfile
 import time
 import types
 import unittest
+from unittest import mock
 import urllib.parse
 
 import numpy as np
@@ -24,6 +25,7 @@ FIXTURES = os.path.join(HERE, "fixtures", "access")
 sys.path.insert(0, HERE)
 import child  # noqa: E402 - imported after the sys.path.insert above puts test/ on the path
 from progress_lines import counted, ticks  # noqa: E402
+import lane_width  # noqa: E402
 import page_clock  # noqa: E402
 import refused_styles  # noqa: E402
 
@@ -32,6 +34,7 @@ REQUIREMENTS = os.path.realpath(os.path.join(HERE, "..", "plugin", "requirements
 
 SCRIPTS = os.path.dirname(SCRIPT)
 sys.path.insert(0, SCRIPTS)
+import runner  # noqa: E402
 import siblings  # noqa: E402
 
 maths = siblings.load(SCRIPTS, "access-pixels.py")
@@ -86,6 +89,12 @@ RUNS = (
     "details-closed",
     "details-open",
     "details-edges",
+    "details-click",
+    "details-link",
+    "details-dark",
+    "details-stuck",
+    "details-refuses",
+    "details-clip",
     "refused-covered",
     "refused-resting-faint",
 )
@@ -114,7 +123,6 @@ KEYS = {
     "vault.focus-colour-kept": "#focus-colour-kept",
     "vault.focus-visible": "#focus-visible",
 }
-PARALLEL = 4  # guess, #501; 8 measured ~2.2 GiB, past run-lanes.sh's lane room, #656
 SCRATCH = tempfile.TemporaryDirectory()
 REFUSED = ("covered", "resting-faint")
 DONE = {}
@@ -129,7 +137,8 @@ def setUpModule():
         )
     wall, prelude.CLOCK = prelude.CLOCK, page_clock.PageClock()
     try:
-        with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
+        lanes = lane_width.width(os.environ, runner.free_mb())
+        with concurrent.futures.ThreadPoolExecutor(lanes) as pool:
             runs = [pool.submit(check, name) for name in RUNS]
             for read in READS:
                 read.future = pool.submit(read.run)
@@ -216,6 +225,13 @@ class Arithmetic(unittest.TestCase):
 
     def read(self, shot, text):
         return text_contrast(shot, np.ones(shot.shape[:2], dtype=bool), text, FLOORS)
+
+    def test_a_stroke_3_px_thick_either_way_is_not_read_as_what_is_behind_974(self):
+        text = {**self.text([0, 0, 0]), "rects": [[0, 0, 40, 30]]}
+        for stroke in (np.s_[5:25, 18:21], np.s_[14:17, 5:35]):
+            shot = solid(255, h=30)
+            shot[stroke] = 0
+            self.assertEqual(self.read(shot, text), (None, None), stroke)
 
     def test_large_text_is_24_px_or_18_66_px_bold(self):
         self.assertTrue(maths.large(24, 400, FLOORS))
@@ -441,6 +457,42 @@ class Arithmetic(unittest.TestCase):
         black[5, 10] = 0
         self.assertEqual(int(maths.ink_mask(back, black, white).sum()), 1)
         self.assertTrue(maths.ink_mask(back, black, solid(255, h=21)).all())
+
+    def test_a_pixel_within_paint_noise_is_not_a_glyph_876(self):
+        back, black, white = solid(40), solid(40), solid(40)
+        black[5, 10] = 40 + maths.PAINT_NOISE
+        black[5, 11] = 40 + maths.PAINT_NOISE + 1
+        ink = maths.ink_mask(back, black, white)
+        self.assertEqual(np.argwhere(ink).tolist(), [[5, 11]])
+
+    def test_text_too_faint_to_clear_paint_noise_is_unmeasured_876(self):
+        shot, ink = solid(255), np.zeros((20, 40), dtype=bool)
+        text = {"subject": "p", "why": None, "rects": [[0, 0, 40, 20]], "size": 16}
+        floors = types.SimpleNamespace(body=4.5, large=3)
+        faint = text_contrast(shot, ink, text | {"color": [0, 0, 0, 0.025]}, floors)
+        self.assertEqual(faint[0], None)
+        self.assertIn("p is drawn too faint", faint[1])
+        for alpha in (0, 1):
+            got = text_contrast(shot, ink, text | {"color": [0, 0, 0, alpha]}, floors)
+            self.assertEqual(got, (None, None))
+
+    def test_a_recoloured_mark_ignores_paint_noise_876(self):
+        def kept(shot):
+            png = io.BytesIO()
+            Image.fromarray(shot).save(png, "PNG")
+            return maths.Frame.tiled([png.getvalue()], [[0, 0, 30, 20]])
+
+        black, white = solid(40), solid(40)
+        black[5, 10] = 40 + maths.PAINT_NOISE
+        black[5, 11] = 40 + maths.PAINT_NOISE + 1
+        shots = [kept(black), kept(white)]
+        with (
+            mock.patch.object(contrasts.sheets, "held_css"),
+            mock.patch.object(contrasts, "shoot", side_effect=shots),
+        ):
+            mask = contrasts._recoloured(None, "{fill}{invert}", [])
+        ink = maths.window(mask, [0, 0, 30, 20])
+        self.assertEqual(np.argwhere(ink).tolist(), [[5, 11]])
 
     def test_a_shot_kept_in_regions_reads_as_the_whole_shot_there_842(self):
         whole = np.random.default_rng(842).integers(0, 256, (90, 60, 3), np.uint8)
@@ -1220,7 +1272,7 @@ class WalkStart(Browsed):  # #881
         page.evaluate(change, self.THREE_BUTTONS)
         if click:
             page.click(click)
-        answers = access.tab_walk(page, [])
+        answers = access.tab_walk(page, [], [])
         return page, {
             "unmeasured": answers["vault.focus"].unmeasured,
             **{
@@ -1603,15 +1655,9 @@ class Questions(unittest.TestCase):
     def notes(self, name):
         return [n["note"] for n in DONE[name][3]["answers"]["vault.keyboard"]["notes"]]
 
-    def test_869_what_a_closed_details_holds_is_not_judged_and_a_note_names_the_details(
-        self,
-    ):
-        code, out, err, found = DONE["details-closed"]
-        self.assertEqual(code, 0, out + err)
-        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
-        [note] = self.notes("details-closed")
-        self.assertIn("details.prices is closed", note)
-        self.assertIn(f"note, desktop, phone: {note}", out)
+    def test_927_what_a_closed_details_holds_is_judged_as_the_open_one_is(self):
+        self.only_fault("details-closed", "vault.contrast", also=("vault.target-size",))
+        self.assertEqual(self.notes("details-closed"), [])
 
     def test_869_what_an_open_details_holds_is_judged_and_no_note_is_printed(self):
         self.only_fault("details-open", "vault.contrast", also=("vault.target-size",))
@@ -1620,18 +1666,75 @@ class Questions(unittest.TestCase):
     def test_869_text_in_a_boxless_element_is_judged_only_where_drawn_and_an_unreachable_summary_fails(
         self,
     ):
-        [text] = self.only_fault(
-            "details-edges", "vault.contrast", also=("vault.keyboard",)
-        )
-        self.assertIn("main > p", text[0])
-        [summary] = DONE["details-edges"][3]["answers"]["vault.keyboard"]["faults"]
-        self.assertIn("details.outer", summary["subject"])
+        code, out, err, found = DONE["details-edges"]
+        self.assertEqual(code, 1, out + err)
+        answers = found["answers"]
+        failed = sorted(q for q, a in answers.items() if a["answer"] == "fail")
         self.assertEqual(
-            summary["detail"],
-            "opens a disclosure, and the Tab key never reaches it",
+            failed, ["vault.contrast", "vault.fill-text", "vault.keyboard"], out
         )
-        [note] = self.notes("details-edges")
-        self.assertRegex(note, r"details\.outer\S* is closed")
+        self.assertEqual(
+            [f["subject"] for f in answers["vault.contrast"]["faults"]],
+            [
+                "main > p:nth-of-type(1) > span.bare.pale",
+                "main > details.words:nth-of-type(1) > span.bare.pale",
+                "main > details.loose.pale:nth-of-type(2)",
+                "main > details.fill:nth-of-type(3)",
+            ],
+        )
+        [fill] = answers["vault.fill-text"]["faults"]
+        self.assertEqual(fill["subject"], "main > details.fill:nth-of-type(3)")
+        [unreached] = answers["vault.keyboard"]["faults"]
+        self.assertIn("details.outer", unreached["subject"])
+        self.assertIn("the Tab key never reaches it", unreached["detail"])
+        self.assertEqual(self.notes("details-edges"), [])
+
+    def test_927_a_click_only_box_in_a_closed_details_fails_keyboard_at_each_depth(
+        self,
+    ):
+        found = self.only_fault("details-click", "vault.keyboard")
+        self.assertEqual(
+            sorted("details.more" in subject for subject, _ in found), [False, True]
+        )
+
+    def test_927_crossing_panels_and_what_they_cover_are_not_failed_for_that(self):
+        code, out, err, found = DONE["details-link"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual({a["answer"] for a in found["answers"].values()}, {"pass"})
+        self.assertEqual(self.notes("details-link"), [])
+
+    def test_927_a_details_the_page_shuts_again_leaves_its_questions_unmeasured(self):
+        code, out, err, found = DONE["details-refuses"]
+        unmeasured = {
+            qid
+            for qid, a in found["answers"].items()
+            if "was shut or hidden" in str(a.get("unmeasured"))
+        }
+        self.assertGreaterEqual(
+            unmeasured,
+            {"vault.contrast", "vault.control-edges", "vault.keyboard", "vault.focus"},
+            out + err,
+        )
+        self.assertEqual(unmeasured & {"vault.pause", "vault.skip-link"}, set())
+        self.assertEqual(code, 6, out + err)
+
+    def test_927_what_a_closed_details_clips_away_covers_no_neighbour(self):
+        code, out, err, found = DONE["details-clip"]
+        self.assertEqual(code, 1, out + err)
+        [fault] = found["answers"]["vault.target-size"]["faults"]
+        self.assertIn("button.next", fault["subject"])
+
+    def test_927_what_a_closed_details_holds_is_judged_in_a_dark_scheme(self):
+        found = sorted(self.only_fault("details-dark", "vault.theme-contrast"))
+        self.assertEqual(
+            [subject.split(" ")[-1] for subject, _ in found],
+            ["p.late:nth-of-type(1)", "p.soft:nth-of-type(2)"],
+        )
+        self.assertIn("in the dark scheme", found[0][1])
+
+    def test_927_a_details_no_click_opens_is_named_in_a_note(self):
+        [note] = self.notes("details-stuck")
+        self.assertIn("details.stuck is closed", note)
 
     def test_buttons_with_no_outline_or_whose_fill_hides_the_ring_show_no_focus_and_ones_shut_away_or_under_a_fixed_bar_and_header_cannot_be_seen(
         self,
@@ -2025,7 +2128,7 @@ class Questions(unittest.TestCase):
                 "spin",
                 "vault.carousel-focus",
                 "div#spin-on",
-                "moves focus from div#spin-on > button.next:nth-of-type(1) to",
+                "moves focus away from div#spin-on > button.next:nth-of-type(1) when it is pressed",  # #851
             ),
         ):
             with self.subTest(name, qid=qid, said=said):

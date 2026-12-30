@@ -51,6 +51,9 @@
   .pair { display: flex; }
   .pair span { white-space: nowrap; }
   .pair span:first-child { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  @media (min-width: 700px) and (max-width: 1010px) { #f-panes { flex: none; width: 400px; } }
+  #f-text-resize { width: 160px; overflow: hidden; white-space: nowrap; font-size: 0.9rem; }
+  #f-rtl-layout { display: flex; gap: 8px; direction: ltr; }
   footer .band { padding: 16px 0; }
   #f-footer-bands .wrap { max-width: 1000px; }
 </style>
@@ -63,7 +66,7 @@
 </header>
 <section class="hero" id="f-false-floor" data-record="vault.false-floor"><h1>Stay in the old town</h1></section>
 <div class="page wrap">
-<main id="f-panes" data-record="vault.panes-by-width">
+<main id="f-panes" data-record="vault.panes-by-width vault.fluid-width">
   <section>
     <h2>Menu</h2>
     <button id="f-nav-by-width" data-record="vault.nav-by-width" aria-controls="main-nav" aria-expanded="false">Menu</button>
@@ -127,6 +130,13 @@
     <script>document.getElementById('f-tabs-script').hidden = false;</script>
     <div class="pair" id="f-label-value-stack" data-record="vault.label-value-stack"><span>Check-in time at the front desk</span><span>From two in the afternoon until late</span></div>
   </section>
+  <section>
+    <h2>Views</h2>
+    <p id="f-text-resize" data-record="vault.text-resize">Rooms by the sea</p>
+    <p style="font-size: 1rem"><svg id="f-icon-text-scale" data-record="vault.icon-text-scale" viewBox="0 0 24 24" aria-hidden="true" style="width: 20px; height: 20px" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14"/></svg> Lockers</p>
+    <p id="f-safe-area" data-record="vault.safe-area">Open all year.</p>
+    <div id="f-rtl-layout" data-record="vault.rtl-layout"><div>Book</div><div>Pay</div><div>Stay</div></div>
+  </section>
 </main>
 <aside id="f-side-pane" data-record="vault.side-pane"><h2>Near</h2></aside>
 </div>
@@ -139,6 +149,6 @@
   </div></div>
   <div class="band" id="f-footer-bands" data-record="vault.content-width"><div class="wrap"><small>Vault Hostel</small></div></div>
 </footer>
-<div class="bar" id="f-bottom-safe-area" data-record="vault.bottom-safe-area"><button>Book now</button></div>
+<div class="bar" id="f-bottom-safe-area" data-record="vault.bottom-safe-area vault.short-viewport"><button>Book now</button></div>
 </body>
 </html>

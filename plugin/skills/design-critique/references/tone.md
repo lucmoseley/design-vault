@@ -45,6 +45,7 @@ Records: `vault.tone-colour-share`, `vault.calm-colour-share`.
 
 - **Why.** Neutrals carry "most backgrounds, text, and shapes" (Atlassian), and USWDS splits the non-neutral colour 60/30/10 with the neutral base usually "the predominant tone". More colour on the surface makes a page more colourful, and saturation raises arousal (below). A small accent share is what makes the accent stand out: the 10% "lifts the subject out from its background" (Rauno, "Novelty", 2026, who offers it as an observation, not a prescription).
 - **Trade-off.** A restrained share keeps colour for meaning and action (Dannaway, 2026) and reads calm; a committed or drenched surface gives energy and brand presence and leaves colour less room to signal. The appeal curve peaks at moderate-to-high colourfulness and varies by audience, so the share is set for the audience, not by a fixed number.
+- **Why a ceiling.** Colour added only to reach a share marks nothing; what a dull page lacks is [marks that stand out](brand-palette.md#the-readers-marks-stand-out).
 - **Framed pages.** A page framed in the one judged counts towards the page's total area and never towards its colour, since it answers to its own brief.
 - **Clash.** The House DNA's taste line bans several colours at equal weight with none dominant, which a share that names one leading hue meets. The bands take USWDS's 60/30/10 and impeccable's four strategies with its 30–60% for a committed surface, both convention; matching them to energy is the house's, not measured.
 
