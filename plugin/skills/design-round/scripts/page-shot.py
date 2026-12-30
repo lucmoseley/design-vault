@@ -9,7 +9,7 @@ import zlib
 TILE_PIXELS = 1 << 23
 # guess: a device scale given to two decimals, as the checks' own are (#836)
 SCALE_DENOMINATOR = 100
-SHOTS = 2  # guess, #136
+SHOTS = 2  # guess, #136 ruling:R757-1
 UNCAPTURED = "Unable to capture screenshot"
 
 # Playwright 1.61's own measure of the page for full_page:

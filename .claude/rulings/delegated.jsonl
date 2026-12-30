@@ -115,3 +115,4 @@
 {"id":"R993-1","issue":993,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/993#issuecomment-8203332436","governs":["plugin/skills/design-round/scripts/layout-spacing.py","plugin/skills/design-critique/references/spacing-and-grid.md#space-between-page-blocks"]}
 {"id":"R972-2","issue":972,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/972#issuecomment-8203784149","governs":[]}
 {"id":"R963-1","issue":963,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/963#issuecomment-8204040207","governs":["plugin/skills/design-round/references/gate-check.md","plugin/skills/design-round/scripts/gate.js","gate-critics.py"]}
+{"id":"R757-1","issue":757,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/757#issuecomment-8206233241","governs":["plugin/skills/design-round/scripts/page-shot.py"]}
