@@ -235,7 +235,7 @@ def missing_inputs(work, questions, reasons, shared=None):
     ]
 
 
-def fill_round(folder, told, inputs, work, asked):
+def fill_round(folder, told, inputs, work, *, asked):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     (work / "look.txt").write_text("\n".join(asked.values()) + "\n")
@@ -258,14 +258,14 @@ def needed(asked, reasons):
     return {n for q in asked if q not in reasons for n in needs_of(q) or ()}
 
 
-def add_card(folder, inputs, name, out, asked):
+def add_card(folder, inputs, name, out, *, asked):
     if name in inputs["direction_cards"] and CARD_SETS & asked.keys():
         card = folder / inputs["direction_cards"][name]
         shutil.copy(card, out / "direction-card.md")
 
 
 def fill(folder, told, inputs, work, *, group, asked, end):
-    fill_round(folder, told, inputs, work, asked)
+    fill_round(folder, told, inputs, work, asked=asked)
     if inputs["examples"]:
         dealt = dict(EXAMPLES.findall((folder / inputs["examples"]).read_text()))
         if CRITIC in dealt:
@@ -281,7 +281,7 @@ def fill(folder, told, inputs, work, *, group, asked, end):
             reasons=reasons[name],
             end=end,
         )
-        add_card(folder, inputs, name, work / name, asked)
+        add_card(folder, inputs, name, work / name, asked=asked)
     missing = missing_inputs(work, asked, reasons)
     if missing:
         raise RefusedError("no critic was run: " + "; ".join(missing))
@@ -415,7 +415,7 @@ def before_listing(listed, name, n):
 
 
 def fill_recheck(folder, told, inputs, work, *, group, asked, owed, n, note):
-    fill_round(folder, told, inputs, work, asked)
+    fill_round(folder, told, inputs, work, asked=asked)
     reasons = {name: made_for(inputs, name, asked) for name in group}
     before = read(folder / f"gate/before-{n}.json")
     lines = []
@@ -438,7 +438,7 @@ def fill_recheck(folder, told, inputs, work, *, group, asked, owed, n, note):
                 end="",
             )
             copy_globs(root / source, out, ["exempt.txt"])
-        add_card(folder, inputs, name, work / "after" / name, asked)
+        add_card(folder, inputs, name, work / "after" / name, asked=asked)
         for q in owed[name]:
             if q != OTHERS:
                 was = before.get(name, {}).get(q, {}).get("evidence", "")
