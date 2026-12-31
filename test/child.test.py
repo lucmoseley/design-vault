@@ -659,12 +659,12 @@ def fetch(name):
     return name
 
 
-DONE = child.Fetched(fetch, RUNS)
+DONE = child.Fetched(fetch, RUNS, ahead=("table",))
 
 
 def setUpModule():
     for name in child.wanted(RUNS):
-        if name != "built":
+        if name not in ("built", "table"):
             DONE[name]
     for thing in child.wanted(THINGS):
         note(thing.name)
@@ -961,11 +961,11 @@ class Workers(unittest.TestCase):
             log, path = os.path.join(d, "log"), os.path.join(d, "cases.py")
             with open(path, "w", encoding="utf8") as fh:
                 fh.write(WANTED_MODULE.format(here=HERE, log=log))
-            every = "classwide direct helper method table unread wrapped used idle"
+            every = "classwide direct helper method unread wrapped used idle"
             for argv, ahead, late in (
-                ((), every, ["built"]),
+                ((), every, ["table", "built"]),
                 (("--part=1/2",), "direct method wrapped used", []),
-                (("--part=2/2",), "classwide helper table", ["built"]),
+                (("--part=2/2",), "classwide helper", ["table", "built"]),
             ):
                 with self.subTest(argv=argv):
                     done = subprocess.run(
@@ -983,6 +983,7 @@ class Workers(unittest.TestCase):
                     self.assertEqual(
                         "built launched late" in done.stderr, argv == ("--part=2/2",)
                     )
+                    self.assertNotIn("table launched late", done.stderr)
 
     def test_a_part_holding_no_case_fails_1005(self):
         done, noted = self.part("4/4", 1)

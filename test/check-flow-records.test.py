@@ -949,7 +949,7 @@ def started(name):
     return FUTURES[name]
 
 
-DONE = child.Fetched(lambda name: started(name).result())
+DONE = child.Fetched(lambda name: started(name).result(), ahead=FUTURES)
 
 
 def start_runs():

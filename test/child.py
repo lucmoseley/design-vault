@@ -549,14 +549,14 @@ SELECTED = []
 
 
 class Fetched(dict):
-    def __init__(self, fetch, known=None):
+    def __init__(self, fetch, known=None, ahead=()):
         super().__init__()
-        self.fetch, self.known = fetch, known
+        self.fetch, self.known, self.ahead = fetch, known, ahead
 
     def __missing__(self, key):
         if self.known is not None and key not in self.known:
             raise KeyError(key)
-        if SELECTED:
+        if SELECTED and key not in self.ahead:
             print(f"test/child.py: {key} launched late", file=sys.stderr)
         self[key] = self.fetch(key)
         return self[key]
