@@ -31,7 +31,7 @@ const watch = process.env.FAKE_CLAUDE_WATCH;
 const log = process.env.FAKE_CLAUDE_LOG;
 const calls = log && fs.existsSync(log) ? fs.readFileSync(log, "utf8").split("\n").filter(Boolean).length : 0;
 if (log)
-  fs.appendFileSync(log, `${JSON.stringify({ args, cwd: process.cwd(), prompt, named, watched: watch && fs.existsSync(watch) ? fs.readFileSync(watch, "utf8") : null })}\n`);
+  fs.appendFileSync(log, `${JSON.stringify({ args, cwd: process.cwd(), effortEnv: process.env.CLAUDE_CODE_EFFORT_LEVEL ?? null, prompt, named, watched: watch && fs.existsSync(watch) ? fs.readFileSync(watch, "utf8") : null })}\n`);
 
 const replies = JSON.parse(fs.readFileSync(process.env.FAKE_CLAUDE_REPLIES, "utf8"));
 if (!replies.length) {

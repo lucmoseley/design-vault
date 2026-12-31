@@ -35,8 +35,8 @@
 		{
 			"event": "PreToolUse",
 			"id": "node \"$CLAUDE_PROJECT_DIR/rule-triggers.js\"",
-			"matcher": "Edit|Write|MultiEdit|Bash",
-			"covers": ["Edit", "Write", "MultiEdit", "Bash"]
+			"matcher": "Edit|Write|Bash",
+			"covers": ["Edit", "Write", "Bash"]
 		}
 	],
 	"registeredElsewhere": {},

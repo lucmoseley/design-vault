@@ -37,6 +37,7 @@ const { CRITIC_LETTERS } = require("./calibration-log.js");
 const { isObject, parseFlags } = require("./log-gate.js");
 
 const CONFINED = require("./confined-child.json");
+const EFFORT = CONFINED[CONFINED.indexOf("--effort") + 1];
 const ANSWERS = ["yes", "no", "unsure"];
 const CRITIC_TIMEOUT = 30 * 60 * 1000; // guess, #168
 const CANARY_TIMEOUT = 10 * 60 * 1000; // guess, #168
@@ -125,7 +126,10 @@ function eventOf(line) {
 }
 
 function runChild(cwd, model, prompt, timeout, more = []) {
-  const child = spawnSync(claudeBin(), [...CONFINED, ...more, "--model", model], { cwd, input: prompt, encoding: "utf8", timeout, maxBuffer: TRANSCRIPT_BYTES });
+  // #1024
+  const env = { ...process.env };
+  delete env.CLAUDE_CODE_EFFORT_LEVEL;
+  const child = spawnSync(claudeBin(), [...CONFINED, ...more, "--model", model], { cwd, env, input: prompt, encoding: "utf8", timeout, maxBuffer: TRANSCRIPT_BYTES });
   if (child.error) throw new Error(`claude could not run: ${child.error.message}`);
   let result = null;
   for (const line of child.stdout.split("\n")) {
@@ -169,7 +173,7 @@ function critic({ round, model, out }) {
     for (const f of faults) console.error(`  ${f}`);
     return 1;
   }
-  const answers = { run: { model, claude_code: claude, round: path.basename(folder) }, answers: data.answers ?? {}, principles: data.principles ?? {}, leader: data.leader };
+  const answers = { run: { model, effort: EFFORT, claude_code: claude, round: path.basename(folder) }, answers: data.answers ?? {}, principles: data.principles ?? {}, leader: data.leader };
   fs.writeFileSync(out, `${JSON.stringify(answers, null, 2)}\n`);
   console.log(`calibration-critic.js: ${out} written — ${asked.candidates.length} candidate(s), ${asked.questions.length} question(s), ${asked.entries.length} entr${asked.entries.length === 1 ? "y" : "ies"}`);
   return 0;

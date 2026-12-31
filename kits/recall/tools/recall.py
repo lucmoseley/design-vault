@@ -474,7 +474,7 @@ def plain_prompt(shots, kind="web page", it="page"):
 
 def run_critic(job):
     critic, page, folder = job.critic, job.page, job.folder
-    if (folder / "result.json").exists():
+    if runner.is_stored(folder, CRITIC_MODEL):
         return True
     prompt = prompt_of(critic)
     fill(folder, page, *(["parts.txt"] if "parts.txt" in prompt else []))

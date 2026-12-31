@@ -80,9 +80,9 @@ expect "and is silent again before a compaction" "$home" "$(skill design s13)" s
 compacted="$(session_start compact s13)"
 status=$?
 if ((status == 0)) && [[ -z "$compacted" ]]; then
-  echo "ok   a compaction prints nothing and exits 0"
+  echo "ok   a compaction after another rendering skill prints nothing (#1024)"
 else
-  echo "FAIL a compaction prints nothing and exits 0 (exit $status): $compacted"
+  echo "FAIL a compaction after another rendering skill prints nothing (exit $status): $compacted"
   fails=$((fails + 1))
 fi
 expect "after a compaction it injects once more (#688)" "$home" "$(skill design s13)" inject
@@ -91,6 +91,38 @@ session_start resume s13 >/dev/null
 expect "a resume does not re-arm it" "$home" "$(skill design s13)" silent
 session_start compact other-session >/dev/null
 expect "another session's compaction does not re-arm it" "$home" "$(skill design s13)" silent
+
+after_compaction() {
+  local name="$1" id="$2" want="$3" out status
+  out="$(session_start compact "$id")"
+  status=$?
+  local ok=1
+  ((status == 0)) || ok=0
+  if [[ "$want" == reread ]]; then
+    [[ "$out" == *'"hookEventName":"SessionStart"'* && "$out" == *"$plugin/skills/design-round/SKILL.md again"* && -f "$plugin/skills/design-round/SKILL.md" ]] || ok=0
+  else
+    [[ -z "$out" ]] || ok=0
+  fi
+  if ((ok)); then
+    echo "ok   $name"
+  else
+    echo "FAIL $name (exit $status): $out"
+    fails=$((fails + 1))
+  fi
+}
+
+after_compaction "a compaction in a session with neither is silent (#1024)" s20 silent
+skill design-vault:design-round s21 | HOME="$home" bash "$hook" >/dev/null
+after_compaction "design-round invoked then compacted says to read it again (#1024)" s21 reread
+after_compaction "and again at the next compaction" s21 reread
+skill design s22 | HOME="$home" bash "$hook" >/dev/null
+skill design-vault:design-round s22 | HOME="$home" bash "$hook" >/dev/null
+after_compaction "design-round invoked after another rendering skill is recorded" s22 reread
+prompt '/design-vault:design-round 12' s23 | HOME="$home" bash "$hook" >/dev/null
+after_compaction "a typed /design-round is recorded" s23 reread
+touch -d '2 days ago' "$TMPDIR/design-round-pointer-${UID:-0}/s23.round"
+skill design s24 | HOME="$home" bash "$hook" >/dev/null
+after_compaction "a day-old session keeps its design-round record" s23 reread
 
 ro="$scratch/ro-tmp"
 mkdir -p "$ro/design-round-pointer-${UID:-0}"
