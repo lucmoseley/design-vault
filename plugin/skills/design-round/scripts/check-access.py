@@ -1767,7 +1767,9 @@ def read_texts(page, logotype):
     got["focused"] = focused_texts(page, got["hiddenStops"])
     for text, cover in zip(
         got["texts"],
-        page.evaluate(prelude.page_js(OVER_JS), [bool(t["under"]) for t in got["texts"]]),
+        page.evaluate(
+            prelude.page_js(OVER_JS), [bool(t["under"]) for t in got["texts"]]
+        ),
         strict=True,
     ):
         text["cover"] = cover

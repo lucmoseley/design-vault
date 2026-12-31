@@ -240,8 +240,7 @@ def text_reading(shot, ink, text, floors, *, held=()):
     layers = [window(ink, r) for r in text["rects"]]
     masks = [inked(layer) for layer in layers]
     kept = [
-        m & ~_strokes(shot, r, rgb)
-        for r, m in zip(text["rects"], masks, strict=True)
+        m & ~_strokes(shot, r, rgb) for r, m in zip(text["rects"], masks, strict=True)
     ]
     if any(k.any() for k in kept):
         masks = kept
