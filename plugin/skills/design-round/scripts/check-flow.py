@@ -685,10 +685,20 @@ progress = siblings.load(HERE, "progress.py")
 TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
 CONTROL_CAP = 30  # guess, #318
-SCREEN_CAP = 6  # guess, #318
 FILM_AT_ONCE = (
     3  # measured: 3 screencasts at once keep 60 fps each, 6 drop to about 35, #750
 )
+# measured, #1031: still films' longest gap between frames 135 ms, blocked 2502 ms
+BLOCK_GAP_MS = 500  # ruling:R1031-3
+FLASH_SECOND_MS = 1000
+TICKS_JS = """(ms) => {
+  const from = performance.now(), ticks = (window.__ticks = [from]);
+  const tick = () => {
+    ticks.push(performance.now());
+    if (ticks.at(-1) - from < ms) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}"""
 CELL_PX = 4  # guess under WCAG's 0.1° fine-pattern limit, about 4 px at 60 cm, #318
 SETTLE_MS = 3000  # guess, #318
 CLOCK_STEP_MS = 100  # guess, #318
@@ -984,6 +994,15 @@ def carousel_check(open_page, at, values, phone):
     return {"carousel": records.Answer(faults, True, None)}
 
 
+def _unblocked_ms(ticks, ms):
+    best, start, end = 0, ticks[0], ticks[0] + ms
+    for before, tick in zip(ticks, ticks[1:]):
+        if tick - before > BLOCK_GAP_MS:
+            start = tick
+        best = max(best, min(tick, end) - start)
+    return best
+
+
 class _Film:
     def __init__(self, page):
         self.page, self.frames = page, []
@@ -994,7 +1013,8 @@ class _Film:
         self.frames.append((e["metadata"]["timestamp"], e["data"]))
         self.cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
 
-    def start(self):
+    def start(self, seconds):
+        self.page.evaluate(TICKS_JS, seconds * 1000)
         size = self.page.viewport_size
         self.cdp.send(
             "Page.startScreencast",
@@ -1009,6 +1029,10 @@ class _Film:
     def stop(self):
         self.cdp.send("Page.stopScreencast")
         self.cdp.remove_listener("Page.screencastFrame", self._got)
+
+    def blocked(self, seconds):
+        ticks = self.page.evaluate("() => window.__ticks")
+        return not ticks or _unblocked_ms(ticks, seconds * 1000) < FLASH_SECOND_MS
 
     def read(self, seconds):
         import numpy as np
@@ -1041,60 +1065,59 @@ def flash_check(open_page, at, values, phone):
     v = values["flash"]
     size = {"width": int(v["screen_w"]), "height": int(v["screen_h"])}
     top = open_page(size)
-    screens = min(
-        SCREEN_CAP,
-        top.evaluate(
-            "() => Math.ceil(document.scrollingElement.scrollHeight / innerHeight)"
-        ),
+    screens = top.evaluate(
+        "() => Math.ceil(document.scrollingElement.scrollHeight / innerHeight)"
     )
     scroll = "(k) => scrollTo({ top: k * innerHeight, behavior: 'instant' })"
-    films = []
+    point = records.with_label(records.POINT_JS, page_reading.LABEL_JS)
+    faults, flickers, passed, unseen = [], [], [], []
     for first in range(0, screens, FILM_AT_ONCE):
-        batch = []
+        films = []
         for k in range(first, min(screens, first + FILM_AT_ONCE)):
             page = top if k == 0 else open_page(size)
             page.evaluate(scroll, k)
-            batch.append(_Film(page))
-            batch[-1].start()
-        batch[-1].page.wait_for_timeout(v["watch"] * 1000)
-        for film in batch:
+            films.append(_Film(page))
+            films[-1].start(v["watch"])
+        films[-1].page.wait_for_timeout(v["watch"] * 1000)
+        for film in films:
             film.stop()
-        films += batch
-    point = records.with_label(records.POINT_JS, page_reading.LABEL_JS)
-    faults, flickers, passed, unseen = [], [], [], []
-    for k, film in enumerate(films):
-        page = film.page
-        rgb, times = film.read(v["watch"])
-        if not times:
-            unseen.append(f"screen {k + 1} gave no frame")
-        if len(times) < 2:
-            continue
-        kinds = records.transitions(rgb, v)
-        for f in records.flash_faults(kinds, times, CELL_PX, v):
-            x, y, w, h = f["box"]
-            faults.append(
-                records.fault(
-                    "flash",
-                    page.evaluate(point, [x + w / 2, y + h / 2]),
-                    f"{f['kind']} flashing: {f['transitions']} transitions within one second from "
-                    f"{f['from_s']:.1f} s, over {f['share']:.0%} of the {v['field_w']:.0f}x{v['field_h']:.0f} px field at {x},{y} "
-                    f"(screen {k + 1})",
-                    f"flash at most {v['flashes']:.0f} times in any second, or keep the flashing under "
-                    f"{v['share']:.0%} of a {v['field_w']:.0f}x{v['field_h']:.0f} px field",
+        for k, film in enumerate(films, first):
+            page = film.page
+            rgb, times = film.read(v["watch"])
+            if not times:
+                unseen.append(f"screen {k + 1} gave no frame")
+            if film.blocked(v["watch"]):
+                unseen.append(f"screen {k + 1} was blocked through its film")
+            if len(times) < 2:
+                continue
+            kinds = records.transitions(rgb, v)
+            for f in records.flash_faults(kinds, times, CELL_PX, v):
+                x, y, w, h = f["box"]
+                faults.append(
+                    records.fault(
+                        "flash",
+                        page.evaluate(point, [x + w / 2, y + h / 2]),
+                        f"{f['kind']} flashing: {f['transitions']} transitions within one second from "
+                        f"{f['from_s']:.1f} s, over {f['share']:.0%} of the {v['field_w']:.0f}x{v['field_h']:.0f} px field at {x},{y} "
+                        f"(screen {k + 1})",
+                        f"flash at most {v['flashes']:.0f} times in any second, or keep the flashing under "
+                        f"{v['share']:.0%} of a {v['field_w']:.0f}x{v['field_h']:.0f} px field",
+                    )
                 )
-            )
-        if "flicker" not in values:
-            continue
-        steady, sliding = records.flickers(kinds, times, CELL_PX, v)
-        under = records.with_label(records.UNDER_JS, page_reading.LABEL_JS)
-        with sheets.held_css(page, "* { pointer-events: auto !important; }"):
-            for flicker in steady:
-                names = page.evaluate(under, flicker["points"])
-                flickers += records.flicker_faults(flicker, names, k + 1, v)
-            if sliding:
-                passed.append(
-                    f"{page_reading.listed(page.evaluate(under, sliding))} on screen {k + 1}"
-                )
+            if "flicker" not in values:
+                continue
+            steady, sliding = records.flickers(kinds, times, CELL_PX, v)
+            under = records.with_label(records.UNDER_JS, page_reading.LABEL_JS)
+            with sheets.held_css(page, "* { pointer-events: auto !important; }"):
+                for flicker in steady:
+                    names = page.evaluate(under, flicker["points"])
+                    flickers += records.flicker_faults(flicker, names, k + 1, v)
+                if sliding:
+                    passed.append(
+                        f"{page_reading.listed(page.evaluate(under, sliding))} on screen {k + 1}"
+                    )
+        for film in films:
+            film.page.context.close()
     out = {"flash": records.Answer(faults, True, "; ".join(unseen) or None)}
     if "flicker" in values:
         why = list(unseen)

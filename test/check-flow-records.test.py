@@ -1609,6 +1609,37 @@ class Pause(unittest.TestCase):
         )
 
 
+def screens(n):
+    return f"<div style='height:calc({n}00vh - 16px)'></div>"
+
+
+def strobing(where):
+    return (
+        f"<div id=s style='position:absolute;left:0;{where};width:100vw;height:100vh'></div>"
+        "<script>let on = 0; setInterval(() => { document.getElementById('s').style.background"
+        " = (on ^= 1) ? 'black' : 'white' }, 50)</script>"
+    )
+
+
+# measured, #1031: blocked so, a film holds one or two frames, as a still page's does
+BLOCK_JS = """(where) => {
+  if (scrollY >= where) setTimeout(() => {
+    const end = performance.now() + 2500;
+    while (performance.now() < end) {}
+  }, 30);
+}"""
+
+
+def blocked_from_screen(n):
+    start = flow._Film.start
+
+    def then_block(film, seconds):
+        start(film, seconds)
+        film.page.evaluate(BLOCK_JS, (n - 1) * film.page.viewport_size["height"])
+
+    return unittest.mock.patch.object(flow._Film, "start", then_block)
+
+
 class Filmed(unittest.TestCase):
     def test_a_filmed_record_is_kept_from_the_ones_run_side_by_side_901(self):
         checks = [flow.motion_base_check, flow.flash_check, flow.drag_check]
@@ -1617,27 +1648,38 @@ class Filmed(unittest.TestCase):
             ([flow.flash_check], [flow.motion_base_check, flow.drag_check]),
         )
 
-    def still_answers(self, browser, paint=""):
+    def filmed(self, browser, html):
         at = types.SimpleNamespace(
-            url=f"data:text/html,<p>still</p>{paint}",
-            timeout=flow.runner.LOAD_TIMEOUT_MS,
+            url=f"data:text/html,{html}", timeout=flow.runner.LOAD_TIMEOUT_MS
         )
-        lines = [line for line in LINES if line.mode in ("flash", "flicker")]
         open_page = flow.Opener(browser, at)
         got = flow.flash_check(open_page, at, V, None)
         open_page.close()
+        return got
+
+    def answered(self, got):
+        lines = [line for line in LINES if line.mode in ("flash", "flicker")]
         return records.answers(lines, got)
+
+    def still_answers(self, browser, html=""):
+        return self.answered(self.filmed(browser, f"<p>still</p>{html}"))
 
     def test_a_page_with_no_flashing_passes_with_or_without_a_late_paint_922_paired_with_the_fault_page_names_every_plant(
         self,
     ):
         late = f"<script>setTimeout(() => {{ document.body.style.background = 'silver' }}, {LATE_PAINT_MS})</script>"
         with flow.runner.chromium() as browser:
-            for paint in ("", late):
+            for paint in ("", late, screens(8)):
                 with self.subTest(paint=paint):
                     self.assertEqual(
                         set(self.still_answers(browser, paint).values()), {"pass"}
                     )
+
+    def test_the_unblocked_stretch_of_a_film_ends_at_a_gap_1031_paired_with_a_page_blocked_through_its_film(
+        self,
+    ):
+        ticks = [0, 400, 800, 1600, 2000, 2400, 2800]
+        self.assertEqual(flow._unblocked_ms(ticks, 2000), 800)
 
     def test_a_screen_that_gave_no_frame_is_not_judged_922_paired_with_a_page_with_no_flashing_passes(
         self,
@@ -1647,6 +1689,31 @@ class Filmed(unittest.TestCase):
         )
         with flow.runner.chromium() as browser, unfilmed:
             self.assertEqual(set(self.still_answers(browser).values()), {"not judged"})
+
+    def test_a_page_flashing_only_on_its_eighth_screen_fails_1031_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        with flow.runner.chromium() as browser:
+            got = self.filmed(browser, screens(8) + strobing("top:700vh"))
+        self.assertEqual(self.answered(got)["vault.flash-limit"], "fail")
+        self.assertIn("(screen 8)", got["flash"].faults[0]["detail"])
+
+    def test_a_page_blocked_through_its_film_is_not_judged_1031_paired_with_a_page_with_no_flashing_passes(
+        self,
+    ):
+        with flow.runner.chromium() as browser, blocked_from_screen(1):
+            got = self.filmed(browser, strobing("top:0"))
+        self.assertNotIn("pass", self.answered(got).values())
+        self.assertIn("screen 1 was blocked", got["flash"].unmet)
+        self.assertIn("screen 1 was blocked", got["flicker"].unmet)
+
+    def test_a_fault_on_one_screen_outweighs_a_blocked_film_on_another_1031_paired_with_a_page_blocked_through_its_film(
+        self,
+    ):
+        with flow.runner.chromium() as browser, blocked_from_screen(2):
+            got = self.filmed(browser, screens(2) + strobing("top:0"))
+        self.assertEqual(self.answered(got)["vault.flash-limit"], "fail")
+        self.assertIn("screen 2 was blocked", got["flash"].unmet)
 
 
 if __name__ == "__main__":
