@@ -1,5 +1,6 @@
 import base64
 import concurrent.futures
+import functools
 import contextlib
 import io
 import itertools
@@ -916,45 +917,46 @@ PAUSE_TIMEOUT_S = 240  # guess, #760: its 11 jobs measured 27 to 34 s in all
 SCRATCH = tempfile.TemporaryDirectory()
 FUTURES = {}
 PAUSE_RUN = os.path.basename(PAUSE_HELPER)
+POOL = concurrent.futures.ThreadPoolExecutor(PARALLEL)
 
 
-def start_runs():
-    if not FUTURES:
-        runs = page_runs(SCRATCH.name)
-
-        def page(name):
-            fixture, *extra = runs[name]
-            return run(
-                fixture,
-                os.path.join(SCRATCH.name, name),
-                *extra,
-                **PAGE_OPTIONS.get(name, {}),
-            )
-
-        def pause():
-            return child.run(
-                [sys.executable, PAUSE_HELPER, json.dumps(PAUSE_JOBS)],
-                timeout=PAUSE_TIMEOUT_S,
-            )
-
-        longest = ["fault", "clean"]
-        pool = concurrent.futures.ThreadPoolExecutor(PARALLEL)
-        for name in longest:
-            FUTURES[name] = pool.submit(page, name)
-        FUTURES[PAUSE_RUN] = pool.submit(pause)
-        for name in runs:
-            if name not in longest:
-                FUTURES[name] = pool.submit(page, name)
-        pool.shutdown(wait=False)
-    return FUTURES
+@functools.cache
+def runs():
+    return page_runs(SCRATCH.name)
 
 
-def page_results():
-    return {
-        name: future.result()
-        for name, future in start_runs().items()
-        if name != PAUSE_RUN
-    }
+def page(name):
+    fixture, *extra = runs()[name]
+    return run(
+        fixture,
+        os.path.join(SCRATCH.name, name),
+        *extra,
+        **PAGE_OPTIONS.get(name, {}),
+    )
+
+
+def pause():
+    return child.run(
+        [sys.executable, PAUSE_HELPER, json.dumps(PAUSE_JOBS)],
+        timeout=PAUSE_TIMEOUT_S,
+    )
+
+
+def started(name):
+    if name not in FUTURES:
+        job = (pause,) if name == PAUSE_RUN else (page, name)
+        FUTURES[name] = POOL.submit(*job)
+    return FUTURES[name]
+
+
+DONE = child.Fetched(lambda name: started(name).result())
+
+
+def setUpModule():
+    longest = ("fault", "clean", PAUSE_RUN)
+    rest = [n for n in runs() if n not in longest]
+    for name in child.wanted((*longest, *rest)):
+        started(name)
 
 
 def tearDownModule():
@@ -965,13 +967,8 @@ def tearDownModule():
 
 
 class Pages(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        cls.runs = page_results()
-        cls.fault, cls.clean = cls.runs["fault"], cls.runs["clean"]
-
     def test_the_fault_page_names_every_plant(self):
-        code, got, out = self.fault
+        code, got, out = DONE["fault"]
         self.assertEqual(code, 1, out)
         self.assertEqual(set(got), set(PLANTS))
         for rid, subjects in PLANTS.items():
@@ -984,7 +981,7 @@ class Pages(unittest.TestCase):
                     )
 
     def test_the_fault_page_prints_each_fault_with_its_way_out(self):
-        _, got, out = self.fault
+        _, got, out = DONE["fault"]
         for rid, fixes in FIXES.items():
             with self.subTest(record=rid):
                 printed = [
@@ -1001,7 +998,7 @@ class Pages(unittest.TestCase):
 
     def test_the_fault_page_names_each_carousel_fault(self):
         details = " | ".join(
-            f["detail"] for f in self.fault[1]["vault.carousel-timing"]["faults"]
+            f["detail"] for f in DONE["fault"][1]["vault.carousel-timing"]["faults"]
         )
         for part in (
             "at phone width",
@@ -1014,7 +1011,7 @@ class Pages(unittest.TestCase):
                 self.assertIn(part, details)
 
     def test_the_clean_page_names_nothing(self):
-        code, got, out = self.clean
+        code, got, out = DONE["clean"]
         self.assertEqual(code, 0, out)
         for rid in PLANTS:
             with self.subTest(record=rid):
@@ -1023,27 +1020,27 @@ class Pages(unittest.TestCase):
     def test_scrolling_a_card_under_the_pointer_is_no_move_of_its_own_478_paired_with_the_clean_page_names_nothing(
         self,
     ):
-        _, got, out = self.fault
+        _, got, out = DONE["fault"]
         self.assertEqual(got["vault.drag-release"]["not_judged"], [], out)
 
     def test_late_input_is_not_read_into_the_clean_pages_fling_478_510_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["late"]
+        code, got, out = DONE["late"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.drag-release"]["answer"], "pass", out)
 
     def test_a_settle_from_rest_on_the_projected_snap_passes_the_script_428_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["rest"]
+        code, got, out = DONE["rest"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.drag-release"]["answer"], "pass", out)
 
     def test_a_card_following_the_pointer_late_is_read_at_its_held_rest_730_paired_with_test_a_settle_from_rest_on_the_projected_snap_passes_the_script_428_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["lag"]
+        code, got, out = DONE["lag"]
         self.assertEqual(code, 1, out)
         faults = got["vault.drag-release"]["faults"]
         self.assertTrue(any(".lag-card" in f["subject"] for f in faults), out)
@@ -1051,7 +1048,7 @@ class Pages(unittest.TestCase):
     def test_a_drift_the_scroll_starts_late_is_read_once_it_settles_750_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["drift"]
+        code, got, out = DONE["drift"]
         self.assertEqual(code, 1, out)
         faults = got["vault.parallax"]["faults"]
         self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)
@@ -1059,7 +1056,7 @@ class Pages(unittest.TestCase):
     def test_a_drift_a_timer_starts_after_the_scroll_is_read_once_it_has_run_762_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["timer"]
+        code, got, out = DONE["timer"]
         self.assertEqual(code, 1, out)
         faults = got["vault.parallax"]["faults"]
         self.assertTrue(any("h2.drift" in f["subject"] for f in faults), out)
@@ -1067,14 +1064,14 @@ class Pages(unittest.TestCase):
     def test_a_snap_a_timer_scrolls_is_no_drift_762_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["snap"]
+        code, got, out = DONE["snap"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.parallax"]["faults"], [], out)
 
     def test_a_pages_own_timer_loop_is_no_drift_762_paired_with_the_fault_page_names_every_plant(
         self,
     ):
-        code, got, out = self.runs["ticker"]
+        code, got, out = DONE["ticker"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.parallax"]["faults"], [], out)
 
@@ -1125,7 +1122,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_a_cancelled_key_and_touch_scroll_fail(self):
-        code, got, out = self.runs["keys"]
+        code, got, out = DONE["keys"]
         self.assertEqual(code, 1, out)
         details = " | ".join(f["detail"] for f in got["vault.native-scroll"]["faults"])
         self.assertIn("cancels the Page Down (keydown PageDown)", details)
@@ -1133,12 +1130,12 @@ class Pages(unittest.TestCase):
         self.assertNotIn("wheel", details)
 
     def test_a_touch_on_a_part_that_pans_itself_is_not_judged(self):
-        code, got, out = self.runs["map"]
+        code, got, out = DONE["map"]
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.native-scroll"]["faults"], [])
 
     def test_a_carousel_read_narrower_than_its_phone_width_is_not_judged(self):
-        _, got, out = self.runs["narrow"]
+        _, got, out = DONE["narrow"]
         self.assertEqual(
             got["vault.carousel-timing"]["not_judged"],
             [
@@ -1150,13 +1147,13 @@ class Pages(unittest.TestCase):
     def test_a_late_read_of_one_frame_edge_still_passes_the_clean_carousel_697_paired_with_test_a_carousel_built_after_load_is_still_timed_697(
         self,
     ):
-        code, got, out = self.runs["late-edge"]
+        code, got, out = DONE["late-edge"]
         self.assertIn("late edge planted", out)
         self.assertEqual(code, 0, out)
         self.assertEqual(got["vault.carousel-timing"]["answer"], "pass", out)
 
     def test_a_carousel_built_after_load_is_still_timed_697(self):
-        code, got, out = self.runs["late-built"]
+        code, got, out = DONE["late-built"]
         self.assertEqual(code, 1, out)
         self.assertIn(
             "holds a 2-word frame 2.0 s",
@@ -1165,7 +1162,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_a_carousel_turned_by_a_smooth_scroll_is_timed_696(self):
-        code, got, out = self.runs["smooth"]
+        code, got, out = DONE["smooth"]
         self.assertEqual(code, 1, out)
         self.assertIn(
             "holds a 2-word frame 2.0 s",
@@ -1174,7 +1171,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_a_script_animation_a_slow_screen_still_runs_fails(self):
-        code, got, out = self.runs["slow"]
+        code, got, out = DONE["slow"]
         self.assertEqual(code, 1, out)
         self.assertEqual(
             [f["subject"] for f in got["vault.slow-update"]["faults"]], ["div.pulse"]
@@ -1182,7 +1179,7 @@ class Pages(unittest.TestCase):
         self.assertIn("Fix: skip it where matchMedia('(update: slow)') matches.", out)
 
     def subjects(self, name, rid):
-        _, got, out = self.runs[name]
+        _, got, out = DONE[name]
         return [f["subject"].split(" > ")[-1] for f in got[rid]["faults"]], out
 
     def test_a_length_held_in_a_custom_property_is_read_945(self):
@@ -1224,7 +1221,7 @@ class Pages(unittest.TestCase):
     def test_a_long_loop_a_named_loop_that_never_stops_and_one_left_hidden_fail_945(
         self,
     ):
-        _, got, out = self.runs["access-fault"]
+        _, got, out = DONE["access-fault"]
         details = [f["detail"] for f in got["vault.loop-end"]["faults"]]
         self.assertEqual(
             details,
@@ -1237,7 +1234,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_an_entrance_hidden_without_script_or_without_its_animation_fails_945(self):
-        _, got, out = self.runs["access-fault"]
+        _, got, out = DONE["access-fault"]
         self.assertEqual(
             {
                 f["subject"].split(" > ")[-1].split(":")[0]: f["detail"]
@@ -1404,7 +1401,7 @@ class Pages(unittest.TestCase):
         self.assertIn("cannot match the selector(s) slot::slotted", out)
 
     def test_gated_moves_stopped_loops_and_script_set_starts_pass_945(self):
-        code, got, out = self.runs["access-clean"]
+        code, got, out = DONE["access-clean"]
         self.assertEqual(code, 0, out)
         self.assertEqual({r["answer"] for r in got.values()}, {"pass"}, out)
 
@@ -1453,7 +1450,7 @@ class Pages(unittest.TestCase):
             },
             out,
         )
-        _, got, _ = self.runs["flicker"]
+        _, got, _ = DONE["flicker"]
         details = " | ".join(
             f["detail"] for f in got["vault.flicker-contrast"]["faults"]
         )
@@ -1466,13 +1463,9 @@ class Pages(unittest.TestCase):
 class Pause(unittest.TestCase):
     TRIED = "changes what it shows more than 5 s after the page's load, and none of the 1 control(s) named for pausing it stops it, clicked; no carousel was declared, so whether the change shows cannot be told"
 
-    @classmethod
-    def setUpClass(cls):
-        cls.done = start_runs()[PAUSE_RUN].result()
-
     def read(self, name):
-        self.assertEqual(self.done.returncode, 0, self.done.stderr)
-        got = json.loads(self.done.stdout)[name]
+        self.assertEqual(DONE[PAUSE_RUN].returncode, 0, DONE[PAUSE_RUN].stderr)
+        got = json.loads(DONE[PAUSE_RUN].stdout)[name]
         self.assertNotIn("error", got, got.get("error"))
         return got
 

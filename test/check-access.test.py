@@ -125,7 +125,7 @@ KEYS = {
 }
 SCRATCH = tempfile.TemporaryDirectory()
 REFUSED = ("covered", "resting-faint")
-DONE = {}
+DONE = child.Fetched(lambda name: check(name))
 READS = []
 
 
@@ -139,12 +139,13 @@ def setUpModule():
     try:
         lanes = lane_width.width(os.environ, runner.free_mb())
         with concurrent.futures.ThreadPoolExecutor(lanes) as pool:
-            runs = [pool.submit(check, name) for name in RUNS]
-            for read in READS:
+            names = child.wanted(RUNS)
+            runs = [pool.submit(check, name) for name in names]
+            for read in child.wanted(READS):
                 read.future = pool.submit(read.run)
     finally:
         prelude.CLOCK = wall
-    DONE.update(zip(RUNS, (run.result() for run in runs), strict=True))
+    DONE.update(zip(names, (run.result() for run in runs), strict=True))
 
 
 RUN_S, ARGUMENT_RUN_S = 600, 120  # guess, #189

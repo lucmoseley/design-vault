@@ -21,5 +21,3 @@ if (require.main === module) {
   const seconds = new Map(units.filter(([, s]) => s !== undefined));
   for (const unit of planShard(units.map(([u]) => u), seconds, Number(k), Number(n))) console.log(unit);
 }
-
-module.exports = { unitsOf };

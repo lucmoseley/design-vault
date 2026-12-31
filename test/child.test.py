@@ -632,6 +632,75 @@ class Free(unittest.TestCase):
 if __name__ == "__main__":
     child.main(workers={workers})
 """
+WANTED_MODULE = """
+import functools, sys, unittest
+sys.path.insert(0, {here!r})
+import child
+
+RUNS = ("built", "direct", "helper", "method", "table", "unread", "wrapped")
+TABLE = {{"table": 1}}
+
+
+def fetch(name):
+    with open({log!r}, "a", encoding="utf8") as fh:
+        print(name, file=fh)
+    return name
+
+
+DONE = child.Fetched(fetch)
+
+
+def setUpModule():
+    for name in child.wanted(RUNS):
+        if name != "built":
+            DONE[name]
+    with open({log!r}, "a", encoding="utf8") as fh:
+        print("--", file=fh)
+
+
+def helper():
+    return DONE["helper"]
+
+
+def reading(name):
+    def wrap(test):
+        @functools.wraps(test)
+        def case(self):
+            return test(self, name)
+
+        return case
+
+    return wrap
+
+
+class Cases(unittest.TestCase):
+    def own(self):
+        return DONE["method"]
+
+    def test_a(self):
+        DONE["direct"]
+
+    def test_b(self):
+        helper()
+
+    def test_c(self):
+        self.own()
+
+    def test_d(self):
+        for name in TABLE:
+            DONE[name]
+
+    @reading("wrapped")
+    def test_e(self, name):
+        DONE[name]
+
+    def test_f(self):
+        DONE["".join(("bu", "ilt"))]
+
+
+if __name__ == "__main__":
+    child.main()
+"""
 PASSED = [
     "Free.test_a",
     "Free.test_b",
@@ -702,14 +771,16 @@ class Warns(unittest.TestCase):
 
 
 class Workers(unittest.TestCase):
-    def spread(self, extra="", *names, workers=2, playwright=None):
+    def spread(
+        self, extra="", *names, workers=2, playwright=None, module=WORKERS_MODULE
+    ):
         with tempfile.TemporaryDirectory() as d:
             log, meet = os.path.join(d, "log"), os.path.join(d, "meet")
             os.mkdir(meet)
-            module = os.path.join(d, "cases.py")
-            with open(module, "w", encoding="utf8") as fh:
+            path = os.path.join(d, "cases.py")
+            with open(path, "w", encoding="utf8") as fh:
                 fh.write(
-                    WORKERS_MODULE.format(
+                    module.format(
                         here=HERE, log=log, meet=meet, extra=extra, workers=workers
                     )
                 )
@@ -719,7 +790,7 @@ class Workers(unittest.TestCase):
                 with open(os.path.join(info, "METADATA"), "w", encoding="utf8") as fh:
                     fh.write(f"Name: playwright\nVersion: {playwright}\n")
             done = subprocess.run(
-                [sys.executable, module, *names],
+                [sys.executable, path, *names],
                 capture_output=True,
                 text=True,
                 timeout=WORKERS_RUN_S,
@@ -839,21 +910,7 @@ class Workers(unittest.TestCase):
         self.assertNotIn("workers", done.stderr)
 
     def part(self, part, workers):
-        with tempfile.TemporaryDirectory() as d:
-            log, module = os.path.join(d, "log"), os.path.join(d, "cases.py")
-            with open(module, "w", encoding="utf8") as fh:
-                fh.write(PARTS_MODULE.format(here=HERE, log=log, workers=workers))
-            done = subprocess.run(
-                [sys.executable, module, f"--part={part}"],
-                capture_output=True,
-                text=True,
-                timeout=WORKERS_RUN_S,
-                check=False,
-            )
-            with contextlib.suppress(FileNotFoundError):
-                with open(log, encoding="utf8") as fh:
-                    return done, sorted(fh.read().splitlines())
-            return done, []
+        return self.spread("", f"--part={part}", workers=workers, module=PARTS_MODULE)
 
     def test_the_parts_of_a_suite_run_each_case_once_and_keep_a_fixture_class_whole_1005(
         self,
@@ -869,10 +926,35 @@ class Workers(unittest.TestCase):
                 )
                 self.assertEqual(second[1], ["Free.test_b"])
 
+    def test_a_part_launches_what_its_cases_read_and_the_rest_on_demand_1005(self):
+        with tempfile.TemporaryDirectory() as d:
+            log, path = os.path.join(d, "log"), os.path.join(d, "cases.py")
+            with open(path, "w", encoding="utf8") as fh:
+                fh.write(WANTED_MODULE.format(here=HERE, log=log))
+            for argv, ahead in (
+                ((), ["direct", "helper", "method", "table", "unread", "wrapped"]),
+                (("--part=1/2",), ["direct", "method", "wrapped"]),
+                (("--part=2/2",), ["helper", "table"]),
+            ):
+                with self.subTest(argv=argv):
+                    done = subprocess.run(
+                        [sys.executable, path, *argv],
+                        capture_output=True,
+                        text=True,
+                        timeout=WORKERS_RUN_S,
+                        check=False,
+                    )
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    with open(log, encoding="utf8") as fh:
+                        noted = fh.read().split()
+                    os.remove(log)
+                    late = [] if "1/2" in str(argv) else ["built"]
+                    self.assertEqual(noted, [*ahead, "--", *late], done.stderr)
+
     def test_a_part_holding_no_case_fails_1005(self):
         done, noted = self.part("4/4", 1)
         self.assertEqual(done.returncode, 1, done.stderr)
-        self.assertIn("--part=4/4 holds no case", done.stderr)
+        self.assertIn("--part=4/4 holds no case: name --part=k/n", done.stderr)
         self.assertEqual(noted, [])
 
 

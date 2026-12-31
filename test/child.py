@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import traceback
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -541,8 +542,69 @@ PART = re.compile(r"--part=([1-9]\d*)/([1-9]\d*)")
 
 
 def part_names(tests, k, n):
-    # #1005
     return [name for item in list(work_items(tests))[k - 1 :: n] for name in item]
+
+
+SELECTED = []
+
+
+class Fetched(dict):
+    def __init__(self, fetch):
+        super().__init__()
+        self.fetch = fetch
+
+    def __missing__(self, key):
+        self[key] = self.fetch(key)
+        return self[key]
+
+
+def held_by(obj):
+    if isinstance(obj, dict):
+        return () if isinstance(obj, Fetched) else (*obj, *obj.values())
+    if isinstance(obj, (tuple, list, set, frozenset)):
+        return obj
+    if isinstance(obj, types.CodeType):
+        return obj.co_consts
+    return ()
+
+
+def reached(cases, skip):
+    seen, strings = {}, set()
+    todo = [
+        (getattr(type(case), name), type(case))
+        for case in cases
+        for name in (case._testMethodName, "setUp", "setUpClass")
+    ]
+    while todo:
+        obj, cls = todo.pop()
+        obj = getattr(obj, "__func__", obj)
+        if isinstance(obj, str):
+            strings.add(obj)
+        elif obj is not skip and id(obj) not in seen:
+            seen[id(obj)] = obj
+            todo += [(held, cls) for held in held_by(obj)]
+            if isinstance(obj, types.FunctionType):
+                cells = [cell.cell_contents for cell in obj.__closure__ or ()]
+                todo += [(held, cls) for held in (obj.__code__, *cells)]
+            if isinstance(obj, types.CodeType):
+                names = sys.modules[cls.__module__].__dict__
+                todo += [(names[n], cls) for n in obj.co_names if n in names]
+                own = cls.__mro__[: cls.__mro__.index(unittest.TestCase)]
+                todo += [
+                    (k.__dict__[n], cls)
+                    for n in obj.co_names
+                    for k in own
+                    if n in k.__dict__
+                ]
+    return seen, strings
+
+
+def wanted(runs):
+    # #1005
+    if not SELECTED:
+        return list(runs)
+    seen, strings = reached(SELECTED, runs)
+    return [r for r in runs if (r in strings if isinstance(r, str) else id(r) in seen)]
 
 
 def main(*, workers=1, tests=None, **kwargs):
@@ -560,9 +622,13 @@ def main(*, workers=1, tests=None, **kwargs):
                 tests = loader.loadTestsFromModule(module)
             if part:
                 names = part_names(tests, int(part[1]), int(part[2]))
-                if not names:
-                    sys.exit(f"test/child.py: {argv[1]} holds no case")
+                if int(part[1]) > int(part[2]) or not names:
+                    sys.exit(
+                        f"test/child.py: {argv[1]} holds no case: "
+                        "name --part=k/n with k at most n and n at most the suite's cases"
+                    )
                 tests = loader.loadTestsFromNames(names, module)
+                SELECTED[:] = cases(tests)
                 argv = [argv[0], *names]
             if workers > 1:
                 sys.exit(spread(module, workers, tests))
