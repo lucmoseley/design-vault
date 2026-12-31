@@ -12,11 +12,9 @@
   .full { background: #ffe }
   .light { background: rgba(255, 255, 255, .1) }
   .pseudo::after { content: ""; position: absolute; inset: 0; background: rgba(255, 255, 238, .9) }
-  .card a { color: #222 }
   .card a::after { content: ""; position: absolute; inset: 0 }
   .stretched::after { content: ""; position: absolute; inset: 0 }
-  main { position: relative; display: flow-root; height: 3000px }
-  .over-main { position: absolute; top: 0; right: 0 }
+  main { display: flow-root; height: 3000px }
   .barred { position: absolute; top: calc(100vh - 44px); left: 16px }
   .bar { position: fixed; bottom: 0; left: 0; right: 0; height: 96px; background: #0a3542 }
   .low .veil { position: static; grid-area: 1 / 1 }
@@ -36,7 +34,7 @@
   .fill::before { content: ""; position: absolute; inset: 0; background: #14532d; z-index: -1 }
   .dim { background: rgba(0, 0, 0, .06) }
   .yellow { background: #ffe600; mix-blend-mode: multiply }
-  .tint { color: #595959; font-size: 16px }
+  .tint { color: #595959 }
   .off button { position: absolute; inset: 0; width: 100%; border: 0; background: #ffe; color: #222; font: inherit; text-align: left; padding: 0 }
 </style>
 <main>
@@ -57,7 +55,6 @@
   <p class="barred">&#127881;</p>
   <section class="low"><p class="below">Washed below the fold</p><div class="veil nine"></div></section>
 </main>
-<header class="over-main">A header over the page</header>
 <div class="drawer" role="dialog" aria-modal="true" aria-label="Menu"></div>
 <div class="bar"></div>
 </html>
