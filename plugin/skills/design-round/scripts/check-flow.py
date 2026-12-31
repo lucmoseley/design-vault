@@ -812,7 +812,7 @@ def parallax_check(open_page, at, values, phone):
     started = time_ms()
     down = sweep(stops, "down")
     page.evaluate("(p) => { window.__phase = p; window.__ran.idle = {}; }", "idle")
-    page.wait_for_timeout(time_ms() - started + sum(d["skipped"] for d in down))
+    page.wait_for_timeout(time_ms() - started)
     sweep(stops[::-1], "up")
     sweep(stops, "again")
     first, again = records.replays(page.evaluate("() => window.__ran"))

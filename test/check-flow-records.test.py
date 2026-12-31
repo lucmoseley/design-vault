@@ -518,53 +518,6 @@ class Sweeps(unittest.TestCase):
             self.assertGreaterEqual(dwelt - stopped, dwell)
         self.assertLess(clock[0], 2 * dwell + 6 * stop)
 
-    def test_a_parallax_stop_finishes_motion_the_scroll_started_1017(self):
-        html = (
-            "<style>p{transition:opacity 30s}.on{opacity:0}body{height:3000px}</style>"
-            "<p>x</p><script>addEventListener('scroll',()=>"
-            "document.querySelector('p').classList.add('on'))</script>"
-        )
-        with flow.runner.chromium() as browser:
-            page = browser.new_page()
-            page.add_init_script(records.TIMERS_INIT)
-            page.goto("data:text/html," + html)
-            page.evaluate("() => { window.__tracked = []; }")
-            [stop] = page.evaluate(records.SWEEP_JS, [[100], "down", 3000])
-            opacity = page.evaluate(
-                "() => getComputedStyle(document.querySelector('p')).opacity"
-            )
-        self.assertEqual(opacity, "0")
-        self.assertGreater(stop["skipped"], 1500)
-
-    def test_the_idle_covers_the_waits_the_first_sweep_skipped_1017(self):
-        waited = []
-
-        class Page:
-            def evaluate(self, js, arg=None):
-                if js == records.SWEEP_JS:
-                    return [{"y": y, "tops": [], "skipped": 700} for y in arg[0]]
-                if js == "() => window.__ran":
-                    return {"down": {}, "again": {}}
-                if "TRACK" in js or "__tracked" in js:
-                    return [{"kind": "image", "label": "img"}] if arg else []
-                return 200 if "scrollHeight" in js else None
-
-            def wait_for_timeout(self, ms):
-                waited.append(ms)
-
-        def sweep_of(js, arg=None):
-            got = Page.evaluate(page, js, arg)
-            for stop in got if js == records.SWEEP_JS else ():
-                stop["tops"] = [None]
-            return got
-
-        page = Page()
-        page.evaluate = sweep_of
-        flow.parallax_check(
-            lambda *a, **k: page, types.SimpleNamespace(viewport_size={}), V, None
-        )
-        self.assertGreaterEqual(sum(waited), 3 * 700)
-
 
 def strobe(hz, *, seconds=2, size=(48, 64), fps=60, colours=((0, 0, 0), (1, 1, 1))):
     t = np.arange(0, seconds, 1 / fps)

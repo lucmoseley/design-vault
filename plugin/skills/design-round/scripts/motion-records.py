@@ -736,26 +736,18 @@ TIMERS_INIT = r"""
 
 # #750
 SETTLE_JS = r"""
-async (cap, before, after, finish) => {
+async (cap, before, after) => {
   const frame = () => new Promise((r) => requestAnimationFrame(() => r()));
   await frame(); await frame();
   const end = performance.now() + cap;
   if (after) await after(end, frame);
   const started = before && document.getAnimations().filter((a) => !before.has(a));
-  const busy = () => (started || document.getAnimations()).filter((a) => a.playState === 'running' &&
-    a.timeline === document.timeline && Number.isFinite(a.effect.getComputedTiming().endTime));
-  let skipped = 0;
-  if (finish) {
-    const ahead = busy().filter((a) => a.playbackRate > 0);
-    for (const a of ahead) {
-      const left = (a.effect.getComputedTiming().endTime - a.currentTime) / a.playbackRate;
-      skipped = Math.max(skipped, Math.min(left, end - performance.now()));
-      a.finish();
-    }
-    if (ahead.length) await frame();
+  while (performance.now() < end) {
+    const busy = (started || document.getAnimations()).some((a) => a.playState === 'running' &&
+      a.timeline === document.timeline && Number.isFinite(a.effect.getComputedTiming().endTime));
+    if (!busy) break;
+    await frame();
   }
-  while (performance.now() < end && busy().length) await frame();
-  return skipped;
 }
 """
 
@@ -817,8 +809,8 @@ SWEEP_JS = (
     const before = new Set(document.getAnimations());
     window.__timers.watch();
     scrollTo({ top: y, behavior: 'instant' });
-    const skipped = await settle(cap, before, window.__timers.wait, true);
-    out.push({ y: scrollY, tops: tops(), skipped });
+    await settle(cap, before, window.__timers.wait);
+    out.push({ y: scrollY, tops: tops() });
   }
   return out;
 }"""
