@@ -597,7 +597,7 @@ class TheClockStopsShortOfALeave(unittest.TestCase):  # #1067
             if again:
                 stops.extend(again["stops"])
                 raise StopIteration
-            return {"load": [5000], "leaving": {"gone": 1805000}}
+            return dict(load=[5000], leaving={"gone": 1805000})
 
         line = types.SimpleNamespace(value={"warn": 20000, "horizon": 60000})
         with (
