@@ -202,4 +202,4 @@ Neither `plugin/.claude-plugin/plugin.json` nor the marketplace entry carries a 
 
 ## License
 
-The code is MIT © Chase (Chase AI) — see [LICENSE](LICENSE). Both image sets in `images/` — Chase's screenshots and the Manta references — are third-party: all rights to those designs remain with their creators, and no licence to them is held. This vault is private and never redistributes `images/`.
+The code is MIT © Chase (Chase AI) — see [LICENSE](LICENSE). Both image sets in `images/` — Chase's screenshots and the Manta references — are third-party: all rights to those designs remain with their creators, and no licence to them is held. This repo is public and includes both image sets.

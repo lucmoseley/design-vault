@@ -11,7 +11,7 @@
 
 ## Project
 
-design-vault — the founder's private design vault: the portable design method as the `design-vault` Claude Code plugin (`plugin/`) and one inspiration library (`data/gallery.json`, `images/`) serving every project the founder designs, seeded from `cth9191/taste-vault`. Founder: Luc Moseley.
+design-vault — the founder's design vault: the portable design method as the `design-vault` Claude Code plugin (`plugin/`) and one inspiration library (`data/gallery.json`, `images/`) serving every project the founder designs, seeded from `cth9191/taste-vault`. Founder: Luc Moseley.
 State: being built — the build order is the spec lucmoseley/mantahostels#3631.
 
 ## Ground truth
