@@ -31,6 +31,8 @@ STROKE_REACH = STROKE_PX + 1
 BLEND_PX = 1
 # guess, #164; one pixel beside a glyph drew 7 apart in two shots of a still page under load, #756
 PAINT_NOISE = 8
+# guess, #1048
+ROUNDING = 1
 # guess, #257
 OWN_COLOUR = 8
 # guess, #163
@@ -186,10 +188,35 @@ def pixels(shot, rect):
     return window(shot, rect).reshape(-1, 3).astype(float)
 
 
-def ink_mask(back, black, white):
+def ink_layer(back, black, white):
     if not back.shape == black.shape == white.shape:
-        return _paired(back, back, lambda a, _: np.ones(a.shape[:2], dtype=bool))
-    return _paired(black, white, changed)
+        return _paired(back, back, lambda a, _: _layer(a * 0, a * 0 + 255))
+    return _paired(black, white, _layer)
+
+
+def _layer(black, white):
+    share = np.abs(white.astype(int) - black)
+    return np.dstack([black, share.astype(np.uint8)])
+
+
+def inked(layer):
+    return (layer[..., 3:] > PAINT_NOISE).any(axis=-1)
+
+
+def _washed(layer, mask, opacity):
+    if not mask.size:
+        return mask, mask
+
+    def reach(share):
+        padded = np.pad(np.where(mask, share, 0), STROKE_REACH)
+        return _slide(padded, 2 * STROKE_REACH + 1, np.maximum)
+
+    washed = mask & (
+        reach(layer[..., 3:].max(axis=-1)).astype(int) < 255 * opacity - PAINT_NOISE
+    )
+    share = np.where(mask, layer[..., 3:].min(axis=-1), 0).astype(int)
+    near = reach(share).astype(int)
+    return mask & (~washed | (share >= near - ROUNDING)), washed
 
 
 def _paired(a, b, f):
@@ -210,18 +237,23 @@ def text_reading(shot, ink, text, floors, *, held=()):
             None,
         )
     *rgb, alpha = text["color"]
-    masks = [window(ink, r).reshape(-1) for r in text["rects"]]
+    layers = [window(ink, r) for r in text["rects"]]
+    masks = [inked(layer) for layer in layers]
     kept = [
-        m & ~_strokes(shot, r, rgb).reshape(-1)
-        for r, m in zip(text["rects"], masks, strict=True)
+        m & ~_strokes(shot, r, rgb) for r, m in zip(text["rects"], masks, strict=True)
     ]
     if any(k.any() for k in kept):
         masks = kept
     if not any(m.size for m in masks):
         return None, f"{text['subject']} lies off the screenshot", None
+    cover = text.get("cover")
+    if cover:
+        opacity = alpha / text["colorAlpha"] if text["colorAlpha"] else 0
+        read = [_washed(x, m, opacity) for x, m in zip(layers, masks, strict=True)]
+        masks = [m for m, _ in read]
     behind = np.concatenate(
-        [pixels(shot, r)[m] for r, m in zip(text["rects"], masks, strict=True)]
-    )
+        [window(shot, r)[m] for r, m in zip(text["rects"], masks, strict=True)]
+    ).astype(float)
     if not len(behind):
         # guess, #876: a glyph edge pixel half covered
         if 0 < alpha * 255 <= 2 * PAINT_NOISE:
@@ -230,8 +262,21 @@ def text_reading(shot, ink, text, floors, *, held=()):
                 f"{text['subject']} is drawn too faint for its glyphs to be told from redraw noise",
                 None,
             )
+        if cover:
+            return (
+                None,
+                f"{text['subject']} lies under {cover}, drawn so that none of its glyphs show",
+                None,
+            )
         return None, None, None
     seen = alpha * np.array(rgb, dtype=float) + (1 - alpha) * behind
+    if cover:
+        washed = np.concatenate([w[m] for m, w in read])
+        through = np.concatenate([x[m] for x, m in zip(layers, masks, strict=True)])
+        through = through[washed]
+        drawn = np.minimum(through[:, :3] + through[:, 3:] / 255 * rgb, 255)
+        own = text["colorAlpha"]
+        seen[washed] = own * drawn + (1 - own) * behind[washed]
     ratios = colour_space.contrast(seen, behind)
     worst = float(np.percentile(ratios, WORST_SHARE))
     need = floors.large if large(text["size"], text["weight"], floors) else floors.body
