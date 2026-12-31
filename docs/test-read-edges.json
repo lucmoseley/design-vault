@@ -477,6 +477,7 @@
 			"test/select-suites.test.js"
 		],
 		"rule-triggers.json": [
+			"test/ingest.test.js",
 			"test/rule-triggers.test.js"
 		],
 		"scripts/lib/resolve-core.js": [
