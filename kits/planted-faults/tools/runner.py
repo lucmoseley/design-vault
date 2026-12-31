@@ -45,7 +45,9 @@ WORK = pathlib.Path(
 ).resolve()
 MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 CONFINED = json.loads((VAULT / "confined-child.json").read_text())
-TIMEOUT = 40 * 60
+EFFORT = CONFINED[CONFINED.index("--effort") + 1]
+# #1024: 1,345 stored results, the longest run 104 s, the 95th percentile near 60 s
+TIMEOUT = 10 * 60
 # #238
 FIXROOT = WORK / "chain-work"
 META = json.load(open(ROOT / "packets/meta.json"))
@@ -328,13 +330,27 @@ def transcript_events(text):
             expected(e, "the line is skipped")
 
 
+def is_stored(folder, model):
+    done = folder / "result.json"
+    if not done.exists():
+        return False
+    stored = json.loads(done.read_text())
+    return stored.get("parsed") is not None and stored.get("model") == model
+
+
+def child_env():
+    # CLAUDE_CODE_EFFORT_LEVEL outranks --effort (#1024)
+    return {k: v for k, v in os.environ.items() if k != "CLAUDE_CODE_EFFORT_LEVEL"}
+
+
 def run_child(
     folder, prompt, expect, *, valid=None, model=None, look_first_check=False
 ):
     model = model or MODEL
     done = folder / "result.json"
-    if done.exists() and json.load(open(done)).get("parsed") is not None:
+    if is_stored(folder, model):
         return True
+    done.unlink(missing_ok=True)
     for attempt in (1, 2):
         if STOP.is_set():
             return False
@@ -343,6 +359,7 @@ def run_child(
             p = subprocess.run(
                 [claude_bin(), *CONFINED, "--model", model],
                 cwd=folder,
+                env=child_env(),
                 input=prompt,
                 capture_output=True,
                 text=True,
@@ -387,6 +404,7 @@ def run_child(
                     "turns": final.get("num_turns"),
                     "secs": round(time.time() - t0),
                     "model": model,
+                    "effort": EFFORT,
                     "attempt": attempt,
                 },
                 open(done, "w"),
@@ -405,7 +423,7 @@ def run_child(
 
 def critic_job(run, critic, cid, *, packet=None, settled=None):
     folder = WORK / f"runs/r{run}/{critic}/{cid}"
-    if not (folder / "result.json").exists():
+    if not is_stored(folder, MODEL):
         fill(folder, critic, packet or WORK / "packets" / NAME[cid])
         if settled is not None:
             (folder / "settled.md").write_text(settled)
@@ -580,7 +598,7 @@ def settled_text(passes):
 def fix_job(chain, step, findings):
     folder = chain / f"fix{step}"
     page = folder / "page"
-    if not (folder / "result.json").exists():
+    if not is_stored(folder, MODEL):
         page.mkdir(parents=True, exist_ok=True)
         src = chain / (f"fix{step - 1}/page/index.html" if step > 1 else "start.html")
         shutil.copy(src, page / "index.html")
@@ -593,6 +611,7 @@ def fix_job(chain, step, findings):
             {
                 "parsed": {"fixes": []},
                 "usage": None,
+                "model": MODEL,
                 "note": "no findings, nothing to fix",
             },
             open(folder / "result.json", "w"),
@@ -869,6 +888,10 @@ def not_made(load, cid, questions):
 def round_folder(run, load, n, group, *, critic):
     folder = WORK / f"rounds/r{run}/{load}/p{n}/{'-'.join(group)}/{critic}"
     gate = folder / "gate"
+    last = gate / "plain-round.json"
+    # gate-critics.py reuses the answer files it finds, whatever model wrote them
+    if last.exists() and json.loads(last.read_text())["model"] != MODEL:
+        shutil.rmtree(folder)
     gate.mkdir(parents=True, exist_ok=True)
     look = gate / f"look-{n}.txt"
     shutil.copy(lists_dir(load) / f"look-{n}.txt", look)
@@ -923,14 +946,14 @@ def gate_job(run, load, n, *, group):
     folders = {
         c: gate_folder(run, load, n, critic=c, group=group) for c in GATE_CRITICS
     }
-    if all((f / "result.json").exists() for f in folders.values()):
+    if all(is_stored(f, MODEL) for f in folders.values()):
         return True
     if STOP.is_set():
         return False
     env = {k: v for k, v in os.environ.items() if k not in ("KIT_WORK", "RECALL_WORK")}
     env.pop("CLAUDE_CODE_SESSION_ID", None)
     env["PLAIN_CRITIC_WORK"] = str(gate_children(load))
-    owed = {c: f for c, f in folders.items() if not (f / "result.json").exists()}
+    owed = {c: f for c, f in folders.items() if not is_stored(f, MODEL)}
     with ThreadPoolExecutor(len(owed)) as pool:
         jobs = [
             pool.submit(
@@ -985,7 +1008,8 @@ def gate_repeat(run, load, n, *, group, critic, out, env):
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy(folder / f"gate/look-{n}.txt", out / "look.txt")
     parsed = {"answers": answers, "clashes": said["clashes"], "by_hand": left}
-    (out / "result.json").write_text(json.dumps({"parsed": parsed}, indent=1))
+    stored = {"parsed": parsed, "model": MODEL, "effort": EFFORT}
+    (out / "result.json").write_text(json.dumps(stored, indent=1))
     return None, left
 
 

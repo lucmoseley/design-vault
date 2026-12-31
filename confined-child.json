@@ -12,5 +12,7 @@
   "--no-session-persistence",
   "--output-format",
   "stream-json",
-  "--verbose"
+  "--verbose",
+  "--effort",
+  "medium"
 ]
