@@ -251,7 +251,7 @@ class RedrawnOverlays(unittest.TestCase):  # #868
         (ov, *_) = overlay.find(page)
         return page, ov
 
-    def redrawn(self, query):
+    def check_redrawn_menu(self, query):
         for by in ("click", "keyboard"):
             with self.subTest(by=by):
                 page, ov = self.opened(query)
@@ -375,7 +375,7 @@ class RedrawnOverlays(unittest.TestCase):  # #868
         self.assertEqual((state["open"], state["gone"]), (False, True))
 
 
-REDRAWS = (
+REDRAW_QUERIES = (
     "redraws=whole",
     "redraws=whole&unnamed",
     "redraws=whole&renames",
@@ -386,16 +386,16 @@ REDRAWS = (
 )
 
 
-def _redrawn(query):
+def _menu_case(query):
     def test(self):
-        self.redrawn(query)
+        self.check_redrawn_menu(query)
 
     return test
 
 
-for query in REDRAWS:
-    name = "test_a_redrawn_menu_is_read_opened_and_closed_" + re.sub(r"\W+", "_", query)
-    setattr(RedrawnOverlays, name, _redrawn(query))
+for query in REDRAW_QUERIES:
+    name = "test_a_redrawn_menu_is_read_opened_and_closed_as_the_page_now_draws_it_"
+    setattr(RedrawnOverlays, name + re.sub(r"\W+", "_", query), _menu_case(query))
 
 
 class TrialUnderCallerOptions(unittest.TestCase):
