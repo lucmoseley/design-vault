@@ -637,46 +637,61 @@ import functools, sys, unittest
 sys.path.insert(0, {here!r})
 import child
 
-RUNS = ("built", "direct", "helper", "method", "table", "unread", "wrapped")
+RUNS = ("built", "classwide", "direct", "helper", "method", "table", "unread", "wrapped")
 TABLE = {{"table": 1}}
 
 
-def fetch(name):
+class Thing:
+    def __init__(self, name):
+        self.name = name
+
+
+THINGS = [Thing("used"), Thing("idle")]
+
+
+def note(line):
     with open({log!r}, "a", encoding="utf8") as fh:
-        print(name, file=fh)
+        print(line, file=fh)
+
+
+def fetch(name):
+    note(name)
     return name
 
 
-DONE = child.Fetched(fetch)
+DONE = child.Fetched(fetch, RUNS)
 
 
 def setUpModule():
     for name in child.wanted(RUNS):
         if name != "built":
             DONE[name]
-    with open({log!r}, "a", encoding="utf8") as fh:
-        print("--", file=fh)
+    for thing in child.wanted(THINGS):
+        note(thing.name)
+    note("--")
 
 
 def helper():
     return DONE["helper"]
 
 
-def reading(name):
+def reading(value):
     def wrap(test):
         @functools.wraps(test)
         def case(self):
-            return test(self, name)
+            return test(self, value)
 
         return case
 
     return wrap
 
 
-class Cases(unittest.TestCase):
+class Base(unittest.TestCase):
     def own(self):
         return DONE["method"]
 
+
+class Cases(Base):
     def test_a(self):
         DONE["direct"]
 
@@ -695,7 +710,22 @@ class Cases(unittest.TestCase):
         DONE[name]
 
     def test_f(self):
-        DONE["".join(("bu", "ilt"))]
+        self.assertIn(DONE["".join(("bu", "ilt"))], RUNS)
+        with self.assertRaises(KeyError):
+            DONE["".join(("ty", "po"))]
+
+    @reading(THINGS[0])
+    def test_g(self, thing):
+        self.assertEqual(thing.name, "used")
+
+
+class Classy(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        DONE["classwide"]
+
+    def test_h(self):
+        pass
 
 
 if __name__ == "__main__":
@@ -931,10 +961,11 @@ class Workers(unittest.TestCase):
             log, path = os.path.join(d, "log"), os.path.join(d, "cases.py")
             with open(path, "w", encoding="utf8") as fh:
                 fh.write(WANTED_MODULE.format(here=HERE, log=log))
-            for argv, ahead in (
-                ((), ["direct", "helper", "method", "table", "unread", "wrapped"]),
-                (("--part=1/2",), ["direct", "method", "wrapped"]),
-                (("--part=2/2",), ["helper", "table"]),
+            every = "classwide direct helper method table unread wrapped used idle"
+            for argv, ahead, late in (
+                ((), every, ["built"]),
+                (("--part=1/2",), "direct method wrapped used", []),
+                (("--part=2/2",), "classwide helper table", ["built"]),
             ):
                 with self.subTest(argv=argv):
                     done = subprocess.run(
@@ -948,8 +979,10 @@ class Workers(unittest.TestCase):
                     with open(log, encoding="utf8") as fh:
                         noted = fh.read().split()
                     os.remove(log)
-                    late = [] if "1/2" in str(argv) else ["built"]
-                    self.assertEqual(noted, [*ahead, "--", *late], done.stderr)
+                    self.assertEqual(noted, [*ahead.split(), "--", *late], done.stderr)
+                    self.assertEqual(
+                        "built launched late" in done.stderr, argv == ("--part=2/2",)
+                    )
 
     def test_a_part_holding_no_case_fails_1005(self):
         done, noted = self.part("4/4", 1)

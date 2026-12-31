@@ -57,7 +57,10 @@ PARALLEL = 4  # guess, #863
 REVIEWS_S = 3  # guess, #863
 SLOW_PAGE_S = 7  # guess, #863
 SCRATCH = tempfile.TemporaryDirectory()
-DONE = child.Fetched(lambda name: check_served(name) if name in SERVED else check(name))
+DONE = child.Fetched(
+    lambda name: check_served(name) if name in SERVED else check(name),
+    (*SERVED, *RUNS),
+)
 LOADS = {}
 
 
