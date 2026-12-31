@@ -1038,6 +1038,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/schemes-details.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/schemes-edge.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
