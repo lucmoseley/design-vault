@@ -4,11 +4,11 @@ When design-round §0's `node round-log.js` prints `calibration due`, three fres
 
 ## The critics' confinement
 
-Each critic is a headless `claude` session that `calibration-critic.js` starts with its working folder set to one round's folder of the packet, under the flags of its `CONFINED` array. So a critic reads its round's brief, gate list, copy bans, candidates and principles, and nothing else: no log, pick, ticket, other round's folder, shell or network. Never run a calibration critic as a subagent, or by any command but `calibration-critic.js`: a subagent can read the logs.
+Each critic is a headless `claude` session that `calibration-critic.js` starts with its working folder set to one round's folder of the packet, under the flags in `confined-child.json`. So a critic reads its round's brief, gate list, copy bans, candidates and principles, and nothing else: no log, pick, ticket, other round's folder, shell or network. Never run a calibration critic as a subagent, or by any command but `calibration-critic.js`: a subagent can read the logs.
 
 Every critic of a run must run on the Claude Code version and model the canary held on; the scorer refuses any other.
 
-**First held live:** 14 Oct 2026, on Claude Code 2.1.299 and claude-opus-5-5 (design-vault#168). Where the canary fails on a later version, no run goes ahead until the confinement is fixed.
+Where the canary fails on a later version, no run goes ahead until the confinement is fixed.
 
 ## The run
 
@@ -20,7 +20,7 @@ Every critic of a run must run on the Claude Code version and model the canary h
    - **copy bans**: the copy bans that round's critics were given (design-round §4, design-vault#232 Q2): the round folder's `gate/copy-bans.md`. Where it holds none, take them by §4's rule from the project's rules file and the files it sends copy to, as each stood at the round's tag, or write `none`.
    - **candidates**: one folder per candidate, holding only what that round's critic was shown of it: the image itself, or a page's slices, width-sweep screenshots and contact sheets, read from the round's tag (`git -C <project repo> show <tag>:<path>`). Never a report, the critic's or a script's.
 3. **The packet.** `node calibration-packet.js --manifest $run/manifest.json --out $run/packet`. Where it refuses, fix the source it names and build again; never edit the packet by hand.
-4. **The canary, then the critics.** `node calibration-critic.js --packet $run/packet --model <model> --answers $run/answers`, in the background. `<model>` is the one the rounds' critics ran on, the building session's model. It runs the canary first and no critic where it fails. Where it exits non-zero, tell the founder, quoting what it printed, and stop. Where this session's permission check refuses to start it, ask him to run the same command with `!`.
+4. **The canary, then the critics.** `node calibration-critic.js --packet $run/packet --model <model> --answers $run/answers`, in the background. `<model>` is the critics' model design-round [§4](../SKILL.md#4-judging) names. It runs the canary first and no critic where it fails. Where it exits non-zero, tell the founder, quoting what it printed, and stop. Where this session's permission check refuses to start it, ask him to run the same command with `!`.
 5. **The score.** `node calibration-score.js --manifest $run/manifest.json --packet $run/packet --answers $run/answers --where "<where>" --row $run/row.jsonl`. `<where>` is the session and date he is told the result in, or the comment's link where it is posted.
 6. **The log.** Append `$run/row.jsonl` to `data/calibration-log.jsonl`, run `node calibration-log.js`, and commit the log. Then delete `$run`.
 7. **The founder.** Tell him in this session, in plain words, what the score printed:

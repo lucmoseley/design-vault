@@ -182,3 +182,6 @@
 {"id":"R1005-1","issue":1005,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1005#issuecomment-8244187679","governs":[]}
 {"id":"R1013-1","issue":1013,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1013#issuecomment-8244482062","governs":["gate-critics.py"]}
 {"id":"R1017-1","issue":1017,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1017#issuecomment-8245608840","governs":["test/fixtures/flow/tier01-clean.html"]}
+{"id":"R1026-1","issue":1026,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1026#issuecomment-8247534716","governs":[]}
+{"id":"R1027-1","issue":1027,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1027#issuecomment-8247611712","governs":[]}
+{"id":"R1028-1","issue":1028,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1028#issuecomment-8247612789","governs":[]}

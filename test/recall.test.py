@@ -455,6 +455,39 @@ class Order(unittest.TestCase):
         kit.run("critics", "--critics", "O", "--jobs", "1")
 
 
+# #1024
+class Reuse(unittest.TestCase):
+    def test_a_run_on_another_model_asks_its_critics_again(self):
+        kit = Kit()
+        self.addCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.serve({"findings": []})
+        for model, asked in (("claude-a", 1), ("claude-a", 1), ("claude-b", 2)):
+            kit.env["CRITIC_MODEL"] = model
+            kit.run("critics", "--critics", "O", "--jobs", "1")
+            self.assertEqual(len(kit.called()), asked, model)
+
+    def test_a_scorer_folder_refuses_findings_worded_anew(self):
+        root = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        code = """
+import pathlib, sys
+import recall
+folder = pathlib.Path(sys.argv[1]) / "match"
+for text in ("a", "a", "b"):
+    recall.blind(folder, "findings", [{"src": "O#1", "fault": text}], seed="s")
+    print(text)
+"""
+        ran = subprocess.run(
+            [sys.executable, "-c", code, root],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONPATH": str(SCRIPT.parent)},
+        )
+        self.assertEqual(ran.stdout.split(), ["a", "a"], ran.stderr)
+        self.assertIn("scored other findings", ran.stderr)
+
+
 # #944
 class RuleCut(unittest.TestCase):
     def test_a_critic_that_starts_mid_cut_still_gets_every_rule(self):
