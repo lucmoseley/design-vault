@@ -194,3 +194,6 @@
 {"id":"R1055-1","issue":1055,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1055#issuecomment-8252584115","governs":[]}
 {"id":"R1038-1","issue":1038,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1038#issuecomment-8254526857","governs":[]}
 {"id":"R1038-2","issue":1038,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1038#issuecomment-8254589765","governs":["test/check-flow.test.py"],"supersedes":["R1038-1"]}
+{"id":"R1037-1","issue":1037,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1037#issuecomment-8255799940","governs":[]}
+{"id":"R1037-2","issue":1037,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1037#issuecomment-8255800837","governs":[]}
+{"id":"R1037-3","issue":1037,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1037#issuecomment-8255801632","governs":[]}
