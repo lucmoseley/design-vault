@@ -25,7 +25,7 @@ Read every comment on the brief's ticket. A round record is **blind** until its 
 4. **The newest round record is revealed and has no reply** → waiting for the brief delta. Tell the founder in this session that the critics' verdicts are on the record, and render nothing. Where the comment carrying his pick also wrote a delta, ask him in this session whether it stands now that he has read them. Where he says it does, that delta is the reply: go on to rules 5–7.
 5. **The reply stops the loop** → the stop step. Write the design record (§5), unless the ticket already carries it.
 6. **The reply is a `repair:` brief delta** → the repair shape. Render the next round from that delta, in a fresh session (§1c), using the matching repair prompt in [references/prompts.md](references/prompts.md).
-7. **Any other reply** → a later round. Render variants of the leader it names (§3), in a fresh session (§1c). If it names none, ask him in this session for one, and render nothing.
+7. **Any other reply** → a later round. Render variants of the leader it names, or else of his pick (§3), in a fresh session (§1c). Where neither names one, ask him in this session for one, and render nothing.
 
 **A motion or brand-art brief waits for the look.** Before its round one, read the project's rules file. Where the palette, the type or the overall look is marked open, render nothing: tell the founder in this session, and offer the identity round (§6) first. The one exception is his written ruling that this round is part of the identity round (lucmoseley/mmm-infra#16).
 
