@@ -1560,15 +1560,16 @@ class Sweep(unittest.TestCase):
             (3, 1, 1),
         )
 
-    def changed_mid_read(self, swaps_at, change, reads):
+    def changed_mid_read(self, changes_at, change, reads):
         page = f"""<!doctype html>
-<style>main * {{ width: 200px; font-size: 14px }} .dark {{ background: #000; color: #fff }}</style>
+<style>main * {{ width: 200px; font-size: 14px; color: #000 }}
+.dark {{ background: #000 }} .dark p {{ color: #fff }}</style>
 <body><main><p id="clock">10</p><p id="still">Text</p></main>
 <script>
   const found = document.querySelectorAll;
   let due = true;
   document.querySelectorAll = function (selector) {{
-    if (due && selector === '{swaps_at}') {{
+    if (due && selector === '{changes_at}') {{
       due = false;
       queueMicrotask(() => {{ {change} }});
     }}
@@ -1587,33 +1588,39 @@ class Sweep(unittest.TestCase):
         return [s.value for found in results for s in found.subjects]
 
     def test_a_node_the_page_swaps_mid_read_is_read_as_it_then_stands_975(self):
-        swap = "window.clock.outerHTML = window.clock.outerHTML;"
-        clock, still = (
-            "css:#clock | authored:font-size",
-            "css:#still | authored:font-size",
-        )
-        for name, swaps_at, reads in (
-            ("before the cascade", "#clock", [clock, still]),
-            ("within the cascade", "main *", [clock, still]),
-            ("read after one styled alike", "main *", [still, clock]),
-        ):
-            with self.subTest(name):
+        for elements in (["p"], ["#clock", "#still"]):
+            with self.subTest(elements):
                 self.assertEqual(
-                    self.changed_mid_read(swaps_at, swap, reads), ["14px", "14px"]
+                    self.changed_mid_read(
+                        "main *",
+                        "window.clock.outerHTML = window.clock.outerHTML;",
+                        [f"css:{at} | authored:font-size" for at in elements],
+                    ),
+                    ["14px", "14px"],
                 )
 
     def test_a_page_that_recolours_mid_read_is_read_in_one_of_its_states_975(self):
-        self.assertEqual(
-            self.changed_mid_read(
+        white_ink = "css:p where authored:color matches 255 | ground as oklch-l"
+        others = ["css:main | tag", "css:body | tag"]
+        for name, changes_at, read, wanted in (
+            (
+                "in a read with others",
                 "p",
-                "document.body.className = 'dark';",
-                [
-                    "css:p where ground as oklch-l = 1 | contrast",
-                    "css:main | tag",
-                ],
+                "css:p where ground as oklch-l = 1 | contrast",
+                [21, 21],
             ),
-            [21, 21, "main"],
-        )
+            ("before the cascade", "main", white_ink, [0, 0]),
+            ("within the cascade", ".dark p", white_ink, [0, 0]),
+        ):
+            with self.subTest(name):
+                self.assertEqual(
+                    self.changed_mid_read(
+                        changes_at,
+                        "document.body.className = 'dark';",
+                        [read, *others],
+                    ),
+                    [*wanted, "main", "body"],
+                )
 
     def test_the_same_length_is_judged_against_each_elements_own_text_size_975(self):
         with tempfile.TemporaryDirectory() as folder:

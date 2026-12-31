@@ -733,9 +733,8 @@ ROWS_JS = (
 const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
   (all ? els : els.filter((el) => unreadOf(el) || ((!exposed || window[exposed].has(el)) && drawn(el))));
 const overImages = new Map(), subjects = new Map();
-const rowsOf = (els, kept, { all, reads, groups, stash, places, lineEm, lineShare }, pooled) => {
+const rowsOf = (els, kept, { all, reads, groups, places, lineEm, lineShare }, pooled) => {
   const drawn = drawnTest();
-  if (stash) window[stash] = kept;
   const uid = (el) => {
     if (!el) return null;
     if (!el.__vaultUid) el.__vaultUid = window.__vaultUids = (window.__vaultUids || 0) + 1;
@@ -1481,30 +1480,14 @@ const answered = (cells, rest) => `{"cells":[${[...cells.keys()].join(',')}],${J
 """
 )
 
-ELEMENTS_JS = (
-    ROWS_JS
-    + r"""
-(els, want) => {
-  const { cells, pooled } = pool();
-  return answered(cells, rowsOf(els, keptOf(els, want), want, pooled));
-}
-"""
-)
-
-UNSTASH_JS = f"""() => {{
-  const els = window.{STASH} ?? [];
-  delete window.{STASH};
-  return [...els.keys()].filter((n) => !els[n].isConnected);
-}}"""
 SELECTIONS_JS = (
     ROWS_JS
     + r"""
-({ wants, stash }) => {
+(wants) => {
   if ([...document.querySelectorAll('*')].some((el) => el.shadowRoot)) return null;
   const found = wants.map((want) => [...document.querySelectorAll(want.selector)]);
   const drawn = drawnTest();
   const kept = wants.map((want, n) => keptOf(found[n], want, drawn));
-  if (stash) window[stash] = kept.flatMap((els, n) => (wants[n].cascaded ? els : []));
   const { cells, pooled } = pool();
   return answered(cells, { got: wants.map((want, n) => rowsOf(found[n], kept[n], want, pooled)) });
 }
@@ -1723,6 +1706,23 @@ CASCADE_JS = (
 }
 """
 )
+ELEMENTS_JS = (
+    ROWS_JS
+    + f"const cascadeOf = {CASCADE_JS};"
+    + r"""
+(els, want) => {
+  const kept = keptOf(els, want);
+  let cascade = null;
+  if (want.stash) {
+    window[want.stash] = kept;
+    cascade = cascadeOf(want);
+    if (cascade.wanted) return JSON.stringify(cascade);
+  }
+  const { cells, pooled } = pool();
+  return answered(cells, { cascade, ...rowsOf(els, kept, want, pooled) });
+}
+"""
+)
 RESOLVE_JS = r"""
 ({ stash, texts }) => {
   const typed = new Map();
@@ -1835,46 +1835,26 @@ class Rows:
             key: wanted
             for key, wanted in self.plan.items()
             if wanted.select.source in ("css", "part")
-            and not any(spec[0] == "pixels" for spec in wanted.specs)
+            and not {*CASCADE_READS, "pixels"} & {spec[0] for spec in wanted.specs}
         }
         if len(asked) < 2:
             return
-        cascaded = {key: _cascade_specs(wanted) for key, wanted in asked.items()}
-        specs = list(dict.fromkeys(itertools.chain(*cascaded.values())))
         got = self.page.evaluate(
             SELECTIONS_JS,
-            {
-                "stash": STASH if specs else None,
-                "wants": [
-                    {
-                        "selector": _selector(self.page, wanted.select, self.parts),
-                        "cascaded": bool(cascaded[key]),
-                        **_read_args(wanted),
-                    }
-                    for key, wanted in asked.items()
-                ],
-            },
+            [
+                {
+                    "selector": _selector(self.page, wanted.select, self.parts),
+                    **_read_args(wanted),
+                }
+                for wanted in asked.values()
+            ],
         )
         if got is None:
             return
         got = json.loads(got)
-        read = {
-            key: _keyed(one, got["cells"], wanted)
-            for (key, wanted), one in zip(asked.items(), got["got"], strict=True)
-        }
-        if specs:
-            stashed = [
-                (key, row) for key in asked if cascaded[key] for row in read[key]
-            ]
-            columns, swapped = _cascaded(self.page, specs)
-            for spec, column in columns.items():
-                for (key, row), cell in zip(stashed, column, strict=True):
-                    if spec in cascaded[key]:
-                        row["by"][spec] = cell
-            for key in {stashed[n][0] for n in swapped}:
-                del read[key]
-        for key, rows in read.items():
-            self.got[key] = rows + self.lost(asked[key].select)
+        for (key, wanted), one in zip(asked.items(), got["got"], strict=True):
+            rows = _keyed(one, got["cells"], wanted)
+            self.got[key] = rows + self.lost(wanted.select)
 
     def lost(self, select):
         if self.any_lost is None:
@@ -1950,11 +1930,7 @@ def _spec(read):
     return (read.kind, read.name, read.scope, read.pseudo, read.lens)
 
 
-def _cascade_specs(wanted):
-    return [s for s in wanted.specs if s[0] in CASCADE_READS]
-
-
-def _read_args(wanted, *, stash=None, exposed=None):
+def _read_args(wanted, *, exposed=None):
     return {
         "reads": [
             dict(zip(("kind", "name", "scope", "pseudo", "lens"), s, strict=True))
@@ -1962,7 +1938,6 @@ def _read_args(wanted, *, stash=None, exposed=None):
         ],
         "groups": list(wanted.groups),
         "all": wanted.select.all,
-        "stash": stash,
         "exposed": exposed,
         "places": PLACES,
         "lineEm": LINE_EM,
@@ -1990,42 +1965,58 @@ def _fetch(page, wanted, parts):
         if select.source == "fonts":
             rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
         else:
+            reads = [{"kind": s[0], "name": s[1]} for s in specs]
             got = _with_sheets(
-                page, SHEET_JS, reads=[{"kind": s[0], "name": s[1]} for s in specs]
+                page,
+                lambda texts: page.evaluate(SHEET_JS, {"reads": reads, "texts": texts}),
             )
             _report_unread(got["unread"])
             rows = json.loads(got["rows"])
         return [
             {**row, "by": dict(zip(specs, row["values"], strict=True))} for row in rows
         ]
-    cascaded = _cascade_specs(wanted)
     unread = select.source == "role" and not select.all and reveal.any_unread(page)
     if unread:
         _locator(page, select, parts).evaluate_all(
             f"(els) => {{ window.{EXPOSED} = new Set(els); }}"
         )
-    got = json.loads(
-        _locator(page, select, parts, unread=unread).evaluate_all(
-            ELEMENTS_JS,
-            _read_args(
-                wanted,
-                stash=STASH if cascaded else None,
-                exposed=EXPOSED if unread else None,
-            ),
-        )
-    )
-    rows = _keyed(got, got["cells"], wanted)
-    if cascaded:
-        columns, _ = _cascaded(page, cascaded)
-        for spec, column in columns.items():
-            for row, cell in zip(rows, column, strict=True):
-                row["by"][spec] = cell
+    located = _locator(page, select, parts, unread=unread)
+    args = _read_args(wanted, exposed=EXPOSED if unread else None)
+    rows, settled = _read_elements(page, located, wanted, args)
+    if not settled:
+        rows, _ = _read_elements(page, located, wanted, args)
     for spec in specs:
         if spec[0] == "pixels":
             _cover_framed_pages(page)
             for row in rows:
                 row["by"][spec] = {"histogram": _shot(page, row["by"][spec]["rect"])}
     return rows
+
+
+def _read_elements(page, located, wanted, args):
+    cascaded = [s for s in wanted.specs if s[0] in CASCADE_READS]
+    if not cascaded:
+        got = json.loads(located.evaluate_all(ELEMENTS_JS, args))
+        return _keyed(got, got["cells"], wanted), True
+    names = list(dict.fromkeys(s[1] for s in cascaded))
+    asked = {**args, "stash": STASH, "names": names}
+    try:
+        got = _with_sheets(
+            page,
+            lambda texts: json.loads(
+                located.evaluate_all(ELEMENTS_JS, {**asked, "texts": texts})
+            ),
+        )
+        rows = _keyed(got, got["cells"], wanted)
+        authored, settled = _authored(page, names, got["cascade"])
+        for spec in cascaded:
+            texts = [values[spec[1]] for values in authored]
+            cells = (_resolved if spec[0] == "resolved" else _texts)(page, texts)
+            for row, cell in zip(rows, cells, strict=True):
+                row["by"][spec] = cell
+        return rows, settled
+    finally:
+        page.evaluate(f"delete window.{STASH}")
 
 
 def _kept(select, rows, memo):
@@ -2119,10 +2110,10 @@ def _summed(colours, counts):
     return colours[starts], np.add.reduceat(paired & 0xFFFFFFFF, starts)
 
 
-def _with_sheets(page, script, **given):
+def _with_sheets(page, ask):
     # #850
     texts = {}
-    while "wanted" in (got := page.evaluate(script, {**given, "texts": texts})):
+    while "wanted" in (got := ask(texts)):
         texts.update(sheets.as_loaded(page, got["wanted"]))
     return got
 
@@ -2137,22 +2128,7 @@ def _report_unread(hrefs):
             )
 
 
-def _cascaded(page, specs):
-    try:
-        authored = _authored(page, list(dict.fromkeys(s[1] for s in specs)))
-        columns = {
-            spec: _resolved(page, [names[spec[1]] for names in authored])
-            if spec[0] == "resolved"
-            else _texts([names[spec[1]] for names in authored])
-            for spec in specs
-        }
-    finally:
-        swapped = page.evaluate(UNSTASH_JS)
-    return columns, swapped
-
-
-def _authored(page, names):
-    got = _with_sheets(page, CASCADE_JS, stash=STASH, names=names)
+def _authored(page, names, got):
     known = {}
     if got["key"]:
         with _caching:
@@ -2160,12 +2136,12 @@ def _authored(page, names):
             _cascades.move_to_end(got["key"])
             while len(_cascades) > CASCADES_KEPT:
                 _cascades.popitem(last=False)
-    missing, unshared = collections.defaultdict(list), {}
+    missing, moved = {}, {}
     for n, (key, ask) in enumerate(zip(got["keys"], got["asks"], strict=True)):
         if set(names) <= known.get(key, {}).keys():
             continue
         if ask:
-            missing[key].append(n)
+            missing.setdefault(key, n)
         else:
             known.setdefault(key, {}).update(dict.fromkeys(names, ""))
     if missing:
@@ -2184,38 +2160,37 @@ def _authored(page, names):
                 for p in items
                 if p["name"].isdigit()
             }
-            while missing:
-                read = {}
-                for key, (n, *_) in missing.items():
-                    node = devtools.send("DOM.requestNode", {"objectId": handles[n]})
-                    matched = devtools.send(
-                        "CSS.getMatchedStylesForNode", {"nodeId": node["nodeId"]}
-                    )
-                    read[key] = {name: _winning(matched, name) for name in names}
-                connected = page.evaluate(
-                    f"() => window.{STASH}.map((el) => el.isConnected)"
+            read = {}
+            for key, n in missing.items():
+                node = devtools.send("DOM.requestNode", {"objectId": handles[n]})
+                matched = devtools.send(
+                    "CSS.getMatchedStylesForNode", {"nodeId": node["nodeId"]}
                 )
-                for key, values in read.items():
-                    first, *others = missing.pop(key)
-                    if connected[first]:
-                        known.setdefault(key, {}).update(values)
-                    elif left := [n for n in others if connected[n]]:
-                        missing[key] = left
-                    else:
-                        unshared[key] = values
+                read[key] = {name: _winning(matched, name) for name in names}
         finally:
             devtools.detach()
-    return [unshared.get(key) or known[key] for key in got["keys"]]
+        now = _with_sheets(
+            page,
+            lambda texts: page.evaluate(
+                CASCADE_JS, {"stash": STASH, "names": names, "texts": texts}
+            ),
+        )
+        for key, n in missing.items():
+            if (now["key"], now["keys"][n]) == (got["key"], key):
+                known.setdefault(key, {}).update(read[key])
+            else:
+                moved[key] = read[key]
+    return [moved.get(key) or known[key] for key in got["keys"]], not moved
 
 
-def _texts(texts):
+def _texts(_page, texts):
     cells = {text: {"value": text} for text in texts}
     return [cells[text] for text in texts]
 
 
 def _resolved(page, texts):
     if not any("var(" in text.lower() for text in texts):
-        return _texts(texts)
+        return _texts(page, texts)
     return page.evaluate(RESOLVE_JS, {"stash": STASH, "texts": texts})
 
 
