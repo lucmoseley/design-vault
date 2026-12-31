@@ -281,8 +281,12 @@ CASES = {
         case("pass", "<h2>Rooms</h2>"),
         case("pass", "<h2>Rooms</h2>", "h2 { border-top: 1px solid }"),
         case("pass", "<h2>Rooms</h2>", "h2 { border: 0 solid }"),
-        case("no match", "<h2>Rooms</h2>", "h2 { border: 1px solid; text-align: center }"),
-        case("no match", "<h2>Rooms</h2>", "h2 { border-bottom: 4px solid transparent }"),
+        case(
+            "no match", "<h2>Rooms</h2>", "h2 { border: 1px solid; text-align: center }"
+        ),
+        case(
+            "no match", "<h2>Rooms</h2>", "h2 { border-bottom: 4px solid transparent }"
+        ),
         case("fail", "<h2>Rooms</h2>", "h2 { border-bottom: 1px solid }"),
         case(
             "fail",
@@ -346,7 +350,7 @@ CASES = {
             "p { height: 60px } "
             + "".join(
                 f".{n} {{ border-radius: {r}px }} "
-                for n, r in zip("abcdef", (2, 4, 6, 8, 12, 16))
+                for n, r in zip("abcdef", (2, 4, 6, 8, 12, 16), strict=True)
             ),
         ),
         case(
@@ -494,10 +498,16 @@ CASES = {
             ".a { border: 1px solid transparent; box-shadow: 0 4px 24px #0003 }",
         ),
         case("no match", BOX, ".a { border: 0 solid; box-shadow: 0 4px 24px #0003 }"),
-        case("no match", BOX, ".a { border: 1px solid #ccc; box-shadow: 0 0 0 3px #06c }"),
-        case("no match", BOX, ".a { border: 1px solid #000; box-shadow: 4px 4px 0 #000 }"),
         case(
-            "no match", BOX, ".a { border: 4px solid #000; box-shadow: 0 4px 24px #0003 }"
+            "no match", BOX, ".a { border: 1px solid #ccc; box-shadow: 0 0 0 3px #06c }"
+        ),
+        case(
+            "no match", BOX, ".a { border: 1px solid #000; box-shadow: 4px 4px 0 #000 }"
+        ),
+        case(
+            "no match",
+            BOX,
+            ".a { border: 4px solid #000; box-shadow: 0 4px 24px #0003 }",
         ),
         case(
             "fail", BOX, ".a { border: 1px solid #ccc; box-shadow: 0 4px 24px #0003 }"

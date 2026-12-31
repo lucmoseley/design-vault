@@ -81,8 +81,16 @@ CASES = {
         case("no match", "<h2>Rooms</h2>"),
     ],
     "vault.type-leading": [
-        case("pass", WRAPPED % TEXT, NARROW + " li { line-height: 1 } .t { line-height: 1.5 }"),
-        case("fail", WRAPPED % TEXT, NARROW + " li { line-height: 1.5 } .t { line-height: 1.1 }"),
+        case(
+            "pass",
+            WRAPPED % TEXT,
+            NARROW + " li { line-height: 1 } .t { line-height: 1.5 }",
+        ),
+        case(
+            "fail",
+            WRAPPED % TEXT,
+            NARROW + " li { line-height: 1.5 } .t { line-height: 1.1 }",
+        ),
         case("no match", '<img alt="" width="9" height="9">'),
     ],
     "vault.centred-text": [

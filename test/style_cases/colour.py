@@ -1,6 +1,8 @@
 from style_cases import case
 
-DARK = "@media (prefers-color-scheme: dark) { body { background: #111; color: #eee } %s }"
+DARK = (
+    "@media (prefers-color-scheme: dark) { body { background: #111; color: #eee } %s }"
+)
 
 
 def parts(**declared):
