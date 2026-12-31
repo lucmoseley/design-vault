@@ -22,6 +22,7 @@ const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { writeBundle } = require("./bundle");
+const { pidAlive } = require("./plugin/skills/design-round/scripts/pid-alive.mts");
 const { isWebAddress } = require("./validate");
 
 const ROOT = __dirname;
@@ -196,13 +197,7 @@ const HOLDING = /^ingest-(\d+)-\d+\.(png|jpg|webp)$/;
 function sweepHoldingCopies(imagesDir, log) {
   for (const name of fs.readdirSync(imagesDir)) {
     const pid = Number(name.match(HOLDING)?.[1]);
-    if (!pid) continue;
-    try {
-      process.kill(pid, 0);
-      continue;
-    } catch (error) {
-      if (error.code === "EPERM") continue;
-    }
+    if (!pid || pidAlive(pid)) continue;
     fs.rmSync(path.join(imagesDir, name), { force: true });
     log(`  - deleted images/${name}, left by a killed run`);
   }

@@ -41,7 +41,7 @@ function runAllShIn({ lock, parse5, npm = NPM_FAILS, files = ["test/check-curves
     fs.writeFileSync(allSh, fs.readFileSync(allSh, "utf8").replace(/^node_file_needs='[^']*'$/m, `node_file_needs='${fileNeeds}'`));
   }
   if (lock) {
-    fs.mkdirSync(path.join(root, "plugin"));
+    fs.mkdirSync(path.join(root, "plugin"), { recursive: true });
     fs.writeFileSync(path.join(root, "plugin", "package.json"), JSON.stringify({ private: true, dependencies: { parse5: "8.1.1" } }));
     fs.writeFileSync(path.join(root, "plugin", "package-lock.json"), JSON.stringify(lock));
   }

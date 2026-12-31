@@ -72,6 +72,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `plugin/skills/design-round/scripts/higgsfield-client.js` | library, risk path: higgsfield.js's command line, settings and render client, split out so its tests call what the program calls (#187) |
 | `plugin/skills/design-round/scripts/higgsfield-api.js` | library, risk path: the one request that carries the Higgsfield key, refused off api.higgsfield.ai, and its retry, for higgsfield-client.js (#588) |
 | `plugin/skills/design-round/scripts/gate-form.js` | library: the gate question form gate.js reads and checks, and the asset vocabulary corrections-log.js and critic-examples.js share with it (#187) |
+| `plugin/skills/design-round/scripts/pid-alive.mts` | library, risk path: whether a pid is alive, the core's `pidAlive` held in the plugin, which ships without the core, for higgsfield-client.js, plugin-deps.js and ingest.js (#1028) |
 | `plugin/skills/design-round/scripts/change-kinds.js` | library: sorts a page's changes since a commit into the kinds of change each finish check reads, for gate.js's re-check list (#837) |
 | `plugin/skills/design-round/scripts/check-flow.py` | program: measures whether a candidate's motion keeps one pace or jolts between long pauses (#60) |
 | `plugin/skills/design-round/scripts/flow-pace.py` | library: the pace maths check-flow.py reports — its samples, morphs, pauses, jolts, jumps and speed steps, and when a page's status has settled — split out so its tests call what the program calls, with the thresholds it shares with fall-motion.js read from `flow-pace.json` (#556) |
@@ -110,7 +111,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `critic_round.py` | library: a round's file, its images and its children's folders, for `plain-critic.py` and `gate-critics.py` (#962) |
 | `confined-child.json` | data: the flags every confined child runs under, for `calibration-critic.js` and `runner.py` (#962) |
 
-**Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`.
+**Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`. `plugin/skills/design-round/scripts/pid-alive.mts` guards that spend: the client's round lock asks it whether the holder still runs.
 
 ## Local rules
 
