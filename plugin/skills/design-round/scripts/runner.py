@@ -26,7 +26,7 @@ import crash_exit  # noqa: E402
 import proc_tree  # noqa: E402
 
 # Playwright's default CDPScreenshotNewSurface copies a frame without waiting for it to be drawn,
-# and on a busy machine Chromium refuses the capture: https://issues.chromium.org/issues/590196353
+# and on a busy machine Chromium refuses the capture: https://github.com/microsoft/playwright/issues/44327
 os.environ["PLAYWRIGHT_LEGACY_SCREENSHOT"] = "1"
 
 PLAY_TIMEOUT_MS = 60000  # guess, #141
