@@ -938,6 +938,23 @@ class ChartMarks(unittest.TestCase):  # #505
             self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
 
 
+class ScrolledCharts(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        out, readings = measured(
+            "contrast-tier01-scrolled.html", {"chart": "figure"}, {"carousel"}
+        )
+        found = out["vault.chart-contrast"]
+        cls.faults = sorted(f["subject"] for f in found.faults)
+        cls.read = sorted(r.subject for r in readings if r.role == "chart mark")
+        cls.unmeasured = found.unmeasured
+
+    def test_marks_off_to_the_side_of_a_scrolling_box_are_scrolled_in_and_read(self):
+        self.assertEqual(self.unmeasured, [])
+        self.assertEqual(self.faults, ["rect#last", "rect#pale"])
+        self.assertEqual(self.read, ["rect#dark", "rect#first", "rect#middle"])
+
+
 class MovingCharts(unittest.TestCase):  # #848
     @classmethod
     def setUpClass(cls):
