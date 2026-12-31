@@ -466,45 +466,50 @@ class Arithmetic(unittest.TestCase):
     def test_glyphs_are_the_pixels_black_and_white_text_differ_on(self):
         back, black, white = solid(255), solid(255), solid(255)
         black[5, 10] = 0
-        self.assertEqual(int(maths.inked(maths.ink_layer(back, black, white)).sum()), 1)
+        self.assertEqual(
+            int(maths._inked(maths.ink_layer(back, black, white)).sum()), 1
+        )
         self.assertTrue(
-            maths.inked(maths.ink_layer(back, black, solid(255, h=21))).all()
+            maths._inked(maths.ink_layer(back, black, solid(255, h=21))).all()
         )
 
     def test_a_pixel_within_paint_noise_is_not_a_glyph_876(self):
         back, black, white = solid(40), solid(40), solid(40)
         black[5, 10] = 40 + maths.PAINT_NOISE
         black[5, 11] = 40 + maths.PAINT_NOISE + 1
-        ink = maths.inked(maths.ink_layer(back, black, white))
+        ink = maths._inked(maths.ink_layer(back, black, white))
         self.assertEqual(np.argwhere(ink).tolist(), [[5, 11]])
 
-    def covered_reading(self, shot, pixels, alpha, colour_alpha):
-        layer = np.zeros((20, 40, 6), np.uint8)
-        for at, (black, share) in pixels.items():
-            layer[at][:3], layer[at][3:] = black, share
+    def covered(self, drawn, lifted):
+        def side(pixels):
+            layer = np.zeros((20, 40, 6), np.uint8)
+            for at, (black, share) in pixels.items():
+                layer[at][:3], layer[at][3:] = black, share
+            return solid(255), layer
+
         text = {
             "subject": "p",
-            "why": None,
-            "color": [0, 0, 0, alpha],
-            "colorAlpha": colour_alpha,
+            "color": [0, 0, 0, 0.5],
             "cover": "div",
             "size": 16,
             "weight": 400,
             "rects": [[0, 0, 40, 20]],
         }
-        return maths.text_reading(shot, layer, text, FLOORS)
+        return maths.covered_reading(side(drawn), side(lifted), text, FLOORS)
 
-    def test_a_washed_texts_own_colour_alpha_is_counted_once_1048(self):
-        fault = self.covered_reading(solid(255), {(5, 10): (191, 64)}, 0.25, 0.5)[0]
-        self.assertIn("(#dfdfdf text", fault)
-
-    def test_a_covered_text_its_own_opacity_alone_dims_is_read_as_uncovered_1048(
+    def test_a_washed_text_is_read_at_the_share_of_its_colour_that_gets_through_1048(
         self,
     ):
-        shot = solid(255)
-        shot[5, 11] = 200
-        pixels = {(5, 10): (127, 127), (5, 11): (170, 60)}
-        self.assertIn("against #c8c8c8", self.covered_reading(shot, pixels, 0.5, 1)[0])
+        lifted = {(5, 10): (0, 127), (5, 11): (100, 40)}
+        fault = self.covered({(5, 10): (128, 64), (5, 11): (200, 12)}, lifted)[0]
+        self.assertIn("(#bfbfbf text", fault)
+
+    def test_a_text_lifting_the_box_leaves_unchanged_is_left_to_its_first_reading_1048(
+        self,
+    ):
+        glyph = {(5, 10): (0, 127)}
+        self.assertIsNone(self.covered(glyph, glyph))
+        self.assertIsNone(self.covered({}, {}))
 
     def test_text_too_faint_to_clear_paint_noise_is_unmeasured_876(self):
         shot, ink = solid(255), np.zeros((20, 40), dtype=bool)
@@ -556,7 +561,7 @@ class Arithmetic(unittest.TestCase):
             )
         ink = maths.ink_layer(kept, kept, kept)
         self.assertEqual(ink.shape, (90, 60, 6))
-        self.assertFalse(maths.inked(maths.window(ink, text)).any())
+        self.assertFalse(maths._inked(maths.window(ink, text)).any())
         with self.assertRaises(LookupError):
             maths.window(kept, [0, 50, 10, 60])
 
@@ -2408,10 +2413,10 @@ class Questions(unittest.TestCase):
     ):  # #345, #1048
         code, stdout, stderr, found = DONE["trapped"]
         contrast = found["answers"]["vault.contrast"]
+        self.assertEqual(code, 6, stdout + stderr)
         self.assertEqual(
             (contrast["answer"], contrast["notes"]),
             ("cannot measure", []),
-            stdout + stderr,
         )
         self.assertEqual(
             self.hidden("trapped"),
@@ -2434,6 +2439,7 @@ class Questions(unittest.TestCase):
     def test_text_under_a_veil_too_thick_to_show_its_glyphs_cannot_be_measured_1048(
         self,
     ):
+        self.assertEqual(DONE["veil"][0], 6, DONE["veil"][1])
         self.assertEqual(
             DONE["veil"][3]["answers"]["vault.contrast"]["answer"],
             "cannot measure",
@@ -2444,21 +2450,23 @@ class Questions(unittest.TestCase):
     def test_text_washed_by_what_lies_over_it_is_judged_at_the_colour_drawn_1048(
         self,
     ):
+        self.assertEqual(DONE["veiled"][0], 1, DONE["veiled"][1])
         contrast = DONE["veiled"][3]["answers"]["vault.contrast"]
         self.assertEqual(
             sorted(f["subject"].split(" > ")[-1] for f in contrast["faults"]),
-            ["p.below", "p.boxed", "p.generated"],
+            ["p.below", "p.boxed", "p.gen::before", "p.generated"],
             DONE["veiled"][1],
         )
         for fault in contrast["faults"]:
             self.assertRegex(fault["detail"], r"^is 1\.\d\d:1 against #ffff")
-        self.assertEqual(
-            [s.split(" > ")[-1] for s, _ in self.hidden("veiled")], ["p.opaque"]
-        )
+        hidden = {s.split(" > ")[-1]: why for s, why in self.hidden("veiled")}
+        self.assertEqual(sorted(hidden), ["p.buried", "p.opaque"])
+        self.assertIn("div.veil", hidden["p.buried"])
 
     def test_text_behind_an_open_modals_backdrop_reads_as_with_none_1048(self):
-        for name in ("modal", "modal-aria"):
+        for name, exits in (("modal", 1), ("modal-aria", 0)):
             with self.subTest(name):
+                self.assertEqual(DONE[name][0], exits, DONE[name][1])
                 contrast = DONE[name][3]["answers"]["vault.contrast"]
                 self.assertEqual(
                     (contrast["answer"], contrast["unmeasured"]),

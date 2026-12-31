@@ -34,10 +34,11 @@ measure. It measures each question at both:
   read, found by drawing the text black and then white and keeping those that
   differ by more than access-pixels.py's PAINT_NOISE, and the worst of them
   is the figure, as WCAG F83 asks of the background behind each letter. Text
-  a painting box lies over, a veil or wash, is read at its solid strokes in
-  the colour the black and white shots show getting through it; where none of
-  its glyphs show it is listed under cannot measure, naming the box, for a
-  critic to look. Text behind an open modal is read without this. On a
+  a box over it dims, a veil or wash, shown by shooting it again with the box
+  lifted off, is read at the share of its colour that gets through; where none
+  of its glyphs show it is listed under cannot measure, naming the box, for a
+  critic to look. Text behind a shown [aria-modal=true] is read without this,
+  as is text behind an open dialog, which no hit test reaches. On a
   page whose size changes between those shots, even when they are taken
   again, each text's whole box is read, and a note says so. A
   line in the text's own colour crossing it, up to 3 px thick, such as a rule
@@ -418,7 +419,7 @@ MEASURE_JS = (
         if (el.closest('svg')) why = 'is SVG text';
         else if (clipped(ancestors(el).map(css))) why = 'is filled with a background';
         const link = el.closest('a[href]'), own = link && css(link);
-        texts.set(el, { subject: label(el), link: !!link && !painted(own.backgroundColor) && own.backgroundImage === 'none', color: fillOf(cs, opacity(el)), colorAlpha: fillOf(cs, 1)[3], size, weight, why, logotype: logotype(el), rects: [] });
+        texts.set(el, { subject: label(el), link: !!link && !painted(own.backgroundColor) && own.backgroundImage === 'none', color: fillOf(cs, opacity(el)), size, weight, why, logotype: logotype(el), rects: [] });
       }
       const t = texts.get(el);
       t.rects.push(...rects);
@@ -437,7 +438,7 @@ MEASURE_JS = (
       const content = visiblePart(el, contentBox(el));
       if (empty(content)) continue;
       const color = rgba(ts.color);
-      texts.set(el, { subject: label(el) + (hint ? ' placeholder' : ''), color: [...color.slice(0, 3), color[3] * opacity(el)], colorAlpha: color[3],
+      texts.set(el, { subject: label(el) + (hint ? ' placeholder' : ''), color: [...color.slice(0, 3), color[3] * opacity(el)],
         size: parseFloat(ts.fontSize), weight: parseInt(ts.fontWeight, 10), why: null, logotype: logotype(el), rects: [content] });
     }
     return texts;
@@ -466,7 +467,7 @@ MEASURE_JS = (
         continue;
       }
       window.__generated.push({ el, pseudo, text: { subject: label(el, pseudo), pseudo: pseudo.slice(2),
-        color: fillOf(cs, parseFloat(cs.opacity) * opacity(el)), colorAlpha: fillOf(cs, 1)[3], size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10),
+        color: fillOf(cs, parseFloat(cs.opacity) * opacity(el)), size: parseFloat(cs.fontSize), weight: parseInt(cs.fontWeight, 10),
         why: clipped([cs, ...ancestors(el).map(css)]) ? 'is filled with a background' : null, logotype: logotype(el), rects: [] } });
     }
   }
@@ -562,19 +563,25 @@ GENERATED_JS = r"""
 }
 """
 
+HIT_JS = r"""
+const BAR = /^(fixed|sticky)$/;
+// guess, #200
+const ACROSS = [1 / 6, 1 / 2, 5 / 6];
+const releasePointers = () => holdCss('*, *::before, *::after { pointer-events: auto !important }');
+const barOf = (hit, el, fits = () => true) => {
+  for (let e = hit; e && !e.contains(el); e = e.parentElement) if (BAR.test(css(e).position) && fits(e)) return e;
+  return null;
+};
+"""
+
 UNDER_JS = (
     page_reading.LABEL_JS
     + sheets.HOLD_CSS_JS
+    + HIT_JS
     + r"""
 (whys) => {
-  const BAR = /^(fixed|sticky)$/;
-  const release = holdCss('*, *::before, *::after { pointer-events: auto !important }');
-  const barOf = (hit, el) => {
-    for (let e = hit; e && !e.contains(el); e = e.parentElement) {
-      if (BAR.test(css(e).position) && e.getBoundingClientRect().height < innerHeight) return e;
-    }
-    return null;
-  };
+  const release = releasePointers();
+  const short = (e) => e.getBoundingClientRect().height < innerHeight;
   const sticksAt = (bar) => {
     const s = css(bar), r = bar.getBoundingClientRect();
     if (s.position === 'fixed') return r.top;
@@ -592,11 +599,10 @@ UNDER_JS = (
     return rects.every((r) => empty(meet(r, b)) || r[3] - top <= Math.min(maxScroll, r[1] - headOf(bar, r, top)));
   };
   const found = window.__texts.map(({ el, rects }) => {
-    // guess, #200
-    for (const r of rects) for (const fx of [1 / 6, 1 / 2, 5 / 6]) {
+    for (const r of rects) for (const fx of ACROSS) {
       for (const hit of document.elementsFromPoint(r[0] + fx * (r[2] - r[0]), (r[1] + r[3]) / 2)) {
         if (hit === el || el.contains(hit) || hit.contains(el)) break;
-        const bar = barOf(hit, el);
+        const bar = barOf(hit, el, short);
         if (bar) return bar;
       }
     }
@@ -620,70 +626,64 @@ UNDER_JS = (
 """
 )
 
-OVER_JS = (
+LIES_OVER_JS = (
     page_reading.LABEL_JS
     + sheets.HOLD_CSS_JS
+    + HIT_JS
     + r"""
 (cleared) => {
-  const BAR = /^(fixed|sticky)$/;
-  const release = holdCss('*, *::before, *::after { pointer-events: auto !important }');
-  const paint = (s) => painted(s.backgroundColor) || s.backgroundImage !== 'none' || s.backdropFilter !== 'none';
-  const paints = (e) => opacity(e) > 0 && (paint(css(e)) || /^(img|video|canvas|svg)$/.test(e.localName));
-  const overPseudo = (e, own, height) => opacity(e) > 0 && ['::before', '::after'].find((p) => {
-    const s = getComputedStyle(e, p);
-    return p !== own && !/^(none|normal)$/.test(s.content) && /^(absolute|fixed)$/.test(s.position) && paint(s) &&
-      parseFloat(s.opacity) > 0 && !(parseInt(s.zIndex, 10) < 0) && parseFloat(s.width) >= 1 && parseFloat(s.height) >= height;
-  });
-  const barOf = (hit, el) => {
-    for (let e = hit; e && !e.contains(el); e = e.parentElement) if (BAR.test(css(e).position)) return e;
-    return null;
-  };
-  const coverOf = (hit, el, own, height) => {
-    const named = (e, p) => { const bar = barOf(e, el); return bar ? label(bar) : label(e, p); };
-    for (let e = hit; e; e = e.parentElement) {
-      const p = overPseudo(e, e === el ? own : null, height);
-      if (p) return named(e, p);
-      if (e.contains(el)) return null;
-      if (paints(e)) return named(e);
-    }
-    return null;
-  };
-  const modal = [...document.querySelectorAll('[aria-modal=true]')].find(shown);
-  const all = [...document.querySelectorAll('*')];
-  const placed = all.filter((e) => css(e).position !== 'static' && paints(e)).map((e) => ({ e, b: box(e.getBoundingClientRect()) }));
-  const anyPseudo = all.some((e) => overPseudo(e, null, 1));
+  const release = releasePointers();
+  const paint = (s) => painted(s.backgroundColor) || s.backgroundImage !== 'none' || s.backdropFilter !== 'none' || s.boxShadow !== 'none';
+  const paints = (e) => paint(css(e)) || /^(img|video|canvas|svg|iframe)$/.test(e.localName);
+  const window_ = [0, 0, innerWidth, innerHeight];
+  const modal = [...document.querySelectorAll('[aria-modal=true]')]
+    .find((e) => shown(e) && !empty(meet(box(e.getBoundingClientRect()), window_)));
+  const generated = (el, p) => window.__generated.some((g) => g.el === el && g.pseudo === p);
   const at = [scrollX, scrollY];
   const go = (left, top) => scrollTo({ left, top, behavior: 'instant' });
-  const found = window.__texts.map(({ el, pseudo, rects }, i) => {
+  const found = window.__texts.map(({ el, rects }, i) => {
     if (modal && !modal.contains(el)) return null;
+    let first = null, painting = null;
+    const lift = (mark, name, draws) => {
+      mark[0].setAttribute(mark[1], '');
+      first = first || name;
+      if (draws) painting = painting || name;
+    };
     for (const rect of rects) {
       const now = () => [rect[0] + at[0] - scrollX, rect[1] + at[1] - scrollY, rect[2] + at[0] - scrollX, rect[3] + at[1] - scrollY];
       go(...at);
       let r = now();
-      const y = (r[1] + r[3]) / 2, away = y < 0 || y >= innerHeight || r[0] >= innerWidth || r[2] <= 0;
-      if (away) {
-        if (!anyPseudo && !placed.some(({ e, b }) => !e.contains(el) && !empty(meet(r, b)))) continue;
+      const y = (r[1] + r[3]) / 2;
+      if (y < 0 || y >= innerHeight || r[0] >= innerWidth || r[2] <= 0) {
         go(at[0] + r[0] - innerWidth / 2, at[1] + y - innerHeight / 2);
         r = now();
       }
-      // guess, #200
-      for (const fx of [1 / 6, 1 / 2, 5 / 6]) {
+      for (const fx of ACROSS) {
         const hits = document.elementsFromPoint(r[0] + fx * (r[2] - r[0]), (r[1] + r[3]) / 2);
         for (const hit of hits.slice(0, hits.indexOf(el) + 1)) {
           const bar = barOf(hit, el);
           if (bar && cleared[i] && window.__bars.includes(bar)) continue;
-          const cover = coverOf(hit, el, pseudo, (r[3] - r[1]) / 2);
-          if (cover) return cover;
+          const name = (p) => (bar ? label(bar) : label(hit, p));
+          if (!hit.contains(el)) lift([hit, 'data-vault-over'], name(), paints(hit));
+          for (const p of ['::before', '::after']) {
+            const s = getComputedStyle(hit, p);
+            if (!/^(none|normal)$/.test(s.content) && !generated(hit, p)) lift([hit, `data-vault-${p.slice(2)}`], name(p), paint(s));
+          }
         }
       }
     }
-    return null;
+    return painting || first;
   });
   go(...at);
   release();
   return found;
 }
 """
+)
+
+LIFT_CSS = (
+    "[data-vault-over], [data-vault-before]::before, [data-vault-after]::after "
+    "{ opacity: 0 !important; transition: none !important }"
 )
 
 LISTEN_JS = r"""
@@ -1111,7 +1111,7 @@ Shots = collections.namedtuple("Shots", "shot ink held sizes behind again clear"
 FILLS = ("rgba(0, 0, 0, 0)", "rgb(0, 0, 0)", "rgb(255, 255, 255)")
 
 
-def screenshot(page, texts, controls, covered, *, recheck=True):
+def screenshot(page, texts, controls, barred, *, recheck=True):
     drive_pointer.blur(page)
     groups = maths.hide_groups(controls)
     read = [maths.text_region(r) for t in texts for r in t["rects"]]
@@ -1132,7 +1132,7 @@ def screenshot(page, texts, controls, covered, *, recheck=True):
         for fill in FILLS:
             with sheets.held_css(page, prelude.text_css(fill)):
                 shots.append(shoot(read + edges if not shots else read))
-                if covered:
+                if barred:
                     clear.append(shoot_hidden("bars", under))
                 if len(shots) == 1:
                     held = page.evaluate(
@@ -1761,24 +1761,41 @@ def read_texts(page, logotype):
         strict=True,
     ):
         text["under"], text["why"] = under, why
-    covered = any(t["under"] for t in got["texts"])
-    shots = screenshot(page, got["texts"], got["controls"], covered)
-    got["phased"] = phased_shots(page, got["texts"], covered)
+    barred = any(t["under"] for t in got["texts"])
+    shots = screenshot(page, got["texts"], got["controls"], barred)
+    got["phased"] = phased_shots(page, got["texts"], barred)
     got["focused"] = focused_texts(page, got["hiddenStops"])
-    for text, cover in zip(
-        got["texts"],
-        page.evaluate(
-            prelude.page_js(OVER_JS), [bool(t["under"]) for t in got["texts"]]
-        ),
-        strict=True,
-    ):
-        text["cover"] = cover
+    lies_over(page, got["texts"], barred)
     return got, shots
 
 
-def phased_shots(page, texts, covered):
+def lies_over(page, texts, barred):
+    covers = page.evaluate(
+        prelude.page_js(LIES_OVER_JS), [bool(t["under"]) for t in texts]
+    )
+    for text, cover in zip(texts, covers, strict=True):
+        text["cover"] = cover
+    over = [t for t in texts if t["cover"] and not t["why"]]
+    if not over:
+        return
+
+    def pair():
+        drawn = screenshot(page, over, [], barred, recheck=False)
+        with sheets.held_css(page, LIFT_CSS):
+            return drawn, screenshot(page, over, [], barred, recheck=False)
+
+    pairs = [(phase, pair()) for phase in prelude.held_phases(page)] or [(None, pair())]
+    for text in over:
+        text["over"] = [
+            (phase, *(s.clear if text["under"] else (s.shot, s.ink) for s in both))
+            for phase, both in pairs
+            if len({size for s in both for size in s.sizes}) == 1
+        ]
+
+
+def phased_shots(page, texts, barred):
     return [
-        (phase, screenshot(page, texts, [], covered, recheck=False))
+        (phase, screenshot(page, texts, [], barred, recheck=False))
         for phase in prelude.held_phases(page)
     ]
 

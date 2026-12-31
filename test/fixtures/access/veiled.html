@@ -3,10 +3,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>veiled</title>
-<!-- vault.contrast only. Each line has its own wash. The .9 veils fail at the colour the screenshot shows, whether a
-     box, a ::after, or a box below the fold; the opaque one cannot be measured. A light wash, a transparent
-     link stretched over its card, thin text near the floor, and emoji under nothing that paints or under a bar a
-     scroll clears pass. -->
 <style>
   body { margin: 0; font: 20px/2 sans-serif; color: #222; background: #fff }
   section { position: relative; margin: 8px 16px }
@@ -22,6 +18,17 @@
   main { display: flow-root; height: 3000px }
   .barred { position: absolute; top: calc(100vh - 44px); left: 16px }
   .bar { position: fixed; bottom: 0; left: 0; right: 0; height: 96px; background: #0a3542 }
+  .low .veil { position: static; grid-area: 1 / 1 }
+  .low { display: grid }
+  .low p { grid-area: 1 / 1 }
+  .film { background: rgba(255, 255, 255, .04) }
+  .mid { color: #595959; font-size: 12px }
+  ul { margin: 8px 16px; padding-left: 24px; list-style: none }
+  li { position: relative; font-size: 12px; color: #6b6b6b }
+  li::before { content: ""; position: absolute; left: -16px; top: 8px; width: 6px; height: 6px; background: #222 }
+  .gen::before { content: "Generated text under a wash" }
+  .behind-bar { position: absolute; top: calc(100vh - 44px); left: 260px; margin: 0 }
+  .drawer { position: fixed; top: 0; right: 100%; width: 200px; height: 100px; background: #fff }
   .thin { font: 300 12px/2 sans-serif; color: #767676 }
   .low { position: absolute; top: 2400px; left: 16px; right: 16px }
 </style>
@@ -33,8 +40,13 @@
   <section class="card"><p><a href="#a">A card's one link</a></p></section>
   <section><p class="thin">&ldquo;Thin&rdquo; &rarr; text near the floor</p></section>
   <section class="stretched"><p class="emoji">&#127881;</p></section>
+  <section><p class="mid">Under a faint film</p><p class="emoji">&#127881;</p><div class="veil film"></div></section>
+  <section><p class="gen"></p><div class="veil nine"></div></section>
+  <section class="behind-bar"><p class="buried">Buried</p><div class="veil full"></div></section>
+  <ul><li>A bulleted line beside its dot</li></ul>
   <p class="barred">&#127881;</p>
   <section class="low"><p class="below">Washed below the fold</p><div class="veil nine"></div></section>
 </main>
+<div class="drawer" role="dialog" aria-modal="true" aria-label="Menu"></div>
 <div class="bar"></div>
 </html>
