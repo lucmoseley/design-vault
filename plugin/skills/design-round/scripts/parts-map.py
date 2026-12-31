@@ -45,16 +45,21 @@ a wrapper: a matched element that holds a child element and shows no pointer
 cursor. Each wrapper the first pass found, and every probed element inside it,
 is probed again, last in document order first, and at a wrapper the handler runs
 on. An element keeps the path it had before the first event, and the finds of
-both passes are read together. A row that holds an element and shows no pointer
-cursor reads as a wrapper, so its handler runs on too, with sends over an open
-WebSocket held.
+both passes are read together, except that what the first pass found is not
+struck by a test the second makes for a target outside it, as a handler makes
+that marks the chosen row among its siblings. A row that holds an element and
+shows no pointer cursor reads as a wrapper, so its handler runs on too, with
+sends over an open WebSocket held.
 
 Not seen: a handler that identifies its element another way (`tagName`, `id`,
 `parentNode`, jQuery's delegated matching of a tag or class); rows inside a
 wrapper that itself shows a pointer cursor; what a handler tests after a match
-on a pointer row, such as a star inside the row; and, where a row with no
-pointer cursor holds an element and its handler clears the whole list, the rows
-probed after it. Read as acting: an element a handler matches only to ignore,
+on a pointer row, such as a star inside the row; rows the first pass did not
+find whose handler tests their siblings, or redraws them with an entry added
+above; and, where a row with no pointer cursor holds an element and its handler
+clears the whole list, the rows probed after it. Where such a handler removes
+the row after reading a child that itself holds an element, the child is listed
+for the row. Read as acting: an element a handler matches only to ignore,
 where it holds no other part. A handler that matches nothing runs to its end in
 that load.
 
@@ -186,17 +191,17 @@ POINTER_JS_HERE
   const kept = new WeakMap();
   const keyOf = (el) => (kept.get(el) ?? pathOf(el)).join(' ');
   let target = null;
-  let second = false;
+  let firstFinds = null;
   const record = (el, selector) => {
     const by = window.event?.currentTarget;
     if (!target || !by || !el.isConnected || el === document.body || el === document.documentElement) return;
     const key = keyOf(el);
-    if (!contains.call(el, target)) { elsewhere.add(key); return; }
+    if (!contains.call(el, target)) { if (!firstFinds?.has(key)) elsewhere.add(key); return; }
     if (by !== window && by !== document && (by === el || !contains.call(by, el))) return;
     found.set(key, selector);
     const wrapper = el.firstElementChild !== null && !showsPointer(el);
     if (wrapper) wrappers.add(key);
-    if (!(second && wrapper)) throw STOP; // ruling:R1032-1
+    if (!(firstFinds && wrapper)) throw STOP; // ruling:R1032-1
   };
   const watch = (name, test) => {
     const real = Element.prototype[name];
@@ -258,9 +263,9 @@ POINTER_JS_HERE
       }
     };
     probe(probed);
-    const held = [...wrappers];
-    const within = (el) => held.some((w) => (kept.get(el).join(' ') + ' ').startsWith(w + ' '));
-    second = true;
+    const firstWrappers = [...wrappers];
+    const within = (el) => firstWrappers.some((w) => (kept.get(el).join(' ') + ' ').startsWith(w + ' '));
+    firstFinds = new Set(found.keys());
     probe(probed.filter(within).reverse());
     const nested = (key, selector) => selector !== null && [...found].some(([outer, same]) => same === selector && key.startsWith(outer + ' '));
     return [...found].filter(([key, selector]) => !elsewhere.has(key) && !nested(key, selector)).map(([key]) => key.split(' ').map(Number));

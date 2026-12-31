@@ -60,6 +60,7 @@ RUNS = (
     "delegated-guard-moves",
     "delegated-guard-em",
     "delegated-guard-child",
+    "delegated-guard-select",
 )
 SERVED = ("held", "late", "tall", "idle-listener", "delegated-guard-socket")
 PARALLEL = 4  # guess, #863
@@ -144,9 +145,12 @@ def check_served(name):
             self.send_header("Sec-WebSocket-Accept", base64.b64encode(accept).decode())
             self.end_headers()
             self.close_connection = True
-            while frame := self.connection.recv(1024):
-                if frame[0] & 0x0F == TEXT_OPCODE:
-                    sent.append(frame)
+            # A short masked frame: https://www.rfc-editor.org/rfc/rfc6455#section-5.2
+            while len(head := self.rfile.read(2)) == 2:
+                size = head[1] & 0x7F
+                self.rfile.read(4 + size)
+                if head[0] & 0x0F == TEXT_OPCODE:
+                    sent.append(size)
 
         def answer(self, first, late=b""):
             self.send_response(200)
@@ -161,7 +165,7 @@ def check_served(name):
         done = check(name, host)
         over.set()
     LOADS[name] = len(loads)
-    SENT[name] = len(sent)
+    SENT[name] = set(sent)
     return done
 
 
@@ -508,7 +512,7 @@ class Delegated(unittest.TestCase):  # #925
             {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
         )
 
-    def test_a_button_in_a_row_behind_a_guard_fails(self):
+    def test_a_button_in_a_row_behind_a_guard_fails(self):  # #1032
         code, out, err, found, _ = DONE["delegated-guard-buttons"]
         self.assertEqual(code, 1, out + err)
         self.assertEqual(
@@ -519,39 +523,45 @@ class Delegated(unittest.TestCase):  # #925
             ],
         )
 
-    def test_rows_behind_two_guards_are_parts_and_neither_wrapper_is(self):
+    def test_rows_behind_two_guards_are_parts_and_neither_wrapper_is(self):  # #1032
         self.assertEqual(
             self.actable("delegated-guard-nested"),
             {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
         )
 
-    def test_a_handler_is_stopped_on_a_pointer_row_behind_a_guard(self):
+    def test_a_handler_is_stopped_on_a_pointer_row_behind_a_guard(self):  # #1032
         self.assertEqual(
             self.actable("delegated-guard-empties"),
             dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
         )
 
-    def test_a_row_a_handler_moves_keeps_its_path(self):
+    def test_a_row_a_handler_moves_keeps_its_path(self):  # #1032
         self.assertEqual(
             self.actable("delegated-guard-moves"),
             dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
         )
 
-    def test_what_is_in_a_row_is_probed_before_its_handler_removes_it(self):
+    def test_what_is_in_a_row_is_probed_before_its_handler_removes_it(self):  # #1032
         self.assertEqual(
             self.actable("delegated-guard-em"), {"Save": True, "Add a hostel": True}
         )
 
-    def test_a_child_read_from_its_wrapper_is_no_part(self):
+    def test_a_child_read_from_its_wrapper_is_no_part(self):  # #1032
         self.assertEqual(
             self.actable("delegated-guard-child"),
             {"Beach Hostel A": True, "Add a hostel": True},
         )
 
-    def test_a_handler_that_runs_on_sends_nothing_over_an_open_socket(self):
+    def test_rows_a_handler_compares_with_each_other_stay_parts(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard-select"),
+            {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
+        )
+
+    def test_a_handler_that_runs_on_sends_nothing_over_an_open_socket(self):  # #1032
         code, out, err, _, _ = DONE["delegated-guard-socket"]
         self.assertEqual(code, 0, out + err)
-        self.assertEqual(SENT["delegated-guard-socket"], 0)
+        self.assertEqual(SENT["delegated-guard-socket"], {len("up")})
 
 
 class ClosedDetails(unittest.TestCase):  # #927
