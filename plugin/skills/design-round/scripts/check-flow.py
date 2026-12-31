@@ -1159,7 +1159,9 @@ def drag_check(open_page, at, values, phone):
         undeclared = [n for n in records.DRAG_PARTS if n not in at.parts]
         if not undeclared:
             return {"drag-release": records.Answer([], False, None)}
-        why = f"no {' or '.join(undeclared)} part declared, by selector or null (--parts)"
+        why = (
+            f"no {' or '.join(undeclared)} part declared, by selector or null (--parts)"
+        )
         return {"drag-release": records.Answer(None, False, why)}
     faults, seen, too_slow = [], False, []
     for name, sel in parts:
