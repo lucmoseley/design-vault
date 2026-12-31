@@ -641,13 +641,14 @@ def _spread(browser, items, work, *, jobs, args, tick, unit, queued):
 
 
 def call_site(exc):
-    frames = [
-        f"{os.path.basename(f.filename)}:{f.lineno}"
-        for f in traceback.extract_tb(exc and exc.__traceback__)
-        if os.path.dirname(f.filename) == HERE
-        and os.path.basename(f.filename) != "page-shot.py"
+    here = os.path.realpath(HERE)
+    lines = [
+        line_of(frame, line)
+        for frame, line in traceback.walk_tb(exc and exc.__traceback__)
+        if os.path.dirname(os.path.realpath(frame.f_code.co_filename)) == here
+        and os.path.basename(frame.f_code.co_filename) != "page-shot.py"
     ]
-    return f" (at {frames[-1]})" if frames else ""
+    return f" (at {lines[-1]})" if lines else ""
 
 
 def run_browser(work, timeout, url=None, unmeasurable=None):

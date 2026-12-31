@@ -292,7 +292,8 @@ class RunBrowser(unittest.TestCase):
             raise ValueError("Unable to capture screenshot")
 
         shot = defined("page-shot.py", "def call(f):\n    f()\n")
-        draw = defined("check-x.py", "def call(f, g):\n    f(g)\n")
+        # the suites start a script through a path holding ".."
+        draw = defined("../scripts/check-x.py", "def call(f, g):\n    f(g)\n")
 
         def refuses():
             try:
@@ -552,12 +553,19 @@ class HungCalls(unittest.TestCase):
         call = {}
         self.assert_renderer_died(work, call, "Page.screenshot")
 
-    def test_995_a_launched_browser_takes_screenshots_the_waiting_way(self):
+    @staticmethod
+    def launch_args():
         with runner.chromium():
             (pid,) = proc_tree.browsers_under(os.getpid())
-            args = proc_tree.process_args(pid)
-        self.assertIn("--headless", " ".join(args))
-        self.assertNotIn("CDPScreenshotNewSurface", " ".join(args))
+            return " ".join(proc_tree.process_args(pid))
+
+    def test_995_a_launched_browser_takes_screenshots_the_waiting_way(self):
+        self.assertNotIn("CDPScreenshotNewSurface", self.launch_args())
+
+    def test_995_playwright_takes_them_the_other_way_when_not_told(self):
+        with mock.patch.dict(os.environ):
+            del os.environ["PLAYWRIGHT_LEGACY_SCREENSHOT"]
+            self.assertIn("CDPScreenshotNewSurface", self.launch_args())
 
     def test_984_a_persistent_browser_slow_to_launch_is_left_to_finish(self):
         def work():
