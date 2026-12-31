@@ -1095,27 +1095,26 @@ def written(source):
         yield page.as_uri()
 
 
-class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
-    def faulty_fails(self, record):
-        for name in JUDGED:
-            with self.subTest(driver=name):
-                f = self.found(QUOTE % (DRIVERS[name], FAULTS[record]), record)
+def per_driver(cls):
+    for name in JUDGED:
+        for record, fault in FAULTS.items():
+            check = record.removeprefix("vault.").replace("-", "_")
+
+            def fails(self, name=name, record=record, fault=fault):
+                f = self.found(QUOTE % (DRIVERS[name], fault), record)
                 self.assertEqual(f["answer"], "fail", f)
 
-    def on_click_passes(self, record):
-        for name in JUDGED:
-            with (
-                self.subTest(driver=name),
-                written(QUOTE % (DRIVERS[name], ON_CLICK)) as page,
-            ):
-                self.clean(page, record)
+            def passes(self, name=name, record=record):
+                with written(QUOTE % (DRIVERS[name], ON_CLICK)) as page:
+                    self.clean(page, record)
 
-    def test_a_key_that_acts_fails(self):
-        self.faulty_fails("vault.key-shortcuts")
+            setattr(cls, f"test_{check}_fails_beside_{name}", fails)
+            setattr(cls, f"test_{check}_passes_on_click_beside_{name}", passes)
+    return cls
 
-    def test_a_press_that_acts_fails(self):
-        self.faulty_fails("vault.act-on-release")
 
+@per_driver
+class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
     def test_a_delayed_fault_fails(self):
         for name, fault in LATER.items():
             with self.subTest(name):
