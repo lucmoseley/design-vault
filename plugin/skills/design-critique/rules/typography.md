@@ -633,7 +633,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 
 ### vault.tag-emphasis
 - applies-when: web-surface; every tag or pill set beside a name
-- question: Does every tag or pill look secondary to the name beside it, its text no larger than the name's and its box, fill and weight never making it the first thing seen in the row, a status that visitors scan the list to find alone standing out, by colour or fill?
+- question: Does every tag or pill look secondary to the name beside it, its text no larger than the name's and its box, fill and weight never making it the first thing seen in the row, a status that visitors scan the list to find, such as an unread count, alone standing out, by colour or fill?
 - answered-by: whole-page
 - writes: tag emphasis
 - yields-to: vault.tag-fill, vault.badge-colour, level 2
@@ -641,7 +641,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: treatment
-- parts: tag
+- parts: badge, tag
 - target: Set a tag beside a name with text no larger than the name's, and a box, fill and weight quieter than the name, except that a status visitors scan the list for may stand out by colour or fill alone.
 - reasons: design-critique/references/text-presentation.md#a-tag-beside-a-name
 - ledger: none
