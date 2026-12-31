@@ -994,18 +994,9 @@ def carousel_check(open_page, at, values, phone):
     return {"carousel": records.Answer(faults, True, None)}
 
 
-def _unblocked_ms(ticks, ms):
-    best, start, end = 0, ticks[0], ticks[0] + ms
-    for before, tick in itertools.pairwise(ticks):
-        if tick - before > BLOCK_GAP_MS:
-            start = tick
-        best = max(best, min(tick, end) - start)
-    return best
-
-
 class _Film:
-    def __init__(self, page):
-        self.page, self.frames = page, []
+    def __init__(self, page, seconds):
+        self.page, self.seconds, self.frames = page, seconds, []
         self.cdp = page.context.new_cdp_session(page)
         self.cdp.on("Page.screencastFrame", self._got)
 
@@ -1013,8 +1004,8 @@ class _Film:
         self.frames.append((e["metadata"]["timestamp"], e["data"]))
         self.cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
 
-    def start(self, seconds):
-        self.page.evaluate(TICKS_JS, seconds * 1000)
+    def start(self):
+        self.page.evaluate(TICKS_JS, self.seconds * 1000)
         size = self.page.viewport_size
         self.cdp.send(
             "Page.startScreencast",
@@ -1030,11 +1021,19 @@ class _Film:
         self.cdp.send("Page.stopScreencast")
         self.cdp.remove_listener("Page.screencastFrame", self._got)
 
-    def blocked(self, seconds):
+    def unwatched(self):
         ticks = self.page.evaluate("() => window.__ticks")
-        return not ticks or _unblocked_ms(ticks, seconds * 1000) < FLASH_SECOND_MS
+        if not ticks:
+            return "left its page during its film"
+        clear = records.unblocked_ms(ticks, self.seconds * 1000, BLOCK_GAP_MS)
+        if clear < FLASH_SECOND_MS:
+            return "was blocked, leaving no clear second in its film"
+        return None
 
-    def read(self, seconds):
+    def close(self):
+        self.page.context.close()
+
+    def read(self):
         import numpy as np
         from PIL import Image
 
@@ -1042,7 +1041,7 @@ class _Film:
             return np.zeros((0,)), []
         self.frames.sort(key=lambda frame: frame[0])
         t0 = self.frames[0][0]
-        self.frames = [(t, d) for t, d in self.frames if t - t0 <= seconds]
+        self.frames = [(t, d) for t, d in self.frames if t - t0 <= self.seconds]
         size = self.page.viewport_size
         cells = (size["width"] // CELL_PX, size["height"] // CELL_PX)
         rgb = np.stack(
@@ -1076,18 +1075,19 @@ def flash_check(open_page, at, values, phone):
         for k in range(first, min(screens, first + FILM_AT_ONCE)):
             page = top if k == 0 else open_page(size)
             page.evaluate(scroll, k)
-            films.append(_Film(page))
-            films[-1].start(v["watch"])
+            films.append(_Film(page, v["watch"]))
+            films[-1].start()
         films[-1].page.wait_for_timeout(v["watch"] * 1000)
         for film in films:
             film.stop()
         for k, film in enumerate(films, first):
             page = film.page
-            rgb, times = film.read(v["watch"])
+            rgb, times = film.read()
             if not times:
                 unseen.append(f"screen {k + 1} gave no frame")
-            if film.blocked(v["watch"]):
-                unseen.append(f"screen {k + 1} was blocked through its film")
+            unwatched = film.unwatched()
+            if unwatched:
+                unseen.append(f"screen {k + 1} {unwatched}")
             if len(times) < 2:
                 continue
             kinds = records.transitions(rgb, v)
@@ -1117,7 +1117,7 @@ def flash_check(open_page, at, values, phone):
                         f"{page_reading.listed(page.evaluate(under, sliding))} on screen {k + 1}"
                     )
         for film in films:
-            film.page.context.close()
+            film.close()
     out = {"flash": records.Answer(faults, True, "; ".join(unseen) or None)}
     if "flicker" in values:
         why = list(unseen)

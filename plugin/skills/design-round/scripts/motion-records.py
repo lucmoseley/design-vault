@@ -129,6 +129,15 @@ def missing(mode, parts):
     return None
 
 
+def unblocked_ms(ticks, ms, gap_ms):
+    best, start, end = 0, ticks[0], ticks[0] + ms
+    for before, tick in itertools.pairwise(ticks):
+        if tick - before > gap_ms:
+            start = tick
+        best = max(best, min(tick, end) - start)
+    return best
+
+
 def fault(mode, subject, detail, fix):
     return {"kind": mode, "subject": subject, "detail": detail, "fix": fix}
 
