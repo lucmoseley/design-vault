@@ -1157,7 +1157,25 @@ def _photo_verdict(photo, sightings, table):
     return passed
 
 
-def _read_charts(page, charts, table, unneeded, chart_q, readings):
+def _chart_shots(page, charts):
+    areas = [c["rect"] for c in charts]
+
+    def shot(mode):
+        page.evaluate(prelude.labelled_js(MARKS_JS), mode)
+        taken = shoot(page, areas, CHART_EDGE)
+        page.evaluate(prelude.labelled_js(MARKS_JS), None)
+        return taken
+
+    with sheets.held_css(page, LABEL_CSS):
+        with sheets.held_css(page, CHART_CSS):
+            every = shot("id")
+            needed = every
+            if any(m["unneeded"] for c in charts for m in c["marks"]):
+                needed = shot("needed")
+        return _ChartShots(every, needed, shot("hide"))
+
+
+def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
     drawn = [c for c in charts if c["marks"]]
     seen, lost = set(), {}
     for view in _views(page, drawn):
@@ -1168,21 +1186,7 @@ def _read_charts(page, charts, table, unneeded, chart_q, readings):
         ]
         if not shown:
             continue
-        areas = [c["rect"] for _, c, _ in shown]
-
-        def shot(mode):
-            page.evaluate(prelude.labelled_js(MARKS_JS), mode)
-            taken = shoot(page, areas, CHART_EDGE)
-            page.evaluate(prelude.labelled_js(MARKS_JS), None)
-            return taken
-
-        with sheets.held_css(page, LABEL_CSS):
-            with sheets.held_css(page, CHART_CSS):
-                every = shot("id")
-                needed = every
-                if any(m["unneeded"] for _, c, _ in shown for m in c["marks"]):
-                    needed = shot("needed")
-            shots = _ChartShots(every, needed, shot("hide"))
+        shots = _chart_shots(page, [c for _, c, _ in shown])
         attached = page.evaluate(ATTACHED_JS)
         for n, c, judge in shown:
             if len({shot.shape for shot in shots}) > 1:
@@ -1332,7 +1336,14 @@ def measure(page, table, *, parts, absent, texts, fresh):
             chart_q.unmeasured.append(
                 f"{m} in {c['subject']} is painted with a gradient or pattern, so its colour is not one"
             )
-    _read_charts(page, measured_charts, table, unneeded, chart_q, readings)
+    _read_charts(
+        page,
+        measured_charts,
+        table,
+        unneeded=unneeded,
+        chart_q=chart_q,
+        readings=readings,
+    )
 
     page.evaluate(prelude.labelled_js(UNPIN_JS))
 
