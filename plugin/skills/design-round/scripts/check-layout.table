@@ -19,7 +19,7 @@ vault.content-width | content-width | reading 864 or text in 2/3, default 1020-1
 vault.content-width | empty-width | 464, or 304 under 464
 vault.content-width | footer-bands | none
 vault.capped-centre | capped-centre | none
-vault.line-length | line-length | body 50-75, columns 40-50, large 75, short 80 to 3 lines
+vault.line-length | line-length | body 45-75, columns 40-50, large 75, short 80 to 3 lines
 vault.optical-alignment | optical | none
 vault.table-width | table-width | none
 vault.table-narrow | table-narrow | none

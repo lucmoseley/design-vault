@@ -16,7 +16,7 @@ rendered.
 A paragraph's last line, a line a <br> ends and a block of one line are not
 full, so only --max binds them. Headings, navigation, buttons, forms, tables,
 preformatted text and hidden text, a screen reader's clipped text included, are
-not running text. A line outside the range, 50–75 as the record vault.line-length
+not running text. A line outside the range, 45–75 as the record vault.line-length
 sets for one column of body text, is printed with its block and its first words.
 
 Each closed <details> a person could open at a width is then opened, nested ones
@@ -330,9 +330,9 @@ def parse(argv):
     p.add_argument(
         "--min",
         type=int,
-        default=50,
+        default=45,
         metavar="N",
-        help="the fewest characters a full line may hold; 50, as vault.line-length sets for one column of body text",
+        help="the fewest characters a full line may hold; 45, as vault.line-length sets for one column of body text",
     )
     p.add_argument(
         "--max",
