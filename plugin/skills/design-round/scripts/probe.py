@@ -1506,12 +1506,16 @@ SELECTIONS_JS = (
   const drawn = drawnTest();
   const kept = wants.map((want, n) => keptOf(found[n], want, drawn));
   const readers = wants.map((want, n) => readerOf(found[n], kept[n], want));
+  const readLater = wants.map(() => new Set());
+  const later = (want, n) => { readLater[want].add(kept[want][n]); return kept[want][n]; };
   if (held) window[held] = {
     read: (asks) => {
       const { cells, pooled } = pool();
+      for (const { want, at } of asks) for (const n of at) later(want, n);
       return answered(cells, { values: asks.map(({ want, reads, at }) => readers[want].read(reads, at, pooled)) });
     },
-    elements: (at) => at.map(([want, n]) => kept[want][n]),
+    elements: (at) => at.map(([want, n]) => later(want, n)),
+    swapped: () => wants.map((_, want) => want).filter((want) => [...readLater[want]].some((el) => !el.isConnected)),
   };
   const { cells, pooled } = pool();
   return answered(cells, { got: readers.map((reader, n) => ({ rows: reader.rows(pooled), values: reader.read(wants[n].reads, null, pooled) })) });
@@ -1634,6 +1638,10 @@ CASCADE_JS = (
   let keyless = false;
   let coarse = false;
   const queries = new Map();
+  const trial = document.createElement('p').style;
+  for (const n of names) trial.setProperty(n, 'inherit');
+  const longhands = new Set([...names, ...trial]);
+  const setsAny = (style) => [...style].some((n) => longhands.has(n));
   const walk = (rules, under, base) => {
     for (const rule of rules) {
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
@@ -1641,8 +1649,7 @@ CASCADE_JS = (
         if (rule.cssRules?.length) unsure = true;
         for (const m of rule.selectorText.matchAll(STATES)) states.add(m[1]);
         if (rule.selectorText.includes(":state(")) unsure = true;
-        const own = new Set([...rule.style]);
-        if (names.some((n) => own.has(n) || rule.style.getPropertyValue(n))) {
+        if (setsAny(rule.style)) {
           selectors.add(rule.selectorText);
           if (/:host|:part|:slotted/.test(rule.selectorText)) coarse = true;
           declaring.push({ rule: declaring.length, selector: rule.selectorText, under });
@@ -1680,7 +1687,7 @@ CASCADE_JS = (
     try { for (const el of document.querySelectorAll(selector)) selected.add(el); } catch { unsure = true; }
   }
   const kept = window[stash];
-  const asks = kept.map((el) => unsure || selected.has(el) || names.some((n) => el.style?.getPropertyValue(n) !== '' || [...(el.style ?? [])].includes(n)));
+  const asks = kept.map((el) => unsure || selected.has(el) || setsAny(el.style ?? []));
   const matches = new Map();
   const holds = (m) => { if (!matches.has(m)) matches.set(m, matchMedia(m).matches); return matches.get(m); };
   const live = declaring.filter((d) => d.under.every((u) => !u.media || holds(u.media)))
@@ -1878,10 +1885,16 @@ class Rows:
                 for step in sorted(steps):
                     self._read_on(asked, step)
             finally:
-                self.page.evaluate(f"delete window.{HELD}")
+                swapped = self.page.evaluate(
+                    f"() => {{ const {{ swapped }} = {HELD}; delete window.{HELD}; return swapped(); }}"
+                )
+            keys = list(asked)
+            for n in swapped:
+                del self.got[keys[n]]
+                self.filtered.pop(keys[n], None)
 
     def _read_on(self, asked, step):
-        asks, into, authored = [], [], []
+        asks, into, cascaded = [], [], []
         for n, (key, wanted) in enumerate(asked.items()):
             for before, specs in wanted.steps.items():
                 if len(before) != step:
@@ -1893,7 +1906,7 @@ class Rows:
                     for row in rows:
                         row["by"][spec] = None
                     if rows and spec[0] in CASCADE_READS:
-                        authored.append((n, spec, rows))
+                        cascaded.append((n, spec, rows))
                     elif rows:
                         lacking[tuple(r["at"] for r in rows)].append(spec)
                 for at, some in lacking.items():
@@ -1908,23 +1921,20 @@ class Rows:
                     ask["at"], _celled(values, got["cells"]), strict=True
                 ):
                     rows[at]["by"].update(zip(specs, own, strict=True))
-        if authored:
-            for row, spec, cell in self._cascade_cells(authored):
+        if cascaded:
+            for row, spec, cell in self._cascade_cells(cascaded):
                 row["by"][spec] = cell
 
-    def _cascade_cells(self, asks):
-        stashed = {(n, row["at"]): row for n, _, rows in asks for row in rows}
+    def _cascade_cells(self, cascaded):
+        stashed = {(n, row["at"]): row for n, _, rows in cascaded for row in rows}
         self.page.evaluate(
             f"(at) => {{ window.{STASH} = {HELD}.elements(at); }}", list(stashed)
         )
-        specs = collections.defaultdict(set)
-        for n, spec, rows in asks:
-            specs[spec] |= {(n, row["at"]) for row in rows}
+        specs = dict.fromkeys(spec for _, spec, _ in cascaded)
         return [
-            (stashed[at], spec, cell)
+            (row, spec, cell)
             for spec, column in _cascaded(self.page, list(specs)).items()
-            for at, cell in zip(stashed, column, strict=True)
-            if at in specs[spec]
+            for row, cell in zip(stashed.values(), column, strict=True)
         ]
 
     def lost(self, select):
