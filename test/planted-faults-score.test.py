@@ -146,16 +146,22 @@ class Tally(unittest.TestCase):
         self.assertEqual(res["judged"]["415 gate, live"]["invented"], [1.0])
 
 
+def load_score(case, work):
+    case.addCleanup(sys.modules.pop, "runner", None)
+    with mock.patch.dict(os.environ, {"KIT_WORK": str(work)}):
+        # #1029
+        spec = importlib.util.spec_from_file_location("kit_score", SCORE)
+        score = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(score)
+    case.assertEqual(str(score.runner.WORK), os.path.realpath(work))
+    return score
+
+
 class LoneCritics(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.work)
-        with mock.patch.dict(os.environ, {"KIT_WORK": self.work}):
-            sys.modules.pop("runner", None)
-            spec = importlib.util.spec_from_file_location("lone_score", SCORE)
-            self.score = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(self.score)
-        self.addCleanup(sys.modules.pop, "runner", None)
+        self.score = load_score(self, self.work)
         parts = pathlib.Path(self.work, "packets/r2-v7g/pm/parts.json")
         parts.parent.mkdir(parents=True)
         parts.write_text('{"parts": []}')
@@ -189,12 +195,7 @@ class Reuse(unittest.TestCase):
     def setUp(self):
         self.work = pathlib.Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.work)
-        sys.path.insert(0, os.path.dirname(SCORE))
-        self.addCleanup(sys.path.remove, os.path.dirname(SCORE))
-        spec = importlib.util.spec_from_file_location("score_reuse", SCORE)
-        self.score = importlib.util.module_from_spec(spec)
-        with mock.patch.dict(os.environ, {"KIT_WORK": str(self.work)}):
-            spec.loader.exec_module(self.score)
+        self.score = load_score(self, self.work)
 
     def test_a_scorer_folder_refuses_findings_worded_anew(self):
         folder = self.work / "judge"

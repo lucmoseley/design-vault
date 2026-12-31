@@ -115,7 +115,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 
 ## Local rules
 
-**§LG1 · Python file names (workflow-core#1252).** A Python file run or loaded by path takes a kebab-case name, as its JS siblings do: a program, its test `test/<program>.test.py`, and a hand-run harness under `test/load/`. None is imported by module name (tests load their subject through `siblings.load`), so workflow-core#1252's reason for snake_case, that a hyphenated module cannot be imported, does not reach them. A module imported by name takes snake_case.
+**§LG1 · Python file names (workflow-core#1252).** A Python file run or loaded by path takes a kebab-case name, as its JS siblings do: a program, its test `test/<program>.test.py`, and a hand-run harness under `test/load/`. None is imported by module name (tests load their subject through `siblings.load`; a private `spec_from_file_location` load is only for a fresh copy per test, a file no script loads back, or `siblings.py` in its own test, marked `# #<issue>` on the line above it, or above the one-line top-level `def` it opens, which `test/siblings.test.py` checks), so workflow-core#1252's reason for snake_case, that a hyphenated module cannot be imported, does not reach them. A module imported by name takes snake_case.
 
 ## §W — what tooling already enforces
 
