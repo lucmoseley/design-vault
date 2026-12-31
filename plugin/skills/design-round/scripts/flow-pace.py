@@ -243,7 +243,6 @@ def steps_in(r, changes, times, *, s, e):
             return None
         before, after = r[i - k : i], r[i + n : i + n + k]
         last, first = before[-1], after[0]
-        # the line fits below cost far more than these
         if max(last, first) < STEP_RATIO * min(last, first) or not all(
             map(onward, range(i - k, i + n + k - 1))
         ):

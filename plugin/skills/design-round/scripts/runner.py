@@ -387,7 +387,7 @@ def start_time(browser):
 
 
 def day_shown(browser):
-    return date_of(LAUNCHES.get(browser)) or datetime.date.today()
+    return date_of(LAUNCHES.get(browser)) or datetime.datetime.now().astimezone().date()
 
 
 @contextlib.contextmanager
