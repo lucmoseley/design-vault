@@ -12,7 +12,7 @@ const MUST_BE_READ = /^(test\/|plugin\/(.+\/)?scripts\/)/;
 const PART = String.raw`(?:"[\w.@+/-]+"|'[\w.@+/-]+')`;
 const RUN_OF_PARTS = new RegExp(String.raw`${PART}(?:\s*,\s*${PART})*`, "g");
 const PY_IMPORT = /^(?:import|from)\s+(\w+)/gm;
-// Files a suite scans without naming them, #1029
+// #1029
 const SCANNED = new Map([["python3 test/siblings.test.py", /^test\/.+\.py$/]]);
 
 const isCode = (rel) => /\.(py|js|sh)$/.test(rel);
