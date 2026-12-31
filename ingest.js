@@ -59,23 +59,29 @@ function buildPrompt(gallery, imagePath) {
   const ids = (items) => (items ?? []).map((item) => item.id).join(" | ");
   const parts = (gallery.page_parts ?? []).map((part) => `${part.id} (${part.gloss})`).join(" | ");
   const groups = (gallery.projects?.manta?.groups ?? []).map((group) => `${group.id} (${group.name})`).join(" | ");
+  const { rules } = JSON.parse(fs.readFileSync(path.join(ROOT, "rule-triggers.json"), "utf8"));
   return `Read the image at this exact path: ${imagePath}
 
-You are an expert UI designer cataloguing a personal design inspiration library shared by several projects. Analyse this screenshot and return ONLY a JSON object (no markdown fences, no commentary) with this shape:
+You are an expert UI designer cataloguing a personal design inspiration library shared by several projects. Analyse this screenshot and fill these fields:
 {
   "title": "short site/brand name visible or descriptive name",
   "collection": "<one of: ${ids(gallery.collections)} | or 'NEW'>",
   "new_collection": { "id": "kebab-id", "name": "Name", "description": "...", "deployFor": "...", "vocabulary": ["..."], "risk": "one bold move suggestion", "accent": "#hex", "imageStyle": "generalised [SUBJECT] image-style template" },
   "page_parts": ["1 or more of: ${parts}: the part of a page the screenshot is about, plus any other part with something worth taking; an ordinary menu or footer is not tagged; art-only stands alone"],
   "description": "two sentences, what is literally on the page: layout, type, colour, imagery",
-  "note": "one sentence: the single most stealable idea, written for any project, not one brand",
+  "note": "by the note rule below",
   "keywords": ["1-4 slugs chosen ONLY from: ${(gallery.keywords_allowed ?? []).join(" | ")}"],
   "vocabulary": ["5-8 objective design-vocabulary terms an expert would use"],
   "image_recipe": "an image-generation prompt recreating the hero/background image STYLE with the subject as [SUBJECT: ...]; null if there is no meaningful hero image",
   "composition": "one sentence on how the hero image sits in the layout; null if none",
   "proposed_manta_groups": ["0 or more of: ${groups}; a proposal only, no verdict"]
 }
-Rules: keywords must come from the list given, nothing else. vocabulary must be objective and promptable. Only use NEW + new_collection if the screenshot genuinely fits none of the existing collections. Return raw JSON only.`;
+Rules: keywords must come from the list given, nothing else. vocabulary must be objective and promptable. Only use NEW + new_collection if the screenshot genuinely fits none of the existing collections.
+
+${rules["two-registers"].text}
+
+The note rule. No words of the founder's about this image exist here.
+${rules["note-intent"].text}`;
 }
 
 function claudeExtract(prompt, model = "sonnet", log = console.log) {
@@ -84,7 +90,10 @@ function claudeExtract(prompt, model = "sonnet", log = console.log) {
     // guess, #501
     out = execFileSync(
       process.env.WFC_CLAUDE_BIN || "claude",
-      ["-p", prompt, "--model", model, "--output-format", "json", "--json-schema", SCHEMA, "--tools", "Read", "--max-turns", "4"],
+      [
+        "-p", prompt, "--model", model, "--output-format", "json", "--json-schema", SCHEMA, "--tools", "Read", "--max-turns", "4",
+        "--safe-mode", "--strict-mcp-config", "--no-session-persistence",
+      ],
       { cwd: ROOT, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], timeout: 300000, maxBuffer: 16 * 1024 * 1024 },
     );
   } catch (error) {

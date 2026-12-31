@@ -215,7 +215,7 @@ Post it as the brief's closing comment at the stop step. The round records link 
 ```markdown
 # Design record
 ## Brief
-The five fields as written, the motion brief where there is one, then every brief delta in order:
+Every field of the brief as written, the motion brief where there is one, then every brief delta in order:
 ## References inspected
 Entry id / screenshot opened / observed evidence:
 ## Direction cards

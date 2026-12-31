@@ -118,7 +118,7 @@ Some references belong to this project alone: the client's current site and the 
 
 It marks each entry `project: <key>`. Then edit each draft:
 
-- **`note`** — why the founder wants it, in his words (the vault's CLAUDE.md sets the rule).
+- **`note`** — why the founder wants it, in his words (the vault's `rule-triggers.json` sets the rule, `note-intent`).
 - **`page_parts`** — the ingest's guess from the vault's `page_parts` list: the part of the page the reference is about, plus any other worth taking.
 - **`origin` and `licence`** — the client's own site is `third-party` with licence `the client's own material, used for their project`; a rival keeps the ingest's defaults.
 - **`fit`** — leave it out. Step 6 judges it with the rest of the library.
