@@ -1018,6 +1018,14 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/modal-aria.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/modal.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/motion.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
@@ -1111,6 +1119,14 @@
 			"test/select-suites.test.js"
 		],
 		"test/fixtures/access/unmeasurable.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/veil.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
+		"test/fixtures/access/veiled.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
