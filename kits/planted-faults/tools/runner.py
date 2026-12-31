@@ -85,6 +85,8 @@ RULES = {
     "WV1": None,
     "WQ0": None,
     "WQ1": None,
+    "WP0": None,
+    "WP1": None,
     "WE0": None,
     "WE1": None,
 }
@@ -105,6 +107,8 @@ REFS = {
     "WV1": "refs-502/new-w",
     "WQ0": "refs-972/old",
     "WQ1": "refs-972/new-w",
+    "WP0": "refs-1010/old",
+    "WP1": "refs-1010/new-w",
     "WE0": "refs-1014/today",
     "WE1": "refs-1014/with-gate",
 }
@@ -119,6 +123,8 @@ PROMPT = {
     "WV1": "WO",
     "WQ0": "WM",
     "WQ1": "WM",
+    "WP0": "WM",
+    "WP1": "WM",
     "WE0": "WM",
     "WE1": "WG",
 }
@@ -137,6 +143,8 @@ BRIEF = {
         "WV1",
         "WQ0",
         "WQ1",
+        "WP0",
+        "WP1",
         *GATE_PLANT_CRITICS,
     )
 }
