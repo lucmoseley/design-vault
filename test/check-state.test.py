@@ -1020,20 +1020,145 @@ u.textContent='Undo';u.onclick=()=>{r.hidden=false};document.body.append(u)}}</s
 
 
 class AChangeOnThePartItself(OwnChangesRun):  # #1067
-    def unjudged(self, source):
-        with tempfile.TemporaryDirectory() as folder:
-            page = pathlib.Path(folder, "page.html")
-            page.write_text(source)
-            f = self.judged(page.as_uri(), "vault.act-on-release")
-        self.assertEqual(f["misses"], [])
-        return [u["where"] for u in f["unjudged"]]
-
-    def test_a_part_that_changes_by_itself_is_not_judged(self):
-        (where,) = self.unjudged(TICKING)
-        self.assertTrue(where.startswith("button#t "), where)
+    def test_a_dead_button_whose_label_ticks_passes(self):  # #1070
+        with written(TICKING) as page:
+            self.clean(page, "vault.act-on-release")
 
     def test_an_undo_is_not_judged_on_a_page_that_never_reads_the_same(self):
-        self.assertEqual(self.unjudged(UNDONE_BESIDE_A_CLOCK), ['button#d "Delete"'])
+        with written(UNDONE_BESIDE_A_CLOCK) as page:
+            f = self.judged(page, "vault.act-on-release")
+        self.assertEqual(f["misses"], [])
+        self.assertEqual([u["where"] for u in f["unjudged"]], ['button#d "Delete"'])
+
+
+# #1070: each driver calls step() about every 700 ms
+DRIVERS = {
+    "interval": "setInterval(step,700)",
+    "timeout": "(function go(){setTimeout(()=>{step();go()},700)})()",
+    "frames": "let t=performance.now();requestAnimationFrame(function f(now)"
+    "{if(now-t>=700){t=now;step()}requestAnimationFrame(f)})",
+    "css": "document.body.insertAdjacentHTML('beforeend','<style>@keyframes s{to{opacity:.5}}"
+    "</style><i style=\"animation:s .7s infinite\">.</i>');"
+    "addEventListener('animationiteration',step)",
+    "web": "(function go(){document.body.animate({color:['#000','#111']},700).onfinish="
+    "()=>{step();go()}})()",
+    "task": "(async()=>{for(;;){await scheduler.postTask(()=>{},{delay:700});step()}})()",
+    "frame": "addEventListener('message',step);const f=document.createElement('iframe');"
+    "f.srcdoc='<scr'+'ipt>setInterval(()=>parent.postMessage(1,\"*\"),700)</scr'+'ipt>';"
+    "document.body.append(f)",
+}
+# the drivers judged end to end: the rest only need to stop when held
+JUDGED = ("interval", "timeout", "frames", "css", "web")
+WORKER = (
+    "new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(1),700)'])))"
+    ".onmessage=step"
+)
+QUOTE = """<!doctype html><title>Quote</title>
+<button type=button id=b>Next quote</button><p id=q>Quote 0</p>
+<script>let k=0;const step=()=>{q.textContent='Quote '+ ++k};%s;%s</script>"""
+FAULTS = {
+    "vault.key-shortcuts": "addEventListener('keydown',e=>{if(e.key==='n')step()})",
+    "vault.act-on-release": "b.onpointerdown=step",
+}
+LATER = {
+    "next frame": "b.onpointerdown=()=>requestAnimationFrame(step)",
+    "60 ms later": "b.onpointerdown=()=>setTimeout(step,60)",
+}
+ON_CLICK = "b.onclick=step"
+PANEL = """<!doctype html><title>Panel</title>
+<button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
+<script>const step=()=>{p.hidden=!p.hidden};%s;b.onclick=step</script>"""
+THROUGH_A_LOOP = """<!doctype html><title>Loop</title>
+<button type=button id=b>Save</button><p id=s>Unsaved</p><p id=q>Quote 0</p>
+<script>let k=0,f=0;setInterval(()=>{q.textContent='Quote '+ ++k},700);
+b.onpointerdown=()=>{f=1};setInterval(()=>{if(f){f=0;s.textContent='Saved'}},20)</script>"""
+
+
+@contextlib.contextmanager
+def written(source):
+    with tempfile.TemporaryDirectory() as folder:
+        page = pathlib.Path(folder, "page.html")
+        page.write_text(source)
+        yield page.as_uri()
+
+
+class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
+    def found(self, source, record, **how):
+        with written(source) as page:
+            return self.judged(page, record, **how)
+
+    def faulty_fails(self, record):
+        for name in JUDGED:
+            with self.subTest(driver=name):
+                f = self.found(QUOTE % (DRIVERS[name], FAULTS[record]), record)
+                self.assertEqual(f["answer"], "fail", f)
+
+    def on_click_passes(self, record):
+        for name in JUDGED:
+            with self.subTest(driver=name), written(QUOTE % (DRIVERS[name], ON_CLICK)) as page:
+                self.clean(page, record)
+
+    def test_a_key_that_acts_fails(self):
+        self.faulty_fails("vault.key-shortcuts")
+
+    def test_a_press_that_acts_fails(self):
+        self.faulty_fails("vault.act-on-release")
+
+    def test_a_delayed_fault_fails(self):
+        for name, fault in LATER.items():
+            with self.subTest(name):
+                f = self.found(QUOTE % (DRIVERS["interval"], fault), "vault.act-on-release")
+                self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_button_acting_on_click_passes_the_key_check(self):
+        self.on_click_passes("vault.key-shortcuts")
+
+    def test_a_button_acting_on_click_passes_the_release_check(self):
+        self.on_click_passes("vault.act-on-release")
+
+    def test_a_panel_the_page_also_shows_and_hides_fails(self):
+        # the check's clicks land before the page's first toggle, and its watch after it
+        with mock.patch.object(state, "WATCH_MS", 6000):
+            f = self.found(PANEL % "setInterval(step,4000)", "vault.expanded-state")
+        self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_worker_s_changes_leave_it_not_judged(self):
+        for record, fault in FAULTS.items():
+            with self.subTest(record):
+                f = self.found(QUOTE % (WORKER, fault), record)
+                self.assertEqual((f["answer"] == "fail", bool(f["unjudged"])), (False, True), f)
+
+    def test_an_input_that_acts_through_the_page_s_loop_still_fails(self):
+        f = self.found(THROUGH_A_LOOP, "vault.act-on-release")
+        self.assertTrue(f["misses"], f)
+
+    def held_changes(self, source, *, reloaded=False):
+        with written(source) as page:
+            run = state.Run(
+                self.browser,
+                page,
+                parts=PARTS,
+                absent=set(),
+                handover=[],
+                timeout=LEAVE_TIMEOUT_MS,
+            )
+            if not reloaded:
+                return run.own(hold=True)
+            with run.page(hold=True) as held:
+                state.reload(run, held)
+                before = held.inner_text("body")
+                held.wait_for_timeout(state.WATCH_MS)
+                return before != held.inner_text("body")
+
+    def test_a_held_page_stops_changing(self):
+        for name, driver in DRIVERS.items():
+            with self.subTest(name):
+                self.assertEqual(self.held_changes(QUOTE % (driver, "")), frozenset())
+
+    def test_a_held_page_stays_held_after_a_reload(self):
+        self.assertFalse(
+            self.held_changes(QUOTE % (DRIVERS["interval"], ""), reloaded=True)
+        )
 
 
 BANNER = """<!doctype html><title>Banner</title>

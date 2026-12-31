@@ -81,21 +81,27 @@ QUIET_LEAST_MS = 100
 
 WATCH_JS = r"""(() => {
   if (window.__dpQueued) return;
-  const due = new Map(), frames = new Set(), idles = new Set();
-  let loads = 0;
+  const due = new Map(), frames = new Set(), idles = new Set(), tasks = new Set();
+  let loads = 0, epoch = 0;
+  // #1070
+  const live = (fn, stale) => {
+    const born = epoch;
+    return function (...args) { return born === epoch ? fn.apply(this, args) : stale?.(); };
+  };
+  window.__dpHold = () => { epoch++; due.clear(); frames.clear(); idles.clear(); tasks.clear(); };
   const [st, si, clear] = [setTimeout, setInterval, clearTimeout];
   const [raf, caf] = [requestAnimationFrame, cancelAnimationFrame];
   const at = (ms) => performance.now() + (Number(ms) || 0);
   const callable = (fn) => (typeof fn === "function" ? fn : () => (0, eval)(String(fn)));
   window.setTimeout = function (fn, ms, ...rest) {
     const run = callable(fn);
-    const id = st.call(window, (...a) => { due.delete(id); run.apply(window, a); }, ms, ...rest);
+    const id = st.call(window, live((...a) => { due.delete(id); run.apply(window, a); }), ms, ...rest);
     due.set(id, at(ms));
     return id;
   };
   window.setInterval = function (fn, ms, ...rest) {
     const run = callable(fn);
-    const id = si.call(window, (...a) => { due.set(id, at(ms)); run.apply(window, a); }, ms, ...rest);
+    const id = si.call(window, live((...a) => { due.set(id, at(ms)); run.apply(window, a); }), ms, ...rest);
     due.set(id, at(ms));
     return id;
   };
@@ -103,7 +109,7 @@ WATCH_JS = r"""(() => {
   // https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#dom-cleartimeout
   window.clearTimeout = window.clearInterval = (id) => { due.delete(id); clear.call(window, id); };
   window.requestAnimationFrame = (fn) => {
-    const id = raf.call(window, (t) => { frames.delete(id); fn(t); });
+    const id = raf.call(window, live((t) => { frames.delete(id); fn(t); }));
     frames.add(id);
     return id;
   };
@@ -111,7 +117,7 @@ WATCH_JS = r"""(() => {
   if (window.requestIdleCallback) {
     const [ric, cic] = [requestIdleCallback, cancelIdleCallback];
     window.requestIdleCallback = (fn, opts) => {
-      const id = ric.call(window, (d) => { idles.delete(id); fn(d); }, opts);
+      const id = ric.call(window, live((d) => { idles.delete(id); fn(d); }), opts);
       idles.add(id);
       return id;
     };
@@ -125,7 +131,15 @@ WATCH_JS = r"""(() => {
   };
   if (window.scheduler?.postTask) {
     const post = scheduler.postTask.bind(scheduler);
-    scheduler.postTask = (...args) => held(post(...args));
+    // a task that never settles also stops the loop that awaits it, #1070
+    scheduler.postTask = (fn, options) => {
+      const id = {};
+      tasks.add(id);
+      const p = post(live(fn, () => new Promise(() => {})), options);
+      const done = () => { tasks.delete(id); };
+      p.then(done, done);
+      return p;
+    };
   }
   const bodied = new WeakSet();
   for (const read of ["arrayBuffer", "blob", "bytes", "formData", "json", "text"]) {
@@ -160,7 +174,7 @@ WATCH_JS = r"""(() => {
     }
   };
   const loading = () => document.fonts.status === "loading" || [...document.images].some((i) => !i.complete);
-  window.__dpQueued = (until) => frames.size > 0 || idles.size > 0 || loads > 0 || loading() ||
+  window.__dpQueued = (until) => frames.size > 0 || idles.size > 0 || tasks.size > 0 || loads > 0 || loading() ||
     [...due.values()].some((t) => t <= until);
 })();"""
 
