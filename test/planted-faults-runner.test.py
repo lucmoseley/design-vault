@@ -19,10 +19,16 @@ CLAUDE = os.path.join(HERE, "claude-fake.js")
 HANG_S = 30
 # guess, #586
 TIMEOUT_S = 1
+SIBLINGS = os.path.join(
+    HERE, "..", "plugin", "skills", "design-round", "scripts", "siblings.py"
+)
+sys.path.insert(0, os.path.dirname(SIBLINGS))
+import siblings  # noqa: E402
 
 
 def load_runner(work):
     with mock.patch.dict(os.environ, {"KIT_WORK": work}):
+        # #1029
         spec = importlib.util.spec_from_file_location("planted_faults_runner", SCRIPT)
         runner = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(runner)
@@ -551,6 +557,7 @@ said = {"answers": {name: {"by": pathlib.Path(sys.argv[1]).name}}, "clashes": []
 FILLING = """
 import importlib.util, pathlib, sys
 sys.path.insert(0, ".")
+# #1029
 spec = importlib.util.spec_from_file_location("gate_critics", "gate-critics.py")
 g = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(g)
@@ -582,6 +589,7 @@ shutil.copy(gate / f"look-{sys.argv[3]}.txt", gate / f"hand-{sys.argv[3]}.txt")
 
 def load_plants(work):
     with mock.patch.dict(os.environ, {"KIT_WORK": work}):
+        # #1029
         spec = importlib.util.spec_from_file_location("planted_faults_plants", PLANTS)
         plants = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(plants)
@@ -651,10 +659,8 @@ class GateFacts(unittest.TestCase):
     def test_a_rounds_file_holds_every_field_the_gate_critics_read_928(self):
         _, _, given = self.round_of("B1-new", "manta-rank-g")
         script = pathlib.Path(SCRIPT).resolve().parents[3] / "gate-critics.py"
-        spec = importlib.util.spec_from_file_location("gate_critics", script)
-        gate_critics = importlib.util.module_from_spec(spec)
         with mock.patch.object(sys, "path", [str(script.parent), *sys.path]):
-            spec.loader.exec_module(gate_critics)
+            gate_critics = siblings.load(str(script.parent), script.name)
         self.assertLessEqual(set(gate_critics.FIELDS), set(given))
 
     def test_a_rounds_brief_says_what_each_candidate_is_and_names_no_plant(self):

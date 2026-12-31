@@ -166,6 +166,13 @@ test("a suite runs for a module beside it that it imports by name, as every Chro
     skips: ["python3 test/cutout.test.py"] }, "test/child.py");
 });
 
+test("the suite that scans every Python file under test/ runs for a change to any one of them (#1029)", () => {
+  const tracked = execFileSync("git", ["ls-files", "test/*.py"], { cwd: ROOT, encoding: "utf8", env: HAND_ENV }).split("\n").filter(Boolean);
+  assert.ok(tracked.includes("test/palette.test.py"));
+  const merged = planSides(SUITES, tracked.filter((f) => !plan(SUITES, [f]).all).map((f) => ({ label: f, staged: [f] })));
+  assert.equal(merged.suites.find((s) => s.suite === "python3 test/siblings.test.py").why, null);
+});
+
 test("an unrecognised file under plugin/**/scripts/ or test/, or the runner itself, runs every suite", () => {
   for (const stray of [`${SCRIPTS}/new-checker.py`, "test/load/new-load.py", "test/new.test.py", "test/fixtures/new-dir/a.html",
     "test/all.sh", "test/select-suites.js", "package.json", "package-lock.json"]) {
@@ -251,7 +258,7 @@ test("a commit retiring a suite, its file and its line, runs the fast checks alo
   const retired = `python3 ${file}`;
   const after = relist(`${retired}\n`, "");
   const p = plan(SUITES.filter((s) => s !== retired), ["test/all.sh", file], { before: ALL_SH, after, gone: [file], rev: "HEAD" });
-  assert.deepEqual(runs(p), FAST);
+  assert.deepEqual(runs(p), [...FAST, "python3 test/siblings.test.py"]);
 });
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "select-suites-"));
@@ -492,7 +499,7 @@ test("a commit renaming a suite's file and its line runs the fast checks and the
     const scratchPlan = require(path.join(repo, "test", "select-suites.js")).plan;
     const after = relist(`python3 ${from}\n`, `python3 ${to}\n`);
     const suites = SUITES.map((s) => (s === `python3 ${from}` ? `python3 ${to}` : s));
-    assert.deepEqual(runs(scratchPlan(suites, ["test/all.sh", from, to], { before: ALL_SH, after, gone: [from], rev: "HEAD" })), [...FAST, `python3 ${to}`]);
+    assert.deepEqual(runs(scratchPlan(suites, ["test/all.sh", from, to], { before: ALL_SH, after, gone: [from], rev: "HEAD" })), [...FAST, `python3 ${to}`, "python3 test/siblings.test.py"]);
   } finally {
     fs.renameSync(path.join(repo, to), path.join(repo, from));
   }
