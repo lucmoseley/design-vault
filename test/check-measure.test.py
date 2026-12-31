@@ -84,7 +84,9 @@ class Lines(unittest.TestCase):
         proc = run("floor.html", "--widths", "1280")
         self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
         self.assertIn("range 45–75 characters", proc.stdout)
-        self.assertIn("p:nth-of-type(2) (16px): 4 line(s) at 44 characters", proc.stdout)
+        self.assertIn(
+            "p:nth-of-type(2) (16px): 4 line(s) at 44 characters", proc.stdout
+        )
         self.assertNotIn("p:nth-of-type(1)", proc.stdout)
 
     def test_the_range_is_set_by_min_and_max(self):
