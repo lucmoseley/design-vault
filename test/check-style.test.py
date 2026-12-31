@@ -54,8 +54,6 @@ import siblings  # noqa: E402
 style = siblings.load(SCRIPTS, "check-style.py")
 runner = siblings.load(SCRIPTS, "runner.py")
 conditions = siblings.load(SCRIPTS, "conditions.py")
-RAN = {}
-KEYS = {}
 BROWSER = None
 
 
@@ -118,6 +116,7 @@ class Pages(unittest.TestCase):
     def setUpClass(cls):
         work = tempfile.mkdtemp(prefix="check-style-")
         cls.addClassCleanup(shutil.rmtree, work, ignore_errors=True)
+        cls.ran, cls.keys = {}, {}
         pages = {"fault": FAULT, "clean": CLEAN}
         with concurrent.futures.ThreadPoolExecutor(len(pages)) as pool:
             done = {
@@ -129,12 +128,12 @@ class Pages(unittest.TestCase):
             found = os.path.join(work, name, "style.json")
             with open(found, encoding="utf8") as fh:
                 got = json.load(fh)
-            RAN[name] = (proc, got["findings"])
-            KEYS[name] = list(got)
+            cls.ran[name] = (proc, got["findings"])
+            cls.keys[name] = list(got)
 
     def test_the_answers_file_keeps_its_keys_in_order(self):
         self.assertEqual(
-            KEYS["fault"],
+            self.keys["fault"],
             [
                 "url",
                 "run_at",
@@ -152,7 +151,7 @@ class Pages(unittest.TestCase):
         )
 
     def test_309_the_fault_page_fails_every_record_on_its_plant(self):
-        proc, found = RAN["fault"]
+        proc, found = self.ran["fault"]
         self.assertEqual(proc.returncode, 1, proc.stderr)
         by_id = {f["id"]: f for f in found}
         self.assertEqual(sorted(by_id), sorted(table_ids()))
@@ -177,7 +176,7 @@ class Pages(unittest.TestCase):
         self.assertIn("every finding: ", proc.stdout)
 
     def test_479_514_type_size_fails_each_plant_on_the_one_floor_it_breaks(self):
-        _, found = RAN["fault"]
+        _, found = self.ran["fault"]
         (f,) = [f for f in found if f["id"] == "vault.type-size"]
         for plant, read in (
             ("f-type-size-tall", "style:font-size"),
@@ -191,7 +190,7 @@ class Pages(unittest.TestCase):
                 self.assertEqual(reads, {read})
 
     def test_every_block_of_the_table_misses_on_the_fault_page(self):
-        _, found = RAN["fault"]
+        _, found = self.ran["fault"]
         headers = {b.header for b in table_blocks()}
         missed = collections.defaultdict(list)
         for f in found:
@@ -202,7 +201,7 @@ class Pages(unittest.TestCase):
             self.assertLessEqual(m["to"], 640, m["subject"])
 
     def test_the_clean_page_reports_nothing(self):
-        proc, found = RAN["clean"]
+        proc, found = self.ran["clean"]
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
         for f in found:
             with self.subTest(f["id"]):
@@ -211,7 +210,7 @@ class Pages(unittest.TestCase):
         self.assertNotIn(": fail", proc.stdout)
 
     def test_each_block_prints_one_stderr_line_per_width_834(self):
-        proc, _ = RAN["clean"]
+        proc, _ = self.ran["clean"]
         blocks = collections.defaultdict(list)
         for line in ticks(proc.stderr, "style"):
             block, _, rest = line.removeprefix("style: block ").partition(", ")
