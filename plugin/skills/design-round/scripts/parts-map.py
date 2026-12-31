@@ -240,7 +240,6 @@ POINTER_JS_HERE
   window.__partsMapProbe = () => {
     window.open = () => null;
     history.back = history.forward = history.go = () => {};
-    // A socket already open sends without a request to refuse.
     WebSocket.prototype.send = () => {};
     const NATIVE = 'a[href], button, input, select, textarea, summary, iframe';
     const all = [...document.body.querySelectorAll('*')];
@@ -249,7 +248,6 @@ POINTER_JS_HERE
     const probe = (list) => {
       for (const el of list) {
         for (const type of ACT_EVENTS_JSON) {
-          // An element a handler has redrawn is looked up where it was.
           const now = el.isConnected ? el : atPath(kept.get(el));
           if (!now) break;
           const event = new (kindOf(type))(type, { bubbles: true, cancelable: true, composed: true });
