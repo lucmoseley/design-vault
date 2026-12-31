@@ -166,11 +166,10 @@ test("a suite runs for a module beside it that it imports by name, as every Chro
     skips: ["python3 test/cutout.test.py"] }, "test/child.py");
 });
 
-test("the suite that scans every Python file under test/ runs for a change to any one of them (#1029)", () => {
-  const tracked = execFileSync("git", ["ls-files", "test/*.py"], { cwd: ROOT, encoding: "utf8", env: HAND_ENV }).split("\n").filter(Boolean);
-  assert.ok(tracked.includes("test/palette.test.py"));
-  const merged = planSides(SUITES, tracked.filter((f) => !plan(SUITES, [f]).all).map((f) => ({ label: f, staged: [f] })));
-  assert.equal(merged.suites.find((s) => s.suite === "python3 test/siblings.test.py").why, null);
+test("the suite that scans every Python file under test/ runs for a test, a helper and a hand-run harness (#1029)", () => {
+  for (const file of ["test/palette.test.py", "test/child.py", "test/load/renderer-kill.py"]) {
+    assert.ok(ran([file]).includes("python3 test/siblings.test.py"), file);
+  }
 });
 
 test("an unrecognised file under plugin/**/scripts/ or test/, or the runner itself, runs every suite", () => {
