@@ -1973,18 +1973,28 @@ class TheIcons(unittest.TestCase):
             return f'<svg width="{width}" height="{height}" {attrs}>{drawing}</svg>'
 
         def legend(*keys, tag="span"):
-            items = "".join(f'<{tag} style="display: inline-flex; align-items: center; gap: 8px">{k}Draws</{tag}>' for k in keys)
+            items = "".join(
+                f'<{tag} style="display: inline-flex; align-items: center; gap: 8px">{k}Draws</{tag}>'
+                for k in keys
+            )
             return f'<div style="display: flex; gap: 24px; {BODY_FONT}">{items}</div>'
 
-        line = key('<line x1="0" x2="26" y1="9" y2="9" stroke="black" stroke-width="2"/>')
-        band = key('<line x1="0" x2="34" y1="9" y2="9" stroke="black" stroke-width="6"/>', 34)
+        line = key(
+            '<line x1="0" x2="26" y1="9" y2="9" stroke="black" stroke-width="2"/>'
+        )
+        band = key(
+            '<line x1="0" x2="34" y1="9" y2="9" stroke="black" stroke-width="6"/>', 34
+        )
         dot = key('<circle cx="6" cy="6" r="5"/>', 12, 12)
         sprite = key('<use href="#s"/>', 26, 26)
         symbol = '<svg width="0" height="0" style="position: absolute"><symbol id="s" viewBox="0 0 24 24"><path d="M4 4h16v16z"/></symbol></svg>'
 
         self.assertEqual(failing(legend(line, band, dot)), set())
         for name, body in (
-            ("a set icon at an off-set size", legend(line, dot) + row(icon("i", 26), "Lockers")),
+            (
+                "a set icon at an off-set size",
+                legend(line, dot) + row(icon("i", 26), "Lockers"),
+            ),
             ("one drawing with no viewBox", legend(band)),
             ("sprite icons", symbol + legend(sprite, sprite)),
             ("icons in controls", legend(band, band, tag="button")),
