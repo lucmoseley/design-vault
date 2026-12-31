@@ -176,3 +176,5 @@
 {"id":"R1036-1","issue":1036,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1036#issuecomment-8238397562","governs":[]}
 {"id":"R1000-1","issue":1000,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1000#issuecomment-8239909421","governs":[]}
 {"id":"R1011-1","issue":1011,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1011#issuecomment-8242612489","governs":["plugin/skills/design-project/SKILL.md"]}
+{"id":"R1010-1","issue":1010,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1010#issuecomment-8242848347","governs":[]}
+{"id":"R1010-2","issue":1010,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1010#issuecomment-8242848969","governs":[]}
