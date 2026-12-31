@@ -1387,9 +1387,8 @@ class RecordUnits(unittest.TestCase):
         )
 
     def test_each_line_is_judged_by_its_blocks_role(self):
-        table = pathlib.Path(layout.TABLE).read_text()
-        [row] = [r for r in table.splitlines() if r.startswith("vault.line-length")]
-        v = records.parse_value("line-length", row.split(layout.SEP)[2])
+        modes = layout.parse_table(pathlib.Path(layout.TABLE).read_text())
+        v = modes["line-length"].value
 
         def block(n, size, length, *, full=True, at=0):
             return {
