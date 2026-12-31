@@ -1,6 +1,6 @@
-Your working folder holds `brief.md` (what a web page is, who uses it and on what screen) and two versions of that page, `one/` and `two/`. Each holds its images under `shots/`, from the top at each screen size, and where the page moves its frames under `motion/`. Open `brief.md` and every image first.
+Your working folder holds `brief.md` (what a {KIND} is, who uses it and on what screen) and two versions of that {IT}, `one/` and `two/`. Each holds its images under `shots/`, from the top at each screen size, and where the {IT} moves its frames under `motion/`. Open `brief.md` and every image first.
 
-Someone reported the faults below on some version of this page. For each, look at both versions and say which has that fault. Judge that fault alone, not which version is better overall: a version can look better and still have it, or look worse and be free of it.
+Someone reported the faults below on some version of this {IT}. For each, look at both versions and say which has that fault. Judge that fault alone, not which version is better overall: a version can look better and still have it, or look worse and be free of it.
 
 {FAULTS}
 

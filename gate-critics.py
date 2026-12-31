@@ -4,7 +4,7 @@
        python3 gate-critics.py <round folder> --named <n>
 
 Runs a design round's gate critics, each a confined child that has only its own folder and the tools that read it.
-design-round's references/gate-check.md §3 and §5 say when.
+design-round's references/gate-check.md §3, §5 and §5a say when.
 
 The first form asks one critic the questions of gate/look.txt, or gate/look-<n>.txt.
 
@@ -40,7 +40,7 @@ for gate.js recheck.
 --named asks a blind reader whether each fault the founder named is gone, on the same confined children. It reads
 gate/plain-round.json and gate/named.json:
 
-  { "faults": [{ "candidate": <name>, "id": <any>, "fault": <one line>, "where": <one line>,
+  { "faults": [{ "candidate": <name>, "id": <one line>, "fault": <one line>, "where": <one line>,
     "before": <folder from the round folder with the renders of the page he named it on, laid out as the candidate's>,
     "opposite": <for a spacing fault, the opposite fault in one line; else null> }] }
 
@@ -48,7 +48,7 @@ Two readers see the two versions as one and two, in both orders. A fault is conf
 version has it, unless both also say only the new one has its opposite. It writes gate/named-<n>.json, <n> from 1 to 3, the
 first check and two re-checks.
 
-No form runs a critic whose file is there. PLAIN_CRITIC_WORK moves the children's folders from .claude/tmp/plain-critic.
+No form runs a critic whose file is there, save --named where gate/named.json's faults have changed since it was written. PLAIN_CRITIC_WORK moves the children's folders from .claude/tmp/plain-critic.
 
 Exits 0 done / 1 refused or a child failed, saying why / 2 bad usage.
 """
@@ -63,6 +63,7 @@ import sys
 from concurrent.futures import ThreadPoolExecutor
 
 from critic_round import (
+    KINDS,
     VAULT,
     RefusedError,
     child_folder,
@@ -91,19 +92,19 @@ PROMPT = VAULT / "plugin/skills/design-round/references/gate-critic-prompt.md"
 RECHECK_PROMPT = PROMPT.with_name("recheck-critic-prompt.md")
 RECHECKERS = "abc"  # #193
 NAMED_PROMPT = PROMPT.with_name("named-reader-prompt.md")
-# The reader, its question and these settings are scored on the replies of
-# https://github.com/lucmoseley/design-vault-tracker/issues/999
-NAMED_READER = "claude-sonnet-5-6"
+# measured: 15 of 24 known fixes read gone, 0 of 23 colour-only copies, #999
 NAMED_ORDERS = (("before", "after"), ("after", "before"))
+NAMED_READER = "claude-sonnet-5-6"
+# guess, #91: the first check and two re-checks
 NAMED_TRIES = 3
-NAMED_ANSWERS = (
-    "one_only",
-    "two_only",
-    "both_one_worse",
-    "both_two_worse",
-    "both_equal",
-    "neither",
-)
+NAMED_VOTES = {
+    "{old}_only": "gone",
+    "{new}_only": "added",
+    "both_{old}_worse": "eased",
+    "both_{new}_worse": "worse",
+    "both_equal": "same",
+    "neither": "neither",
+}
 OTHERS = "others"
 CANNOT_MEASURE = "cannot measure"
 REPLY = "\nReply with only that JSON object in a ```json fence, and nothing after it.\n"
@@ -653,30 +654,32 @@ def named_faults(folder, told):
         seen.add((name, f["id"]))
         if (folder / f["before"]).resolve() == folder / name:
             raise RefusedError(
-                f"gate/named.json: {f['id']}'s before is {name}'s its own folder"
+                f"gate/named.json: {f['id']}'s before is {name}'s own folder"
             )
     return faults
 
 
-def fill_version(folder, name, listed, out):
-    fill_candidate(
-        folder, name, listed, out, needs=(), reasons={}, ends=(), motion=True
-    )
+def page_before(folder, told, name, before):
+    old = (folder / before).resolve()
+    images, gaps = before_listing(old.parent, told["candidates"][name], name, old.name)
+    return (old.parent, old.name, images), gaps
 
 
 def fill_named(folder, told, work, *, name, before, order):
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     (work / "brief.md").write_text(f"{told['brief']}\n")
-    listed = told["candidates"][name]
-    old = (folder / before).resolve()
-    images, gaps = before_listing(old.parent, listed, name, old.name)
-    versions = {
-        "before": (old.parent, old.name, images),
-        "after": (folder, name, listed),
-    }
+    old, gaps = page_before(folder, told, name, before)
+    versions = {"before": old, "after": (folder, name, told["candidates"][name])}
     for label, side in zip(("one", "two"), order, strict=True):
-        fill_version(*versions[side], work / label)
+        fill_candidate(
+            *versions[side],
+            work / label,
+            needs=(),
+            reasons={},
+            ends=(),
+            motion=True,
+        )
     return gaps
 
 
@@ -689,20 +692,13 @@ def unanswered_named(reply, ids):
         i
         for i in ids
         if not isinstance(answers.get(i), dict)
-        or answers[i].get("answer") not in NAMED_ANSWERS
+        or answers[i].get("answer") not in votes_of(NAMED_ORDERS[0])
     ]
 
 
-def read_as(answer, order):
+def votes_of(order):
     old, new = ("one", "two") if order[0] == "before" else ("two", "one")
-    return {
-        f"{old}_only": "gone",
-        f"{new}_only": "added",
-        f"both_{old}_worse": "eased",
-        f"both_{new}_worse": "worse",
-        "both_equal": "same",
-        "neither": "neither",
-    }[answer]
+    return {k.format(old=old, new=new): v for k, v in NAMED_VOTES.items()}
 
 
 def named_reply_shape(ids):
@@ -724,7 +720,7 @@ def read_pair(folder, told, faults, *, name, before, step):
         f"- {i}: {f[kind]} Where: {f['where']}." for i, (f, kind) in asked.items()
     )
     prompt = (
-        f"{NAMED_PROMPT.read_text().replace('{FAULTS}', lines)}"
+        f"{NAMED_PROMPT.read_text().replace('{KIND}', KINDS[told['asset']][0]).replace('{IT}', KINDS[told['asset']][1]).replace('{FAULTS}', lines)}"
         f"\nThe JSON object, one entry for each fault:\n{named_reply_shape(asked)}\n{REPLY}"
     )
     votes = {i: [] for i in asked}
@@ -744,7 +740,7 @@ def read_pair(folder, told, faults, *, name, before, step):
         if reply is None:
             raise RefusedError(f"a reader of {name} failed: run it again")
         for i in asked:
-            votes[i].append(read_as(reply["answers"][i]["answer"], order))
+            votes[i].append(votes_of(order)[reply["answers"][i]["answer"]])
         tokens += tokens_of(work)
     out = {f["id"]: {"votes": [], "opposite_votes": []} for f in faults}
     for i, (f, kind) in asked.items():
@@ -774,22 +770,26 @@ def say_named(verdicts, n):
             print(f"{name} {i}: {found}")
 
 
-def named(folder, n):
+def check_named(folder, n):
     if not 1 <= n <= NAMED_TRIES:
         raise RefusedError(f"--named takes 1 to {NAMED_TRIES}")
     told = read_round(folder)
+    check_project(folder.resolve())
+    listed = named_faults(folder, told)
     out = folder / f"gate/named-{n}.json"
     if out.exists():
-        say_named(read(out)["faults"], n)
-        return
+        written = read(out)
+        if written["asked"] == listed:
+            say_named(written["faults"], n)
+            return
     pairs = {}
-    for f in named_faults(folder, told):
+    for f in listed:
         pairs.setdefault((f["candidate"], f["before"]), []).append(f)
     for name, before in pairs:
-        old = (folder / before).resolve()
-        images, _ = before_listing(old.parent, told["candidates"][name], name, old.name)
-        images_of(old.parent, old.name, images)
+        (root, old, images), _ = page_before(folder, told, name, before)
+        images_of(root, old, images)
         images_of(folder, name, told["candidates"][name])
+    owe_round(folder.resolve(), told)
     ensure_canary(NAMED_READER)
     verdicts, tokens = {}, 0
     for (name, before), faults in pairs.items():
@@ -798,7 +798,7 @@ def named(folder, n):
         )
         verdicts.setdefault(name, {}).update(found)
         tokens += spent
-    recall.dump(out, {"faults": verdicts})
+    recall.dump(out, {"asked": listed, "faults": verdicts})
     print(f"{out}: {tokens} tokens")
     say_named(verdicts, n)
 
@@ -870,7 +870,7 @@ def main(argv):
         ap.error("--named is a form of its own")
     try:
         if args.named is not None:
-            named(args.folder.resolve(), args.named)
+            check_named(args.folder.resolve(), args.named)
         elif args.recheck is None:
             run(args.folder.resolve(), args.n)
         else:
