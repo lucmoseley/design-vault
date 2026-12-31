@@ -112,7 +112,7 @@ from fail_open import expected  # noqa: E402
 conditions = siblings.load(HERE, "conditions.py")
 details = siblings.load(HERE, "drive-details.py")
 prelude = siblings.load(HERE, "access-page.py")
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 form = siblings.load(HERE, "drive-form.py")
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
@@ -133,10 +133,11 @@ ANSWER_MS = 5000  # guess, #863
 OWN_ROUTES = 5  # guess, #863
 CLOCK_LEAD_S = 60  # guess, #863
 
-PATH_JS = """
-  const pathOf = (el) => { const p = []; for (let e = el; e.parentElement; e = e.parentElement) p.unshift([...e.parentElement.children].indexOf(e)); return p; };
-  const atPath = (path) => path.reduce((e, i) => e?.children[i], document.documentElement);
+PATH_JS = (
+    page_reading.CHILD_PATH_JS
+    + """  const atPath = (path) => path.reduce((e, i) => e?.children[i], document.documentElement);
 """
+)
 
 LISTEN_JS = r"""
 (() => {
@@ -238,7 +239,7 @@ PATH_JS_HERE
 )
 
 MAP_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + r"""
 ([delegatedPaths, opened = null]) => {
 PATH_JS_HERE

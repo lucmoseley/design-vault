@@ -61,10 +61,9 @@ sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
 probe = siblings.load(SCRIPTS, "probe.py")
-flow = siblings.load(SCRIPTS, "check-flow.py")
 runner = siblings.load(SCRIPTS, "runner.py")
-layout = siblings.load(SCRIPTS, "check-layout.py")
 conditions = siblings.load(SCRIPTS, "conditions.py")
+page_reading = siblings.load(SCRIPTS, "page-reading.py")
 STACK = contextlib.ExitStack()
 BROWSER = None
 
@@ -112,10 +111,9 @@ def values(url, table, parts=None):
 
 
 class OneCopy(unittest.TestCase):
-    def test_probe_and_this_suite_share_one_check_flow_and_check_layout(self):  # #562
-        self.assertIs(probe.flow, flow)
-        self.assertIs(probe.layout, layout)
-        self.assertIs(layout.flow, flow)
+    def test_probe_and_this_suite_share_one_page_reading_and_conditions(self):  # #562
+        self.assertIs(probe.page_reading, page_reading)
+        self.assertIs(probe.conditions, conditions)
 
 
 class TheTable(unittest.TestCase):
@@ -1284,7 +1282,7 @@ class Sweep(unittest.TestCase):
                 encoding="utf8",
             )
             sheet.write_text("#a { color: rgb(255, 0, 0); }", encoding="utf8")
-            load, loads = probe.layout.load, []
+            load, loads = conditions.load, []
 
             def edited(*args, **options):
                 got = load(*args, **options)
@@ -1293,7 +1291,7 @@ class Sweep(unittest.TestCase):
                     sheet.write_text("#a { color: rgb(0, 128, 0); }", encoding="utf8")
                 return got
 
-            probe.layout.load = edited
+            conditions.load = edited
             try:
                 got, _ = self.asked(
                     page.as_uri(),
@@ -1301,7 +1299,7 @@ class Sweep(unittest.TestCase):
                     [320, 330, 340],
                 )
             finally:
-                probe.layout.load = load
+                conditions.load = load
         self.assertEqual(got[0][0], got[0][1])
         self.assertEqual(
             got[1:], [[{"p#a": "rgb(0, 128, 0)"}, {"p#a": "rgb(0, 128, 0)"}]] * 2
@@ -2311,7 +2309,7 @@ class Memory(unittest.TestCase):
             devtools = page.context.new_cdp_session(page)
             kept = []
             for width in range(1000, 1060, 10):
-                probe.layout.load(page, CASCADE, width, probe.conditions.HEIGHTS)
+                conditions.load(page, CASCADE, width, probe.conditions.HEIGHTS)
                 kept.append(devtools.send("Memory.getDOMCounters")["documents"])
         self.assertGreater(max(kept), kept[0])
 

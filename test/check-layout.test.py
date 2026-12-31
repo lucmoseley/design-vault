@@ -32,6 +32,7 @@ sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
 layout = siblings.load(SCRIPTS, "check-layout.py")
+conditions = siblings.load(SCRIPTS, "conditions.py")
 
 SCRATCH = tempfile.TemporaryDirectory()
 TEXT = ["--widths", "620-700", "--step", "40"]
@@ -430,12 +431,12 @@ class Ranges(unittest.TestCase):
         )
 
     def test_the_sweep_steps_to_1920_and_ends_on_2560(self):
-        self.assertEqual(layout.sweep_widths(5)[:2], [320, 325])
-        self.assertEqual(layout.sweep_widths(5)[-2:], [1920, 2560])
-        self.assertEqual(len(layout.sweep_widths(5)), 322)
-        self.assertEqual(layout.sweep_widths(400, 320, 1000), [320, 720, 1000])
-        self.assertEqual(layout.sweep_widths(5, 2000, 2560), [2000, 2560])
-        self.assertEqual(layout.sweep_widths(3)[-3:], [1919, 1920, 2560])
+        self.assertEqual(conditions.sweep_widths(5)[:2], [320, 325])
+        self.assertEqual(conditions.sweep_widths(5)[-2:], [1920, 2560])
+        self.assertEqual(len(conditions.sweep_widths(5)), 322)
+        self.assertEqual(conditions.sweep_widths(400, 320, 1000), [320, 720, 1000])
+        self.assertEqual(conditions.sweep_widths(5, 2000, 2560), [2000, 2560])
+        self.assertEqual(conditions.sweep_widths(3)[-3:], [1919, 1920, 2560])
 
 
 class Zoom(unittest.TestCase):
@@ -600,12 +601,12 @@ class Arguments(unittest.TestCase):
         def at(step, span, devices=(320, 2560)):
             return types.SimpleNamespace(step=step, span=span, devices=devices)
 
-        self.assertTrue(layout.gating(at(5, (320, 2560))))
-        self.assertFalse(layout.gating(at(6, (320, 2560))))
-        self.assertFalse(layout.gating(at(5, (320, 1920))))
-        self.assertFalse(layout.gating(at(1, (320, 1919))))
-        self.assertTrue(layout.gating(at(5, (1300, 1340), (1300, 1340))))
-        self.assertFalse(layout.gating(at(5, (1300, 1320), (1300, 1340))))
+        self.assertTrue(conditions.gating(at(5, (320, 2560))))
+        self.assertFalse(conditions.gating(at(6, (320, 2560))))
+        self.assertFalse(conditions.gating(at(5, (320, 1920))))
+        self.assertFalse(conditions.gating(at(1, (320, 1919))))
+        self.assertTrue(conditions.gating(at(5, (1300, 1340), (1300, 1340))))
+        self.assertFalse(conditions.gating(at(5, (1300, 1320), (1300, 1340))))
         _, stdout, _, found, _ = DONE["clean"]
         self.assertIn("NOT A GATING SWEEP", stdout)
         self.assertFalse(found["gating"])
@@ -653,7 +654,7 @@ class Detectors(unittest.TestCase):
         self.assertEqual(code, 1, stdout + stderr)
         [held] = [r for r in found["ranges"] if r["kind"] == kind]
         self.assertIn(
-            f"{layout.span(held)}: {held['subject']} {held['detail']}", stdout
+            f"{conditions.span(held)}: {held['subject']} {held['detail']}", stdout
         )
         return held["from"], held["to"], held["subject"], held["detail"]
 
@@ -897,7 +898,9 @@ class Focal(unittest.TestCase):
         got = {}
         for r in found["ranges"]:
             if r["kind"] == "crop":
-                self.assertIn(f"{layout.span(r)}: {r['subject']} {r['detail']}", stdout)
+                self.assertIn(
+                    f"{conditions.span(r)}: {r['subject']} {r['detail']}", stdout
+                )
                 got[r["subject"]] = (r["from"], r["to"], r["detail"])
         return got
 

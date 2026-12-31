@@ -1074,7 +1074,7 @@ def _first_views(context, url, timeout):
         page = context.new_page()
         try:
             page.set_default_timeout(timeout)
-            probe.layout.load(page, url, width, conditions.HEIGHTS)
+            conditions.load(page, url, width, conditions.HEIGHTS)
             conditions.family_by_failed_face(page)
             texts = page.evaluate(FIRST_VIEW_JS)
             fonts = _platform_fonts(

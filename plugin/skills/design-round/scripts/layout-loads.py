@@ -7,6 +7,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
+page_reading = siblings.load(HERE, "page-reading.py")
 conditions = siblings.load(HERE, "conditions.py")
 
 # An iPhone 15 Pro: https://useyourloaf.com/blog/iphone-15-screen-sizes/
@@ -22,15 +23,13 @@ FILLED = 0.8
 EDGES = ("top", "right", "bottom", "left")
 MIRRORED_AT = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 
-HEAD_JS = r"""
+HEAD_JS = (
+    r"""
   const label = %LABEL%;
   const box = (el) => el.getBoundingClientRect();
-  const laidOut = (el) => {
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = box(el);
-    return r.width > 0 && r.height > 0;
-  };
-  const clips = clipTests({ flatHides: false });
+"""
+    + page_reading.LAID_OUT_JS
+    + r"""  const clips = clipTests({ flatHides: false });
   const drawn = (el) => laidOut(el) && !clips.clippedAway(el);
   const pinnedBox = (el) => {
     for (let e = el; e && e !== document.documentElement; e = e.parentElement) {
@@ -40,6 +39,7 @@ HEAD_JS = r"""
   };
   const CONTROLS = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=link], [tabindex]:not([tabindex^="-"])';
 """
+)
 
 CONTAINERS_JS = (
     r"(EDGE) => {"

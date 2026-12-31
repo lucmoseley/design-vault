@@ -1388,7 +1388,7 @@ class LateTimerRead(Browsed):  # #730
         access = siblings.load(SCRIPTS, "check-access.py")
         page = self.browser.new_page()
         self.addCleanup(page.close)
-        for script in (access.flow.COLLECTOR_JS, access.TIMERS_JS):
+        for script in (access.page_reading.COLLECTOR_JS, access.TIMERS_JS):
             page.add_init_script(script)
         page.goto(
             f"data:text/html,<script>setTimeout(() => {{ window.done = 1; }}, {ms});</script>"

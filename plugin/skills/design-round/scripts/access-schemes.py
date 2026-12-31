@@ -10,6 +10,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
+page_reading = siblings.load(HERE, "page-reading.py")
 answering = siblings.load(HERE, "access-answers.py")
 conditions = siblings.load(HERE, "conditions.py")
 contrasts = siblings.load(HERE, "access-contrast.py")
@@ -43,13 +44,9 @@ MAX_GROUPS = 40  # guess, #938
 NAMED_SHOWN = 6  # guess, #938
 HELD_DP = 1  # guess, #938
 
-PATH_JS = r"""
-const pathOf = (el) => {
-  const out = [];
-  for (let e = el; e.parentElement; e = e.parentElement) out.unshift([...e.parentElement.children].indexOf(e));
-  return out;
-};
-const named = new Map();
+PATH_JS = (
+    page_reading.CHILD_PATH_JS
+    + r"""const named = new Map();
 const elementAt = ({ path, tag, name }) => {
   const there = path.reduce((e, i) => e && e.children[i], document.documentElement);
   if (there && there.localName === tag && label(there) === name) return there;
@@ -58,6 +55,7 @@ const elementAt = ({ path, tag, name }) => {
 };
 const placeOf = (el) => ({ path: pathOf(el), tag: el.localName, name: label(el) });
 """
+)
 
 STATE_JS = (
     PATH_JS

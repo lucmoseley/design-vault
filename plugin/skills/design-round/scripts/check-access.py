@@ -348,7 +348,7 @@ from PIL import Image  # noqa: E402
 from fail_open import expected  # noqa: E402
 
 
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 conditions = siblings.load(HERE, "conditions.py")
 runner = siblings.load(HERE, "runner.py")
 page_shot = siblings.load(HERE, "page-shot.py")
@@ -371,7 +371,7 @@ PAUSE_WINDOW = (prelude.LONG_MS, prelude.LONG_MS + keys.ROTATE_MS)  # #628
 WALK_SLACK = 20  # guess, #501
 
 MEASURE_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + r"""
 (LOGOTYPES) => {
   const bad = badSelectors(LOGOTYPES);
@@ -552,7 +552,7 @@ GENERATED_JS = r"""
 """
 
 UNDER_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + sheets.HOLD_CSS_JS
     + r"""
 (whys) => {
@@ -623,7 +623,7 @@ LISTEN_JS = r"""
 """.replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 
 WANTED_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + r"""
 () => {
   const NATIVE = 'a[href], area[href], button, input:not([type=hidden]), select, textarea, summary, iframe, ' +
@@ -686,7 +686,7 @@ const coverOf = (shows, part) => {
 """
 
 STOP_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + COVER_JS
     + r"""
 async (back) => {
@@ -737,7 +737,7 @@ async (back) => {
 ACTIVE_JS = "() => focused()"
 
 THROUGH_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + COVER_JS
     + r"""
 (stop) => {
@@ -760,7 +760,7 @@ THROUGH_JS = (
 REFOCUS_JS = "(i) => window.__walk.els[i].focus({ preventScroll: true })"
 
 KEYBOARD_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + r"""
 () => {
   const COMPOSITE = '[role=radiogroup], [role=tablist], [role=menu], [role=menubar], [role=listbox], [role=grid], ' +
@@ -784,8 +784,8 @@ KEYBOARD_JS = (
 )
 
 MOTION_JS = (
-    flow.LABEL_JS
-    + flow.LOOP_JS
+    page_reading.LABEL_JS
+    + page_reading.LOOP_JS
     + r"""
 () => {
   const f = window.__flow;
@@ -852,7 +852,7 @@ CLICKABLE_JS = r"""
 """
 
 PAINTED_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + r"""
 () => {
   const animated = document.getAnimations().map((a) => a.effect && a.effect.target).filter(Boolean);
@@ -964,8 +964,8 @@ const changedSince = (since, until = Infinity) => {
 """
 
 ROTATION_JS = (
-    flow.LABEL_JS
-    + flow.LOOP_JS
+    page_reading.LABEL_JS
+    + page_reading.LOOP_JS
     + CHANGED_JS
     + r"""
 ([selectors, since, until]) => {
@@ -980,7 +980,7 @@ ROTATION_JS = (
 )
 
 ROTATED_JS = (
-    flow.LOOP_JS
+    page_reading.LOOP_JS
     + CHANGED_JS
     + r"""
 (since) => {
@@ -991,7 +991,7 @@ ROTATED_JS = (
 )
 
 CAROUSEL_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + r"""
 (e) => ({ subject: label(e), on: onScreen(e) })
 """
@@ -1417,7 +1417,7 @@ def pause_answer(context, url, carousels, spans, *, watch_ms=WATCH_MS):
             url,
             *clock.page_scripts,
             keys.turns_js(carousels, since, until, clock.origin_js),
-            flow.COLLECTOR_JS,
+            page_reading.COLLECTOR_JS,
             TIMERS_JS,
         )
         got = drawn.beside(page, lambda: page.evaluate(prelude.page_js(MOTION_JS)))

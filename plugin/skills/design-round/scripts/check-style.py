@@ -108,7 +108,6 @@ cross = siblings.load(HERE, "check-cross.py")
 type_sizes = siblings.load(HERE, "type-sizes.py")
 conditions = siblings.load(HERE, "conditions.py")
 rule_table = siblings.load(HERE, "rule-table.py")
-layout = probe.layout
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 progress = siblings.load(HERE, "progress.py")
@@ -593,7 +592,7 @@ def report(at, widths, found, *, looping, json_path):
             if at.one_page
             else "across pages: every page the page's links reach"
         )
-    note = layout.not_gating(at)
+    note = conditions.not_gating(at)
     if note:
         lines.append(note)
     if looping:
@@ -605,7 +604,7 @@ def report(at, widths, found, *, looping, json_path):
         for bucket, title in (("misses", "miss"), ("unjudged", "not judged")):
             for held in f[bucket]:
                 widths_at = (
-                    layout.span(held) if held["from"] is not None else "the brief"
+                    conditions.span(held) if held["from"] is not None else "the brief"
                 )
                 lines.append(
                     f"  {title}, {held['block']}, {widths_at}: {held['subject']} {held['read']} {probe.shown(held['value'])}: {held['why']}"
@@ -659,7 +658,7 @@ def parse_args(argv):
 def main(argv):
     p, at = parse_args(argv)
     when, json_path = answers_file.start(at.out, "style.json")
-    widths = layout.sweep_widths(at.step, *at.span)
+    widths = conditions.sweep_widths(at.step, *at.span)
     blocks = [without(b, at.parts) for b in at.blocks]
 
     def go():
@@ -694,7 +693,7 @@ def main(argv):
         json_path,
         at.url,
         when,
-        gating=layout.gating(at),
+        gating=conditions.gating(at),
         step=at.step,
         devices=at.devices,
         span=at.span,

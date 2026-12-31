@@ -319,10 +319,10 @@ import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 
+page_reading = siblings.load(HERE, "page-reading.py")
 probe = siblings.load(HERE, "probe.py")
 conditions = siblings.load(HERE, "conditions.py")
 rule_table = siblings.load(HERE, "rule-table.py")
-layout = probe.layout
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
@@ -586,7 +586,7 @@ const nameHelpers = () => {
 """
 
 STAMP_JS = (
-    probe.flow.CLIP_JS
+    page_reading.CLIP_JS
     + NAMES_JS
     + page_icons.ICONS_JS
     + r"""
@@ -929,7 +929,7 @@ MARKER_COLOURS_JS = (
 )
 
 PAGE_JS = (
-    probe.flow.CLIP_JS
+    page_reading.CLIP_JS
     + r"""
 const pageHelpers = ({ places }) => {
   const round = (x, to = places) => Math.round(x * 10 ** to) / 10 ** to;
@@ -1439,7 +1439,7 @@ LISTS_JS = (
 
 ICON_FACTS_JS = (
     probe.RGBA_JS
-    + probe.flow.LUM_JS
+    + page_reading.LUM_JS
     + PAGE_JS
     + page_icons.ICONS_JS
     + r"""
@@ -2022,7 +2022,7 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                 if load == ORIENTED:
                     load_turned(page, target, (width, ORIENTATIONS[width]))
                 elif load == MISSING:
-                    layout.load(page, target, width, conditions.HEIGHTS)
+                    conditions.load(page, target, width, conditions.HEIGHTS)
                     if failed := conditions.failed_faces(page):
                         why = f"the error page: {'; '.join(failed)}"
                         got[width] = {
@@ -2036,7 +2036,7 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
                         tick(load=(k, len(to_load)), width=(n, len(widths)))
                         continue
                 else:
-                    layout.load_drawn(page, target, width, conditions.HEIGHTS)
+                    conditions.load_drawn(page, target, width, conditions.HEIGHTS)
                 stamp(page, parts, icon_sizes(blocks))
                 if load == PAGE:
                     stamp_head(page, served)
@@ -2091,9 +2091,9 @@ def run(browser, url, blocks, *, parts, timeout, jobs=1):
 def load_turned(page, url, view):
     width, height = view
     square = width - 1 if height > width else width + 1
-    layout.load_drawn(page, url, width, None, view=(width, square))
+    conditions.load_drawn(page, url, width, None, view=(width, square))
     other = page.evaluate(TURN_JS)
-    layout.load_drawn(page, url, width, None, view=view)
+    conditions.load_drawn(page, url, width, None, view=view)
     page.evaluate(STAMP_ROOT_JS, turned_facts(page.evaluate(TURN_JS), other))
 
 

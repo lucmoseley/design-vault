@@ -258,10 +258,9 @@ import numpy as np  # noqa: E402
 from fail_open import expected, fail_open  # noqa: E402
 
 
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
-layout = siblings.load(HERE, "check-layout.py")
 conditions = siblings.load(HERE, "conditions.py")
 page_shot = siblings.load(HERE, "page-shot.py")
 rule_table = siblings.load(HERE, "rule-table.py")
@@ -726,7 +725,7 @@ const flowOf = (el, cs) => {
 """
 
 ROWS_JS = (
-    flow.LABEL_JS
+    page_reading.LABEL_JS
     + reveal.DRAWN_JS
     + reveal.UNREAD_OF_JS
     + RGBA_JS
@@ -2681,7 +2680,7 @@ def sweep(
     **given,
 ):
     asked = Sweep(
-        widths or layout.sweep_widths(layout.GATE_STEP),
+        widths or conditions.sweep_widths(conditions.GATE_STEP),
         given,
         lambda page, width: read(page, rules, parts),
     )
@@ -2764,7 +2763,7 @@ def pages(browser, url, *, widths, heights, timeout, given):
                     )
                 )
             page = open_[key]
-            loops = layout.load_drawn(page, url, width, heights)
+            loops = conditions.load_drawn(page, url, width, heights)
             loops = max(loops, reveal.through(page))
             conditions.refuse_failed_faces(page)
             # #833
@@ -2832,7 +2831,7 @@ def report(at, widths, found, *, looping, json_path):
         f"probe: {at.url}",
         f"read {len(at.rules)} rule line(s) for {len(found)} record(s) at {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px",
     ]
-    note = layout.not_gating(at)
+    note = conditions.not_gating(at)
     if note:
         lines.append(note)
     if looping:
@@ -2844,7 +2843,7 @@ def report(at, widths, found, *, looping, json_path):
         for bucket, title in (("misses", "miss"), ("unjudged", "not judged")):
             for held in f[bucket]:
                 lines.append(
-                    f"  {title}, {layout.span(held)}: {held['subject']} {held['read']} {shown(held['value'])}: {held['why']} (at {held['from']} px)"
+                    f"  {title}, {conditions.span(held)}: {held['subject']} {held['read']} {shown(held['value'])}: {held['why']} (at {held['from']} px)"
                 )
     lines.append(f"every width's values: {json_path}")
     return "\n".join(lines)
@@ -2950,8 +2949,8 @@ def page_arguments(p, out_file):
     p.add_argument("url", help="an http(s) URL, or a local HTML file")
     p.add_argument("--out", required=True, metavar="DIR", help=f"where {out_file} goes")
     part_arguments(p)
-    p.add_argument("--step", type=int, default=layout.GATE_STEP, metavar="PX")
-    layout.span_arguments(p, "read")
+    p.add_argument("--step", type=int, default=conditions.GATE_STEP, metavar="PX")
+    conditions.span_arguments(p, "read")
     p.add_argument(
         "--timeout",
         type=int,
@@ -2964,7 +2963,7 @@ def page_arguments(p, out_file):
 def page_options(p, at):
     if at.step < 1:
         p.error("--step wants 1 or more")
-    at.devices, at.span = layout.span_options(p, at)
+    at.devices, at.span = conditions.span_options(p, at)
     at.parts, nulls = part_options(p, at)
     return nulls
 
@@ -2972,7 +2971,7 @@ def page_options(p, at):
 def main(argv):
     p, at = parse_args(argv)
     when, json_path = answers_file.start(at.out, "probe.json")
-    widths = layout.sweep_widths(at.step, *at.span)
+    widths = conditions.sweep_widths(at.step, *at.span)
     tick = progress.Progress("probe").tick
 
     def run():
@@ -3005,7 +3004,7 @@ def main(argv):
         json_path,
         at.url,
         when,
-        gating=layout.gating(at),
+        gating=conditions.gating(at),
         step=at.step,
         devices=at.devices,
         span=at.span,
