@@ -215,8 +215,14 @@ HOLD_JS = """() => {
 
 
 def hold(page):
+    from playwright.sync_api import Error as PlaywrightError
+
     for frame in page.frames:
-        frame.evaluate(HOLD_JS)
+        try:
+            frame.evaluate(HOLD_JS)
+        except PlaywrightError:
+            if not frame.is_detached():
+                raise
 
 
 def settle(page):

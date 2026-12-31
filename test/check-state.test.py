@@ -1038,7 +1038,6 @@ class AChangeOnThePartItself(OwnChangesRun):  # #1067
 SWAP_MS = 700  # guess, #1067
 PANEL_SWAP_MS = 4000  # guess, #1070
 PANEL_WATCH_MS = 6000  # guess, #1070
-# #1070
 DRIVERS = {
     "interval": "setInterval(step,SWAP)",
     "timeout": "(function go(){setTimeout(()=>{step();go()},SWAP)})()",
@@ -1067,20 +1066,24 @@ FAULTS = {
     "vault.key-shortcuts": "addEventListener('keydown',e=>{if(e.key==='n')step()})",
     "vault.act-on-release": "b.onpointerdown=step",
 }
+LATE_MS = 60  # guess, #1069
+POLL_MS = 20  # guess, #1070
+REVERT_MS = 1200  # guess, #1070
+LEAVE_AFTER_MS = 1000  # guess, #1070
 LATER = {
     "next frame": "b.onpointerdown=()=>requestAnimationFrame(step)",
-    "60 ms later": "b.onpointerdown=()=>setTimeout(step,60)",
+    "60 ms later": "b.onpointerdown=()=>setTimeout(step,%d)" % LATE_MS,
 }
 ON_CLICK = "b.onclick=step"
 PANEL = """<!doctype html><title>Panel</title>
 <button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
 <script>const step=()=>{p.hidden=!p.hidden};%s;b.onclick=step</script>"""
-THROUGH_A_LOOP = (
-    """<!doctype html><title>Loop</title>
+THROUGH_A_LOOP = """<!doctype html><title>Loop</title>
 <button type=button id=b>Save</button><p id=s>Unsaved</p><p id=q>Quote 0</p>
 <script>let k=0,f=0;setInterval(()=>{q.textContent='Quote '+ ++k},%d);
-b.onpointerdown=()=>{f=1};setInterval(()=>{if(f){f=0;s.textContent='Saved'}},20)</script>"""
-    % SWAP_MS
+b.onpointerdown=()=>{f=1};setInterval(()=>{if(f){f=0;s.textContent='Saved'}},%d)</script>""" % (
+    SWAP_MS,
+    POLL_MS,
 )
 
 
@@ -1150,6 +1153,31 @@ class AnInputOnAPartThePageAlsoChanges(OwnChangesRun):  # #1070
         f = self.found(QUOTE % (restart, ON_CLICK), "vault.act-on-release")
         self.assertEqual((f["misses"], bool(f["unjudged"])), ([], True), f)
 
+    def test_a_press_that_saves_once_and_reverts_fails(self):
+        fault = (
+            "b.onpointerdown=()=>{q.textContent='Saved';"
+            "setTimeout(()=>{q.textContent='Quote '+k},%d)}" % REVERT_MS
+        )
+        f = self.found(QUOTE % (DRIVERS["interval"], fault), "vault.act-on-release")
+        self.assertEqual(f["answer"], "fail", f)
+
+    def test_a_page_that_leaves_while_watched_is_still_judged(self):
+        fault = (
+            "addEventListener('keydown',e=>{if(e.key==='n'){step();"
+            "setTimeout(()=>{location.reload()},%d)}})" % LEAVE_AFTER_MS
+        )
+        f = self.found(QUOTE % (DRIVERS["interval"], fault), "vault.key-shortcuts")
+        self.assertNotIn("stopped", str(f), f)
+
+    def test_a_frame_that_goes_while_held_is_passed_over(self):
+        from playwright.sync_api import Error as PlaywrightError
+
+        gone, stays = mock.Mock(), mock.Mock()
+        gone.evaluate.side_effect = PlaywrightError("Frame was detached")
+        gone.is_detached.return_value = True
+        state.pointer.hold(mock.Mock(frames=[gone, stays]))
+        stays.evaluate.assert_called_once()
+
     def test_an_input_that_acts_through_the_page_s_loop_still_fails(self):
         f = self.found(THROUGH_A_LOOP, "vault.act-on-release")
         self.assertTrue(f["misses"], f)
@@ -1199,7 +1227,7 @@ WRAPPED = """<!doctype html><title>Wrapped</title>
 LEAVES_ON_SECOND = """<!doctype html><title>Leaves</title>
 <button type=button id=go>Go</button><div id=g hidden>Open</div>
 <button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
-<script>go.onclick=()=>{if(!g.hidden)location.href='about:blank';g.hidden=false};
+<script>go.onclick=()=>{if(!g.hidden)location.reload();g.hidden=false};
 b.onclick=()=>{p.hidden=!p.hidden}</script>"""
 
 

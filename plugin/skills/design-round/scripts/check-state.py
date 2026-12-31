@@ -39,11 +39,11 @@ input is repeated on held pages instead: what the page had queued (timeouts,
 intervals, animation and idle callbacks, posted tasks) does nothing, its
 running animations are paused, and what the input queues still runs. Where
 the page changes even so (a worker, a socket) and the input's change does not
-come again, or the change keeps coming after the input (it started the page's
-loop again), it is not judged. Not caught: an input that only sets a flag the
+come again, or the change is still coming in two watches after the input (the
+input restarted the page's loop or reset its timer), it is not judged. Not caught: an input that only sets a flag the
 page's own loop reads, on a part the page also changes; and a panel the page
-also shows and hides faster than about every 1.2 s, which can be open as
-expanded starts, so that no button is seen to show it.
+also shows and hides faster than about every 1.2 s, which its timer can toggle
+again before expanded reads it, so that no button is seen to show it.
 
   reveal          what resting the pointer on a part draws is drawn too when
                   the part, or the first focusable part inside it, takes
@@ -658,13 +658,23 @@ def guard(context, start):
 
 
 def _watched(page):
-    page.evaluate("() => { __st.watch(); __st.mark(); }")
+    page.evaluate("() => { window.__dpWatched = true; __st.watch(); __st.mark(); }")
     page.wait_for_timeout(WATCH_MS)
     return frozenset(
         page.evaluate(
-            "() => [...__st.keyed().map(([key]) => key), ...__st.revealed().map(__st.stable)]"
+            "() => window.__dpWatched ? [...__st.keyed().map(([key]) => key),"
+            " ...__st.revealed().map(__st.stable)] : []"
         )
     )
+
+
+def _still_coming(page, found, shared):
+    going = found
+    for _ in range(2):
+        if going:
+            after = _watched(page)
+            going = {k: w for k, w in going.items() if shared(k, w, after)}
+    return going
 
 
 def _under(changes, path):
@@ -707,8 +717,9 @@ class Run:
     def changes_itself(self, path):
         return _under(self.own(), path)
 
-    def repeats(self, found, again, restarts=None):
-        hold = restarts is not None
+    def repeats(self, found, again, shared=None):
+        hold = shared is not None
+        restarted = False
         for _ in range(REPEATS):
             if not found:
                 break
@@ -716,12 +727,11 @@ class Run:
             with self.page(hover_sheets=True, hold=hold) as page:
                 now = again(page, own)
                 found = {key: what for key, what in now.items() if key in found}
-                if hold and found:
-                    after = _watched(page)
-                    going = {k for k, w in found.items() if restarts(k, w, after)}
-                    self.unsure = self.unsure or bool(going)
+                if hold:
+                    going = _still_coming(page, found, shared)
+                    restarted = restarted or bool(going)
                     found = {k: w for k, w in found.items() if k not in going}
-        return found
+        return found, restarted
 
     def comes_again(self, found, again, shared=None):
         self.unsure = False
@@ -730,11 +740,12 @@ class Run:
             if shared
             else {}
         )
-        kept = self.repeats({k: w for k, w in found.items() if k not in theirs}, again)
+        ours = {k: w for k, w in found.items() if k not in theirs}
+        kept, _ = self.repeats(ours, again)
         if theirs:
-            still = self.repeats(theirs, again, restarts=shared)
+            still, restarted = self.repeats(theirs, again, shared)
             kept.update(still)
-            self.unsure = not kept and (self.unsure or bool(self.own(hold=True)))
+            self.unsure = not kept and (restarted or bool(self.own(hold=True)))
         return {key: kept[key] for key in found if key in kept}
 
     def tabs(self):
