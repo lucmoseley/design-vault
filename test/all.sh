@@ -3,7 +3,7 @@
 #   bash test/all.sh                          every suite; inside a commit, only the suites its staged files can break
 #   VAULT_ALL_SUITES=1 bash test/all.sh       every suite, inside a commit too
 #   bash test/all.sh [--plan] <test file>…    only those files: a .test.js one under node --test, any other by its suite
-#   bash test/all.sh [--plan] --shard=k/n     the kth of n shares of the list, evened by test/suite-seconds.json
+#   bash test/all.sh [--plan] --shard=k/n     the kth of n shares of the list, evened by test/suite-seconds.json, a long suite cut into parts
 #   --plan prints what would run and runs nothing. A red prints `FAIL <path>` per failing file.
 #   A missing tool fails the run naming its install step.
 
@@ -267,7 +267,7 @@ need jq 'sudo apt install jq' command -v jq
 suites_needing() {
   local suite list=()
   for suite in "${run[@]}"; do
-    [[ " ${needs[$suite]:-} " == *" $1 "* ]] && list+=("${suite#python3 }")
+    [[ " ${needs[${suite% --part=*}]:-} " == *" $1 "* ]] && list+=("${suite#python3 }")
   done
   ((${#list[@]})) || return 1
   local out=${list[0]} i

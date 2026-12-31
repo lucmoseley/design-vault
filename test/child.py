@@ -537,6 +537,14 @@ def say_off_pin():
         )
 
 
+PART = re.compile(r"--part=([1-9]\d*)/([1-9]\d*)")
+
+
+def part_names(tests, k, n):
+    # #1005
+    return [name for item in list(work_items(tests))[k - 1 :: n] for name in item]
+
+
 def main(*, workers=1, tests=None, **kwargs):
     module = sys.modules["__main__"]
     try:
@@ -544,11 +552,20 @@ def main(*, workers=1, tests=None, **kwargs):
             serve(module)
             return
         say_off_pin()
-        if workers > 1 and len(sys.argv) == 1:
+        argv = sys.argv
+        part = PART.fullmatch(argv[1]) if len(argv) == 2 else None
+        if part or (workers > 1 and len(argv) == 1):
+            loader = unittest.TestLoader()
             if tests is None:
-                tests = unittest.TestLoader().loadTestsFromModule(module)
-            sys.exit(spread(module, workers, tests))
-        else:
-            unittest.main(module="__main__", testRunner=Runner, **kwargs)
+                tests = loader.loadTestsFromModule(module)
+            if part:
+                names = part_names(tests, int(part[1]), int(part[2]))
+                if not names:
+                    sys.exit(f"test/child.py: {argv[1]} holds no case")
+                tests = loader.loadTestsFromNames(names, module)
+                argv = [argv[0], *names]
+            if workers > 1:
+                sys.exit(spread(module, workers, tests))
+        unittest.main(module="__main__", testRunner=Runner, argv=argv, **kwargs)
     finally:
         CLOSED_BY_MAIN.close()

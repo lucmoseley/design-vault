@@ -598,6 +598,40 @@ class Free(unittest.TestCase):
 if __name__ == "__main__":
     child.main(workers={workers})
 """
+PARTS_MODULE = """
+import sys, unittest
+sys.path.insert(0, {here!r})
+import child
+
+
+def note(what):
+    with open({log!r}, "a", encoding="utf8") as fh:
+        print(what, file=fh)
+
+
+class Held(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        note("setUpClass")
+
+    def test_one(self):
+        note("Held.test_one")
+
+    def test_two(self):
+        note("Held.test_two")
+
+
+class Free(unittest.TestCase):
+    def test_a(self):
+        note("Free.test_a")
+
+    def test_b(self):
+        note("Free.test_b")
+
+
+if __name__ == "__main__":
+    child.main(workers={workers})
+"""
 PASSED = [
     "Free.test_a",
     "Free.test_b",
@@ -803,6 +837,43 @@ class Workers(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual(noted, ["Held.test_one", "Held.test_two", "setUpClass"])
         self.assertNotIn("workers", done.stderr)
+
+    def part(self, part, workers):
+        with tempfile.TemporaryDirectory() as d:
+            log, module = os.path.join(d, "log"), os.path.join(d, "cases.py")
+            with open(module, "w", encoding="utf8") as fh:
+                fh.write(PARTS_MODULE.format(here=HERE, log=log, workers=workers))
+            done = subprocess.run(
+                [sys.executable, module, f"--part={part}"],
+                capture_output=True,
+                text=True,
+                timeout=WORKERS_RUN_S,
+                check=False,
+            )
+            with contextlib.suppress(FileNotFoundError):
+                with open(log, encoding="utf8") as fh:
+                    return done, sorted(fh.read().splitlines())
+            return done, []
+
+    def test_the_parts_of_a_suite_run_each_case_once_and_keep_a_fixture_class_whole_1005(
+        self,
+    ):
+        for workers in (1, 2):
+            with self.subTest(workers=workers):
+                first, second = self.part("1/2", workers), self.part("2/2", workers)
+                for done, _ in (first, second):
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual(
+                    first[1],
+                    ["Free.test_a", "Held.test_one", "Held.test_two", "setUpClass"],
+                )
+                self.assertEqual(second[1], ["Free.test_b"])
+
+    def test_a_part_holding_no_case_fails_1005(self):
+        done, noted = self.part("4/4", 1)
+        self.assertEqual(done.returncode, 1, done.stderr)
+        self.assertIn("--part=4/4 holds no case", done.stderr)
+        self.assertEqual(noted, [])
 
 
 # measured 43 s on one, 8 s on 12, #751
