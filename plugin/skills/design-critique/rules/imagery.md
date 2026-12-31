@@ -495,7 +495,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - owner: vault
 - stage: treatment
 - inputs: in the right-to-left render, the `transform`, `rotate` and `scale` of each `img`, `picture`, `video`, named `svg` outside a link or button, and the element directly holding one, declared icons aside
-- output: mirrored → fail; an `svg` with no name, which may be an icon, art set as a CSS background, and whether an image whose content follows reading direction was drawn again, are not read
+- output: mirrored → fail; an `svg` with no name, art set as a CSS background, and whether an image whose content follows reading direction was drawn again, are not read
 - target: Never mirror a photograph or illustration for right-to-left; make a new version of one whose content follows reading direction.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: image
@@ -692,7 +692,7 @@ Pictures, icons and drawn marks: curves, where shapes touch, stroke weight, text
 - owner: vault
 - stage: treatment
 - inputs: each declared image's outline and the ground behind it
-- output: the script judges the images the parts declaration names, not whether an image's edge can match its ground, and reads the colour's lightness against the ground, not its match to the text colour
+- output: the script does not judge whether an image's edge can match its ground, and reads the colour's lightness against the ground, not its match to the text colour
 - target: Give photos, avatars and thumbnails a 1 px inset hairline of the text colour at about 10% alpha, flipped per theme, drawn with an outline so forced colours keeps it.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: image

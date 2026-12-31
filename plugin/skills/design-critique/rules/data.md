@@ -211,7 +211,7 @@ Sets of data and repeated items: lists, tables, filters and sets of options. The
 - owner: vault
 - stage: treatment
 - inputs: each cell's drawn text and the side it sits at
-- output: a cell or heading off its side → fail; numbers that cannot be totalled are known as phone numbers opening `+` or `0`, dates written with a four-digit year, and UK postcodes; one precision and decimal alignment are not read
+- output: numbers that cannot be totalled are known as phone numbers opening `+` or `0`, dates written with a four-digit year, and UK postcodes; one precision and decimal alignment are not read
 - target: In a table, left-align text cells; right-align numbers a visitor compares or totals, at one precision, in the figures `vault.figures` sets; align phone numbers, postcodes and dates as text; set a dash, N/A or label in a column of numbers as its numbers; give each heading its column's alignment.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: table

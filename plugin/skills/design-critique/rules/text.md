@@ -469,7 +469,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: each `textarea` and contenteditable region's `spellcheck`, its own or an ancestor's, and its face; each declared misspelling's `text-decoration-line`
-- output: spellcheck off on one not set in a monospace face, which marks a code field → fail; an `input` is not read, since markup does not tell prose from a code or a name
+- output: spellcheck off on one not set in a monospace face, which marks a code field → fail; an `input` is not read
 - target: Leave `spellcheck` at its default on prose fields, set `spellcheck="false"` on code, username and identifier fields, and draw a custom checker's marks with `spelling-error` and `grammar-error`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: textbox
@@ -568,7 +568,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: the computed `ruby-position` of each `ruby` and `rt`
-- output: `over` → pass; `under` → fail, one the brief asks for included, since the script reads no such ask: the reader sets it aside; an annotation built without `ruby` is not read
+- output: `over` → pass; `under` → fail, one the brief asks for included: the reader sets it aside; an annotation built without `ruby` is not read
 - target: Mark annotations with `ruby` and `rt` and leave `ruby-position` at its default.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#ruby-annotations
@@ -1225,7 +1225,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: each block's and table text cell's computed `text-align` and `direction`
-- output: justified → fail, a block the project's rules file names included, since no script reads that file: the reader sets it aside; running text in an element other than a paragraph, list item, quotation, definition, figure caption or table cell is not read
+- output: justified → fail, a block the project's rules file names included: the reader sets it aside; running text in an element other than a paragraph, list item, quotation, definition, figure caption or table cell is not read
 - target: Set running text flush left (flush right in a right-to-left language) and ragged at the other edge; justify only a block the project's rules file names.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#ragged-not-justified
@@ -1426,7 +1426,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: the rendered lines of each block set to `hyphens: auto`
-- output: four hyphenated lines in a row → fail; the `hyphenate-limit-lines` declarations are not read, since the measuring browser takes neither
+- output: four hyphenated lines in a row → fail; the `hyphenate-limit-lines` declarations are not read
 - target: Beside `hyphens: auto`, set `hyphenate-limit-lines: 3` and `-webkit-hyphenate-limit-lines: 3`; where a render still shows four hyphenated lines in a row, widen the column.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#hyphenation-limits

@@ -172,7 +172,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.body-ink
 - applies-when: web-surface; body text on a light ground
 - inputs: the ground's lightness, the text's role
-- output: body text on a light ground 7:1 or more; text declared `secondary-text` is left to `vault.text-steps`. The script does not judge the 12:1
+- output: text declared `secondary-text` is left to `vault.text-steps`. The script does not judge the 12:1
 - question: Is body text on a light ground a near-black or dark grey at 7:1 or more against its ground, about 12:1 where the brand allows, rather than a mid grey?
 - answered-by: script
 - writes: body text colour

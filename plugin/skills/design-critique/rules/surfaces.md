@@ -91,7 +91,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - owner: vault
 - stage: treatment
 - inputs: each element's border, shadow and position
-- output: the script counts a shadow with any blur as soft, no record giving how wide is wide, and does not judge whether a floating part's border is a decorative edge
+- output: the script counts a shadow with any blur as soft, and does not judge whether a floating part's border is a decorative edge
 - target: Give a resting static card a border or a fill step; give a floating part its shadow, with any border on it in the decorative colour.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/surface-styling.md#interactions
@@ -545,7 +545,7 @@ How boxes and layers look: borders and dividers, corner radius, shadows and elev
 - era: timeless
 - owner: vault
 - stage: treatment
-- inputs: the edge's role and state; each element's border widths, styles and selected state
+- inputs: the edge's role and state
 - output: decorative border or divider 1 px; control edge 1 px, or 2 px where the project's rules file picks it; selected 2 px with the selected colour; focus at least 2 px (`vault.focus-ring`); a divider between parts with strong lines of their own 2 px, the house's guess where Apple gives no figure; the script does not judge a focus ring, whether a selected part shows its state by width, the project's pick of a 2 px control edge, or strong lines either side of a divider drawn as a border
 - target: Draw borders and dividers at 1 px, and show selection or focus by a 2 px width with its own colour.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]

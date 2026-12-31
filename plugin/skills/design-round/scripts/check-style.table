@@ -14,8 +14,6 @@ define $controls = css:input, select, textarea, button
 # https://html.spec.whatwg.org/multipage/rendering.html#widgets: non-devolvable, so drawn whatever their border unless appearance is none ruling:R897-2
 define $native-widget = [type=radio], [type=checkbox], [type=range]
 define $restyled-native-widget = css:input:is($native-widget) where style:appearance = none
-# a border or an outline draws an edge, and a field may draw only its underline
-# Chromium keeps an outline's width where its style is none
 define $unoutlined = ^none\b|\s0px$
 define $no-outline = where style:outline-style+outline-width matches $unoutlined where style:border-bottom-width = 0px
 define $not-pill = where style:border-top-left-radius per height < 0.5
@@ -48,7 +46,6 @@ define $not-in-text-cell = $not-in-cell, dt, th
 define $cell = css:dt, td, th, :is(dt, td, th) :not(:is(dt, td, th) :is($not-in-cell), :is(dt, td, th) :is($not-in-cell) *)
 define $text-cell = css:td, td :not(td :is($not-in-text-cell), td :is($not-in-text-cell) *)
 define $item = css:li, li :not(li :is($not-in-cell, dt, table), li :is($not-in-cell, dt, table) *)
-# $prose less its list items, which $item reads on the block that sets their text
 define $own-prose = css:p, dd, blockquote
 # closed compounds, in most Germanic languages but English and in Uralic ones: https://aclanthology.org/J13-4009.pdf
 define $other-tongue = where lang not matches ^(de|nl|af|sv|da|nb|nn|no|is|fi|et|hu)\b
@@ -98,39 +95,33 @@ vault.action-on-dark | role:button $over-dark $live where underline:drawn = 0 | 
 vault.action-on-dark | role:button where in-part:brand-fill = 1 $live where underline:drawn = 0 | edge-contrast | >= 3
 vault.action-on-dark | role:button $over-dark $live where style:background-color as alpha = 0 where text matches \S | style:color as luminance | >= 0.179
 vault.button-group-size | role:button | distinct height within parent | <= 1
-# a segment rounds its outer corners alone, so only a button rounded alike on both top corners is compared
 vault.button-group-size | role:button where style:border-top-left-radius = self style:border-top-right-radius | distinct style:border-top-left-radius within parent | <= 1
 vault.button-size | role:button | distinct height | <= 3
-# a link styled as a button is one with a fill or a border of its own, outside running text, the navigation and a card
 vault.button-size | css:button, input:is([type=button], [type=submit], [type=reset]), [role=button], a[href]:not(nav *, [role=navigation] *, [role=tab], [role=button], :has(h1, h2, h3, h4, h5, h6, p, img, div, figure, ul, ol, table)) where style:appearance+background-color+border-top-width not matches ^none / rgba\(0, 0, 0, 0\) / 0px$ where link-in-text = 0 | distinct height | <= 3
 vault.key-action | part:primary-action | height | > all of (role:button) height
 vault.key-action | part:primary-action | style:border-top-left-radius per height | >= 0.5
 vault.key-action | part:primary-action | style:border-bottom-right-radius per height | >= 0.5
 define $coloured-button = role:button where style:background-color as alpha > 0 where style:background-color as oklch-c >= 0.05
 vault.action-colour | role:button where style:background-color as alpha > 0 where style:background-color as oklch-c >= 0.05 | distinct style:background-color | <= 2
-# the danger hue is vault.status-hue's error hue, OKLCH 20 to 40
 vault.action-colour | $coloured-button where style:background-color as oklch-h not matches ^([23]\d(\.\d+)?|40(\.0+)?)$ | distinct style:background-color | <= 1
 vault.destructive-fill | part:destructive-action | style:background-color+background-image | != all of (part:primary-action) style:background-color+background-image
 
 # Colour: text and grounds
 vault.body-ink | $prose $on-light where in-part:secondary-text = 0 | contrast | >= 7
-# the readable text a ground holds: a disabled control's and its label's left out
 define $readable = css::is(p, li, dd, dt, blockquote, figcaption, caption, td, th, label, small, h1, h2, h3, h4, h5, h6):not(:disabled, [aria-disabled="true"], [aria-disabled="true"] *, fieldset:disabled *, label:has(:disabled), label:has(+ :disabled), :disabled + label)
-# a grey is under OKLCH chroma 0.05; a status's or a link's hue is no step of rank
+# guess, #1037: a grey is under OKLCH chroma 0.05
 vault.text-steps | $readable where style:color as oklch-c < 0.05 | distinct style:color within ground | <= 2
 vault.text-steps | $readable where style:color as oklch-c < 0.05 | contrast | >= 4.5
 vault.text-steps | $readable | style:color as alpha | = 1
 vault.colour-pair | css:html, body, body * where authored:color matches . | ground-set | = 1
 vault.colour-pair | css:html, body, body * where authored:background-color matches . where style:background-color as alpha > 0 | colour-set | = 1
 vault.image-fallback-colour | css:body, body * where style:background-image matches url\( where text matches \S | style:background-color as alpha | > 0
-# the text floor on the fallback, vault.contrast's
 define $over-picture = css:body, body * where own-text = 1 where on-background-image = 1
 vault.image-fallback-colour | $over-picture where style:font-size < 18.66px | contrast | >= 4.5
 vault.image-fallback-colour | $over-picture where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | contrast | >= 4.5
 vault.image-fallback-colour | $over-picture where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight >= 700 | contrast | >= 3
 vault.image-fallback-colour | $over-picture where style:font-size >= 24px | contrast | >= 3
 vault.image-wash | css:body * where over-image = 1 where text matches ^$ where style:background-color as alpha > 0 | style:background-color as alpha | < 0.9
-# a gradient washes to 0.9 or more where every stop is that opaque
 vault.image-wash | css:body * where over-image = 1 where text matches ^$ $gradient | style:background-image | not matches ^linear-gradient\((?:[^(),]+, )?(?:(?:rgb\([^()]*\)|rgba\([^()]*, 0\.9\d*\))(?: [\d.]+(?:%|px))*(?:, |\)))+(?:$|, url\()
 define $any-heading = css:h1, h2, h3, h4, h5, h6, [role=heading]
 vault.heading-fill | $any-heading | style:background-color as alpha | = 0
@@ -142,7 +133,6 @@ vault.ground-step | $greys $on-light-page | page-contrast | <= 1.3
 vault.ground-step | $greys $on-dark-page $on-dark where page-tint < 0.025 | page-contrast | <= 1.3
 vault.ground-step | $greys $on-dark-page $on-light | page-contrast | <= 1.3
 vault.ground-step | $greys where fill-distance > 0 | fill-distance | >= 3
-# an element whose text is a price alone, and every price's text on its ground
 vault.price-ground | css:body *:not(button, button *, [role=button], [role=button] *) where text matches (?i)^\s*(?:(?:from|only|was|now)\s+)?(?:[£$€]\s?\d[\d.,]*|\d[\d.,]*\s?[£$€])(?:\s*(?:/|per\b|a\b|each\b)\s*[a-z]*)?\s*$ | ground as oklch-l | = parent ground as oklch-l
 define $priced = css:body *:not(button, button *, [role=button], [role=button] *) where own-text = 1 where text matches [£$€]\s?\d
 vault.price-ground | $priced where style:font-size < 18.66px | contrast | >= 4.5
@@ -150,14 +140,12 @@ vault.price-ground | $priced where style:font-size >= 18.66px where style:font-s
 vault.price-ground | $priced where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight >= 700 | contrast | >= 3
 vault.price-ground | $priced where style:font-size >= 24px | contrast | >= 3
 vault.footer-ground | part:owner-block | ground as luminance | < self footer-ground:owner-block as luminance
-# the site header and the service bar are vault.bar-ground's
 vault.region-fill | css::is(nav, aside, [role=navigation], [role=complementary], [role=toolbar]):not(header *, [role=banner] *) where in-part:service-bar = 0 where in-part:brand-bar = 0 | ground as oklch-c | < 0.05
 vault.bar-ground | css:header:not(article *), nav, [role=banner], [role=navigation], [role=toolbar] where style:background-color as alpha > 0 where style:background-color as oklch-c >= 0.05 where in-part:service-bar = 0 | place | <= 1
 vault.bar-ground | part:service-bar | ground as oklch-l | > all of (part:brand-bar) ground as oklch-l
 vault.bar-ground | part:service-bar | ground as luminance | >= 0.179
 vault.bar-ground | css:[role=toolbar] | ground as oklch-c | < 0.05
 vault.bar-ground | part:cookie-banner | ground as oklch-c | < 0.05
-# a count alone is the unread badge, which may take a bold dark fill
 define $labelled = where text not matches ^\s*\d+\+?\s*$
 vault.tag-fill | part:tag $over-light $labelled | style:color as oklch-l | < self ground as oklch-l
 vault.tag-fill | part:tag $over-light $labelled | style:background-color as alpha | > 0
@@ -178,13 +166,11 @@ vault.native-accent | $browser-drawn-progress where style:accent-color != auto |
 vault.color-scheme | all css:html:has(body *) | style:color-scheme | != normal
 vault.color-scheme | all css:meta[name="color-scheme"] | attr:content | = root style:color-scheme
 vault.color-scheme | all css:html:has(body *):not(:has(> head > meta[name="color-scheme"])) | tag | != html
-# the meta comes before any CSS
 vault.color-scheme | all css:style:not(:empty) ~ meta[name="color-scheme"], link[rel~="stylesheet"] ~ meta[name="color-scheme"] | attr:name | absent
 
 under each scheme
 vault.color-scheme | css:body $on-dark | root style:color-scheme | matches \bdark\b
 vault.color-scheme | css:body $on-light where ground-set = 1 | root style:color-scheme | matches normal|\blight\b
-# a ground at vault.dark-ground's upper lightness or under is near black
 vault.text-on-dark | $prose $on-dark where ground as oklch-l <= 0.22 | style:color | != rgb(255, 255, 255)
 vault.text-on-dark | $readable $on-dark where style:font-size < 18.66px | contrast | >= 7
 vault.text-on-dark | $readable $on-dark where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | contrast | >= 7
@@ -196,9 +182,7 @@ vault.text-on-dark | part:status-warning $small-on-dark | style:color as oklch-c
 vault.text-on-dark | part:status-success $small-on-dark | style:color as oklch-c | < 0.05
 vault.text-on-dark | part:status-information $small-on-dark | style:color as oklch-c | < 0.05
 vault.dark-ground | css:html, body, main $on-dark where style:background-color as alpha = 1 where ground as oklch-l > 0.001 | ground as oklch-l | between 0.18 and 0.22
-# pure black is left to a media view
 vault.dark-ground | css:html:not(:has(video)), body:not(:has(video)), main:not(:has(video)) $on-dark where style:background-color as alpha = 1 where ground as oklch-l <= 0.001 | ground as oklch-l | between 0.18 and 0.22
-# a neutral dark band on a light page is a dark section; on a dark page it is a raised surface
 vault.dark-ground | css:section, footer $on-dark where style:background-color as alpha = 1 where backdrop as luminance >= 0.179 where ground as oklch-c < 0.05 | ground as oklch-l | between 0.18 and 0.22
 vault.text-colour-strength | $hued-line where style:font-size < 18.66px | style:color as oklch-c | >= 0.08
 vault.text-colour-strength | $hued-line where style:font-size >= 18.66px where style:font-size < 24px where style:font-weight < 700 | style:color as oklch-c | >= 0.08
@@ -257,23 +241,18 @@ end
 
 # Gradients
 define $gradients = css:body, body * $gradient
-# the brand's own stripe or pattern is declared brand-fill
 vault.gradient-kind | $gradients where in-part:brand-fill = 0 | style:background-image | not matches repeating-(linear|radial|conic)
 vault.gradient-kind | css:body * where over-image = 1 where text matches ^$ $gradient | style:background-image | matches ^linear-gradient
 vault.gradient-kind | $gradients | style:background-image | not matches (radial|conic)-gradient\(.*url\(
 vault.gradient-kind | $gradients | style:background-image | not matches radial-gradient\(.*radial-gradient\(
-# a conic gradient is a chart, a ring or a progress mark
 vault.gradient-kind | css:body, body :not(progress, meter, [role=progressbar], [role=meter], [role=img]) $gradient where in-part:chart = 0 where style:border-top-left-radius not matches ^(50|100)%$ $not-pill | style:background-image | not matches conic-gradient
-# under ΔE00 2 two stops are one token, vault.colour-distance
 vault.gradient-space | $gradients where stop-distance >= 2 | style:background-image | matches \bin (oklab|oklch)\b|(?<![\w-])(oklab|oklch|lab|lch|color)\(
-# a display word the brief earns back is declared brand-fill
 vault.gradient-text | $gradients where text matches \S where in-part:brand-fill = 0 | style:background-clip | not matches \btext\b
 vault.gradient-place | css:form, table, tr, td, th, fieldset, [role=grid], [role=row], [role=gridcell], [role=listbox], [role=option], input:not([type=range], [type=color]), textarea, select, :has(> :is(form, table, [role=grid], [role=listbox])) | style:background-image | not matches gradient\(
 vault.gradient-place | css:body, body * where in-part:hero = 1 | style:background-image | not matches radial-gradient
 vault.gradient-place | css:body, body * where text matches \S where style:text-shadow != none | style:text-shadow | not matches \s0px 0px [1-9]
 
 # Typography: faces
-# emphasis inside running text: a heading's or a header cell's words are bold already
 define $emphasis = css::is(strong, b):not(:is(h1, h2, h3, h4, h5, h6, th, [role=heading]) *)
 define $stressed = css::is(em, strong, i, b):not(:is(h1, h2, h3, h4, h5, h6, th, [role=heading]) *)
 vault.face-count | $text where style:font-family not matches (?i)mono | distinct family | <= 2
@@ -332,7 +311,6 @@ vault.type-floor | css:small, figcaption, caption | style:font-size | >= 12px
 vault.type-floor | css:small, figcaption, caption | style:font-size times xheight | >= 6.24px
 vault.code-size | css::is(p, li, dd, blockquote, td, figcaption) :is(code, kbd, samp):not(pre *, kbd kbd) | style:font-size times xheight | within 3% of parent style:font-size times parent xheight
 vault.fluid-type | css:html, body, body *:not(svg, svg *) where letters > 0 where resolved:font-size matches (?i)\d[sdl]?v(w|i|min|max)\b | resolved:font-size | matches (?i)^clamp\(\s*[\d.]+rem\s*,(?=[^,]*\drem\b)[^,]*\d[sdl]?v(w|i|min|max)\b[^,]*,\s*[\d.]+rem\s*\)$
-# sizes stepped in rem pass by construction
 vault.fluid-type | sheet where media matches (?i)width where decl:font-size matches (?i)^[\d.]+rem$ | decl:font-size | present
 vault.leading-unitless | css:html, body, body *:not(svg, svg *) where letters > 0 | resolved:line-height | matches ^(|normal|[\d.]+|calc\([\d.\s+*/()-]+\)|inherit|initial|unset|revert)$
 vault.type-leading | $own-prose where own-lines >= 2 | $wrapped-leading
@@ -362,7 +340,6 @@ vault.heading-space | $headings where space-ratio present | space-ratio | >= 1.5
 
 # Typography: tracking
 vault.type-tracking | $text where style:text-transform = uppercase | style:letter-spacing | between 0.05em and 0.10em
-# words typed in capitals, one of them two letters or more
 define $typed-caps = ^(?=.*[A-ZÀ-ÖØ-Þ]{2})(?=(?:[^A-Z]*[A-Z]){3})(?:[A-ZÀ-ÖØ-Þ]|[^\w]|[\d_])*$
 define $set-small = where style:text-transform != uppercase where text not matches $typed-caps
 vault.type-tracking | css:abbr, p, li, dt, dd, td, th, span, strong, a, button, label, small, h1, h2, h3, h4, h5, h6 where text matches $typed-caps | style:letter-spacing | between 0.05em and 0.10em
@@ -391,10 +368,8 @@ vault.centred-text | $caption where style:text-align = center where passage-line
 vault.centred-text | css:blockquote where style:text-align = center | lines | $centred-lines
 define $aligned-blocks = css:p, blockquote, dd, figcaption, h1, h2, h3, h4, h5, h6, li, li :not(li :is($not-in-cell, dt, table), li :is($not-in-cell, dt, table) *)
 vault.alignment-count | $aligned-blocks where own-lines > 3 | distinct text-edge within css:section, article, aside, main, header, footer, nav, form | <= 1
-# a short centred block is set apart, every other block counts
 vault.alignment-count | $aligned-blocks where own-lines >= 1 where style:text-align != center | distinct text-edge within css:section, article, aside, main, header, footer, nav, form | <= 1
 define $justified = css:body * where own-text = 1 where style:text-align = justify
-# scripts written without spaces between words
 define $spaced = where lang not matches ^(ja|zh|th|lo|km|my)\b
 vault.justify-space | $justified $spaced | style:text-justify | not in inter-character or distribute
 vault.justify-space | $justified $spaced | style:letter-spacing | = 0px
@@ -426,7 +401,6 @@ vault.hyphen-char | css:body * where own-text = 1 where style:hyphens = manual w
 vault.heading-hyphens | css:h1, h2, h3, h4, h5, h6, [role=heading] | style:hyphens | in manual or none
 define $balanced-role = css:h1, h2, h3, h4, h5, h6, [role=heading], figcaption, caption, blockquote
 vault.text-wrap | $balanced-role where lines <= 6 | style:text-wrap-style | in balance or pretty
-# only a left-aligned block in a box takes pretty instead
 vault.text-wrap | $balanced-role where lines <= 6 where style:text-align = center | style:text-wrap-style | = balance
 vault.text-wrap | css:h1, h2, h3, h4, h5, h6, [role=heading], figcaption, caption, blockquote:not(:has(p)), blockquote p where lines > 6 | style:text-wrap-style | = pretty
 vault.text-wrap | css:p:not(blockquote p, figcaption p, [contenteditable] *), li:not(nav *, blockquote li, figcaption li, [contenteditable] *), li:not(nav *) div:not(:has(div, p), [contenteditable], [contenteditable] *) | style:text-wrap-style | = pretty
@@ -436,26 +410,21 @@ vault.text-columns | css:body * where style:column-count != auto $running-text |
 vault.text-columns | css:body * where style:column-width != auto $running-text | screens | <= 1
 vault.text-columns | $headings where parent style:column-count != auto | style:column-span | = all
 vault.text-columns | $headings where parent style:column-width != auto | style:column-span | = all
-# a quotation or a note is set apart, and so is a paragraph with its own fill or side rule
 define $indentable = css:p:not(blockquote p, aside p, [role=note] p)
 define $unset-apart = where style:background-color as alpha = 0 where style:border-left-width = 0px
 vault.side-indent | $indentable $unset-apart | style:padding-left | = 0px
 vault.side-indent | $indentable $unset-apart | style:padding-right | = 0px
-# auto margins centre a block that its own maximum width narrows
 vault.side-indent | $indentable where authored:margin-left not matches auto where authored:margin-inline-start not matches auto | style:margin-left | = 0px
 vault.side-indent | $indentable where authored:margin-right not matches auto where authored:margin-inline-end not matches auto | style:margin-right | = 0px
 define $text-column = css:p, article, main, section, div where own-text = 1 $running-text
-# 100% caps no line
 vault.measure-unit | css:p, article, main, section where authored:max-width matches . | resolved:max-width | matches ^(none|100%)$|(rem|em|ex|ch)\b
 vault.measure-unit | css:p, article, main, section where authored:max-inline-size matches . | resolved:max-inline-size | matches ^(none|100%)$|(rem|em|ex|ch)\b
 vault.measure-unit | css:div where own-text = 1 $running-text where authored:max-width matches . | resolved:max-width | matches ^(none|100%)$|(rem|em|ex|ch)\b
 vault.measure-unit | css:div where own-text = 1 $running-text where authored:max-inline-size matches . | resolved:max-inline-size | matches ^(none|100%)$|(rem|em|ex|ch)\b
-# a fixed width with no cap beside it
 vault.measure-unit | $text-column where authored:max-width matches ^$ where authored:max-inline-size matches ^$ where authored:width matches . | resolved:width | not matches \d(px|pt)\b
 vault.table-align | css:td where drawn-text matches $number where style:direction = ltr | text-edge | = right
 vault.table-align | css:td where drawn-text matches $number where style:direction = rtl | text-edge | in left or right
 vault.table-align | $worded | text-side | = start
-# phone numbers, dates and postcodes cannot be totalled
 vault.table-align | css:td where drawn-text matches ^(\+|0)\d[\d ()-]{5,}\d$|^\d{4}-\d{2}-\d{2}$|^\d{1,2}[ /.](\d{1,2}|(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*)[ /.]\d{4}$|^[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}$ | text-side | = start
 vault.table-align | css:th, td where drawn-text matches . | distinct text-edge within column | <= 1
 define $emoji = (?:[\U0001F300-\U0001FAFF⌚⌛⏩-⏳☔☕⚡⛔✅✊✋✨❌❎❓-❕❗➕-➗➰➿]|[☀-➿]\uFE0F)
@@ -465,7 +434,6 @@ vault.list-marker | css:ul > li | style:content of ::before | not matches ^"$emo
 vault.list-marker | css:ul > li | drawn-text | not matches ^\s*$emoji
 vault.list-marker | css:ul > li | style:list-style-image | = none
 vault.list-marker | css:ul > li > svg:first-child:not([aria-hidden=true], [aria-hidden=true] *) | tag | absent
-# nickname, given-name, family-name and the rest of the autocomplete names
 define $name-field = input[autocomplete$=name i]:not([autocomplete$=username i])
 vault.name-case | part:user-name | style:text-transform | = none
 vault.name-case | part:user-name | style:font-variant-caps | = normal
@@ -477,9 +445,7 @@ vault.badge-case | part:badge | style:font-variant-caps | = normal
 define $prose-field = textarea, [contenteditable]:not([contenteditable=false i])
 define $unchecked = textarea[spellcheck=false i], [contenteditable][spellcheck=false i]:not([contenteditable=false i]), [spellcheck=false i] :is($prose-field):not([spellcheck=true i], [spellcheck=""])
 vault.spelling-mark | css:$prose-field | tag | present
-# a code field is set in a monospace face
 vault.spelling-mark | css:$unchecked where style:font-family not matches monospace | tag | absent
-# a textarea the page sets no face on is monospace by the browser, and no code field
 vault.spelling-mark | css:$unchecked where style:font-family matches monospace where authored:font-family not matches . | tag | absent
 vault.spelling-mark | part:misspelling | style:text-decoration-line | in spelling-error or grammar-error
 define $any-underlined = css:body * where own-text = 1 where style:text-decoration-line matches underline
@@ -497,7 +463,6 @@ vault.text-stroke | css:svg text, svg tspan where style:stroke != none where sty
 vault.ruby-position | css:ruby, rt | style:ruby-position | = over
 vault.white-space | css:p, li, h1, h2, h3, h4, h5, h6, td, th, dd, blockquote, q | style:white-space-collapse | in collapse or preserve-breaks
 vault.white-space | $item where passage-lines >= 1 | style:white-space-collapse | in collapse or preserve-breaks
-# CLDR's right-to-left languages, as new Intl.Locale(tag).getTextInfo() gives them
 define $rtl-tongue = ^(ar|arc|ckb|dv|fa|he|ks|nqo|ps|sd|syr|ug|ur|yi)\b
 vault.rtl-sides | css:[lang] where lang matches $rtl-tongue | style:direction | = rtl
 vault.rtl-sides | css:body [lang] where lang matches . where lang not matches $rtl-tongue | style:direction | = ltr
@@ -507,7 +472,6 @@ under rtl
 vault.rtl-sides | $prose where style:direction = rtl | style:text-align | in start or right or center
 vault.rtl-sides | $prose where style:direction = rtl | authored:text-align | not in left or right
 vault.rtl-sides | $item where passage-lines >= 1 where style:direction = rtl | authored:text-align | not in left or right
-# a physical side declaration leaves the side it names unmirrored; a reset to 0 does not
 define $mirrored = css:body * where style:direction = rtl
 define $physical = [1-9]|auto
 vault.rtl-sides | $mirrored where style:margin-left != self style:margin-right where style:margin-left != 0px | resolved:margin-left | not matches $physical
@@ -516,7 +480,6 @@ vault.rtl-sides | $mirrored where style:padding-left != self style:padding-right
 vault.rtl-sides | $mirrored where style:padding-left != self style:padding-right where style:padding-right != 0px | resolved:padding-right | not matches $physical
 vault.rtl-sides | $mirrored where style:border-left-width != self style:border-right-width where style:border-left-width != 0px | resolved:border-left-width | not matches $physical
 vault.rtl-sides | $mirrored where style:border-left-width != self style:border-right-width where style:border-right-width != 0px | resolved:border-right-width | not matches $physical
-# a drawing with no name is an icon or an ornament; a declared icon is vault.rtl-icons'
 define $art = css:img, picture, video, svg:is([role=img], [aria-label], [aria-labelledby], :has(> title)):not(a svg, button svg), :has(> img, > picture, > video) where in-part:icon = 0
 vault.rtl-images | $art | style:transform | not matches ^matrix\(-([^,]+, ){3}[\d.]|^matrix3d\(-([^,]+, ){5}[\d.]
 vault.rtl-images | $art | style:rotate | not matches ^(y|0 1 0) -?180deg
@@ -529,7 +492,7 @@ vault.control-font | $controls | style:font-size | = body style:font-size
 vault.caret-shape | css:input:not([type=checkbox], [type=radio], [type=range], [type=color], [type=file], [type=button], [type=submit], [type=reset], [type=image]), textarea, [contenteditable]:not([contenteditable=false]) | style:caret-shape | = auto
 vault.textarea-resize | css:textarea where style:field-sizing != content | style:resize | not in none or horizontal or inline
 vault.textarea-resize | css:[role=textbox][aria-multiline=true]:not(textarea) where authored:height matches . where authored:height not matches ^(auto|min-content|max-content|fit-content)$ | style:resize | not in none or horizontal or inline
-# a slider handles its own drag; a control under a manipulation root or body has it too: https://www.w3.org/TR/pointerevents3/#determining-supported-direct-manipulation-behavior
+# a control under a manipulation root or body has it too: https://www.w3.org/TR/pointerevents3/#determining-supported-direct-manipulation-behavior
 vault.touch-action | css:button, [role=button], [role=tab], [role=switch], [role=menuitem], summary, input:not([type=range]), select, textarea where root style:touch-action != manipulation where body style:touch-action != manipulation | style:touch-action | = manipulation
 vault.touch-action | css:html, body, main, article where style:touch-action != auto | style:touch-action | matches ^manipulation$|pinch-zoom
 vault.forced-colour-edges | css:input:not($native-widget), select, textarea, button where style:box-shadow != none $no-outline | style:border-top-width | > 0px
@@ -540,7 +503,6 @@ vault.border-width | css:hr:first-child, hr:last-child where style:border-top-wi
 vault.border-width | css:hr where style:border-top-width > 0px where prev style:border-bottom-width = 0px | style:border-top-width | = 1px
 vault.border-width | css:hr where style:border-top-width > 0px where next style:border-top-width = 0px | style:border-top-width | = 1px
 vault.border-width | css:hr where style:border-top-width > 0px where prev style:border-bottom-width > 0px where next style:border-top-width > 0px | style:border-top-width | between 1px and 2px
-# a rule drawn as its bottom border or as its own box
 vault.border-width | css:hr where style:border-top-width = 0px where style:border-bottom-width > 0px | style:border-bottom-width | = 1px
 vault.border-width | css:hr where style:border-top-width = 0px where style:border-bottom-width = 0px | style:height | = 1px
 define $unselected = *:not(input, select, textarea, button, hr, [aria-selected=true], [aria-current]:not([aria-current=false]), [aria-pressed=true])
@@ -551,7 +513,6 @@ vault.border-width | $controls where style:border-top-style = solid where style:
 vault.border-width | $controls where style:border-top-width = 0px where style:border-bottom-style = solid | style:border-bottom-width | between 1px and 2px
 vault.border-width | css:$state-shown where style:border-top-style = solid where style:border-top-color as alpha > 0 | style:border-top-width | between 1px and 2px
 vault.border-width | css:$state-shown where style:border-top-width = 0px where style:border-bottom-style = solid | style:border-bottom-width | between 1px and 2px
-# a control's own inset or outset border is the browser's, so its styles count once the page declares one
 vault.border-style | css:body *:not(hr, td, th, tr, input, select, textarea, button) where style:border-left-style != none | style:border-top-style | in none or solid or hidden
 vault.border-style | css:body *:not(hr, td, th, tr, input, select, textarea, button) where style:border-left-style = none | style:border-top-style | in none or solid or hidden or dotted or dashed
 vault.border-style | css:td, th, tr | style:border-top-style | in none or solid or hidden or dotted or dashed
@@ -560,12 +521,10 @@ vault.border-style | $controls where authored:border-top-style matches . | style
 vault.border-image | css:input, select, textarea, button, [role=button] | style:border-image-source | = none
 vault.border-image | css:body * where style:border-image-source != none | style:border-top-style+border-right-style+border-bottom-style+border-left-style | not matches ^(none / ){3}none$
 vault.border-image | css:body * where style:border-image-source != none | style:border-top-left-radius | = 0px
-# a gradient edge drawn as two layered backgrounds
 vault.border-image | css:body * where style:background-clip matches padding-box, border-box | style:border-top-style | != none
 vault.border-image | css:input, select, textarea, button, [role=button] where style:background-clip matches padding-box, border-box | style:background-image | not matches gradient\(
 vault.edge-alpha | css:input, select, textarea, button, $state-shown where style:border-top-width > 0px where style:border-top-color as alpha = 1 | style:border-top-color as alpha | = 1
 vault.edge-alpha | css:input, select, textarea, button, $state-shown where style:border-top-width > 0px where style:border-top-color as alpha < 1 where style:border-top-color as alpha > 0 | edge-contrast | >= 3
-# a rule is a border under a heading with none at its sides, or an hr after it
 vault.heading-rule | $headings where style:border-left-width = 0px where style:border-bottom-color as alpha > 0 | style:border-bottom-width | = 0px
 vault.heading-rule | css::is(h1, h2, h3, h4, h5, h6) + hr where prev style:text-align != center | tag | != hr
 vault.heading-rule | css::is(h1, h2, h3, h4, h5, h6) + hr:not(hr + * + hr) where prev style:text-align = center | tag | != hr
@@ -574,7 +533,6 @@ define $divider = 1px
 define $distinct-kind = blockquote, aside, figure, pre, [role=alert], [role=note], [role=figure], [aria-current]:not([aria-current=false]), li:has(> [aria-current]:not([aria-current=false]))
 vault.side-accent | css:body *:not($distinct-kind) where style:border-left-width > $divider | style:border-left-width minus style:border-top-width | <= 0px
 vault.side-accent | css:body *:not($distinct-kind) where style:border-right-width > $divider | style:border-right-width minus style:border-top-width | <= 0px
-# a checkbox, radio or slider is a detail part, not the measure of a control
 define $boxed-controls = css:select, textarea, button, input:not($native-widget)
 define $menus = [role=menu], [popover]:not(dialog, [role=dialog], [role=tooltip])
 vault.radius-scale | css:body * where style:border-top-left-radius > 0px $not-pill | distinct style:border-top-left-radius | <= 5
@@ -589,19 +547,17 @@ vault.shadow-form | css:body * | style:box-shadow | not matches \binset\b
 vault.shadow-form | css:body * where style:box-shadow != none | shadow-stray | = 0
 vault.surface-shadow | css:body *:not(dialog, [role=dialog], [role=alertdialog], [role=menu], [role=tooltip], [role=alert], [popover], [role=listbox], button, [role=button], input[type=button], input[type=submit], input[type=reset], a) where style:position not in fixed or sticky | style:box-shadow | = none
 vault.card-treatment | part:card | distinct style:border-top-style+border-right-style+border-bottom-style+border-left-style+box-shadow within parent | <= 1
-# a selected card's width and colour show its state, vault.border-width
 define $resting-card = part:card where attr:aria-selected absent where attr:aria-current absent where attr:aria-pressed absent
 vault.card-treatment | $resting-card | distinct style:border-top-width+border-right-width+border-bottom-width+border-left-width within parent | <= 1
 vault.card-treatment | $resting-card where style:border-top-style != none | distinct style:border-top-color within parent | <= 1
 vault.card-treatment | $resting-card where style:border-left-style != none | distinct style:border-left-color within parent | <= 1
 vault.card-treatment | $resting-card where style:border-bottom-style != none | distinct style:border-bottom-color within parent | <= 1
-# soft is any blur: no record gives how wide
+# guess, #1037: soft is any blur
 vault.border-shadow | css:body * where style:box-shadow matches \)\s-?[\d.]+px -?[\d.]+px [1-9] where style:position not in fixed or absolute or sticky where style:border-top-width > 0px where style:border-top-width <= 1px | style:border-top-color as alpha | = 0
 vault.image-edge | part:image | style:outline-style | = solid
 vault.image-edge | part:image | style:outline-width | = 1px
 vault.image-edge | part:image | style:outline-offset | = -1px
 vault.image-edge | part:image | style:outline-color as alpha | between 0.08 and 0.15
-# the text colour flips with the theme: dark over a light ground, light over a dark one
 vault.image-edge | part:image $over-light | style:outline-color as oklch-l | < 0.5
 vault.image-edge | part:image $over-dark | style:outline-color as oklch-l | > 0.5
 vault.edge-over-image | css:a, button, [role=button], [role=status] where over-image = 1 | image-plate | > 0
