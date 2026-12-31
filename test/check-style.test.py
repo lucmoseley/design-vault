@@ -1,5 +1,6 @@
 import collections
 import concurrent.futures
+import functools
 import json
 import os
 import pathlib
@@ -102,6 +103,12 @@ def tearDownModule():
         shutil.rmtree(work, ignore_errors=True)
 
 
+@functools.cache
+def table_blocks():
+    with open(TABLE, encoding="utf8") as fh:
+        return tuple(style.parse(fh.read()))
+
+
 def plant_at(plant):
     return re.compile(re.escape("#" + plant) + r"(?![\w-])")
 
@@ -119,8 +126,7 @@ def read_records():
 
 
 def table_ids(*, sized=True):
-    with open(TABLE, encoding="utf8") as fh:
-        blocks = style.parse(fh.read())
+    blocks = table_blocks()
     return list(
         dict.fromkeys(
             r.id for b in blocks if sized or b.kind != "sizes" for r in b.rules
@@ -189,8 +195,7 @@ class Pages(unittest.TestCase):
 
     def test_every_block_of_the_table_misses_on_the_fault_page(self):
         _, found = RAN["fault"]
-        with open(TABLE, encoding="utf8") as fh:
-            headers = {b.header for b in style.parse(fh.read())}
+        headers = {b.header for b in table_blocks()}
         missed = collections.defaultdict(list)
         for f in found:
             for m in f["misses"]:
@@ -299,8 +304,7 @@ class OnAPage(unittest.TestCase):
     ):
         page = self.folder / "page.html"
         page.write_text(paged(body, css), encoding="utf8")
-        with open(TABLE, encoding="utf8") as fh:
-            blocks = style.parse(fh.read())
+        blocks = table_blocks()
         self.assertIn(rid, [r.id for b in blocks for r in b.rules])
         parts = parts or {}
         blocks = [
@@ -3288,13 +3292,12 @@ class Records(unittest.TestCase):
     def test_type_size_output_rounds_each_table_threshold_up(self):
         """#514."""
         output = read_records()["vault.type-size"]["output"]
-        with open(TABLE, encoding="utf8") as fh:
-            rules = [
-                r
-                for b in style.parse(fh.read())
-                for r in b.rules
-                if r.id == "vault.type-size" and r.must.op == ">="
-            ]
+        rules = [
+            r
+            for b in table_blocks()
+            for r in b.rules
+            if r.id == "vault.type-size" and r.must.op == ">="
+        ]
         thresholds = collections.defaultdict(dict)
         for r in rules:
             _, selection, read, _ = r.line.split(" | ")
