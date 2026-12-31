@@ -67,6 +67,7 @@ page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 sheets = siblings.load(HERE, "sheets.py")
+records = siblings.load(HERE, "layout-records.py")
 
 NARROWEST, WIDEST = conditions.LOW, conditions.HIGH
 SHOWN = 3  # guess, #501
@@ -321,7 +322,15 @@ def report(at, breaks, results):
     return "\n".join(lines)
 
 
+def body_range():
+    with open(os.path.join(HERE, "check-layout.table"), encoding="utf-8") as f:
+        [row] = [line for line in f if line.startswith("vault.line-length ")]
+    value = records.parse_value("line-length", row.split("|")[2].strip())
+    return int(value["body_lo"]), int(value["body_hi"])
+
+
 def parse(argv):
+    low, high = body_range()
     p = argparse.ArgumentParser(
         prog="check-measure.py",
         description="Count the characters on each line of a page's running text, at every breakpoint.",
@@ -330,16 +339,16 @@ def parse(argv):
     p.add_argument(
         "--min",
         type=int,
-        default=45,
+        default=low,
         metavar="N",
-        help="the fewest characters a full line may hold; 45, as vault.line-length sets for one column of body text",
+        help="the fewest characters a full line may hold; %(default)s, as vault.line-length sets for one column of body text",
     )
     p.add_argument(
         "--max",
         type=int,
-        default=75,
+        default=high,
         metavar="N",
-        help="the most characters a line may hold; 75, as vault.line-length sets for one column of body text",
+        help="the most characters a line may hold; %(default)s, as vault.line-length sets for one column of body text",
     )
     p.add_argument(
         "--widths",
