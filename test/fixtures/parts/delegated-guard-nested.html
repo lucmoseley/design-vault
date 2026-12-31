@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated guard nested</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, p, button, em, span { display: inline-block; padding: 12px }
+  .row { display: block }
+  .row { cursor: pointer }
+</style>
+<div class="outer"><div class="list"><div class="row" data-id="1"><span>Hostel A</span></div><div class="row" data-id="2"><span>Hostel B</span></div></div></div>
+<button>Add a hostel</button>
+<script>
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.outer')) return;
+    if (!e.target.closest('.list')) return;
+    const row = e.target.closest('[data-id]');
+  });
+</script>

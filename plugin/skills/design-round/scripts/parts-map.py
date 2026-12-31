@@ -38,12 +38,25 @@ of anything but `class` and `id`. It counts only where it holds or is the
 event's target, is never tested true for a target outside it, and sits
 strictly inside what is listening, never the body or the root. Of nested
 elements one `matches` selector finds, only the outermost counts. The handler
-is stopped there, before it acts. Not seen: a handler that identifies its
-element another way (`tagName`, `id`, `parentNode`, jQuery's delegated
-matching of a tag or class), and whatever a handler tests after its first true
-test, such as the rows behind a guard on their wrapper. Read as acting: an
-element a handler matches only to ignore, where it holds no other part. A
-handler that matches nothing runs to its end in that load.
+is stopped there, before it acts.
+
+A second pass in the same load then reads what a handler tests after a guard on
+a wrapper: a matched element that holds a child element and shows no pointer
+cursor. Each wrapper the first pass found, and every probed element inside it,
+is probed again, last in document order first, and at a wrapper the handler runs
+on. An element keeps the path it had before the first event, and the finds of
+both passes are read together. A row that holds an element and shows no pointer
+cursor reads as a wrapper, so its handler runs on too, with sends over an open
+WebSocket held.
+
+Not seen: a handler that identifies its element another way (`tagName`, `id`,
+`parentNode`, jQuery's delegated matching of a tag or class); rows inside a
+wrapper that itself shows a pointer cursor; what a handler tests after a match
+on a pointer row, such as a star inside the row; and, where a row with no
+pointer cursor holds an element and its handler clears the whole list, the rows
+probed after it. Read as acting: an element a handler matches only to ignore,
+where it holds no other part. A handler that matches nothing runs to its end in
+that load.
 
 Each closed <details> whose <summary> a person could click is then opened, as
 check-access.py opens it, and what it holds is listed too: a part there names
@@ -133,6 +146,9 @@ ANSWER_MS = 5000  # guess, #863
 OWN_ROUTES = 5  # guess, #863
 CLOCK_LEAD_S = 60  # guess, #863
 
+POINTER_JS = r"""  const showsPointer = (el) => /(^|\s)pointer$/.test(getComputedStyle(el).cursor);
+"""
+
 PATH_JS = (
     page_reading.CHILD_PATH_JS
     + """  const atPath = (path) => path.reduce((e, i) => e?.children[i], document.documentElement);
@@ -156,23 +172,31 @@ ABOVE_JS = r"""
   (!(n instanceof Element) || n.firstElementChild) && (n.__partsMapClick || ACT_EVENTS_JSON.some((k) => typeof n['on' + k] === 'function')))
 """.replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 
-PROBE_JS = r"""
+PROBE_JS = (
+    r"""
 (() => {
 PATH_JS_HERE
+POINTER_JS_HERE
   const STOP = {};
   const contains = Node.prototype.contains;
   const lists = new WeakMap();
   const found = new Map();
   const elsewhere = new Set();
+  const wrappers = new Set();
+  const kept = new WeakMap();
+  const keyOf = (el) => (kept.get(el) ?? pathOf(el)).join(' ');
   let target = null;
+  let second = false;
   const record = (el, selector) => {
     const by = window.event?.currentTarget;
     if (!target || !by || !el.isConnected || el === document.body || el === document.documentElement) return;
-    const key = pathOf(el).join(' ');
+    const key = keyOf(el);
     if (!contains.call(el, target)) { elsewhere.add(key); return; }
     if (by !== window && by !== document && (by === el || !contains.call(by, el))) return;
     found.set(key, selector);
-    throw STOP;
+    const wrapper = el.firstElementChild !== null && !showsPointer(el);
+    if (wrapper) wrappers.add(key);
+    if (!(second && wrapper)) throw STOP; // ruling:R1032-1
   };
   const watch = (name, test) => {
     const real = Element.prototype[name];
@@ -216,26 +240,37 @@ PATH_JS_HERE
   window.__partsMapProbe = () => {
     window.open = () => null;
     history.back = history.forward = history.go = () => {};
+    // A socket already open sends without a request to refuse.
+    WebSocket.prototype.send = () => {};
     const NATIVE = 'a[href], button, input, select, textarea, summary, iframe';
-    const paths = [...document.body.querySelectorAll('*')]
-      .filter((el) => !el.closest(NATIVE) && !el.closest('svg') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }))
-      .map(pathOf);
-    for (const path of paths) {
-      for (const type of ACT_EVENTS_JSON) {
-        const el = atPath(path);
-        if (!el) break;
-        const event = new (kindOf(type))(type, { bubbles: true, cancelable: true, composed: true });
-        target = el;
-        el.dispatchEvent(event);
-        target = null;
+    const all = [...document.body.querySelectorAll('*')];
+    for (const el of all) kept.set(el, pathOf(el));
+    const probed = all.filter((el) => !el.closest(NATIVE) && !el.closest('svg') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+    const probe = (list) => {
+      for (const el of list) {
+        for (const type of ACT_EVENTS_JSON) {
+          // An element a handler has redrawn is looked up where it was.
+          const now = el.isConnected ? el : atPath(kept.get(el));
+          if (!now) break;
+          const event = new (kindOf(type))(type, { bubbles: true, cancelable: true, composed: true });
+          target = now;
+          now.dispatchEvent(event);
+          target = null;
+        }
       }
-    }
+    };
+    probe(probed);
+    const held = [...wrappers];
+    const within = (el) => held.some((w) => (kept.get(el).join(' ') + ' ').startsWith(w + ' '));
+    second = true;
+    probe(probed.filter(within).reverse());
     const nested = (key, selector) => selector !== null && [...found].some(([outer, same]) => same === selector && key.startsWith(outer + ' '));
     return [...found].filter(([key, selector]) => !elsewhere.has(key) && !nested(key, selector)).map(([key]) => key.split(' ').map(Number));
   };
 })();
-""".replace("PATH_JS_HERE", PATH_JS).replace(
-    "ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS)
+""".replace("PATH_JS_HERE", PATH_JS)
+    .replace("POINTER_JS_HERE", POINTER_JS)
+    .replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
 )
 
 MAP_JS = (
@@ -243,6 +278,7 @@ MAP_JS = (
     + r"""
 ([delegatedPaths, opened = null]) => {
 PATH_JS_HERE
+POINTER_JS_HERE
 HOLDS_JS_HERE
   const inScope = (el) => !opened || opened.some((d) => holds(d, el));
   const ACTION = 'a[href], button, input:not([type=hidden]), select, textarea, summary, [onclick], ' +
@@ -266,7 +302,6 @@ HOLDS_JS_HERE
   const listened = (el) => el !== document.body && (el.__partsMapClick || frameworkClick(el) || EVENTS.some((k) => typeof el['on' + k] === 'function'));
   const delegated = new Set(delegatedPaths.map(atPath));
   const marked = all.filter((el) => (el.matches(ACTION) || listened(el) || delegated.has(el)) && !disabled(el) && shown(el)); // ruling:R925-1
-  const showsPointer = (el) => /(^|\s)pointer$/.test(css(el).cursor);
   const holdsPart = (el) => marked.some((o) => o !== el && el.contains(o));
   const holdsEveryPart = (el) => marked.every((o) => el.contains(o));
   const actable = new Set(marked.filter((el) => el.matches(ACTION) || (!holdsEveryPart(el) && (!holdsPart(el) || showsPointer(el))))); // ruling:R864-1
@@ -416,6 +451,7 @@ HOLDS_JS_HERE
   return { unread, fragments, parts: listed };
 }
 """.replace("PATH_JS_HERE", PATH_JS)
+    .replace("POINTER_JS_HERE", POINTER_JS)
     .replace("HOLDS_JS_HERE", details.HOLDS_JS)
     .replace("REACT_PROPS_JSON", json.dumps(prelude.REACT_PROPS))
     .replace("ACT_EVENTS_JSON", json.dumps(prelude.ACT_EVENTS))
