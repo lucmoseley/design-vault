@@ -921,6 +921,135 @@ class AControlAScriptMoves(PageRun, unittest.TestCase):  # #806
         self.assertIn("it moves by itself", got["dead-script"][0])
 
 
+OWN_CHANGES = FIXTURES / "own-changes.html"
+OWN_FAULTS = FIXTURES / "own-changes-fault.html"
+OWN_RECORDS = (
+    "vault.hover-reveal",
+    "vault.hover-content",
+    "vault.act-on-release",
+    "vault.key-shortcuts",
+    "vault.expanded-state",
+)
+OWN_CAP_MS = 1500  # guess, #1067
+
+
+class OwnChangesRun(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.browser = cls.enterClassContext(state.runner.chromium())
+
+    def judged(self, page, record, *, cap=OWN_CAP_MS):
+        run = state.Run(
+            self.browser,
+            page,
+            parts=PARTS,
+            absent=set(),
+            handover=[],
+            timeout=LEAVE_TIMEOUT_MS,
+        )
+        table = state.parse(table_for({record}))
+        with mock.patch.object(state.pointer, "SETTLE_CAP_MS", cap):
+            (found,) = state.gathered(table, [state.judge(run, table, *table)])
+        return found
+
+    def clean(self, page, record, **how):
+        f = self.judged(page, record, **how)
+        review = [r for r in f["review"] if not r["what"].startswith("axe ")]
+        self.assertEqual(
+            (f["answer"], f["misses"], f["unjudged"], review), ("pass", [], [], [])
+        )
+
+
+class CorrectControlsBesideALateNotice(OwnChangesRun):  # #1067
+    def test_each_record_passes(self):
+        for record in OWN_RECORDS:
+            with self.subTest(record):
+                self.clean(f"{OWN_CHANGES.as_uri()}#late", record)
+
+
+class CorrectControlsBesideASwappingQuote(OwnChangesRun):  # #1067
+    def test_each_record_passes(self):
+        for record in OWN_RECORDS:
+            with self.subTest(record):
+                self.clean(f"{OWN_CHANGES.as_uri()}#swap", record)
+
+    def test_space_plays(self):
+        self.clean(
+            f"{OWN_CHANGES.as_uri()}#swap",
+            "vault.space-plays",
+            cap=state.pointer.SETTLE_CAP_MS,
+        )
+
+
+class FaultyControlsBesideASwappingQuote(OwnChangesRun):  # #1067
+    def test_each_record_still_fails(self):
+        for record in (*OWN_RECORDS, "vault.space-plays"):
+            with self.subTest(record):
+                f = self.judged(f"{OWN_FAULTS.as_uri()}#swap", record)
+                self.assertEqual(f["answer"], "fail", f)
+
+
+TICKING = """<!doctype html><title>Ticking</title>
+<button type=button id=t><span>Tick</span></button>
+<script>let n=0;setInterval(()=>{const s=document.createElement('span');
+s.textContent='Tick '+(++n);t.replaceChildren(s)},50)</script>"""
+UNDONE_BESIDE_A_CLOCK = """<!doctype html><title>Undo</title>
+<button type=button id=d>Delete</button><p id=r>Saved room</p><p id=c></p>
+<script>let n=0;setInterval(()=>{c.textContent='Tick '+(++n)},50);
+d.onpointerdown=()=>{r.hidden=true;if(!window.u){u=document.createElement('button');
+u.textContent='Undo';u.onclick=()=>{r.hidden=false};document.body.append(u)}}</script>"""
+
+
+class AChangeOnThePartItself(OwnChangesRun):  # #1067
+    def unjudged(self, source):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "page.html")
+            page.write_text(source)
+            f = self.judged(page.as_uri(), "vault.act-on-release")
+        self.assertEqual(f["misses"], [])
+        return [u["where"] for u in f["unjudged"]]
+
+    def test_a_part_that_changes_by_itself_is_not_judged(self):
+        (where,) = self.unjudged(TICKING)
+        self.assertTrue(where.startswith("button#t "), where)
+
+    def test_an_undo_is_not_judged_on_a_page_that_never_reads_the_same(self):
+        self.assertEqual(self.unjudged(UNDONE_BESIDE_A_CLOCK), ['button#d "Delete"'])
+
+
+WRAPPED = """<!doctype html><title>Wrapped</title>
+<button type=button id=b>Guides</button>
+<div><div id=p hidden>Every guide</div><p id=s role=status></p></div>
+<script>b.onclick=()=>{p.hidden=!p.hidden;s.textContent=p.hidden?'Closed':''}</script>"""
+LEAVES_ON_SECOND = """<!doctype html><title>Leaves</title>
+<button type=button id=go>Go</button><div id=g hidden>Open</div>
+<button type=button id=b>Guides</button><div id=p hidden>Every guide</div>
+<script>go.onclick=()=>{if(!g.hidden)location.href='about:blank';g.hidden=false};
+b.onclick=()=>{p.hidden=!p.hidden}</script>"""
+
+
+class AnUndisclosedPanel(unittest.TestCase):  # #1067
+    def missed_on(self, source):
+        with tempfile.TemporaryDirectory() as folder:
+            page = pathlib.Path(folder, "page.html")
+            page.write_text(source)
+            table = pathlib.Path(folder, "one.table")
+            table.write_text(EXPANDED_LINE + "\n")
+            done = child.run(
+                command(page, folder, "--table", table), timeout=CLI_TIMEOUT_S
+            )
+            written = json.loads(pathlib.Path(folder, "state.json").read_text())
+        self.assertEqual(done.returncode, 1, done.stdout + done.stderr)
+        (found,) = written["findings"]
+        return [m["where"] for m in found["misses"]]
+
+    def test_a_status_line_beside_the_panel_does_not_hide_that_it_shuts(self):
+        self.assertEqual(self.missed_on(WRAPPED), ['button#b "Guides"'])
+
+    def test_a_button_whose_second_click_leaves_does_not_stop_the_next_one(self):
+        self.assertEqual(self.missed_on(LEAVES_ON_SECOND), ['button#b "Guides"'])
+
+
 class OneCheckStopping(unittest.TestCase):
     def test_a_check_that_stops_is_said_as_not_judged_and_printed(self):
         from playwright.sync_api import Error as PlaywrightError
@@ -1022,6 +1151,10 @@ class ATabReportedLate(unittest.TestCase):  # #913
                     f"it goes to {self.site}/leaving.html?bar first, not to http://example.org/notice-tab",
                 ),
                 (
+                    'a#bar "A moving notice that moves on"',
+                    f"it goes to {self.site}/leaving.html?bar first, not to http://example.org/bar",
+                ),
+                (
                     'a#sheet "Dialog that slides in"',
                     "leaving the site opens a warning dialog",
                 ),
@@ -1103,6 +1236,7 @@ class APageThatDoesNotAnswer(unittest.TestCase):
                 asked=[],
                 tabs=set(),
                 url0="http://a.test/",
+                commits=[],
             ),
             "it goes to http://a.test/leaving first, not to http://b.test/",
         )
