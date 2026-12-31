@@ -272,7 +272,7 @@ def _judged(seen, behind, text, floors):
 
 def covered_reading(drawn, lifted, text, floors):
     *rgb, alpha = text["color"]
-    washed_any = shows = False
+    washed_any = False
     seen, behind = [], []
     for rect in text["rects"]:
         now, clear = window(drawn[1], rect), window(lifted[1], rect)
@@ -285,7 +285,6 @@ def covered_reading(drawn, lifted, text, floors):
         washed = solid & ((1 - near) * loss > PAINT_NOISE)
         visible = glyphs & _inked(now)
         washed_any = washed_any or bool(washed.any())
-        shows = shows or bool(visible.any())
         read = solid & visible & ((near - ratio) * loss <= PAINT_NOISE)
         through = np.where(washed, np.minimum(near, 1), 1)[read]
         under = window(drawn[0], rect)[read].astype(float)
@@ -295,15 +294,13 @@ def covered_reading(drawn, lifted, text, floors):
         behind.append(under)
     if not washed_any:
         return None
-    if not shows:
+    seen = np.concatenate(seen)
+    if not len(seen):
         return (
             None,
             f"{text['subject']} lies under {text['cover']}, drawn so that none of its glyphs show",
             None,
         )
-    seen = np.concatenate(seen)
-    if not len(seen):
-        return None
     return _judged(seen, np.concatenate(behind), text, floors)
 
 
@@ -327,21 +324,15 @@ def phase_reading(text, phased, floors):
 
 
 def shots_reading(text, phased, floors):
-    covered = [
-        _PhaseReading(phase, *reading)
-        for phase, drawn, lifted in text.get("over", ())
-        if (reading := covered_reading(drawn, lifted, text, floors))
-    ]
-    if covered:
-        return _worst_phase(covered)
-    return phase_reading(
-        text,
-        [
-            PhaseShot(phase, s.clear if text["under"] else (s.shot, s.ink), s.held)
-            for phase, s in phased
-        ],
-        floors,
-    )
+    over = {phase: shots for phase, *shots in text.get("over", ())}
+    readings = []
+    for phase, s in phased:
+        reading = over.get(phase) and covered_reading(*over[phase], text, floors)
+        if not reading:
+            pixels = s.clear if text["under"] else (s.shot, s.ink)
+            reading = text_reading(*pixels, text, floors, held=s.held)
+        readings.append(_PhaseReading(phase, *reading))
+    return _worst_phase(readings)
 
 
 def _worst_phase(readings):
