@@ -207,6 +207,19 @@ SETTLE_JS = r"""async ([quiet, cap, least]) => {
 }"""
 
 
+# Not page.clock, which fakes the requestAnimationFrame that settle waits on:
+# https://playwright.dev/python/docs/clock
+HOLD_JS = """() => {
+  window.__dpHold?.();
+  for (const a of document.getAnimations()) if (a.timeline instanceof DocumentTimeline) a.pause();
+}"""
+
+
+def hold(page):
+    for frame in page.frames:
+        frame.evaluate(HOLD_JS)
+
+
 def settle(page):
     from playwright.sync_api import Error as PlaywrightError
 
