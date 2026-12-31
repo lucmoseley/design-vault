@@ -1,6 +1,7 @@
 import inspect
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -250,42 +251,33 @@ class RedrawnOverlays(unittest.TestCase):  # #868
         (ov, *_) = overlay.find(page)
         return page, ov
 
-    def test_a_redrawn_menu_is_read_opened_and_closed_as_the_page_now_draws_it(self):
-        for query in (
-            "redraws=whole",
-            "redraws=whole&unnamed",
-            "redraws=whole&renames",
-            "redraws=whole&unnamed&renames",
-            "redraws=whole&hidden",
-            "redraws=content",
-            "redraws=content&unnamed",
-        ):
-            for by in ("click", "keyboard"):
-                with self.subTest(query=query, by=by):
-                    page, ov = self.opened(query)
-                    for _ in range(2):
-                        state = overlay.open(page, ov, by=by)
-                        self.assertEqual(
-                            (state["open"], state["expanded"], state["gone"]),
-                            (True, "true", False),
-                        )
-                        self.assertTrue(state["focus_inside"])
-                        self.assertNotIn("File", ov.target.inner_text())
-                        self.assertEqual(
-                            page.evaluate(
-                                "getComputedStyle(document.querySelector('[role=menu]')).opacity"
-                            ),
-                            "1",
-                        )
-                        page.keyboard.press("Enter")
-                        self.assertTrue(overlay.settle_overlay(page, ov)["open"])
-                        self.assertIn("Mail", ov.target.inner_text())
-                        state = overlay.close(page, ov, by=by)
-                        self.assertEqual(
-                            (state["open"], state["expanded"], state["gone"]),
-                            (False, "false", False),
-                        )
-                        self.assertIn("File", state["control"])
+    def check_redrawn_menu(self, query):
+        for by in ("click", "keyboard"):
+            with self.subTest(by=by):
+                page, ov = self.opened(query)
+                for _ in range(2):
+                    state = overlay.open(page, ov, by=by)
+                    self.assertEqual(
+                        (state["open"], state["expanded"], state["gone"]),
+                        (True, "true", False),
+                    )
+                    self.assertTrue(state["focus_inside"])
+                    self.assertNotIn("File", ov.target.inner_text())
+                    self.assertEqual(
+                        page.evaluate(
+                            "getComputedStyle(document.querySelector('[role=menu]')).opacity"
+                        ),
+                        "1",
+                    )
+                    page.keyboard.press("Enter")
+                    self.assertTrue(overlay.settle_overlay(page, ov)["open"])
+                    self.assertIn("Mail", ov.target.inner_text())
+                    state = overlay.close(page, ov, by=by)
+                    self.assertEqual(
+                        (state["open"], state["expanded"], state["gone"]),
+                        (False, "false", False),
+                    )
+                    self.assertIn("File", state["control"])
 
     def test_a_menu_redrawn_between_two_calls_is_closed_by_its_live_control(self):
         page, ov = self.opened("redraws=whole")
@@ -381,6 +373,29 @@ class RedrawnOverlays(unittest.TestCase):  # #868
         )
         state = overlay.read(page, ov)
         self.assertEqual((state["open"], state["gone"]), (False, True))
+
+
+REDRAW_QUERIES = (
+    "redraws=whole",
+    "redraws=whole&unnamed",
+    "redraws=whole&renames",
+    "redraws=whole&unnamed&renames",
+    "redraws=whole&hidden",
+    "redraws=content",
+    "redraws=content&unnamed",
+)
+
+
+def _menu_case(query):
+    def test(self):
+        self.check_redrawn_menu(query)
+
+    return test
+
+
+for query in REDRAW_QUERIES:
+    name = "test_a_redrawn_menu_is_read_opened_and_closed_as_the_page_now_draws_it_"
+    setattr(RedrawnOverlays, name + re.sub(r"\W+", "_", query), _menu_case(query))
 
 
 class TrialUnderCallerOptions(unittest.TestCase):
