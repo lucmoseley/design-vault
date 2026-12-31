@@ -8,7 +8,7 @@ Rules for the full site and the round: function codes, one look per function, th
 - answered-by: script
 - writes: drafts
 - yields-to: level 2
-- source: the rule and its tag procedure are an agent's recommendation, accepted on lucmoseley/mmm-infra#16 Q3 (C), and the frame hashes another, accepted on lucmoseley/mmm-infra#28 Q2 (A); strength: accepted agent recommendations
+- source: the rule and its tag procedure are an agent's recommendation, accepted on lucmoseley/mmm-infra#16 Q3 (C), and the frame hashes another, accepted on lucmoseley/mmm-infra#28 Q2 (A), its item (C); strength: accepted agent recommendations
 - era: timeless
 - owner: vault
 - stage: value

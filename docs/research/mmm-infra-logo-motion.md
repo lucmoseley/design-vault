@@ -181,7 +181,7 @@ As they were on 4 Oct (design-vault 0202f18):
 ## Went well
 
 - **The founder's words kept verbatim.** Each long reply was posted word for word on #9, then a per-draft ledger quoted him draft by draft (8c2c8bf9 L645, L788). Later sessions (6a96e0c1 L192) read the raw transcript to check his exact words before pricing a question. This caught a misread: the "narrowing" was his, before the send.
-- **Drafts tagged and pushed** (`rounds/aqueduct-storyboard-drafts`, 8c2c8bf9 L695) when he asked that nothing be deleted. It is now craft rule 5.
+- **Drafts tagged and pushed** (`rounds/aqueduct-storyboard-drafts`, 8c2c8bf9 L695) when he asked that nothing be deleted. It is now craft rule 5, accepted on mmm-infra#16 Q3 (C).
 - **Faults confirmed in the file before agreeing.** The session zoomed the source JPG to prove the corners were the trace's, not the logo's (8c2c8bf9 L623–L665).
 - **Research landed before the 24 h sweep.** Short answers were copied onto #13, #14 and #15 the moment each agent reported (8c2c8bf9 L883, L907, L942).
 - **A founder idea grounded in the client's record.** 77d763a8 read Mark's CV and tied each "arch at work" morph to a real project of his (solar, hydro, power line). Not in the method: a direction about the client's work cites his own projects.
