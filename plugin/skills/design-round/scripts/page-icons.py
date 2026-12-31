@@ -97,20 +97,20 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
   });
   const pictures = drawings.filter((el) => el.tagName !== 'IMG');
   const colours = (svg) => new Set(shapesOf(svg).flatMap(({ get }) => [get('fill'), get('stroke')]).filter((v) => v !== 'none'));
-  const sample = (el) => isSvg(el) && !el.hasAttribute('viewBox') && !el.querySelector('use') && !el.closest(CONTROL);
+  const bareSvg = (el) => isSvg(el) && !el.hasAttribute('viewBox') && !el.querySelector('use') && !el.closest(CONTROL) && sizeOf(el) <= iconMost;
   const legendKey = (el) => {
-    if (!sample(el)) return false;
-    const row = el.parentElement.parentElement || el.parentElement;
-    return drawings.some((other) => other !== el && sample(other) && row.contains(other));
+    if (!bareSvg(el)) return false;
+    const row = [el.parentElement.parentElement, el.parentElement].find((at) => at && at !== document.body && at !== document.documentElement);
+    return Boolean(row) && drawings.some((other) => other !== el && bareSvg(other) && row.contains(other));
   };
-  const interfaceIcons = () => drawings.filter((el) => {
-    if (legendKey(el)) return false;
+  const smallDrawings = () => drawings.filter((el) => {
     const name = nameOf(el);
     if ((logo && el.closest(logo)) || NOT_OF_THE_SET.test(name)) return false;
     if (FLAG.test(name) && (el.tagName === 'IMG' || (isSvg(el) && colours(el).size > 1))) return false;
     const { w, h } = drawing(el);
     return Math.min(w, h) > 0 && Math.max(w, h) <= iconMost && Math.max(w, h) <= aspectMost * Math.min(w, h);
   });
+  const interfaceIcons = () => smallDrawings().filter((el) => !legendKey(el));
 
   const SHAPES = 'path, circle, rect, line, polyline, polygon, ellipse';
   const DEFINITIONS = 'defs, symbol, clipPath, mask, marker, pattern';
@@ -222,7 +222,7 @@ const iconHelpers = ({ logo, iconMost, aspectMost, reach, edge, clips = clipTest
     return null;
   };
 
-  return { all, words, isSvg, shown: laidOut, nameOf, sizeOf, interfaceIcons, scaleOf, shapesOf, strokesOf, setter, attribute, labelOf, CONTROL };
+  return { all, words, isSvg, shown: laidOut, nameOf, sizeOf, smallDrawings, interfaceIcons, scaleOf, shapesOf, strokesOf, setter, attribute, labelOf, CONTROL };
 };
 """
 )

@@ -1969,8 +1969,8 @@ def failing(body):
 
 class TheIcons(unittest.TestCase):
     def test_a_charts_legend_keys_are_no_interface_icons_1055(self):
-        def key(drawing, width=26, height=18, attrs=""):
-            return f'<svg width="{width}" height="{height}" {attrs}>{drawing}</svg>'
+        def key(drawing, width=26, height=18):
+            return f'<svg width="{width}" height="{height}">{drawing}</svg>'
 
         def legend(*keys, tag="span"):
             items = "".join(
@@ -1989,13 +1989,23 @@ class TheIcons(unittest.TestCase):
         sprite = key('<use href="#s"/>', 26, 26)
         symbol = '<svg width="0" height="0" style="position: absolute"><symbol id="s" viewBox="0 0 24 24"><path d="M4 4h16v16z"/></symbol></svg>'
 
-        self.assertEqual(failing(legend(line, band, dot)), set())
+        round_icon = row(
+            icon("i", 24, '<path d="M4 12h16" stroke-linecap="round"/>'), "Lockers"
+        )
+        self.assertEqual(failing(legend(line, band, dot) + round_icon), set())
+        bare = key('<path d="M4 4h16v16z"/>', 26, 26)
+        chart = key('<path d="M0 0h600v300z"/>', 600, 300)
         for name, body in (
             (
                 "a set icon at an off-set size",
                 legend(line, dot) + row(icon("i", 26), "Lockers"),
             ),
-            ("one drawing with no viewBox", legend(band)),
+            ("one drawing with no viewBox", legend(bare)),
+            (
+                "a lone drawing beside a chart",
+                f"<div><span>{bare}Draws</span>{chart}</div>",
+            ),
+            ("lone drawings in the body's rows", row(bare, "Draws") * 2),
             ("sprite icons", symbol + legend(sprite, sprite)),
             ("icons in controls", legend(band, band, tag="button")),
         ):
