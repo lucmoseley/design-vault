@@ -1156,9 +1156,12 @@ def drag_check(open_page, at, values, phone):
     v = values["drag-release"]
     parts = [(n, at.parts[n]) for n in records.DRAG_PARTS if at.parts.get(n)]
     if not parts:
-        if all(n in at.parts for n in records.DRAG_PARTS):
+        undeclared = [n for n in records.DRAG_PARTS if n not in at.parts]
+        if not undeclared:
             return {"drag-release": records.Answer([], False, None)}
-        why = "no bottom-sheet or card part declared, by selector or null (--parts)"
+        why = (
+            f"no {' or '.join(undeclared)} part declared, by selector or null (--parts)"
+        )
         return {"drag-release": records.Answer(None, False, why)}
     faults, seen, too_slow = [], False, []
     for name, sel in parts:
@@ -1595,8 +1598,7 @@ def parse(argv):
             probe = siblings.load(HERE, "probe.py")
             try:
                 with open(at.parts_file, encoding="utf8") as fh:
-                    selected, nulls = probe.declared_parts(fh.read())
-                at.parts = {**nulls, **selected}
+                    at.parts = probe.merged_parts(fh.read())
             except (OSError, probe.DeclarationError) as exc:
                 p.error(f"--parts {at.parts_file}: {exc}")
     return at

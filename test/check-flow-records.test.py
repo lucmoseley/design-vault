@@ -966,6 +966,15 @@ def tearDownModule():
     SCRATCH.cleanup()
 
 
+def write_part_table(path):
+    with open(path, "w", encoding="utf8") as fh:
+        fh.write(
+            "vault.carousel-timing | carousel | "
+            + "phone under 600, at least 5 s, words per second 3, watch 30 s\n"
+        )
+        fh.write("vault.drag-release | drag-release | deceleration 0.998, slack 2\n")
+
+
 class Pages(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -1082,14 +1091,7 @@ class Pages(unittest.TestCase):
     def test_a_part_record_without_parts_is_not_judged(self):
         tmp = os.path.join(SCRATCH.name, "bare")
         table = os.path.join(SCRATCH.name, "parts.table")
-        with open(table, "w", encoding="utf8") as fh:
-            fh.write(
-                "vault.carousel-timing | carousel | "
-                + "phone under 600, at least 5 s, words per second 3, watch 30 s\n"
-            )
-            fh.write(
-                "vault.drag-release | drag-release | deceleration 0.998, slack 2\n"
-            )
+        write_part_table(table)
         with contextlib.redirect_stdout(io.StringIO()):
             code = flow.main(
                 [
@@ -1125,19 +1127,15 @@ class Pages(unittest.TestCase):
             ],
         )
 
-    def test_a_part_declared_null_leaves_its_records_no_match_1015(self):
+    def test_a_part_declared_null_is_no_match_1015_paired_with_test_a_part_record_without_parts_is_not_judged(
+        self,
+    ):
         table = os.path.join(SCRATCH.name, "null.table")
-        with open(table, "w", encoding="utf8") as fh:
-            fh.write(
-                "vault.carousel-timing | carousel | "
-                + "phone under 600, at least 5 s, words per second 3, watch 30 s\n"
-            )
-            fh.write(
-                "vault.drag-release | drag-release | deceleration 0.998, slack 2\n"
-            )
-        for name, parts, drag in (
-            ("all-null", ("carousel", "bottom-sheet", "card"), "no match"),
-            ("card-undeclared", ("carousel", "bottom-sheet"), "not judged"),
+        write_part_table(table)
+        card = "drag-release: no card part declared, by selector or null (--parts)"
+        for name, parts, drag, why in (
+            ("all-null", ("carousel", "bottom-sheet", "card"), "no match", []),
+            ("card-undeclared", ("carousel", "bottom-sheet"), "not judged", [card]),
         ):
             with self.subTest(name):
                 out = os.path.join(SCRATCH.name, name)
@@ -1146,15 +1144,19 @@ class Pages(unittest.TestCase):
                     json.dump({"declared": dict.fromkeys(parts)}, fh)
                 page = os.path.join(FIXTURES, "tier01-fault.html")
                 with contextlib.redirect_stdout(io.StringIO()):
-                    flow.main(
+                    code = flow.main(
                         [page, "--out", out, "--records", "--table", table]
                         + ["--parts", declared]
                     )
                 with open(os.path.join(out, "motion.json"), encoding="utf8") as fh:
-                    got = json.load(fh)["answers"]
+                    written = json.load(fh)
+                self.assertEqual(code, 0)
                 self.assertEqual(
-                    got,
+                    written["answers"],
                     {"vault.carousel-timing": "no match", "vault.drag-release": drag},
+                )
+                self.assertEqual(
+                    written["records"]["vault.drag-release"]["not_judged"], why
                 )
 
     def test_a_cancelled_key_and_touch_scroll_fail(self):
