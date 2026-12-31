@@ -1,4 +1,3 @@
-# #1018
 import os
 import pathlib
 import sys
@@ -25,23 +24,40 @@ runner = siblings.load(SCRIPTS, os.path.basename(RUNNER))
 pointer = siblings.load(SCRIPTS, os.path.basename(DRIVER))
 # measured 0 failed of 12 runs at load 13-21, #763
 TEST_CAP_MS = 800
-# measured 0 failed of 12 runs at load 13-21, #763
-TEST_QUIET_MS = 200
+# measured 0 failed of 12 runs at load 14-18, #1018
+TEST_QUIET_MS = 150
 # measured 0 failed and 0 mutants survived of 24 runs at load 16-22, #852
 TEST_UNSETTLED_CAP_MS = 300
 # guess, #852
 TEST_DRAG_MS = 2 * pointer.FRAME_MS
 browser = child.per_process(runner.chromium)
+pages = {}
+
+
+def page_for(init_script):
+    page = pages.get(init_script)
+    if page is None:
+        page = pages[init_script] = browser().new_page()
+        page.once("crash", lambda _: pages.pop(init_script))
+        if init_script:
+            page.add_init_script(init_script)
+    return page
+
+
+def reload(page):
+    page.unroute_all()
+    page.mouse.up()
+    page.mouse.move(0, 0)
+    page.__dict__.pop("_drive_pointer_at", None)
+    page.__dict__.pop("_drive_pointer_still", None)
+    page.goto(PAGE)
 
 
 class OnThePage(unittest.TestCase):
     def setUp(self, quiet_ms=TEST_QUIET_MS, init_script=None):
         self.patch("QUIET_MS", quiet_ms)
-        self.page = browser().new_page()
-        self.addCleanup(self.page.close)
-        if init_script:
-            self.page.add_init_script(init_script)
-        self.page.goto(PAGE)
+        self.page = page_for(init_script)
+        reload(self.page)
 
     def patch(self, name, value):
         self.addCleanup(setattr, pointer, name, getattr(pointer, name))
@@ -64,6 +80,30 @@ class OnThePage(unittest.TestCase):
             "() => document.getElementById('knob').getBoundingClientRect().left"
             " - document.getElementById('track').getBoundingClientRect().left"
         )
+
+
+class Reload(OnThePage):
+    def test_a_reloaded_page_carries_nothing_from_the_case_before(self):
+        self.page.route(PAGE, lambda route: route.abort())
+        pointer.press(self.page, "#press")
+        self.page._drive_pointer_still = False
+        self.page.evaluate("scrollTo(0, 2000)")
+        reload(self.page)
+        self.assertEqual(self.page.evaluate("scrollY"), 0)
+        self.page.evaluate(
+            "() => addEventListener('mousedown', (e) => { window.got = [e.clientX, e.clientY, e.buttons]; })"
+        )
+        self.page.mouse.down(button="right")
+        self.assertEqual(self.page.evaluate("window.got"), [0, 0, 2])
+        self.assertNotIn("_drive_pointer_at", self.page.__dict__)
+        self.assertNotIn("_drive_pointer_still", self.page.__dict__)
+
+    def test_a_page_whose_renderer_died_is_replaced(self):
+        with self.page.expect_event("crash"):
+            with self.assertRaisesRegex(Exception, "ERR_ABORTED|crashed"):
+                self.page.goto("chrome://crash")
+        self.addCleanup(self.page.close)
+        self.assertIsNot(page_for(None), self.page)
 
 
 class Hover(OnThePage):
