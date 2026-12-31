@@ -10,6 +10,9 @@
   figure { margin: 0; }
   .far { margin-left: 810px; width: 200px; }
   svg { display: block; }
+  .pinned { display: flex; width: 2000px; }
+  .pinned figure { flex: none; }
+  .pinned span { position: sticky; left: 0; flex: none; width: 120px; height: 60px; background: #ffffff; }
 </style>
 </head>
 <body>
@@ -24,7 +27,14 @@
   <rect id="first" x="10" y="10" width="40" height="40" fill="#000000"/>
   <rect id="middle" x="500" y="10" width="40" height="40" fill="#000000"/>
   <rect id="last" x="1040" y="10" width="40" height="40" fill="#dddddd"/>
-</svg></div></figure>
+</svg></div><svg width="60" height="60">
+  <rect id="still" x="10" y="10" width="40" height="40" fill="#000000"/>
+</svg></figure>
+<div class="box"><div class="row pinned"><span>name</span><figure><svg width="100" height="60">
+  <rect id="near" x="10" y="10" width="40" height="40" fill="#dddddd"/>
+</svg></figure><figure class="far"><svg width="200" height="60">
+  <rect id="behind" x="10" y="10" width="40" height="40" fill="#dddddd"/>
+</svg></figure></div></div>
 </main>
 </body>
 </html>

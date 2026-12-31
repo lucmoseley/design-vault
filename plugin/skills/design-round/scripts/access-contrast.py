@@ -63,6 +63,7 @@ HUE_SAME = 30  # guess, #501
 ADJ_PX = 2  # guess, #501
 RING_REACH = maths.BLEND_PX + RING_PX
 CHART_EDGE = 1
+SCROLL_SLACK = 0.5  # guess, #1061
 ID_BLUE = 167  # guess, #501
 FILL_SIDE = 2048  # guess, #505
 FILL_ALPHA = 127  # guess, #505
@@ -589,8 +590,10 @@ SIGNATURE_JS = r"""
 
 # #1061
 VIEW_JS = r"""
-([charts, edge]) => {
-  const view = window.__contrastView ??= { seen: new Set(), was: new Map() };
+([charts, shown, slack]) => {
+  const atRest = !window.__contrastView;
+  const view = window.__contrastView ??= { tried: new Set(), was: new Map(), at: new Map() };
+  shown.forEach((k) => view.tried.add(k));
   const scrollers = (el) => {
     const out = [];
     for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement)
@@ -600,28 +603,35 @@ VIEW_JS = r"""
   const leftOf = (s) => s.getBoundingClientRect().left + s.clientLeft;
   const inView = (el) => {
     const r = el.getBoundingClientRect();
-    return scrollers(el).every((s) => r.left >= leftOf(s) - 0.5 && r.right <= leftOf(s) + s.clientWidth + 0.5);
+    return scrollers(el).every((s) => r.left >= leftOf(s) - slack
+      && (r.right <= leftOf(s) + s.clientWidth + slack || (r.width > s.clientWidth && r.left < leftOf(s) + s.clientWidth)));
   };
   const marks = window.__contrastMarks;
-  const unseen = charts.flat().filter((k) => !view.seen.has(k));
-  if (!unseen.length) return null;
+  const at = (k) => scrollers(marks[k].el).map((s) => s.scrollLeft).join();
+  const untried = charts.flat().filter((k) => !view.tried.has(k));
+  if (!untried.length) return null;
   const moved = new Set(), brought = new Set();
-  const hidden = unseen.filter((k) => !inView(marks[k].el))
-    .sort((a, b) => marks[a].el.getBoundingClientRect().left - marks[b].el.getBoundingClientRect().left);
-  for (const k of hidden) {
-    const el = marks[k].el, over = scrollers(el);
-    if (over.some((s) => moved.has(s))) continue;
-    for (const s of over) {
+  const left = (k) => marks[k].el.getBoundingClientRect().left;
+  for (const k of atRest ? [] : untried.sort((a, b) => left(a) - left(b))) {
+    const el = marks[k].el, boxes = scrollers(el);
+    if (boxes.some((s) => moved.has(s))) continue;
+    for (const s of boxes) {
       if (!view.was.has(s)) view.was.set(s, s.scrollLeft);
-      s.scrollBy({ left: el.getBoundingClientRect().left - leftOf(s) - edge, behavior: 'instant' });
-      moved.add(s);
+      const r = el.getBoundingClientRect();
+      s.scrollBy({ left: r.left + Math.min(r.width, s.clientWidth) / 2 - leftOf(s) - s.clientWidth / 2, behavior: 'instant' });
     }
+    view.tried.add(k);
+    if (view.at.get(k)?.has(at(k))) continue;
+    boxes.forEach((s) => moved.add(s));
     brought.add(k);
   }
-  return charts.map((of) => {
-    const judge = of.filter((k) => !view.seen.has(k) && (brought.has(k) || inView(marks[k].el)));
-    judge.forEach((k) => view.seen.add(k));
-    const c = judge.length && of.some((k) => scrollers(marks[k].el).length) && marks[judge[0]].el.closest('[data-contrast-chart]');
+  return charts.map((indexes) => {
+    const judge = indexes.filter((k) => brought.has(k) || (!view.tried.has(k) && inView(marks[k].el)));
+    for (const k of judge) {
+      view.at.set(k, (view.at.get(k) ?? new Set()).add(at(k)));
+      if (!scrollers(marks[k].el).length) view.tried.add(k);
+    }
+    const c = judge.length && indexes.some((k) => scrollers(marks[k].el).length) && marks[judge[0]].el.closest('[data-contrast-chart]');
     return { judge, rect: c ? visiblePart(c, box(c.getBoundingClientRect())) : null };
   });
 }
@@ -634,9 +644,11 @@ UNVIEW_JS = """
 """
 
 
-def _views(page, charts):
-    of = [[m["index"] for m in c["marks"]] for c in charts]
-    while view := page.evaluate(prelude.labelled_js(VIEW_JS), [of, CHART_EDGE]):
+def _views(page, charts, shown):
+    indexes = [[m["index"] for m in c["marks"]] for c in charts]
+    while view := page.evaluate(
+        prelude.labelled_js(VIEW_JS), [indexes, list(shown), SCROLL_SLACK]
+    ):
         yield view
     page.evaluate(UNVIEW_JS)
 
@@ -806,7 +818,7 @@ def _chart_faults(chart, shots, table, judge):
     left, top, right, bottom = _clip(shots.ground.shape, chart["rect"])
     inside = np.zeros(ground_px.shape[:2], bool)
     inside[top - box[1] : bottom - box[1], left - box[0] : right - box[0]] = True
-    out, exempt, readings = [], [], []
+    out, exempt, readings, shown = [], [], [], []
     for k, mark in marks.items():
         if k not in judge:
             continue
@@ -817,6 +829,7 @@ def _chart_faults(chart, shots, table, judge):
             region &= part == (0 if filled else 1)
         if not region.any():
             continue
+        shown.append(k)
         paint = np.array(mark["fill"] if filled else mark["stroke"], dtype=float)
         behind = np.median(ground_px[region], axis=0)
         colour = paint[3] * paint[:3] + (1 - paint[3]) * behind
@@ -867,7 +880,7 @@ def _chart_faults(chart, shots, table, judge):
             out.append({"subject": mark["subject"], "detail": detail})
         else:
             readings.append(PartReading(mark["subject"], "chart mark", ratio))
-    return out, exempt, readings
+    return out, exempt, readings, shown
 
 
 def _thin_notes(page, table, texts):
@@ -1177,8 +1190,8 @@ def _chart_shots(page, charts):
 
 def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
     drawn = [c for c in charts if c["marks"]]
-    seen, lost = set(), {}
-    for view in _views(page, drawn):
+    seen, lost, painted = set(), {}, set()
+    for view in _views(page, drawn, painted):
         shown = [
             (n, c if v["rect"] is None else {**c, "rect": v["rect"]}, set(v["judge"]))
             for n, (c, v) in enumerate(zip(drawn, view, strict=True))
@@ -1201,7 +1214,8 @@ def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
             if found is None:
                 continue
             seen.add(n)
-            faults, exempt, read = found
+            faults, exempt, read, marked = found
+            painted.update(marked)
             chart_q.faults.extend(faults)
             chart_q.exempt.extend(
                 {
