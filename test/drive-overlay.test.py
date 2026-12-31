@@ -50,7 +50,7 @@ TRIGGERS = {
     "panel-button": ("disclosure", False, "panel-close"),
     "sort-button": ("disclosure", False, "sort-button"),
 }
-BROWSER = runner.chromium()
+browser = child.per_process(runner.chromium)
 # The phone band's first screen, measured at 390x664 (#197).
 PHONE = {"width": 390, "height": 664}
 LEFT_OUT = {
@@ -69,22 +69,13 @@ LEFT_OUT = {
 }
 
 
-def setUpModule():
-    global browser
-    browser = BROWSER.__enter__()
-
-
-def tearDownModule():
-    BROWSER.__exit__(None, None, None)
-
-
 def key(ov):
     return (ov.trigger or ov.target).get_attribute("id")
 
 
 class Driver(unittest.TestCase):
     def setUp(self):
-        self.page = browser.new_page()
+        self.page = browser().new_page()
         self.page.goto(FIXTURE)
         self.found = {key(ov): ov for ov in overlay.find(self.page)}
 
@@ -131,7 +122,7 @@ class Driver(unittest.TestCase):
     def test_a_modal_open_at_load_is_listed_and_shut_on_the_trial_page_before_it_tries(
         self,
     ):
-        page = browser.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.goto(AT_LOAD)
         got = {key(ov): (ov.kind, ov.declared) for ov in overlay.find(page)}
@@ -253,7 +244,7 @@ class Driver(unittest.TestCase):
 
 class RedrawnOverlays(unittest.TestCase):  # #868
     def opened(self, query):
-        page = browser.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.goto(f"{REDRAWN}?{query}")
         (ov, *_) = overlay.find(page)
@@ -313,7 +304,7 @@ class RedrawnOverlays(unittest.TestCase):  # #868
         self.assertNotIn("File", ov.target.inner_text())
 
     def drawn(self, html):
-        page = browser.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.set_content(f"<!doctype html><title>t</title>{html}")
         return page
@@ -394,7 +385,7 @@ class RedrawnOverlays(unittest.TestCase):  # #868
 
 class TrialUnderCallerOptions(unittest.TestCase):
     def opened(self, resize=False, **options):
-        context = browser.new_context(**options)
+        context = browser().new_context(**options)
         self.addCleanup(context.close)
         page = context.new_page()
         if resize:
@@ -474,13 +465,13 @@ class TrialUnderCallerOptions(unittest.TestCase):
         )
         for given in (options, no_viewport):
             with self.subTest(given=sorted(given)):
-                context = browser.new_context(**given)
+                context = browser().new_context(**given)
                 self.addCleanup(context.close)
                 carried = overlay._trial_options(context.new_page())
-                trial = browser.new_context(**carried)
+                trial = browser().new_context(**carried)
                 self.addCleanup(trial.close)
                 self.assertEqual(held(trial), held(context))  # #552
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)
