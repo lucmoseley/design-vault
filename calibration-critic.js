@@ -11,7 +11,7 @@
  *
  * --round asks the critic every gate question in the round's gate list and every principle in its entries.json, of
  * every candidate, and its leader, and writes its answers to --out, outside the packet, as
- *   { "run": { "model", "claude_code", "round" }, "answers": { <candidate>: { <question id>: { "answer", "evidence" } } },
+ *   { "run": { "model", "effort", "claude_code", "round" }, "answers": { <candidate>: { <question id>: { "answer", "evidence" } } },
  *     "principles": { <candidate>: { <entry>: { "answer", "evidence" } } }, "leader": { "candidate", "turned_on" } }
  * each answer yes, no or unsure. An answer that leaves out or adds a question, entry or candidate is refused.
  *

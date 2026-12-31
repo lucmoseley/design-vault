@@ -390,9 +390,16 @@ def judge_folder(cand, run, version, scorer):
 
 def same_findings(folder, found):
     f = ids_file(folder)
-    if f.exists() and set(json.load(open(f))["findings"].values()) != {
-        x["src"] for x in found
-    }:
+    if not f.exists():
+        return
+    ids = json.load(open(f))["findings"]
+    moved = set(ids.values()) != {x["src"] for x in found}
+    shown = folder / "findings.json"
+    if not moved and shown.exists():
+        said = ("where", "fault", "who_objects")
+        then = {ids[x["id"]]: [x[k] for k in said] for x in json.loads(shown.read_text())}
+        moved = then != {x["src"]: [x[k] for k in said] for x in found}
+    if moved:
         raise NotReadyError(
             f"{folder} scored other findings: give this test its own KIT_WORK"
         )
@@ -461,7 +468,7 @@ def _judge_job(cand, run, jset, scorer, *, only=None):
         json.dump({"findings": ids}, open(ids_file(folder), "w"), indent=1)
         if not shown:
             json.dump(
-                {"parsed": {"verdicts": {}}, "usage": None},
+                {"parsed": {"verdicts": {}}, "usage": None, "model": runner.MODEL},
                 open(folder / "result.json", "w"),
             )
             return True

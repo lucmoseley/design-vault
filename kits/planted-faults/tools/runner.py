@@ -46,7 +46,7 @@ WORK = pathlib.Path(
 MODEL = os.environ.get("CRITIC_MODEL", "claude-opus-5-6")
 CONFINED = json.loads((VAULT / "confined-child.json").read_text())
 EFFORT = CONFINED[CONFINED.index("--effort") + 1]
-# measured, #1024: 1,345 stored results, longest run 104 s, 95th percentile near 60 s
+# measured, #1024: 1,345 stored results, longest run 104 s, 95th percentile near 60 s, limit six times the longest
 TIMEOUT = 10 * 60
 # #238
 FIXROOT = WORK / "chain-work"

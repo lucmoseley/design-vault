@@ -467,6 +467,26 @@ class Reuse(unittest.TestCase):
             kit.run("critics", "--critics", "O", "--jobs", "1")
             self.assertEqual(len(kit.called()), asked, model)
 
+    def test_a_scorer_folder_refuses_findings_worded_anew(self):
+        root = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        code = """
+import pathlib, sys
+import recall
+folder = pathlib.Path(sys.argv[1]) / "match"
+for text in ("a", "a", "b"):
+    recall.blind(folder, "findings", [{"src": "O#1", "fault": text}], seed="s")
+    print(text)
+"""
+        ran = subprocess.run(
+            [sys.executable, "-c", code, root],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONPATH": str(SCRIPT.parent)},
+        )
+        self.assertEqual(ran.stdout.split(), ["a", "a"], ran.stderr)
+        self.assertIn("scored other findings", ran.stderr)
+
 
 # #944
 class RuleCut(unittest.TestCase):
