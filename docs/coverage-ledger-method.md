@@ -40,7 +40,7 @@ Raw rows are split into keyword buckets only to share the work. One merger per b
 - Merge rows that ask the same question in other words, and a limit with the guidance on the same decision.
 - Keep the same property on different elements apart only where at least one source treats them apart.
 - Never merge on a shared CSS property or property name alone. Values never split.
-- Two rows are one decision only where an answer to one answers the other. Where things start top to bottom and where their edges line up left to right are two decisions, though both are called alignment.
+- Two rows are one decision only where an answer to one answers the other. Where things start top to bottom and where their edges line up left to right are two decisions.
 - Drop a row outside scope, with the reason; move a row that belongs to another bucket.
 
 Moved rows are then placed against the whole decision list, a pass folds duplicate decisions across buckets (`absorbed`), and areas are drawn last, from the merged list. Each row keeps every raw locator as `incidence` per source.
