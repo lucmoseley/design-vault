@@ -131,7 +131,7 @@ WATCH_JS = r"""(() => {
   };
   if (window.scheduler?.postTask) {
     const post = scheduler.postTask.bind(scheduler);
-    // a task that never settles also stops the loop that awaits it, #1070
+    // #1070
     scheduler.postTask = (fn, options) => {
       const id = {};
       tasks.add(id);

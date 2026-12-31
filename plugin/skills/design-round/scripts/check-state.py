@@ -365,8 +365,8 @@ TARGET_PROPS = [
     *(f"border-{s}-width" for s in ("top", "right", "bottom", "left")),
 ]
 
-# Not page.clock: it fakes requestAnimationFrame, which settle waits on, and
-# stops an input's own timers with the page's.
+# Not page.clock, which fakes the requestAnimationFrame that settle waits on:
+# https://playwright.dev/python/docs/clock
 QUEUE_HOLD_JS = """() => {
   window.__dpHold?.();
   for (const a of document.getAnimations()) if (a.timeline instanceof DocumentTimeline) a.pause();
@@ -674,7 +674,6 @@ class Run:
         self.unsure = False
 
     def own(self, hold=False):
-        """What the page changes with no input, held or running."""
         if hold not in self._own:
             with self.page(hold=hold) as page:
                 page.evaluate("() => { __st.watch(); __st.mark(); }")
@@ -703,8 +702,6 @@ class Run:
         return found
 
     def held(self, found, again, shared=None):
-        """What of `found` comes again on fresh pages. shared(key, what) says
-        the page makes that change too, so it is repeated on held pages."""
         self.unsure = False
         theirs = (
             {key: what for key, what in found.items() if shared(key, what)}
@@ -722,7 +719,6 @@ class Run:
         return key in self.own()
 
     def hold(self, page):
-        """Stops what the page has queued and what is animating, in every frame."""
         for frame in page.frames:
             frame.evaluate(QUEUE_HOLD_JS)
 
@@ -3453,9 +3449,7 @@ def check_expanded(run, line, ans):
                 done = tried(run, fresh, i, after=after, **steps)
                 return done[2] if done else {}
 
-            kept = run.held(
-                lost, again, lambda _key, what: run.changes_itself(what[2])
-            )
+            kept = run.held(lost, again, lambda _key, what: run.changes_itself(what[2]))
             if run.unsure:
                 ans.unjudged(line, at, OWN)
             if "hidden" in kept:
