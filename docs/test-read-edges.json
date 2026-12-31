@@ -206,11 +206,15 @@
 			"test/plugin-manifest.test.js"
 		],
 		"plugin/hooks/guard-decision.sh": [
-			"test/guard-decision.test.js"
+			"test/guard-decision.test.js",
+			"test/round-record-guard.test.js"
 		],
 		"plugin/hooks/hooks.json": [
 			"test/round-commit-guard.test.js",
 			"test/round-end-guard.test.js"
+		],
+		"plugin/hooks/round-record-guard.mts": [
+			"test/round-record-guard.test.js"
 		],
 		"plugin/hooks/round-record-guard.sh": [
 			"test/round-record-guard.test.js"
