@@ -6,9 +6,11 @@ between sudden jolts.
 USAGE
   python3 check-flow.py <url or file> --out DIR [--fps N] [--pause-ms MS]
         [--jolt-ratio R] [--view-cm CM] [--quiet MS] [--wait SEL]
-        [--timeout MS] [--viewport WxH] [--reduced-motion]
+        [--date YYYY-MM-DD] [--timeout MS] [--viewport WxH]
   python3 check-flow.py <url or file> --out DIR --records [--parts FILE]
-        [--brief loop=SELECTOR] [--table FILE] [--timeout MS] [--viewport WxH]
+        [--brief loop=SELECTOR] [--table FILE]
+        [--date YYYY-MM-DD] [--timeout MS] [--viewport WxH]
+        [--jobs N]
 
 It opens the page in the machine-wide Python Playwright. It lets the page play
 until every animation has finished, every script timer (setTimeout) has fired
@@ -107,12 +109,14 @@ loop=SELECTOR names may go on, but not off screen nor once document.hidden is
 true. A loop drawn frame by frame, or inside the declared carousel, is not read
 (vault.loop-end). Each part that
 animates in on load or scroll must reach the same opacity and place with
-script off, and again with every animation and transition removed; a part that
-is on the page only once script has run is not judged, nor is a property that
-comes to rest off its zero, such as a margin of 16px (vault.entrance-visible).
-A record whose part the declaration does not give is not judged. It prints
-each fault with its fix, writes DIR/motion.json and exits 0 with no fault, 1
-with one.
+script off, again with every animation and transition removed, and again under
+reduced motion; a part that is on the page only once script has run, or not
+under reduced motion, or there gives way to a twin showing its text, is not
+judged there, nor is a property that comes to rest off its zero, such as a
+margin of 16px (vault.entrance-visible).
+A record whose part the declaration does not give is not judged, and a part it
+gives null is one the page does not have. It prints each fault with its fix,
+writes DIR/motion.json and exits 0 with no fault, 1 with one.
 
 EXITS 0 measured, no pause, jolt, jump or step / 1 measured, one or more (each
 printed) / 2 the arguments are wrong / 3 Playwright or its browser is missing,
@@ -142,214 +146,20 @@ import json  # noqa: E402
 import math  # noqa: E402
 import re  # noqa: E402
 import time  # noqa: E402
+import siblings  # noqa: E402
+
+page_reading = siblings.load(HERE, "page-reading.py")
 
 QUIET_MS = 2000  # guess, #141
 POLL_MS = 100  # guess, #182
-REWRITE_FRAMES = 5  # guess, #60
-REWRITE_SPAN_MS = 250  # guess, #60
-REWRITE_CHAIN = 2  # guess, #617
 ATTEMPTS = 3  # guess, #126
-NAMES_SHOWN = 3  # guess, #182
 
-COLLECTOR_JS = r"""
-(() => {
-  const seen = new Map();
-  const rewrites = new Map();
-  const morphs = new Map();
-  const pending = new Map();
-  const repeats = new Map();
-  const state = { seen, rewrites, morphs, pending, repeats, frame: 0, firstFrame: null, frameAt: null, prevFrameAt: null,
-    lastNew: 0, lastPageFrame: -1, stopped: false, link: null, links: 0, sweptFrom: Infinity };
-  window.__flow = state;
-  const [setT, setI, clearT] = [window.setTimeout, window.setInterval, window.clearTimeout];
-  const run = (fn, self, a) => (typeof fn === 'function' ? fn.apply(self, a) : (0, eval)(String(fn)));
-  const timer = (ms) => ({ due: performance.now() + (Number(ms) || 0), ms: Number(ms) || 0 });
-  window.setTimeout = function (fn, ms, ...args) {
-    const id = setT.call(this, function (...a) {
-      pending.delete(id);
-      state.lastNew = performance.now();
-      return run(fn, this, a);
-    }, ms, ...args);
-    pending.set(id, timer(ms));
-    return id;
-  };
-  // #686
-  window.setInterval = function (fn, ms, ...args) {
-    const id = setI.call(this, function (...a) { return run(fn, this, a); }, ms, ...args);
-    repeats.set(id, timer(ms));
-    return id;
-  };
-  // clearTimeout and clearInterval clear one list of timers, either kind:
-  // https://html.spec.whatwg.org/multipage/timers-and-user-prompts.html#dom-cleartimeout
-  window.clearTimeout = window.clearInterval = function (id) { pending.delete(id); repeats.delete(id); return clearT.call(this, id); };
-  // #135 #326
-  const raf = window.requestAnimationFrame.bind(window);
-  window.requestAnimationFrame = function (cb) {
-    state.lastPageFrame = state.frame;
-    if (typeof cb !== 'function') return raf(cb);
-    // #617
-    const link = { id: ++state.links, from: state.link && state.link.id, cb };
-    return raf((t) => {
-      state.link = link;
-      try { return cb(t); } finally { state.link = null; state.take(link); state.scan(t); }
-    });
-  };
-  state.raf = raf;
-  // #652
-  state.neverStarted = () => [...seen].filter(([a, rec]) => a.startTime === null && rec.start === null && a.playState === 'paused'
-    && rec.ran < state.sweptFrom).map(([a]) => a);
-  state.markSweep = () => {
-    state.scan();
-    state.sweptFrom = performance.now();
-    state.pausedAtSweep = state.neverStarted();
-    return seen.size;
-  };
-  // #368
-  const keep = (a) => {
-    if (!seen.has(a)) {
-      const rec = { start: null, held: null, ended: false, ran: -Infinity };
-      seen.set(a, rec);
-      a.addEventListener('finish', () => { rec.ended = true; });
-      state.lastNew = performance.now();
-    }
-    return seen.get(a);
-  };
-  // #326
-  state.scan = (at) => {
-    for (const a of document.getAnimations()) {
-      const rec = keep(a);
-      if (a.playState === 'running') rec.ran = performance.now();
-      if (a.startTime !== null) rec.start = a.startTime;
-      else if (at !== undefined && rec.held === null && a.pending && a.playState === 'running') rec.held = at;
-    }
-  };
-  // #359
-  const rev = Animation.prototype.reverse;
-  Animation.prototype.reverse = function () {
-    rev.call(this);
-    const el = this.effect && this.effect.target;
-    if (el && el.isConnected) keep(this);
-  };
-  // #369
-  const afterPaint = new MessageChannel();
-  afterPaint.port1.onmessage = () => state.scan();
-  const collect = (now) => {
-    if (state.firstFrame === null) state.firstFrame = now;
-    state.prevFrameAt = state.frameAt;
-    state.frameAt = now;
-    state.frame++;
-    state.scan(now);
-    afterPaint.port2.postMessage(null);
-    if (!state.stopped) raf(collect);
-  };
-  raf(collect);
-  const WATCHED = ['style', 'class', 'transform', 'd', 'points', 'x', 'y', 'cx', 'cy', 'r',
-    'rx', 'ry', 'x1', 'y1', 'x2', 'y2', 'width', 'height', 'opacity', 'offset', 'fill',
-    'stroke', 'stroke-width', 'stroke-dasharray', 'stroke-dashoffset', 'viewBox', 'href', 'src'];
-  const observer = new MutationObserver((records) => record(records, null));
-  const record = (records, link) => {
-    if (state.stopped) return;
-    for (const m of records) {
-      const value = m.target.getAttribute(m.attributeName);
-      if (m.oldValue === value) continue;
-      if (m.attributeName === 'd') {
-        const log = morphs.get(m.target) || [];
-        const last = log[log.length - 1];
-        if (last && last.frame === state.frame) last.value = value;
-        else log.push({ frame: state.frame, at: performance.now(), frameAt: state.frameAt, prevFrameAt: state.prevFrameAt, old: m.oldValue, value });
-        morphs.set(m.target, log);
-        state.lastNew = performance.now();
-        continue;
-      }
-      const log = rewrites.get(m.target) || [];
-      const last = log[log.length - 1];
-      if (!last || last.frame !== state.frame) {
-        const prior = last && last.link;
-        const chained = link && prior && link.from === prior.id && link.cb === prior.cb;
-        log.push({ frame: state.frame, frameAt: state.frameAt, link, chain: chained ? last.chain + 1 : 1 });
-      }
-      rewrites.set(m.target, log);
-    }
-  };
-  state.take = (link) => record(observer.takeRecords(), link);
-  observer.observe(document, { subtree: true, attributes: true, attributeOldValue: true,
-    attributeFilter: WATCHED });
-})();
-"""
-
-LABEL_JS = r"""
-const label = (el, pseudo) => {
-  const one = (e) => {
-    let s = e.localName;
-    if (e.id) return s + '#' + e.id;
-    const cls = [...e.classList].slice(0, 2);
-    if (cls.length) s += '.' + cls.join('.');
-    const same = e.parentElement ? [...e.parentElement.children].filter((c) => c.localName === e.localName) : [];
-    if (same.length > 1) s += ':nth-of-type(' + (same.indexOf(e) + 1) + ')';
-    return s;
-  };
-  const parts = [one(el)];
-  // guess, #501
-  for (let p = el.parentElement; p && parts.length < 3 && !el.id; p = p.parentElement) {
-    if (p.localName === 'body' || p.localName === 'html') break;
-    parts.unshift(one(p));
-    if (p.id) break;
-  }
-  return parts.join(' > ') + (pseudo || '');
-};
-"""
-
-NAMING_JS = r"""
-const listed = (names, shown) => names.slice(0, shown).join(', ') + (names.length > shown ? ', …' : '');
-const animationName = (a) => a.effect && a.effect.target ? label(a.effect.target, a.effect.pseudoElement) : 'an animation with no target';
-const animationNames = (as, shown) => listed([...new Set(as.map(animationName))].sort(), shown);
-"""
-
-
-def listed(names):
-    return ", ".join(names[:NAMES_SHOWN]) + (", …" if len(names) > NAMES_SHOWN else "")
-
-
-def animation_names(found):
-    return listed(sorted(set(found)))
-
-
-# #610
-CSS_PAUSED_JS = r"""
-const cssPaused = (a) => {
-  if (!(a instanceof CSSAnimation) || !a.effect || !a.effect.target) return false;
-  const { target, pseudoElement } = a.effect;
-  const style = getComputedStyle(target, pseudoElement);
-  const splitList = (v) => v.split(',').map((x) => x.trim());
-  const states = splitList(style.animationPlayState);
-  const twins = target.getAnimations({ subtree: true }).filter((b) => b instanceof CSSAnimation && b.effect.target === target && b.effect.pseudoElement === pseudoElement && b.animationName === a.animationName);
-  let nth = twins.indexOf(a);
-  const entry = splitList(style.animationName).findIndex((n) => n === a.animationName && nth-- === 0);
-  return entry >= 0 && states[entry % states.length] === 'paused';
-};
-"""
-
-LOOP_JS = (
-    f"const LOOP = {json.dumps({'frames': REWRITE_FRAMES, 'span': REWRITE_SPAN_MS, 'chain': REWRITE_CHAIN})};"
-    + r"""
-const loop = (log) => log.some((w, i) => {
-  if (w.chain >= LOOP.chain) return true;
-  const run = log.slice(i, i + LOOP.frames);
-  const last = run[LOOP.frames - 1];
-  // #617
-  const linked = (x, prev) => x.link && prev.link && x.link.from === prev.link.id;
-  const close = run.every((x, k) => k === 0 || x.frameAt - run[k - 1].frameAt < LOOP.span || linked(x, run[k - 1]));
-  // #658
-  return last && (last.frameAt - w.frameAt <= LOOP.span || (last.frame - w.frame === LOOP.frames - 1 && close));
-});
-"""
-)
 
 STATUS_JS = (
     r"""
 () => {
   """
-    + LOOP_JS
+    + page_reading.LOOP_JS
     + r"""
   const f = window.__flow;
   f.scan();
@@ -360,11 +170,13 @@ STATUS_JS = (
   }
   const now = performance.now();
   const timers = [...f.pending.values()].map((t) => Math.max(0, t.due - now));
-  const morphed = [...f.morphs.values()].some(loop);
+  const morphLogs = [...f.morphs.values()];
+  const morphed = morphLogs.some(loop);
   // #469
-  const logs = [...f.rewrites.values()];
-  const looped = logs.some(loop);
-  const rewriting = logs.some((log) => {
+  const rewriteLogs = [...f.rewrites.values()];
+  const looped = rewriteLogs.some(loop);
+  // #812
+  const rewriting = [...rewriteLogs, ...morphLogs].some((log) => {
     const [last, prev] = log.slice(-2).reverse();
     return last.frame === f.frame && (!prev || prev.frame === last.frame - 1);
   });
@@ -374,41 +186,16 @@ STATUS_JS = (
 """
 )
 
-DRAWN_JS = r"""
-const listing = (els, shown) => listed(els.map((e) => label(e)), shown);
-const looping = (logs) => [...logs].filter(([, log]) => loop(log)).map(([e]) => e);
-const drawn = (f, { shown, morphs }) => {
-  const reasons = [];
-  const visible = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
-  const kinds = [
-    ['canvas', 'draws on a canvas', true],
-    ['video', 'plays a video', true],
-    ['iframe, object, embed', 'embeds another document', true],
-    ['animate, animateTransform, animateMotion, set', 'animates SVG with SMIL', false],
-  ];
-  for (const [sel, why, onlyVisible] of kinds) {
-    const els = [...document.querySelectorAll(sel)].filter((e) => !onlyVisible || visible(e));
-    if (els.length) reasons.push(why + ' (' + listing(els, shown) + ')');
-  }
-  const shadowed = [...document.querySelectorAll('*')].filter((e) => e.shadowRoot);
-  if (shadowed.length) reasons.push('has shadow DOM (' + listing(shadowed, shown) + ')');
-  const rewritten = looping(f.rewrites);
-  if (rewritten.length) reasons.push('moves ' + rewritten.length + ' element(s) by rewriting their style or attributes from a script, frame by frame (' + listing(rewritten, shown) + ')');
-  const morphed = morphs ? looping(f.morphs) : [];
-  if (morphed.length) reasons.push('morphs ' + morphed.length + ' path(s) by rewriting their d from a script, frame by frame (' + listing(morphed, shown) + ')');
-  return reasons;
-};
-"""
 
 UNSEEKABLE_JS = (
     r"""
 ({ before, shown }) => {
   """
-    + LABEL_JS
-    + NAMING_JS
-    + LOOP_JS
-    + DRAWN_JS
-    + CSS_PAUSED_JS
+    + page_reading.LABEL_JS
+    + page_reading.NAMING_JS
+    + page_reading.LOOP_JS
+    + page_reading.DRAWN_JS
+    + page_reading.CSS_PAUSED_JS
     + r"""
   const f = window.__flow;
   f.scan();
@@ -437,7 +224,7 @@ PREPARE_JS = (
     r"""
 () => {
   """
-    + LABEL_JS
+    + page_reading.LABEL_JS
     + r"""
   const f = window.__flow;
   const anims = [];
@@ -517,109 +304,9 @@ PREPARE_JS = (
 """
 )
 
-LUM_JS = r"""
-const lum = ([r, g, b]) => {
-  const lin = (c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; };
-  return 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
-};
-"""
-
-CLIP_JS = r"""
-const clipRectGone = (cs, box) => {
-  const m = /^rect\((.*)\)$/.exec(cs.clip);
-  if (!m || (cs.position !== 'absolute' && cs.position !== 'fixed')) return false;
-  const [top, right, bottom, left] = m[1].split(/[\s,]+/)
-    .map((v, i) => (v === 'auto' ? [0, box.width, box.height, 0][i] : parseFloat(v)));
-  return bottom <= top || right <= left;
-};
-const insetSides = (el, cs) => {
-  const m = /^inset\(\s*(.*?)(?:\s+round\b.*)?\)$/.exec(cs.clipPath);
-  if (!m) return null;
-  const v = m[1].split(/\s+/);
-  const r = el.getBoundingClientRect();
-  const [w, h] = 'offsetWidth' in el ? [el.offsetWidth, el.offsetHeight] : [r.width, r.height];
-  const px = (s, size) => (s.endsWith('%') ? (parseFloat(s) / 100) * size : parseFloat(s));
-  const [t, rt, b, l] = [v[0], v[1] ?? v[0], v[2] ?? v[0], v[3] ?? v[1] ?? v[0]];
-  const out = { top: px(t, h), right: px(rt, w), bottom: px(b, h), left: px(l, w), w, h };
-  return Object.values(out).every(Number.isFinite) ? out : null;
-};
-const insetGone = (el, cs) => {
-  const s = insetSides(el, cs);
-  return !!s && (s.top + s.bottom >= s.h || s.left + s.right >= s.w);
-};
-const insetToPoint = (el, cs) => {
-  const s = insetSides(el, cs);
-  return !!s && s.top + s.bottom >= s.h && s.left + s.right >= s.w;
-};
-const READER_ONLY_PX = 1; // https://www.w3.org/WAI/WCAG22/Techniques/css/C7
-const clipTests = ({ flatHides }) => {
-  const TOP_LAYER = ':modal, :popover-open';
-  // https://www.w3.org/TR/css-overflow-3/#overflow-control
-  const NO_OVERFLOW = /^(contents|inline|table-row|table-(row|header|footer)-group)$/;
-  const REPLACED = 'img, video, canvas, iframe, embed, object, svg, svg *';
-  // https://developer.mozilla.org/en-US/docs/Web/CSS/Guides/Display/Containing_block
-  const holdsFixed = (cs) => ['transform', 'translate', 'scale', 'rotate', 'perspective', 'filter', 'backdropFilter'].some((p) => cs[p] !== 'none')
-    || cs.transformStyle === 'preserve-3d' || /\b(paint|layout|strict|content)\b/.test(cs.contain) || cs.contentVisibility !== 'visible'
-    || /\b(transform|translate|scale|rotate|perspective|filter|contain)\b/.test(cs.willChange);
-  const boxes = new Map();
-  const boxOf = (el) => {
-    if (!boxes.has(el)) {
-      const cs = getComputedStyle(el), r = el.getBoundingClientRect();
-      const boxed = cs.display !== 'contents';
-      boxes.set(el, {
-        outOfFlow: boxed && (cs.position === 'absolute' || cs.position === 'fixed') ? cs.position : null,
-        holds: (position) => boxed && ((position === 'absolute' && cs.position !== 'static') || holdsFixed(cs)),
-        clip: boxed && (clipRectGone(cs, r) || insetGone(el, cs)),
-        readerClip: boxed && (clipRectGone(cs, r) || insetToPoint(el, cs)),
-        overflow: (el.matches(REPLACED) || !NO_OVERFLOW.test(cs.display)) && el !== document.body && el !== document.documentElement
-          && ((r.width <= READER_ONLY_PX && r.height <= READER_ONLY_PX && (cs.overflowX !== 'visible' || cs.overflowY !== 'visible'))
-            || (flatHides && ((r.width === 0 && cs.overflowX !== 'visible') || (r.height === 0 && cs.overflowY !== 'visible')))),
-        inTopLayer: el.matches(TOP_LAYER),
-      });
-    }
-    return boxes.get(el);
-  };
-  const above = (el) => el.assignedSlot ?? el.parentElement ?? el.getRootNode().host ?? null;
-  const hiddenBy = (clip) => (el) => {
-    const own = boxOf(el);
-    if (clip(own) || own.overflow) return true;
-    let { outOfFlow, inTopLayer } = own;
-    for (let up = above(el); up && !inTopLayer; up = above(up)) {
-      const box = boxOf(up);
-      if (clip(box)) return true;
-      if (!outOfFlow || box.holds(outOfFlow)) {
-        if (box.overflow) return true;
-        outOfFlow = box.outOfFlow;
-      }
-      inTopLayer = box.inTopLayer;
-    }
-    return false;
-  };
-  return { clippedAway: hiddenBy((box) => box.clip), readerOnly: hiddenBy((box) => box.readerClip) };
-};
-const askew = (el) => {
-  for (let p = el; p; p = p.parentElement) {
-    const cs = getComputedStyle(p);
-    if (cs.rotate !== 'none' && parseFloat(cs.rotate) !== 0) return true;
-    if (cs.scale !== 'none' && cs.scale.split(/\s+/).some((v) => parseFloat(v) < 0)) return true;
-    if (cs.transform !== 'none') {
-      const m = new DOMMatrixReadOnly(cs.transform);
-      if (m.b || m.c || m.a < 0 || m.d < 0) return true;
-    }
-  }
-  return false;
-};
-const insetBox = (el, cs, box) => {
-  const s = insetSides(el, cs);
-  if (!s || askew(el)) return null;
-  const sx = s.w ? box.width / s.w : 1, sy = s.h ? box.height / s.h : 1;
-  return { left: box.left + s.left * sx, top: box.top + s.top * sy,
-    right: box.right - s.right * sx, bottom: box.bottom - s.bottom * sy };
-};
-"""
 
 SEEN_JS = (
-    CLIP_JS
+    page_reading.CLIP_JS
     + r"""
 const shown = (el) => {
   const r = el.getBoundingClientRect();
@@ -844,15 +531,14 @@ def sweep(page):
 
 def measure(at, launch=None):
     with (
-        runner.chromium(launch=launch) as browser,
+        conditions.chromium(at, launch=launch) as browser,
         runner.new_context(
             browser,
             viewport=at.viewport_size,
-            reduced_motion="reduce" if at.reduced_motion else "no-preference",
         ) as context,
     ):
         context.set_default_timeout(at.timeout)
-        context.add_init_script(COLLECTOR_JS)
+        context.add_init_script(page_reading.COLLECTOR_JS)
         for attempt in range(ATTEMPTS):
             page = context.new_page()
             page.goto(at.url, wait_until="load")
@@ -867,7 +553,7 @@ def measure(at, launch=None):
                 UNSEEKABLE_JS,
                 {
                     "before": before,
-                    "shown": NAMES_SHOWN,
+                    "shown": page_reading.NAMES_SHOWN,
                 },
             )
             reasons += conditions.failed_faces(page)
@@ -983,8 +669,6 @@ def report(at, sample, result, *, svg_path, json_path, morph_path):
     return "\n".join(lines)
 
 
-import siblings  # noqa: E402
-
 TABLE = os.path.join(HERE, "check-flow.table")
 
 
@@ -996,14 +680,25 @@ runner = siblings.load(HERE, "runner.py")
 conditions = siblings.load(HERE, "conditions.py")
 answers_file = siblings.load(HERE, "answers-file.py")
 sheets = siblings.load(HERE, "sheets.py")
+progress = siblings.load(HERE, "progress.py")
 
 TRACK_CAP = 400  # guess, #318
 STOP_CAP = 80  # guess, #318
 CONTROL_CAP = 30  # guess, #318
-SCREEN_CAP = 6  # guess, #318
 FILM_AT_ONCE = (
     3  # measured: 3 screencasts at once keep 60 fps each, 6 drop to about 35, #750
 )
+# measured, #1031: still films' longest gap between frames 135 ms, blocked 2502 ms
+BLOCK_GAP_MS = 500  # ruling:R1031-3
+FLASH_SECOND_MS = 1000
+TICKS_JS = """(ms) => {
+  const from = performance.now(), ticks = (window.__ticks = [from]);
+  const tick = () => {
+    ticks.push(performance.now());
+    if (ticks.at(-1) - from < ms) requestAnimationFrame(tick);
+  };
+  requestAnimationFrame(tick);
+}"""
 CELL_PX = 4  # guess under WCAG's 0.1° fine-pattern limit, about 4 px at 60 cm, #318
 SETTLE_MS = 3000  # guess, #318
 CLOCK_STEP_MS = 100  # guess, #318
@@ -1025,10 +720,12 @@ class Opener:
         self.browser, self.at, self.contexts = browser, at, []
 
     def __call__(self, viewport, *, extra=None, init=(), clock=False):
-        ctx = runner.new_context(self.browser, viewport=viewport, **(extra or {}))
+        ctx = runner.new_context(
+            self.browser, viewport=viewport, steps_clock=clock, **(extra or {})
+        )
         self.contexts.append(ctx)
         if clock:
-            start = time.time()
+            start = runner.start_time(self.browser)
             ctx.clock.install(time=start)
             ctx.clock.pause_at(start)
             ctx.add_init_script(SCROLL_ASKED_INIT)
@@ -1107,7 +804,9 @@ def parallax_check(open_page, at, values, phone):
     v = values["parallax"]
     page = open_page(at.viewport_size, init=[records.TIMERS_INIT])
     _settle(page)
-    els = page.evaluate(records.with_label(records.TRACK_JS, LABEL_JS), TRACK_CAP)
+    els = page.evaluate(
+        records.with_label(records.TRACK_JS, page_reading.LABEL_JS), TRACK_CAP
+    )
     height = page.evaluate("() => document.scrollingElement.scrollHeight - innerHeight")
     if height <= 0 or not els:
         none = records.Answer([], False, None)
@@ -1248,6 +947,8 @@ def _built_frame(page, sel):
 def carousel_check(open_page, at, values, phone):
     v = values["carousel"]
     sel = at.parts["carousel"]
+    if sel is None:
+        return {"carousel": records.Answer([], False, None)}
     width, height, touch = phone
     why = records.carousel_widths(width, at.viewport_size["width"], v)
     if why:
@@ -1284,7 +985,7 @@ def carousel_check(open_page, at, values, phone):
             got["focused"] = bool(_watch(page, sel, watch))
             pointer.blur(page)
         got["control"] = page.evaluate(
-            records.with_label(records.CHANGE_JS, LABEL_JS), sel
+            records.with_label(records.CHANGE_JS, page_reading.LABEL_JS), sel
         )
         if got["control"]:
             page.evaluate(records.FINISH_JS)
@@ -1294,8 +995,8 @@ def carousel_check(open_page, at, values, phone):
 
 
 class _Film:
-    def __init__(self, page):
-        self.page, self.frames = page, []
+    def __init__(self, page, seconds):
+        self.page, self.seconds, self.frames = page, seconds, []
         self.cdp = page.context.new_cdp_session(page)
         self.cdp.on("Page.screencastFrame", self._got)
 
@@ -1304,6 +1005,7 @@ class _Film:
         self.cdp.send("Page.screencastFrameAck", {"sessionId": e["sessionId"]})
 
     def start(self):
+        self.page.evaluate(TICKS_JS, self.seconds * 1000)
         size = self.page.viewport_size
         self.cdp.send(
             "Page.startScreencast",
@@ -1319,7 +1021,19 @@ class _Film:
         self.cdp.send("Page.stopScreencast")
         self.cdp.remove_listener("Page.screencastFrame", self._got)
 
-    def read(self, seconds):
+    def unwatched(self):
+        ticks = self.page.evaluate("() => window.__ticks")
+        if not ticks:
+            return "left its page during its film"
+        clear = records.unblocked_ms(ticks, self.seconds * 1000, BLOCK_GAP_MS)
+        if clear < FLASH_SECOND_MS:
+            return "was blocked, leaving no clear second in its film"
+        return None
+
+    def close(self):
+        self.page.context.close()
+
+    def read(self):
         import numpy as np
         from PIL import Image
 
@@ -1327,7 +1041,7 @@ class _Film:
             return np.zeros((0,)), []
         self.frames.sort(key=lambda frame: frame[0])
         t0 = self.frames[0][0]
-        self.frames = [(t, d) for t, d in self.frames if t - t0 <= seconds]
+        self.frames = [(t, d) for t, d in self.frames if t - t0 <= self.seconds]
         size = self.page.viewport_size
         cells = (size["width"] // CELL_PX, size["height"] // CELL_PX)
         rgb = np.stack(
@@ -1350,66 +1064,68 @@ def flash_check(open_page, at, values, phone):
     v = values["flash"]
     size = {"width": int(v["screen_w"]), "height": int(v["screen_h"])}
     top = open_page(size)
-    screens = min(
-        SCREEN_CAP,
-        top.evaluate(
-            "() => Math.ceil(document.scrollingElement.scrollHeight / innerHeight)"
-        ),
+    screens = top.evaluate(
+        "() => Math.ceil(document.scrollingElement.scrollHeight / innerHeight)"
     )
     scroll = "(k) => scrollTo({ top: k * innerHeight, behavior: 'instant' })"
-    films = []
+    point = records.with_label(records.POINT_JS, page_reading.LABEL_JS)
+    faults, flickers, passed, unseen = [], [], [], []
     for first in range(0, screens, FILM_AT_ONCE):
-        batch = []
+        films = []
         for k in range(first, min(screens, first + FILM_AT_ONCE)):
             page = top if k == 0 else open_page(size)
             page.evaluate(scroll, k)
-            batch.append(_Film(page))
-            batch[-1].start()
-        batch[-1].page.wait_for_timeout(v["watch"] * 1000)
-        for film in batch:
+            films.append(_Film(page, v["watch"]))
+            films[-1].start()
+        films[-1].page.wait_for_timeout(v["watch"] * 1000)
+        for film in films:
             film.stop()
-        films += batch
-    point = records.with_label(records.POINT_JS, LABEL_JS)
-    faults, flickers, passed, moved = [], [], [], False
-    for k, film in enumerate(films):
-        page = film.page
-        rgb, times = film.read(v["watch"])
-        if len(times) < 2:
-            continue
-        if float(abs(rgb[1:] - rgb[:-1]).max()) > 0:
-            moved = True
-        kinds = records.transitions(rgb, v)
-        for f in records.flash_faults(kinds, times, CELL_PX, v):
-            x, y, w, h = f["box"]
-            faults.append(
-                records.fault(
-                    "flash",
-                    page.evaluate(point, [x + w / 2, y + h / 2]),
-                    f"{f['kind']} flashing: {f['transitions']} transitions within one second from "
-                    f"{f['from_s']:.1f} s, over {f['share']:.0%} of the {v['field_w']:.0f}x{v['field_h']:.0f} px field at {x},{y} "
-                    f"(screen {k + 1})",
-                    f"flash at most {v['flashes']:.0f} times in any second, or keep the flashing under "
-                    f"{v['share']:.0%} of a {v['field_w']:.0f}x{v['field_h']:.0f} px field",
+        for k, film in enumerate(films, first):
+            page = film.page
+            rgb, times = film.read()
+            if not times:
+                unseen.append(f"screen {k + 1} gave no frame")
+            unwatched = film.unwatched()
+            if unwatched:
+                unseen.append(f"screen {k + 1} {unwatched}")
+            if len(times) < 2:
+                continue
+            kinds = records.transitions(rgb, v)
+            for f in records.flash_faults(kinds, times, CELL_PX, v):
+                x, y, w, h = f["box"]
+                faults.append(
+                    records.fault(
+                        "flash",
+                        page.evaluate(point, [x + w / 2, y + h / 2]),
+                        f"{f['kind']} flashing: {f['transitions']} transitions within one second from "
+                        f"{f['from_s']:.1f} s, over {f['share']:.0%} of the {v['field_w']:.0f}x{v['field_h']:.0f} px field at {x},{y} "
+                        f"(screen {k + 1})",
+                        f"flash at most {v['flashes']:.0f} times in any second, or keep the flashing under "
+                        f"{v['share']:.0%} of a {v['field_w']:.0f}x{v['field_h']:.0f} px field",
+                    )
                 )
-            )
-        if "flicker" not in values:
-            continue
-        steady, sliding = records.flickers(kinds, times, CELL_PX, v)
-        under = records.with_label(records.UNDER_JS, LABEL_JS)
-        with sheets.held_css(page, "* { pointer-events: auto !important; }"):
-            for flicker in steady:
-                names = page.evaluate(under, flicker["points"])
-                flickers += records.flicker_faults(flicker, names, k + 1, v)
-            if sliding:
-                passed.append(
-                    f"{listed(page.evaluate(under, sliding))} on screen {k + 1}"
-                )
-    out = {"flash": records.Answer(faults, moved, None)}
+            if "flicker" not in values:
+                continue
+            steady, sliding = records.flickers(kinds, times, CELL_PX, v)
+            under = records.with_label(records.UNDER_JS, page_reading.LABEL_JS)
+            with sheets.held_css(page, "* { pointer-events: auto !important; }"):
+                for flicker in steady:
+                    names = page.evaluate(under, flicker["points"])
+                    flickers += records.flicker_faults(flicker, names, k + 1, v)
+                if sliding:
+                    passed.append(
+                        f"{page_reading.listed(page.evaluate(under, sliding))} on screen {k + 1}"
+                    )
+        for film in films:
+            film.close()
+    out = {"flash": records.Answer(faults, True, "; ".join(unseen) or None)}
     if "flicker" in values:
-        why = None
+        why = list(unseen)
         if passed:
-            why = f"light and dark pass too fast by moving, at {'; '.join(passed)}"
-        out["flicker"] = records.Answer(flickers, moved, why)
+            why.append(
+                f"light and dark pass too fast by moving, at {'; '.join(passed)}"
+            )
+        out["flicker"] = records.Answer(flickers, True, "; ".join(why) or None)
     return out
 
 
@@ -1463,7 +1179,12 @@ def drag_check(open_page, at, values, phone):
     v = values["drag-release"]
     parts = [(n, at.parts[n]) for n in records.DRAG_PARTS if at.parts.get(n)]
     if not parts:
-        why = "no bottom-sheet or card part declared with a selector (--parts)"
+        undeclared = [n for n in records.DRAG_PARTS if n not in at.parts]
+        if not undeclared:
+            return {"drag-release": records.Answer([], False, None)}
+        why = (
+            f"no {' or '.join(undeclared)} part declared, by selector or null (--parts)"
+        )
         return {"drag-release": records.Answer(None, False, why)}
     faults, seen, too_slow = [], False, []
     for name, sel in parts:
@@ -1521,7 +1242,7 @@ def frequent_check(open_page, at, values, phone):
     page = open_page(at.viewport_size)
     _settle(page)
     labels = page.evaluate(
-        records.with_label(records.CONTROLS_JS, LABEL_JS), CONTROL_CAP
+        records.with_label(records.CONTROLS_JS, page_reading.LABEL_JS), CONTROL_CAP
     )
     changes = []
     for i, name in enumerate(labels):
@@ -1540,7 +1261,7 @@ def frequent_check(open_page, at, values, phone):
         page.mouse.move(0, 0)
         _settle(page)
     openers = page.evaluate(
-        records.with_label(records.OPENERS_JS, LABEL_JS), CONTROL_CAP
+        records.with_label(records.OPENERS_JS, page_reading.LABEL_JS), CONTROL_CAP
     )
     for i, opener in enumerate(openers):
         page.evaluate(records.OPENER_AT_JS, i)
@@ -1567,7 +1288,7 @@ def frequent_check(open_page, at, values, phone):
 def slow_update_check(open_page, at, values, phone):
     page = open_page(at.viewport_size, init=[records.SLOW_INIT])
     _settle(page)
-    got = page.evaluate(records.with_label(records.SLOW_JS, LABEL_JS))
+    got = page.evaluate(records.with_label(records.SLOW_JS, page_reading.LABEL_JS))
     faults = records.slow_update_faults(got)
     if got["unread"] and not faults:
         why = f"cannot read the stylesheet(s) {', '.join(got['unread'])}"
@@ -1583,7 +1304,8 @@ def motion_base_check(open_page, at, values, phone):
 
     page = swept(extra={"reduced_motion": "reduce"})
     got = page.evaluate(
-        records.with_label(motion_access.BASE_RULES_JS, LABEL_JS), REWRITE_FRAMES
+        records.with_label(motion_access.BASE_RULES_JS, page_reading.LABEL_JS),
+        page_reading.REWRITE_FRAMES,
     )
     absent = [r["selector"] for r in got["rules"] if r["absent"]]
     if absent:
@@ -1618,7 +1340,7 @@ def loop_end_check(open_page, at, values, phone):
         raise BadSelectorError(named)
     motion_access.sweep(page, SETTLE_MS, lambda p: p.evaluate(motion_access.LOOPS_JS))
     loops = page.evaluate(
-        records.with_label(motion_access.LOOPS_END_JS, LABEL_JS),
+        records.with_label(motion_access.LOOPS_END_JS, page_reading.LABEL_JS),
         [
             v["most"] * 1000,
             motion_access.LOOPS_CAP,
@@ -1633,43 +1355,65 @@ def loop_end_check(open_page, at, values, phone):
     why = []
     if carousel:
         why.append(
-            f"{listed(carousel)} in the carousel, which vault.carousel-timing times"
+            f"{page_reading.listed(carousel)} in the carousel, which vault.carousel-timing times"
         )
     if untested:
         why.append(
-            f"{listed(untested)} not tried off screen or in a hidden tab, past the first {motion_access.LOOPS_CAP} long loops"
+            f"{page_reading.listed(untested)} not tried off screen or in a hidden tab, past the first {motion_access.LOOPS_CAP} long loops"
         )
     faults = motion_access.loop_faults(loops, v)
     return {"loop-end": records.Answer(faults, bool(loops), "; ".join(why) or None)}
 
 
+def _matched(entered, how):
+    asked = [entered, "reduced_motion" in how.get("extra", {})]
+    return lambda page: page.evaluate(motion_access.MATCHED_JS, asked)
+
+
 def entrance_check(open_page, at, values, phone):
-    asked = [REWRITE_FRAMES, motion_access.ENTRANCE_RUNS, at.parts.get("carousel")]
+    asked = [
+        page_reading.REWRITE_FRAMES,
+        motion_access.ENTRANCE_RUNS,
+        at.parts.get("carousel"),
+    ]
     page = open_page(at.viewport_size, init=[motion_access.LOG_INIT])
     motion_access.sweep(
         page, SETTLE_MS, lambda p: p.evaluate(motion_access.ENTRANCES_JS, asked)
     )
-    entered = page.evaluate(records.with_label(motion_access.ENTERED_JS, LABEL_JS))
+    entered = page.evaluate(
+        records.with_label(motion_access.ENTERED_JS, page_reading.LABEL_JS)
+    )
     if not entered:
         return {"entrance": records.Answer([], False, None)}
     faults, why = [], []
-    for when, how in (
-        ("with script off", {"extra": {"java_script_enabled": False}}),
+    shown = "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start"
+    replays = (
+        ("with script off", {"extra": {"java_script_enabled": False}}, shown),
         (
             "with every animation and transition removed",
             {"init": [motion_access.NO_MOTION_INIT, motion_access.LOG_INIT]},
+            shown,
         ),
-    ):
-        got = []
-
-        def read(page, got=got):
-            got[:] = page.evaluate(motion_access.MATCHED_JS, entered)
-
-        motion_access.sweep(open_page(at.viewport_size, **how), SETTLE_MS, read)
-        short, absent = motion_access.entrance_faults(entered, got, when)
+        (
+            "under reduced motion",
+            {"extra": {"reduced_motion": "reduce"}, "init": [motion_access.LOG_INIT]},
+            "show the part when the entrance is skipped",
+        ),
+    )
+    read = motion_access.sweep_together(
+        (
+            (open_page(at.viewport_size, **how), _matched(entered, how))
+            for _, how, _ in replays
+        ),
+        SETTLE_MS,
+    )
+    for (when, _, fix), got in zip(replays, read, strict=True):
+        short, absent = motion_access.entrance_faults(entered, got, when, fix)
         faults += short
         if absent:
-            why.append(f"{listed(absent)} cannot be found on the page {when}")
+            why.append(
+                f"{page_reading.listed(absent)} cannot be found on the page {when}"
+            )
     return {"entrance": records.Answer(faults, True, "; ".join(why) or None)}
 
 
@@ -1689,24 +1433,51 @@ RUNS = {
 }
 
 
+# #901
+FILMED = {flash_check}
+
+
+def apart(checks):
+    alone = [check for check in checks if check in FILMED]
+    return alone, [check for check in checks if check not in FILMED]
+
+
 def run_records(at, launch=None):
     phone = (conditions.PHONE_WIDTH, conditions.HEIGHTS[0], conditions.PHONE)
     values = {line.mode: line.value for line in at.lines}
-    out = {}
-    with runner.chromium(launch=launch) as browser:
+    out, checks = {}, {}
+    for mode in values:
+        why = records.missing(mode, at.parts)
+        if why:
+            out[mode] = records.Answer(None, False, why)
+        else:
+            checks[RUNS[mode]] = None
+
+    def share(browser, mine, step):
         open_page = Opener(browser, at)
+        got = []
         try:
-            for mode in values:
-                if mode in out:
-                    continue
-                why = records.missing(mode, at.parts)
-                if why:
-                    out[mode] = records.Answer(None, False, why)
-                    continue
-                out.update(RUNS[mode](open_page, at, values, phone))
+            for check in mine:
+                got.append(check(open_page, at, values, phone))
                 open_page.close()
+                step()
         finally:
             open_page.close()
+        return got
+
+    with conditions.chromium(at, launch=launch) as browser:
+        alone, together = apart(checks)
+        answered = share(browser, alone, lambda: None)
+        answered += runner.spread_records(
+            browser,
+            together,
+            share,
+            jobs=at.jobs,
+            args=launch.args if launch else (),
+            tick=progress.Progress("flow").tick,
+        )
+        for got in answered:
+            out.update(got)
     return out
 
 
@@ -1760,6 +1531,7 @@ def records_main(at, launch=None):
         lines += [f"    - not judged, {why}" for why in rec["not_judged"]]
     lines.append(f"wrote {json_path}")
     print("\n".join(lines))
+    print(conditions.shown_line(at))
     return 1 if any(a.faults for a in got.values()) else 0
 
 
@@ -1801,11 +1573,6 @@ def parse(argv):
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
     p.add_argument("--viewport", default=conditions.DESKTOP, metavar="WxH")
     p.add_argument(
-        "--reduced-motion",
-        action="store_true",
-        help="measure the page's reduced-motion version",
-    )
-    p.add_argument(
         "--records",
         action="store_true",
         help="answer the motion rule records check-flow.table names, in place of the flow measures",
@@ -1824,6 +1591,8 @@ def parse(argv):
     p.add_argument(
         "--table", default=TABLE, metavar="FILE", help="with --records: the rule table"
     )
+    runner.jobs_argument(p, "with --records: answer the records")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     if (
         at.fps < 1
@@ -1852,7 +1621,7 @@ def parse(argv):
             probe = siblings.load(HERE, "probe.py")
             try:
                 with open(at.parts_file, encoding="utf8") as fh:
-                    at.parts = probe.declared_parts(fh.read())[0]
+                    at.parts = probe.merged_parts(fh.read())
             except (OSError, probe.DeclarationError) as exc:
                 p.error(f"--parts {at.parts_file}: {exc}")
     return at
@@ -1915,6 +1684,7 @@ def main(argv, launch=None):
             morph_path=morph_path,
         )
     )
+    print(conditions.shown_line(at))
     return (
         1
         if result["pauses"] or result["jolts"] or result["jumps"] or result["steps"]

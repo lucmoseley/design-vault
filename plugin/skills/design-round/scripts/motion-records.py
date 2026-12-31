@@ -124,9 +124,18 @@ def parse_table(text):
 
 def missing(mode, parts):
     for name in CHECKS[mode].needs:
-        if not parts.get(name):
-            return f"no {name} part declared with a selector (--parts)"
+        if name not in parts:
+            return f"no {name} part declared, by selector or null (--parts)"
     return None
+
+
+def unblocked_ms(ticks, ms, gap_ms):
+    best, start, end = 0, ticks[0], ticks[0] + ms
+    for before, tick in itertools.pairwise(ticks):
+        if tick - before > gap_ms:
+            start = tick
+        best = max(best, min(tick, end) - start)
+    return best
 
 
 def fault(mode, subject, detail, fix):

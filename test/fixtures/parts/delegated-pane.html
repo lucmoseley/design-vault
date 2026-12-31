@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated pane</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, button { padding: 12px }
+  .row { cursor: pointer }
+  .box { border: 1px solid #999; margin: 8px 0; padding: 8px; width: 240px }
+  .wrong { cursor: pointer }
+</style>
+<div id="pane">
+  <div class="row" data-act="open">Hostel A</div>
+  <div class="row" data-act="open">Hostel B</div>
+  <button>Add a hostel</button>
+  <div class="box">Breakfast is included.</div>
+  <div class="box wrong">Open every day</div>
+</div>
+<script>document.getElementById('pane').addEventListener('click', (e) => { const row = e.target.closest('[data-act]'); if (row) row.remove(); });</script>

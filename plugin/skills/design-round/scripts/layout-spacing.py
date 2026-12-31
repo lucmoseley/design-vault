@@ -25,6 +25,8 @@ READ_JS = r"""
     return (alphaOf(fill) > 0 && fill !== groundOf(el.parentElement)) || s.backgroundImage !== 'none' || s.boxShadow !== 'none' ||
       ['Left', 'Right', 'Top', 'Bottom'].every((side) => num(s[`border${side}Width`]) > 0 && alphaOf(s[`border${side}Color`]) > 0);
   });
+  const edgedBelow = (from, stop) => { for (let e = from; e !== stop; e = e.parentElement) if (edged(e)) return true; return false; };
+  const blockOf = (e, stop) => { while (/^(inline|contents)$/.test(css(e).display) && e !== stop) e = e.parentElement; return e; };
   const isWide = (el) => box(el).width >= vw - EDGE;
   const lineRects = (n) => {
     const tall = num(css(n.parentElement).lineHeight);
@@ -71,6 +73,7 @@ READ_JS = r"""
   };
   const stackGap = (a, b) => (b.top >= a.bottom - EDGE && Math.min(a.right, b.right) - Math.max(a.left, b.left) > EDGE ? b.top - a.bottom : null);
   const median = (ns) => { const s = ns.slice().sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
+  const rightOf = (a, others) => others.filter((b) => b !== a && vOverlap(box(a), box(b)) && box(b).left >= box(a).right - EDGE).sort((x, y) => box(x).left - box(y).left)[0];
   const linesOf = (el) => lineCount(textBoxes(el));
   const inner = (el) => { const s = css(el), b = box(el); return { left: b.left + num(s.borderLeftWidth), right: b.right - num(s.borderRightWidth), top: b.top + num(s.borderTopWidth), bottom: b.bottom - num(s.borderBottomWidth) }; };
   const spacesIn = (el, r) => { const b = inner(el); return { left: r.left - b.left, right: b.right - r.right, top: r.top - b.top, bottom: b.bottom - r.bottom }; };
@@ -202,7 +205,7 @@ READ_JS = r"""
   }
 
   if (on('column-lines')) {
-    const inBox = (n, within) => { for (let e = n.parentElement; e !== within; e = e.parentElement) if (edged(e)) return true; return false; };
+    const inBox = (n, within) => edgedBelow(n.parentElement, within);
     for (const el of all) {
       const s = css(el);
       if ((s.columnCount === 'auto' && s.columnWidth === 'auto') || !drawn(el) || mostOf(textNodes(el).filter((n) => n.parentElement.closest(LISTED) || inBox(n, el)), textNodes(el))) continue;
@@ -279,10 +282,10 @@ READ_JS = r"""
     }
   }
 
-  const icons = on('control-padding') ? iconHelpers({ logo: parts.logo, clips: layout.clips, ...args.icons }) : null;
-  if (icons) {
+  const icons = on('control-padding') || on('text-tracks') ? iconHelpers({ logo: parts.logo, clips: layout.clips, ...args.icons }) : null;
+  const drawnIcons = icons ? icons.smallDrawings().filter(drawn) : [];
+  if (on('control-padding')) {
     const v = lines['control-padding'];
-    const drawnIcons = icons.interfaceIcons().filter(drawn);
     const judge = (el, what, spaces, ranges) => {
       seen.add('control-padding');
       const bad = Object.entries(spaces).filter(([side, n]) => outside(n, ...ranges[side]));
@@ -407,7 +410,7 @@ READ_JS = r"""
         return [k, { left: lineOn(k, 'Left') ? b.left : t.left, right: lineOn(k, 'Right') ? b.right : t.right }];
       }));
       for (const a of kids) {
-        const right = kids.filter((b) => b !== a && vOverlap(box(a), box(b)) && box(b).left >= box(a).right - EDGE).sort((x, y) => box(x).left - box(y).left)[0];
+        const right = rightOf(a, kids);
         if (right && !['left', 'right'].some((side) => autoMargin(a, side) || autoMargin(right, side))) gaps.push(held.get(right).left - held.get(a).right);
       }
       if (!gaps.length || gaps.every((g) => g <= EDGE)) continue;
@@ -418,6 +421,97 @@ READ_JS = r"""
       const range = pictures ? [v.pictures, Infinity] : like ? (vw < v.under ? [v.phone_lo, v.phone_hi] : [v.like_lo, v.like_hi]) : [v.unlike_lo, v.unlike_hi];
       if (!grid && most - least > EDGE) fault('gutter-width', label(p), `sets its ${kids.length} columns ${px(least)} to ${px(most)} apart, not one gutter`);
       else if (outside(least, ...range)) fault('gutter-width', label(p), `sets its ${kids.length} ${pictures ? 'pictures' : like ? 'like columns' : 'unlike columns'} ${px(least)} apart, ${range[1] === Infinity ? `under ${range[0]} px` : `outside ${range.join('–')} px`}`);
+    }
+  }
+
+  if (on('text-tracks')) {
+    const PANE = 'nav, aside, [role="navigation"], [role="complementary"]';
+    const PICTURE_SHARE = 0.5; // guess, #824 ruling:R824-2
+    const textBlocksOf = once((k) => {
+      if (k.matches(PANE)) return null;
+      const tall = box(k).height;
+      const beside = [...k.querySelectorAll(IMAGE)].filter(isPicture).concat(...k.querySelectorAll(PANE));
+      if (beside.some((e) => drawn(e) && box(e).height > tall * PICTURE_SHARE)) return null;
+      const nodes = textNodes(k);
+      const wrapped = nodes.filter((n) => {
+        const b = blockOf(n.parentElement);
+        return !b.closest('table, h1, h2, h3, h4, h5, h6') && !edgedBelow(b, k.parentElement) && lineCount(textBoxes(b)) > 1;
+      });
+      return mostOf(wrapped, nodes) ? [...new Set(wrapped.map((n) => blockOf(n.parentElement)))] : null;
+    });
+    const tracksOf = once((p) => {
+      const s = css(p);
+      if (!/grid/.test(s.display)) return [];
+      const sizes = s.gridTemplateColumns.replace(/\[[^\]]*\]/g, ' ').trim().split(/\s+/).map(parseFloat).filter((size) => size !== 0), gap = num(s.columnGap), n = sizes.length;
+      if (sizes.some(Number.isNaN)) return [];
+      const free = contentWidth(p) - sizes.reduce((a, b) => a + b) - gap * (n - 1);
+      const [lead, between] = { center: [free / 2, 0], end: [free, 0], 'flex-end': [free, 0], 'space-between': [0, free / (n - 1 || 1)],
+        'space-around': [free / n / 2, free / n], 'space-evenly': [free / (n + 1), free / (n + 1)] }[s.justifyContent.replace(/^(safe|unsafe) /, '')] || [0, 0];
+      let at = lead;
+      return sizes.map((size) => { const start = at; at += size + gap + between; return { start, end: start + size }; });
+    });
+    const spanOf = (k) => {
+      const [from, to] = [css(k).gridColumnStart, css(k).gridColumnEnd];
+      const spans = /^span (\d+)/.exec(to) || /^span (\d+)/.exec(from);
+      return spans ? Number(spans[1]) : Number(to) > Number(from) && Number(from) > 0 ? to - from : 1;
+    };
+    const iconSet = new Set(drawnIcons);
+    const isGlyphed = (e) => !e.childNodes.length && ['::before', '::after'].some((side) => /^"\s*[^"\s]/.test(getComputedStyle(e, side).content));
+    const shownPart = (rect, from, position) => {
+      let { left, right, top, bottom } = rect;
+      for (let e = from; e && e !== document.body; e = e.parentElement) {
+        const s = css(e);
+        if (position === 'absolute' && s.position === 'static') continue;
+        position = s.position;
+        const b = box(e);
+        if (s.overflowX !== 'visible') { left = Math.max(left, b.left + num(s.borderLeftWidth)); right = Math.min(right, b.right - num(s.borderRightWidth)); }
+        if (s.overflowY !== 'visible') { top = Math.max(top, b.top + num(s.borderTopWidth)); bottom = Math.min(bottom, b.bottom - num(s.borderBottomWidth)); }
+      }
+      return { left, right, top, bottom };
+    };
+    const marksOf = once((k) => {
+      const words = textNodes(k).flatMap((n) => rectsOf(n).map((r) => ({ holder: n.parentElement, rect: shownPart(r, n.parentElement, 'static') })));
+      const shapes = [...k.querySelectorAll('*')]
+        .filter((e) => drawn(e) && !e.parentElement.closest('svg') && (isPicture(e) || edged(e) || iconSet.has(e) || isGlyphed(e)))
+        .map((e) => ({ holder: e.parentElement, rect: shownPart(box(e), e.parentElement, css(e).position) }));
+      return words.concat(shapes).filter(({ rect: r }) => r.right > r.left && r.bottom > r.top && r.right > EDGE && r.left < vw - EDGE);
+    });
+    for (const p of all) {
+      if (!drawn(p) || p.closest('nav, [role="navigation"]') || sideways(p)) continue;
+      const kids = flowKids(p);
+      if (kids.filter(textBlocksOf).length < 2) continue;
+      const rtl = css(p).direction === 'rtl', endSide = rtl ? 'Left' : 'Right';
+      const inkAcross = (k) => union([...textBlocksOf(k).map(insetByPadding), ...marksOf(k).map((m) => m.rect)]);
+      const unusedIn = (k) => {
+        const tracks = tracksOf(p), b = box(k), inner = insetByPadding(p);
+        const from = (x) => (rtl ? inner.right - x : x - inner.left);
+        const first = tracks.findIndex((t) => t.end > from(rtl ? b.right : b.left) + EDGE);
+        const reached = tracks.findIndex((t) => t.end >= from(rtl ? b.left : b.right) - EDGE);
+        const endTrack = tracks[Math.max(reached, first < 0 ? -1 : Math.min(first + spanOf(k), tracks.length) - 1)];
+        const end = endTrack ? (rtl ? inner.right - endTrack.end : inner.left + endTrack.end) : rtl ? b.left : b.right;
+        const side = endSide.toLowerCase(), blocks = textBlocksOf(k);
+        const roomPast = (edge, holder) => {
+          let room = Math.abs(end - edge);
+          for (let e = holder; ; e = e.parentElement) {
+            const pad = num(css(e)[`padding${endSide}`]), content = insetByPadding(e)[side];
+            const into = rtl ? content - edge : edge - content;
+            room -= pad - Math.min(pad, Math.max(0, into)) + num(css(e)[`border${endSide}Width`]);
+            if (e === k) return room;
+          }
+        };
+        const besideText = marksOf(k).filter((m) => blocks.some((block) => beside(m.rect, box(block))));
+        return Math.max(0, Math.min(...blocks.map((block) => roomPast(insetByPadding(block)[side], block)), ...besideText.map((m) => roomPast(m.rect[side], m.holder))));
+      };
+      for (const a of kids.filter(textBlocksOf)) {
+        const b = rightOf(a, kids);
+        if (!b || !textBlocksOf(b)) continue;
+        seen.add('text-tracks');
+        const row = union(kids.filter((k) => textBlocksOf(k) && vOverlap(box(a), box(k))).map(inkAcross));
+        const margin = rtl ? vw - row.right : row.left, gap = inkAcross(b).left - inkAcross(a).right;
+        const [unused, loose] = [a, b].map((k) => [unusedIn(k), k]).sort((x, y) => y[0] - x[0])[0];
+        const wide = gap > margin + EDGE;
+        if (wide || unused > EDGE) fault('text-tracks', `${label(a)} and ${label(b)}`, `sets their content ${px(gap)} apart, ${wide ? 'over the' : 'against a'} ${px(margin)} side margin, with ${px(unused)} of the track of ${label(loose)} unused`);
+      }
     }
   }
 
@@ -452,8 +546,7 @@ READ_JS = r"""
         if (n < lo - EDGE) fault('side-margin', label(el), `sits ${px(n)} from the viewport's ${side} edge, under ${lo} px`);
       }
       if (hi === Infinity || rails.length || panesBeside(region).length) continue;
-      const blockOf = (e) => { while (/^(inline|contents)$/.test(css(e).display) && e !== region) e = e.parentElement; return e; };
-      const starts = texts.map((n) => blockOf(n.parentElement)).map((e) => [e, insetByPadding(e).left])
+      const starts = texts.map((n) => blockOf(n.parentElement, region)).map((e) => [e, insetByPadding(e).left])
         .concat([...region.querySelectorAll('*')].filter((e) => drawn(e) && !isWide(e) && (isPicture(e) || edged(e))).map((e) => [e, box(e).left]));
       const [first, at] = starts.reduce((a, b) => (b[1] < a[1] ? b : a));
       if (at > hi + EDGE && !centred(first)) fault('side-margin', label(first), `starts its content ${px(at)} from the viewport's left edge, over ${hi} px`);

@@ -9,7 +9,7 @@ const { runInProcess } = require("./core-run-in-process.js");
 
 const ROOT = path.join(__dirname, "..");
 const VALIDATOR_FILES = require("./validator-files.js");
-const PROGRAMS = ["ingest.js", "bundle.js", ...VALIDATOR_FILES];
+const PROGRAMS = ["ingest.js", "bundle.js", "plugin/skills/design-round/scripts/pid-alive.mts", "rule-triggers.json", ...VALIDATOR_FILES];
 const SHOTS = path.join(__dirname, "fixtures", "ingest");
 const CLAUDE = path.join(__dirname, "claude-fake.js");
 const FIXTURES = path.join(__dirname, "fixtures", "validate");
@@ -26,7 +26,7 @@ after(() => {
 function makeVault(edit) {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "ingest-")));
   scratch.push(dir);
-  for (const name of PROGRAMS) fs.copyFileSync(path.join(ROOT, name), path.join(dir, name));
+  for (const name of PROGRAMS) fs.cpSync(path.join(ROOT, name), path.join(dir, name));
   fs.mkdirSync(path.join(dir, "data"));
   const galleryPath = path.join(dir, "data", "gallery.json");
   const imagesDir = path.join(dir, "images");
@@ -43,9 +43,9 @@ function makeVault(edit) {
   const env = { ...process.env, WFC_CLAUDE_BIN: CLAUDE, FAKE_CLAUDE_REPLIES: answersPath, FAKE_CLAUDE_LOG: callsPath, FAKE_CLAUDE_WATCH: galleryPath };
   const call = ({ args, prompt, named, watched }) => {
     const image = prompt.match(/^Read the image at this exact path: (.+)$/m)?.[1] ?? null;
-    return { model: args[args.indexOf("--model") + 1], prompt, image, imageExisted: named[image] === true, onDisk: JSON.parse(watched).entries.map((entry) => entry.id) };
+    return { args, model: args[args.indexOf("--model") + 1], prompt, image, imageExisted: named[image] === true, onDisk: JSON.parse(watched).entries.map((entry) => entry.id) };
   };
-  const calls = () => (fs.existsSync(callsPath) ? fs.readFileSync(callsPath, "utf8").split("\n").filter(Boolean).map((line) => call(JSON.parse(line))) : []);
+  const readCalls = () => (fs.existsSync(callsPath) ? fs.readFileSync(callsPath, "utf8").split("\n").filter(Boolean).map((line) => call(JSON.parse(line))) : []);
   const answer = (answers) => {
     fs.writeFileSync(answersPath, JSON.stringify(answers.map((a) => (a.fail || a.kill ? a : { structured: a }))));
     fs.rmSync(callsPath, { force: true });
@@ -56,13 +56,13 @@ function makeVault(edit) {
     imagesDir,
     env,
     answer,
-    calls,
+    calls: readCalls,
     read: () => JSON.parse(fs.readFileSync(galleryPath, "utf8")),
     images: () => fs.readdirSync(imagesDir).sort(),
     run: (args, answers = [extraction("Shot")]) => {
       answer(answers);
       const result = runInProcess(path.join(dir, "ingest.js"), args, { cwd: dir, env });
-      return { ...result, calls: calls() };
+      return { ...result, calls: readCalls() };
     },
     validate: () => runInProcess(path.join(dir, "validate.js"), [], { cwd: dir }),
   };
@@ -307,6 +307,22 @@ test("--project keeps every image in the run for that project alone, drops Manta
   }
   const result = vault.validate();
   assert.equal(result.status, 0, result.stderr);
+});
+
+test("the prompt carries the two gallery-write rules as rule-triggers.json words them (#1024)", () => {
+  const vault = makeVault();
+  const rulesPath = path.join(vault.dir, "rule-triggers.json");
+  const { rules } = JSON.parse(fs.readFileSync(rulesPath, "utf8"));
+  rules["note-intent"].text += " Reworded note.";
+  rules["two-registers"].text += " Reworded registers.";
+  fs.writeFileSync(rulesPath, JSON.stringify({ rules }));
+  const [{ prompt }] = vault.run([shot("shot.png")]).calls;
+  for (const id of ["note-intent", "two-registers"]) assert.ok(prompt.includes(rules[id].text), prompt);
+});
+
+test("the claude -p call loads no settings, MCP server or saved session (#1024)", () => {
+  const [{ args }] = makeVault().run([shot("shot.png")]).calls;
+  for (const flag of ["--safe-mode", "--strict-mcp-config", "--no-session-persistence"]) assert.ok(args.includes(flag), args.join(" "));
 });
 
 test("--model reaches the claude -p call for every image, and a run without it asks for sonnet", () => {

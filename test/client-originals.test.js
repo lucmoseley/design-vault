@@ -14,7 +14,7 @@ after(() => fs.rmSync(scratch, { recursive: true, force: true }));
 let repo;
 let n = 0;
 const run = (...args) => spawnSync("python3", [SCRIPT, "--root", repo, ...args], { encoding: "utf8" });
-const manifest = () => JSON.parse(fs.readFileSync(path.join(repo, "docs/brand/client-originals.json"), "utf8"));
+const readManifest = () => JSON.parse(fs.readFileSync(path.join(repo, "docs/brand/client-originals.json"), "utf8"));
 const store = (...p) => path.join(repo, "private/client-originals", ...p);
 
 function jpeg(name, w, h, quality, seed = 1) {
@@ -45,13 +45,13 @@ test("init refuses a folder git would track, and writes an empty manifest once i
   assert.equal(run("add", "a", jpeg("a.jpg", 4, 3, 95), "--source", "s", "--status", "exact").status, 1);
   fs.writeFileSync(path.join(repo, ".gitignore"), "/private/\n");
   assert.equal(run("init").status, 0);
-  assert.deepEqual(manifest(), {});
+  assert.deepEqual(readManifest(), {});
 });
 
 test("add records the source, bytes, pixel size and hash of a byte-exact copy", () => {
   const file = jpeg("a.jpg", 40, 30, 95);
   assert.equal(run("add", "pool-01", file, "--source", "https://example.com/a.jpg", "--status", "exact").status, 0);
-  const e = manifest()["pool-01"];
+  const e = readManifest()["pool-01"];
   assert.deepEqual([e.file, e.w, e.h, e.bytes, e.source, e.status], ["pool-01.jpg", 40, 30, fs.statSync(file).size, "https://example.com/a.jpg", "exact"]);
   assert.ok(fs.readFileSync(store("pool-01.jpg")).equals(fs.readFileSync(file)));
 });
@@ -60,7 +60,7 @@ test("a file with no pixel size, such as an SVG logo, is held with none", () => 
   const svg = path.join(scratch, "logo.svg");
   fs.writeFileSync(svg, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"/>');
   assert.equal(run("add", "logo", svg, "--source", "the client's email", "--status", "exact").status, 0);
-  assert.deepEqual([manifest().logo.w, manifest().logo.h], [null, null]);
+  assert.deepEqual([readManifest().logo.w, readManifest().logo.h], [null, null]);
 });
 
 test("a copy with fewer pixels never replaces the held file, even with --supersede (#108)", () => {
@@ -74,13 +74,13 @@ test("a copy with fewer pixels never replaces the held file, even with --superse
 
 test("a different file of the same size replaces the held one only with a stated reason, and the old one is kept aside", () => {
   assert.equal(run("add", "p", jpeg("first.jpg", 40, 30, 60), "--source", "s", "--status", "degraded").status, 0);
-  const old = manifest().p.sha256;
+  const old = readManifest().p.sha256;
   const second = jpeg("second.jpg", 40, 30, 95);
   const refused = run("add", "p", second, "--source", "s", "--status", "exact");
   assert.equal(refused.status, 1);
   assert.match(refused.stdout, /Pass --supersede/);
   assert.equal(run("add", "p", second, "--source", "s", "--status", "exact", "--supersede", "the client's own file").status, 0);
-  const [kept] = manifest().p.superseded;
+  const [kept] = readManifest().p.superseded;
   assert.equal(kept.sha256, old);
   assert.equal(kept.why_replaced, "the client's own file");
   assert.ok(fs.existsSync(store(kept.file)));
@@ -145,7 +145,7 @@ test("re-adding the same bytes restores a lost original, and a lost one can stil
   fs.rmSync(store("p.jpg"));
   const r = run("add", "p", jpeg("other.jpg", 40, 30, 95, 2), "--source", "s", "--status", "exact", "--supersede", "the original is gone");
   assert.equal(r.status, 0, r.stderr);
-  assert.equal(manifest().p.superseded[0].file, null);
+  assert.equal(readManifest().p.superseded[0].file, null);
   assert.equal(run("verify").status, 0);
 });
 

@@ -20,12 +20,13 @@ PAGE = """<!doctype html><html lang="en"><title>t</title>
 .go:hover { background: #f00 } .go:focus-visible { outline: 6px solid #00f }
 .edge { box-shadow: 0 0 0 1px #999 } h1::before { content: "New" }</style>
 <main><h1>Title</h1><p lang="fr">Bonjour</p><button class="go">Go</button><button disabled>Off</button>
-<table><tr><th>Day</th><th>Dose</th></tr><tr><td>1</td><td>2</td></tr></table>
+<table><tr><th id="day">Day</th><th>Dose</th></tr><tr><td>1</td><td>2</td></tr></table>
 <form><label for="p">Password</label><input id="p" type="password"></form>
 <button aria-haspopup="dialog">Open</button><a href="/help">Help</a>
 <p>Offer ends today</p><p>Only <b>3</b> spots left!</p><p>2 rooms
 remaining</p><p hidden>Hurry</p><p>Offer ends in 2 days. <b>Hurry!</b></p><p>Suite 4</p><p>Left wing</p><p>A membership for people who travel often and book late, with rooms held back for them: the launch price ends soon.</p><img width="50" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
-<div class="edge">edged</div></main></html>"""
+<div class="edge">edged</div>
+<script>day.textContent += ` ${new Date().getFullYear()}`</script></main></html>"""
 
 
 def run(*args):
@@ -43,19 +44,18 @@ class CriticFacts(unittest.TestCase):
         cls.out.mkdir(parents=True)
         (cls.out / "states-2.png").write_text("old")
         (folder / "page.html").write_text(PAGE)
-        cls.counts = gate_inputs.make_facts(folder, "v1-x", "page.html", "-1")
+        cls.counts = gate_inputs.make_facts(
+            folder, "v1-x", "page.html", "-1", date="2031-12-20"
+        )
 
     def test_the_markup_facts_name_what_the_page_has_and_count_it(self):
         told = (self.out / "markup.txt").read_text()
         for fact in (
-            "Day | Dose",
+            "Day 2031 | Dose",
             "Password",
             "New",
             "fr",
             "to /help",
-            "Offer ends today",
-            "launch price ends soon",
-            "Offer ends in 2 days.",
             "1 px drawn at 50",
             "200% browser zoom",
         ):
@@ -72,7 +72,6 @@ class CriticFacts(unittest.TestCase):
                     "passwords",
                     "dialogs",
                     "edges",
-                    "deadlines",
                 )
             },
             {
@@ -82,15 +81,8 @@ class CriticFacts(unittest.TestCase):
                 "passwords": 1,
                 "dialogs": 1,
                 "edges": 1,
-                "deadlines": 6,
             },
         )
-
-    # #973
-    def test_the_planted_countdown_and_scarcity_line_are_counted(self):
-        page = HERE.parent / "kits/planted-faults/fixtures/manta-rank-g/index.html"
-        counts = gate_inputs.make_facts(self.out, "rank-g", str(page), "")
-        self.assertEqual(counts["deadlines"], 2)
 
     def test_a_control_is_shot_at_rest_hovered_and_focused_over_an_old_run(self):
         self.assertFalse((self.out / "states-2.png").exists())

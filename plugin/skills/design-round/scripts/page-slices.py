@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """USAGE
   python3 page-slices.py <url or file> --device WxH [--device WxH …] --out DIR
-        [--scheme light|dark] [--wait SEL] [--timeout MS]
+        [--scheme light|dark] [--reduced-motion] [--wait SEL]
+        [--date YYYY-MM-DD] [--timeout MS]
 
 A device is a browser window in CSS px, one the brief's Devices line names. At
 each it loads the page as a plain desktop Chrome and scrolls it once to the end
@@ -11,7 +12,8 @@ shot taken once two in a row match. The next slice starts where the last one's
 clear view ended. Fixed parts at the top or bottom edge, and sticky ones that
 reach across it, hide the page under them, so where they take up to BAR_SHARE of
 the window the slices overlap by their height. The last slice overlaps the one
-before. --scheme loads the page as a visitor whose device asks for that theme.
+before. --scheme loads the page as a visitor whose device asks for that theme,
+and --reduced-motion as one whose device asks for reduced motion.
 Each panel that scrolls inside the window and fills PANEL_SHARE of it is sliced
 first, then the page. A CSS or Web Animations animation that ends is shot at its
 end, and one driven by the scroll where the scroll puts it.
@@ -31,7 +33,8 @@ EXITS 0 written / 2 the arguments are wrong, or DIR holds a slices.json this
 script did not write / 3 Playwright, its browser or
 Pillow is missing / 4 the page did not render in time / 5 the browser refused
 the page / 6 the page cannot be sliced: a web face never loaded, it
-answered an HTTP error, it does not stay where it is scrolled, its fixed bars
+answered an HTTP error, it drew nothing at a
+device, it does not stay where it is scrolled, its fixed bars
 leave no room between them, or it never ends / 7 a call hung that would never
 return. Exits 0 and 6 print on stdout; the rest print on stderr.
 """
@@ -62,8 +65,6 @@ except ImportError as err:
     sys.exit(runner.missing(err))
 UnmeasurableError = runner.UnmeasurableError
 
-# guess, #778: about 130,000 px at a phone's 664, three times the longest page seen (#836)
-MAX_SLICES = 200
 BAR_SHARE = 1 / 2  # guess, #778
 # guess, #778: narrower sticky parts sit in a column of their own
 BAR_ACROSS = 1 / 2
@@ -80,16 +81,11 @@ LABEL = 14  # guess, #778
 
 NO_SNAP_CSS = "* { scroll-snap-type: none !important; }"
 
-EVERY_JS = r"""
-  const every = (within) => [...within.querySelectorAll('*')].flatMap((el) =>
-    [el, ...(el.shadowRoot ? every(el.shadowRoot) : [])]);
-"""
-
 SCROLLERS_JS = (
     r"""
 (share) => {
 """
-    + EVERY_JS
+    + conditions.EVERY_JS
     + r"""
   const root = document.scrollingElement || document.documentElement;
   const area = (el) => {
@@ -132,7 +128,7 @@ PLACE_JS = (
     r"""
 async (el, [y, share, acrossShare]) => {
 """
-    + EVERY_JS
+    + conditions.EVERY_JS
     + NAMED_JS
     + r"""
   const drawn = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -213,18 +209,14 @@ def place(page, scroller, y):
     return at
 
 
-def endless():
-    return UnmeasurableError([f"runs past {MAX_SLICES} screens, so it may never end"])
-
-
 def scroll_through(page, scroller):
     seen = place(page, scroller, 0)
-    for _ in range(MAX_SLICES):
+    for _ in range(conditions.SCREENS_MOST):
         if seen["y"] >= seen["max"] - 1:
             place(page, scroller, 0)
             return
         seen = place(page, scroller, seen["y"] + seen["height"])
-    raise endless()
+    raise conditions.endless()
 
 
 def place_going_down(page, scroller, above, y):
@@ -251,12 +243,12 @@ def next_place(page, scroller, last):
 
 def places(page, scroller):
     seen = place(page, scroller, 0)
-    for _ in range(MAX_SLICES):
+    for _ in range(conditions.SCREENS_MOST):
         yield seen
         if seen["y"] >= seen["max"] - 1:
             return
         seen = next_place(page, scroller, seen)
-    raise endless()
+    raise conditions.endless()
 
 
 @contextlib.contextmanager
@@ -269,6 +261,7 @@ def opened(browser, at, device):
         timeout=at.timeout,
         user_agent=conditions.PLAIN_UA,
         scheme=at.scheme,
+        reduced_motion="reduce" if at.reduced_motion else "no-preference",
     ) as page:
         status = page.evaluate(STATUS_JS)
         if status >= HTTP_ERROR:
@@ -305,6 +298,14 @@ def every_place(page, scrollers):
             yield {"scrolls": name, **seen}
 
 
+def one_colour(folder, slices):
+    seen = set()
+    for s in slices:
+        with Image.open(os.path.join(folder, s["file"])) as im:
+            seen.add(im.convert("RGB").getextrema())
+    return len(seen) == 1 and all(low == high for low, high in seen.pop())
+
+
 def shoot(browser, at, device, folder, *, stamp):
     slices = []
     with opened(browser, at, device) as page:
@@ -314,6 +315,10 @@ def shoot(browser, at, device, folder, *, stamp):
             file = f"slice-{named(device)}-{n:02d}-{stamp}.png"
             still = settled_shot(page, os.path.join(folder, file))
             slices.append({"n": n, "file": file, "still": still, **seen})
+    if one_colour(folder, slices):
+        raise UnmeasurableError(
+            [f"drew nothing at {named(device)}: every slice is the same flat colour"]
+        )
     return {"device": named(device), "slices": slices}
 
 
@@ -377,7 +382,7 @@ def images_of(run):
 
 
 def run(at, folder, stamp):
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         return [shoot(browser, at, d, folder, stamp=stamp) for d in at.device]
 
 
@@ -427,8 +432,14 @@ def parse(argv):
         choices=conditions.SCHEMES,
         help="the theme the visitor's device asks for",
     )
+    p.add_argument(
+        "--reduced-motion",
+        action="store_true",
+        help="shoot the page's reduced-motion version",
+    )
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.device = [conditions.size_arg(p, "--device", d) for d in at.device]
     for d in at.device:
@@ -469,6 +480,7 @@ def main(argv, now=None):
         json.dump({"page": at.url, "run_at": stamp, "devices": shots}, fh, indent=1)
         fh.write("\n")
     print(report(at, shots, time.monotonic() - began))
+    print(conditions.shown_line(at))
     return 0
 
 

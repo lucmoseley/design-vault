@@ -3,7 +3,7 @@
 #   bash test/all.sh                          every suite; inside a commit, only the suites its staged files can break
 #   VAULT_ALL_SUITES=1 bash test/all.sh       every suite, inside a commit too
 #   bash test/all.sh [--plan] <test file>…    only those files: a .test.js one under node --test, any other by its suite
-#   bash test/all.sh [--plan] --shard=k/n     the kth of n shares of the list, evened by test/suite-seconds.json
+#   bash test/all.sh [--plan] --shard=k/n     the kth of n shares of the list, evened by test/suite-seconds.json, a long suite cut into parts
 #   --plan prints what would run and runs nothing. A red prints `FAIL <path>` per failing file.
 #   A missing tool fails the run naming its install step.
 
@@ -11,7 +11,8 @@ set -u
 # #491
 vault="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)" || exit 1
 cd "$vault" || exit 1
-export DESIGN_VAULT_NO_BROWSER_WAIT=1 # #923
+export DESIGN_VAULT_NO_BROWSER_WAIT=1                    # #923
+export OPENBLAS_NUM_THREADS="${OPENBLAS_NUM_THREADS:-1}" # #974
 # code-edges loads: failed-files.js
 registry='node --test --test-reporter=./test/failed-files.js
 bash test/design-round-pointer.test.sh
@@ -19,7 +20,10 @@ python3 test/cutout.test.py	images
 python3 test/check-render.test.py	images
 python3 test/check-logo.test.py	images chromium
 python3 test/check-clip.test.py
+python3 test/detect-page.test.py	chromium
 python3 test/check-flow.test.py	chromium
+python3 test/page-reading.test.py	chromium
+python3 test/revealed-text.test.py	chromium
 python3 test/runner.test.py	chromium
 python3 test/planted-faults-runner.test.py
 python3 test/planted-faults-score.test.py
@@ -40,6 +44,7 @@ python3 test/check-layout.test.py	chromium
 python3 test/layout-loads.test.py	chromium
 python3 test/layout-spacing.test.py	chromium
 python3 test/check-access.test.py	images chromium
+python3 test/lane-width.test.py
 python3 test/check-access-contrast.test.py	images chromium
 python3 test/check-access-pointer.test.py	images chromium
 python3 test/check-access-schemes.test.py	images chromium
@@ -48,7 +53,7 @@ python3 test/palette.test.py
 python3 test/colour-space.test.py	images
 python3 test/rule-table.test.py
 python3 test/answers-file.test.py
-python3 test/siblings.test.py
+python3 test/siblings.test.py	images
 python3 test/progress.test.py
 python3 test/crash-exit.test.py	images
 python3 test/browser-room.test.py	images chromium
@@ -61,9 +66,11 @@ python3 test/parts-map.test.py	images chromium
 python3 test/look.test.py	images chromium
 python3 test/check-load.test.py	chromium
 python3 test/check-load-files.test.py	chromium
+python3 test/check-load-vitals.test.py	chromium
 python3 test/drive-overlay.test.py	chromium openssl
 python3 test/conditions.test.py	chromium
 python3 test/web-face.test.py	images chromium
+python3 test/page-date.test.py	images chromium npm
 python3 test/look-renders.test.py	images chromium npm
 python3 test/check-seams.test.py	images chromium npm
 python3 test/drive-form.test.py	chromium
@@ -261,7 +268,7 @@ need jq 'sudo apt install jq' command -v jq
 suites_needing() {
   local suite list=()
   for suite in "${run[@]}"; do
-    [[ " ${needs[$suite]:-} " == *" $1 "* ]] && list+=("${suite#python3 }")
+    [[ " ${needs[${suite% --part=*}]:-} " == *" $1 "* ]] && list+=("${suite#python3 }")
   done
   ((${#list[@]})) || return 1
   local out=${list[0]} i

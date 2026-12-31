@@ -550,6 +550,8 @@ How controls answer the user: what looks actable, targets, keyboard and focus. T
 - era: dated 2027-10-19
 - owner: vault
 - stage: value
+- inputs: the `touch-action` of each control, the page root, the body, the main region and each article
+- output: the script judges those elements only; whether another part handles its own drag or pinch and offers buttons for it is not judged
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/interaction-and-forms.md#pinch-zoom-stays-on
 - ledger: NEW2-65, VG-NEW-2

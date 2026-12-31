@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<title>A toast its page leaves</title>
+<button id="pay">Pay</button>
+<div id="paid" role="status"></div>
+<button id="save">Save</button>
+<div id="saved" class="toast" role="status" tabindex="-1" hidden>Saved</div>
+<script>
+  const byId = (id) => document.getElementById(id);
+  byId("pay").onclick = () => {
+    byId("paid").innerHTML = '<div class="toast">Order placed <button type="button">Stay here</button></div>';
+    setTimeout(() => { location.href = "pages/a.html"; }, 2000);
+  };
+  byId("save").onclick = () => {
+    byId("saved").hidden = false;
+    byId("saved").focus();
+  };
+</script>
+</html>

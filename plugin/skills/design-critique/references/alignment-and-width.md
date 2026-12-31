@@ -11,8 +11,8 @@ Where a project's rules file and a record here disagree, [source precedence](hou
 Record: `vault.line-length`.
 
 - **Why.** Very long lines tire readers and make the next line hard to find; very short ones break the reading rhythm (Baymard 2022). The 45–75 range was set for a single column of a serif text face at text size (Bringhurst), so other roles take their own: columns narrower (40–50), large text shorter, since it fills the width with fewer characters (USWDS), and short passages are read too briefly for the range to matter (USWDS). The count is of characters as set, so a wide or narrow face is already in it; line height rises with the count by `vault.type-leading`.
-- **Trade-off.** A phone column cannot reach 50 characters at a readable size; a short line beats sideways scrolling (Typography Handbook 2026), so the floor lifts there.
-- **Clash.** Butterick allows 45–90 and WCAG's AAA ceiling is 80; the house holds body text to Baymard's 50–75, inside both. Typography Handbook wants captions at 35–50 where USWDS lets them run longer; the house sets only WCAG's 80 ceiling on them, and its three-line bound for a short passage follows USWDS's "captions of fewer than three lines" loosely. Butterick keeps the range on small screens by scaling size and width together; the house leaves size to `vault.type-size` and lets the phone line run short. `vault.content-width` asks a long page of like items to fill a wide window: the range caps each column, so the page meets both with more columns, never with one narrow layout.
+- **Trade-off.** A narrow phone column often falls short of 45 characters at a readable size; a short line beats sideways scrolling (Typography Handbook 2026), so the floor lifts there.
+- **Clash.** Butterick allows 45–90 and WCAG's AAA ceiling is 80; the house holds body text to 45–75, inside both. Baymard's 50–75 starts higher because it takes the low edge of Emil Ruder's 50–60 optimum and reports no test of its own for a minimum, while a check needs the shortest acceptable line, which Bringhurst and USWDS put at 45. Typography Handbook wants captions at 35–50 where USWDS lets them run longer; the house sets only WCAG's 80 ceiling on them, and its three-line bound for a short passage follows USWDS's "captions of fewer than three lines" loosely. Butterick keeps the range on small screens by scaling size and width together; the house leaves size to `vault.type-size` and lets the phone line run short. `vault.content-width` asks a long page of like items to fill a wide window: the range caps each column, so the page meets both with more columns, never with one narrow layout.
 
 ### Cap the measure in a font-relative unit
 
@@ -99,15 +99,23 @@ Records: `vault.alignment-lines`, `vault.alignment-break`, `vault.alignment-line
 
 Records: `vault.optical-alignment`, `vault.optical-icon`.
 
-- **Why.** The eye aligns what it sees, not the boxes: a padded column's text sits lower than its box, and an icon's shape rarely fills its frame (Refactoring UI, Krehel).
-- **Trade-off.** Optical fixes are by eye, so no script can check them; this record is answered by look, on the render.
+- **Why.** The eye aligns what it sees, not the boxes: a padded column's text starts inside its box, and an icon's shape rarely fills its frame (Krehel).
+- **Trade-off.** A script reads only the padded column's text offset; an icon's balance is by eye, so `vault.optical-icon` is judged by eye, on the render.
 - **Clash.** None: `vault.alignment-lines` places top-level containers on the grid, and this record aligns the content inside them.
+
+### The top line of side-by-side panes
+
+Record: `vault.pane-top-line`.
+
+- **Why.** Panes set side by side are read as one row, so a pane level with its neighbour's page title reads as belonging to the title, not to the content it describes (Refactoring UI moves a sidebar down to the list's content; Apple HIG titles a split view once, above the whole).
+- **Trade-off.** A title spanning both panes takes height from the pane, which may then scroll sooner.
+- **Clash.** None.
 
 ### Table alignment
 
 Record: `vault.table-align`.
 
-- **Why.** Right-aligned numbers at one precision put units under units, so magnitude can be compared down a column (Rutter, GOV.UK); `vault.figures` gives them the tabular figures that keep digits in line. Text reads best from a fixed left edge, in a table as anywhere. A heading aligned as its data sits over it. USWDS gives no right alignment to figures nobody adds up, such as a phone number or a date.
+- **Why.** Right-aligned numbers at one precision put units under units, so magnitude can be compared down a column (Rutter, GOV.UK); `vault.figures` gives them the tabular figures that keep digits in line. Text reads best from a fixed left edge, in a table as anywhere. A heading aligned as its data sits over it. USWDS gives no right alignment to figures nobody adds up, such as a phone number or a date. A dash, N/A or label standing where a number would be sits at the numbers' edge, so the column keeps one edge; a house reading.
 - **Trade-off.** Decimal alignment has no dependable CSS yet (Rutter); padding values to one precision does the same job.
 - **Clash.** Butterick allows a heading aligned against its data where it looks better, and right-aligns invoice numbers; the house follows Rutter, GOV.UK and MDN for headings, and leaves IDs to the project.
 

@@ -72,7 +72,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-10-16
 - owner: vault
 - stage: value
-- inputs: the face's x-height (face-profile.py `xheight`), the text's role (running text or a dense working role)
+- inputs: the face's x-height (face-profile.py `xheight`), the text's role (running text or a dense working role; a script reads paragraphs and list items outside navigation as running text and tables alone as dense, so a tool panel's role is not judged)
 - output: running text max(16, 16 × 0.52 ÷ xheight) px, rounded up; dense role max(14, 14 × 0.52 ÷ xheight) px, rounded up, never under `vault.type-floor`; a fallback face matched to the primary by `font-size-adjust: from-font` on the primary
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#size-from-x-height
@@ -89,7 +89,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-10-16
 - owner: vault
 - stage: value
-- inputs: the face's x-height (face-profile.py `xheight`) and stem, the text's role
+- inputs: the face's x-height (face-profile.py `xheight`) and stem, the text's role (a script reads neither the stem, helper text nor a public-service surface, so those are not judged)
 - output: fine print, captions, helper text max(12, 12 × 0.52 ÷ xheight) px rounded up; short labels max(11, 11 × 0.52 ÷ xheight) px with the positive tracking `vault.type-tracking` gives; a face whose stem is under 0.06 em, thinner than a regular text weight draws, 1 px larger (the house's reading of Apple's "larger than the recommended sizes", a first guess, not measured); a public-service surface 16 px
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#size-from-x-height
@@ -106,7 +106,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-10-16
 - owner: vault
 - stage: value
-- inputs: the text's size, its computed weight (face-profile.py `weight`), the face's GRAD axis (`axes`), the ground's polarity
+- inputs: the text's size, its computed weight (face-profile.py `weight`), the face's GRAD axis (`axes`), the ground's polarity; a script judges no 800–900 above 16 px as display or not, no light text on dark without a light scheme to compare, not whether a face draws 300 as a text weight, and not the grade
 - output: at body size and under, weight 400 or more and 700 or less at 14 px and under; 300 only from 18 px in a face drawing 300 as a text weight; 800–900 at display sizes alone; on a dark ground under 24 px (18.66 px bold) the light-ground weight; at or above it, GRAD −25 to −50 where the face has it, else wght −50, as a look choice; one weight on every platform, the 400 floor absorbing a lighter rendering, with no per-platform weight swap
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#weight-by-size-and-ground
@@ -140,7 +140,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-10-16
 - owner: vault
 - stage: value
-- inputs: the text's size and case, the face's published curve if any, its opsz in use, weight and stretch (face-profile.py `opsz`, `weight`, `stretch`)
+- inputs: the text's size and case, the face's published curve if any, its opsz in use, weight and stretch (face-profile.py `opsz`, `weight`, `stretch`); a script judges by USWDS's curve, so a maker's curve, an active opsz or display cut, long digit strings and an acronym inside a sentence are not judged
 - output: the maker's curve; else 12 px and under +0.025 em, 13–21 px 0, 22–31 px −0.01, 32–63 px −0.02, 64 px and over −0.03; capitals, small capitals, acronyms and long digit strings (serials, references) +0.05 to +0.10 em; short labels the upper end; no negative value where opsz or a display cut is active, or at weight 700 and over, or in a condensed width; floor −0.03 em
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/typeface-traits.md#tracking-by-size-and-face
@@ -197,7 +197,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.type-width
 - applies-when: web-surface; every face with a width axis or width cuts
 - question: Is a narrow width kept to labels and dense cells, no condensed width in text read at a glance, and a wide width only in short headings and pull quotes with room for it?
-- answered-by: look
+- answered-by: builder
 - writes: font width
 - yields-to: vault.prose-width, level 2
 - source: Material 3 typography, Editorial treatments, width (28 Aug 2026); Google Fonts Knowledge, "Exploring width in type" and "How type influences readability" (2025); strength: design-system guidance
@@ -263,6 +263,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: emphasis cues
 - yields-to: none
+- inputs: emphasis marked `strong`, `b`, `em`, `i` or `mark` among its parent's own words, and the text colours on each ground; a script reads no emphasis a class gives another element
+- output: emphasis at its surroundings' size and colour, three text contrasts a ground at most
 - source: Atlassian, Applying typography, "Use text styles and font weights to draw attention … Use text size and color to differentiate between primary and secondary level content", and metric styles for a number in tiles (as read Oct 2026); Butterick, Practical Typography, "Point size", "use the subtlety that point-size adjustments offer … Start with a smaller increase"; NN/g, "Low-Contrast Text" (2015), size, position and padding before low contrast; NN/g, Gordon, "Visual Hierarchy in UX: Definition" (2021), "Use no more than 3 contrast variations for complex designs"; Butterick, Practical Typography, "Bold or italic", "if everything is emphasized, then nothing is emphasized"; strength: design-system guidance
 - era: timeless
 - owner: vault
@@ -279,6 +281,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: weight set
 - yields-to: vault.type-weight, level 2
+- inputs: the computed weights of the page's text; a script reads no weight's job, so the job of a third or fourth weight and a heading's weight are not judged
+- output: two to four weights, body text 400 under 18 px, emphasis 600–700
 - source: Atlassian, Applying typography, four weights, bold "sparingly", semibold "with caution" (as read Oct 2026); USWDS Font weight, "Most projects will use only 2-4 of these tokens"; GOV.UK font override classes, regular and bold only; Google Fonts Knowledge, semibold too weak for emphasis; strength: design-system guidance
 - era: timeless
 - owner: vault
@@ -345,7 +349,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: treatment
-- inputs: where the number sits (a column, table or list compared down; a value updating in place; running text; beside or in capitals), the script reading a number as a value where the whole text of its cell, live region or paragraph has 12 letters or fewer; the face's `tnum`, `lnum`, `pnum` and `onum`
+- inputs: where the number sits (a column, table or list compared down; a value updating in place; running text; beside or in capitals), the script reading a number as a value where the whole text of its cell, live region or paragraph has 12 letters or fewer, a list compared down not judged; the face's `tnum`, `lnum`, `pnum` and `onum`
 - output: compared or updating: `tabular-nums lining-nums`; running text: proportional (the face's default if proportional); beside or in capitals: lining; old-style only in lowercase running text; a face with no `tnum`: `vault.figure-face`
 - target: Set compared and updating numbers with `font-variant-numeric: tabular-nums lining-nums`, numbers in sentences proportional, and lining figures beside capitals.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
@@ -375,6 +379,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: font smoothing
 - yields-to: level 2
+- inputs: the text's ground and weight; a script reads neither the rules file's site-wide pick nor `-moz-osx-font-smoothing`, so those are not judged
+- output: greyscale smoothing on dark grounds, none on light-weight text on a light ground
 - source: MDN `font-smooth`, non-standard, macOS only, greyscale "for light text on dark backgrounds makes it look lighter" (20 Apr 2026); Latin, "5 keys to accessible web typography" (2019), "makes most sense for light text on a dark background … Don't misuse it just to make the text lighter"; Comeau, "A Modern CSS Reset" (3 Jun 2026), macOS Chrome and Safari "still use subpixel antialiasing by default", so site-wide; strength: platform guidance and practitioner writing
 - era: dated 2027-10-19
 - owner: vault
@@ -454,6 +460,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: font synthesis
 - yields-to: level 2
+- inputs: the faces the page loads, the text's language (`lang`); a script reads Chinese, Japanese and Korean by `lang`, so another script whose fonts lack bold or italic is not judged
+- output: no synthesised bold or slant; on text marked `zh`, `ja` or `ko`, `font-synthesis-weight` and `font-synthesis-style` `none`
 - source: CSS Fonts Level 4 §2.8 (16 Oct 2026): synthesis "does not meet the level of quality of a face designed for the purpose", and variable-font axes "do not count as font synthesis"; MDN, Variable fonts, "A note about font families, weights, and variants" (27 Feb 2026): load "the specific font files", since bold and italic designs "often include completely different characters"; MDN `font-synthesis` (27 Aug 2026): for logographic scripts synthesis "might impede the legibility or change the meaning of the text"; web-features `font-synthesis-weight` and `font-synthesis-style`, Baseline 2023, widely available 2025-09-27; strength: web platform standard and documentation
 - era: dated 2027-10-19
 - owner: vault
@@ -518,6 +526,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: font fallback stack
 - yields-to: level 2
+- inputs: each stack's last family; a script reads no face's kind or width, so whether the generic is of the chosen face's kind and a named fallback close to it is not judged
+- output: a stack ending in a generic family
 - source: CSS Fonts Level 4 §2.1 (16 Oct 2026): "Authors are encouraged to append a generic font family as a last alternative for improved robustness, and to use a more specific generic font family, if applicable"; MDN, Text styling fundamentals, "Font stacks" (27 Aug 2026): with no generic, a sans face falls back to the default serif, "usually Times New Roman"; web.dev, Learn CSS, "Typography": the generic "should be similar to your preferred fonts"; Latin, "Preloading fonts" (2019): a dissimilar fallback made "a jarring transition"; strength: web platform standard
 - era: timeless
 - owner: vault
@@ -661,12 +671,12 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - answered-by: script
 - writes: measure
 - yields-to: level 2
-- source: Baymard Institute, "Readability: The Optimal Line Length" (May 2022), body text 50–75, fatigue observed at 100+; WCAG 2.2 (2023) Understanding SC 1.4.8 (AAA, updated Sep 2026), "no more than 80 characters or glyphs"; Bringhurst via Rutter, webtypography.net 2.1.2, 45–75 "for a single-column page set in a serifed text face in a text size" and "For multiple column work, a better average is 40 to 50 characters"; Typography Handbook (updated for 2026), "For multi-column layouts, 40–50 CPL per column", and "On narrow viewports, let the measure reduce naturally with the viewport rather than enforcing a minimum"; USWDS Typography and measure tokens (updated May 2024), "Large text can have a shorter measure", measure 1 (about 45 characters) "for larger text (like a subheading or intro text)", and "Short passages can have measure outside the ideal range"; Butterick, Practical Typography, "Responsive web design": "Regardless of screen width, the optimal line length is still 45-90 characters"; strength: domain evidence under a WCAG 2.2 AAA ceiling
+- source: Baymard Institute, "Readability: The Optimal Line Length" (May 2022), body text 50–75 (the cap held here), fatigue observed at 100+; WCAG 2.2 (2023) Understanding SC 1.4.8 (AAA, updated Sep 2026), "no more than 80 characters or glyphs"; Bringhurst via Rutter, webtypography.net 2.1.2, 45–75 "for a single-column page set in a serifed text face in a text size" and "For multiple column work, a better average is 40 to 50 characters"; Typography Handbook (updated for 2026), "For multi-column layouts, 40–50 CPL per column", and "On narrow viewports, let the measure reduce naturally with the viewport rather than enforcing a minimum"; USWDS Typography and measure tokens (updated May 2024), "Most lines of text should be 45–90 characters" (the 45 floor, with webtypography.net's), "Large text can have a shorter measure", measure 1 (about 45 characters) "for larger text (like a subheading or intro text)", and "Short passages can have measure outside the ideal range"; Butterick, Practical Typography, "Responsive web design": "Regardless of screen width, the optimal line length is still 45-90 characters"; strength: domain evidence under a WCAG 2.2 AAA ceiling
 - era: timeless
 - owner: vault
 - stage: value
 - inputs: the text's role (body, large, short passage), its column count, whether the column already fills the viewport less its side gutters, the characters on each full line as set (check-measure.py), whether the text sits in a list or repeated blocks that leave a wide window's sides empty
-- output: body, one column: 50–75; body, one of several columns: 40–50; large text above body size: 75 at most, any shorter length allowed; short passage of three lines or fewer: WCAG's 80 at most, any shorter length allowed; any role whose column already fills the viewport less its gutters: the floor lifts, the ceiling holds; a list or repeated blocks that leave a wide window's sides empty: set in grid columns, or beside an index or pane, each column in its own range, never the whole layout narrowed to fix one line's length
+- output: body, one column: 45–75; body, one of several columns: 40–50; large text above body size: 75 at most, any shorter length allowed; short passage of three lines or fewer: WCAG's 80 at most, any shorter length allowed; any role whose column already fills the viewport less its gutters: the floor lifts, the ceiling holds; a list or repeated blocks that leave a wide window's sides empty: set in grid columns, or beside an index or pane, each column in its own range, never the whole layout narrowed to fix one line's length
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#line-length-by-role
 - ledger: LAY-46, LAY-47, LAY-48, TYS-56, TYS-60
@@ -682,6 +692,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: what the page's CSS sets as `max-width`, `max-inline-size` and `width` on each paragraph, article, main, section and `div` of text
+- output: a cap in `rem`, `em`, `ex` or `ch` → pass; another unit, or a fixed width with no cap → fail; whether a `ch` value was sized by counting characters is not read
 - target: Cap each text column with `max-inline-size` in rem, em, ex or ch, never a fixed `width` or px; size the value by counting the characters the real font sets (check-measure.py), not by trusting a `ch` value.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#cap-the-measure-in-a-font-relative-unit
@@ -713,7 +725,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: treatment
-- inputs: the viewport width, whether the table at its usual size is wider than the viewport, the dense role's size from `vault.type-size`
+- inputs: the viewport width, whether the table at its usual size is wider than the viewport, the dense role's size from `vault.type-size`; the script reads a size under 16 px as the smaller one, and does not judge whether a table has a lot of data or keeps its usual size when it has little
 - output: below GOV.UK's tablet width and wider than the viewport at its usual size: either the dense role's size or a condensed width (`vault.type-width`), not both, never under `vault.type-floor`; otherwise the table's usual size and width
 - target: On a phone, set a data-heavy table one step smaller (at the dense size) or in a condensed width, not both; leave a light table at its usual size.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
@@ -741,7 +753,8 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.text-style-count
 - applies-when: web-surface; all visible text on the page
 - question: Is every text style on the page (its face, size, weight and colour together) one of the site's named type-scale styles, with no one-off combination outside the scale and the lead or display sizes held to at most two elements a view?
-- answered-by: look
+- answered-by: builder
+- target: Set every text in one of the site's named type-scale styles (face, size, weight and colour together), with no one-off combination, and hold the lead and display sizes to at most two elements a view.
 - writes: text style set
 - yields-to: vault.face-roles, vault.weight-count, vault.text-steps, vault.heading-step, level 2
 - source: Apple HIG, Typography (alert date 16 Dec 2025), "Minimize the number of typefaces" and use the built-in text styles; GOV.UK Design System, Type scale (as read Nov 2026), "always start by using the existing typography styles. If you need to create a new style, align it with one of the points on the type scale", two of its eight points "Only used in exceptional circumstances"; GOV.UK Design System styles (as read Nov 2026), bold "sparingly", the lead paragraph "only use it once per page"; Android Developers, Material Design 3 in Compose (10 Nov 2026), "Your product will likely not need all 15 default styles from the Material Design type scale"; USWDS Typography (2024), other sizes "sparingly"; NN/g, Gordon, "Visual Hierarchy in UX" (2021), "Use no more than 3 sizes" and "Limit how many elements are big to a maximum of 2"; NN/g, Nielsen, homepage guideline 63 (2001), "Limit font styles and other text formatting"; Polaris, Using type (2024), the same body size everywhere hides key elements; strength: design-system and expert guidance, no study sets a count
@@ -794,7 +807,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: treatment
-- inputs: the body size, the page's job (reading, service or tool page; long page of many sections), the heading's level, the scale's steps from `vault.type-scale`
+- inputs: the body size, the page's job (reading, service or tool page; long page of many sections), the heading's level, the scale's steps from `vault.type-scale`; the script judges the order of the levels and their floor, not which step each takes
 - output: page title the step nearest 2 × body, or nearest 2.5 × on a long page of many sections; each lower level a step down, or the same size and lighter; the lowest at body size and bold
 - target: Give the page title about twice the body size, or two and a half times on a long page; set each lower level a step smaller, or as large and lighter than the level above, the lowest the body's size in bold; never set a heading smaller than its text.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
@@ -835,7 +848,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.display-step
 - applies-when: web-surface; all text larger than the page title's heading size
 - question: Is text larger than a page title's size kept to one text in a hero, page header or full-width banner, never inside a card or other container, nor on a page whose job is a form, a list or a tool, leaving aside big type that its direction card, or the brief for this one design, sets it to show, as in a style tile's type specimen?
-- answered-by: look
+- answered-by: builder
 - writes: display size use
 - yields-to: vault.brand-layer, vault.emphasis-cues, vault.text-style-count, level 2
 - source: IBM Carbon, Type sets (29 Sep 2026), display styles: "Do not use these styles inside a container", and Style strategies (as read Dec 2026), "Home pages and page headers or banners are two possibilities"; GOV.UK Design System, Type scale (as read Dec 2026), its 80 px point "Only used in exceptional circumstances"; Wear OS, Apply typography (27 Nov 2025), "short, highly glanceable hero information, significant metrics, confidence or expressive brand moments"; Red Hat, Choosing type (as read Dec 2026), "extremely limited use of extra large heading sizes"; strength: design-system guidance
@@ -934,7 +947,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - era: timeless
 - owner: vault
 - stage: treatment
-- inputs: the heading's desktop size as a multiple of the body size
+- inputs: the heading's desktop size as a multiple of the body size; the script judges that each comes down and in what order, not by which ratio
 - output: phone size about 0.67 × desktop for a heading of 2.5 × body or more, 0.75 × at about 2 ×, 0.87 × at about 1.25 ×, unchanged at body size; or `vault.type-scale`'s phone ratio
 - target: Bring large headings down on a phone, about a third off the largest and little off the smallest, keeping their order.
 - script: check-style.py <page> --out <dir> [--brief kind=<app or site>]
@@ -1157,7 +1170,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 ### vault.wordmark-legible
 - applies-when: identity or web-surface; every wordmark drawn, chosen or resized in the round
 - question: Can someone who has never met the name read every letter of the wordmark at the smallest size it is shown, whatever its style?
-- answered-by: look
+- answered-by: builder
 - writes: wordmark legibility
 - yields-to: vault.logo-unchanged, level 2
 - source: Whitenton, NN/g, "Website Logo Placement for Maximum Brand Recall" (21 Feb 2016), hotel names "written in difficult-to-decipher script were much less likely to be remembered at all", noticed while preparing a study and given without figures; Google Fonts Knowledge, "A checklist for choosing type" (as read Dec 2026), an elaborate script "might look great for a brand's logo"; asking that every letter be read at the smallest size is the house's reading; strength: expert observation

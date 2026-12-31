@@ -1,4 +1,6 @@
+import base64
 import concurrent.futures
+import hashlib
 import json
 import os
 import sys
@@ -36,23 +38,51 @@ RUNS = (
     "sixth-route",
     "details-closed",
     "details-open",
+    "details-nested",
+    "details-opening",
+    "details-refuses",
     "details-route",
+    "delegated-table",
+    "delegated-pane",
+    "delegated-tests",
+    "delegated-menu",
+    "delegated-above",
+    "delegated-leaves",
+    "delegated-reads",
+    "delegated-logger",
+    "delegated-within",
+    "delegated-back",
+    "delegated-redrawn",
+    "delegated-guard",
+    "delegated-guard-buttons",
+    "delegated-guard-nested",
+    "delegated-guard-empties",
+    "delegated-guard-moves",
+    "delegated-guard-em",
+    "delegated-guard-child",
+    "delegated-guard-select",
 )
-SERVED = ("held", "late", "tall", "idle-listener")
+SERVED = ("held", "late", "tall", "idle-listener", "delegated-guard-socket")
 PARALLEL = 4  # guess, #863
 REVIEWS_S = 3  # guess, #863
 SLOW_PAGE_S = 7  # guess, #863
 SCRATCH = tempfile.TemporaryDirectory()
-DONE = {}
+DONE = child.Fetched(
+    lambda name: check_served(name) if name in SERVED else check(name),
+    (*SERVED, *RUNS),
+)
 LOADS = {}
+SENT = {}
+TEXT_OPCODE = 0x1
 
 
 def setUpModule():
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
-        served = pool.map(check_served, SERVED)
-        read = pool.map(check, RUNS)
-        DONE.update(zip(SERVED, served, strict=True))
-        DONE.update(zip(RUNS, read, strict=True))
+        ahead, runs = child.wanted(SERVED), child.wanted(RUNS)
+        served = pool.map(check_served, ahead)
+        read = pool.map(check, runs)
+        DONE.update(zip(ahead, served, strict=True))
+        DONE.update(zip(runs, read, strict=True))
 
 
 def tearDownModule():
@@ -79,13 +109,15 @@ def check(name, folder=FIXTURES):
 
 
 def check_served(name):
-    loads, over = [], threading.Event()
+    loads, sent, over = [], [], threading.Event()
 
     class Handler(localhost.QuietFiles):
         def do_GET(self):  # noqa: N802
             if self.path == f"/{name}.html":
                 loads.append(self.path)
-            if self.path == "/reviews":
+            if self.path == "/socket":
+                self.socket()
+            elif self.path == "/reviews":
                 time.sleep(REVIEWS_S)
                 self.answer(b"Four new reviews")
             elif self.path == "/loads":
@@ -100,6 +132,26 @@ def check_served(name):
             else:
                 super().do_GET()
 
+        def socket(self):
+            # The handshake: https://www.rfc-editor.org/rfc/rfc6455#section-4.2.2
+            key = self.headers["Sec-WebSocket-Key"]
+            accept = hashlib.sha1(
+                (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()
+            ).digest()
+            self.protocol_version = "HTTP/1.1"
+            self.send_response(101)
+            self.send_header("Upgrade", "websocket")
+            self.send_header("Connection", "Upgrade")
+            self.send_header("Sec-WebSocket-Accept", base64.b64encode(accept).decode())
+            self.end_headers()
+            self.close_connection = True
+            # A short masked frame: https://www.rfc-editor.org/rfc/rfc6455#section-5.2
+            while len(head := self.rfile.read(2)) == 2:
+                size = head[1] & 0x7F
+                self.rfile.read(4 + size)
+                if head[0] & 0x0F == TEXT_OPCODE:
+                    sent.append(size)
+
         def answer(self, first, late=b""):
             self.send_response(200)
             self.send_header("Content-Length", str(len(first + late)))
@@ -113,6 +165,7 @@ def check_served(name):
         done = check(name, host)
         over.set()
     LOADS[name] = len(loads)
+    SENT[name] = set(sent)
     return done
 
 
@@ -135,7 +188,15 @@ class StaticPill(unittest.TestCase):
     def test_the_answers_file_keeps_its_keys_in_order(self):
         self.assertEqual(
             list(self.found),
-            ["url", "run_at", "viewports", "unread_stylesheets", "answers", "parts"],
+            [
+                "url",
+                "run_at",
+                "viewports",
+                "unread_stylesheets",
+                "unopened",
+                "answers",
+                "parts",
+            ],
         )
 
     def test_one_tap_target_each_passes(self):
@@ -343,16 +404,210 @@ class ClickableCard(unittest.TestCase):
         )
 
 
-class ClosedDetails(unittest.TestCase):  # #869
-    def test_a_link_in_a_closed_details_is_no_part(self):
+class Delegated(unittest.TestCase):  # #925
+    def actable(self, name):
+        code, out, err, found, _ = DONE[name]
+        self.assertEqual(code, 0, out + err)
+        return {p["text"]: p["actable"] for p in found["parts"]}
+
+    def test_a_button_in_a_row_a_table_s_listener_acts_on_fails(self):
+        code, out, err, found, _ = DONE["delegated-table"]
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(
+            faults(found),
+            [
+                (
+                    'p3 (button, "Delete")',
+                    'is nested inside p2 (click handler on tr, "Hostel A Delete")',
+                    ["desktop", "phone"],
+                )
+            ],
+        )
+
+    def test_a_pane_s_rows_can_be_acted_on_and_its_boxes_cannot(self):
+        self.assertEqual(
+            self.actable("delegated-pane"),
+            {
+                "Hostel A": True,
+                "Hostel B": True,
+                "Add a hostel": True,
+                "Breakfast is included.": False,
+                "Open every day": False,
+            },
+        )
+
+    def test_each_kind_of_test_a_handler_above_makes_counts(self):
+        self.assertEqual(
+            self.actable("delegated-tests"),
+            dict.fromkeys(
+                [
+                    "Closest",
+                    "Dataset",
+                    "Class list",
+                    "Matches",
+                    "Get attribute",
+                    "Has attribute",
+                    "Async",
+                    "Add a hostel",
+                ],
+                True,
+            ),
+        )
+
+    def test_a_menu_an_outside_click_closes_is_no_part(self):
+        self.assertEqual(
+            self.actable("delegated-menu"), {"Rooms": True, "Book a bed": True}
+        )
+
+    def test_what_a_handler_matches_above_its_own_listener_is_not_acted_on(self):
+        self.assertEqual(
+            self.actable("delegated-above"),
+            {"on the map": True, "Book a bed": True},
+        )
+
+    def test_a_child_a_listener_reads_wherever_the_click_is_is_no_part(self):
+        self.assertEqual(
+            self.actable("delegated-reads"),
+            {"Hostel A Beach": True, "Add a hostel": True},
+        )
+
+    def test_reading_an_element_s_class_or_id_is_no_test_of_it(self):
+        self.assertEqual(
+            self.actable("delegated-logger"),
+            {"Breakfast is included.": False, "Add a hostel": True},
+        )
+
+    def test_a_selector_reaching_into_a_row_makes_only_the_row_a_part(self):
+        self.assertEqual(
+            self.actable("delegated-within"),
+            {"Hostel A Beach": True, "Add a hostel": True},
+        )
+
+    def test_a_handler_that_goes_back_leaves_the_map_whole(self):
+        self.assertEqual(
+            self.actable("delegated-back"),
+            dict.fromkeys(["Back", "Earlier", "Hostel A", "Add a hostel"], True),
+        )
+
+    def test_rows_a_handler_draws_anew_are_still_found(self):
+        self.assertEqual(
+            self.actable("delegated-redrawn"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Add a hostel"], True),
+        )
+
+    def test_a_handler_that_navigates_leaves_the_map_whole_and_unclicked(self):
+        self.assertEqual(
+            self.actable("delegated-leaves"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Elsewhere", "Add a hostel"], True),
+        )
+        *_, out = DONE["delegated-leaves"]
+        for width in ("desktop", "phone"):
+            with Image.open(os.path.join(out, f"key-{width}.png")) as png:
+                drawn = {c for _, c in png.convert("RGB").getcolors(1 << 24)}
+            self.assertNotIn((0, 200, 83), drawn, width)
+
+    def test_pointer_rows_behind_a_guard_on_their_list_are_parts(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard"),
+            {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
+        )
+
+    def test_a_button_in_a_row_behind_a_guard_fails(self):  # #1032
+        code, out, err, found, _ = DONE["delegated-guard-buttons"]
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(
+            [(subject, detail.split(" (")[0]) for subject, detail, _ in faults(found)],
+            [
+                ('p2 (button, "Delete")', "is nested inside p1"),
+                ('p4 (button, "Delete")', "is nested inside p3"),
+            ],
+        )
+
+    def test_rows_behind_two_guards_are_parts_and_neither_wrapper_is(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard-nested"),
+            {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
+        )
+
+    def test_a_handler_is_stopped_on_a_pointer_row_behind_a_guard(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard-empties"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_a_row_a_handler_moves_keeps_its_path(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard-moves"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_what_is_in_a_row_is_probed_before_its_handler_removes_it(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard-em"), {"Save": True, "Add a hostel": True}
+        )
+
+    def test_a_child_read_from_its_wrapper_is_no_part(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard-child"),
+            {"Beach Hostel A": True, "Add a hostel": True},
+        )
+
+    def test_rows_a_handler_compares_with_each_other_stay_parts(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard-select"),
+            {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
+        )
+
+    def test_a_handler_that_runs_on_sends_nothing_over_an_open_socket(self):  # #1032
+        code, out, err, _, _ = DONE["delegated-guard-socket"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(SENT["delegated-guard-socket"], {len("up")})
+
+
+class ClosedDetails(unittest.TestCase):  # #927
+    def test_a_link_in_a_closed_details_is_a_part_drawn_in_a_key_image_of_its_own(self):
         code, out, err, found, folder = DONE["details-closed"]
         self.assertEqual(code, 0, out + err)
         self.assertEqual(
-            found["answers"]["vault.one-target"], {"answer": "pass", "faults": []}
+            sorted(by_text(found)), ["How to do it", "Wall slide", "Watch"]
         )
-        self.assertEqual(list(by_text(found)), ["How to do it", "Wall slide"])
+        self.assertEqual(found["answers"]["vault.one-target"]["answer"], "pass")
+        watch = by_text(found)["Watch"]
+        self.assertTrue(watch["actable"])
         with open(os.path.join(folder, "key.txt"), encoding="utf8") as fh:
-            self.assertNotIn("Watch", fh.read())
+            key = fh.read()
+        for width in ("desktop", "phone"):
+            image = watch["at"][width]["image"]
+            self.assertIn(image, key)
+            with Image.open(os.path.join(folder, image)) as png:
+                self.assertIn(
+                    (224, 0, 122),
+                    {c for _, c in png.convert("RGB").getcolors(1 << 24)},
+                    width,
+                )
+
+    def test_what_opening_draws_outside_and_what_fades_in_inside_leave_the_map_whole(
+        self,
+    ):
+        code, out, err, found, _ = DONE["details-opening"]
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("Show the season", by_text(found))
+        self.assertIn("Next season", by_text(found))
+        week = by_text(found)["A week for six nights"]
+        self.assertIn("button.bar", str(week["at"]["desktop"]["taken_by"]))
+
+    def test_a_details_the_page_shuts_again_is_named_unopened(self):
+        code, out, err, found, _ = DONE["details-refuses"]
+        self.assertEqual(code, 0, out + err)
+        self.assertIn("was shut or hidden", str(found["unopened"]), out + err)
+
+    def test_two_actions_in_a_closed_details_fail_one_target(self):
+        code, out, err, found, _ = DONE["details-nested"]
+        self.assertEqual(code, 1, out + err)
+        [(subject, detail, at)] = faults(found)
+        self.assertIn('(button, "Keep it")', subject)
+        self.assertIn("is nested inside", detail)
+        self.assertEqual(at, ["desktop", "phone"])
 
     def test_a_link_in_an_open_details_is_a_part(self):
         code, out, err, found, _ = DONE["details-open"]

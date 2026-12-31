@@ -131,6 +131,10 @@ def page(**over):
         requested=[],
         footer=[["Cookies", "/cookies"]],
         banner=False,
+        boxes=[],
+        dev=[],
+        transfers=[],
+        refused=[],
     )
     return {**base, **copy.deepcopy(over)}
 
@@ -188,7 +192,9 @@ class FixturePages(unittest.TestCase):
             "vault.small-caps": "font-synthesis-small-caps",
             "vault.font-features": "ss05",
             "vault.figure-face": "'204'",
-            "vault.type-axes": "flex.woff",
+            "vault.type-axes": "flex.woff2",
+            "vault.image-space": "icon.png",
+            "vault.page-weight": "plain.ttf",
             "vault.icon-vector": "icon.png",
             "vault.cookie-banner": "_ga",
             "vault.font-preload": "no crossorigin",
@@ -205,7 +211,7 @@ class FixturePages(unittest.TestCase):
         fonts = {os.path.basename(src): f for src, f in got["fonts"].items()}
         self.assertEqual(fonts["good.woff2"]["features"], ["c2sc", "smcp", "ss01"])
         self.assertEqual(fonts["plain.ttf"]["postscript"], "NetPlain-Regular")
-        self.assertEqual(list(fonts["flex.woff"]["axes"]), ["wght", "opsz"])
+        self.assertEqual(list(fonts["flex.woff2"]["axes"]), ["wght", "opsz"])
 
     def test_without_a_declaration_the_cookie_banner_is_not_judged(self):
         with tempfile.TemporaryDirectory() as out:
@@ -498,6 +504,8 @@ class WebPages(unittest.TestCase):
         self.assertEqual(got.pop("vault.cookie-banner")["answer"], "pass")
         for record in ("vault.icon-vector", "vault.font-preload"):
             self.assertEqual(got.pop(record)["answer"], "no match")
+        self.assertEqual(got.pop("vault.image-space")["answer"], "no match")
+        self.assertEqual(got.pop("vault.page-weight")["answer"], "pass")
         for record, finding in got.items():
             with self.subTest(record=record):
                 self.assertEqual(finding["answer"], "not judged", finding)
@@ -529,6 +537,18 @@ class WebPages(unittest.TestCase):
         self.assertEqual(
             [m["where"] for m in got["misses"]], ["Subset 400 normal condensed"], got
         )
+
+
+class Redrawn(unittest.TestCase):
+    def test_text_gone_before_its_font_is_asked_is_a_browser_error_901(self):
+        from playwright.sync_api import Error
+
+        with load.runner.chromium() as browser:
+            page = browser.new_page()
+            page.set_content("<p data-n=0>kept</p>")
+            cdp = page.context.new_cdp_session(page)
+            with self.assertRaisesRegex(Error, "redrew its text"):
+                load._platform_fonts(cdp, "data-n", 2)
 
 
 class Arguments(unittest.TestCase):
@@ -665,7 +685,7 @@ class Distinct(unittest.TestCase):
         self.assertEqual(answer(self._with(None), self.R), "not judged")
 
 
-# measured: Net Near's I/l reading in playwright 1.61.0's Chromium, #689
+# measured: Net Near's I/l reading in playwright 1.66.1's Chromium, #689, #984
 NEAR_IL = 0.078125
 
 
@@ -1112,4 +1132,4 @@ class FontFile(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

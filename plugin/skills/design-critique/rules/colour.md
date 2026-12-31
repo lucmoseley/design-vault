@@ -20,7 +20,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.colour-look
 - applies-when: web-surface; every state, error, required field, selected option, chart series or other meaning shown in colour, links inside a line of text, a hover tint and a press's darker fill aside
 - question: Is every meaning colour carries also carried by text, an icon, a shape or a position, so a visitor who cannot tell the colours apart still gets it?
-- answered-by: look
+- answered-by: builder
 - writes: colour signal
 - yields-to: vault.colour-script
 - source: WCAG 2.2 success criterion 1.4.1 Use of Color, and its Understanding page (source changed 16 Nov 2026); strength: WCAG 2.2 A
@@ -65,7 +65,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.render-palette-look
 - applies-when: brand-art; every render whose brief rules a palette
 - question: Leaving aside its shadows, its glints and the soft blends between two ruled colours, does the bulk of the render read as the colours the brief rules, and does every ruled colour appear in it?
-- answered-by: look
+- answered-by: builder
 - writes: palette
 - yields-to: vault.palette-roles, level 2
 - source: #338's research (docs/research/render-palette-plain-area.md §1): each pixel's distance to its nearest palette colour is the published measure (Lin & Hanrahan 2013), read in both directions, every image colour near a palette colour and every palette colour present (Aharoni et al. 2025); no study, standard or brand tool sets how much of a render may stray, and a render that kept its palette failed every strict line on its shading, so where the bulk ends is the critic's judgement, no number having been found (#339 closed not planned; #350 ruled no look test); strength: published research for what to look at, the critic's judgement for the line
@@ -171,6 +171,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.body-ink
 - applies-when: web-surface; body text on a light ground
+- inputs: the ground's lightness, the text's role
+- output: text declared `secondary-text` is left to `vault.text-steps`. The script does not judge the 12:1
 - question: Is body text on a light ground a near-black or dark grey at 7:1 or more against its ground, about 12:1 where the brand allows, rather than a mid grey?
 - answered-by: script
 - writes: body text colour
@@ -186,7 +188,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.text-steps
 - applies-when: web-surface; every ground that holds text
-- question: Does each ground hold at most two readable text colours, primary about 12:1 and secondary 4.5:1 or more, each a solid colour measured on that ground, plus a defined placeholder colour at 4.5:1 and a defined disabled colour, with further rank carried by weight, size and space rather than a third grey?
+- question: Does each ground hold at most two readable text colours, primary about 12:1 and secondary 4.5:1 or more, a status or link hue aside, each a solid colour measured on that ground, plus a defined placeholder colour at 4.5:1 and a defined disabled colour, with further rank carried by weight, size and space rather than a third grey?
 - answered-by: script
 - writes: text colour steps
 - yields-to: level 2
@@ -195,7 +197,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: value
 - inputs: the grounds that hold text, the text's role (primary, secondary, placeholder, disabled)
-- output: per ground, primary about 12:1 and secondary 4.5:1 or more, both solid; placeholder 4.5:1 or more; disabled defined, free of the contrast floor and may be an opacity; a third readable grey is refused, and its rank goes to weight, size or space
+- output: per ground, primary about 12:1 and secondary 4.5:1 or more, both solid; placeholder 4.5:1 or more; disabled defined, free of the contrast floor and may be an opacity; a third readable grey is refused, and its rank goes to weight, size or space. The script counts greys (OKLCH chroma under 0.05), a disabled control and its label left out; it judges neither the 12:1 nor the placeholder and disabled colours
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#two-text-colours-per-ground
 - ledger: COL-18, TYS-27
@@ -212,7 +214,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: value
 - inputs: the ground's colour, the text's role and size
-- output: primary off-white at about 10:1 (never pure #FFF on #000); secondary 7:1 or more under 24 px (18.66 px bold), 4.5:1 at or above; status carried by a border, icon or chip with off-white text
+- output: primary off-white at about 10:1 (never pure #FFF on #000); secondary 7:1 or more under 24 px (18.66 px bold), 4.5:1 at or above; status carried by a border, icon or chip with off-white text. The script judges neither the 10:1 nor that the border, icon or chip is there
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#text-on-a-dark-ground
 - ledger: COL-52
@@ -237,6 +239,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.dark-ground
 - applies-when: web-surface; the base ground of a dark theme or a dark section
+- inputs: the ground's lightness, whether the page holds a video
+- output: the script takes pure black on a page with a video as a media view; it does not tell a slide view
 - question: Is each dark base ground a near-black, OKLCH lightness about 0.18–0.22 (#121212 to #1a1a1a as a pure grey), rather than pure black, save a slide or media view watched in a dim room, which may take black?
 - answered-by: script
 - writes: dark ground lightness
@@ -268,6 +272,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.image-fallback-colour
 - applies-when: web-surface; every element that sets text over a background image
+- inputs: the fallback colour, the text's colour, size and weight
+- output: the text floor of `vault.contrast` on the fallback, the image blocked; the script does not judge an image drawn by a pseudo-element or an `img` behind the text
 - question: Does every element that sets text over a background image also set a background-color beneath the image that holds the text's contrast if the image does not load?
 - answered-by: script
 - writes: fallback colour under a background image
@@ -283,6 +289,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.color-scheme
 - applies-when: web-surface; the page's root and head
+- inputs: the root's color-scheme, the meta tag, the ground under each scheme
+- output: the script takes the schemes a page styles from the ground it draws under each, and reads "before any CSS" as no filled `style` or stylesheet link ahead of the meta
 - question: Does the page declare `color-scheme` on `:root`, naming each scheme it styles (`light`, `dark` or both), with a matching color-scheme meta tag in the head before any CSS?
 - answered-by: script
 - writes: color-scheme
@@ -347,7 +355,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.vibrating-edge
 - applies-when: any; every edge where two saturated colours of strongly different hue touch: a coloured button on a coloured ground, coloured text on a coloured field, a logo colour on a brand field
 - question: Where two saturated colours of strongly different hue touch below a contrast ratio of 3:1, with no white or black between them, does their edge, seen rendered, hold still rather than shimmer or seem to float?
-- answered-by: look
+- answered-by: builder
 - writes: adjacent saturated pair
 - yields-to: level 2
 - source: MDN, "Colors and luminance", working with blue (as read Oct 2026): "a pure red and a pure blue color that are immediately adjacent and touching may 'shimmer'"; Adobe Spectrum, "Using color": colours with "a high degree of hue contrast with near-equal saturation or lightness" create "a visual illusion of depth or vibration (chromostereopsis)", and "Use static white or static black components instead of colored components on top of color or image backgrounds"; a pair at 3:1 or more has a clear lightness edge and is not judged, and below it the pair is looked at rendered, as docs/research/brand-palette.md §1.2 says, since no source gives the gap where vibration stops (its Gaps 2); strength: platform documentation and design-system guidance
@@ -362,7 +370,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.imagery-colour
 - applies-when: web-surface; every part on or beside a photograph or artwork: a hero's text and buttons, a card over its image, a section beside its illustration
 - question: Do the colours of parts near a photograph or artwork sit with it, accents drawn from the image or checked beside it, while controls over a colourful image stay neutral or clearly apart from its colours?
-- answered-by: look
+- answered-by: builder
 - writes: colour near imagery
 - yields-to: vault.logo-anchors, vault.palette-roles, level 2
 - source: Apple Human Interface Guidelines, Color, best practices (changed Dec 2025): "Consider how artwork and translucency affect nearby colors", and "Avoid using similar colors in control labels if your app has a colorful background"; material-components-android, Color, content-based dynamic colour (as read Oct 2026): a scheme derived from in-app content "such as album artwork, a brand logo, or a video tile"; the founder on lucmoseley/mmm-infra#8, "it's hard to choose the right colors before having the right photograph ... it's also hard to choose the right photo before having the right colour palette" (docs/research/past-design-rejections.md B11); strength: design-system guidance
@@ -483,7 +491,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: value
 - inputs: whether text sits on the image; the wash alpha at which the worst image the slot can hold clears the text floor under the text
-- output: no text: any alpha under 0.9; text: that clearing alpha where it is under 0.9; 0.9 or more needed: move the text off the image or set it on a panel per vault.photo-text-fix
+- output: no text: any alpha under 0.9; text: that clearing alpha where it is under 0.9; 0.9 or more needed: move the text off the image or set it on a panel per vault.photo-text-fix. The script judges neither the clearing alpha, a pseudo-element's wash, nor where the text sits
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#washes-over-a-background-image
 - ledger: COL-13
@@ -492,7 +500,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.gradient-function
 - applies-when: web-surface; every gradient, glow or pattern drawn behind content, and every blurred or glowing orb wherever it sits
 - question: Does every gradient, glow or pattern behind content, and every blurred or glowing orb drawn as an object, do one job (a scrim under text on an image, a light or depth cue on a raised surface, a brand ground where vault.tone-colour-share lets the surface go committed, an ambient pattern on a message or promotional area, a chart or progress ring), with none behind a region visitors work in, per vault.decoration-place?
-- answered-by: look
+- answered-by: builder
 - writes: gradient use
 - yields-to: vault.gradient-place, vault.decoration-place, vault.brand-layer, vault.ai-look
 - source: Atlassian Design, Illustrations, Ambient pattern, "Use patterns for messages or promotional areas that need visual interest but don't require a specific conceptual image" (as read Nov 2026); Krehel, "Understanding gradients" (as read Nov 2026), radial "for glows, backgrounds or depth lighting", conic "for charts, rings"; NN/g, "Text Over Images" (updated 13 Jan 2026), a fade under text; impeccable 4.5.0 `quieter.md`, "Remove decorative elements: Gradients, shadows, patterns, textures that don't serve purpose", and engine 0.1.11 rules radial-halo and radial-spotlight-glow; Hallmark `sloplint.mjs` gate 29 (`check29Glow`), a blurred orb over 40 px; strength: design-system guidance, and a lint gate for the orb
@@ -506,6 +514,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.gradient-place
 - applies-when: web-surface; every gradient, glow or pattern drawn behind content
+- inputs: what each gradient sits behind, the declared hero, each text shadow
+- output: the script reads a part visitors work in by its tag or role and a glow as a blurred shadow with no offset; it does not judge a gradient on a pseudo-element or a sibling laid behind
 - question: Is no gradient drawn behind a form, table, grid, list box or field, no radial gradient behind the hero, and no text given a glow?
 - answered-by: script
 - writes: gradient use
@@ -522,6 +532,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.gradient-text
 - applies-when: web-surface; every heading or run of text filled with a gradient through `background-clip: text`
+- inputs: whether the gradient clips to text; whether the word is declared `brand-fill`
+- output: the script takes a word declared `brand-fill` as the one earned back, and judges neither its weakest stop nor its forced-colours `color`
 - question: Is text given emphasis by weight, size or one solid colour rather than a gradient fill, save a display word in the brand layer that the brief or a direction card earns back, which then clears the text floor at its weakest stop against the ground and keeps a solid `color` under forced colours?
 - answered-by: script
 - writes: gradient text fill
@@ -547,7 +559,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 - owner: vault
 - stage: treatment
 - inputs: the hue difference between the stops; whether the middle must keep its chroma; whether a browser older than Baseline 2024 must see the same blend
-- output: one hue family, or toward white or black: `in oklab`; hues far apart with a vivid middle: `in oklch`, checked for colours no stop names; a spectrum on purpose: `in oklch longer hue`; any `in` gradient: the same gradient declared first without `in`, or with in-between stops computed in Oklab where an older browser must match
+- output: one hue family, or toward white or black: `in oklab`; hues far apart with a vivid middle: `in oklch`, checked for colours no stop names; a spectrum on purpose: `in oklch longer hue`; any `in` gradient: the same gradient declared first without `in`, or with in-between stops computed in Oklab where an older browser must match. The script leaves out stops under ΔE00 2, one token by `vault.colour-distance`, and judges no difference above that, the plain declaration, a spectrum on purpose, or a gradient on a pseudo-element, border or mask
 - target: Write each gradient `in oklab`, or `in oklch` where its hues sit far apart, after a plain fallback declaration.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/grounds-and-gradients.md#how-a-gradient-blends
@@ -571,6 +583,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.gradient-kind
 - applies-when: web-surface; every gradient background
+- inputs: each gradient's kind and what it sits on; the declared `brand-fill` and `chart`; a `progress`, `meter` or `img` role; a round box
+- output: the script takes a repeating gradient on a `brand-fill` part as the brand's own; it judges neither a scrim's direction nor whether a radial gradient reads as one light source
 - question: Does each gradient's kind follow its job, linear for a scrim (running toward where the text sits), radial for one light source or depth on a surface, conic for a chart, ring or progress mark, and repeating only for a stripe or pattern the brand owns?
 - answered-by: script
 - writes: gradient kind
@@ -602,6 +616,8 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 
 ### vault.heading-fill
 - applies-when: web-surface; every heading
+- inputs: each heading's background colour, image, size and clip
+- output: the script takes a sized background as a drawn rule and one clipped to text as the text's fill; it does not judge a pseudo-element's fill
 - question: Is every heading drawn with no background fill?
 - answered-by: script
 - writes: heading fill
@@ -774,7 +790,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.yellow-accent
 - applies-when: any; every yellow or amber used as an accent
 - question: Does each yellow or amber accent still read as yellow, with none darkened to a brown or olive so it can serve as text, an icon or a thin line on a light ground?
-- answered-by: look
+- answered-by: builder
 - writes: yellow accent
 - yields-to: vault.contrast, vault.logo-anchors, level 2
 - source: Atlassian, Accents (as read Dec 2026): yellow "can appear more like brown", its tokens "become brown to meet contrast requirements"; Radix Colors, Understanding the scale (as read Dec 2026): yellow and amber solid steps "are designed for dark foreground text"; strength: design-system guidance
@@ -988,7 +1004,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.text-accent
 - applies-when: web-surface; every piece of coloured text that carries no meaning by its colour, so not a link, a control, a status, a category or a chart label
 - question: Is such coloured text kept to one hue across the page, on a whole heading, eyebrow or short line of its own, never on part of a line, and never in the colour the page gives its links or text buttons?
-- answered-by: look
+- answered-by: builder
 - writes: accent colour in text
 - yields-to: vault.emphasis-cue, vault.gradient-text, vault.logo-anchors, level 2
 - source: Butterick, Practical Typography, "Color" (as read Dec 2026): "less color is more effective. When everything is emphasized, nothing is emphasized", and colour on "non-clickable text" "may confuse readers"; Typography Handbook (2026): "One strong accent, used sparingly, works harder than five"; Apple HIG Color (16 Dec 2025): a brand colour that marks a button is "confusing" on "noninteractive text"; strength: design-system guidance
@@ -1021,7 +1037,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.category-colour
 - applies-when: web-surface; every view whose items (tags, cards, events, content types) are coloured by category
 - question: Does the colour help a visitor find or group items across the view, with each category in one colour everywhere, its name written on or beside it, and no category in a colour the page gives a status or its main action?
-- answered-by: look
+- answered-by: builder
 - writes: category colour
 - yields-to: vault.colour-distance, vault.carry-status, vault.badge-kind, level 2
 - source: Atlassian, Accents (as read Dec 2026): accents "don't communicate any specific meaning", serve "experiences where color helps categorize content", and never stand for "information, warning, or success"; Atlassian, Object (as read Dec 2026): each content type "has an assigned color to help people identify the content type faster"; strength: design-system guidance
@@ -1054,7 +1070,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.badge-colour
 - applies-when: web-surface; every badge, status label and tag that is not a control
 - question: Does each badge or label take its colour from what it says: a status its status colour, a count that needs the visitor now the one bold fill, a "new" or offer label one accent kept for that, and any other label neutral grey?
-- answered-by: look
+- answered-by: builder
 - writes: badge colour
 - yields-to: vault.carry-status, vault.category-colour, vault.tag-fill, level 2
 - source: Atlassian, Badge and Lozenge (as read Dec 2026): "Use the correct semantic color for your use case", and "Don't use accents when the label has semantic meaning"; its bold danger badge is for "unread notification counts"; Atlassian, Color: discovery for "something new", neutral for secondary elements; strength: design-system guidance
@@ -1103,7 +1119,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.icon-hue
 - applies-when: web-surface; every interface icon, save a logo, a flag, a rating star and a file-type icon with colours of its own
 - question: Does each icon beside a label take the label's colour or a lighter step of it, and each icon alone a text colour, any other colour marking its status, its selected state, its category or the page's main action?
-- answered-by: look
+- answered-by: builder
 - writes: icon colour
 - yields-to: vault.icon-prominence, vault.status-hue, vault.category-colour, vault.nav-colours, vault.contrast-ladder, level 2
 - source: Carbon, Icons usage (as read Dec 2026): "Do match your icon color with your text color when pairing them"; USWDS, Icon (as read Dec 2026): "the color of the icon will be the text color of its parent element"; Apple HIG Sidebars (8 Jun 2026): icon colours "serve a clear purpose"; strength: design-system guidance
@@ -1119,7 +1135,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.meter-colour
 - applies-when: web-surface; every meter, gauge and capacity bar, a bar that shows a task's progress aside
 - question: Does each meter's fill suit the value it shows, in one steady colour at an ordinary level and in a warning or error colour only at one that needs the visitor (nearly full, too low), with the value also shown by the fill's length and a figure or word, and a spectrum only on a scale whose hues mean something, such as temperature?
-- answered-by: look
+- answered-by: builder
 - writes: meter fill colour
 - yields-to: vault.colour-look, vault.icon-level, vault.rating-star, level 2
 - source: Apple HIG Gauges (23 Sep 2022): "you can change the fill color when the current value reaches certain levels, such as very low, very high", and a red-to-blue gradient for "temperatures that range from hot to cold"; MDN `meter` (as read Dec 2026), whose `low`, `high` and `optimum` let the browser "color the meter's bar differently"; WCAG 2.2 success criterion 1.4.1 Use of Color; strength: design-system guidance
@@ -1134,7 +1150,7 @@ The palette and how colour is used: its roles and distances, logo anchors, tints
 ### vault.nav-colours
 - applies-when: web-surface; every navigation bar, rail and sidebar, a call-to-action button in it aside
 - question: Do the navigation's labels and icons use two colours at most, one at rest and one for the current item, any further colour kept to a badge or to a single icon it sets apart for a reason?
-- answered-by: look
+- answered-by: builder
 - writes: navigation colour count
 - yields-to: vault.carry-navigate, vault.badge-colour, vault.logo-anchors, level 2
 - source: Material 3, Navigation rail, Accessibility (as read Dec 2026): "Don't use more than two colors for destinations or low-contrast colors"; Apple HIG Color (16 Dec 2025): over "colorful backgrounds or visually rich content, prefer a monochromatic appearance for toolbars and tab bars"; Apple HIG Sidebars (8 Jun 2026): fixed icon colours only "sparingly", to "clarify the meaning of an icon or draw attention to it"; strength: design-system guidance

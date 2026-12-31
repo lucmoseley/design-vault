@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated guard em</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, p, button, em, span { display: inline-block; padding: 12px }
+  .row { display: block }
+</style>
+<div class="row">Hostel A <em>Save</em></div>
+<button>Add a hostel</button>
+<script>
+  document.addEventListener('click', (e) => {
+    const row = e.target.closest('.row'); if (!row) return;
+    const em = e.target.closest('em');
+    (em || row).remove();
+  });
+</script>

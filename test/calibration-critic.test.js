@@ -44,7 +44,7 @@ function run(args, { reply, reads: canaryReads = "confined", version } = {}) {
   const replies = path.join(dir, "replies.json");
   const critics = reply === undefined ? [] : [{ text: reply }];
   fs.writeFileSync(replies, JSON.stringify(args.includes("--round") ? critics : [{ reads: canaryReads }, { reads: canaryReads }, ...critics]));
-  const env = { ...process.env, WFC_CLAUDE_BIN: CLAUDE, FAKE_CLAUDE_LOG: log, FAKE_CLAUDE_REPLIES: replies, ...(version ? { FAKE_CLAUDE_VERSION: version } : {}) };
+  const env = { ...process.env, CLAUDE_CODE_EFFORT_LEVEL: "max", WFC_CLAUDE_BIN: CLAUDE, FAKE_CLAUDE_LOG: log, FAKE_CLAUDE_REPLIES: replies, ...(version ? { FAKE_CLAUDE_VERSION: version } : {}) };
   const result = runInProcess(SCRIPT, args, { env });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
   return { ...result, calls, dir };
@@ -75,12 +75,14 @@ test("a critic runs confined, in its round's folder, and its answers are written
   assert.equal(value("--permission-mode"), "dontAsk");
   assert.equal(value("--permission-prompts"), "none");
   assert.equal(value("--model"), "claude-opus-5-5");
+  assert.equal(value("--effort"), "medium");
+  assert.equal(child.effortEnv, null, "the variable would outrank --effort");
   assert.ok(!child.args.includes("--add-dir"), "a critic is given no folder but its round's");
   assert.match(child.prompt, /Candidates: v1-arches, v2-slow\.\nGate question ids: vault\.proof\.\nEntries: 1\./);
   assert.match(child.prompt, /copy-bans \(the project's bans on what its copy may say, and on any look, which hold for every candidate\)/);
 
   const written = JSON.parse(fs.readFileSync(out, "utf8"));
-  assert.deepEqual(written.run, { model: "claude-opus-5-5", claude_code: "2.1.299", round: "mmm-infra.hero-r1" });
+  assert.deepEqual(written.run, { model: "claude-opus-5-5", effort: "medium", claude_code: "2.1.299", round: "mmm-infra.hero-r1" });
   assert.deepEqual(written.leader, reply.leader);
   assert.deepEqual(written.principles, reply.principles);
 });

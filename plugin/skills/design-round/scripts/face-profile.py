@@ -28,7 +28,7 @@ letter-spacing, word-spacing or text-transform:
             stops moving; null where opsz moves the ink alone
 
 Each setting also gives the faces DevTools says drew its first element's
-text (`rendered`, a fallback face showing where a web font failed) and its
+text (`rendered`) and its
 characters by role: heading (h1–h6, role=heading), code (code, kbd, samp,
 pre), control (button, input, select, textarea, label) and body, the rest.
 The body setting is the one holding the most body characters at a width; a
@@ -40,7 +40,8 @@ profile(page).
 
 EXITS 0 the profile is written / 2 the arguments are wrong / 3 Playwright or its
 browser is missing / 4 the page did not render in time / 5 the browser refused
-the page / 6 the page draws no text at any width / 7 a call hung that would never
+the page / 6 the page draws no text at any width, or a web face it uses never
+loaded / 7 a call hung that would never
 return. Exits 0 and 6 print on stdout; the rest on stderr.
 """
 
@@ -91,7 +92,7 @@ LADDER = (  # guess, #501
     1000,
 )
 STEM_PX = 200  # guess, #501
-WIDTH_PX = 1000  # measured 1% rounding at 100 px, #501
+WIDTH_PX = 1000  # measured under 0.01% rounding at 100 and 1000 px, #861
 MOVED_PX = 0.5  # guess, #501
 AT_END_PX = MOVED_PX / 10  # guess, #501
 INKED = 0.5  # guess, #501
@@ -145,19 +146,21 @@ RULER_JS = r"""
     line.textContent = __PANGRAM__;
     return { ex: box.getBoundingClientRect().width / 1000, line: line.getBoundingClientRect().width };
   };
-  // A shadow root keeps the page's selectors off the samples, and the top layer its clipping boxes:
-  // https://drafts.csswg.org/css-scoping/#shadow-cascading https://html.spec.whatwg.org/multipage/popover.html
   const host = document.createElement('div');
   host.popover = 'manual';
   const root = host.attachShadow({ mode: 'open' });
-  const own = document.createElement('style');
-  own.textContent = ':host{all:initial!important;display:block!important;position:fixed!important;' +
-    'left:0!important;top:0!important;width:100%!important;height:100%!important}' +
-    ':host::before,:host::after,:host::backdrop{display:none!important}';
+  const own = new CSSStyleSheet();
+  const boxless = { display: 'block', position: 'fixed', left: '0', top: '0', width: '100%', height: '100%',
+    margin: '0', border: '0', padding: '0', background: 'none', overflow: 'visible', transform: 'none',
+    translate: 'none', scale: 'none', rotate: 'none', zoom: '1', opacity: '1', filter: 'none', contain: 'none',
+    'clip-path': 'none', mask: 'none', 'box-shadow': 'none', outline: 'none', 'writing-mode': 'horizontal-tb', direction: 'ltr',
+    visibility: 'visible' };
+  own.replaceSync(':host{' + Object.entries(boxless).map(([p, v]) => `${p}:${v}!important`).join(';') + '}' +
+    ':host::before,:host::after,:host::backdrop{display:none!important}');
+  root.adoptedStyleSheets = [own];
   window.__faceShow = (wanted) => {
-    host.style.fontSynthesis = getComputedStyle(document.body).fontSynthesis;
-    root.replaceChildren(own);
-    document.documentElement.append(host);
+    root.replaceChildren();
+    document.body.append(host);
     host.showPopover();
     const rects = [];
     let x = 0, y = 0, below = 0;
@@ -482,7 +485,7 @@ def run(at):
             ) as page:
                 if at.wait:
                     page.wait_for_selector(at.wait, timeout=at.timeout)
-                conditions.settle(page)
+                conditions.settle_drawn(page)
                 found[w] = profile(page)
     return found
 
@@ -492,7 +495,12 @@ def main(argv):
     path = os.path.join(at.out, "face-profile.json")
     if os.path.exists(path):
         os.remove(path)
-    found, code = runner.run_browser(lambda: run(at), at.timeout, at.url)
+    found, code = runner.run_browser(
+        lambda: run(at),
+        at.timeout,
+        at.url,
+        (f"cannot profile {at.url}, because this page:", "No profile is written."),
+    )
     if code:
         return code
     os.makedirs(at.out, exist_ok=True)

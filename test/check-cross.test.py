@@ -186,6 +186,18 @@ class TheFixtures(unittest.TestCase):
         self.assertEqual(steps.pop("rooms.html"), "12px")
         self.assertEqual(set(steps.values()), {"8px"})
 
+    def test_a_home_page_a_caller_s_read_cannot_measure_stops_the_crawl(self):
+        def refuse(page):
+            raise cross.runner.UnmeasurableError(["runs on for ever"])
+
+        with self.assertRaises(cross.runner.UnmeasurableError):
+            cross.crawl(
+                BROWSER,
+                url("site-clean", "index.html"),
+                read=refuse,
+                timeout=cross.runner.LOAD_TIMEOUT_MS,
+            )
+
     def test_the_flow_walks_both_steps_and_presses_no_back_after_the_last_submit(self):
         _, _, walks, _ = swept("site-clean")
         w = walks[0]

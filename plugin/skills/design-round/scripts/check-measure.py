@@ -16,7 +16,7 @@ rendered.
 A paragraph's last line, a line a <br> ends and a block of one line are not
 full, so only --max binds them. Headings, navigation, buttons, forms, tables,
 preformatted text and hidden text, a screen reader's clipped text included, are
-not running text. A line outside the range, 50–75 as the record vault.line-length
+not running text. A line outside the range, 45–75 as the record vault.line-length
 sets for one column of body text, is printed with its block and its first words.
 
 Each closed <details> a person could open at a width is then opened, nested ones
@@ -63,10 +63,11 @@ import siblings  # noqa: E402
 
 conditions = siblings.load(HERE, "conditions.py")
 details = siblings.load(HERE, "drive-details.py")
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 sheets = siblings.load(HERE, "sheets.py")
+records = siblings.load(HERE, "layout-records.py")
 
 NARROWEST, WIDEST = conditions.LOW, conditions.HIGH
 SHOWN = 3  # guess, #501
@@ -103,7 +104,7 @@ LINES_JS = (
     r"""
 async (opened) => {
   """
-    + flow.LABEL_JS
+    + page_reading.LABEL_JS
     + details.HOLDS_JS
     + r"""
   const NOT_RUNNING = 'h1, h2, h3, h4, h5, h6, [role="heading"], nav, button, label, select, textarea, input, table, pre';
@@ -141,6 +142,17 @@ async (opened) => {
     blocks.get(b).push(n);
   }
   const range = document.createRange();
+  const rects = (node, from, to) => {
+    range.setStart(node, from);
+    range.setEnd(node, to);
+    return range.getClientRects();
+  };
+  const OWN_WIDTH_EACH = /(?![\u{10000}-\u{10ffff}])[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}\p{P}\p{Sm}\p{Sc}]/u;
+  const LETTERS = new RegExp(`(?:${OWN_WIDTH_EACH.source})+(?: (?:${OWN_WIDTH_EACH.source})+)*`, 'uy');
+  const lettersFrom = (text, from) => {
+    LETTERS.lastIndex = from;
+    return LETTERS.test(text) ? LETTERS.lastIndex : from;
+  };
   const out = [];
   const order = new Map([...document.body.querySelectorAll('*')].map((e, i) => [e, i]));
   for (const [b, nodes] of blocks) {
@@ -153,21 +165,43 @@ async (opened) => {
         line = null;
         continue;
       }
-      for (let i = 0; i < n.data.length; ) {
-        const end = i + (n.data.codePointAt(i) > 0xffff ? 2 : 1);
-        range.setStart(n, i);
-        range.setEnd(n, end);
-        const boxes = range.getClientRects();
-        const r = boxes[boxes.length - 1];
-        const ch = n.data.slice(i, end);
-        i = end;
-        if (!r || r.width === 0) continue;
-        if (!line || r.top >= prev.bottom - 1 || (r.left < prev.left - 1 && r.top > prev.top + 1)) {
+      const after = (i) => i + (n.data.codePointAt(i) > 0xffff ? 2 : 1);
+      const add = (text, first, last) => {
+        if (!line || first.top >= prev.bottom - 1 || (first.left < prev.left - 1 && first.top > prev.top + 1)) {
           line = { text: '', ended: false };
           lines.push(line);
         }
-        line.text += /\s/.test(ch) ? ' ' : ch === '­' ? '-' : ch;
-        prev = r;
+        line.text += text;
+        prev = last;
+      };
+      const read = (from, to) => {
+        const boxes = rects(n, from, to);
+        const text = n.data.slice(from, to);
+        const [first, last] = boxes.length === 1 && boxes[0].width > 0 ? [rects(n, from, from + 1)[0], rects(n, to - 1, to)[0]] : [];
+        if (first && first.top === last.top) add(text, first, last);
+        else if (text.includes(' ')) {
+          const half = text.indexOf(' ', text.length / 2);
+          const at = from + (half < 0 ? text.lastIndexOf(' ') : half);
+          read(from, at);
+          each(at, at + 1);
+          read(at + 1, to);
+        } else each(from, to);
+      };
+      const each = (from, to) => {
+        for (let i = from; i < to; ) {
+          const end = after(i);
+          const boxes = rects(n, i, end);
+          const r = boxes[boxes.length - 1];
+          const ch = n.data.slice(i, end);
+          i = end;
+          if (r && r.width !== 0) add(/\s/.test(ch) ? ' ' : ch === '­' ? '-' : ch, r, r);
+        }
+      };
+      for (let i = 0; i < n.data.length; ) {
+        const run = lettersFrom(n.data, i);
+        if (run > i) read(i, run);
+        else each(i, after(i));
+        i = run > i ? run : after(i);
       }
     }
     const set = lines.map((l, k) => ({ text: l.text.replace(/\s+/g, ' ').trim(), full: k < lines.length - 1 && !l.ended }))
@@ -249,10 +283,10 @@ def words(text, n=8):  # guess, #501
     return head if head == text else head + " …"
 
 
-def report(at, shown, breaks, results):
+def report(at, breaks, results):
     lines = [
         f"check-measure: {at.url}",
-        f"  shown on {shown}; --date {shown} shows that day again",
+        f"  {conditions.shown_line(at)}",
         f"  range {at.min}–{at.max} characters a line, spaces included",
     ]
     if at.widths:
@@ -288,7 +322,15 @@ def report(at, shown, breaks, results):
     return "\n".join(lines)
 
 
+def body_range():
+    with open(os.path.join(HERE, "check-layout.table"), encoding="utf-8") as f:
+        [row] = [line for line in f if line.startswith("vault.line-length ")]
+    value = records.parse_value("line-length", row.split("|")[2].strip())
+    return int(value["body_lo"]), int(value["body_hi"])
+
+
 def parse(argv):
+    low, high = body_range()
     p = argparse.ArgumentParser(
         prog="check-measure.py",
         description="Count the characters on each line of a page's running text, at every breakpoint.",
@@ -297,16 +339,16 @@ def parse(argv):
     p.add_argument(
         "--min",
         type=int,
-        default=50,
+        default=low,
         metavar="N",
-        help="the fewest characters a full line may hold; 50, as vault.line-length sets for one column of body text",
+        help="the fewest characters a full line may hold; %(default)s, as vault.line-length sets for one column of body text",
     )
     p.add_argument(
         "--max",
         type=int,
-        default=75,
+        default=high,
         metavar="N",
-        help="the most characters a line may hold; 75, as vault.line-length sets for one column of body text",
+        help="the most characters a line may hold; %(default)s, as vault.line-length sets for one column of body text",
     )
     p.add_argument(
         "--widths",
@@ -320,11 +362,7 @@ def parse(argv):
         metavar="PX",
         help="the viewport height; the default is a guess",
     )
-    p.add_argument(
-        "--date",
-        metavar="YYYY-MM-DD",
-        help="the day to show the page on, at noon; the machine's own time if not given",
-    )
+    conditions.add_date(p)
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
     at = p.parse_args(argv)
@@ -337,14 +375,11 @@ def parse(argv):
             p.error(f"--widths wants whole px, e.g. 390,1440 — got {at.widths!r}")
         if at.widths[0] <= 0:
             p.error("--widths wants widths above 0")
-    if at.date is not None:
-        at.date = conditions.date_arg(p, "--date", at.date)
     at.url = runner.page_url(p, at.url)
     return at
 
 
 def opened_blocks(page, opened):
-    conditions.refuse_failed_faces(page)
     return page.evaluate(LINES_JS, opened)
 
 
@@ -358,7 +393,7 @@ def count(page, lo, hi):
 
 
 def run(at):
-    with runner.chromium() as browser, contextlib.ExitStack() as opened:
+    with conditions.chromium(at) as browser, contextlib.ExitStack() as opened:
         page_if_phone = {}
 
         def page_at(width):
@@ -373,7 +408,6 @@ def run(at):
                         timeout=at.timeout,
                         viewport=viewport,
                         user_agent=conditions.PLAIN_UA,
-                        date=at.date,
                     )
                 )
                 if at.wait:
@@ -384,7 +418,6 @@ def run(at):
             return page
 
         page = page_at(WIDEST)
-        shown = conditions.date_shown(page)
         found = page.evaluate(MEDIA_JS)
         media, unread = found["media"], []
         for href in found["unread"]:
@@ -404,7 +437,7 @@ def run(at):
             )
             results.append((w, count(page, at.min, at.max)))
             tick(width=(n, len(sweeping)))
-        return shown, breaks, results
+        return breaks, results
 
 
 def main(argv):
@@ -420,8 +453,8 @@ def main(argv):
     )
     if code:
         return code
-    shown, breaks, results = got
-    print(report(at, shown, breaks, results))
+    breaks, results = got
+    print(report(at, breaks, results))
     code, why = verdict(at, breaks, results)
     if why:
         print(why)

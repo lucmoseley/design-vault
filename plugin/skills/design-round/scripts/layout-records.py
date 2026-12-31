@@ -8,6 +8,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
+page_reading = siblings.load(HERE, "page-reading.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 spacing = siblings.load(HERE, "layout-spacing.py")
 
@@ -173,6 +174,7 @@ CHECKS = {
         ),
         (),
     ),
+    "text-tracks": Check(r"none", _none, ()),
     "side-margin": Check(
         rf"{NUMBER}-{NUMBER} under {NUMBER}, {NUMBER}-{NUMBER} under {NUMBER}, else from {NUMBER}",
         _numbers(
@@ -217,8 +219,8 @@ def parse_value(mode, value):
 def missing(mode, parts, brief):
     for need in CHECKS[mode].needs:
         kind, _, name = need.partition(":")
-        if kind == "part" and not parts.get(name):
-            return f"no {name} part declared with a selector (--parts)"
+        if kind == "part" and name not in parts:
+            return f"no {name} part declared, by selector or null (--parts)"
         if kind == "brief" and name not in brief:
             return f"no --brief {name}= given"
     return None
@@ -235,12 +237,9 @@ READ_JS = (
   const vw = document.documentElement.clientWidth, vh = innerHeight;
   const css = (el) => getComputedStyle(el);
   const box = (el) => el.getBoundingClientRect();
-  const laidOut = (el) => {
-    if (!el || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = box(el);
-    return r.width > 0 && r.height > 0;
-  };
-  const freshLayout = () => ({ clips: clipTests({ flatHides: false }), drawn: new Map(), pinned: new Map() });
+"""
+    + page_reading.LAID_OUT_JS
+    + r"""  const freshLayout = () => ({ clips: clipTests({ flatHides: false }), drawn: new Map(), pinned: new Map() });
   let layout = freshLayout();
   const drawn = (el) => {
     if (!layout.drawn.has(el)) layout.drawn.set(el, laidOut(el) && !layout.clips.clippedAway(el)); // ruling:R896-1

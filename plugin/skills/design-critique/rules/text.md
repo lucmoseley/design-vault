@@ -274,7 +274,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.heading-length
 - applies-when: web-surface; every heading but a question (a form's, an FAQ's), a quotation, or a published work's own title
 - question: Does each heading run to about 65 characters or fewer, spaces included, longer only where a shorter wording would be unclear?
-- answered-by: look
+- answered-by: builder
 - writes: heading length
 - yields-to: level 2
 - source: GOV.UK, "Clear titles" (as read Dec 2026): "Your title should be 65 characters or less (including spaces)", with more allowed where it is essential; Atlassian, Applying typography (as read Dec 2026): "Use shorter titles that can be viewed easily on all screen sizes"; NN/g, Loranger, "Headings Are Pick-Up Lines" (2015): "Shorter headlines require less cognitive effort"; holding section headings to the page title's limit is the house's; strength: design-system guidance
@@ -304,7 +304,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.heading-numbering
 - applies-when: web-surface; a page whose headings are numbered because readers cite its sections by number (terms, a policy, a standard, a manual)
 - question: Are nested headings numbered in tiers of plain numerals (1, 1.1, 1.1.1), never in roman numerals or letters, save an appendix lettered to stand apart (A, A.1)?
-- answered-by: look
+- answered-by: builder
 - writes: heading numbering scheme
 - yields-to: level 2
 - source: Butterick, Practical Typography, "Hierarchical headings" (as read Dec 2026): "Roman numerals and romanettes stink"; strength: expert craft range
@@ -468,6 +468,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: each `textarea` and contenteditable region's `spellcheck`, its own or an ancestor's, and its face; each declared misspelling's `text-decoration-line`
+- output: spellcheck off on one not set in a monospace face, which marks a code field → fail; an `input` is not read
 - target: Leave `spellcheck` at its default on prose fields, set `spellcheck="false"` on code, username and identifier fields, and draw a custom checker's marks with `spelling-error` and `grammar-error`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - parts: textbox
@@ -485,6 +487,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: each `lang`, `dir` and CSS `direction` as loaded; in the right-to-left render, each block's `text-align` and each element whose left and right margin, padding or border differ
+- output: a right-to-left `lang` reading left to right, another `lang` reading right to left, `direction` set in CSS without `dir`, or a physical side or alignment → fail; left-to-right text with no `lang` of its own is not told apart
 - target: Put `dir` on `html` (and `dir="auto"` on user text), and write every inline side as a logical property: `text-align: start`, `margin-inline-start`, `padding-inline-end`, `border-inline-start`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#right-to-left-mirroring
@@ -563,6 +567,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-10-19
 - owner: vault
 - stage: treatment
+- inputs: the computed `ruby-position` of each `ruby` and `rt`
+- output: `over` → pass; `under` → fail, one the brief asks for included: the reader sets it aside; an annotation built without `ruby` is not read
 - target: Mark annotations with `ruby` and `rt` and leave `ruby-position` at its default.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/platform-defaults.md#ruby-annotations
@@ -620,7 +626,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.link-hue
 - applies-when: web-surface; every text link that takes a colour of its own, but not a visited link or a link inside an error or status message
 - question: Do the page's unvisited text links share one hue, the project's action colour or else blue, in a lighter step or white on a dark ground?
-- answered-by: look
+- answered-by: builder
 - writes: link hue
 - yields-to: vault.logo-anchors, level 2
 - source: NN/g, "Beyond Blue Links" (2015): "While blue is still the safest link color, other colors work just as well as long as the links stand out clearly from the body text"; GOV.UK Design System, Links (as read Dec 2026): blue, and white on dark grounds; strength: design-system guidance
@@ -704,7 +710,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.link-span
 - applies-when: web-surface; every link inside a sentence
 - question: Does each link inside a sentence cover only the words that name where it goes, never the whole of a longer sentence and never the full stop or comma after it?
-- answered-by: look
+- answered-by: builder
 - writes: linked words
 - yields-to: vault.link-text, vault.new-tab-mark, vault.file-link, vault.login-link
 - source: Atlassian, Link usage (as read Dec 2026): "Only link the words that are necessary to clarify where the link goes. Don't link the entire sentence", a verb included only where it tells links apart; GOV.UK Design System, Links (as read Dec 2026): "make sure that the linked text does not include the full stop"; strength: design-system guidance
@@ -861,7 +867,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.related-links
 - applies-when: web-surface; every long article, guide or reference page with links to further or related reading
 - question: Does optional further reading sit in one block at the end of the article, never in boxes or asides between its paragraphs?
-- answered-by: look
+- answered-by: builder
 - writes: related link placement
 - yields-to: level 2
 - source: USWDS, Link, research findings (2021): "Users expect to find reference links at the bottom of the page", and "Links can be a distraction when users read blocks of text"; GOV.UK, "Write effective links" (as read Dec 2026), on the other side: links go "at the point in the content at which they're useful", never all "together at the bottom of the page" or in "unsorted lists like 'Further reading'"; splitting needed links from optional ones is the house's; strength: design-system guidance
@@ -941,6 +947,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - answered-by: script
 - writes: emphasis form
 - yields-to: none
+- inputs: emphasis marked `em`, `strong`, `i`, `b` or `u` outside a heading; a script reads no emphasis a class gives another element
+- output: emphasis with no underline, and bold or italic alone
 - source: Butterick, Practical Typography, "Bold or italic": "think of them as mutually exclusive", "use bold and italic as little as possible", sans italics "just have a gentle slant that doesn't stand out", underlined bold "terrible"; USWDS Typography, "Avoid long sections of italic or bold text" (as read Oct 2026); GOV.UK font override classes, "Use bold text sparingly"; MDN, Accessibility: CSS and JavaScript, bold and italic "very recognizable"; strength: expert craft range and design-system guidance
 - era: timeless
 - owner: vault
@@ -969,7 +977,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.sibling-emphasis
 - applies-when: web-surface; one item set apart from equal siblings: new, recommended, current or selected in a list, row or set of cards
 - question: Does an item set apart from its equal siblings differ by the step named for it by its direction card, by what the brief asks of this candidate or by the project's rules file or, where none names one, by a step a glance catches (bold or heavier against regular, never semibold against regular; a fill on the item itself; its size or its position), and in either case not by a hue that marks links or actions, nor by a tag where buttons sit?
-- answered-by: look
+- answered-by: builder
 - writes: sibling emphasis
 - yields-to: vault.primary-action, level 2
 - source: USWDS Tag, "To call attention to new or updated content, consider changing the background color of the object itself or experiment with changing the font weight" and "Avoid tags if they might appear in the same area of the page as buttons" (as read Oct 2026); Google Fonts Knowledge, "Avoid using semibold for emphasis in regular text. Use bold or extrabold" (as read Oct 2026); Apple HIG Color, an interactive colour on noninteractive text "is confusing" (16 Dec 2025); strength: design-system guidance
@@ -991,6 +999,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each `ul` item's marker type, image and content, its first characters, and an `svg` that opens it
+- output: a geometric marker, or `none` with any `svg` `aria-hidden` → pass; emoji, another marker type or a marker image → fail; whether an icon repeats its item's meaning, and an icon set as an `img`, are not read
 - target: Mark a bulleted list with a plain geometric marker; use icons in its place only where each repeats its item, `aria-hidden`; never emoji.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#list-markers
@@ -1000,7 +1010,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.list-type
 - applies-when: web-surface; every list with bullets or numbers
 - question: Is a list numbered only where its order or count matters or its items are cited by number, and bulleted everywhere else?
-- answered-by: look
+- answered-by: builder
 - writes: list type
 - yields-to: none
 - source: NN/g, Loranger, "7 Tips for Presenting Bulleted Lists" (2017): "Use numbered lists only when the sequence or count of items are important"; GOV.UK Design System, Lists (as read Dec 2026): numbered "when the order of the items is relevant"; USWDS, List (as read Dec 2026), ordered for "some ranking, hierarchy, or series of steps"; strength: domain evidence
@@ -1077,7 +1087,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.list-style-kept
 - applies-when: web-surface; every list of text items
 - question: Does every list inside running text keep its bullets or numbers, indented or hung in the margin, with plain lists kept for items the layout already sets apart (navigation, cards, rows with rules or clear gaps, tags)?
-- answered-by: look
+- answered-by: builder
 - writes: list styling kept or removed
 - yields-to: level 2
 - source: MDN, "CSS and JavaScript accessibility best practices" (as read Dec 2026): "Your lists should look like lists"; USWDS, List (as read Dec 2026), an unstyled variant to "Remove list styles"; GOV.UK Frontend, list styles (as read Dec 2026): "Lists without numbers or bullets should always have extra space between list items"; strength: design-system guidance
@@ -1192,7 +1202,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.child-indent
 - applies-when: web-surface; every item that belongs to the one above it (a nested checkbox, a setting another setting governs, a sub-item in a tree)
 - question: Is each subordinate item indented one step under its parent, every step the same and siblings sharing one edge, the step reaching the parent's label where the parent is a checkbox or a setting with its control in front?
-- answered-by: look
+- answered-by: builder
 - writes: subordinate item indent
 - yields-to: level 2
 - source: Apple HIG, Layout (9 Sep 2026): people "perceive indented items as subordinate to the item they follow"; Apple HIG, Toggles (29 Mar 2024), alignment and indentation "show dependencies, such as when the state of a checkbox governs the state of subordinate checkboxes"; NN/g, "Checkboxes: Design Guidelines" (2024), "a sublist of indented child checkboxes"; GOV.UK Frontend, checkboxes (as read Dec 2026), revealed content set "inline with the label"; strength: platform guidance
@@ -1214,6 +1224,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each block's and table text cell's computed `text-align` and `direction`
+- output: justified → fail, a block the project's rules file names included: the reader sets it aside; running text in an element other than a paragraph, list item, quotation, definition, figure caption or table cell is not read
 - target: Set running text flush left (flush right in a right-to-left language) and ragged at the other edge; justify only a block the project's rules file names.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#ragged-not-justified
@@ -1262,6 +1274,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each text block's computed `text-align`, `direction` and line count
+- output: one side among a section's blocks, a centred block of three lines or fewer aside; a component is read only where it is a `section`, `article`, `aside`, `main`, `header`, `footer`, `nav` or `form`, so a card built of plain `div`s is read as part of what holds it
 - target: Pick one alignment for a section's or component's text, left by default, and keep it.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#one-alignment-a-section
@@ -1294,6 +1308,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: each paragraph's computed side padding and margin, its fill and side border, and whether it sits in a `blockquote`, `aside` or `role="note"`
+- output: a side indent → fail, `auto` margins that centre a capped paragraph aside; set apart are those three and, for padding, a paragraph with its own fill or side rule; whether a set-apart block's lines hold the length is `vault.line-length`'s
 - target: Set the measure on the column, not by indenting paragraphs; indent only block quotations and similar set-apart blocks, and keep their lines in range.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/alignment-and-width.md#margins-set-the-measure
@@ -1303,7 +1319,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 ### vault.text-case
 - applies-when: web-surface; every heading, page title, button label, link, tag or status label, list item, menu item and tooltip
 - question: Is each of these in sentence case, capitals kept for the first word, proper nouns, acronyms and a label of the page that running text names, one case for each kind of element across the site, with no title case and no capitals beyond the short labels `vault.caps-extent` allows, save a case that the rules file, this candidate's own card or the brief's ask of it sets, and the title of the client's own published article or work, quoted as published?
-- answered-by: look
+- answered-by: builder
 - writes: letter case by element
 - yields-to: vault.label-case, vault.badge-case, vault.caps-extent, level 2
 - source: GOV.UK Design System, Headings (as read Nov 2026): "Write all headings in sentence case"; GOV.UK style guide, A to Z, Capitalisation (as read Nov 2026): "Always use sentence case, even in page titles and service names"; GOV.UK Button: "Write button text in sentence case"; GOV.UK Tag, changed in GOV.UK Frontend v5.0.0 (Dec 2023) from uppercase bold to sentence case, since "uppercase text can be harder to read, particularly for longer tag text"; Atlassian Button and Lozenge (as read Nov 2026): "Use sentence-case capitalization. Don't use title case capitalization or all caps"; Atlassian Empty state: "Always use sentence case for titles and headings"; USWDS Button: "Use sentence-case capitalization for button labels", and USWDS List: "Use sentence case and begin lists with a capital letter"; Butterick, "Headings": "Always Avoid Title Case, Because Your Headings Aren't Titles"; Apple HIG, Writing (as read Nov 2026): "Choose a style for each UI element type and use it consistently"; NN/g, Nielsen and Tahir 2001, homepage guideline: "Use consistent capitalization", as an odd item "gives that one item undue emphasis"; strength: design-system guidance
@@ -1357,6 +1373,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: the declared name's `text-transform` and `font-variant-caps`, and each input whose `autocomplete` ends in `name`, `username` aside: its `text-transform`, `autocapitalize` and `pattern`
+- output: a case change or an upper-case-only field → fail; a script that recases the name, and a name field with no such `autocomplete`, are not read
 - target: Show every name exactly as its owner typed it; put no case transform on a name, even where its row or heading is styled in capitals.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/text-presentation.md#names-as-typed
@@ -1374,7 +1392,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: the block's alignment (`vault.text-align`), its line length in characters as set (`vault.line-length`), its content language
-- output: justified → `hyphens: auto` (`vault.justify-space`); ragged and under 40 characters → `auto`; ragged and under 50 in a language of long compound words (German and the like) → `auto`; ragged otherwise → leave `manual`; `auto` always with `lang` on the element or an ancestor
+- output: justified → `hyphens: auto` (`vault.justify-space`); ragged and under 40 characters → `auto`; ragged and under 50 in a language of long compound words (one that writes compounds as one word: German, Dutch, Swedish and most other Germanic languages but English, Finnish, Estonian, Hungarian; Stymne et al., Computational Linguistics 39(4), 2013) → `auto`; ragged otherwise → leave `manual`; `auto` always with `lang` on the element or an ancestor
 - target: Leave ragged body text unhyphenated at a normal measure; turn on `hyphens: auto`, with `lang` declared, on any block whose rendered line is under 40 characters, or under 50 in a long-word language. Switch on the block's own width: a container query wherever such blocks sit in containers of different widths, a media query only where the block's width follows the viewport.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#hyphenate-by-measure
@@ -1407,6 +1425,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: dated 2027-11-13
 - owner: vault
 - stage: treatment
+- inputs: the rendered lines of each block set to `hyphens: auto`
+- output: four hyphenated lines in a row → fail; the `hyphenate-limit-lines` declarations are not read
 - target: Beside `hyphens: auto`, set `hyphenate-limit-lines: 3` and `-webkit-hyphenate-limit-lines: 3`; where a render still shows four hyphenated lines in a row, widen the column.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#hyphenation-limits
@@ -1439,6 +1459,8 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - era: timeless
 - owner: vault
 - stage: treatment
+- inputs: the computed `hyphens` of each `h1` to `h6` and each `role="heading"` element
+- output: `manual` or `none`; a title or display line marked as neither is not read
 - target: Set `hyphens: manual` on headings, overriding any page-wide `auto`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#headings-are-not-hyphenated
@@ -1456,7 +1478,7 @@ How running text and inline links are set. The form is [rules.md](../rules.md)'s
 - owner: vault
 - stage: treatment
 - inputs: the text's role (heading, title, caption, block quotation, pull quote, paragraph, list item, editable region), its rendered line count, whether it sits left-aligned in a bordered or shaded box of fixed width
-- output: heading, title, caption or quotation of six lines or fewer → `balance`, except left-aligned in a bordered or shaded fixed-width box → `pretty`; paragraph or list item of running text → `pretty`; text over six lines in a balanced role → `pretty`; editable region → `vault.edit-wrap`; never set on `*`
+- output: heading, title, caption or quotation of six lines or fewer → `balance`, except left-aligned in a bordered or shaded fixed-width box → `pretty`; paragraph or list item of running text → `pretty`; text over six lines in a balanced role → `pretty`; editable region → `vault.edit-wrap`; never set on `*`. The script reads no box or fixed width, so it accepts `pretty` on any heading, caption or quotation not centred; it reads no `*` rule and no `<br>` placed to even a heading, which the reader judges
 - target: Give headings, captions and pull quotes `text-wrap: balance` and paragraphs and list items `text-wrap: pretty`, by element, never on `*`; use `pretty` for a left-aligned heading inside a bordered card; never even out a heading with `<br>`.
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/line-breaks.md#balance-headings-pretty-paragraphs

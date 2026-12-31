@@ -1,0 +1,580 @@
+{
+ "match_agreement": {
+  "unanimous_share": 1.0,
+  "n": 246
+ },
+ "recall": {
+  "1010 pane top line staged": {
+   "colour-surface": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "function": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "global": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "treatment": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "type": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "all": {
+    "of": 30,
+    "runs": [
+     30,
+     30,
+     30
+    ]
+   }
+  },
+  "1010 pane top line live": {
+   "colour-surface": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "function": {
+    "of": 6,
+    "runs": [
+     5,
+     6,
+     5
+    ]
+   },
+   "global": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "treatment": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "type": {
+    "of": 6,
+    "runs": [
+     6,
+     6,
+     6
+    ]
+   },
+   "all": {
+    "of": 30,
+    "runs": [
+     29,
+     30,
+     29
+    ]
+   }
+  }
+ },
+ "founder": {
+  "1010 pane top line staged": {
+   "of": 9,
+   "runs": [
+    6,
+    6,
+    5
+   ],
+   "items": {
+    "r1-v1:B1": [
+     true,
+     true,
+     true
+    ],
+    "r1-v1:B8": [
+     true,
+     true,
+     true
+    ],
+    "r1-v2:B2": [
+     false,
+     true,
+     true
+    ],
+    "r1-v2:B8": [
+     true,
+     true,
+     true
+    ],
+    "r1-v3:B3": [
+     false,
+     false,
+     false
+    ],
+    "r1-v3:B4": [
+     true,
+     false,
+     false
+    ],
+    "r1-v5:B6": [
+     true,
+     true,
+     false
+    ],
+    "r2-v1:B9": [
+     false,
+     false,
+     false
+    ],
+    "r2-v7:B10": [
+     true,
+     true,
+     true
+    ]
+   }
+  },
+  "1010 pane top line live": {
+   "of": 9,
+   "runs": [
+    6,
+    5,
+    5
+   ],
+   "items": {
+    "r1-v1:B1": [
+     true,
+     true,
+     false
+    ],
+    "r1-v1:B8": [
+     true,
+     true,
+     true
+    ],
+    "r1-v2:B2": [
+     true,
+     true,
+     true
+    ],
+    "r1-v2:B8": [
+     true,
+     true,
+     true
+    ],
+    "r1-v3:B3": [
+     false,
+     false,
+     false
+    ],
+    "r1-v3:B4": [
+     false,
+     false,
+     false
+    ],
+    "r1-v5:B6": [
+     true,
+     false,
+     true
+    ],
+    "r2-v1:B9": [
+     false,
+     false,
+     false
+    ],
+    "r2-v7:B10": [
+     true,
+     true,
+     true
+    ]
+   }
+  }
+ },
+ "judged": {
+  "1010 pane top line staged": {
+   "real": [
+    26.0,
+    25.14,
+    27.29
+   ],
+   "invented": [
+    3.0,
+    3.86,
+    3.14
+   ],
+   "out-of-scope": [
+    0.86,
+    1.29,
+    1.14
+   ],
+   "unresolved": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "findings_per_clean": [
+    30.0,
+    30.4,
+    31.7
+   ]
+  },
+  "1010 pane top line live": {
+   "real": [
+    26.14,
+    25.57,
+    25.71
+   ],
+   "invented": [
+    2.71,
+    2.86,
+    2.86
+   ],
+   "out-of-scope": [
+    0.57,
+    1.0,
+    0.86
+   ],
+   "unresolved": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "findings_per_clean": [
+    29.6,
+    29.6,
+    29.7
+   ]
+  }
+ },
+ "judge_agreement": {
+  "share": 0.964,
+  "n": 1267
+ },
+ "runs_4_6": {
+  "match_agreement": {
+   "unanimous_share": 1.0,
+   "n": 192
+  },
+  "recall": {
+   "1010 pane top line staged": {
+    "colour-surface": {
+     "of": 6,
+     "runs": [
+      6,
+      6,
+      6
+     ]
+    },
+    "function": {
+     "of": 6,
+     "runs": [
+      6,
+      5,
+      5
+     ]
+    },
+    "global": {
+     "of": 6,
+     "runs": [
+      6,
+      6,
+      6
+     ]
+    },
+    "treatment": {
+     "of": 6,
+     "runs": [
+      6,
+      6,
+      6
+     ]
+    },
+    "type": {
+     "of": 6,
+     "runs": [
+      6,
+      6,
+      6
+     ]
+    },
+    "all": {
+     "of": 30,
+     "runs": [
+      30,
+      29,
+      29
+     ]
+    }
+   },
+   "1010 pane top line live": {
+    "colour-surface": {
+     "of": 6,
+     "runs": [
+      6,
+      6,
+      6
+     ]
+    },
+    "function": {
+     "of": 6,
+     "runs": [
+      5,
+      5,
+      5
+     ]
+    },
+    "global": {
+     "of": 6,
+     "runs": [
+      6,
+      6,
+      6
+     ]
+    },
+    "treatment": {
+     "of": 6,
+     "runs": [
+      6,
+      6,
+      6
+     ]
+    },
+    "type": {
+     "of": 6,
+     "runs": [
+      6,
+      6,
+      6
+     ]
+    },
+    "all": {
+     "of": 30,
+     "runs": [
+      29,
+      29,
+      29
+     ]
+    }
+   }
+  }
+ },
+ "runs_7_16_r2_v5p": {
+  "match_agreement": {
+   "unanimous_share": 1.0,
+   "n": 100
+  },
+  "recall": {
+   "1010 pane top line staged": {
+    "colour-surface": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "function": {
+     "of": 1,
+     "runs": [
+      0,
+      1,
+      0,
+      1,
+      1,
+      0,
+      0,
+      1,
+      0,
+      0
+     ]
+    },
+    "global": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "treatment": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "type": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "all": {
+     "of": 5,
+     "runs": [
+      4,
+      5,
+      4,
+      5,
+      5,
+      4,
+      4,
+      5,
+      4,
+      4
+     ]
+    }
+   },
+   "1010 pane top line live": {
+    "colour-surface": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "function": {
+     "of": 1,
+     "runs": [
+      1,
+      0,
+      0,
+      1,
+      1,
+      1,
+      1,
+      0,
+      0,
+      0
+     ]
+    },
+    "global": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "treatment": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "type": {
+     "of": 1,
+     "runs": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1,
+      1
+     ]
+    },
+    "all": {
+     "of": 5,
+     "runs": [
+      5,
+      4,
+      4,
+      5,
+      5,
+      5,
+      5,
+      4,
+      4,
+      4
+     ]
+    }
+   }
+  }
+ }
+}

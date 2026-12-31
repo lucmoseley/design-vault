@@ -266,6 +266,24 @@ class Hash(unittest.TestCase):
             "--check renders the frames its file names; drop --times", proc.stderr
         )
 
+    def test_check_shows_the_page_on_the_day_its_hashes_were_saved_on_928(self):
+        page = os.path.join(self.dir, "dated.html")
+        with open(page, "w", encoding="utf8") as fh:
+            fh.write(
+                '<!doctype html><meta charset="utf-8"><p id="day"></p>'
+                "<script>day.textContent = new Date().toDateString()</script>"
+            )
+        hashes = os.path.join(self.dir, "dated.json")
+        given = ("hash", page, "--out", self.dir)
+        saved = run(*given, "--date", "2027-01-20", "--save", hashes)
+        self.assertEqual(saved.returncode, 0, saved.stdout + saved.stderr)
+        checked = run(*given, "--check", hashes)
+        self.assertEqual(checked.returncode, 0, checked.stdout + checked.stderr)
+        self.assertIn("shown on 2027-01-20", checked.stdout)
+        refused = run(*given, "--check", hashes, "--date", "2027-01-20")
+        self.assertEqual(refused.returncode, 2, refused.stdout + refused.stderr)
+        self.assertIn("the day its file names; drop --date", refused.stderr)
+
     def test_check_refuses_a_file_that_is_not_saved_hashes_rather_than_report_a_changed_frame(
         self,
     ):
@@ -654,4 +672,4 @@ class KeyTimes(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

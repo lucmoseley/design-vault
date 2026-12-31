@@ -52,11 +52,9 @@ test("the first gallery.json edit of a session is denied with both register and 
   assert.equal(edit(sid, "data/gallery.json"), null);
 });
 
-test("Write and MultiEdit of gallery.json by absolute path trigger too", () => {
-  for (const tool_name of ["Write", "MultiEdit"]) {
-    const out = fire({ session_id: freshSession(), tool_name, tool_input: { file_path: path.join(repo, "data", "gallery.json") } });
-    assert.equal(out.permissionDecision, "deny", tool_name);
-  }
+test("Write of gallery.json by absolute path triggers too", () => {
+  const out = fire({ session_id: freshSession(), tool_name: "Write", tool_input: { file_path: path.join(repo, "data", "gallery.json") } });
+  assert.equal(out.permissionDecision, "deny");
 });
 
 test("a gallery.json outside the project directory's own data/ is no trigger", () => {

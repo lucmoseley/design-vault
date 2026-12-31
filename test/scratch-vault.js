@@ -9,7 +9,7 @@ function buildScratchVault(root, stubs) {
   fs.mkdirSync(path.join(root, "test"), { recursive: true });
   fs.mkdirSync(path.join(root, "scripts", "lib"), { recursive: true });
   fs.copyFileSync(path.join(ROOT, "test", "all.sh"), path.join(root, "test", "all.sh"));
-  fs.copyFileSync(path.join(ROOT, "plugin-deps.js"), path.join(root, "plugin-deps.js"));
+  for (const file of ["plugin-deps.js", "plugin/skills/design-round/scripts/pid-alive.mts"]) fs.cpSync(path.join(ROOT, file), path.join(root, file));
   fs.copyFileSync(path.join(ROOT, "scripts", "lib", "resolve-core.js"), path.join(root, "scripts", "lib", "resolve-core.js"));
   for (const [file, body] of Object.entries(stubs)) fs.writeFileSync(path.join(root, "test", file), body);
   execFileSync("git", ["init", "-q", "-b", "main"], { cwd: root });

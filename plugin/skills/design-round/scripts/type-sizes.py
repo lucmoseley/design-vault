@@ -9,7 +9,7 @@ if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
 
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 conditions = siblings.load(HERE, "conditions.py")
 
 NUMBER = r"(\d+(?:\.\d+)?)"
@@ -38,8 +38,8 @@ At = collections.namedtuple("At", "width read")
 
 READ_JS = (
     "({ hero, logo }) => {\n"
-    + flow.LABEL_JS
-    + flow.CLIP_JS
+    + page_reading.LABEL_JS
+    + page_reading.CLIP_JS
     + r"""
   if (!document.body) return { runs: [], headings: [], slides: [], height: 0 };
   const css = (el) => getComputedStyle(el);

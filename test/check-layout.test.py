@@ -11,7 +11,6 @@ import shutil
 import sys
 import tempfile
 import time
-import types
 import unittest
 import unittest.mock
 
@@ -32,6 +31,7 @@ sys.path.insert(0, SCRIPTS)
 import siblings  # noqa: E402
 
 layout = siblings.load(SCRIPTS, "check-layout.py")
+conditions = siblings.load(SCRIPTS, "conditions.py")
 
 SCRATCH = tempfile.TemporaryDirectory()
 TEXT = ["--widths", "620-700", "--step", "40"]
@@ -49,6 +49,7 @@ SPACING_MODES = (
     "sibling-gap",
     "control-padding",
     "box-padding",
+    "text-tracks",
     "gutter-width",
     "side-margin",
     "column-span",
@@ -96,6 +97,12 @@ RUNS = {
     "sronly": ("sronly.html", ["--widths", "600-610"]),
     "details-closed": ("details-closed.html", ["--widths", "600-610"]),
     "details-open": ("details-open.html", ["--widths", "600-610"]),
+    "details-lines": ("details-lines.html", ["--widths", "1600-1600", "--records"]),
+    "details-face": ("details-face.html", ["--widths", "1600-1600", "--records"]),
+    "details-refuses": (
+        "details-refuses.html",
+        ["--widths", "1600-1600", "--records"],
+    ),
     "touch": ("touch.html", ["--widths", "760-775", "--step", "1"]),
     "nometa": ("nometa.html", ["--widths", "763-772", "--step", "1"]),
     "fixed": ("fixed.html", ["--widths", "595-605"]),
@@ -343,7 +350,7 @@ RUNS = {
 PARALLEL = 4  # guess, #501
 SWEEP_S = 600  # guess, #501
 REFUSED_S = 120  # guess, #501
-DONE = {}
+DONE = child.Fetched(lambda name: sweep(name))
 
 
 def setUpModule():
@@ -351,7 +358,8 @@ def setUpModule():
     stale.parent.mkdir(parents=True)
     stale.write_bytes(b"")
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
-        DONE.update(zip(RUNS, pool.map(sweep, RUNS), strict=True))
+        runs = child.wanted(RUNS)
+        DONE.update(zip(runs, pool.map(sweep, runs), strict=True))
 
 
 def sweep(name):
@@ -384,7 +392,7 @@ def spans(name, kind):
 
 class OneCopy(unittest.TestCase):
     def test_the_probe_parse_loads_shares_this_copy(self):  # #562
-        self.assertIs(siblings.load(SCRIPTS, "probe.py").layout, layout)
+        self.assertIs(siblings.load(SCRIPTS, "probe.py").conditions, layout.conditions)
 
 
 class Ranges(unittest.TestCase):
@@ -421,14 +429,6 @@ class Ranges(unittest.TestCase):
             [(r["kind"], r["subject"]) for r in layout.ranges(found)],
             [("scroll", "x"), ("scroll", "y"), ("overlap", "x")],
         )
-
-    def test_the_sweep_steps_to_1920_and_ends_on_2560(self):
-        self.assertEqual(layout.sweep_widths(5)[:2], [320, 325])
-        self.assertEqual(layout.sweep_widths(5)[-2:], [1920, 2560])
-        self.assertEqual(len(layout.sweep_widths(5)), 322)
-        self.assertEqual(layout.sweep_widths(400, 320, 1000), [320, 720, 1000])
-        self.assertEqual(layout.sweep_widths(5, 2000, 2560), [2000, 2560])
-        self.assertEqual(layout.sweep_widths(3)[-3:], [1919, 1920, 2560])
 
 
 class Zoom(unittest.TestCase):
@@ -589,16 +589,7 @@ class Arguments(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, (args, r.stderr))
                 self.assertIn(said, r.stderr, args)
 
-    def test_only_a_whole_sweep_at_5_px_or_finer_gates(self):
-        def at(step, span, devices=(320, 2560)):
-            return types.SimpleNamespace(step=step, span=span, devices=devices)
-
-        self.assertTrue(layout.gating(at(5, (320, 2560))))
-        self.assertFalse(layout.gating(at(6, (320, 2560))))
-        self.assertFalse(layout.gating(at(5, (320, 1920))))
-        self.assertFalse(layout.gating(at(1, (320, 1919))))
-        self.assertTrue(layout.gating(at(5, (1300, 1340), (1300, 1340))))
-        self.assertFalse(layout.gating(at(5, (1300, 1320), (1300, 1340))))
+    def test_a_partial_run_says_it_does_not_gate(self):
         _, stdout, _, found, _ = DONE["clean"]
         self.assertIn("NOT A GATING SWEEP", stdout)
         self.assertFalse(found["gating"])
@@ -646,7 +637,7 @@ class Detectors(unittest.TestCase):
         self.assertEqual(code, 1, stdout + stderr)
         [held] = [r for r in found["ranges"] if r["kind"] == kind]
         self.assertIn(
-            f"{layout.span(held)}: {held['subject']} {held['detail']}", stdout
+            f"{conditions.span(held)}: {held['subject']} {held['detail']}", stdout
         )
         return held["from"], held["to"], held["subject"], held["detail"]
 
@@ -805,6 +796,28 @@ class Detectors(unittest.TestCase):
         self.assertIn("div.group > ul", subject)
         self.assertIn("p.note", subject)
 
+    def test_927_vault_line_length_reads_the_lines_a_closed_details_holds(self):
+        code, stdout, stderr, found, _ = DONE["details-lines"]
+        self.assertEqual(code, 1, stdout + stderr)
+        self.assertEqual(found["records"]["answers"]["vault.line-length"], "fail")
+        [held] = [r for r in found["records"]["ranges"] if r["kind"] == "line-length"]
+        self.assertEqual(held["subject"], "main > details > p")
+
+    def test_927_a_face_only_a_closed_details_uses_that_never_loads_is_refused(self):
+        code, stdout, stderr, _, _ = DONE["details-face"]
+        self.assertEqual(code, 6, stdout + stderr)
+        self.assertIn("the web face Gone never loaded", stdout)
+
+    def test_927_a_details_the_page_shuts_again_leaves_line_length_unjudged(self):
+        code, stdout, stderr, found, _ = DONE["details-refuses"]
+        self.assertEqual(code, 0, stdout + stderr)
+        self.assertNotEqual(
+            found["records"]["answers"]["vault.line-length"],
+            "pass",
+            stdout + stderr,
+        )
+        self.assertIn("was shut or hidden", stdout)
+
     def test_two_text_blocks_crossing_overlap_at_that_range(self):
         low, high, subject, _ = self.fault("crowd", "overlap")
         self.assertEqual((low, high), (1500, 1600))
@@ -868,7 +881,9 @@ class Focal(unittest.TestCase):
         got = {}
         for r in found["ranges"]:
             if r["kind"] == "crop":
-                self.assertIn(f"{layout.span(r)}: {r['subject']} {r['detail']}", stdout)
+                self.assertIn(
+                    f"{conditions.span(r)}: {r['subject']} {r['detail']}", stdout
+                )
                 got[r["subject"]] = (r["from"], r["to"], r["detail"])
         return got
 
@@ -1260,10 +1275,10 @@ class RecordUnits(unittest.TestCase):
         self.assertEqual(
             records.parse_value(
                 "line-length",
-                "body 50-75, columns 40-50, large 75, short 80 to 3 lines",
+                "body 45-75, columns 40-50, large 75, short 80 to 3 lines",
             ),
             {
-                "body_lo": 50,
+                "body_lo": 45,
                 "body_hi": 75,
                 "columns_lo": 40,
                 "columns_hi": 50,
@@ -1342,7 +1357,7 @@ class RecordUnits(unittest.TestCase):
     def test_a_check_lacking_a_part_or_a_brief_fact_says_which(self):
         self.assertEqual(
             records.missing("card-media", {}, {}),
-            "no card part declared with a selector (--parts)",
+            "no card part declared, by selector or null (--parts)",
         )
         self.assertEqual(records.missing("nav-place", {}, {}), "no --brief kind= given")
         self.assertIsNone(records.missing("card-media", {"card": ".card"}, {}))
@@ -1372,9 +1387,8 @@ class RecordUnits(unittest.TestCase):
         )
 
     def test_each_line_is_judged_by_its_blocks_role(self):
-        v = records.parse_value(
-            "line-length", "body 50-75, columns 40-50, large 75, short 80 to 3 lines"
-        )
+        modes = layout.parse_table(pathlib.Path(layout.TABLE).read_text())
+        v = modes["line-length"].value
 
         def block(n, size, length, *, full=True, at=0):
             return {
@@ -1386,16 +1400,17 @@ class RecordUnits(unittest.TestCase):
 
         blocks = [
             block(6, 16, 60),
-            block(6, 16, 45),
-            block(6, 16, 45),
-            block(6, 16, 45),
+            block(6, 16, 44),
+            block(6, 16, 44),
+            block(6, 16, 44),
             block(4, 32, 76),
             block(3, 16, 81),
             block(6, 16, 30, full=False),
+            block(5, 16, 45),
         ]
         facts = [
             {"columns": c, "fills": f}
-            for c, f in ((0, 0), (0, 0), (1, 0), (0, 1), (0, 0), (0, 0), (0, 0))
+            for c, f in ((0, 0), (0, 0), (1, 0), (0, 1), (0, 0), (0, 0), (0, 0), (0, 0))
         ]
         self.assertEqual(
             [
@@ -1403,7 +1418,7 @@ class RecordUnits(unittest.TestCase):
                 for f in records.line_faults(blocks, facts, v)
             ],
             [
-                ("p6", "sets lines of 45 characters as body text, which wants 50–75"),
+                ("p6", "sets lines of 44 characters as body text, which wants 45–75"),
                 (
                     "p4",
                     "sets lines of 76 characters as large text, which wants 75 or fewer",
@@ -1693,14 +1708,21 @@ class Records(unittest.TestCase):
                 self.assertEqual(self.width_faults(run, "fail"), faults)
 
     def test_like_items_that_fill_the_width_pass_with_their_line_length_774(self):
-        for name in ("columns", "index", "pane", "gutters"):
-            for role in ("reading", "default"):
-                run = f"fill-{name}-{role}"
-                with self.subTest(run):
-                    self.assertEqual(self.width_faults(run, "pass"), [])
-                    self.assertEqual(
-                        DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
-                    )
+        for run in (
+            "fill-columns-reading",
+            "fill-columns-default",
+            "fill-index-reading",
+            "fill-index-default",
+            "fill-pane-reading",
+            "fill-pane-default",
+            "fill-gutters-reading",
+            "fill-gutters-default",
+        ):
+            with self.subTest(run):
+                self.assertEqual(self.width_faults(run, "pass"), [])
+                self.assertEqual(
+                    DONE[run][3]["records"]["answers"]["vault.line-length"], "pass"
+                )
 
     def test_controls_and_boxed_items_count_toward_the_filled_width_774(self):
         for run in ("fill-settings-default", "fill-questions-default"):
@@ -2088,6 +2110,22 @@ class Records(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, r.stderr)
                 self.assertIn(lacks, r.stderr)
 
+    def test_a_part_declared_null_is_no_match_where_a_bare_run_is_not_judged_1001(self):
+        parts = ("card", "empty-state", "category-tile", "logo")
+        with tempfile.TemporaryDirectory() as out:
+            declared = pathlib.Path(out, "parts.json")
+            declared.write_text(json.dumps({"declared": dict.fromkeys(parts)}))
+            r = run_it(
+                os.path.join(FIXTURES, "tier01-clean.html"),
+                *("--out", out, *PHONE, "--table", TIER01, "--parts", declared),
+            )
+            got = json.loads(pathlib.Path(out, "layout.json").read_text())["records"]
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        for record in ("card-alignment", "card-media-stack", "logo-version"):
+            self.assertEqual(got["answers"][f"vault.{record}"], "no match", record)
+        for record in ("content-width", "content-columns"):
+            self.assertNotIn(f"vault.{record}", got["not_judged"])
+
     def test_a_check_lacking_its_part_or_brief_fact_is_not_judged_and_says_why(self):
         code, stdout, stderr, found, _ = DONE["records-bare"]
         self.assertEqual(code, 1, stdout + stderr)
@@ -2096,7 +2134,7 @@ class Records(unittest.TestCase):
         self.assertEqual(got["answers"]["vault.logo-version"], "not judged")
         self.assertEqual(got["answers"]["vault.nav-by-width"], "not judged")
         self.assertIn(
-            "\nvault.card-media-stack: not judged (no card part declared with a selector (--parts))\n",
+            "\nvault.card-media-stack: not judged (no card part declared, by selector or null (--parts))\n",
             stdout,
         )
         self.assertEqual(
@@ -2372,6 +2410,7 @@ class Screenshots(unittest.TestCase):
                 "focal",
                 "answers",
                 "ranges",
+                "text_not_judged",
                 "screenshots",
                 "widths",
                 "records",

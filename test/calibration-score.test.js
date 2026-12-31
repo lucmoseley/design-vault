@@ -331,9 +331,9 @@ test("two projects' rounds of one tag pack each project's entries into its own f
   const packet = path.join(dir, "packet");
   const built = runInProcess(path.join(ROOT, "calibration-packet.js"), ["--manifest", manifest, "--out", packet, ...logs]);
   assert.equal(built.status, 0, built.stderr);
-  const packed = (folder) => JSON.parse(fs.readFileSync(path.join(packet, folder, "entries.json"), "utf8"));
-  assert.deepEqual(packed("mmm-infra.hero-r1"), [{ entry: 1, principle: "the accent gold stays muted against the navy" }]);
-  assert.deepEqual(packed("manta.hero-r1"), [{ entry: 2, principle: "the hero moves at a walking pace" }]);
+  const readPacked = (folder) => JSON.parse(fs.readFileSync(path.join(packet, folder, "entries.json"), "utf8"));
+  assert.deepEqual(readPacked("mmm-infra.hero-r1"), [{ entry: 1, principle: "the accent gold stays muted against the navy" }]);
+  assert.deepEqual(readPacked("manta.hero-r1"), [{ entry: 2, principle: "the hero moves at a walking pace" }]);
 
   const agreeing = (folder, pick, entry, faulted) => ({
     run: { ...run, round: folder },

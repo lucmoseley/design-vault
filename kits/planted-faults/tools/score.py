@@ -96,6 +96,10 @@ SHAPES["941 rules first"] = ["WB"]
 SHAPES["941 look first"] = ["WM"]
 SHAPES["972 live"] = ["WQ0"]
 SHAPES["972 live and tier 2 batch 1"] = ["WQ1"]
+SHAPES["1010 pane top line staged"] = ["WP0"]
+SHAPES["1010 pane top line live"] = ["WP1"]
+SHAPES["1014 whole-page, today"] = ["WE0"]
+SHAPES["1014 whole-page, with the gate questions"] = ["WE1"]
 SHAPES["415 gate, live"] = ["G-old"]
 SHAPES["415 gate, live and held"] = ["G-new"]
 SHAPES["711 gate, live"] = ["M-old"]
@@ -155,7 +159,7 @@ CANDS = sorted(runner.CID)
 
 
 def gate_run():
-    return any(c in runner.GATE for c in CRITICS)
+    return any(c in runner.GATE or c in runner.GATE_PLANT_CRITICS for c in CRITICS)
 
 
 def in_play(k):
@@ -386,9 +390,18 @@ def judge_folder(cand, run, version, scorer):
 
 def same_findings(folder, found):
     f = ids_file(folder)
-    if f.exists() and set(json.load(open(f))["findings"].values()) != {
-        x["src"] for x in found
-    }:
+    if not f.exists():
+        return
+    ids = json.load(open(f))["findings"]
+    moved = set(ids.values()) != {x["src"] for x in found}
+    shown = folder / "findings.json"
+    if not moved and shown.exists():
+        said = ("where", "fault", "who_objects")
+        then = {
+            ids[x["id"]]: [x[k] for k in said] for x in json.loads(shown.read_text())
+        }
+        moved = then != {x["src"]: [x[k] for k in said] for x in found}
+    if moved:
         raise NotReadyError(
             f"{folder} scored other findings: give this test its own KIT_WORK"
         )
@@ -457,7 +470,7 @@ def _judge_job(cand, run, jset, scorer, *, only=None):
         json.dump({"findings": ids}, open(ids_file(folder), "w"), indent=1)
         if not shown:
             json.dump(
-                {"parsed": {"verdicts": {}}, "usage": None},
+                {"parsed": {"verdicts": {}}, "usage": None, "model": runner.MODEL},
                 open(folder / "result.json", "w"),
             )
             return True

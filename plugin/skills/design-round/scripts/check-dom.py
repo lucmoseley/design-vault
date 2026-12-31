@@ -5,7 +5,7 @@ more per record, through probe.py.
 
 USAGE
   python3 check-dom.py <page> --out DIR [--table FILE] [--parts FILE]
-        [--part NAME=SELECTOR]… [--timeout MS]
+        [--part NAME=SELECTOR]… [--date YYYY-MM-DD] [--timeout MS] [--jobs N]
 
 The page is a URL or a local HTML file. It is loaded afresh at phone and
 desktop width, as check-markup.py loads it.
@@ -160,7 +160,10 @@ are written onto it as attributes, for attr: lines to read:
                          px. An interface icon is an svg, an svg file in a
                          control, label or list item, a glyph of an icon font
                          or a masked element of an icon class, at most 48 px,
-                         no logo, many-coloured flag or avatar
+                         no logo, many-coloured flag, avatar or chart legend key
+                         (an svg at most 48 px with no viewBox or <use>, in no
+                         control, its parent or grandparent, short of the body,
+                         holding another)
   data-vault-label-share, data-vault-line-share  on an interface icon in no
                          tile with a label beside it: its size over the
                          label's text size, and over its line height; neither
@@ -258,6 +261,25 @@ are written onto it as attributes, for attr: lines to read:
                          round, one to turn it at all or that names an
                          orientation, a mode or sideways
   data-vault-status      on the root, on the missing page: the HTTP status
+  data-vault-jsonld      on a JSON-LD script: typed where it parses and every
+                         item, or every item of an @graph, has an @type; else
+                         what is wrong
+  data-vault-loaded      on an og:image tag too: 1 or 0 as on an icon, or words
+                         (so not judged) where an image on another host than
+                         the page does not load; an image still loading after
+                         IMAGE_WAIT_MS has not loaded
+  data-vault-unlisted    on the root: 1 where the page is not meant to be found
+                         by search or share: a robots noindex, or a drawn
+                         current password, one-time code or card number field
+                         outside
+                         the header, footer, navigation, asides and dialogs
+  data-vault-js-only     on the root: the head tags and h1 that scripts add
+                         and the server does not send
+  data-vault-canonical-moved  on the root: the canonical address as served and
+                         as it stands, where scripts changed a served one
+
+data-vault-js-only and data-vault-canonical-moved compare the page with the
+HTML its server sends, which is read once with scripts off.
 
 --parts is the building session's parts declaration, {"declared": {<part>:
 <its CSS selector, or null>}} (design-round §1c); --part gives one
@@ -272,8 +294,9 @@ run's is deleted.
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments, the table or a
 selector is wrong / 3 Playwright, its browser, numpy or Pillow is missing / 4 a page did not
-render in time / 5 the browser refused the page / 7 a call hung that would never
-return. Exits 0 and 1 print on stdout; the rest print on stderr.
+render in time / 5 the browser refused the page / 6 a web face a page uses never
+loaded / 7 a call hung that would never return. Exits 0, 1 and 6 print on stdout;
+the rest print on stderr.
 An exception it does not handle exits 2, its traceback on stderr.
 """
 
@@ -294,15 +317,15 @@ import re  # noqa: E402
 import secrets  # noqa: E402
 import urllib.parse  # noqa: E402
 
-import numpy as np  # noqa: E402
 import siblings  # noqa: E402
+import numpy as np  # noqa: E402
 from PIL import Image  # noqa: E402
 
 
+page_reading = siblings.load(HERE, "page-reading.py")
 probe = siblings.load(HERE, "probe.py")
 conditions = siblings.load(HERE, "conditions.py")
 rule_table = siblings.load(HERE, "rule-table.py")
-layout = probe.layout
 runner = siblings.load(HERE, "runner.py")
 progress = siblings.load(HERE, "progress.py")
 answers_file = siblings.load(HERE, "answers-file.py")
@@ -311,6 +334,7 @@ page_icons = siblings.load(HERE, "page-icons.py")
 TABLE = os.path.join(HERE, "check-dom.table")
 WIDTHS = (conditions.PHONE_WIDTH, conditions.DESKTOP_WIDTH)
 EDGE = 1  # guess, #949
+IMAGE_WAIT_MS = 10_000  # guess, #803
 GREY_CHROMA = 0.05  # guess, #949
 SAME_ROW = 0.5  # guess, #949
 DOT_MOST = 1.5  # guess, #958
@@ -565,18 +589,16 @@ const nameHelpers = () => {
 """
 
 STAMP_JS = (
-    probe.flow.CLIP_JS
+    page_reading.CLIP_JS
     + NAMES_JS
     + page_icons.ICONS_JS
     + r"""
 ({ parts, logo, places, iconMeasures }) => {
   const round = (x) => Math.round(x * 10 ** places) / 10 ** places;
   const CONTROLS = 'button, [role=button], input[type=button], input[type=submit]';
-  const drawn = (el) => {
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  };
+"""
+    + page_reading.LAID_OUT_JS
+    + r"""  const drawn = laidOut;
   const root = document.documentElement;
   const locks = window.__vaultLocks?.();
   if (locks) root.setAttribute('data-vault-locks', locks);
@@ -807,15 +829,69 @@ STAMP_JS = (
 """
 )
 
-ICON_FILES_JS = r"""
-async () => {
-  const links = [...document.querySelectorAll('link[rel~=icon i], link[rel~=apple-touch-icon i]')];
-  await Promise.all(links.map((link) => new Promise((done) => {
+IMAGES_JS = r"""
+async (waitMs) => {
+  const load = (src) => new Promise((done) => {
+    if (!src) return done(null);
     const img = new Image();
-    img.onload = () => { link.setAttribute('data-vault-loaded', '1'); link.setAttribute('data-vault-size', `${img.naturalWidth}x${img.naturalHeight}`); done(); };
-    img.onerror = () => { link.setAttribute('data-vault-loaded', '0'); done(); };
-    img.src = link.href;
-  })));
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+    setTimeout(() => done(null), waitMs);
+    img.src = src;
+  });
+  const icons = [...document.querySelectorAll('link[rel~=icon i], link[rel~=apple-touch-icon i]')].map(async (link) => {
+    const img = await load(link.href);
+    link.setAttribute('data-vault-loaded', img ? '1' : '0');
+    if (img) link.setAttribute('data-vault-size', `${img.naturalWidth}x${img.naturalHeight}`);
+  });
+  const shares = [...document.querySelectorAll('meta[property="og:image" i]')].map(async (tag) => {
+    const named = (tag.getAttribute('content') || '').trim();
+    const url = named ? URL.parse(named, document.baseURI) : null;
+    const img = await load(url && url.href);
+    const elsewhere = url && /^https?:$/.test(url.protocol) && url.host !== location.host;
+    tag.setAttribute('data-vault-loaded', img ? '1' : elsewhere ? 'not loaded from another host' : '0');
+  });
+  await Promise.all([...icons, ...shares]);
+}
+"""
+
+HEAD_FACTS_JS = r"""
+() => {
+  const all = (selector) => [...document.querySelectorAll(selector)];
+  const filled = (selector) => all(selector).some((el) => (el.getAttribute('content') || '').trim());
+  const has = {
+    h1: all('h1').some((el) => el.textContent.trim() || el.querySelector('img[alt]:not([alt=""]), [aria-label]')),
+    title: !!document.title.trim(),
+    'meta description': filled('meta[name=description i]'),
+  };
+  for (const tag of ['og:title', 'og:type', 'og:image', 'og:url']) has[tag] = filled(`meta[property="${tag}" i]`);
+  return { has, canonical: all('link[rel~=canonical i]').map((el) => el.getAttribute('href') || '') };
+}
+"""
+
+HEAD_JS = r"""
+({ served, live }) => {
+  const root = document.documentElement;
+  const all = (selector) => [...document.querySelectorAll(selector)];
+  const noindex = all('meta[name=robots i], meta[name=googlebot i]').some((el) => el.content.split(',').some((d) => ['noindex', 'none'].includes(d.trim().toLowerCase())));
+  const secret = all('input[type=password i], [autocomplete~=current-password i], [autocomplete~=one-time-code i], [autocomplete~=cc-number i]')
+    .some((el) => !el.closest('header, nav, aside, footer, dialog, [role=dialog]') && el.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  if (noindex || secret) root.setAttribute('data-vault-unlisted', '1');
+  const late = Object.keys(live.has).filter((what) => live.has[what] && !served.has[what]);
+  if (late.length) root.setAttribute('data-vault-js-only', late.join(', '));
+  const said = (hrefs) => hrefs.join(' and ') || 'none';
+  if (served.canonical.length && said(served.canonical) !== said(live.canonical))
+    root.setAttribute('data-vault-canonical-moved', `served ${said(served.canonical)}, now ${said(live.canonical)}`);
+  const typed = (data) => {
+    const top = Array.isArray(data) ? data : [data];
+    const items = top.flatMap((node) => (node && node['@graph'] !== undefined ? [node['@graph']].flat() : [node]));
+    return items.length > 0 && items.every((node) => node && typeof node === 'object' && [node['@type']].flat().every((t) => typeof t === 'string' && t.trim()));
+  };
+  for (const script of all('script[type="application/ld+json" i]')) {
+    let verdict;
+    try { verdict = typed(JSON.parse(script.textContent)) ? 'typed' : 'an item has no @type'; } catch { verdict = 'does not parse'; }
+    script.setAttribute('data-vault-jsonld', verdict);
+  }
 }
 """
 
@@ -854,7 +930,7 @@ MARKER_COLOURS_JS = (
 )
 
 PAGE_JS = (
-    probe.flow.CLIP_JS
+    page_reading.CLIP_JS
     + r"""
 const pageHelpers = ({ places }) => {
   const round = (x, to = places) => Math.round(x * 10 ** to) / 10 ** to;
@@ -865,11 +941,9 @@ const pageHelpers = ({ places }) => {
   const px = (value) => parseFloat(value) || 0;
   const set = (el, name, value) => el.setAttribute(`data-vault-${name}`, String(value));
   const { clippedAway } = clipTests({ flatHides: false });
-  const drawn = (el) => {
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = box(el);
-    return r.width > 0 && r.height > 0 && !clippedAway(el);
-  };
+"""
+    + page_reading.LAID_OUT_JS
+    + r"""  const drawn = (el) => laidOut(el) && !clippedAway(el);
   const isRtl = (el) => css(el).direction === 'rtl';
   const range = document.createRange();
   const textNodes = (el, skip) => {
@@ -1364,7 +1438,7 @@ LISTS_JS = (
 
 ICON_FACTS_JS = (
     probe.RGBA_JS
-    + probe.flow.LUM_JS
+    + page_reading.LUM_JS
     + PAGE_JS
     + page_icons.ICONS_JS
     + r"""
@@ -1845,7 +1919,7 @@ def stamp(page, parts, sizes=()):
             "iconMeasures": page_icons.measures(parts),
         },
     )
-    page.evaluate(ICON_FILES_JS)
+    page.evaluate(IMAGES_JS, IMAGE_WAIT_MS)
     shots = page.locator("[data-vault-ink-want]")
     for i in range(shots.count()):
         icon = shots.nth(i)
@@ -1885,6 +1959,29 @@ def ink(png):
     return round(float(distance.mean() / top), probe.PLACES) if top else 0
 
 
+def served_head(browser, url, *, timeout):
+    with conditions.open_page(
+        browser, "about:blank", scripts_off=True, timeout=timeout
+    ) as page:
+        sent = []
+
+        def first_document_only(route):
+            if route.request.is_navigation_request():
+                if sent and route.request.frame == page.main_frame:
+                    return route.abort("aborted")
+                sent.append(route.request.url)
+            route.continue_()
+
+        page.route("**/*", first_document_only)
+        page.goto(url, wait_until="load")
+        return page.evaluate(HEAD_FACTS_JS)
+
+
+def stamp_head(page, served):
+    live = page.evaluate(HEAD_FACTS_JS)
+    page.evaluate(HEAD_JS, {"served": served, "live": live})
+
+
 def missing_url(url):
     parsed = urllib.parse.urlsplit(url)
     if parsed.scheme not in ("http", "https"):
@@ -1894,7 +1991,7 @@ def missing_url(url):
     )
 
 
-def run(browser, url, blocks, *, parts, timeout):
+def run(browser, url, blocks, *, parts, timeout, jobs=1):
     named = {n for b in blocks for r in _rules(b) for n in part_names(r)}
     given = {**dict.fromkeys(named), **parts}
     loads = {PAGE: url, RTL: url, ORIENTED: url, MISSING: missing_url(url)}
@@ -1905,8 +2002,13 @@ def run(browser, url, blocks, *, parts, timeout):
         for load in dict.fromkeys(b.load for b in blocks)
         if loads[load] is not None
     ]
-    for k, load in enumerate(to_load, 1):
-        target = loads[load]
+    served = None
+    if PAGE in to_load:
+        served = served_head(browser, url, timeout=timeout)
+        tick(served=(1, 1))
+
+    def read_load(browser, k, load):
+        target, got = loads[load], {}
         with conditions.open_page(
             browser,
             target,
@@ -1918,18 +2020,46 @@ def run(browser, url, blocks, *, parts, timeout):
             for n, width in enumerate(widths, 1):
                 if load == ORIENTED:
                     load_turned(page, target, (width, ORIENTATIONS[width]))
+                elif load == MISSING:
+                    conditions.load(page, target, width, conditions.HEIGHTS)
+                    if failed := conditions.failed_faces(page):
+                        why = f"the error page: {'; '.join(failed)}"
+                        got[width] = {
+                            i: [
+                                probe.Result(r, [_unjudged(r, why)])
+                                for r in block.rules
+                            ]
+                            for i, block in enumerate(blocks)
+                            if block.load == load
+                        }
+                        tick(load=(k, len(to_load)), width=(n, len(widths)))
+                        continue
                 else:
-                    layout.load(page, target, width, conditions.HEIGHTS)
+                    conditions.load_drawn(page, target, width, conditions.HEIGHTS)
                 stamp(page, parts, icon_sizes(blocks))
+                if load == PAGE:
+                    stamp_head(page, served)
                 if load == MISSING:
                     page.evaluate(
                         "(s) => document.documentElement.setAttribute('data-vault-status', s)",
                         page.evaluate(STATUS_JS),
                     )
-                for i, block in enumerate(blocks):
-                    if block.load == load:
-                        read[width][i] = _block(page, block, given)
+                got[width] = {
+                    i: _block(page, block, given)
+                    for i, block in enumerate(blocks)
+                    if block.load == load
+                }
                 tick(load=(k, len(to_load)), width=(n, len(widths)))
+        return got
+
+    def share(browser, mine, step):
+        return [read_load(browser, k, load) for k, load in mine]
+
+    for got in runner.spread_records(
+        browser, list(enumerate(to_load, 1)), share, jobs=jobs
+    ):
+        for width, held in got.items():
+            read[width].update(held)
     swept = []
     for width in dict.fromkeys((*WIDTHS, *read)):
         results = []
@@ -1960,9 +2090,9 @@ def run(browser, url, blocks, *, parts, timeout):
 def load_turned(page, url, view):
     width, height = view
     square = width - 1 if height > width else width + 1
-    layout.load(page, url, width, None, view=(width, square))
+    conditions.load_drawn(page, url, width, None, view=(width, square))
     other = page.evaluate(TURN_JS)
-    layout.load(page, url, width, None, view=view)
+    conditions.load_drawn(page, url, width, None, view=view)
     page.evaluate(STAMP_ROOT_JS, turned_facts(page.evaluate(TURN_JS), other))
 
 
@@ -2061,6 +2191,8 @@ def parse_args(argv):
         metavar="MS",
         help="for each load",
     )
+    runner.jobs_argument(p, "make the loads")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.parts, _ = probe.part_options(p, at)
     try:
@@ -2079,17 +2211,20 @@ def main(argv):
     when, json_path = answers_file.start(at.out, "dom.json")
 
     def go():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return run(
                 browser,
                 at.url,
                 at.blocks,
                 parts=at.parts,
                 timeout=at.timeout,
+                jobs=at.jobs,
             )
 
     try:
-        swept, code = runner.run_browser(go, at.timeout, at.url)
+        swept, code = runner.run_browser(
+            go, at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except probe.ProbeError as exc:
         p.print_usage(sys.stderr)
         print(f"check-dom.py: error: --table: {exc}", file=sys.stderr)
@@ -2107,6 +2242,7 @@ def main(argv):
         findings=found,
     )
     print(report(at.url, found))
+    print(conditions.shown_line(at))
     print(f"every finding: {json_path}")
     return 1 if any(f["answer"] == "fail" for f in found) else 0
 

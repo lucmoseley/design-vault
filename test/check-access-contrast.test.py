@@ -7,6 +7,7 @@ import re
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 import numpy as np
 
@@ -36,7 +37,7 @@ TABLE = contrasts.parse_table(TABLE_TEXT)
 RUN_S, ARGUMENT_RUN_S = 600, 120  # guess, #501
 PARALLEL = 4  # guess, #841
 SCRATCH = tempfile.TemporaryDirectory()
-DONE = {}
+DONE = child.Fetched(lambda key: runners()[key]())
 
 
 def run(name, *args, parts=PARTS, key=None, refused=False):
@@ -84,8 +85,8 @@ UNNEEDED = {
 }
 
 
-def setUpModule():
-    runs = {
+def runners():
+    return {
         **{
             key: (
                 lambda key=key, parts=parts: run(
@@ -109,8 +110,13 @@ def setUpModule():
             "later", parts=os.path.join(FIXTURES, "contrast-tier01-later-parts.json")
         ),
     }
+
+
+def setUpModule():
+    runs = runners()
+    keys = child.wanted(tuple(runs))
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
-        DONE.update(zip(runs, pool.map(lambda go: go(), runs.values()), strict=True))
+        DONE.update(zip(keys, pool.map(lambda key: runs[key](), keys), strict=True))
 
 
 def tearDownModule():
@@ -300,6 +306,64 @@ class Figures(unittest.TestCase):
             contrasts.state_figure(on, off, [0, 0, 40, 20]), 1.16, places=2
         )
         self.assertIsNone(contrasts.state_figure(off, off, [0, 0, 40, 20]))
+
+
+class RepeatedState(unittest.TestCase):  # #841
+    def test_a_state_drawn_as_one_already_read_takes_one_shot(self):
+        from playwright.sync_api import sync_playwright
+
+        kept = [{"subject": "a#go", "rect": [10, 10, 90, 40], "box": "fill"}]
+        kept[0]["why"] = None
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.set_content(
+                    '<a data-contrast-glyph data-contrast-box="fill" style="position:absolute;left:10px;top:10px;'
+                    'width:80px;height:30px;background:#ccc">go</a>'
+                )
+                cache = {}
+
+                def shots(photo):
+                    with mock.patch.object(
+                        page, "screenshot", wraps=page.screenshot
+                    ) as taken:
+                        got = contrasts._shots(page, photo, cache=cache)
+                    return got, taken.call_count  # #841
+
+                first, count = shots(kept)
+                self.assertEqual(count, 5)
+                again, count = shots(kept)
+                self.assertEqual(count, 1)
+                self.assertIs(again.glyph, first.glyph)
+                for why, change in (
+                    ("subject", {"subject": "a#other"}),
+                    ("rect", {"rect": [11, 10, 91, 40]}),
+                    ("box kind", {"box": "border"}),
+                ):
+                    with self.subTest(why):
+                        self.assertEqual(shots([{**kept[0], **change}])[1], 5)
+                page.evaluate("() => (document.body.style.height = '2000px')")
+                self.assertEqual(shots(kept)[1], 5)
+                page.evaluate(
+                    "() => (document.querySelector('a').style.background = '#999')"
+                )
+                self.assertEqual(shots(kept)[1], 5)
+            finally:
+                browser.close()
+
+    def test_slides_drawn_alike_are_recoloured_again_only_where_a_box_changes_kind(
+        self,
+    ):
+        from playwright.sync_api import Page
+
+        with mock.patch.object(
+            Page, "screenshot", autospec=True, side_effect=Page.screenshot
+        ) as taken:
+            photo, _ = photo_answer("contrast-tier01-alike.html", ".deck")
+        (fault,) = photo.faults
+        self.assertIn("on div.deck's slide 3 of 3", fault["detail"])
+        self.assertEqual(taken.call_count, 12)  # #841
 
 
 class FillText(unittest.TestCase):
@@ -872,6 +936,117 @@ class ChartMarks(unittest.TestCase):  # #505
     def test_a_line_with_a_see_through_fill_is_read_by_its_stroke(self):
         for subject in ("polyline#line-clear", "polyline#line-zero"):
             self.assertAlmostEqual(self.ratios[subject], 12.63, places=2)
+
+
+class ScrolledCharts(unittest.TestCase):  # #1061
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+
+        url = pathlib.Path(FIXTURES, "contrast-tier01-scrolled.html").resolve().as_uri()
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(url)
+                out, readings = contrasts.measure(
+                    page,
+                    TABLE,
+                    parts={"chart": "figure"},
+                    absent={"carousel"},
+                    texts=None,
+                    fresh=None,
+                )
+                cls.scrolled = page.evaluate(
+                    "() => [...document.querySelectorAll('.box')].map((e) => e.scrollLeft)"
+                )
+            finally:
+                browser.close()
+        found = out["vault.chart-contrast"]
+        cls.faults = sorted(f["subject"] for f in found.faults)
+        cls.read = sorted(r.subject for r in readings if r.role == "chart mark")
+        cls.unmeasured = found.unmeasured
+
+    def test_marks_off_to_the_side_of_a_scrolling_box_are_scrolled_in_and_read(self):
+        self.assertEqual(self.unmeasured, [])
+        self.assertEqual(
+            self.faults, ["rect#behind", "rect#last", "rect#near", "rect#pale"]
+        )
+        self.assertEqual(
+            self.read, ["rect#dark", "rect#first", "rect#middle", "rect#still"]
+        )
+
+    def test_each_box_is_scrolled_back(self):
+        self.assertEqual(self.scrolled, [0, 0, 0, 0])
+
+
+class MovingCharts(unittest.TestCase):  # #848
+    @classmethod
+    def setUpClass(cls):
+        from playwright.sync_api import sync_playwright
+
+        url = pathlib.Path(FIXTURES, "contrast-tier01-redrawn.html").resolve().as_uri()
+        frames = "() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))"
+        shoot = contrasts.shoot
+
+        def shrunk_first(page, *args):
+            size = page.viewport_size
+            for to in ({"width": 1, "height": 1}, size):
+                page.set_viewport_size(to)
+                page.evaluate(frames)
+            return shoot(page, *args)
+
+        with sync_playwright() as p:
+            browser = p.chromium.launch()
+            try:
+                page = browser.new_page()
+                page.goto(url)
+                with mock.patch.object(contrasts, "shoot", shrunk_first):
+                    out, readings = contrasts.measure(
+                        page,
+                        TABLE,
+                        parts={"chart": "figure"},
+                        absent={"carousel"},
+                        texts=None,
+                        fresh=None,
+                    )
+                cls.styled = page.evaluate(
+                    "() => [...document.querySelectorAll('figure, svg')].filter((e) => e.getAttribute('style')).length"
+                )
+            finally:
+                browser.close()
+        found = out["vault.chart-contrast"]
+        cls.faults = {f["subject"]: f["detail"] for f in found.faults}
+        cls.ratios = {r.subject: r.ratio for r in readings}
+        cls.unmeasured = sorted(found.unmeasured)
+
+    def test_a_chart_that_redraws_on_a_new_width_is_read_and_gets_its_style_back(self):
+        self.assertIn("against the chart's ground (#ffffff)", self.faults["rect#pale"])
+        self.assertEqual(self.styled, 0)
+
+    def test_marks_replaced_or_never_shown_cannot_be_measured_and_do_not_pass(self):
+        self.assertEqual(
+            self.unmeasured,
+            [
+                "figure#gone shows none of its marks in its shots, so they were not read",
+                "figure#swapped had marks replaced by the page between its shots, so they were not read",
+            ],
+        )
+
+    def test_a_line_whose_box_holds_the_others_is_no_ground(self):
+        self.assertNotIn("line#level", self.faults)
+        self.assertAlmostEqual(self.ratios["line#level"], 4.48, places=2)
+        self.assertAlmostEqual(self.ratios["polyline#curve"], 21, places=2)
+
+    def test_a_closed_frame_path_round_the_others_is_their_ground(self):
+        self.assertNotIn("path#frame", self.faults)
+        self.assertAlmostEqual(self.ratios["line#series"], 21, places=2)
+
+    def test_a_line_ending_on_a_border_outside_its_chart_is_read_against_the_ground(
+        self,
+    ):
+        self.assertNotIn("line#foot", self.faults)
+        self.assertAlmostEqual(self.ratios["line#foot"], 4.48, places=2)
 
 
 class Unneeded(unittest.TestCase):  # #507

@@ -1,3 +1,4 @@
+// full-sweep-only: #917
 "use strict";
 require("./no-git-env");
 // #348 #457
@@ -29,15 +30,18 @@ const ran = (staged) => {
 
 const FAST = [NODE, "bash test/design-round-pointer.test.sh"];
 const runsFor = (script) => ran([`${SCRIPTS}/${script}`]);
-const FLOW = runsFor("check-flow.py");
+const READING = runsFor("page-reading.py");
 const SHEET = runsFor("contact-sheet.py");
 const assertChooses = (chosen, { runs = [], skips = [] }, label) => {
   for (const suite of runs) assert.ok(chosen.includes(suite), `${label} runs ${suite}`);
   for (const suite of skips) assert.ok(!chosen.includes(suite), `${label} skips ${suite}`);
 };
+const PART_SECONDS = 120;
+const WHOLE = new Set(["test/check-load-vitals.test.py"]);
+const suiteOf = (unit) => unit.replace(/ --part=.*/, "");
 const within = (inner, outer, label) => assert.deepEqual(inner.filter((s) => !outer.includes(s)), [], label);
 
-test("the lander's --shard=k/n runs each suite in exactly one shard, their recorded seconds within one suite of each other (#462, #992)", () => {
+test("the lander's --shard=k/n runs each unit in exactly one shard, their recorded seconds within one unit of each other (#462, #992, #1005)", () => {
   const readShard = (k, n) => {
     const r = allSh(["--plan", `--shard=${k}/${n}`]);
     assert.equal(r.status, 0, r.stderr);
@@ -45,10 +49,36 @@ test("the lander's --shard=k/n runs each suite in exactly one shard, their recor
   };
   const n = JSON.parse(fs.readFileSync(path.join(ROOT, ".claude", "workflow-core.json"), "utf8")).fullTestShards;
   const shards = Array.from({ length: n }, (_, i) => readShard(i + 1, n));
-  assert.deepEqual(shards.flat().sort(), [...SUITES].sort());
-  const loads = shards.map((shard) => shard.reduce((sum, s) => sum + SECONDS[keyOf(s)], 0));
-  const heaviest = Math.max(...shards.flat().map((s) => SECONDS[keyOf(s)]));
-  assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest, `shard seconds ${loads} differ by more than one suite`);
+  assert.deepEqual(shards.flat().sort(), readShard(1, 1).sort());
+  const parts = new Map(SUITES.map((s) => [s, shards.flat().filter((u) => suiteOf(u) === s).length]));
+  const share = (u) => SECONDS[keyOf(suiteOf(u))] / parts.get(suiteOf(u));
+  const loads = shards.map((shard) => shard.reduce((sum, u) => sum + share(u), 0));
+  const heaviest = Math.max(...shards.flat().map(share));
+  assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest, `shard seconds ${loads} differ by more than one unit`);
+});
+
+test("a Python suite recorded past 120 s is cut into parts of 120 s or less unless its timing cases go red in parts, and no other suite is (#1005)", () => {
+  const units = parseRuns(allSh(["--plan", "--shard=1/1"]).stdout);
+  for (const suite of SUITES) {
+    const n = suite.startsWith("python3 ") && !WHOLE.has(keyOf(suite)) ? Math.max(1, Math.ceil(SECONDS[keyOf(suite)] / PART_SECONDS)) : 1;
+    const expected = n === 1 ? [suite] : Array.from({ length: n }, (_, i) => `${suite} --part=${i + 1}/${n}`);
+    assert.deepEqual(units.filter((u) => suiteOf(u) === suite).sort(), expected.sort());
+  }
+  assert.ok(units.length > SUITES.length, "no suite is long enough to check a cut");
+});
+
+test("a shard holding a part checks its suite's needs before any part runs (#1005)", () => {
+  const bin = fs.mkdtempSync(path.join(os.tmpdir(), "vault-part-"));
+  after(() => fs.rmSync(bin, { recursive: true, force: true }));
+  fs.writeFileSync(path.join(bin, "python3"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  const units = parseRuns(allSh(["--plan", "--shard=1/1"]).stdout);
+  const n = units.length;
+  const k = Array.from({ length: n }, (_, i) => i + 1)
+    .find((i) => allSh(["--plan", `--shard=${i}/${n}`]).stdout.includes(" --part="));
+  const r = allSh([`--shard=${k}/${n}`], { env: { PATH: `${bin}${path.delimiter}${process.env.PATH}` } });
+  assert.equal(r.status, 1, r.stdout);
+  assert.match(r.stderr, /MISSING the Python package playwright.* — install: /);
+  assert.match(r.stderr, /no suite was run/);
 });
 
 test("test/suite-seconds.json times every suite all.sh lists and no other (#992)", () => {
@@ -92,24 +122,25 @@ test("a script a named directory holds is followed, so colour_space.py, which pr
   assertChooses(ran(staged), { runs: ["python3 test/check-dom.test.py", "python3 test/check-load-files.test.py"] }, "colour_space.py");
 });
 
-test("check-flow.py runs the suites that load it and skips those that do not; check-frames.py, which check-flow.py reaches back through probe.py, runs a subset of them, and contact-sheet.py a subset of check-frames.py's", () => {
-  within(FAST, FLOW, "check-flow.py");
-  assertChooses(FLOW, { runs: ["python3 test/check-flow.test.py", "python3 test/check-flow-records.test.py", "python3 test/check-frames.test.py"],
-    skips: ["python3 test/cutout.test.py", "python3 test/palette.test.py"] }, "check-flow.py");
+test("page-reading.py runs the suites whose scripts load it; check-frames.py runs a subset of them, contact-sheet.py a subset of check-frames.py's, and a check's own file leaves another check's suite out", () => {
+  within(FAST, READING, "page-reading.py");
+  assertChooses(READING, { runs: ["python3 test/page-reading.test.py", "python3 test/check-flow.test.py", "python3 test/check-layout.test.py", "python3 test/check-frames.test.py"],
+    skips: ["python3 test/cutout.test.py", "python3 test/palette.test.py"] }, "page-reading.py");
   const frames = runsFor("check-frames.py");
   assertChooses(frames, { runs: ["python3 test/check-frames.test.py", "python3 test/look-renders.test.py", "python3 test/check-seams.test.py"],
     skips: ["python3 test/check-flow.test.py"] }, "check-frames.py");
-  within(frames, FLOW, "check-frames.py");
+  within(frames, READING, "check-frames.py");
   assertChooses(SHEET, { runs: ["python3 test/contact-sheet.test.py", "python3 test/look.test.py"],
     skips: ["python3 test/check-frames.test.py", "python3 test/check-flow.test.py"] }, "contact-sheet.py");
   within(FAST, SHEET, "contact-sheet.py");
   within(SHEET, frames, "contact-sheet.py");
-  assert.deepEqual(runsFor("check-layout.py"), FLOW);
+  assertChooses(runsFor("check-flow.py"), { runs: ["python3 test/check-flow.test.py"], skips: ["python3 test/check-layout.test.py"] }, "check-flow.py");
+  assertChooses(runsFor("check-layout.py"), { runs: ["python3 test/check-layout.test.py"], skips: ["python3 test/check-flow.test.py"] }, "check-layout.py");
 });
 
-test("runner.py runs the suites whose scripts load it, to open Chromium or name a missing package: the check-flow loaders, its own, cutout's, check-render's and video-sheet's (#640, #556, #598)", () => {
+test("runner.py runs the suites whose scripts load it, to open Chromium or name a missing package: the page-reading loaders, its own, cutout's, check-render's and video-sheet's (#640, #556, #598)", () => {
   const viaRunner = runsFor("runner.py");
-  within(FLOW, viaRunner, "runner.py");
+  within(READING, viaRunner, "runner.py");
   assertChooses(viaRunner, { runs: ["python3 test/runner.test.py", "python3 test/cutout.test.py", "python3 test/check-render.test.py", "python3 test/video-sheet.test.py"],
     skips: ["python3 test/palette.test.py", "python3 test/colour-space.test.py"] }, "runner.py");
 });
@@ -133,6 +164,12 @@ test("a suite runs for a module beside it that it imports by name, as every Chro
   assert.equal(p.all, undefined, p.all);
   assertChooses(ran(["test/child.py"]), { runs: ["python3 test/child.test.py", "python3 test/check-access.test.py", "python3 test/check-seams.test.py"],
     skips: ["python3 test/cutout.test.py"] }, "test/child.py");
+});
+
+test("the suite that scans every Python file under test/ runs for a test, a helper and a hand-run harness (#1029)", () => {
+  for (const file of ["test/palette.test.py", "test/child.py", "test/load/renderer-kill.py"]) {
+    assert.ok(ran([file]).includes("python3 test/siblings.test.py"), file);
+  }
 });
 
 test("an unrecognised file under plugin/**/scripts/ or test/, or the runner itself, runs every suite", () => {
@@ -204,7 +241,7 @@ test("an edit to all.sh outside its list, another runner file beside it, or an a
 
 test("a merge runs a suite only where the plan against every parent runs it, and every suite only where every plan does (#457)", () => {
   const side = (label, staged) => ({ label, staged, before: ALL_SH });
-  const flow = `${SCRIPTS}/check-flow.py`;
+  const flow = `${SCRIPTS}/page-reading.py`;
   const sheet = `${SCRIPTS}/contact-sheet.py`;
   const merged = planSides(SUITES, [side("HEAD", ["test/all.sh", flow, "docs/a.md"]), side("abc1234", [sheet])], ALL_SH);
   assert.deepEqual(runs(merged), SHEET);
@@ -220,7 +257,7 @@ test("a commit retiring a suite, its file and its line, runs the fast checks alo
   const retired = `python3 ${file}`;
   const after = relist(`${retired}\n`, "");
   const p = plan(SUITES.filter((s) => s !== retired), ["test/all.sh", file], { before: ALL_SH, after, gone: [file], rev: "HEAD" });
-  assert.deepEqual(runs(p), FAST);
+  assert.deepEqual(runs(p), [...FAST, "python3 test/siblings.test.py"]);
 });
 
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "select-suites-"));
@@ -293,7 +330,7 @@ test("a plain commit is judged on the shared index, and VAULT_ALL_SUITES=1 runs 
   touch(`${SCRIPTS}/check-flow.py`);
   git(["add", `${SCRIPTS}/check-flow.py`]);
   git(["commit", "-q", "-m", "shared"]);
-  assert.deepEqual(readPlanRuns(), FLOW);
+  assert.deepEqual(readPlanRuns(), runsFor("check-flow.py"));
 });
 
 test("in workflow-core's gate, which drops GIT_INDEX_FILE and sets WFC_GATE_SEAT, staged files choose; by hand they do not (#457)", () => {
@@ -461,7 +498,7 @@ test("a commit renaming a suite's file and its line runs the fast checks and the
     const scratchPlan = require(path.join(repo, "test", "select-suites.js")).plan;
     const after = relist(`python3 ${from}\n`, `python3 ${to}\n`);
     const suites = SUITES.map((s) => (s === `python3 ${from}` ? `python3 ${to}` : s));
-    assert.deepEqual(runs(scratchPlan(suites, ["test/all.sh", from, to], { before: ALL_SH, after, gone: [from], rev: "HEAD" })), [...FAST, `python3 ${to}`]);
+    assert.deepEqual(runs(scratchPlan(suites, ["test/all.sh", from, to], { before: ALL_SH, after, gone: [from], rev: "HEAD" })), [...FAST, `python3 ${to}`, "python3 test/siblings.test.py"]);
   } finally {
     fs.renameSync(path.join(repo, to), path.join(repo, from));
   }

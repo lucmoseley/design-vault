@@ -640,6 +640,18 @@ class ControlPadding(Spacing):
         css = "div{position:relative;width:200px}svg{position:absolute;left:12px;top:8px}input{border:1px solid #777;padding:8px 12px 8px 40px;width:100%}"
         self.assert_answer("pass", "control-padding", body, css)
 
+    def test_drawings_that_look_like_legend_keys_still_pad_1055(self):
+        badge = f"<span class=badge>{self.ICON.format(8)}<b>New</b></span>"
+        css = ".badge{display:inline-flex;align-items:center;background:#dde;padding:2px 8px;gap:6px}"
+        self.assert_answer(
+            "pass", "control-padding", f"<main>{badge} {badge}</main>", css
+        )
+        field = f"<div>{self.ICON.format(16)}<input aria-label=Find></div>"
+        css = "div{position:relative;width:200px}svg{position:absolute;left:12px;top:8px}input{border:1px solid #777;padding:8px 12px 8px 40px;width:100%}"
+        self.assert_answer(
+            "pass", "control-padding", f"<main><form>{field * 2}</form></main>", css
+        )
+
     def test_a_table_cell_keeps_its_sides_and_ends(self):
         body = "<main><table id=t><tr><td>Bench</td><td>80</td></tr><tr><td>Row</td><td>60</td></tr></table></main>"
         css = "table{{border-collapse:collapse}}tr{{border-bottom:1px solid #777}}td{{padding:{}}}"
@@ -1109,5 +1121,299 @@ class Program(unittest.TestCase):
         self.assertRegex(r.stderr, "no content-width line, which column-span needs")
 
 
+class TextTracks(Spacing):
+    PROSE = "Weight, sets and reps, written down after each set so none is lost. " * 3
+    ITEMS = f"<ul><li>{PROSE}</li><li>{PROSE}</li></ul>"
+    COLUMN = f"<section><h2>Rules</h2>{ITEMS}</section>"
+    PAIR = f'<div class="cols">{COLUMN}{COLUMN}</div>'
+    FULL = ".cols{{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;padding:0 {}px}}"
+    CAPPED = (
+        ".cols{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;"
+        "max-width:900px;margin:auto}li{max-width:360px}"
+    )
+
+    def verdict(self, answer, body=PAIR, css="", **how):
+        return self.assert_answer(answer, "text-tracks", body, css, **how)
+
+    def test_a_gap_over_the_side_margin_fails(self):
+        self.verdict("pass", css=self.FULL.format(32))
+        (fault,) = self.verdict("fail", css=self.FULL.format(24))
+        self.assertIn("32 px apart, over the 24 px side margin", fault[2])
+        self.assertIn(
+            "0 px of the track of div.cols > section:nth-of-type(1) unused", fault[2]
+        )
+
+    def test_a_lists_indent_counts_in_the_gap_and_the_margin(self):
+        indent = "ul{padding-left:20px}"
+        body = self.PAIR.replace("<h2>Rules</h2>", "")
+        self.verdict("pass", body, self.FULL.format(32) + indent)
+        self.verdict("fail", body, self.FULL.format(30) + indent)
+
+    def test_padding_inside_a_text_blocks_end_is_part_of_the_gap(self):
+        css = self.FULL.format(40)
+        self.verdict("pass", css=css)
+        self.verdict("fail", css=css + "li{padding-right:20px}")
+
+    def test_an_unused_track_fails_however_wide_the_margin(self):
+        (fault,) = self.verdict("fail", css=self.CAPPED)
+        self.assertEqual(
+            fault[2],
+            "sets their content 106 px apart, against a 190 px side margin, "
+            "with 74 px of the track of div.cols > section:nth-of-type(1) unused",
+        )
+
+    def test_the_last_columns_unused_track_fails(self):
+        css = self.CAPPED.replace("li{", "section+section li{")
+        self.verdict("fail", css=css)
+
+    def test_a_capped_column_in_a_wider_track_fails(self):
+        css = self.CAPPED.replace("li{max-width", "section{max-width")
+        (fault,) = self.verdict("fail", css=css)
+        self.assertIn(
+            "74 px of the track of div.cols > section:nth-of-type(1) unused", fault[2]
+        )
+
+    def test_named_grid_lines_leave_the_track_readable(self):
+        css = self.CAPPED.replace("li{max-width", "section{max-width")
+        self.verdict("fail", css=css.replace("1fr 1fr", "[a] 1fr [b] 1fr [c]"))
+
+    def test_safe_justification_packs_as_the_plain_one_does(self):
+        css = ".cols{display:grid;grid-template-columns:360px 360px;justify-content:safe center;column-gap:32px;padding:0 240px}"
+        self.verdict("pass", css=css)
+
+    def test_a_columns_own_end_padding_is_no_unused_track(self):
+        self.verdict("pass", css=self.FULL.format(64) + "section{padding:0 12px}")
+
+    def test_auto_fit_tracks_packed_to_their_text_pass(self):
+        css = (
+            ".cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),max-content));"
+            "justify-content:center;column-gap:32px}li{max-width:360px}"
+        )
+        self.verdict("pass", css=css, widths=(1332, 2560))
+
+    def test_a_capped_column_spanning_tracks_fails(self):
+        css = (
+            ".cols{display:grid;grid-template-columns:repeat(12,1fr);column-gap:32px;padding:0 200px}"
+            "section{grid-column:span 6;max-width:300px}"
+        )
+        (fault,) = self.verdict("fail", css=css)
+        self.assertIn("124 px of the track of", fault[2])
+
+    def test_a_pane_wrapped_in_its_column_is_no_row_of_text(self):
+        body = f'<div class="cols"><div><aside>{self.COLUMN}</aside></div>{self.COLUMN}</div>'
+        self.verdict("no match", body, self.CAPPED)
+
+    def test_a_columns_end_border_is_no_unused_track(self):
+        self.verdict(
+            "pass", css=self.FULL.format(80) + "section{border-right:4px solid}"
+        )
+
+    def test_text_in_inline_elements_is_measured_by_its_block(self):
+        body = self.PAIR.replace("<li>", "<li><span>").replace("</li>", "</span></li>")
+        self.verdict("pass", body, self.FULL.format(32))
+
+    def test_packed_tracks_pass(self):
+        css = (
+            ".cols{display:grid;grid-template-columns:repeat(2,minmax(0,360px));"
+            "justify-content:center;column-gap:32px}"
+        )
+        self.verdict("pass", css=css)
+
+    def test_ragged_line_ends_in_full_tracks_pass(self):
+        words = "Incomprehensibilities counterrevolutionaries " * 6
+        body = self.PAIR.replace(self.PROSE, words)
+        self.verdict("pass", body, self.FULL.format(32))
+
+    def test_a_right_to_left_page_is_measured_from_the_right(self):
+        css = ".cols{{display:grid;grid-template-columns:1fr 1fr;column-gap:32px;padding:0 {}px 0 {}px}}"
+        rtl = self.PAIR.replace('class="cols"', 'class="cols" dir="rtl"')
+        self.verdict("pass", rtl, css.format(60, 20))
+        self.verdict("fail", rtl, css.format(20, 60))
+        self.verdict("pass", css=css.format(20, 60))
+        capped = self.CAPPED
+        (fault,) = self.verdict("fail", rtl, capped)
+        self.assertIn(
+            "74 px of the track of div.cols > section:nth-of-type(2) unused", fault[2]
+        )
+
+    ICON = (
+        '<svg class="ico" width="20" height="20"><circle cx="10" cy="10" r="9"/></svg>'
+    )
+    NOTE_CSS = (
+        FULL.format(32) + ".note{display:flex;gap:8px;align-items:flex-start}"
+        ".ico{flex:none;width:20px;height:20px}"
+    )
+
+    def noted(self, icon, *, first=False, last=False, rtl=False):
+        opens = f'<div class="note">{icon}<p>{self.PROSE}</p></div>'
+        ends = f'<div class="note"><p>{self.PROSE}</p>{icon}</div>'
+        pair = (ends if last else self.COLUMN) + (opens if first else self.COLUMN)
+        return f'<div class="cols"{' dir="rtl"' if rtl else ""}>{pair}</div>'
+
+    def assert_wide(self, left, css="", icon=""):
+        note = f'<div class="note">{icon}<p>{self.PROSE}</p></div>'
+        body = f'<div class="cols">{left}{note}</div>'
+        css = self.NOTE_CSS.replace("gap:32px", "gap:60px") + css
+        (fault,) = self.verdict("fail", body, css)
+        self.assertIn("60 px apart, over the 32 px side margin", fault[2])
+
+    def test_what_is_clipped_or_off_screen_leaves_the_gutter_wide_1062(self):
+        prose = f"<p>{self.PROSE}</p>"
+        chips = "<div class=chips>" + "<b>Deadlift</b>" * 12 + "</div>"
+        chip_css = (
+            ".chips{{display:flex;gap:8px;overflow-x:{}}}"
+            ".chips b{{flex:none;width:90px;background:#ddd}}"
+        )
+        for how, extra, css in (
+            ("scrolled", chips, chip_css.format("auto")),
+            ("cut off", chips, chip_css.format("hidden")),
+            (
+                "parked off screen",
+                "<input class=trap>",
+                ".trap{position:absolute;left:-9999px}",
+            ),
+        ):
+            with self.subTest(how):
+                self.assert_wide(f"<div style='min-width:0'>{prose}{extra}</div>", css)
+
+    def test_an_icon_opening_the_row_ends_the_side_margin_1062(self):
+        opens = f'<div class="note">{self.ICON}<p>{self.PROSE}</p></div>'
+        for how in ("", ' dir="rtl"'):
+            with self.subTest(how):
+                body = f'<div class="cols"{how}>{opens}{self.COLUMN}</div>'
+                self.assert_gutter(body, self.NOTE_CSS)
+
+    def test_a_character_that_is_a_letter_or_digit_ends_the_gap_1062(self):
+        for how, icon in (("a letter symbol", "&#8505;"), ("a step number", "1")):
+            with self.subTest(how):
+                icon = f'<span class="ico">{icon}</span>'
+                self.assert_gutter(self.noted(icon, first=True), self.NOTE_CSS)
+
+    def test_an_icon_in_a_columns_end_padding_hides_no_unused_track_1062(self):
+        css = (
+            ".cols{display:grid;grid-template-columns:420px 420px;column-gap:32px;"
+            "padding:0 204px}.note{position:relative;max-width:400px;padding-right:28px}"
+            ".ico{position:absolute;top:0;right:0;width:20px;height:20px}"
+        )
+        note = f'<div class="note"><p>{self.PROSE}</p>{self.ICON}</div>'
+        (fault,) = self.verdict(
+            "fail", f'<div class="cols">{note}{self.COLUMN}</div>', css
+        )
+        self.assertIn("20 px of the track of div.cols > div.note unused", fault[2])
+
+    def assert_gutter(self, body, css):
+        self.verdict("pass", body, css)
+        (fault,) = self.verdict("fail", body, css.replace("gap:32px", "gap:60px"))
+        self.assertIn("60 px apart, over the 32 px side margin", fault[2])
+
+    def test_an_icon_opening_a_column_ends_the_gap_1062(self):
+        glyphed = ".ico::before{content:'\\26a0'}"
+        masked = ".ico{background:none;mask-image:linear-gradient(#000,#000)}"
+        for how, icon, css in (
+            ("svg", self.ICON, ""),
+            ("a character", '<span class="ico">&#9888;</span>', ""),
+            ("a pseudo-element", '<span class="ico"></span>', glyphed),
+            ("a mask", '<span class="ico icon"></span>', masked),
+            ("a filled box", '<span class="ico"></span>', ".ico{background:#c00}"),
+        ):
+            with self.subTest(how):
+                self.assert_gutter(self.noted(icon, first=True), self.NOTE_CSS + css)
+
+    def test_an_icon_set_in_a_columns_padding_ends_the_gap_1062(self):
+        css = ".note{position:relative;padding-left:28px}.ico{position:absolute;left:0}"
+        self.assert_gutter(self.noted(self.ICON, first=True), self.NOTE_CSS + css)
+
+    def test_an_icon_ending_a_column_ends_the_gap_and_fills_its_track_1062(self):
+        self.assert_gutter(self.noted(self.ICON, last=True), self.NOTE_CSS)
+
+    def test_icons_end_the_gap_on_a_right_to_left_page_1062(self):
+        for side in ("first", "last"):
+            with self.subTest(side):
+                body = self.noted(self.ICON, rtl=True, **{side: True})
+                self.assert_gutter(body, self.NOTE_CSS)
+
+    def test_empty_padding_still_counts_in_the_gap_1062(self):
+        body = self.noted("", first=True)
+        css = self.NOTE_CSS + ".note{padding-left:28px}"
+        (fault,) = self.verdict("fail", body, css)
+        self.assertIn("60 px apart, over the 32 px side margin", fault[2])
+
+    def test_cards_show_where_their_columns_end(self):
+        css = self.CAPPED + "section{border:1px solid;padding:16px}li{max-width:200px}"
+        self.verdict("no match", css=css)
+        boxed = self.PAIR.replace("<section>", "<section><div>").replace(
+            "</section>", "</div></section>"
+        )
+        self.verdict("no match", boxed, css.replace("section{", "section>div{"))
+
+    def test_a_column_of_cards_is_no_text_column(self):
+        css = self.CAPPED + "li{border:1px solid;padding:8px}"
+        self.verdict("no match", css=css)
+
+    def test_short_links_that_never_wrap_are_no_text_column(self):
+        links = "<ul><li><a href=a>About us</a></li><li><a href=b>Contact</a></li></ul>"
+        body = f'<footer class="cols">{links}{links}</footer>'
+        self.verdict("no match", body, self.FULL.format(8))
+
+    def test_columns_stacked_on_a_phone_are_no_row(self):
+        css = ".cols{display:grid;padding:0 16px}li{max-width:200px}"
+        self.verdict("no match", css=css, widths=(390,))
+
+    def test_the_margin_is_the_rows_not_the_column_befores(self):
+        css = self.FULL.format(32).replace("1fr 1fr", "1fr 1fr 1fr")
+        body = f'<div class="cols">{self.COLUMN * 3}</div>'
+        self.verdict("pass", body, css)
+        self.verdict("fail", body, css.replace("padding:0 32px", "padding:0 24px"))
+
+    def test_packed_tracks_pass_however_they_are_justified(self):
+        css = ".cols{{display:grid;grid-template-columns:360px 360px;justify-content:{};column-gap:32px;padding:0 240px}}"
+        for how in ("start", "end", "space-between", "space-around", "space-evenly"):
+            with self.subTest(how):
+                self.verdict("pass", css=css.format(how))
+
+    def test_a_wrapping_heading_does_not_fill_its_track(self):
+        body = self.PAIR.replace("Rules", self.PROSE)
+        self.verdict("fail", body, self.CAPPED)
+
+    def test_a_column_mostly_of_short_lines_is_no_text_column(self):
+        items = "<li>Press send, then wait.</li>" * 12
+        column = f"<section><ul><li>{self.PROSE[:70]}</li>{items}</ul></section>"
+        self.verdict("no match", f'<div class="cols">{column * 2}</div>', self.CAPPED)
+
+    def test_columns_in_a_nav_or_a_sideways_scroller_are_no_row(self):
+        self.verdict("no match", f"<nav>{self.PAIR}</nav>", self.CAPPED)
+        css = ".cols{display:grid;grid-template-columns:900px 900px;overflow-x:auto}li{max-width:360px}"
+        self.verdict("no match", css=css)
+
+    def test_columns_with_a_picture_between_are_not_a_pair(self):
+        picture = '<div><img alt="" width="100" height="100" src="data:,"></div>'
+        body = f'<div class="cols">{self.COLUMN}{picture}{self.COLUMN}</div>'
+        css = self.FULL.format(32).replace("1fr 1fr", "1fr 100px 1fr")
+        self.verdict("no match", body, css)
+
+    def test_a_table_or_a_picture_is_no_text_column(self):
+        cell = f"<table><tr><td>{self.PROSE}</td></tr></table>"
+        picture = '<img alt="" width="360" height="600" src="data:,">'
+        for other in (cell, picture + "<p>A short caption.</p>"):
+            body = f'<div class="cols">{self.COLUMN}<div>{other}</div></div>'
+            self.verdict("no match", body, self.CAPPED)
+        tall = f'<div class="cols">{self.COLUMN}<div>{picture}<p>{self.PROSE}</p></div></div>'
+        self.verdict("no match", tall, self.CAPPED)
+
+    def test_a_pane_beside_text_is_the_pane_rules(self):
+        for tag in ("aside", "nav"):
+            body = f'<div class="cols">{self.COLUMN}<{tag}>{self.ITEMS}</{tag}></div>'
+            self.verdict("no match", body, self.CAPPED)
+
+    def test_packed_like_items_pass_with_the_content_width(self):
+        body = f'<main><div class="cols">{self.COLUMN * 8}</div></main>'
+        css = (
+            ".cols{display:grid;grid-template-columns:repeat(2,minmax(0,500px));"
+            "justify-content:center;column-gap:32px}"
+        )
+        self.verdict("pass", body, css)
+        self.assert_answer("pass", "content-width", body, css)
+
+
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
@@ -110,6 +111,25 @@ BUSY_JS = r"""
 
 
 def sweep(page, cap_ms, read=lambda page: None):
+    sweep_together([(page, read)], cap_ms)
+
+
+def sweep_together(pages, cap_ms, clock=time.monotonic):
+    dwelling = []
+    for page, read in pages:
+        settle = _settler(page, cap_ms)
+        _scroll_through(page, settle, read)
+        dwell_ms = max(DWELL_MS, page.evaluate(TIMERS_JS, TIMER_CAP_MS))
+        dwelling.append((page, read, settle, clock() + dwell_ms / 1000))
+    reads = []
+    for page, read, settle, due in dwelling:
+        page.wait_for_timeout(max(0, (due - clock()) * 1000))
+        settle()
+        reads.append(read(page))
+    return reads
+
+
+def _settler(page, cap_ms):
     rewrites = True
 
     def settle():
@@ -123,6 +143,10 @@ def sweep(page, cap_ms, read=lambda page: None):
             page.wait_for_timeout(POLL_MS)
             waited += POLL_MS
 
+    return settle
+
+
+def _scroll_through(page, settle, read):
     y = 0
     for n in range(STOPS_CAP + 1):
         page.evaluate("(y) => scrollTo({ top: y, behavior: 'instant' })", y)
@@ -134,9 +158,6 @@ def sweep(page, cap_ms, read=lambda page: None):
         if y >= end:
             break
         y = end if n + 1 >= STOPS_CAP else min(end, y + tall * STOP_SHARE)
-    page.wait_for_timeout(max(DWELL_MS, page.evaluate(TIMERS_JS, TIMER_CAP_MS)))
-    settle()
-    read(page)
 
 
 MOVES_JS = r"""
@@ -155,15 +176,17 @@ BASE_RULES_JS = (
     media.replace(/(?<![\w-])\([^()]*\)/g, (f) => (/prefers-reduced-motion/.test(f) ? NEVER : other))).matches);
   const { rules, keyframes, unread } = readRules(onlyWithMotion);
 
+  const unset = (style, p) => style.getPropertyValue(p) === 'initial'
+    || (p.startsWith('background-position') && /^0%(, 0%)*$/.test(style.getPropertyValue(p)) && style.getPropertyValue('background-attachment') !== '');
   const moving = new Set(keyframes
-    .filter((k) => [...k.cssRules].some((f) => [...f.style].some((p) => (MOVES.test(p) && f.style.getPropertyValue(p) !== 'initial') || (/filter$/.test(p) && /blur\(/.test(f.style.getPropertyValue(p))))))
+    .filter((k) => [...k.cssRules].some((f) => [...f.style].some((p) => (MOVES.test(p) && !unset(f.style, p)) || (/filter$/.test(p) && /blur\(/.test(f.style.getPropertyValue(p))))))
     .map((k) => k.name));
 
   const { scripted, rewritten, ran } = window.__motionLog;
   const TRANSFORMS = /^(transform|translate|scale|rotate)$/;
   const STATE = /\.([\w-]*-)?(open|opened|active|show|shown|visible|in|expanded|collapsed|closed|hidden|on|selected|current|entered|scrolled|stuck)(?![\w-])|\[(open|hidden|aria-|data-)/;
   const wanted = (p, only) => MOVES.test(p) && (!only || p === only || p.startsWith(only + '-'));
-  const places = (r, p) => !['', 'none', 'initial'].includes(r.style.getPropertyValue(p));
+  const places = (r, p) => !['', 'none'].includes(r.style.getPropertyValue(p)) && !unset(r.style, p);
   const lastClasses = (selector) => selector.split(',').flatMap((s) => s.trim().split(/[\s>+~]+/).pop().match(/\.(\\.|[\w-])+/g) || [])
     .map((c) => c.slice(1).replace(/\\/g, ''));
   const loose = rules.filter((r) => !r.held);
@@ -446,7 +469,7 @@ ENTERED_JS = (
 )
 
 MATCHED_JS = (
-    "(entered) => {"
+    "([entered, swaps]) => {"
     + SHOWN_JS
     + r"""
   const find = ({ path, id, classes, text }) => {
@@ -468,6 +491,9 @@ MATCHED_JS = (
   };
   window.__matches = window.__matches || new Map();
   window.__states = window.__states || new Map();
+  const flat = (s) => s.replace(/\s+/g, ' ').trim().toLowerCase();
+  const swapped = (el) => !el.getClientRects().length && flat(el.textContent) !== ''
+    && flat(document.body.innerText).includes(flat(el.textContent));
   return entered.map(({ chain }, i) => {
     let got = window.__matches.get(i);
     if (!got || !got.el.isConnected) {
@@ -476,6 +502,7 @@ MATCHED_JS = (
       if (!got) return null;
       window.__matches.set(i, got);
     }
+    if (swaps && swapped(got.el)) return null;
     note(window.__states, got.el);
     return { at: got.at, ...window.__states.get(got.el) };
   });
@@ -494,7 +521,7 @@ def shortfall(final, got):
     return f"is off its final place ({', '.join(off)})" if off else None
 
 
-def entrance_faults(entered, got, when):
+def entrance_faults(entered, got, when, fix):
     out, absent, told = [], [], set()
     for part, seen in zip(entered, got, strict=True):
         if seen is None:
@@ -503,12 +530,5 @@ def entrance_faults(entered, got, when):
         short = shortfall(part["chain"][seen["at"]]["state"], seen)
         if short and part["label"] not in told:
             told.add(part["label"])
-            out.append(
-                records.fault(
-                    "entrance",
-                    part["label"],
-                    f"{short} {when}",
-                    "leave it visible in the base styles, and let only the code that plays its entrance set the hidden start",
-                )
-            )
+            out.append(records.fault("entrance", part["label"], f"{short} {when}", fix))
     return out, absent

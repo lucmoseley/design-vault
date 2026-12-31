@@ -9,7 +9,7 @@ if HERE not in sys.path:
 import siblings  # noqa: E402
 
 details = siblings.load(HERE, "drive-details.py")
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 maths = siblings.load(HERE, "access-pixels.py")
 
 # G183 asks 3:1 contrast between a link and the text around it:
@@ -53,9 +53,10 @@ REACT_PROPS = (
 DATE_PARTS = 6  # measured 6 Tab stops in a datetime-local, #501
 
 CUE_JS = (
-    details.SHUT_JS
-    + flow.LUM_JS
+    details.HOLDS_JS
+    + page_reading.LUM_JS
     + r"""
+const inScope = (node) => !window.__scope || window.__scope.some((d) => holds(d, node));
 const css = (el) => getComputedStyle(el);
 const badSelectors = (list) => list.filter((s) => { try { document.querySelector(s); return false; } catch (e) { return true; } });
 const ink = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
@@ -226,7 +227,7 @@ def page_js(body):
 
 
 def labelled_js(body):
-    return page_js(flow.LABEL_JS + body)
+    return page_js(page_reading.LABEL_JS + body)
 
 
 PHASES = (0, 0.25, 0.5, 0.75)  # guess, #685
@@ -247,7 +248,7 @@ LOOPS_JS = r"""
 }
 """
 # animations="disabled" skips a playbackRate 0 animation:
-# https://github.com/microsoft/playwright/blob/v1.61.0/packages/playwright-core/src/server/screenshotter.ts
+# https://github.com/microsoft/playwright/blob/v1.66.1/packages/playwright-core/src/server/screenshotter.ts
 PHASE_JS = r"""
 (phase) => {
   if (phase === null) {

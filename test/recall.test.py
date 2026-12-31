@@ -355,9 +355,7 @@ class Regression(unittest.TestCase):
         kept |= {c: {r: {"p01": small} for r in "12"} for c in "PW"}
         kit.write("private/replies-1.json", kept)
         kit.write("private/pages.json", [])
-        kit.write(
-            "gh", "#!/bin/sh\n[ $2 = list ] && echo [] || echo '{\"labels\": []}'"
-        )
+        kit.write("gh", "#!/bin/sh\necho []")
         (kit.tmp / "gh").chmod(0o755)
         kit.write("core/scripts/file-issue.js", FILER)
         kit.env |= {
@@ -415,7 +413,9 @@ class Regression(unittest.TestCase):
         self.assertIn("filed its ticket: #950", self.said)
         filed = self.kit.read("filed.json")
         self.assertIn("urgent", filed["args"])
-        self.assertIn("827", filed["args"])
+        reason = filed["args"][filed["args"].index("--standalone") + 1]
+        self.assertRegex(reason, "^[^-]")
+        self.assertIn("\nKeys: critics\n", filed["body"])
         self.assertIn("results-2.json", filed["body"])
 
     def test_a_replies_file_that_is_gone_is_named(self):
@@ -453,6 +453,39 @@ class Order(unittest.TestCase):
                 said = kit.run("critics", "--critics", critic, "--jobs", "1", code=1)
                 self.assertIn("never wrote its list", said.stdout)
         kit.run("critics", "--critics", "O", "--jobs", "1")
+
+
+# #1024
+class Reuse(unittest.TestCase):
+    def test_a_run_on_another_model_asks_its_critics_again(self):
+        kit = Kit()
+        self.addCleanup(shutil.rmtree, kit.tmp)
+        kit.write("work/canary.json", {"held": True, "claude_code": VERSION.split()[0]})
+        kit.serve({"findings": []})
+        for model, asked in (("claude-a", 1), ("claude-a", 1), ("claude-b", 2)):
+            kit.env["CRITIC_MODEL"] = model
+            kit.run("critics", "--critics", "O", "--jobs", "1")
+            self.assertEqual(len(kit.called()), asked, model)
+
+    def test_a_scorer_folder_refuses_findings_worded_anew(self):
+        root = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, root)
+        code = """
+import pathlib, sys
+import recall
+folder = pathlib.Path(sys.argv[1]) / "match"
+for text in ("a", "a", "b"):
+    recall.blind(folder, "findings", [{"src": "O#1", "fault": text}], seed="s")
+    print(text)
+"""
+        ran = subprocess.run(
+            [sys.executable, "-c", code, root],
+            capture_output=True,
+            text=True,
+            env={**os.environ, "PYTHONPATH": str(SCRIPT.parent)},
+        )
+        self.assertEqual(ran.stdout.split(), ["a", "a"], ran.stderr)
+        self.assertIn("scored other findings", ran.stderr)
 
 
 # #944
@@ -548,6 +581,28 @@ class Variants(unittest.TestCase):
             said = {c for c in "ABCDEFHIJKOW" if words in self.calls[c]["prompt"]}
             with self.subTest(words):
                 self.assertEqual(said, set(told))
+
+
+# #861
+class Shoot(unittest.TestCase):
+    def test_861_a_page_is_shot(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            html = pathlib.Path(tmp, "page.html")
+            html.write_text("<p>what to log</p>")
+            shots = pathlib.Path(tmp, "shots")
+            subprocess.run(
+                [
+                    sys.executable,
+                    "-c",
+                    "import pathlib, sys, recall; recall.shoot("
+                    "{'viewport': [390, 664]}, *map(pathlib.Path, sys.argv[1:]))",
+                    html,
+                    shots,
+                ],
+                check=True,
+                env={**os.environ, "PYTHONPATH": str(SCRIPT.parent)},
+            )
+            self.assertTrue((shots / "shot-01.png").is_file())
 
 
 if __name__ == "__main__":

@@ -16,11 +16,27 @@ Records: `vault.native-html`, `vault.landmarks`, `vault.landmark-elements`.
 
 ### Names match what is shown
 
-Records: `vault.label-in-name`, `vault.logo-link-name`, `vault.logo-link-words`.
+Records: `vault.label-in-name`, `vault.logo-link-words`.
 
 - **Why.** A visitor who controls the page by voice says the words they see; a control whose accessible name does not hold its visible label cannot be reached that way (WCAG 2.2 SC 2.5.3). A logo that links home is a link, so its name says where it goes, not that it is a logo (W3C WAI Images Tutorial).
 - **Trade-off.** Words added to a name to make it clearer must come after the visible label, which limits how the name can be phrased.
 - **Clash.** WCAG's, so it beats every naming preference.
+
+### Controls, fields, images and frames have names
+
+Records: `vault.control-name`, `vault.field-name`, `vault.image-alt`, `vault.frame-title`.
+
+- **Why.** A screen reader reads a control, field, image or frame by its name; without one a visitor hears "button" or a file name and cannot tell what it does or shows (WCAG 2.2 SC 1.1.1 and 4.1.2).
+- **Trade-off.** A name no one sees drifts from the page as it changes, so visible text is the first choice where the design has room.
+- **Clash.** WCAG's, so it beats a bare icon or field look.
+
+### ARIA is valid
+
+Records: `vault.aria-valid`.
+
+- **Why.** An unknown or misplaced role or attribute is dropped or misread by assistive technology (W3C, Using ARIA).
+- **Trade-off.** A widget WAI-ARIA has no role for is built from the parts it does have.
+- **Clash.** WCAG's, so it beats every layout preference.
 
 ### Decorative generated content
 
@@ -60,4 +76,14 @@ Record: `vault.suggestions-announced`.
 
 - **Why.** Suggestions that appear under a field are invisible to a screen reader user unless the field is a combobox and a status region says how many there are (WCAG 2.2 SC 4.1.3).
 - **Trade-off.** A count announced on every keystroke can talk over the visitor's typing.
+- **Clash.** None known.
+
+### A page says what it is to search and to a shared link
+
+Records: `vault.page-title`, `vault.meta-description`, `vault.canonical`, `vault.share-tags`, `vault.json-ld`, `vault.served-html`.
+
+- **Why.** A search result and a shared link are built from the head of the page, not from what a visitor sees: Google asks for a `<title>` on every page and makes its snippet from the meta description where that serves better than the text; the Open Graph protocol's four properties make the card a shared link shows. Not every crawler runs scripts, so what only a script writes is missing for some of them (Google Search Central, JavaScript SEO basics).
+- **Trade-off.** Tags in the served HTML need server rendering or a build step, which a page drawn wholly in the browser does not have.
+- **A page nobody should find.** A sign-in, account or checkout step is not asked for a description, share tags or served tags. The script knows one by a robots `noindex`, or by a current-password, one-time code or card number field in the page's content; give any other such page `noindex`, such as an account page, an email-only sign-in, a new-password step or a checkout step whose card field sits in a provider's frame.
+- **Limits.** Google sets no length limit on a title or a description, so neither is measured. Google does run scripts, so a tag that only script writes is a risk and not a Google failure. Whether a title or description is good stays the critic's judgement.
 - **Clash.** None known.

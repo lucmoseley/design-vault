@@ -1,0 +1,4 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>route-change</title>
+<h1>Rooms near the harbour</h1>
+<div id="view"><button type="button" id="rooms">Rooms</button> <button type="button" id="rates">Rates</button></div>
+<script>rooms.onclick = () => { history.pushState({}, "", "?rooms"); view.textContent = "Ten rooms."; };</script>

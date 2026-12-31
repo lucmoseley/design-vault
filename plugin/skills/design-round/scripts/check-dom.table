@@ -196,3 +196,26 @@ vault.file-link | all css:[data-vault-file-format] | attr:data-vault-file-format
 vault.file-link | all css:[data-vault-file-said] | attr:data-vault-file-said | matches $file-size
 vault.phone-link | css:[data-vault-phone] | attr:data-vault-phone | matches ^([^→]+→ tel:\+[1-9]\d{6,14}( / |$))+$
 vault.phone-link | css:[data-vault-phone] | attr:data-vault-phone-same | = 1
+end
+
+vault.served-html | css::root:not([data-vault-unlisted]) | attr:data-vault-js-only | absent
+
+when css::root:not([data-vault-unlisted])
+vault.meta-description | all css:meta[name=description i] | count | = 1
+vault.meta-description | all css:meta[name=description i] | attr:content | matches \S
+vault.share-tags | all css:meta[property="og:title" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:type" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:image" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:url" i] where attr:content matches \S | count | >= 1
+vault.share-tags | all css:meta[property="og:image" i] | attr:data-vault-loaded | >= 1
+end
+
+when css::root:is([data-vault-canonical-moved], :has(link[rel~=canonical i]))
+vault.canonical | all css:link[rel~=canonical i] | count | <= 1
+vault.canonical | all css:link[rel~=canonical i] | attr:href | matches (?i)^https?://
+vault.canonical | css::root | attr:data-vault-canonical-moved | absent
+end
+
+when all css:script[type="application/ld+json" i]
+vault.json-ld | all css:script[type="application/ld+json" i] | attr:data-vault-jsonld | = typed
+end

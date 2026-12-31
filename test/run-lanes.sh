@@ -244,10 +244,11 @@ while ((${#queue[@]} || ${#lane[@]})); do
     wait_began=''
     started=$((started + 1))
     read -ra words <<<"${queue[0]}"
-    (VAULT_FAILED_FILES=$logs/$started.failed VAULT_FILE_SECONDS=$logs/$started.seconds exec "${words[@]}") >"$logs/$started" 2>&1 </dev/null &
+    charge="$(charge_mb "${queue[0]}")"
+    (VAULT_SUITE_MB=$charge VAULT_FAILED_FILES=$logs/$started.failed VAULT_FILE_SECONDS=$logs/$started.seconds exec "${words[@]}") >"$logs/$started" 2>&1 </dev/null &
     pid=$!
     log[$pid]=$logs/$started
-    floor[$pid]="$(charge_mb "${queue[0]}")"
+    floor[$pid]=$charge
     lane[$pid]=${queue[0]}
     began[$pid]=$EPOCHREALTIME
     sample_peak "$pid" "$logs/$started.mb" &

@@ -106,6 +106,19 @@ class Chromium(unittest.TestCase):
                 self.assertLessEqual(max(heights) * VIEW["width"] * scale * scale, TILE)
                 self.assertAlmostEqual(sum(heights), height)
 
+    def test_984_a_document_with_no_body_is_tiled_too(self):
+        page = self.page(1)
+        page.goto(
+            "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='300' height='4000'>"
+            "<circle cx='150' cy='3000' r='99'/></svg>"
+        )
+        whole = decoded(page.screenshot(full_page=True))
+        heights = self.counted(page)
+        got = page_shot.rgb(page, tile_pixels=TILE)
+        self.assertGreater(len(heights), 2)
+        self.assertEqual(got.shape, whole.shape)
+        self.assertTrue((got == whole).all())
+
     def test_png_and_save_write_the_stitched_pixels(self):
         page = self.page(1)
         want = page_shot.rgb(page, tile_pixels=TILE)

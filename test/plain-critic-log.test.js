@@ -13,7 +13,7 @@ const row = {
   plain_only: { P0: 0, P1: 1, P2: 2, P3: 0 }, fixed: 1, not_there: 1, declined: 1, report: "https://example.com/r2/whole-page.md",
 };
 const log = (...rows) => rows.map((r) => `${JSON.stringify(r)}\n`).join("");
-function rules(text, previous = "") {
+function readFaults(text, previous = "") {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "plain-critic-log-"));
   try {
     const [log, before] = [path.join(dir, "log.jsonl"), path.join(dir, "previous.jsonl")];
@@ -30,7 +30,7 @@ function rules(text, previous = "") {
 
 test("a whole row passes, one with nothing plain-only included (#943)", () => {
   const none = { ...row, candidate: "v2-water", plain_only: { P0: 0, P1: 0, P2: 0, P3: 0 }, fixed: 0, not_there: 0, declined: 0 };
-  assert.deepEqual(rules(log(row, none)), []);
+  assert.deepEqual(readFaults(log(row, none)), []);
 });
 
 test("each broken field is refused by its rule (#943)", () => {
@@ -46,12 +46,12 @@ test("each broken field is refused by its rule (#943)", () => {
     "plain-only": { plain_only: { P0: 0 } },
     outcome: { fixed: 2 },
   };
-  for (const [rule, change] of Object.entries(broken)) assert.deepEqual(rules(log({ ...row, ...change })), [rule], rule);
+  for (const [rule, change] of Object.entries(broken)) assert.deepEqual(readFaults(log({ ...row, ...change })), [rule], rule);
 });
 
 test("a round's candidate has one row, and a row HEAD holds never changes (#943)", () => {
-  assert.deepEqual(rules(log(row, row)), ["duplicate-candidate"]);
-  assert.deepEqual(rules(log(row, { ...row, round: 3 }), log(row)), []);
-  assert.deepEqual(rules(log({ ...row, fixed: 0, declined: 2 }), log(row)), ["rewrite"]);
-  assert.deepEqual(rules("", log(row)), ["rewrite"]);
+  assert.deepEqual(readFaults(log(row, row)), ["duplicate-candidate"]);
+  assert.deepEqual(readFaults(log(row, { ...row, round: 3 }), log(row)), []);
+  assert.deepEqual(readFaults(log({ ...row, fixed: 0, declined: 2 }), log(row)), ["rewrite"]);
+  assert.deepEqual(readFaults("", log(row)), ["rewrite"]);
 });

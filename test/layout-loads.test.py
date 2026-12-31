@@ -42,6 +42,7 @@ def layout_args(url, checks, parts=None):
         brief={},
         cta=None,
         focal=(),
+        unread={},
         heights=conditions.HEIGHTS,
         devices=(conditions.LOW, conditions.HIGH),
         timeout=layout.runner.LOAD_TIMEOUT_MS,
@@ -124,7 +125,7 @@ class WorkDone(unittest.TestCase):  # #833
     def test_one_read_measures_each_elements_clip_once(self):
         viewer, at, rec = self.viewer_on_page()
         page = viewer.page_at(1440)
-        layout.load_drawn(page, at.url, 1440, at.heights)
+        conditions.load_drawn(page, at.url, 1440, at.heights)
         page.evaluate(TALLY_CLIPS_JS)
         args = layout.record_args(at, 1440, rec)
         page.evaluate(rec.read, {**args, "lines": rec.lines()})

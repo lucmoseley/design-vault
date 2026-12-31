@@ -12,6 +12,8 @@ const MUST_BE_READ = /^(test\/|plugin\/(.+\/)?scripts\/)/;
 const PART = String.raw`(?:"[\w.@+/-]+"|'[\w.@+/-]+')`;
 const RUN_OF_PARTS = new RegExp(String.raw`${PART}(?:\s*,\s*${PART})*`, "g");
 const PY_IMPORT = /^(?:import|from)\s+(\w+)/gm;
+// #1029
+const SCANNED = new Map([["python3 test/siblings.test.py", /^test\/.+\.py$/]]);
 
 const isCode = (rel) => /\.(py|js|sh)$/.test(rel);
 
@@ -138,7 +140,7 @@ function plan(suites, staged, side = {}, namedNow = readingOnce(WORK_TREE)) {
   return {
     suites: suites.map((suite) => ({
       suite,
-      why: !suite.startsWith("python3 ") || relisted?.includes(suite) || staged.some((p) => isCoveredBy(readFor(p).get(suite) ?? new Set(), p))
+      why: !suite.startsWith("python3 ") || relisted?.includes(suite) || staged.some((p) => SCANNED.get(suite)?.test(p) || isCoveredBy(readFor(p).get(suite) ?? new Set(), p))
         ? null
         : `none of the ${staged.length} staged file(s) is one it reads`,
     })),

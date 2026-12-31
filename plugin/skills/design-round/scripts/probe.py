@@ -2,7 +2,8 @@
 """USAGE
   python3 probe.py <url or file> --table FILE --out DIR [--parts FILE]
         [--part NAME=SELECTOR]… [--step PX] [--devices LOW-HIGH]
-        [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N] [--timeout MS]
+        [--widths LOW-HIGH] [--heights PHONE,TABLET,DESKTOP] [--jobs N]
+        [--date YYYY-MM-DD] [--timeout MS]
 
 A table line is four fields split by " | ", the record id first; blank lines
 and lines starting with # are skipped. Several lines may share an id.
@@ -31,6 +32,8 @@ READS, one value per element:
   style:<property>     the computed value, var() resolved; a custom property too.
                        style:a+b reads several, joined " / "; `of ::marker`
                        reads a pseudo-element's
+                       text-align's -webkit-left, -right and -center, which
+                       the align attribute computes to, read without the prefix
   authored:<property>  what the page's own CSS sets it to on the element, as
                        written (var(--gap), clamp(…)): the winning
                        declaration, inline style included and the browser's
@@ -52,6 +55,19 @@ READS, one value per element:
                        where it finds none
   text, tag, lang      the element's text, its tag name, the nearest lang
   letters              how many letters its text holds, in any script
+  drawn-text           the text of it that is drawn: none of what a hidden,
+                       clipped-away or closed element holds, nothing set at no
+                       size or, in left-to-right text, off the page's left, and no character that
+                       draws nothing, such as a zero-width space or soft hyphen
+  text-edge            where its text-align puts its lines: left or right for
+                       start and end, by the direction of the table it sits in
+                       where its text has a letter, else its own; any other
+                       value as it is
+  text-side            text-edge as that table's start or end
+  column-share:REGEX   of the other one-column td cells in its table column
+                       that draw a letter or a digit, the share whose
+                       drawn-text matches REGEX, the least over the columns it
+                       spans; 0 where there is none
   lines, hyphen-run    the line boxes of all the text under it: how many, and
                        the longest run of them ending in a word broken across
                        two
@@ -62,8 +78,20 @@ READS, one value per element:
                        caption, td, th, pre or h1-h6 nested in it and is not
                        clipped to nothing; text in a nested div or inline
                        element is its own
+  passage-lines, passage-measure, passage-text  the most lines that run on
+                       from one to the next in text it sets itself, straight
+                       in it or in inline elements, with their measure and
+                       their text, each piece of code in it read as U+FFFC;
+                       a br or a block ends them, and a word on
+                       the line of a larger one is on that line; absent on an
+                       inline element, where it sets none, and where the
+                       text is vertical or turned
   height, screens      its drawn height in px, and in screen heights
   over-image           1 where an image is painted under its centre, else 0
+  image-plate          the highest alpha among its own fill and each ancestor's
+                       that lies over that image; plate-contrast is its text's
+                       WCAG contrast on those fills, the lower of an image all
+                       black and one all white under them
   ground, backdrop     the colour painted behind its text, every ancestor's
                        fill blended down to the white canvas; backdrop is its
                        parent's. ground-set is 1 where any of them is filled
@@ -85,6 +113,8 @@ READS, one value per element:
   accent-contrast      its accent-color over its backdrop, in WCAG contrast
   own-text             1 where it holds text of its own outside a drawing, not
                        only a child's, else 0
+  shadow-stray         1 where an outer box-shadow layer with an offset or a
+                       blur is not offset further down than to a side, else 0
   link-in-text         1 where it is in a link that runs on in a line with other
                        words, outside a nav, else 0
   underline:drawn      1 where a line runs under at least half its letters: an
@@ -124,6 +154,19 @@ READS, one value per element:
                        else 0: role=switch, input[switch], or a checkbox drawn
                        as an empty pill
   switch-track         1 where it is the track of a switch or lies in one, else 0
+  colour-set           1 where its own style, or a rule of a readable style sheet
+                       matching it or an ancestor, sets a text colour, else 0
+  on-background-image  1 where it or an ancestor has a url() background image
+                       with no opaque fill between them, else 0
+  stop-distance        the greatest CIEDE2000 between two colour stops of its
+                       background's gradients, a fully transparent stop left
+                       out; 0 where fewer than two are left
+  in-part:<name>       1 where it is in that declared part, or is a wrapper whose
+                       text is all the part's, else 0, as where none is declared
+  footer-ground:<name> the ground behind most of the content outside that part
+                       in the footer that holds or comes before the element;
+                       a footer in a sectioning element, list or quotation is
+                       not the page's
   switch:on, switch:off, switch-contrast  the colour of a switch's track in each
                        state, and the on track over its ground in WCAG contrast.
                        The state the page does not show is set for the read and
@@ -131,11 +174,29 @@ READS, one value per element:
                        the page showing it stands in, else it is not judged
   webfont, synthesised 1 where its first family is a loaded web face, and
                        where that face lacks its weight or style
-  pixels:chroma-share C  the share of its drawn pixels of OKLCH chroma C or more.
+  family               the first family of its font stack, unquoted, lower case
+  swap-face            1 where its first family is a face declared with
+                       font-display swap or fallback, else 0
+  fallback-matched     1 where its fallback takes that face's metrics: it sets
+                       font-size-adjust, or a later family of its stack is a
+                       local() @font-face with size-adjust, else 0; not judged
+                       where none is found and a style sheet cannot be read
+  state-step           the weight of a selected, current or pressed element
+                       less the commonest weight of its peers without the
+                       state, those of its tag or role in its nearest ancestor
+                       holding any, at most three up; absent with no peer
+  space-ratio          the space between it and what is drawn above it over
+                       the space between it and what is drawn below it, its
+                       siblings' boxes and its own padding counted; 100 where
+                       only the space below is none; absent with nothing above
+                       or nothing below in its container
+  pixels:chroma-share C the share of its drawn pixels of OKLCH chroma C or more.
                        A page framed in it, and whatever shows through that
                        page, counts in the total and never as colour, since
                        that page answers to its own brief
   count                one value for the whole selection: how many it holds
+  place                its place among those the line selects, from 1; unlike
+                       count, a selection of none is no finding
   distinct <read> [except V or V…] [within parent|column|ground|css:<sel>]
                        how many different values <read> gives across the
                        selection, exactly, or in each group `within` names:
@@ -177,11 +238,22 @@ A value the rule cannot compare, a length against a unitless number or
 It loads the page afresh at check-layout.py's widths, every --step px (5)
 from 320 to 1920 and once at 2560, at check-layout.py's screen heights, and
 settles it as check-layout.py does: fonts loaded, entrance animations
-finished. Each record id's finding is fail where any line misses at any
-width, else not judged where any value could not be compared, else pass, or
-no match where no line found anything. Each miss is reported as the range of
-widths it holds over. DIR/probe.json holds every width's values; an earlier
-run's is deleted. --devices and --widths narrow the sweep as check-layout.py's
+finished. Where the page watches its scrolling, by a scroll listener, an
+IntersectionObserver, a scroll-driven animation or a poll of a second or less, it
+is first scrolled through once, each panel that scrolls included, then read from
+its top once what the scroll set off has finished. Text, or an element that holds
+it, that the scroll drew but the read finds gone, that an observed block still
+hides, or that still moves is listed as not judged under every line that selects
+it, whatever the line's filters say; so is text still hidden in its place on a
+page whose scroll drew other hidden text. Neither judged nor listed: text the page
+adds more than a second after a scroll asks for it or below a panel's first 20
+screens, and hidden text laid over the page, as a closed menu is.
+
+Each record id's finding is fail where any line misses at any width, else not
+judged where any value could not be compared, else pass, or no match where no
+line found anything. Each miss is reported as the range of widths it holds
+over. DIR/probe.json holds every width's values; an earlier run's is deleted.
+--devices and --widths narrow the sweep as check-layout.py's
 do: a sweep short of the device range, or one with a step over 5 px, prints
 NOT A GATING SWEEP and writes "gating": false.
 
@@ -197,15 +269,17 @@ or reads a page it has already driven (an overlay open, a field hovered):
 
 EXITS 0 no miss / 1 a miss (each printed) / 2 the arguments or the table are
 wrong, a selector or part included / 3 Playwright or its browser is missing / 4
-the page did not render in time / 5 the browser refused the page / 7 a call hung
-that would never return. Exits 0 and 1 print on stdout; the rest print on
-stderr.
+the page did not render in time / 5 the browser refused the page / 6 a web face
+the page uses never loaded, or the page never ends as it is scrolled / 7 a call
+hung that would never return. Exits 0, 1 and 6 print on stdout; the rest print
+on stderr.
 """
 
 import argparse
 import collections
 import concurrent.futures
 import contextlib
+import functools
 import itertools
 import json
 import os
@@ -213,24 +287,23 @@ import re
 import sys
 import threading
 
-import numpy as np
-
 HERE = os.path.dirname(os.path.abspath(__file__))
 if HERE not in sys.path:
     sys.path.insert(0, HERE)
 import siblings  # noqa: E402
+import numpy as np  # noqa: E402
 from fail_open import expected, fail_open  # noqa: E402
 
 
-flow = siblings.load(HERE, "check-flow.py")
+page_reading = siblings.load(HERE, "page-reading.py")
 runner = siblings.load(HERE, "runner.py")
 answers_file = siblings.load(HERE, "answers-file.py")
-layout = siblings.load(HERE, "check-layout.py")
 conditions = siblings.load(HERE, "conditions.py")
 page_shot = siblings.load(HERE, "page-shot.py")
 rule_table = siblings.load(HERE, "rule-table.py")
 progress = siblings.load(HERE, "progress.py")
 sheets = siblings.load(HERE, "sheets.py")
+reveal = siblings.load(HERE, "scroll-reveal.py")
 colour_space = siblings.load(
     HERE, os.path.join("..", "..", "design-project", "scripts", "colour_space.py")
 )
@@ -249,22 +322,37 @@ NAMED_READS = (
     "shade",
     "switch",
     "underline",
+    "column-share",
+    "in-part",
+    "footer-ground",
 )
 CASCADE_READS = ("authored", "resolved")
 KEYWORD_READS = (
     "count",
     "xheight",
     "text",
+    "drawn-text",
+    "text-edge",
+    "text-side",
     "letters",
     "tag",
     "lang",
     "lines",
     "own-lines",
     "measure",
+    "passage-lines",
+    "passage-measure",
+    "passage-text",
     "hyphen-run",
     "screens",
     "height",
     "over-image",
+    "image-plate",
+    "plate-contrast",
+    "on-background-image",
+    "colour-set",
+    "place",
+    "stop-distance",
     "ground",
     "backdrop",
     "ground-set",
@@ -277,6 +365,7 @@ KEYWORD_READS = (
     "edge-contrast",
     "accent-contrast",
     "own-text",
+    "shadow-stray",
     "link-in-text",
     "around-contrast",
     "selection-set",
@@ -288,6 +377,11 @@ KEYWORD_READS = (
     "switch-contrast",
     "webfont",
     "synthesised",
+    "family",
+    "swap-face",
+    "fallback-matched",
+    "state-step",
+    "space-ratio",
     "media",
     "selector",
     "image-only",
@@ -297,7 +391,15 @@ READ_FORMS = (
     + " or one of "
     + ", ".join(KEYWORD_READS)
 )
-COLOUR_READS = ("style", "ground", "backdrop", "decl", "paint", "switch")
+COLOUR_READS = (
+    "style",
+    "ground",
+    "backdrop",
+    "decl",
+    "paint",
+    "switch",
+    "footer-ground",
+)
 NAMES_OF = {
     "paint": ("fill", "edge", "icon", "strongest"),
     "shade": ("least", "most", "chroma", "saturation"),
@@ -309,6 +411,10 @@ TEXT_READS = (
     "selection-set",
     "face",
     "text",
+    "drawn-text",
+    "passage-text",
+    "text-edge",
+    "text-side",
     "tag",
     "lang",
     "media",
@@ -368,6 +474,7 @@ UNITS = {
     "": ("number", 1),
 }
 STASH = "__vaultProbe"
+EXPOSED = "__vaultExposed"
 
 Select = collections.namedtuple("Select", "source value all text where")
 Read = collections.namedtuple(
@@ -378,6 +485,9 @@ Ref = collections.namedtuple("Ref", "select read text any")
 Rule = collections.namedtuple("Rule", "id select read must line")
 Subject = collections.namedtuple(
     "Subject", "subject value verdict why values", defaults=((),)
+)
+Found = collections.namedtuple(
+    "Found", "subject group value why unread", defaults=(False,)
 )
 Result = collections.namedtuple("Result", "rule subjects")
 Sweep = collections.namedtuple("Sweep", "widths given answer")
@@ -467,7 +577,7 @@ def _filter(text):
         except TableError as exc:
             expected(exc, "the next split is tried")
             continue
-        if read.distinct or read.kind == "count":
+        if read.distinct or read.kind in ("count", "place"):
             raise TableError("a where reads each element, not distinct or count")
         if must.ref and must.ref.select:
             raise TableError("a where compares within its element, not all of")
@@ -673,25 +783,17 @@ const flowOf = (el, cs) => {
 """
 
 ROWS_JS = (
-    flow.LABEL_JS
-    + flow.CLIP_JS
+    page_reading.LABEL_JS
+    + reveal.DRAWN_JS
+    + reveal.UNREAD_OF_JS
     + RGBA_JS
     + FLOW_OF_JS
     + r"""
-const drawnTest = () => {
-  const { clippedAway } = clipTests({ flatHides: true });
-  return (el) => {
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = el.getBoundingClientRect();
-    if (r.right + scrollX <= 0 || r.bottom + scrollY <= 0) return false;
-    return !clippedAway(el);
-  };
-};
-const keptOf = (els, { all }, drawn = drawnTest()) => (all ? els : els.filter(drawn));
-const overImages = new Map();
-const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) => {
+const keptOf = (els, { all, exposed }, drawn = drawnTest()) =>
+  (all ? els : els.filter((el) => unreadOf(el) || ((!exposed || window[exposed].has(el)) && drawn(el))));
+const overImages = new Map(), subjects = new Map();
+const rowsOf = (els, kept, { all, reads, groups, parts, places, lineEm, lineShare }, pooled) => {
   const drawn = drawnTest();
-  if (stash) window[stash] = kept;
   const uid = (el) => {
     if (!el) return null;
     if (!el.__vaultUid) el.__vaultUid = window.__vaultUids = (window.__vaultUids || 0) + 1;
@@ -727,6 +829,25 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     return layers.get(el);
   };
   const ground = (el) => (el ? layered(el).colour : [255, 255, 255, 255]);
+  const bare = (node) => node.textContent.replace(/\s+/g, '');
+  const inPart = (el, part) => {
+    if (!part) return false;
+    if (el.closest(part)) return true;
+    const held = [...el.querySelectorAll(part)].filter((p) => !p.parentElement.closest(part));
+    return held.length > 0 && bare(el) === held.map(bare).join('');
+  };
+  const FOOTERS = 'footer:not(:is(article, aside, section, nav, blockquote, figure, li, dialog) footer), [role=contentinfo]';
+  const footerGround = (el, part) => {
+    const footers = [...document.querySelectorAll(FOOTERS)];
+    const footer = footers.find((f) => f !== el && f.contains(el))
+      ?? footers.filter((f) => f.compareDocumentPosition(el) & Node.DOCUMENT_POSITION_FOLLOWING).pop();
+    if (!footer) return null;
+    const area = (e) => { const r = e.getBoundingClientRect(); return r.width * r.height; };
+    // guess, #1037
+    const covers = [...footer.querySelectorAll('*')].filter((e) => !(part && e.closest(part))
+      && rgba(getComputedStyle(e).backgroundColor)?.[3] === 255 && area(e) > area(footer) / 2);
+    return ground(covers.at(-1) ?? footer);
+  };
   const ROW = 'li, tr, dt, dd, [role=row], [role=listitem], [role=option], [role=treeitem], [role=menuitem]';
   const rectOf = (el) => el.getBoundingClientRect();
   const beside = (a, b) => rectOf(a).top < rectOf(b).bottom && rectOf(b).top < rectOf(a).bottom;
@@ -797,13 +918,23 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     return below.some((u) => IMAGE_TAGS.has(u.tagName) || (!u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))
       || (u !== el && u.contains(el) && /url\(/.test(getComputedStyle(u).backgroundImage))) ? 1 : 0;
   };
-  const overImage = (el) => {
+  const plateUnderCentre = (el) => {
+    const stack = document.elementsFromPoint(...centreOf(el));
+    const image = stack.slice(stack.indexOf(el) + 1).find((u) => IMAGE_TAGS.has(u.tagName) || /url\(/.test(getComputedStyle(u).backgroundImage)) ?? null;
+    const fills = [];
+    for (let at = el; at && !at.contains(image); at = at.parentElement) {
+      const fill = rgba(getComputedStyle(at).backgroundColor);
+      if (fill && fill[3] > 0) fills.push(fill);
+    }
+    return fills;
+  };
+  const overImage = (el, read = imageUnderCentre) => {
     const [x, y] = centreOf(el);
-    if (x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) return imageUnderCentre(el);
+    if (x >= 0 && y >= 0 && x <= innerWidth && y <= innerHeight) return read(el);
     const were = [];
     for (let up = el; (up = up.assignedSlot ?? up.parentNode ?? up.host); ) if (up.scrollTo) were.push([up, up.scrollLeft, up.scrollTop]);
     el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
-    try { return imageUnderCentre(el); } finally {
+    try { return read(el); } finally {
       for (const [up, left, top] of were) up.scrollTo({ left, top, behavior: 'instant' });
     }
   };
@@ -1094,7 +1225,8 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     return why ? { value: null, why } : { pair: [colour, under] };
   };
   const HOLDS_OWN_TEXT = 'p, li, dt, dd, blockquote, figcaption, caption, td, th, pre, h1, h2, h3, h4, h5, h6';
-  const textRuns = (el, own) => {
+  const unreadAsOwn = (node, cs) => node.matches(HOLDS_OWN_TEXT) || clipRectGone(cs, node.getBoundingClientRect()) || insetGone(node, cs);
+  const textRuns = (el, unreadIn) => {
     const runs = [];
     const open = () => runs[runs.push([]) - 1];
     const walk = (parent, into) => {
@@ -1106,8 +1238,7 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
         if (node.nodeType !== Node.ELEMENT_NODE) continue;
         const cs = getComputedStyle(node);
         const flow = flowOf(node, cs);
-        const unread = own && (node.matches(HOLDS_OWN_TEXT) || clipRectGone(cs, node.getBoundingClientRect()) || insetGone(node, cs));
-        const end = unread ? run : walk(node, flow === 'inline' ? run : open());
+        const end = unreadIn(node, cs) ? run : walk(node, flow === 'inline' ? run : open());
         if (flow === 'inline') run = end;
         if (flow === 'block') run = open();
       }
@@ -1116,10 +1247,10 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     walk(el, open());
     return runs;
   };
-  const lineInfo = (el, own) => {
+  const linesIn = (runs, half, joins = () => false) => {
     const lines = new Map();
+    const boxAt = new Map();
     const breaks = new Set();
-    const runs = textRuns(el, own);
     const topsOf = runs.map(() => new Set());
     const range = document.createRange();
     for (const [n, nodes] of runs.entries()) for (const node of nodes) {
@@ -1130,21 +1261,36 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
         const boxes = [...range.getClientRects()].filter((b) => b.width > 0);
         if (!boxes.length) continue;
         const tops = [...new Set(boxes.map((b) => Math.round(b.top)))];
+        for (const b of boxes) {
+          const t = Math.round(b.top), at = boxAt.get(t) ?? { top: t, low: b.bottom, end: b.bottom };
+          boxAt.set(t, { top: t, low: Math.min(at.low, b.bottom), end: Math.max(at.end, b.bottom) });
+        }
         for (const t of tops) {
           topsOf[n].add(t);
           if (!lines.has(t)) lines.set(t, 0);
         }
-        lines.set(tops[0], lines.get(tops[0]) + w[0].length);
+        if (tops.length === 1) lines.set(tops[0], lines.get(tops[0]) + w[0].length);
+        else for (let i = 0, t = tops[0]; i < w[0].length; i++) {
+          range.setStart(node, w.index + i);
+          range.setEnd(node, w.index + i + 1);
+          const box = [...range.getClientRects()].find((b) => b.width > 0);
+          if (box) t = Math.round(box.top);
+          lines.set(t, (lines.get(t) ?? 0) + 1);
+        }
         for (const t of tops.slice(0, -1)) breaks.add(t);
       }
     }
-    const half = parseFloat(getComputedStyle(el).fontSize) / 2;
     const merged = [];
     const lineAt = new Map();
     for (const t of [...lines.keys()].sort((a, b) => a - b)) {
       const last = merged[merged.length - 1];
-      if (last && t - last.top < half) { last.chars += lines.get(t); last.broken ||= breaks.has(t); }
-      else merged.push({ top: t, chars: lines.get(t), broken: breaks.has(t) });
+      const box = boxAt.get(t);
+      if (last && (t - last.top < half || joins(box, last))) {
+        last.chars += lines.get(t);
+        last.broken ||= breaks.has(t);
+        last.low = Math.min(last.low, box.low);
+        last.end = Math.max(last.end, box.end);
+      } else merged.push({ ...box, chars: lines.get(t), broken: breaks.has(t) });
       lineAt.set(t, merged.length - 1);
     }
     const full = new Set(topsOf.flatMap((tops) => {
@@ -1156,39 +1302,247 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     for (const l of merged) { run = l.broken ? run + 1 : 0; best = Math.max(best, run); }
     return { lines: merged.length, measure: counts.length ? counts[Math.floor(counts.length / 2)] : null, run: best };
   };
+  const halfEm = (el) => parseFloat(getComputedStyle(el).fontSize) / 2;
+  const lineInfo = (el, own) => linesIn(textRuns(el, own ? unreadAsOwn : () => false), halfEm(el));
+  const INLINE = /^(inline|ruby|ruby-base|contents|none)$/;
+  const besideLarger = (box, line) => (box.top + box.low) / 2 < line.low && box.end <= line.end;
+  const turns = new Map();
+  const turned = (el) => {
+    if (!el) return false;
+    if (!turns.has(el)) {
+      const { transform, rotate } = getComputedStyle(el);
+      const { b, c } = new DOMMatrixReadOnly(transform === 'none' ? '' : transform);
+      turns.set(el, Math.abs(b) > 0.001 || Math.abs(c) > 0.001 || !/^(none|0deg)$/.test(rotate) || turned(el.parentElement));
+    }
+    return turns.get(el);
+  };
+  const passageOf = (el) => {
+    const { display, writingMode } = getComputedStyle(el);
+    if (INLINE.test(display) || writingMode !== 'horizontal-tb' || turned(el)) return null;
+    const setElsewhere = (node, cs) => !INLINE.test(cs.display) || unreadAsOwn(node, cs);
+    let longest = null;
+    for (const run of textRuns(el, setElsewhere)) {
+      const { lines, measure } = linesIn([run], halfEm(el), besideLarger);
+      if (lines > (longest?.lines ?? 0)) longest = { lines, measure, text: run.map((node) => (node.parentElement.closest('code, kbd, samp') ? '\ufffc' : node.data)).join('').replace(/\s+/g, ' ').trim() };
+    }
+    return longest;
+  };
   const loadedFaces = () => [...document.fonts].filter((f) => f.status === 'loaded');
   const family = (cs) => cs.fontFamily.split(',')[0].trim().replace(/^["']|["']$/g, '');
   const covers = (range, want) => {
-    const [lo, hi = lo] = String(range).split(/\s+/).map(parseFloat);
+    const [lo, hi = lo] = String(range).replace(/\bnormal\b/g, '400').replace(/\bbold\b/g, '700').split(/\s+/).map(parseFloat);
     return want >= lo && want <= hi;
+  };
+  const unquoted = (name) => name.trim().replace(/^["']|["']$/g, '');
+  let adjusted = null;
+  const adjustedFaces = () => {
+    if (adjusted) return adjusted;
+    adjusted = { names: new Set(), unread: false };
+    const walk = (rules) => {
+      for (const rule of rules) {
+        if (rule instanceof CSSFontFaceRule && /local\(/i.test(rule.style.getPropertyValue('src')) && rule.style.getPropertyValue('size-adjust')) adjusted.names.add(unquoted(rule.style.getPropertyValue('font-family')));
+        if (rule.styleSheet) read(rule.styleSheet);
+        else if (rule.cssRules) walk(rule.cssRules);
+      }
+    };
+    const read = (sheet) => { try { walk(sheet.cssRules); } catch { adjusted.unread = true; } };
+    for (const sheet of document.styleSheets) read(sheet);
+    return adjusted;
+  };
+  const fallbackMatched = (cs) => {
+    if (cs.fontSizeAdjust !== 'none') return { value: 1 };
+    const { names, unread } = adjustedFaces();
+    if (cs.fontFamily.split(',').slice(1).some((name) => names.has(unquoted(name)))) return { value: 1 };
+    return unread ? { value: null, why: 'a style sheet that may declare the fallback face cannot be read' } : { value: 0 };
+  };
+  const SELECTED = '[aria-selected=true], [aria-current]:not([aria-current=false]), [aria-pressed=true]';
+  const stateStep = (el, cs) => {
+    const role = el.getAttribute('role');
+    const kind = role ? `[role="${CSS.escape(role)}"]` : CSS.escape(el.localName);
+    // guess, #1037
+    for (let at = el.parentElement, up = 0; at && up < 3; at = at.parentElement, up++) {
+      const tally = new Map();
+      for (const peer of at.querySelectorAll(kind)) {
+        if (peer.matches(SELECTED) || peer.contains(el) || el.contains(peer)) continue;
+        const weight = parseFloat(getComputedStyle(peer).fontWeight);
+        tally.set(weight, (tally.get(weight) ?? 0) + 1);
+      }
+      if (tally.size) return { value: parseFloat(cs.fontWeight) - [...tally].sort((a, b) => b[1] - a[1])[0][0] };
+    }
+    return { value: null };
+  };
+  const boxBeside = (el, way) => {
+    for (let node = el[way]; node; node = node[way]) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        const cs = getComputedStyle(node);
+        if (cs.position === 'absolute' || cs.position === 'fixed' || cs.float !== 'none' || cs.visibility === 'hidden') continue;
+      } else if (node.nodeType !== Node.TEXT_NODE || !/\S/.test(node.data)) continue;
+      const range = document.createRange();
+      range.selectNode(node);
+      const box = range.getBoundingClientRect();
+      if (box.width > 0 && box.height > 0) return box;
+    }
+    return null;
+  };
+  const spaceRatio = (el, cs) => {
+    const own = el.getBoundingClientRect();
+    const before = boxBeside(el, 'previousSibling'), after = boxBeside(el, 'nextSibling');
+    const top = own.top + parseFloat(cs.paddingTop), bottom = own.bottom - parseFloat(cs.paddingBottom);
+    if (!before || !after || before.bottom > own.top + 1 || after.top < own.bottom - 1) return { value: null };
+    const above = top - before.bottom, below = after.top - bottom;
+    // guess, #1037
+    if (below < 0.5) return { value: above < 0.5 ? 0 : 100 };
+    return { value: Math.round((above / below) * 1000) / 1000 };
+  };
+  const texts = new Map(), tallies = new Map();
+  const onPage = (node) => {
+    const range = document.createRange();
+    range.selectNodeContents(node);
+    const r = range.getBoundingClientRect();
+    const reachable = r.right + scrollX > 0 || getComputedStyle(node.parentElement).direction === 'rtl';
+    return r.width > 0 && r.height > 0 && reachable;
+  };
+  const drawnText = (el) => {
+    if (texts.has(el)) return texts.get(el);
+    let out = '';
+    const walk = (parent) => {
+      let box = parent;
+      while (box !== el && getComputedStyle(box).display === 'contents') box = box.parentElement;
+      const shown = drawn(box);
+      const shut = parent.localName === 'details' && !parent.open;
+      for (const node of parent.childNodes) {
+        if (shut && node.localName !== 'summary') continue;
+        if (node.nodeType === Node.TEXT_NODE && shown && (!/\S/.test(node.data) || onPage(node))) out += node.data;
+        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+        const apart = flowOf(node, getComputedStyle(node)) !== 'inline';
+        if (apart) out += ' ';
+        walk(node);
+        if (apart) out += ' ';
+      }
+    };
+    walk(el);
+    texts.set(el, out.replace(/\p{Default_Ignorable_Code_Point}/gu, '').replace(/\s+/g, ' ').trim());
+    return texts.get(el);
+  };
+  const plainAlign = (value) => value.replace(/^-webkit-(?=(left|right|center)$)/, '');
+  const sidesOf = (direction) => (direction === 'rtl' ? ['right', 'left'] : ['left', 'right']);
+  const tableSides = (el, cs) => {
+    const table = el.closest('table');
+    return sidesOf((table ? getComputedStyle(table) : cs).direction);
+  };
+  const textEdge = (el, cs) => {
+    const value = plainAlign(cs.textAlign);
+    const [start, end] = /\p{L}/u.test(drawnText(el)) ? tableSides(el, cs) : sidesOf(cs.direction);
+    return { start, end }[value] ?? value;
+  };
+  const textSide = (el, cs) => {
+    const edge = textEdge(el, cs);
+    const [start, end] = tableSides(el, cs);
+    return { [start]: 'start', [end]: 'end' }[edge] ?? edge;
+  };
+  const tallyOf = (table, pattern) => {
+    const kept = tallies.get(table) ?? tallies.set(table, new Map()).get(table);
+    if (kept.has(pattern)) return kept.get(pattern);
+    const matches = new RegExp(pattern, 'u');
+    const columns = new Map(), cells = new Map();
+    for (const cell of [...table.rows].flatMap((row) => [...row.cells])) {
+      if (cell.localName !== 'td' || cell.colSpan !== 1 || !/[\p{L}\p{N}]/u.test(drawnText(cell))) continue;
+      const matched = matches.test(drawnText(cell)) ? 1 : 0;
+      cells.set(cell, matched);
+      for (const [id] of columnsOf(cell)) {
+        const [m, n] = columns.get(id) ?? [0, 0];
+        columns.set(id, [m + matched, n + 1]);
+      }
+    }
+    kept.set(pattern, { columns, cells });
+    return kept.get(pattern);
+  };
+  const columnShare = (el, pattern) => {
+    const cell = el.closest('td, th');
+    if (!cell) return 0;
+    const { columns, cells } = tallyOf(cell.closest('table'), pattern);
+    const own = cells.get(cell);
+    const shares = columnsOf(cell).map(([id]) => {
+      const [matched, count] = columns.get(id) ?? [0, 0];
+      const others = count - (own === undefined ? 0 : 1);
+      return others ? (matched - (own ?? 0)) / others : 0;
+    });
+    return shares.length ? fixed(Math.min(...shares)) : 0;
   };
   const one = (el, read, cs, info) => {
     const target = { parent: el.parentElement, prev: el.previousElementSibling, next: el.nextElementSibling, body: document.body, root: document.documentElement }[read.scope] ?? (read.scope === 'self' ? el : null);
     if (!target) return { value: null };
     const tcs = target === el ? cs : getComputedStyle(target);
     const lines = () => (info[`${read.scope} lines`] ??= lineInfo(target, false));
+    const passage = () => {
+      const key = `${read.scope} passage`;
+      if (!(key in info)) info[key] = passageOf(target);
+      return info[key];
+    };
     const ownLines = () => (info[`${read.scope} own-lines`] ??= lineInfo(target, true));
     switch (read.kind) {
       case 'style': {
         const s = read.pseudo ? getComputedStyle(target, read.pseudo) : tcs;
-        const value = read.name.split('+').map((p) => s.getPropertyValue(p).trim()).join(' / ');
+        const value = read.name.split('+').map((p) => {
+          const v = s.getPropertyValue(p).trim();
+          return p === 'text-align' ? plainAlign(v) : v;
+        }).join(' / ');
         return { value, rgba: read.lens ? rgba(value) : null };
       }
       case 'attr': return { value: target.getAttribute(read.name) };
       case 'xheight': return { value: xheight(tcs) };
       case 'text': return { value: (target.innerText ?? target.textContent ?? '').replace(/\s+/g, ' ').trim() };
+      case 'drawn-text': return { value: drawnText(target) };
+      case 'text-edge': return { value: textEdge(target, tcs) };
+      case 'text-side': return { value: textSide(target, tcs) };
+      case 'column-share': return { value: columnShare(target, read.name) };
       case 'letters': return { value: ((target.innerText ?? target.textContent ?? '').match(/\p{L}/gu) ?? []).length };
       case 'tag': return { value: target.tagName.toLowerCase() };
       case 'lang': return { value: target.closest('[lang]')?.getAttribute('lang') ?? null };
       case 'lines': return { value: lines().lines };
       case 'own-lines': return { value: ownLines().lines };
       case 'measure': return { value: ownLines().measure };
+      case 'passage-lines': return { value: passage()?.lines ?? null };
+      case 'passage-measure': return { value: passage()?.measure ?? null };
+      case 'passage-text': return { value: passage()?.text ?? null };
       case 'hyphen-run': return { value: lines().run };
       case 'screens': return { value: fixed(target.getBoundingClientRect().height / innerHeight) };
       case 'height': return { value: `${fixed(target.getBoundingClientRect().height)}px` };
       case 'over-image':
         if (!overImages.has(target)) overImages.set(target, overImage(target));
         return { value: overImages.get(target) };
+      case 'image-plate': return { value: fixed(Math.max(0, ...overImage(target, plateUnderCentre).map((f) => f[3] / 255))) };
+      case 'plate-contrast': {
+        const fills = overImage(target, plateUnderCentre);
+        const plates = [[0, 0, 0, 255], [255, 255, 255, 255]].map((under) => fills.reduceRight((at, fill) => over(fill, at), under));
+        return { pairs: plates.map((plate) => [inkOn(tcs.color, plate), plate]) };
+      }
+      case 'place': return { value: 0 };
+      case 'colour-set': {
+        const sets = (style) => !['', 'inherit', 'unset', 'currentcolor'].includes(style.color.toLowerCase());
+        const ruled = (node, rules) => [...rules].some((r) => {
+          if (r.media && !matchMedia(r.media.mediaText).matches) return false;
+          if (r.selectorText && sets(r.style) && node.matches(r.selectorText)) return true;
+          return ruled(node, r.styleSheet?.cssRules ?? r.cssRules ?? []);
+        });
+        let unread = false;
+        const readable = (sheet) => { try { return sheet.cssRules; } catch { unread = true; return []; } };
+        for (let node = target; node; node = node.parentElement) {
+          const root = node.getRootNode();
+          const sheets_ = [...(root.styleSheets ?? []), ...(root.adoptedStyleSheets ?? [])];
+          if (sets(node.style) || sheets_.some((s) => !s.disabled && ruled(node, readable(s)))) return { value: 1 };
+        }
+        return unread ? { value: null, why: 'a style sheet cannot be read' } : { value: 0 };
+      }
+      case 'on-background-image': {
+        for (let at = target; at; at = at.parentElement) {
+          const fill = getComputedStyle(at);
+          if (/url\(/.test(fill.backgroundImage)) return { value: 1 };
+          if (rgba(fill.backgroundColor)?.[3] === 255) break;
+        }
+        return { value: 0 };
+      }
+      case 'stop-distance': return { stops: stopsOf(tcs.backgroundImage).map(rgba).filter((c) => c && c[3] > 0) };
       case 'ground': { const c = ground(target); return { value: shown(c), rgba: c }; }
       case 'backdrop': { const c = ground(target.parentElement); return { value: shown(c), rgba: c }; }
       case 'ground-set': return { value: layered(target).set ? 1 : 0 };
@@ -1213,6 +1567,14 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
         return accent ? { pair: [over(accent, back), back] } : { value: null, why: `not a colour: '${tcs.accentColor}'` };
       }
       case 'own-text': return { value: ownText(target) ? 1 : 0 };
+      case 'shadow-stray': {
+        const layers = tcs.boxShadow.replace(/[a-z-]+\((?:[^()]|\([^()]*\))*\)/gi, '').split(',');
+        const stray = layers.some((layer) => {
+          const [x = 0, y = 0, blur = 0] = (layer.match(/-?[\d.e+-]+px/g) ?? []).map(parseFloat);
+          return !/\binset\b/.test(layer) && (x || y || blur) && y <= Math.abs(x);
+        });
+        return { value: stray ? 1 : 0 };
+      }
       case 'link-in-text': return { value: linkInText(target) ? 1 : 0 };
       case 'underline': return underlineRead(target, read.name);
       case 'around-contrast': return { pair: [inkOn(tcs.color, ground(target)), inkAround(target)] };
@@ -1235,7 +1597,17 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
       case 'switch-contrast': return switchContrast(target);
       case 'switch-own': return { value: switchOf(target).own };
       case 'switch-track': return { value: inTrack(target) ? 1 : 0 };
+      case 'in-part': return { value: inPart(target, parts[read.name]) ? 1 : 0 };
+      case 'footer-ground': {
+        const c = footerGround(target, parts[read.name]);
+        return c ? { value: shown(c), rgba: c } : { value: null, why: 'no footer holds or comes before it' };
+      }
       case 'webfont': return { value: loadedFaces().some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs)) ? 1 : 0 };
+      case 'family': return { value: family(tcs).toLowerCase() };
+      case 'swap-face': return { value: [...document.fonts].some((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs) && /^(swap|fallback)$/.test(f.display)) ? 1 : 0 };
+      case 'fallback-matched': return fallbackMatched(tcs);
+      case 'state-step': return stateStep(target, tcs);
+      case 'space-ratio': return spaceRatio(target, tcs);
       case 'synthesised': {
         if (tcs.fontSynthesisWeight === 'none' && tcs.fontSynthesisStyle === 'none') return { value: 0 };
         const faces = loadedFaces().filter((f) => f.family.replace(/^["']|["']$/g, '') === family(tcs));
@@ -1289,24 +1661,29 @@ const rowsOf = (els, kept, { reads, groups, stash, places, lineEm, lineShare }) 
     const at = el.closest(within.slice(4));
     return at ? [uid(at), label(at)] : [null, '(none)'];
   };
-  const rows = kept.map((el) => {
-    const cs = getComputedStyle(el);
-    const info = {};
-    return {
-      subject: label(el), uid: uid(el),
-      values: reads.map((read) => one(el, read, cs, info)),
-      groups: groups.map((g) => groupsOf(el, g)),
-      fontSize: parseFloat(cs.fontSize), rootSize,
-    };
-  });
+  const got = {
+    rows: kept.map((el) => {
+      if (!subjects.has(el)) subjects.set(el, pooled({ subject: label(el), uid: uid(el), fontSize: parseFloat(getComputedStyle(el).fontSize), rootSize }));
+      return [subjects.get(el), all ? null : unreadOf(el) ?? null, ...groups.map((g) => pooled(groupsOf(el, g)))];
+    }),
+    values: kept.map((el) => {
+      const cs = getComputedStyle(el), info = {};
+      return reads.map((read) => pooled(one(el, read, cs, info)));
+    }),
+  };
   ruler?.remove();
-  return rows;
+  return got;
 };
+const pool = () => {
+  const at = new Map();
+  return { cells: at, pooled: (cell) => {
+    const text = JSON.stringify(cell);
+    if (!at.has(text)) at.set(text, at.size);
+    return at.get(text);
+  } };
+};
+const answered = (cells, rest) => `{"cells":[${[...cells.keys()].join(',')}],${JSON.stringify(rest).slice(1)}`;
 """
-)
-
-ELEMENTS_JS = (
-    ROWS_JS + "(els, want) => JSON.stringify(rowsOf(els, keptOf(els, want), want))"
 )
 
 SELECTIONS_JS = (
@@ -1317,7 +1694,8 @@ SELECTIONS_JS = (
   const found = wants.map((want) => [...document.querySelectorAll(want.selector)]);
   const drawn = drawnTest();
   const kept = wants.map((want, n) => keptOf(found[n], want, drawn));
-  return JSON.stringify(wants.map((want, n) => rowsOf(found[n], kept[n], want)));
+  const { cells, pooled } = pool();
+  return answered(cells, { got: wants.map((want, n) => rowsOf(found[n], kept[n], want, pooled)) });
 }
 """
 )
@@ -1437,6 +1815,10 @@ CASCADE_JS = (
   let keyless = false;
   let coarse = false;
   const queries = new Map();
+  const trial = document.createElement('p').style;
+  for (const n of names) trial.setProperty(n, 'inherit');
+  const longhands = new Set([...names, ...trial]);
+  const setsAny = (style) => [...style].some((n) => longhands.has(n));
   const walk = (rules, under, base) => {
     for (const rule of rules) {
       if (rule.constructor.name === 'CSSScopeRule' || rule.constructor.name === 'CSSNestedDeclarations') unsure = true;
@@ -1444,8 +1826,7 @@ CASCADE_JS = (
         if (rule.cssRules?.length) unsure = true;
         for (const m of rule.selectorText.matchAll(STATES)) states.add(m[1]);
         if (rule.selectorText.includes(":state(")) unsure = true;
-        const own = new Set([...rule.style]);
-        if (names.some((n) => own.has(n))) {
+        if (setsAny(rule.style)) {
           selectors.add(rule.selectorText);
           if (/:host|:part|:slotted/.test(rule.selectorText)) coarse = true;
           declaring.push({ rule: declaring.length, selector: rule.selectorText, under });
@@ -1483,7 +1864,7 @@ CASCADE_JS = (
     try { for (const el of document.querySelectorAll(selector)) selected.add(el); } catch { unsure = true; }
   }
   const kept = window[stash];
-  const asks = kept.map((el) => unsure || selected.has(el) || names.some((n) => el.style?.getPropertyValue(n) !== '' || [...(el.style ?? [])].includes(n)));
+  const asks = kept.map((el) => unsure || selected.has(el) || setsAny(el.style ?? []));
   const matches = new Map();
   const holds = (m) => { if (!matches.has(m)) matches.set(m, matchMedia(m).matches); return matches.get(m); };
   const live = declaring.filter((d) => d.under.every((u) => !u.media || holds(u.media)))
@@ -1528,6 +1909,23 @@ CASCADE_JS = (
   }
   const matched = fine ? [] : [...media].sort().map((m) => `${holds(m) ? 1 : 0}${m}`);
   return { key: `${h1 >>> 0}:${h2 >>> 0}:${text.reduce((n, p) => n + p.length, 0)}|${matched.join('|')}`, keys, asks };
+}
+"""
+)
+ELEMENTS_JS = (
+    ROWS_JS
+    + f"const cascadeOf = {CASCADE_JS};"
+    + r"""
+(els, want) => {
+  const kept = keptOf(els, want);
+  let cascade = null;
+  if (want.stash) {
+    window[want.stash] = kept;
+    cascade = cascadeOf(want);
+    if (cascade.wanted) return JSON.stringify(cascade);
+  }
+  const { cells, pooled } = pool();
+  return answered(cells, { cascade, ...rowsOf(els, kept, want, pooled) });
 }
 """
 )
@@ -1612,27 +2010,69 @@ def _by_size(value):
 class Rows:
     def __init__(self, page, rules, parts):
         self.page, self.parts, self.plan, self.got = page, parts, {}, {}
-        self.filtered, self.tried_together = {}, False
+        self.filtered, self.tried_together, self.any_lost = {}, False, None
         for rule in rules:
-            self._want(rule.select, _wanted(rule.select, rule.read, rule.must))
+            self._want(rule.select, _own_reads(rule.read, rule.must))
             if rule.read.within:
                 self.plan[_key(rule.select)].groups[rule.read.within] = None
             ref = rule.must.ref
             if ref and ref.select:
-                self._want(ref.select, _wanted(ref.select, ref.read, None))
+                self._want(ref.select, _simple_reads(ref.read))
 
-    def _want(self, select, specs):
+    def _want(self, select, reads):
         wanted = self.plan.setdefault(_key(select), Wanted(select, {}, {}))
-        wanted.specs.update(dict.fromkeys(specs))
+        for asked in (*itertools.starmap(_own_reads, select.where), reads):
+            wanted.specs.update(dict.fromkeys(map(_spec, asked)))
 
     def get(self, select):
         key = _key(select)
         if not self.tried_together:
             self.tried_together = True
-            self.got.update(_fetch_together(self.page, self.plan, self.parts))
+            self._get_together()
         if key not in self.got:
-            self.got[key] = _fetch(self.page, self.plan[key], self.parts)
+            self.got[key] = _fetch(self.page, self.plan[key], self.parts) + self.lost(
+                select
+            )
         return self.got[key]
+
+    def _get_together(self):
+        # #924
+        asked = {
+            key: wanted
+            for key, wanted in self.plan.items()
+            if wanted.select.source in ("css", "part")
+            and not {*CASCADE_READS, "pixels"} & {spec[0] for spec in wanted.specs}
+        }
+        if len(asked) < 2:
+            return
+        got = self.page.evaluate(
+            SELECTIONS_JS,
+            [
+                {
+                    "selector": _selector(self.page, wanted.select, self.parts),
+                    **_read_args(wanted, self.parts),
+                }
+                for wanted in asked.values()
+            ],
+        )
+        if got is None:
+            return
+        got = json.loads(got)
+        for (key, wanted), one in zip(asked.items(), got["got"], strict=True):
+            rows = _keyed(one, got["cells"], wanted)
+            self.got[key] = rows + self.lost(wanted.select)
+
+    def lost(self, select):
+        if self.any_lost is None:
+            self.any_lost = bool(reveal.lost(self.page, "*"))
+        if not self.any_lost or select.source in ("fonts", "sheet"):
+            return []
+        found = (
+            reveal.lost_with_role(self.page, select.value)
+            if select.source == "role"
+            else reveal.lost(self.page, _selector(self.page, select, self.parts))
+        )
+        return [{"subject": subject, "unread": why} for subject, why in found]
 
     def kept(self, select):
         return _kept(select, self.get(select), self.memo(select))
@@ -1646,10 +2086,12 @@ class Rows:
     def values(self, rules):
         out = []
         for rule in rules:
-            got = []
-            for row, (_, group) in _grouped(rule, self.kept(rule.select)):
-                value, why = _value(rule.read, row)
-                got.append((row["subject"], group, value, why))
+            rows, unread = _parted(self.kept(rule.select))
+            got = [
+                Found(row["subject"], group, *_value(rule.read, row))
+                for row, (_, group) in _grouped(rule, rows)
+            ]
+            got += [Found(s.subject, None, None, s.why, unread=True) for s in unread]
             out.append(got)
         return out
 
@@ -1661,9 +2103,9 @@ def _key(select):
 NOTHING = ":not(*)"
 
 
-def _locator(page, select, parts):
+def _locator(page, select, parts, *, unread=False):
     if select.source == "role":
-        return page.get_by_role(select.value, include_hidden=select.all)
+        return page.get_by_role(select.value, include_hidden=select.all or unread)
     return page.locator(f"css={_selector(page, select, parts)}")
 
 
@@ -1685,26 +2127,16 @@ def _selector(page, select, parts):
     return selector
 
 
-def wanted(rule):
-    return _wanted(rule.select, rule.read, rule.must)
-
-
-def _wanted(select, read, must):
-    reads = [*_simple_reads(read)]
-    for f_read, f_must in select.where:
-        reads += _simple_reads(f_read)
-        if f_must.ref:
-            reads += _simple_reads(f_must.ref.read)
-    if must is not None and must.ref and must.ref.select is None:
-        reads += _simple_reads(must.ref.read)
-    return list(dict.fromkeys(_spec(r) for r in reads))
+def _own_reads(read, must):
+    beside = must is not None and must.ref and must.ref.select is None
+    return _simple_reads(read) + (_simple_reads(must.ref.read) if beside else [])
 
 
 def _spec(read):
     return (read.kind, read.name, read.scope, read.pseudo, read.lens)
 
 
-def _read_args(wanted, *, stash=None):
+def _read_args(wanted, parts, *, exposed=None):
     return {
         "reads": [
             dict(zip(("kind", "name", "scope", "pseudo", "lens"), s, strict=True))
@@ -1712,89 +2144,94 @@ def _read_args(wanted, *, stash=None):
         ],
         "groups": list(wanted.groups),
         "all": wanted.select.all,
-        "stash": stash,
+        "exposed": exposed,
+        "parts": parts,
         "places": PLACES,
         "lineEm": LINE_EM,
         "lineShare": LINE_SHARE,
     }
 
 
-def _keyed(rows, wanted):
+def _keyed(got, cells, wanted):
     return [
         {
-            **{name: held for name, held in row.items() if name != "values"},
-            "by": dict(zip(wanted.specs, row["values"], strict=True)),
-            "groups": dict(zip(wanted.groups, row["groups"], strict=True)),
+            **cells[subject],
+            "unread": unread,
+            "by": dict(zip(wanted.specs, (cells[n] for n in own), strict=True)),
+            "groups": dict(zip(wanted.groups, (cells[n] for n in groups), strict=True)),
         }
-        for row in rows
+        for (subject, unread, *groups), own in zip(
+            got["rows"], got["values"], strict=True
+        )
     ]
 
 
-def _fetch_together(page, plan, parts):
-    # #924
-    asked = {
-        key: wanted
-        for key, wanted in plan.items()
-        if wanted.select.source in ("css", "part")
-        and not {*CASCADE_READS, "pixels"} & {s[0] for s in wanted.specs}
-    }
-    if len(asked) < 2:
-        return {}
-    got = page.evaluate(
-        SELECTIONS_JS,
-        [
-            {"selector": _selector(page, wanted.select, parts), **_read_args(wanted)}
-            for wanted in asked.values()
-        ],
-    )
-    if got is None:
-        return {}
-    return {
-        key: _keyed(rows, wanted)
-        for (key, wanted), rows in zip(asked.items(), json.loads(got), strict=True)
-    }
-
-
 def _fetch(page, wanted, parts):
+    from playwright.sync_api import Error as PlaywrightError
+
     select, specs = wanted.select, list(wanted.specs)
-    if select.source == "fonts":
-        rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
-    elif select.source == "sheet":
-        got = _with_sheets(
-            page, SHEET_JS, reads=[{"kind": s[0], "name": s[1]} for s in specs]
-        )
-        _report_unread(got["unread"])
-        rows = json.loads(got["rows"])
-    else:
-        cascaded = [s for s in specs if s[0] in CASCADE_READS]
-        rows = json.loads(
-            _locator(page, select, parts).evaluate_all(
-                ELEMENTS_JS,
-                _read_args(wanted, stash=STASH if cascaded else None),
+    if select.source in ("fonts", "sheet"):
+        if select.source == "fonts":
+            rows = json.loads(page.evaluate(FONTS_JS, [s[1] for s in specs]))
+        else:
+            reads = [{"kind": s[0], "name": s[1]} for s in specs]
+            got = _with_sheets(
+                page,
+                lambda texts: page.evaluate(SHEET_JS, {"reads": reads, "texts": texts}),
             )
+            _report_unread(got["unread"])
+            rows = json.loads(got["rows"])
+        return [
+            {**row, "by": dict(zip(specs, row["values"], strict=True))} for row in rows
+        ]
+    try:
+        rows, settled = _read_elements(page, wanted, parts)
+    except PlaywrightError as exc:
+        if "Could not find node" not in str(exc):
+            raise
+        settled = False
+    if not settled:
+        rows, _ = _read_elements(page, wanted, parts)
+    for spec in specs:
+        if spec[0] == "pixels":
+            _cover_framed_pages(page)
+            for row in rows:
+                row["by"][spec] = {"histogram": _shot(page, row["by"][spec]["rect"])}
+    return rows
+
+
+def _read_elements(page, wanted, parts):
+    select = wanted.select
+    unread = select.source == "role" and not select.all and reveal.any_unread(page)
+    located = _locator(page, select, parts, unread=unread)
+    args = _read_args(wanted, parts, exposed=EXPOSED if unread else None)
+
+    def read(**asked):
+        if unread:
+            _locator(page, select, parts).evaluate_all(
+                f"(els) => {{ window.{EXPOSED} = new Set(els); }}"
+            )
+        return json.loads(located.evaluate_all(ELEMENTS_JS, {**args, **asked}))
+
+    cascaded = [s for s in wanted.specs if s[0] in CASCADE_READS]
+    if not cascaded:
+        got = read()
+        return _keyed(got, got["cells"], wanted), True
+    names = list(dict.fromkeys(s[1] for s in cascaded))
+    try:
+        got = _with_sheets(
+            page, lambda texts: read(stash=STASH, names=names, texts=texts)
         )
-        if cascaded:
-            try:
-                got = _authored(page, list(dict.fromkeys(s[1] for s in cascaded)))
-                cells = {
-                    spec: _resolved(page, [names[spec[1]] for names in got])
-                    if spec[0] == "resolved"
-                    else [{"value": names[spec[1]]} for names in got]
-                    for spec in cascaded
-                }
-            finally:
-                page.evaluate(f"delete window.{STASH}")
-            for spec, column in cells.items():
-                for row, cell in zip(rows, column, strict=True):
-                    row["values"][specs.index(spec)] = cell
-        for at, spec in enumerate(specs):
-            if spec[0] == "pixels":
-                _cover_framed_pages(page)
-                for row in rows:
-                    row["values"][at] = {
-                        "histogram": _shot(page, row["values"][at]["rect"])
-                    }
-    return _keyed(rows, wanted)
+        rows = _keyed(got, got["cells"], wanted)
+        authored, settled = _authored(page, names, got["cascade"])
+        for spec in cascaded:
+            texts = [values[spec[1]] for values in authored]
+            cells = _resolved(page, texts) if spec[0] == "resolved" else _texts(texts)
+            for row, cell in zip(rows, cells, strict=True):
+                row["by"][spec] = cell
+        return rows, settled
+    finally:
+        page.evaluate(f"delete window.{STASH}")
 
 
 def _kept(select, rows, memo):
@@ -1802,9 +2239,26 @@ def _kept(select, rows, memo):
     for n, (f_read, f_must) in enumerate(select.where, 1):
         at = select.where[:n]
         if at not in memo:
-            memo[at] = [r for r in rows if _passes(f_read, f_must, r)]
+            passes = _alike(
+                _own_reads(f_read, f_must),
+                functools.partial(_passes, f_read, f_must),
+            )
+            memo[at] = [r for r in rows if r.get("unread") or passes(r)]
         rows = memo[at]
     return rows
+
+
+def _alike(reads, answer):
+    specs, known = list(map(_spec, reads)), {}
+
+    def of(row):
+        by = row["by"]
+        key = (row["fontSize"], row["rootSize"], *[id(by.get(s)) for s in specs])
+        if key not in known:
+            known[key] = answer(row)
+        return known[key]
+
+    return of
 
 
 def _passes(read, must, row):
@@ -1871,10 +2325,10 @@ def _summed(colours, counts):
     return colours[starts], np.add.reduceat(paired & 0xFFFFFFFF, starts)
 
 
-def _with_sheets(page, script, **given):
+def _with_sheets(page, ask):
     # #850
     texts = {}
-    while "wanted" in (got := page.evaluate(script, {**given, "texts": texts})):
+    while "wanted" in (got := ask(texts)):
         texts.update(sheets.as_loaded(page, got["wanted"]))
     return got
 
@@ -1889,8 +2343,7 @@ def _report_unread(hrefs):
             )
 
 
-def _authored(page, names):
-    got = _with_sheets(page, CASCADE_JS, stash=STASH, names=names)
+def _authored(page, names, got):
     known = {}
     if got["key"]:
         with _caching:
@@ -1898,7 +2351,7 @@ def _authored(page, names):
             _cascades.move_to_end(got["key"])
             while len(_cascades) > CASCADES_KEPT:
                 _cascades.popitem(last=False)
-    missing = {}
+    missing, moved = {}, {}
     for n, (key, ask) in enumerate(zip(got["keys"], got["asks"], strict=True)):
         if set(names) <= known.get(key, {}).keys():
             continue
@@ -1922,22 +2375,37 @@ def _authored(page, names):
                 for p in items
                 if p["name"].isdigit()
             }
-            for n in missing.values():
+            read = {}
+            for key, n in missing.items():
                 node = devtools.send("DOM.requestNode", {"objectId": handles[n]})
                 matched = devtools.send(
                     "CSS.getMatchedStylesForNode", {"nodeId": node["nodeId"]}
                 )
-                known.setdefault(got["keys"][n], {}).update(
-                    {name: _winning(matched, name) for name in names}
-                )
+                read[key] = {name: _winning(matched, name) for name in names}
         finally:
             devtools.detach()
-    return [known[key] for key in got["keys"]]
+        now = _with_sheets(
+            page,
+            lambda texts: page.evaluate(
+                CASCADE_JS, {"stash": STASH, "names": names, "texts": texts}
+            ),
+        )
+        for key, n in missing.items():
+            if (now["key"], now["keys"][n]) == (got["key"], key):
+                known.setdefault(key, {}).update(read[key])
+            else:
+                moved[key] = read[key]
+    return [moved.get(key) or known[key] for key in got["keys"]], not moved
+
+
+def _texts(texts):
+    cells = {text: {"value": text} for text in texts}
+    return [cells[text] for text in texts]
 
 
 def _resolved(page, texts):
     if not any("var(" in text.lower() for text in texts):
-        return [{"value": text} for text in texts]
+        return _texts(texts)
     return page.evaluate(RESOLVE_JS, {"stash": STASH, "texts": texts})
 
 
@@ -1972,21 +2440,35 @@ def _declarations(style, name):
 
 
 def _judge(rows, rule):
-    refs = None
+    refs, unread = None, []
     ref = rule.must.ref
     if ref and ref.select:
         refs = []
-        for row in rows.kept(ref.select):
+        against, unread = _parted(rows.kept(ref.select))
+        for row in against:
             value, why = _value(ref.read, row)
             if not why:
                 refs.append((row["uid"], value, row))
-    return judged(rule, rows.get(rule.select), refs, rows.memo(rule.select))
+    out = judged(rule, rows.get(rule.select), refs, rows.memo(rule.select))
+    return [*out, *unread] if out else out
+
+
+def _parted(rows):
+    return [r for r in rows if not r.get("unread")], [
+        Subject(r["subject"], None, "unjudged", r["unread"])
+        for r in rows
+        if r.get("unread")
+    ]
 
 
 def judged(rule, rows, refs, memo):
-    rows = _kept(rule.select, rows, memo)
+    rows, unread = _parted(_kept(rule.select, rows, memo))
     if rule.read.kind == "count":
-        return [_meet(rule.must, rule.select.text, len(rows), {})]
+        return unread or [_meet(rule.must, rule.select.text, len(rows), {})]
+    if rule.read.kind == "place":
+        return unread + [
+            _meet(rule.must, row["subject"], n, {}) for n, row in enumerate(rows, 1)
+        ]
     if rule.read.distinct:
         groups = collections.defaultdict(list)
         for row, group in _grouped(rule, rows):
@@ -1996,17 +2478,18 @@ def judged(rule, rows, refs, memo):
             values = {_value(rule.read, row)[0] for row in members}
             values -= {None, *rule.read.excepts}
             out.append(meet_distinct(rule, label, dict.fromkeys(values)))
-        return out
-    out = []
-    for row in rows:
-        value, why = _value(rule.read, row)
-        if why:
-            out.append(Subject(row["subject"], value, "unjudged", why))
-        else:
-            out.append(
-                _meet(rule.must, row["subject"], value, row, refs=refs, read=rule.read)
-            )
-    return out
+        return out + unread
+    judge = functools.partial(_judged_row, rule, refs)
+    if refs is None:
+        judge = _alike(_own_reads(rule.read, rule.must), judge)
+    return unread + [judge(row)._replace(subject=row["subject"]) for row in rows]
+
+
+def _judged_row(rule, refs, row):
+    value, why = _value(rule.read, row)
+    if why:
+        return Subject(row["subject"], value, "unjudged", why)
+    return _meet(rule.must, row["subject"], value, row, refs=refs, read=rule.read)
 
 
 def _grouped(rule, rows):
@@ -2090,6 +2573,16 @@ def _one(read, row):
         return round(
             colour_space.de2000(colour_space.lab(_hex(a)), colour_space.lab(_hex(b))), 4
         ), None
+    if read.kind == "stop-distance":
+        labs = [colour_space.lab(_hex(c)) for c in got["stops"]]
+        return round(
+            max((colour_space.de2000(a, b) for a in labs for b in labs), default=0), 4
+        ), None
+    if read.kind == "plate-contrast":
+        return round(
+            min(colour_space.contrast(_hex(a), _hex(b)) for a, b in got["pairs"]),
+            PLACES,
+        ), None
     if read.kind == "edge-contrast":
         return round(
             max(colour_space.contrast(_hex(a), _hex(b)) for a, b in got["pairs"]),
@@ -2151,6 +2644,14 @@ def _shade(read, shades, under):
     ), None
 
 
+CHROMAS_KEPT = 1 << 16  # guess, #975
+
+
+@functools.lru_cache(maxsize=CHROMAS_KEPT)
+def _packed_chroma(colour):
+    return colour_space.oklch(f"#{colour:06x}")[1]
+
+
 def _pixels(read, histogram):
     if histogram is None:
         return None, "drawn at no size"
@@ -2158,7 +2659,7 @@ def _pixels(read, histogram):
     chromatic = sum(
         int(n)
         for c, n in zip(colours, counts, strict=True)
-        if colour_space.oklch(f"#{int(c):06x}")[1] >= read.arg
+        if _packed_chroma(int(c)) >= read.arg
     )
     return round(chromatic / int(counts.sum()), PLACES), None
 
@@ -2326,7 +2827,7 @@ def sweep(
     **given,
 ):
     asked = Sweep(
-        widths or layout.sweep_widths(layout.GATE_STEP),
+        widths or conditions.sweep_widths(conditions.GATE_STEP),
         given,
         lambda page, width: read(page, rules, parts),
     )
@@ -2398,16 +2899,21 @@ def pages(browser, url, *, widths, heights, timeout, given):
         for width in widths:
             key = tuple(sorted(conditions.device(width).items()))
             if key not in open_:
-                page = stack.enter_context(
+                open_[key] = stack.enter_context(
                     conditions.open_page(
-                        browser, url, width=width, timeout=timeout, **given
+                        browser,
+                        url,
+                        width=width,
+                        timeout=timeout,
+                        init_scripts=(reveal.WATCH_JS,),
+                        **given,
                     )
                 )
-                open_[key] = page, page.context.new_cdp_session(page)
-            page, devtools = open_[key]
-            loops = layout.load(page, url, width, heights)
+            page = open_[key]
+            loops = reveal.load_revealed(page, url, width, heights)
+            conditions.refuse_failed_faces(page)
             # #833
-            devtools.send("HeapProfiler.collectGarbage")
+            page.request_gc()
             yield width, page, loops
 
 
@@ -2471,7 +2977,7 @@ def report(at, widths, found, *, looping, json_path):
         f"probe: {at.url}",
         f"read {len(at.rules)} rule line(s) for {len(found)} record(s) at {len(widths)} widths, {at.span[0]}–{at.span[1]} px every {at.step} px",
     ]
-    note = layout.not_gating(at)
+    note = conditions.not_gating(at)
     if note:
         lines.append(note)
     if looping:
@@ -2483,7 +2989,7 @@ def report(at, widths, found, *, looping, json_path):
         for bucket, title in (("misses", "miss"), ("unjudged", "not judged")):
             for held in f[bucket]:
                 lines.append(
-                    f"  {title}, {layout.span(held)}: {held['subject']} {held['read']} {shown(held['value'])}: {held['why']} (at {held['from']} px)"
+                    f"  {title}, {conditions.span(held)}: {held['subject']} {held['read']} {shown(held['value'])}: {held['why']} (at {held['from']} px)"
                 )
     lines.append(f"every width's values: {json_path}")
     return "\n".join(lines)
@@ -2513,6 +3019,11 @@ def declared_parts(text):
         {n: sel.strip() for n, sel in declared.items() if sel is not None},
         {n: None for n, sel in declared.items() if sel is None},
     )
+
+
+def merged_parts(text):
+    selected, nulls = declared_parts(text)
+    return {**nulls, **selected}
 
 
 def part_arguments(p):
@@ -2563,6 +3074,7 @@ def parse_args(argv):
         metavar="PHONE,TABLET,DESKTOP",
         help="the screen's height in each band",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     nulls = page_options(p, at)
     at.parts.update(nulls)
@@ -2588,8 +3100,8 @@ def page_arguments(p, out_file):
     p.add_argument("url", help="an http(s) URL, or a local HTML file")
     p.add_argument("--out", required=True, metavar="DIR", help=f"where {out_file} goes")
     part_arguments(p)
-    p.add_argument("--step", type=int, default=layout.GATE_STEP, metavar="PX")
-    layout.span_arguments(p, "read")
+    p.add_argument("--step", type=int, default=conditions.GATE_STEP, metavar="PX")
+    conditions.span_arguments(p, "read")
     p.add_argument(
         "--timeout",
         type=int,
@@ -2602,7 +3114,7 @@ def page_arguments(p, out_file):
 def page_options(p, at):
     if at.step < 1:
         p.error("--step wants 1 or more")
-    at.devices, at.span = layout.span_options(p, at)
+    at.devices, at.span = conditions.span_options(p, at)
     at.parts, nulls = part_options(p, at)
     return nulls
 
@@ -2610,11 +3122,11 @@ def page_options(p, at):
 def main(argv):
     p, at = parse_args(argv)
     when, json_path = answers_file.start(at.out, "probe.json")
-    widths = layout.sweep_widths(at.step, *at.span)
+    widths = conditions.sweep_widths(at.step, *at.span)
     tick = progress.Progress("probe").tick
 
     def run():
-        with runner.chromium() as browser:
+        with conditions.chromium(at) as browser:
             return sweep(
                 browser,
                 at.url,
@@ -2628,7 +3140,9 @@ def main(argv):
             )
 
     try:
-        got, code = runner.run_browser(run, at.timeout, at.url)
+        got, code = runner.run_browser(
+            run, at.timeout, at.url, conditions.cannot_check(at.url)
+        )
     except ProbeError as exc:
         p.print_usage(sys.stderr)
         print(f"probe.py: error: {exc}", file=sys.stderr)
@@ -2641,7 +3155,7 @@ def main(argv):
         json_path,
         at.url,
         when,
-        gating=layout.gating(at),
+        gating=conditions.gating(at),
         step=at.step,
         devices=at.devices,
         span=at.span,
@@ -2666,6 +3180,7 @@ def main(argv):
         ],
     )
     print(report(at, widths, found, looping=looping, json_path=json_path))
+    print(conditions.shown_line(at))
     return 1 if any(f["misses"] for f in found) else 0
 
 

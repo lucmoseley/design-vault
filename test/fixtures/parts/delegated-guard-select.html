@@ -1,0 +1,18 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>delegated guard select</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222 }
+  .row, p, button, em, span { display: inline-block; padding: 12px }
+  .row { display: block }
+</style>
+<div class="row" data-id="1"><span>Hostel A</span></div>
+<div class="row" data-id="2"><span>Hostel B</span></div>
+<button>Add a hostel</button>
+<script>
+  document.addEventListener('click', (e) => {
+    const row = e.target.closest('.row'); if (!row) return;
+    for (const other of document.querySelectorAll('.row')) other.classList.toggle('chosen', other.dataset.id === row.dataset.id);
+  });
+</script>

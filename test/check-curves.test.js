@@ -694,8 +694,8 @@ test("#668: with no parse5 to load, an HTML file exits 2 naming the install, and
 });
 
 for (const [why, body, says, never] of [
-  ["a parse5 this Node cannot require() names the Node floor", 'throw Object.assign(new Error("require() of ES Module"), { code: "ERR_REQUIRE_ESM" });', /Node 20\.19\+ or 22\.12\+/, /claude plugin update/],
-  ["a parse5 that fails to load another way names the reinstall", "this is (not js", /claude plugin update design-vault@lucmoseley/, /Node 20\.19/],
+  ["a parse5 this Node cannot require() names the Node floor", 'throw Object.assign(new Error("require() of ES Module"), { code: "ERR_REQUIRE_ESM" });', /Node 22\.18\+ or 23\.6\+/, /claude plugin update/],
+  ["a parse5 that fails to load another way names the reinstall", "this is (not js", /claude plugin update design-vault@lucmoseley/, /Node 22\.18/],
 ]) {
   test(`${why} and exits 2`, () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "check-curves-load-"));

@@ -15,9 +15,9 @@ KEY = os.path.join(HERE, "..", "kits/planted-faults/fixtures/key.json")
 META = os.path.join(HERE, "..", "kits/planted-faults/packets/meta.json")
 
 
-def tally(work, cands):
+def tally(work, cands, critics="G-old"):
     return subprocess.run(
-        [sys.executable, SCORE, "tally", "--critics", "G-old", "--runs", "1"]
+        [sys.executable, SCORE, "tally", "--critics", critics, "--runs", "1"]
         + ["--cands", cands],
         env={**os.environ, "KIT_WORK": str(work)},
         capture_output=True,
@@ -58,6 +58,19 @@ class Tally(unittest.TestCase):
         self.assertIn("no clean page in this run", p.stdout)
         res = json.loads((self.work / "results.json").read_text())
         self.assertEqual(res["judged"], {})
+
+    # #1014
+    def test_a_whole_page_critic_run_on_the_gate_plants_is_scored_on_them(self):
+        for s in (1, 2, 3):
+            seed(
+                self.work / f"runs/score/match/plot-g-r1-s{s}",
+                {"matches": {}},
+                {"faults": {}, "findings": {}},
+            )
+        for critics, scored in (("WE0", True), ("WM", False)):
+            p = tally(self.work, "plot-g", critics)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            self.assertEqual("gate all=0 of" in p.stdout, scored, critics)
 
     # #720
     def test_a_script_plant_is_left_out_of_the_critics_recall(self):
@@ -133,16 +146,22 @@ class Tally(unittest.TestCase):
         self.assertEqual(res["judged"]["415 gate, live"]["invented"], [1.0])
 
 
+def load_score(case, work):
+    case.addCleanup(sys.modules.pop, "runner", None)
+    with mock.patch.dict(os.environ, {"KIT_WORK": str(work)}):
+        # #1029
+        spec = importlib.util.spec_from_file_location("kit_score", SCORE)
+        score = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(score)
+    case.assertEqual(str(score.runner.WORK), os.path.realpath(work))
+    return score
+
+
 class LoneCritics(unittest.TestCase):
     def setUp(self):
         self.work = tempfile.mkdtemp()
         self.addCleanup(shutil.rmtree, self.work)
-        with mock.patch.dict(os.environ, {"KIT_WORK": self.work}):
-            sys.modules.pop("runner", None)
-            spec = importlib.util.spec_from_file_location("lone_score", SCORE)
-            self.score = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(self.score)
-        self.addCleanup(sys.modules.pop, "runner", None)
+        self.score = load_score(self, self.work)
         parts = pathlib.Path(self.work, "packets/r2-v7g/pm/parts.json")
         parts.parent.mkdir(parents=True)
         parts.write_text('{"parts": []}')
@@ -169,6 +188,40 @@ class LoneCritics(unittest.TestCase):
         self.assertEqual(self.score.scored_runs("1,2c"), [1, "2c"])
         with self.assertRaises(ValueError):
             self.score.scored_runs("1d")
+
+
+# #1024
+class Reuse(unittest.TestCase):
+    def setUp(self):
+        self.work = pathlib.Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, self.work)
+        self.score = load_score(self, self.work)
+
+    def test_a_scorer_folder_refuses_findings_worded_anew(self):
+        folder = self.work / "judge"
+        folder.mkdir()
+        found = {"src": "C1#0", "where": "w", "fault": "a", "who_objects": "v"}
+        ids, shown = self.score.blind([dict(found)], "s")
+        (folder / "findings.json").write_text(json.dumps(shown))
+        self.score.ids_file(folder).write_text(json.dumps({"findings": ids}))
+        self.score.same_findings(folder, [found])
+        with self.assertRaisesRegex(self.score.NotReadyError, "other findings"):
+            self.score.same_findings(folder, [{**found, "fault": "b"}])
+
+    def test_a_page_with_no_findings_starts_no_judge_on_a_second_run(self):
+        jset = ("orig", self.work / "packet", ["C1"])
+        packet = self.work / "packet"
+        (packet / "shots").mkdir(parents=True)
+        (packet / "brief.md").write_text("b")
+        (packet / "parts.txt").write_text("p")
+        refuse = AssertionError("a judge was started")
+        with (
+            mock.patch.object(self.score, "gather", return_value=[]),
+            mock.patch.object(self.score.runner.subprocess, "run", side_effect=refuse),
+            mock.patch.object(self.score.runner, "claude_bin", return_value="claude"),
+        ):
+            for _ in (1, 2):
+                self.assertTrue(self.score._judge_job("r2-v7g", 1, jset, 1))
 
 
 if __name__ == "__main__":

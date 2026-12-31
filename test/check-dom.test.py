@@ -1,5 +1,6 @@
 import collections
 import contextlib
+import functools
 import io
 import glob
 import hashlib
@@ -10,8 +11,10 @@ import pathlib
 import re
 import sys
 import tempfile
+import threading
 import typing
 import unittest
+from unittest import mock
 
 HERE = os.path.dirname(__file__)
 sys.path.insert(0, HERE)
@@ -35,16 +38,24 @@ FAULT_ONE = FIXTURES / "dom-fault-one.html"
 CLEAN_ONE = FIXTURES / "dom-clean-one.html"
 MISSING_FAULT = FIXTURES / "dom-missing-fault.html"
 MISSING_CLEAN = FIXTURES / "dom-missing-clean.html"
+HEAD_FAULT = FIXTURES / "dom-head-fault.html"
+HEAD_CLEAN = FIXTURES / "dom-head-clean.html"
+HEAD_FAULT_ONE = FIXTURES / "dom-head-fault-one.html"
 PARTS_FILE = FIXTURES / "dom-parts.json"
 with open(dom.TABLE, encoding="utf8") as fh:
     BLOCKS = dom.parse(fh.read())
 with open(PARTS_FILE, encoding="utf8") as fh:
     PARTS = dom.probe.declared_parts(fh.read())[0]
 RECORDS = list(dict.fromkeys(r.id for b in BLOCKS for r in b.rules))
+HEAD_RECORDS = [
+    "vault.served-html",
+    "vault.meta-description",
+    "vault.share-tags",
+    "vault.canonical",
+    "vault.json-ld",
+]
+BODY_RECORDS = [r for r in RECORDS if r not in HEAD_RECORDS]
 MARKED = ("data-fault", "data-fault-absent")
-OPEN = contextlib.ExitStack()
-BROWSER = None
-SITES = {}
 SWEPT = {}
 # measured: 5.1-5.3 s a fault-page run at load 9.9, #454
 PROGRAM_S = 60
@@ -64,20 +75,27 @@ def site(page, missing, status):
             self.end_headers()
             self.wfile.write(body)
 
-    return OPEN.enter_context(localhost.served(Handler, FIXTURES)) + "/"
+    return localhost.served(Handler, FIXTURES)
 
 
-def setUpModule():
-    global BROWSER
-    BROWSER = OPEN.enter_context(runner.chromium())
-    SITES["fault"] = site(FAULT, MISSING_FAULT, 200)
-    SITES["clean"] = site(CLEAN, MISSING_CLEAN, 404)
-    SITES["fault-one"] = site(FAULT_ONE, MISSING_CLEAN, 404)
-    SITES["clean-one"] = site(CLEAN_ONE, MISSING_CLEAN, 404)
+SITE_PAGES = {
+    "fault": (FAULT, MISSING_FAULT, 200),
+    "clean": (CLEAN, MISSING_CLEAN, 404),
+    "fault-one": (FAULT_ONE, MISSING_CLEAN, 404),
+    "clean-one": (CLEAN_ONE, MISSING_CLEAN, 404),
+    "head-fault": (HEAD_FAULT, MISSING_CLEAN, 404),
+    "head-clean": (HEAD_CLEAN, MISSING_CLEAN, 404),
+    "head-fault-one": (HEAD_FAULT_ONE, MISSING_CLEAN, 404),
+}
+SITES = {
+    name: child.per_process(functools.partial(site, *pages))
+    for name, pages in SITE_PAGES.items()
+}
+browser = child.per_process(runner.chromium)
 
 
-def tearDownModule():
-    OPEN.close()
+def served(name):
+    return SITES[name]() + "/"
 
 
 def found(url, blocks=BLOCKS, parts=PARTS):
@@ -94,7 +112,7 @@ def sweep(url, blocks, parts):
         err = io.StringIO()
         with contextlib.redirect_stderr(err):
             swept = dom.run(
-                BROWSER,
+                browser(),
                 url,
                 blocks,
                 parts=parts,
@@ -130,11 +148,18 @@ LINK_RECORDS = {
     "vault.file-link",
     "vault.phone-link",
 }
-LINK_BLOCKS = [
-    b._replace(rules=[r for r in b.rules if r.id in LINK_RECORDS])
-    for b in BLOCKS
-    if any(r.id in LINK_RECORDS for r in b.rules)
-]
+
+
+def only(records):
+    return [
+        b._replace(rules=[r for r in b.rules if r.id in records])
+        for b in BLOCKS
+        if any(r.id in records for r in b.rules)
+    ]
+
+
+LINK_BLOCKS = only(LINK_RECORDS)
+HEAD_BLOCKS = only(HEAD_RECORDS)
 
 
 def tokens(*pages):
@@ -169,7 +194,7 @@ def landings(url):
             )
             inventory[dom.block_line(block, block.rules[0]).line] = (block, attr)
     swept = dom.run(
-        BROWSER,
+        browser(),
         url,
         picks + [block for block, _ in inventory.values()],
         parts=PARTS,
@@ -226,9 +251,9 @@ def stamped(body, parts=None, head=""):
     with tempfile.TemporaryDirectory() as d:
         url = local(d, body, head)
         with dom.conditions.open_page(
-            BROWSER, url, init_scripts=(dom.LISTEN_JS,)
+            browser(), url, init_scripts=(dom.LISTEN_JS,)
         ) as page:
-            dom.layout.load(
+            dom.conditions.load(
                 page, url, dom.conditions.PHONE_WIDTH, dom.conditions.HEIGHTS
             )
             dom.stamp(page, parts or {})
@@ -260,21 +285,23 @@ def program(*argv):
 
 class TheFixtures(unittest.TestCase):
     def test_the_fault_pages_plant_and_mark_one_fault_for_each_table_line(self):
+        planted = (FAULT, FAULT_ONE, MISSING_FAULT, HEAD_FAULT, HEAD_FAULT_ONE)
         self.assertEqual(
-            faults(FAULT, FAULT_ONE, MISSING_FAULT),
+            faults(*planted),
             collections.Counter(r.id for b in BLOCKS for r in b.rules),
         )
         self.assertEqual(
-            tokens(FAULT, FAULT_ONE, MISSING_FAULT),
+            tokens(*planted),
             collections.Counter(token for _, _, token in LINES.values()),
         )
-        self.assertEqual(faults(CLEAN, CLEAN_ONE, MISSING_CLEAN), {})
-        self.assertEqual(tokens(CLEAN, CLEAN_ONE, MISSING_CLEAN), {})
+        clean = (CLEAN, CLEAN_ONE, MISSING_CLEAN, HEAD_CLEAN)
+        self.assertEqual(faults(*clean), {})
+        self.assertEqual(tokens(*clean), {})
 
     def test_every_table_line_misses_on_the_element_its_fault_marks(self):
         landed = collections.defaultdict(set)
-        for site in ("fault", "fault-one"):
-            for line, got in landings(SITES[site]).items():
+        for site in ("fault", "fault-one", "head-fault", "head-fault-one"):
+            for line, got in landings(served(site)).items():
                 landed[line] |= got
         self.assertEqual(
             [
@@ -286,24 +313,33 @@ class TheFixtures(unittest.TestCase):
         )
 
     def test_every_record_fails_on_the_fault_page_310(self):
-        got = found(SITES["fault"])
-        self.assertEqual(
-            {r: f["answer"] for r, f in got.items()}, dict.fromkeys(RECORDS, "fail")
-        )
+        for records, site_name in (
+            (BODY_RECORDS, "fault"),
+            (HEAD_RECORDS, "head-fault"),
+        ):
+            got = found(served(site_name))
+            self.assertEqual(
+                {r: got[r]["answer"] for r in records}, dict.fromkeys(records, "fail")
+            )
 
     def test_the_clean_page_passes_every_record_and_reports_nothing(self):
-        got = found(SITES["clean"])
-        self.assertEqual(
-            {r: f["answer"] for r, f in got.items()}, dict.fromkeys(RECORDS, "pass")
-        )
-        for f in got.values():
-            self.assertEqual((f["misses"], f["unjudged"]), ([], []))
+        for records, site_name in (
+            (BODY_RECORDS, "clean"),
+            (HEAD_RECORDS, "head-clean"),
+        ):
+            got = found(served(site_name))
+            self.assertEqual(
+                {r: got[r]["answer"] for r in records}, dict.fromkeys(records, "pass")
+            )
+            for r in records:
+                self.assertEqual((got[r]["misses"], got[r]["unjudged"]), ([], []))
 
     def test_each_load_and_width_prints_one_stderr_line_834(self):
         loads = list(dict.fromkeys(b.load for b in BLOCKS))
         self.assertEqual(
-            ticked(SITES["clean-one"]),
-            [
+            ticked(served("clean-one")),
+            [f"dom: served {n}" for n in counted(1)]
+            + [
                 f"dom: load {k}, width {n}"
                 for k, load in zip(counted(len(loads)), loads, strict=True)
                 for n in counted(4 if load == dom.ORIENTED else 2)
@@ -311,7 +347,7 @@ class TheFixtures(unittest.TestCase):
         )
 
     def test_the_clean_one_question_page_reports_nothing(self):
-        got = found(SITES["clean-one"])
+        got = found(served("clean-one"))
         self.assertEqual({r for r, f in got.items() if f["answer"] == "fail"}, set())
         self.assertEqual(got["vault.question-heading"]["answer"], "pass")
         self.assertEqual(got["vault.favicon"]["answer"], "pass")
@@ -319,7 +355,7 @@ class TheFixtures(unittest.TestCase):
             self.assertEqual((f["misses"], f["unjudged"]), ([], []))
 
     def test_a_miss_names_its_element_and_both_widths(self):
-        miss = found(SITES["fault"])["vault.paste-allowed"]["misses"]
+        miss = found(served("fault"))["vault.paste-allowed"]["misses"]
         self.assertEqual(
             [(m["subject"], m["from"], m["to"]) for m in miss],
             [("input#pass", *dom.WIDTHS)],
@@ -327,7 +363,7 @@ class TheFixtures(unittest.TestCase):
         self.assertTrue(miss[0]["line"].startswith("[page] vault.paste-allowed |"))
         self.assertIn(
             "390 and 1920 px",
-            dom.report("u", [found(SITES["fault"])["vault.paste-allowed"]]),
+            dom.report("u", [found(served("fault"))["vault.paste-allowed"]]),
         )
 
     def test_the_program_exits_1_on_a_miss_and_writes_its_findings_over_the_last(self):
@@ -359,6 +395,181 @@ class TheFixtures(unittest.TestCase):
         self.assertEqual(
             records_naming("check-dom.py"), dict.fromkeys(RECORDS, "script")
         )
+
+
+SVG = "<svg xmlns='http://www.w3.org/2000/svg' width='9' height='9'/>"
+
+
+def answered(url):
+    got = found(url, blocks=HEAD_BLOCKS)
+    return {r.removeprefix("vault."): f["answer"] for r, f in got.items()}
+
+
+class TheHeadTags(unittest.TestCase):
+    def folder(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        return folder.name
+
+    def page(self, head="", body="<main><h1>Rooms</h1></main>"):
+        return local(self.folder(), body, head)
+
+    def test_a_page_not_meant_for_search_or_share_is_not_failed_for_them_803(self):
+        for head, body in (
+            ('<meta name="robots" content="noindex">', "<main><h1>Account</h1></main>"),
+            ("", '<main><h1>Sign in</h1><input type="password"></main>'),
+            ("", '<main><h1>Pay</h1><input autocomplete="cc-number"></main>'),
+            (
+                '<meta name="googlebot" content="index, NONE">',
+                "<main><h1>A</h1></main>",
+            ),
+        ):
+            with self.subTest(head=head, body=body):
+                got = answered(self.page(head, body))
+                self.assertEqual(
+                    [got[r] for r in ("meta-description", "share-tags", "served-html")],
+                    ["no match"] * 3,
+                )
+
+    def test_a_page_search_should_reach_is_not_exempted_803(self):
+        preview = '<meta name="robots" content="max-image-preview:none">'
+        got = answered(self.page(preview))
+        self.assertEqual(got["meta-description"], "fail")
+        for body in (
+            '<main><h1>Join</h1><input autocomplete="new-password"></main>',
+            '<header><input type="password"></header><main><h1>Home</h1></main>',
+            '<main><h1>Home</h1><input type="password" hidden></main>',
+        ):
+            with self.subTest(body=body):
+                self.assertEqual(
+                    answered(self.page(body=body))["meta-description"], "fail"
+                )
+
+    def test_a_share_tag_holding_nothing_is_missed_803(self):
+        tags = "".join(
+            f'<meta property="og:{k}" content="a">' for k in ("title", "image", "url")
+        )
+        for empty in (
+            '<meta property="og:type">',
+            '<meta property="og:type" content=" ">',
+        ):
+            with self.subTest(empty=empty):
+                got = found(self.page(tags + empty), blocks=HEAD_BLOCKS)
+                self.assertIn(
+                    "og:type",
+                    " ".join(m["line"] for m in got["vault.share-tags"]["misses"]),
+                )
+
+    def test_an_empty_served_h1_that_script_fills_is_missed_803(self):
+        body = "<main><h1></h1></main><script>document.querySelector('h1').textContent = 'a'</script>"
+        self.assertEqual(answered(self.page(body=body))["served-html"], "fail")
+
+    def test_a_noscript_refresh_leaves_the_served_page_to_be_read_803(self):
+        folder = self.folder()
+        pathlib.Path(folder, "gone.html").write_text("<!doctype html><p>no script")
+        pathlib.Path(folder, "index.html").write_text(
+            '<!doctype html><title>t</title><noscript><meta http-equiv="refresh" content="0;url=gone.html"></noscript><h1>a</h1>'
+        )
+        with localhost.served(directory=folder) as here:
+            self.assertEqual(answered(f"{here}/index.html")["served-html"], "pass")
+
+    def test_an_og_image_still_loading_after_the_wait_is_missed_803(self):
+        released = threading.Event()
+
+        class Stalls(localhost.QuietFiles):
+            @typing.override
+            def do_GET(self):
+                if self.path == "/slow.svg":
+                    released.wait(30)
+                    return None
+                return super().do_GET()
+
+        folder = self.folder()
+        pathlib.Path(folder, "index.html").write_text(
+            '<!doctype html><title>t</title><h1>a</h1><script>onload = () => document.head.insertAdjacentHTML("beforeend", \'<meta property="og:image" content="/slow.svg">\')</script>'
+        )
+        with (
+            localhost.served(Stalls, folder) as here,
+            mock.patch.object(dom, "IMAGE_WAIT_MS", 500),
+        ):
+            try:
+                got = found(f"{here}/index.html", blocks=HEAD_BLOCKS)
+            finally:
+                released.set()
+        self.assertIn(
+            "data-vault-loaded",
+            " ".join(m["read"] for m in got["vault.share-tags"]["misses"]),
+        )
+
+    def test_a_page_with_no_canonical_or_json_ld_is_no_match_803(self):
+        got = answered(self.page())
+        self.assertEqual((got["canonical"], got["json-ld"]), ("no match", "no match"))
+
+    def test_each_canonical_fault_misses_on_its_own_803(self):
+        one = '<link rel="canonical" href="https://a.example/x">'
+        for head in (
+            '<link rel="canonical" href="/x">',
+            one + one,
+            one + "<script>document.querySelector('link').href = '/y'</script>",
+            one + "<script>document.querySelector('link').remove()</script>",
+        ):
+            with self.subTest(head=head):
+                self.assertEqual(answered(self.page(head))["canonical"], "fail")
+
+    def test_json_ld_that_does_not_parse_or_types_nothing_misses_803(self):
+        for data, answer in (
+            ("{", "fail"),
+            ("[]", "fail"),
+            ('[{"@type": "Thing"}, {"name": "a"}]', "fail"),
+            ('{"@graph": [{"@type": "Thing"}, {"@id": "#a"}]}', "fail"),
+            ('[{"@type": ["Thing", "Hostel"]}]', "pass"),
+        ):
+            with self.subTest(data=data):
+                head = f'<script type="application/ld+json">{data}</script>'
+                self.assertEqual(answered(self.page(head))["json-ld"], answer)
+
+    def test_each_tag_only_script_writes_is_missed_as_served_803(self):
+        add = "document.head.insertAdjacentHTML('beforeend', '<meta {} content=a>')"
+        for script, what in (
+            ("document.title = 'Rooms'", "title"),
+            (add.format("name=description"), "meta description"),
+            (add.format("property=og:url"), "og:url"),
+        ):
+            with self.subTest(what=what):
+                path = pathlib.Path(self.folder(), "p.html")
+                path.write_text(
+                    f"<!doctype html><head></head><body><h1>a</h1><script>{script}</script>"
+                )
+                got = found(path.as_uri(), blocks=HEAD_BLOCKS)
+                self.assertEqual(
+                    [m["value"] for m in got["vault.served-html"]["misses"]], [what]
+                )
+
+    def test_an_og_image_is_missed_on_its_own_host_and_not_judged_on_another_803(self):
+        folder = self.folder()
+        pathlib.Path(folder, "page.svg").write_text(SVG)
+        pathlib.Path(folder, "not-image.html").write_text("<p>no")
+        tags = "".join(
+            f'<meta property="og:{k}" content="a">' for k in ("title", "type", "url")
+        )
+        with (
+            localhost.served(directory=folder) as here,
+            localhost.served(directory=folder) as there,
+        ):
+            for n, (image, answer) in enumerate(
+                (
+                    (f"{here}/page.svg", "pass"),
+                    (f"{there}/page.svg", "pass"),
+                    (f"{here}/not-image.html", "fail"),
+                    ("/gone.png", "fail"),
+                    (f"{there}/gone.png", "not judged"),
+                )
+            ):
+                with self.subTest(image=image):
+                    pathlib.Path(folder, f"{n}.html").write_text(
+                        f'<!doctype html><title>t</title>{tags}<meta property="og:image" content="{image}"><h1>a</h1>'
+                    )
+                    self.assertEqual(answered(f"{here}/{n}.html")["share-tags"], answer)
 
 
 class TheBlocks(unittest.TestCase):
@@ -1757,6 +1968,50 @@ def failing(body):
 
 
 class TheIcons(unittest.TestCase):
+    def test_a_charts_legend_keys_are_no_interface_icons_1055(self):
+        def key(drawing, width=26, height=18):
+            return f'<svg width="{width}" height="{height}">{drawing}</svg>'
+
+        def legend(*keys, tag="span"):
+            items = "".join(
+                f'<{tag} style="display: inline-flex; align-items: center; gap: 8px">{k}Draws</{tag}>'
+                for k in keys
+            )
+            return f'<div style="display: flex; gap: 24px; {BODY_FONT}">{items}</div>'
+
+        line = key(
+            '<line x1="0" x2="26" y1="9" y2="9" stroke="black" stroke-width="2"/>'
+        )
+        band = key(
+            '<line x1="0" x2="34" y1="9" y2="9" stroke="black" stroke-width="6"/>', 34
+        )
+        dot = key('<circle cx="6" cy="6" r="5"/>', 12, 12)
+        sprite = key('<use href="#s"/>', 26, 26)
+        symbol = '<svg width="0" height="0" style="position: absolute"><symbol id="s" viewBox="0 0 24 24"><path d="M4 4h16v16z"/></symbol></svg>'
+
+        round_icon = row(
+            icon("i", 24, '<path d="M4 12h16" stroke-linecap="round"/>'), "Lockers"
+        )
+        self.assertEqual(failing(legend(line, band, dot) + round_icon), set())
+        bare = key('<path d="M4 4h16v16z"/>', 26, 26)
+        chart = key('<path d="M0 0h600v300z"/>', 600, 300)
+        for name, body in (
+            (
+                "a set icon at an off-set size",
+                legend(line, dot) + row(icon("i", 26), "Lockers"),
+            ),
+            ("one drawing with no viewBox", legend(bare)),
+            (
+                "a lone drawing beside a chart",
+                f"<div><span>{bare}Draws</span>{chart}</div>",
+            ),
+            ("lone drawings in the body's rows", row(bare, "Draws") * 2),
+            ("sprite icons", symbol + legend(sprite, sprite)),
+            ("icons in controls", legend(band, band, tag="button")),
+        ):
+            with self.subTest(name):
+                self.assertIn("vault.icon-size", failing(body))
+
     def test_each_figure_is_held_at_its_edge_947(self):
         def sized(size, text=16, stroke=0):
             fixed = icon(
@@ -2401,7 +2656,7 @@ class TheLinks(unittest.TestCase):
         self.assertEqual(got["bare"]["external-mark"], "none")
 
     def test_a_mark_drawn_by_css_counts_and_a_subdomain_is_the_same_site_960(self):
-        page = BROWSER.new_page()
+        page = browser().new_page()
         self.addCleanup(page.close)
         page.route(
             "**/*",
@@ -2580,7 +2835,7 @@ class TheStamps(unittest.TestCase):
                 "",
                 '<link id="t" rel="apple-touch-icon" href="t.png"><link id="g" rel="icon" href="gone.png">',
             )
-            with dom.conditions.open_page(BROWSER, url) as page:
+            with dom.conditions.open_page(browser(), url) as page:
                 dom.stamp(page, {})
                 got = page.evaluate(
                     "[t.dataset.vaultLoaded, t.dataset.vaultSize, g.dataset.vaultLoaded]"
@@ -2673,4 +2928,4 @@ class TheStamps(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)

@@ -3,15 +3,14 @@
 facts from its markup, and its controls hovered and focused.
 
 USAGE
-  python3 critic-facts.py <url or file> --out DIR [--timeout MS]
+  python3 critic-facts.py <url or file> --out DIR [--date YYYY-MM-DD] [--timeout MS]
 
 It loads the page at conditions.py's desktop width and writes:
 
 - DIR/markup.txt: tables, each button's and link's name and destination, forms
   and fields, dialogs, time limits, scripts that read the device's motion, disabled controls, dragged and sideways-scrolled parts,
   generated content, languages, kept line breaks, edges drawn by shadow, the
-  outer containers' edges, deadlines, enlarged images, each text style with
-  how often it is used, and the page's order at 200% zoom. A
+  outer containers' edges, enlarged images, and the page's order at 200% zoom. A
   heading with nothing under it says "none".
 - DIR/states-<n>.png: one row a control, at rest, hovered and focused by the
   keyboard, for each control styled unlike the ones before it, disabled ones
@@ -45,8 +44,6 @@ pointer = siblings.load(HERE, "drive-pointer.py")
 ROWS = 8  # guess, #962
 SHEETS = 2  # guess, #962
 SHOT = (420, 120)  # guess, #962: CSS px round a control's centre
-# guess, #973: words an offer's urgency is written in
-URGENT = r"\b(ends? (in|on|at|soon|today|tonight)|expires?|\d+ (?:[\w-]+ )?(?:left|remaining)|last chance|hurry|limited time|countdown)\b"
 ZOOM = 2
 TEXT = 14  # guess, #962: px, read at the sheet's own size
 LABEL = 22  # guess, #962: px, one line of TEXT and its padding
@@ -73,16 +70,14 @@ SECTIONS = (
     ("drags", "Dragged parts, sliders and parts that scroll sideways"),
     ("generated", "Generated content (::before, ::after)"),
     ("languages", "Languages"),
-    ("deadlines", "Text that sets a deadline, a countdown or a scarcity"),
     ("enlarged", "Images drawn larger than their own size"),
     ("breaks", "Text that keeps its typed breaks"),
     ("edges", "Edges drawn by a shadow, no border or outline"),
     ("containers", "The main content's outer containers"),
-    ("styles", "Text styles: face, size, weight, colour, and how many texts use each"),
 )
 
 FACTS_JS = r"""
-({ KINDS, SHOWN, GRID_ROWS, URGENT }) => {
+({ KINDS, SHOWN, GRID_ROWS }) => {
   const out = Object.fromEntries(KINDS.map((k) => [k, []]));
   const cut = (s) => (s || '').replace(/\s+/g, ' ').trim().slice(0, SHOWN);
   const drawn = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(el).visibility !== 'hidden'; };
@@ -118,19 +113,9 @@ FACTS_JS = r"""
   for (const b of all('[aria-haspopup=dialog]')) out.dialogs.push(`${name(b)}: "${labelOf(b)}" opens one`);
   for (const m of all('meta[http-equiv=refresh i]')) out.limits.push(`meta refresh: ${m.content}`);
   for (const s of all('script')) if (/devicemotion|deviceorientation/.test(s.textContent)) out.motion_input.push(cut(s.textContent));
-  const urgent = new RegExp(URGENT, 'i');
-  const lines = (s) => (s || '').replace(/[^\S\n]+/g, ' ');
-  const dated = all('body *').filter((el) => drawn(el) && urgent.test(lines(el.innerText)));
-  for (const d of dated) {
-    const inner = dated.filter((o) => o !== d && d.contains(o));
-    const own = lines(inner.reduce((t, o) => t.replace(o.innerText, '\n'), d.innerText));
-    const at = own.search(urgent);
-    if (at >= 0) out.deadlines.push(`${name(d)}: "${cut(own.slice(Math.max(0, at - SHOWN / 2)))}"`);
-  }
   for (const d of all(':disabled, [aria-disabled=true]')) out.disabled.push(`${name(d)}: "${labelOf(d)}", ${d.matches(':disabled') ? 'disabled' : 'aria-disabled, still focusable'}`);
   for (const i of all('img')) if (i.naturalWidth && i.getBoundingClientRect().width > i.naturalWidth) out.enlarged.push(`${name(i)} ${cut(i.getAttribute('src'))}: ${i.naturalWidth} px drawn at ${Math.round(i.getBoundingClientRect().width)}, image-rendering ${getComputedStyle(i).imageRendering}`);
   for (const d of all('[draggable=true], input[type=range], [role=slider]')) out.drags.push(`${name(d)}: "${labelOf(d)}"`);
-  const texts = new Map();
   for (const el of all('body, body *')) {
     if (el.closest('svg') && el.tagName !== 'svg') continue;
     const cs = getComputedStyle(el), on = drawn(el);
@@ -144,16 +129,10 @@ FACTS_JS = r"""
     if (!on) continue;
     if (own && /^(pre|pre-wrap|pre-line|break-spaces)$/.test(cs.whiteSpace)) out.breaks.push(`${name(el)} ${cs.whiteSpace}: "${cut(own)}"`);
     if (cs.boxShadow !== 'none' && ['Top', 'Right', 'Bottom', 'Left'].every((s) => parseFloat(cs[`border${s}Width`]) === 0) && cs.outlineStyle === 'none') out.edges.push(`${name(el)}: ${cs.boxShadow}`);
-    if (own) {
-      const key = `${cs.fontFamily.split(',')[0]} ${cs.fontSize} ${cs.fontWeight}${cs.fontStyle === 'normal' ? '' : ' ' + cs.fontStyle} ${cs.color}`;
-      const was = texts.get(key) || [0, `${name(el)} "${cut(own)}"`];
-      texts.set(key, [was[0] + 1, was[1]]);
-    }
   }
   if (document.documentElement.lang) out.languages.unshift(`html lang="${document.documentElement.lang}"`);
   const main = document.querySelector('main') || document.body;
   for (const c of [main, ...main.children].filter(drawn)) { const r = c.getBoundingClientRect(); out.containers.push(`${name(c)}: ${getComputedStyle(c).display}, x ${Math.round(r.left)} to ${Math.round(r.right)}`); }
-  out.styles = [...texts].sort((a, b) => b[1][0] - a[1][0]).map(([k, [n, eg]]) => `${n} x ${k}, such as ${eg}`);
   return out;
 }
 """
@@ -234,7 +213,7 @@ def sheet(rows):
 
 
 def run(at):
-    with runner.chromium() as browser:
+    with conditions.chromium(at) as browser:
         opened = conditions.open_page(
             browser,
             at.url,
@@ -247,7 +226,6 @@ def run(at):
                 "KINDS": [k for k, _ in SECTIONS],
                 "SHOWN": SHOWN,
                 "GRID_ROWS": GRID_ROWS,
-                "URGENT": URGENT,
             }
             facts = page.evaluate(FACTS_JS, told)
             controls = page.evaluate(CONTROLS_JS, SHOWN)
@@ -298,6 +276,7 @@ def parse(argv):
         metavar="MS",
         help="for each load",
     )
+    conditions.add_date(p)
     at = p.parse_args(argv)
     at.url = runner.page_url(p, at.url)
     return at
@@ -326,6 +305,7 @@ def main(argv):
         f"wrote {at.out}: markup.txt, {len(sheets)} state sheet(s) of {len(rows)} control(s)"
         + (f", {len(left_out)} left out" if left_out else "")
     )
+    print(conditions.shown_line(at))
     return 0
 
 

@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>details-link</title>
+<style>
+  body { margin: 0; padding: 16px; font: 16px/1.5 sans-serif; color: #222; background: #fff }
+  summary { box-sizing: border-box; min-height: 48px; padding: 12px 16px }
+  a { color: #00429d }
+  .menus { display: flex; gap: 24px }
+  details { position: relative }
+  .panel { position: absolute; top: 100%; left: 0; z-index: 1; width: 300px; padding: 8px 16px; background: #fff }
+  .eat .panel { left: -90px }
+  .ring:focus { outline: none }
+  .ring.on { outline: 3px solid #7a0a55 }
+  .book { padding: 12px 16px }
+  .under { margin: 8px 0 0; padding-left: 16px }
+</style>
+<main>
+  <h1>Rooms</h1>
+  <div class="menus">
+    <details><summary>Stay</summary><div class="wrap"><div class="panel"><a href="https://example.com/dorms">Dorm beds</a></div></div></details>
+    <details class="eat"><summary>Eat</summary><div class="wrap"><div class="panel"><a href="https://example.com/menu">Breakfast menu</a></div></div></details>
+  </div>
+  <details class="book"><summary>Book</summary><p><button type="button" class="ring">Book a bed</button></p></details>
+  <p class="under"><a href="https://example.com/map">Find us on the map</a></p>
+  <script>
+    for (const d of document.querySelectorAll('details')) {
+      d.addEventListener('toggle', () => d.classList.toggle('on', d.open));
+      const leave = (e) => { if (!d.contains(e.relatedTarget)) d.open = false; };
+      if (d.matches('.eat')) d.querySelector('a').addEventListener('blur', leave);
+      else d.addEventListener('focusout', leave);
+    }
+    const ring = document.querySelector('.ring');
+    ring.addEventListener('focusin', () => ring.classList.add('on'));
+    ring.addEventListener('focusout', () => ring.classList.remove('on'));
+    ring.addEventListener('click', () => { ring.textContent = 'Booked'; });
+  </script>
+</main>
+</html>

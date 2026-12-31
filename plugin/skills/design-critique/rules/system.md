@@ -8,11 +8,11 @@ Rules for the full site and the round: function codes, one look per function, th
 - answered-by: script
 - writes: drafts
 - yields-to: level 2
-- source: the rule is the founder's, lucmoseley/mmm-infra#9; keeping each round's tag is an agent's procedure, accepted on lucmoseley/mmm-infra#16, and the frame hashes an agent's recommendation, accepted on lucmoseley/mmm-infra#28; strength: founder ruling for the rule, accepted agent recommendations for the checks
+- source: the rule and its tag procedure are an agent's recommendation, accepted on lucmoseley/mmm-infra#16 Q3 (C), and the frame hashes another, accepted on lucmoseley/mmm-infra#28 Q2 (A), its item (C); strength: accepted agent recommendations
 - era: timeless
 - owner: vault
 - stage: value
-- script: check-frames.py hash, and `git ls-remote --tags` for the tags
+- script: check-frames.py hash <draft> --out <dir> --check <draft>/hashes.json, and `git ls-remote --tags` for the tags
 - reasons: design-round/SKILL.md#where-candidates-live
 - ledger: none
 - status: live
@@ -35,7 +35,7 @@ Rules for the full site and the round: function codes, one look per function, th
 ### vault.borrowing
 - applies-when: web-surface; every part, against every other part on the page
 - question: Does each part show its function only by that function's own look, never one another kind of part keeps for itself (a static label shaped and filled like the button, a heading in the link colour, a fact in the filter chip's shape), with each distinct look meaning one function across the page?
-- answered-by: look
+- answered-by: builder
 - writes: look meaning
 - yields-to: none
 - source: GOV.UK Design System, Tag; Apple HIG, Color; NN/g, "Beyond Blue Links" (2015); WCAG 2.2 success criterion 3.2.4; the function walk's questions 4 and 5; strength: design-system guidance
@@ -152,18 +152,49 @@ Rules for the full site and the round: function codes, one look per function, th
 - ledger: none
 - status: live
 
-### vault.web-vitals
-- applies-when: web-surface; the page on a phone
-- question: Does the page respond to input within 200 ms (INP) and shift its layout by under 0.1 (CLS)?
-- answered-by: whole-page
-- writes: responsiveness and stability
+### vault.layout-shift
+- applies-when: web-surface; the page on a phone, as it loads and is scrolled to its foot
+- question: Does the page's Cumulative Layout Shift stay at 0.1 or less on the throttled phone?
+- answered-by: script
+- writes: layout stability
 - yields-to: vault.load, level 2
-- source: web.dev Core Web Vitals; strength: platform guidance
+- source: web.dev, "Cumulative Layout Shift (CLS)": 0.1 or less is good; strength: platform guidance
 - era: dated 2027-10-14
 - owner: vault
 - stage: value
+- script: check-load.py
 - reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
-- ledger: IMG-134, LAY-101, NAV-46
+- ledger: LAY-101
+- status: live
+
+### vault.input-delay
+- applies-when: web-surface; each control of the page on a phone, tapped and keyed while the page loads and after
+- question: Does every tap and key press get its next frame within 200 ms on the throttled phone?
+- answered-by: script
+- writes: input response
+- yields-to: vault.load, level 2
+- source: web.dev, "Interaction to Next Paint (INP)": 200 ms or less is good; this is a lab reading of the interactions driven alone, with a tap during load as web.dev "Manually diagnose slow interactions in the lab" asks; strength: platform guidance
+- era: dated 2027-10-14
+- owner: vault
+- stage: value
+- script: check-load.py
+- reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
+- ledger: NAV-46
+- status: live
+
+### vault.page-weight
+- applies-when: web-surface; the page's first load
+- question: Does the first load transfer 5,000 KiB or less, with every web font it fetches in WOFF2?
+- answered-by: script
+- writes: page weight
+- yields-to: vault.load, level 2
+- source: Lighthouse, "Avoid enormous network payloads": it flags over 5,000 KiB (design-vault#804, R804-2); web.dev "Font best practices"; strength: platform guidance
+- era: dated 2027-10-14
+- owner: vault
+- stage: value
+- script: check-load.py <page> --files --out <dir>
+- reasons: design-round/references/impeccable.md#sources-for-the-rules-the-house-enforces
+- ledger: none
 - status: live
 
 ### vault.ai-look
@@ -241,23 +272,6 @@ Rules for the full site and the round: function codes, one look per function, th
 - parts: logo
 - reasons: design-critique/references/brand-palette.md#a-logos-version-follows-its-width
 - ledger: IMG-161
-- status: live
-
-### vault.logo-link-name
-- applies-when: web-surface; a logo that links to the home page
-- question: Does a logo that links home have an accessible name, on its link or its image?
-- answered-by: script
-- writes: home-link logo name presence
-- yields-to: none
-- source: WCAG 2.2 success criteria 1.1.1 Non-text Content and 2.4.4 Link Purpose (In Context); W3C WAI Images Tutorial, "Functional images", example 1: a logo linking to the home page takes "W3C home" because "its primary function is to link to the homepage"; Atlassian Design System, Logo, usage, accessibility (as read Oct 2026): always include the brand name, never the word "logo", "Go to the Atlassian home page"; strength: WCAG 2.2 A
-- era: timeless
-- owner: vault
-- stage: treatment
-- target: Give a logo that links home the organisation's name and "home" as its alt text or link name.
-- script: check-markup.py, with the logo part declared
-- parts: logo
-- reasons: design-critique/references/markup-and-navigation.md#names-match-what-is-shown
-- ledger: IMG-170
 - status: live
 
 ### vault.logo-link-words
@@ -399,4 +413,20 @@ Rules for the full site and the round: function codes, one look per function, th
 - target: Mix eras or styles only on purpose, at a first impression or an entry point in the brand layer, one aesthetic leading, and hold the rest of that part constant; keep working views to one aesthetic.
 - reasons: design-critique/references/tone.md#mixed-aesthetics
 - ledger: NEW1-15
+- status: live
+
+### vault.aria-valid
+- applies-when: web-surface; every ARIA role and attribute
+- question: Does every ARIA role and attribute exist, sit where it is allowed, and have the values, parents and children it needs?
+- answered-by: script
+- writes: ARIA validity
+- yields-to: none
+- source: W3C WAI-ARIA 1.2 (2023) and ARIA in HTML; WCAG 2.2 success criterion 4.1.2 Name, Role, Value; strength: WCAG 2.2 A
+- era: timeless
+- owner: vault
+- stage: function
+- target: Use only roles and attributes WAI-ARIA defines, on elements that allow them, with the values, parents and children each needs.
+- script: check-markup.py
+- reasons: design-critique/references/markup-and-navigation.md#aria-is-valid
+- ledger: none
 - status: live

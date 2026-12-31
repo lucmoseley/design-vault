@@ -5,6 +5,7 @@ const os = require("os");
 const path = require("path");
 const { inspect } = require("util");
 const { API, QUOTED_BODY_CHARS, RETRY_DEADLINE_MS, RefusalError, isTransient, withRetry } = require("./higgsfield-api.js");
+const { pidAlive } = require("./pid-alive.mts");
 
 const LEDGER = "higgsfield-spend.jsonl";
 const LOCK = "higgsfield.lock";
@@ -102,7 +103,7 @@ function alreadyRendered(job) {
   return fs.readdirSync(job.roundDir).some((file) => file === job.stem || file.startsWith(`${job.stem}.`));
 }
 
-function spentIn(roundDir) {
+function readSpent(roundDir) {
   const file = path.join(roundDir, LEDGER);
   if (!fs.existsSync(file)) return 0;
   const bySubmission = new Map();
@@ -164,15 +165,6 @@ function readFolderId(dir) {
 }
 
 const asList = (value) => (value == null ? [] : Array.isArray(value) ? value : [value]);
-
-function isHolderAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (error) {
-    return error.code === "EPERM";
-  }
-}
 
 // #583
 function readMadeId(dir) {
@@ -250,7 +242,7 @@ function lock(roundDir) {
   if (!Number.isInteger(holder?.pid)) {
     throw new Error(`${round} holds a lock that cannot be read, ${file}, so nothing was submitted; delete it once no higgsfield.js run is working on the round`);
   }
-  if (isHolderAlive(holder.pid)) {
+  if (pidAlive(holder.pid)) {
     throw new Error(`${round} is held by another higgsfield.js run (process ${holder.pid}, since ${holder.at}), so nothing was submitted; rerun once it ends, or delete ${file} if process ${holder.pid} is no higgsfield.js run`);
   }
   throw new Error(
@@ -417,7 +409,7 @@ async function runBatch(ctx, checked, roundDirs, ceiling, options, log) {
   for (const roundDir of roundDirs) {
     const round = path.basename(roundDir);
     const batch = priced.filter((job) => job.roundDir === roundDir).reduce((sum, job) => sum + job.price.usd, 0);
-    const spent = spentIn(roundDir);
+    const spent = readSpent(roundDir);
     log(`${round}: this batch ${dollars(batch)}, already spent ${dollars(spent)}, ceiling ${ceiling === undefined ? "unset" : dollars(ceiling)}`);
     if (ceiling !== undefined && spent + batch > ceiling + 1e-9) over.push(round);
   }
@@ -512,7 +504,7 @@ async function runBatch(ctx, checked, roundDirs, ceiling, options, log) {
     if (!succeeded) failed++;
   }
   for (const roundDir of roundDirs) {
-    log(`${path.basename(roundDir)} has spent ${dollars(spentIn(roundDir))} of ${dollars(ceiling)}`);
+    log(`${path.basename(roundDir)} has spent ${dollars(readSpent(roundDir))} of ${dollars(ceiling)}`);
   }
   return failed;
 }

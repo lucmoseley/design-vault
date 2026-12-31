@@ -5,7 +5,7 @@
  *                                                   at its trigger
  *
  * Triggers:
- *   gallery-write  an Edit, Write or MultiEdit of data/gallery.json in the project directory or a worktree under its
+ *   gallery-write  an Edit or Write of data/gallery.json in the project directory or a worktree under its
  *                  .claude/worktrees/, or a Bash command running ingest.js. The first such call is denied with its
  *                  rules, and a re-send passes.
  *   plugin-land    a Bash `session-checkout.js land` whose commits past origin/main touch plugin/, or a `git commit`
@@ -25,7 +25,7 @@ const path = require("path");
 
 const RULES = path.join(__dirname, "rule-triggers.json");
 const DENY_FIRST = new Set(["gallery-write"]);
-const EDIT_TOOLS = new Set(["Edit", "Write", "MultiEdit"]);
+const EDIT_TOOLS = new Set(["Edit", "Write"]);
 const GALLERY = /^(?:\.claude\/worktrees\/[^/]+\/)?data\/gallery\.json$/;
 
 const AT_COMMAND = String.raw`(?:^|[;&|(])\s*(?:(?:env|time|sudo|nice|nohup|command)\s+)*(?:\w+=\S*\s+)*`;
@@ -38,7 +38,7 @@ const PLUGIN_PATH = /(?:^|[\s=]|\.\/)plugin\//;
 const HEREDOC = /<<-?\s*(['"]?)(\w+)\1[^\n]*\n[\s\S]*?\n\s*\2[ \t]*(?=\n|$)/g;
 const QUOTED = /'[^']*'|"(?:[^"\\]|\\.)*"/g;
 
-function mainCheckout() {
+function readMainCheckout() {
   const dotGit = path.join(__dirname, ".git");
   if (!fs.statSync(dotGit).isFile()) return __dirname;
   const gitdir = /^gitdir:\s*(.+)$/m.exec(fs.readFileSync(dotGit, "utf8"))[1].trim();
@@ -47,7 +47,7 @@ function mainCheckout() {
 
 let core;
 const coreLib = (name) => {
-  core ??= require("./scripts/lib/resolve-core.js").resolveCore({ root: mainCheckout(), warn: () => {} });
+  core ??= require("./scripts/lib/resolve-core.js").resolveCore({ root: readMainCheckout(), warn: () => {} });
   return require(path.join(core, "scripts", "lib", name));
 };
 

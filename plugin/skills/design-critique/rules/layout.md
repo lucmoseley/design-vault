@@ -73,6 +73,8 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: dated 2027-12-01
 - owner: vault
 - stage: value
+- inputs: each padding, margin and gap the page's CSS sets; the script holds each to the step, not to the project's own scale, and leaves an `auto` margin out
+- output: a multiple of 4 px over 8 px, of 2 px up to it
 - script: check-style.py <page> --out <dir> [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#the-spacing-scale
 - ledger: LAY-1, OTH-11
@@ -263,7 +265,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: timeless
 - owner: vault
 - stage: treatment
-- target: Lay the main content on one column grid: each text block, card, image, table and form starts and ends on its column lines, and the main text edge, or the edge of the card that holds the text, stays on one line through every section of a column.
+- target: Lay the main content on one column grid: each text block, card, image, table and form starts and ends on its column lines, and the main text edge, or the edge of the card that holds the text, stays on one line through every section of a column. Where text stops short of its column's end, `vault.text-tracks` sizes the track.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/alignment-and-width.md#alignment-lines-between-sections
 - ledger: LAY-24, LAY-32
@@ -287,7 +289,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.alignment-break
 - applies-when: web-surface; a full-bleed part or centred section among sections that share the page's alignment lines
 - question: Does each part or section that leaves the page's shared alignment lines show why it does: it leads the page, sets one block apart, or is an image band?
-- answered-by: look
+- answered-by: builder
 - writes: grid break
 - yields-to: vault.alignment-lines
 - source: NN/g, "Using Grids in Interface Designs" (2022, modified Jun 2025): "It is okay to break the grid every so often, as long as you have a valid reason for it", and "Breaking the grid produces a chaotic browsing experience"; NN/g, "Why Does a Design Look Good?" (2021, modified Nov 2025): "Any alignment inconsistencies should be purposeful"; Atlassian Design System, "Grid" (as read Oct 2026): headers "may break out of the grid to span across the page"; strength: design-system guidance
@@ -305,7 +307,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: script
 - writes: optical alignment
 - yields-to: level 2
-- source: Wathan and Schoger, Refactoring UI, "Redesigning Laravel.io" (Oct 2017), a sidebar button aligned to the top of a padded list's box "feels a bit 'off'", moved down to the list's content; Krehel, "Optical Alignment" (jakub.kr, archived Oct 2025): "there are instances where it just looks off. When that happens, it is best to align items optically instead", less padding on a button's icon side; Butterick, Practical Typography, "Grids": "the eye must always be the final judge"; impeccable 4.5.0, layout.md: "Make optical corrections only after inspecting the rendered result"; strength: expert craft range
+- source: Krehel, "Optical Alignment" (jakub.kr, archived Oct 2025): "there are instances where it just looks off. When that happens, it is best to align items optically instead", less padding on a button's icon side; Butterick, Practical Typography, "Grids": "the eye must always be the final judge"; impeccable 4.5.0, layout.md: "Make optical corrections only after inspecting the rendered result"; strength: expert craft range
 - era: timeless
 - owner: vault
 - stage: treatment
@@ -315,10 +317,25 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - ledger: LAY-88
 - status: live
 
+### vault.pane-top-line
+- applies-when: web-surface; panes, or sections of a page grid, side by side; not an app's navigation rail, and not the rows inside sibling cards, which `vault.card-alignment` judges
+- question: Where panes or page-grid sections sit side by side, does each start on a shared top line with the content it goes with, a page title that serves both spanning the two above them, so that none starts level with such a title inside its neighbour while that content starts lower, a heading that labels only its own column being no such title?
+- answered-by: whole-page
+- writes: pane top edge
+- yields-to: level 2
+- source: Wathan and Schoger, Refactoring UI, "Redesigning Laravel.io" (Oct 2017), a sidebar button aligned to the top of a padded list's box "feels a bit 'off'", moved down to the list's content; Apple HIG, Split views (updated Jun 2025), under tvOS, an analogue: "Display a single title above a split view, helping people understand the content as a whole"; Atlassian Design System, "Grid" (as read Oct 2026): headers "may break out of the grid to span across the page"; strength: expert craft range
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Set a title that serves both panes across the two above them, and start each pane on the top line of the content it belongs to.
+- reasons: design-critique/references/alignment-and-width.md#the-top-line-of-side-by-side-panes
+- ledger: LAY-194
+- status: live
+
 ### vault.optical-icon
 - applies-when: web-surface; an icon beside text: in a button, a link, a list item or a label
 - question: Does each icon beside text look aligned with it, its drawn shape centred on the text's line and balanced in its box, the padding on a button's icon side trimmed, rather than aligned by its box alone?
-- answered-by: look
+- answered-by: builder
 - writes: optical alignment of icons
 - yields-to: vault.optical-alignment, level 2
 - source: Krehel, "Optical Alignment" (jakub.kr, archived Oct 2025): "there are instances where it just looks off. When that happens, it is best to align items optically instead", less padding on a button's icon side; Butterick, Practical Typography, "Grids": "the eye must always be the final judge"; impeccable 4.5.0, layout.md: "Make optical corrections only after inspecting the rendered result"; strength: expert craft range
@@ -383,7 +400,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.header-footer-place
 - applies-when: web-surface; the site header and site footer at each width the round renders
 - question: At every width, does the site header span the window across the top of the page and the site footer close its bottom, with the main content and any panes between them, neither moved to a side or into the middle, save that where this candidate is drawn, by its card or its own part of the brief, as one sheet, pad or panel, the header may sit inside its top edge, and a style tile with no footer among the parts it is to build needs none?
-- answered-by: look
+- answered-by: builder
 - writes: header and footer position
 - yields-to: vault.panes-by-width, vault.nav-wide, vault.footer-narrow, level 2
 - source: GOV.UK Design System, Header (as read Nov 2026; changed Jun 2026): "You must use the GOV.UK header component at the top of every page"; GOV.UK Design System, Footer (as read Nov 2026; changed Feb 2026): "Use the footer at the bottom of every page of your service"; Carbon, UI shell header (updated 2 Oct 2026): "The header spans the full width of the viewport and is the topmost element in the browser window", "The header is persistent throughout the product experience"; Material 3, App bars (as read Nov 2026): "It should always span 100% of the window width", "Avoid changing the position or shape of the container"; strength: design-system guidance
@@ -398,7 +415,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.pane-split
 - applies-when: web-surface; a page whose main and supporting panes sit side by side, at each width from 840 px the round renders
 - question: Where two panes sit side by side, does the main pane take about 70% and the supporting pane about 30%, and does each keep its minimum content width, the page showing one pane wherever both cannot?
-- answered-by: look
+- answered-by: builder
 - writes: pane split
 - yields-to: vault.panes-by-width, level 2
 - source: Android Developers, "Canonical layouts" (as read Nov 2026): supporting pane "For expanded width, give 70% of the space to the main content, 30% to the supporting content"; Apple HIG, Split views (updated 9 Jun 2025): "it's difficult to display multiple panes without wrapping or truncating the content"; strength: platform guidance
@@ -422,7 +439,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - stage: role
 - inputs: the container's width, the item kind, the item's minimum width, the gap
 - output: columns = max(1, floor((container width + gap) ÷ (item minimum width + gap))); item minimum width: a card about 15em, a feed tile about 180 px, unless the project sets its own; category or subcategory tiles at phone width (under 600 px): 2 columns, or 1 where 2 would cut a tile's label
-- target: Lay item grids out with `repeat(auto-fill, minmax(<item min>, 1fr))` or breakpoints where the content breaks: one column of cards and two of category tiles on a phone.
+- target: Lay item grids out with `repeat(auto-fill, minmax(<item min>, 1fr))` or breakpoints where the content breaks: one column of cards and two of category tiles on a phone. Columns of running text capped at a measure take `vault.text-tracks`, not `1fr`.
 - script: check-layout.py <page> --out <dir> --records --parts <declaration>
 - reasons: design-critique/references/responsive-structure.md#columns-by-width
 - ledger: LAY-37, LAY-60, LAY-61
@@ -462,7 +479,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.component-swap
 - applies-when: web-surface; each part that changes component as the window narrows or widens
 - question: Where a part changes component with width, is it swapped only for one doing the same job with the same items in the same order: a bottom navigation bar for a rail, tabs for stacked sections, a wide table for stacked rows, a side pane for a sheet?
-- answered-by: look
+- answered-by: builder
 - writes: component swap by width
 - yields-to: vault.popover-sheet, vault.nav-by-width, vault.tabs-narrow, vault.table-narrow, vault.side-pane, level 2
 - source: Android Developers, "Adaptive apps" overview (as read Nov 2026): "adaptive apps replace layout components and show or hide content", "a bottom navigation bar, but on large screens, a navigation rail"; GOV.UK Design System, Tabs (changed Aug 2024): on small screens the tabbed content shows "on a single page, in order from first to last"; the same items in the same order is the house's (#208's research question 8); strength: platform guidance with a house condition
@@ -525,7 +542,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.grid-ornament
 - applies-when: web-surface; every visible page frame, column rule, grid line or crosshair mark
 - question: Is each visible page frame, grid line or crosshair mark either one called for by this candidate's direction card, the brief's request for this candidate or the project's rules file, or else the site's own signature, drawn in vault.border-roles' decorative edge and held at one position on every page rather than a default ornament or the broadsheet-hairline look; and is it kept off working areas, save a ground so asked for that lies beneath them?
-- answered-by: look
+- answered-by: builder
 - writes: grid ornament
 - yields-to: vault.brand-layer, vault.ai-look, vault.decoration-place, level 2
 - source: Rauno Freiberg, "What will you ship?" (the Vercel homepage, October 2023), "showing a literal frame on every page", "a consistent grid position across all pages", crosshairs "to help guide the eye at certain points"; impeccable 4.5.0 `new-work.md`, generated interfaces clustering on "broadsheet-editorial hairlines", and engine 0.1.11 rule codex-grid-background; strength: expert writing and impeccable "AI look" ban
@@ -991,6 +1008,24 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - ledger: LAY-21
 - status: live
 
+### vault.text-tracks
+- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane; a row in a sideways scroller, CSS multi-column text, a subgrid's tracks, and an icon drawn by a CSS pseudo-element (unless it sits in a line of the text or is a character on an empty element) are not read
+- question: In each row of text columns, is the gap from the last thing drawn in one column (text, icon, picture or box) to the first in the next no wider than the page's side margin, and is each column's track no wider than its measure plus its indent?
+- answered-by: script
+- writes: text column track width
+- yields-to: level 2
+- source: the margin limit is the founder's ruling (health-and-fitness#1011), which covers both the gap and the track and no source read sets: Material Design 2, "Responsive layout grid" (read Dec 2026), "gutter and margin widths can be different from each other"; IBM Carbon, "2x Grid" (25 Sep 2026), sizes both and orders neither; strength: the founder's ruling
+- era: timeless
+- owner: vault
+- stage: treatment
+- inputs: viewport width; each column's text box, capped by its measure, not its longest line; its indent; each column's icons, pictures and boxes; the margin from the viewport's edge to the first thing drawn in the row
+- output: gap between two columns' text boxes, or an icon, picture or box past them, ≤ side margin; track width ≤ measure + indent + the column's own end padding and border
+- target: Size text columns to their text: pack the tracks to the measure plus indent (`repeat(auto-fit, minmax(min(100%, <measure>), max-content))` or fixed tracks, centred), add a column where one fits, or give the spare room to the outer margins; a long page of like items still fills the window, as `vault.content-width` asks.
+- script: check-layout.py <page> --out <dir> --records
+- reasons: design-critique/references/spacing-and-grid.md#gaps-between-text-columns
+- ledger: LAY-22
+- status: live
+
 ### vault.gutter-width
 - applies-when: web-surface; the horizontal space between columns of a grid, and between regions set side by side; not items joined on purpose with no gap
 - question: Is the space between columns one width across each grid at each viewport, within the range `output` gives?
@@ -1003,7 +1038,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - stage: treatment
 - inputs: viewport width; what sits either side
 - output: columns of like items: 8 to 24 px on a phone, 12 to 32 px from 600 px; a grid of pictures alone: from 2 px; page regions or unlike blocks side by side, such as text beside an image: 12 to 80 px
-- target: Set one gutter per grid with `gap`, from `output`, wider where unlike blocks meet than between like items.
+- target: Set one gutter per grid with `gap`, from `output`, wider where unlike blocks meet than between like items; columns of running text also meet `vault.text-tracks`.
 - script: check-layout.py <page> --out <dir> --records [--parts <declaration>]
 - reasons: design-critique/references/spacing-and-grid.md#gutters
 - ledger: LAY-22
@@ -1030,7 +1065,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.grid-across-pages
 - applies-when: web-surface; a candidate of two or more pages of one site, seen at the same width
 - question: At one width, do the header, the side margins and the content's left edge sit in the same place on every page, save where a page's role gives it another container width?
-- answered-by: look
+- answered-by: builder
 - writes: grid position across pages
 - yields-to: vault.content-width, vault.alignment-break, level 2
 - source: Freiberg, "What will you ship?" (rauno.me, as read Dec 2026): "Having a consistent grid position across all pages as a user navigates through helps the user see what content swaps out"; Material 3, "Grids & spacing", Spacing (as read Dec 2026): "Carousel images, categories, and titles should appear in a consistent location across pages"; NN/g, "Why Does a Design Look Good?" (2021, modified Nov 2025): "keep alignment consistent across different pages and elements"; strength: design-system guidance
@@ -1045,7 +1080,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 ### vault.grid-coarseness
 - applies-when: web-surface; the main content of a page at desktop width, laid in columns
 - question: Do the page's side-by-side blocks use at most three different splits of the width, such as halves, thirds, and two thirds with one third, a split and its mirror counting once?
-- answered-by: look
+- answered-by: builder
 - writes: number of column splits
 - yields-to: vault.content-columns, vault.pane-split, level 2
 - source: Butterick, Practical Typography, "Grids" (as read Dec 2026): "A coarser, simpler grid encourages more consistency, because there are fewer ways to align items. A complicated grid, by contrast, might as well be no grid at all"; the limit of three is the house's; strength: expert guidance

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """USAGE
   python3 contact-sheet.py <url or file> --out DIR [--step MS] [--desktop WxH]
-        [--phone WxH] [--wait SEL] [--timeout MS]
+        [--phone WxH] [--wait SEL] [--date YYYY-MM-DD] [--timeout MS]
 
 At each size it loads the page, seeks its timeline from time zero to the build's
 end every --step ms (250 by default), and the end itself where the steps miss
@@ -147,7 +147,7 @@ def tile(browser, at, size, viewport, *, shots, end):
 
 
 def run(at):
-    with runner.chromium(frames.HASH_ARGS) as browser:
+    with conditions.chromium(at, frames.HASH_ARGS) as browser:
         record = {"page": at.url, "step_ms": at.step, "sheets": {}}
         for size, viewport in (("desktop", at.desktop), ("phone", at.phone)):
             shots, end = shoot(
@@ -213,6 +213,7 @@ def parse(argv):
     )
     p.add_argument("--wait", metavar="SELECTOR")
     p.add_argument("--timeout", type=int, default=runner.PLAY_TIMEOUT_MS, metavar="MS")
+    conditions.add_date(p)
     at = p.parse_args(argv)
     if at.step < 1:
         p.error("--step wants at least 1 ms")
@@ -239,6 +240,7 @@ def main(argv):
     if code:
         return code
     print(report(at, record))
+    print(conditions.shown_line(at))
     return 0
 
 

@@ -36,7 +36,7 @@ const REMOTE_MAIN = "refs/remotes/origin/main";
 // guess, #674
 const FETCH_TIMEOUT_MS = 8000;
 
-function unreleased(repo, pin) {
+function readUnreleased(repo, pin) {
   const git = (args, options = {}) => execFileSync("git", ["-C", repo, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], ...options });
   const hasCommit = (rev) => {
     try {
@@ -76,7 +76,7 @@ function main(argv) {
   const short = pin.slice(0, 7);
   let result;
   try {
-    result = unreleased(repo, pin);
+    result = readUnreleased(repo, pin);
   } catch (err) {
     return report(`could not count past pin ${short} (${reason(err)})`);
   }
