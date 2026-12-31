@@ -305,7 +305,7 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - answered-by: script
 - writes: optical alignment
 - yields-to: level 2
-- source: Wathan and Schoger, Refactoring UI, "Redesigning Laravel.io" (Oct 2017), a sidebar button aligned to the top of a padded list's box "feels a bit 'off'", moved down to the list's content; Krehel, "Optical Alignment" (jakub.kr, archived Oct 2025): "there are instances where it just looks off. When that happens, it is best to align items optically instead", less padding on a button's icon side; Butterick, Practical Typography, "Grids": "the eye must always be the final judge"; impeccable 4.5.0, layout.md: "Make optical corrections only after inspecting the rendered result"; strength: expert craft range
+- source: Krehel, "Optical Alignment" (jakub.kr, archived Oct 2025): "there are instances where it just looks off. When that happens, it is best to align items optically instead", less padding on a button's icon side; Butterick, Practical Typography, "Grids": "the eye must always be the final judge"; impeccable 4.5.0, layout.md: "Make optical corrections only after inspecting the rendered result"; strength: expert craft range
 - era: timeless
 - owner: vault
 - stage: treatment
