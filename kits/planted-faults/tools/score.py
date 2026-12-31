@@ -397,7 +397,9 @@ def same_findings(folder, found):
     shown = folder / "findings.json"
     if not moved and shown.exists():
         said = ("where", "fault", "who_objects")
-        then = {ids[x["id"]]: [x[k] for k in said] for x in json.loads(shown.read_text())}
+        then = {
+            ids[x["id"]]: [x[k] for k in said] for x in json.loads(shown.read_text())
+        }
         moved = then != {x["src"]: [x[k] for k in said] for x in found}
     if moved:
         raise NotReadyError(
