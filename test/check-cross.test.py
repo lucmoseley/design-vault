@@ -1,3 +1,4 @@
+import functools
 import json
 import os
 import pathlib
@@ -27,15 +28,30 @@ with open(cross.TABLE, encoding="utf8") as fh:
 TABLE = cross.parse(TABLE_TEXT)
 RECORDS = list(dict.fromkeys(line.id for line in TABLE))
 SITES = {}
-browser = child.per_process(runner.chromium)
-DEVICES = {
-    "phone": cross.device(next(line.value for line in TABLE if line.check == "phone"))
-}
-try:
-    cross.device("Pixel 77")
-except cross.TableError as exc:
-    DEVICES["unknown"] = exc
 CLI_TIMEOUT_S = 300  # guess, #501
+
+
+@functools.cache
+def devices():
+    found = {
+        "phone": cross.device(
+            next(line.value for line in TABLE if line.check == "phone")
+        )
+    }
+    try:
+        cross.device("Pixel 77")
+    except cross.TableError as exc:
+        found["unknown"] = exc
+    return found
+
+
+# cross.device starts its own Playwright, which an open browser refuses.
+def opening():
+    devices()
+    return runner.chromium()
+
+
+browser = child.per_process(opening)
 
 
 def radius(page):
@@ -52,18 +68,18 @@ def url(site, page):
     return (FIXTURES / site / page).as_uri()
 
 
-def run(site, browser):
+def run(site):
     home = url(site, "index.html")
     ms = cross.runner.LOAD_TIMEOUT_MS
-    pages, unread = cross.crawl(browser, home, read=radius_and_sizes, timeout=ms)
-    walks = [cross.walk(browser, url(site, "book.html"), "main form", timeout=ms)]
-    phones = cross.phone_urls(browser, list(pages), DEVICES["phone"], timeout=ms)
+    pages, unread = cross.crawl(browser(), home, read=radius_and_sizes, timeout=ms)
+    walks = [cross.walk(browser(), url(site, "book.html"), "main form", timeout=ms)]
+    phones = cross.phone_urls(browser(), list(pages), devices()["phone"], timeout=ms)
     return pages, unread, walks, phones
 
 
 def swept(site):
     if site not in SITES:
-        pages, unread, walks, phones = run(site, browser())
+        pages, unread, walks, phones = run(site)
         for _, reason in unread:
             child.raise_if_crashed(reason)
         SITES[site] = pages, unread, walks, phones
@@ -97,6 +113,14 @@ def faults(site):
 
 
 class TheFixtures(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.addClassCleanup(SITES.clear)
+
+    def table(self, old, new):
+        self.assertIn(old, TABLE_TEXT)
+        return cross.parse(TABLE_TEXT.replace(old, new))
+
     def test_the_fault_site_plants_one_fault_for_each_record_the_table_checks_306(self):
         self.assertEqual(faults("site-fault"), set(RECORDS))
         self.assertEqual(faults("site-clean"), set())
@@ -200,6 +224,16 @@ class TheFixtures(unittest.TestCase):
             w.steps[1].arrived[0][1:], ("email", w.steps[0].typed["#email"])
         )
 
+    def test_a_lower_ways_bar_passes_the_page_with_one_way(self):
+        got = found("site-fault", self.table("ways | >= 2", "ways | >= 1"))
+        self.assertEqual(got["vault.multiple-ways"]["answer"], "pass")
+
+    def test_the_home_hub_size_lets_a_small_site_pass_and_no_larger(self):
+        six = found("site-fault", self.table("pages <= 4", "pages <= 6"))
+        self.assertEqual(six["vault.multiple-ways"]["answer"], "pass")
+        five = found("site-fault", self.table("pages <= 4", "pages <= 5"))
+        self.assertEqual(five["vault.multiple-ways"]["answer"], "fail")
+
 
 class BodySize(unittest.TestCase):
     TABLE = cross.parse("vault.same-body-size | body-size")
@@ -259,20 +293,6 @@ class BodySize(unittest.TestCase):
 
 
 class TheTableGivesTheValues(unittest.TestCase):
-    def table(self, old, new):
-        self.assertIn(old, TABLE_TEXT)
-        return cross.parse(TABLE_TEXT.replace(old, new))
-
-    def test_a_lower_ways_bar_passes_the_page_with_one_way(self):
-        got = found("site-fault", self.table("ways | >= 2", "ways | >= 1"))
-        self.assertEqual(got["vault.multiple-ways"]["answer"], "pass")
-
-    def test_the_home_hub_size_lets_a_small_site_pass_and_no_larger(self):
-        six = found("site-fault", self.table("pages <= 4", "pages <= 6"))
-        self.assertEqual(six["vault.multiple-ways"]["answer"], "pass")
-        five = found("site-fault", self.table("pages <= 4", "pages <= 5"))
-        self.assertEqual(five["vault.multiple-ways"]["answer"], "fail")
-
     def test_a_record_with_no_line_in_the_table_is_not_checked(self):
         table = cross.parse("vault.nav-order | order\n")
         self.assertEqual(
@@ -306,10 +326,10 @@ class TheTableGivesTheValues(unittest.TestCase):
         )
 
     def test_the_phone_line_names_the_device_it_loads_as(self):
-        self.assertEqual(DEVICES["phone"]["is_mobile"], True)
+        self.assertEqual(devices()["phone"]["is_mobile"], True)
         self.assertIn(
             "no device 'Pixel 77'; the nearest it knows: Pixel 7",
-            str(DEVICES["unknown"]),
+            str(devices()["unknown"]),
         )
 
     def test_a_malformed_line_is_refused(self):
