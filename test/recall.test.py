@@ -355,9 +355,7 @@ class Regression(unittest.TestCase):
         kept |= {c: {r: {"p01": small} for r in "12"} for c in "PW"}
         kit.write("private/replies-1.json", kept)
         kit.write("private/pages.json", [])
-        kit.write(
-            "gh", "#!/bin/sh\n[ $2 = list ] && echo [] || echo '{\"labels\": []}'"
-        )
+        kit.write("gh", "#!/bin/sh\necho []")
         (kit.tmp / "gh").chmod(0o755)
         kit.write("core/scripts/file-issue.js", FILER)
         kit.env |= {
@@ -415,7 +413,9 @@ class Regression(unittest.TestCase):
         self.assertIn("filed its ticket: #950", self.said)
         filed = self.kit.read("filed.json")
         self.assertIn("urgent", filed["args"])
-        self.assertIn("827", filed["args"])
+        self.assertNotIn("--parent", filed["args"])
+        self.assertIn("--standalone", filed["args"])
+        self.assertIn("\nKeys: critics\n", filed["body"])
         self.assertIn("results-2.json", filed["body"])
 
     def test_a_replies_file_that_is_gone_is_named(self):

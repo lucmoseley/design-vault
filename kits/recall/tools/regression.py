@@ -9,7 +9,7 @@ from typing import NamedTuple
 
 from fail_open import fail_open
 
-MAP = "827"
+STANDALONE = "filed by the recall set's own tools, outside any map"
 OPEN_LIMIT = "1000"  # guess, #944
 GH_TIMEOUT_S = 15  # guess, #944
 FILER_TIMEOUT_S = 40  # guess, #944
@@ -28,6 +28,7 @@ CRITIC_TEXT = (
 RUN_TITLE = "Run the recall set: what a vault critic reads has changed"
 RUN_BODY = """Paths: kits/recall
 Rulings: R825-1
+Keys: critics
 
 ## Problem
 
@@ -49,6 +50,7 @@ none open: the test and the one run a day are #942's delegated decisions.
 FAILED_TITLE = "The vault's critics fell below {below} on the recall set ({day})"
 FAILED_BODY = """Paths: kits/recall, plugin/skills/design-critique
 Rulings: R825-1
+Keys: critics
 
 ## Problem
 
@@ -175,7 +177,7 @@ def file_once(vault, title, body, *labels):
             if issue["title"] == title:
                 return f"its ticket is open: #{issue['number']}"
         cmd = ["node", str(vault / "scripts/lib/resolve-core.js")]
-        cmd += ["scripts/file-issue.js", "--title", title, "--parent", MAP]
+        cmd += ["scripts/file-issue.js", "--title", title, "--standalone", STANDALONE]
         for label in (*LABELS, *labels):
             cmd += ["--label", label]
         cmd += ["--origin", "follow-up", "--no-fault", "--body-file", "-"]
@@ -217,6 +219,4 @@ def file_failure(vault, name, result, before):
         score=json.dumps(result["regression"], indent=1),
         commits=commits_between(vault, before, result),
     )
-    held = gh_json(vault, "issue", "view", MAP, "--json", "labels")["labels"]
-    urgent = [] if any(row["name"] == "urgent" for row in held) else ["urgent"]
-    return file_once(vault, FAILED_TITLE.format(below=below, day=day), body, *urgent)
+    return file_once(vault, FAILED_TITLE.format(below=below, day=day), body, "urgent")
