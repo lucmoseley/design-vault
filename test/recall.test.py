@@ -413,7 +413,8 @@ class Regression(unittest.TestCase):
         self.assertIn("filed its ticket: #950", self.said)
         filed = self.kit.read("filed.json")
         self.assertIn("urgent", filed["args"])
-        self.assertTrue(filed["args"][filed["args"].index("--standalone") + 1])
+        reason = filed["args"][filed["args"].index("--standalone") + 1]
+        self.assertRegex(reason, "^[^-]")
         self.assertIn("\nKeys: critics\n", filed["body"])
         self.assertIn("results-2.json", filed["body"])
 
