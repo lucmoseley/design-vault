@@ -541,7 +541,6 @@ PART = re.compile(r"--part=([1-9]\d*)/([1-9]\d*)")
 
 
 def part_names(tests, k, n):
-    # #1005
     return [name for item in list(work_items(tests))[k - 1 :: n] for name in item]
 
 
@@ -560,8 +559,11 @@ def main(*, workers=1, tests=None, **kwargs):
                 tests = loader.loadTestsFromModule(module)
             if part:
                 names = part_names(tests, int(part[1]), int(part[2]))
-                if not names:
-                    sys.exit(f"test/child.py: {argv[1]} holds no case")
+                if int(part[1]) > int(part[2]) or not names:
+                    sys.exit(
+                        f"test/child.py: {argv[1]} holds no case: "
+                        "name --part=k/n with k at most n and n at most the suite's cases"
+                    )
                 tests = loader.loadTestsFromNames(names, module)
                 argv = [argv[0], *names]
             if workers > 1:
