@@ -870,6 +870,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/access/contrast-tier01-scrolled.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/access/contrast-tier01-unneeded-schemes.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"

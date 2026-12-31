@@ -587,6 +587,60 @@ SIGNATURE_JS = r"""
 """
 
 
+# #1061
+VIEW_JS = r"""
+([charts, edge]) => {
+  const view = window.__contrastView ??= { seen: new Set(), was: new Map() };
+  const scrollers = (el) => {
+    const out = [];
+    for (let e = el.parentElement; e && e !== document.body && e !== document.documentElement; e = e.parentElement)
+      if (e.scrollWidth > e.clientWidth && /auto|scroll/.test(css(e).overflowX)) out.push(e);
+    return out;
+  };
+  const leftOf = (s) => s.getBoundingClientRect().left + s.clientLeft;
+  const inView = (el) => {
+    const r = el.getBoundingClientRect();
+    return scrollers(el).every((s) => r.left >= leftOf(s) - 0.5 && r.right <= leftOf(s) + s.clientWidth + 0.5);
+  };
+  const marks = window.__contrastMarks;
+  const unseen = charts.flat().filter((k) => !view.seen.has(k));
+  if (!unseen.length) return null;
+  const moved = new Set(), brought = new Set();
+  const hidden = unseen.filter((k) => !inView(marks[k].el))
+    .sort((a, b) => marks[a].el.getBoundingClientRect().left - marks[b].el.getBoundingClientRect().left);
+  for (const k of hidden) {
+    const el = marks[k].el, over = scrollers(el);
+    if (over.some((s) => moved.has(s))) continue;
+    for (const s of over) {
+      if (!view.was.has(s)) view.was.set(s, s.scrollLeft);
+      s.scrollBy({ left: el.getBoundingClientRect().left - leftOf(s) - edge, behavior: 'instant' });
+      moved.add(s);
+    }
+    brought.add(k);
+  }
+  return charts.map((of) => {
+    const judge = of.filter((k) => !view.seen.has(k) && (brought.has(k) || inView(marks[k].el)));
+    judge.forEach((k) => view.seen.add(k));
+    const c = judge.length && of.some((k) => scrollers(marks[k].el).length) && marks[judge[0]].el.closest('[data-contrast-chart]');
+    return { judge, rect: c ? visiblePart(c, box(c.getBoundingClientRect())) : null };
+  });
+}
+"""
+UNVIEW_JS = """
+() => {
+  for (const [s, left] of window.__contrastView?.was ?? []) s.scrollTo({ left, behavior: 'instant' });
+  delete window.__contrastView;
+}
+"""
+
+
+def _views(page, charts):
+    of = [[m["index"] for m in c["marks"]] for c in charts]
+    while view := page.evaluate(prelude.labelled_js(VIEW_JS), [of, CHART_EDGE]):
+        yield view
+    page.evaluate(UNVIEW_JS)
+
+
 def shoot(page, rects, pad=0):
     return maths.full_page(page, [maths.around(r, pad) for r in rects])
 
@@ -738,7 +792,7 @@ def _mark_pixels(ids_px, ground_px, marks):
     return owner, part
 
 
-def _chart_faults(chart, shots, table):
+def _chart_faults(chart, shots, table, judge):
     box = _clip(shots.ground.shape, chart["rect"], CHART_EDGE)
     ground_px = maths.window(shots.ground, box)
     marks = {m["index"]: m for m in chart["marks"]}
@@ -754,6 +808,8 @@ def _chart_faults(chart, shots, table):
     inside[top - box[1] : bottom - box[1], left - box[0] : right - box[0]] = True
     out, exempt, readings = [], [], []
     for k, mark in marks.items():
+        if k not in judge:
+            continue
         owner, part = every if mark.get("unneeded") else needed
         filled = mark["fill"] is not None
         region = owner == k
@@ -1101,6 +1157,70 @@ def _photo_verdict(photo, sightings, table):
     return passed
 
 
+def _chart_shots(page, charts):
+    areas = [c["rect"] for c in charts]
+
+    def shot(mode):
+        page.evaluate(prelude.labelled_js(MARKS_JS), mode)
+        taken = shoot(page, areas, CHART_EDGE)
+        page.evaluate(prelude.labelled_js(MARKS_JS), None)
+        return taken
+
+    with sheets.held_css(page, LABEL_CSS):
+        with sheets.held_css(page, CHART_CSS):
+            every = shot("id")
+            needed = every
+            if any(m["unneeded"] for c in charts for m in c["marks"]):
+                needed = shot("needed")
+        return _ChartShots(every, needed, shot("hide"))
+
+
+def _read_charts(page, charts, table, *, unneeded, chart_q, readings):
+    drawn = [c for c in charts if c["marks"]]
+    seen, lost = set(), {}
+    for view in _views(page, drawn):
+        shown = [
+            (n, c if v["rect"] is None else {**c, "rect": v["rect"]}, set(v["judge"]))
+            for n, (c, v) in enumerate(zip(drawn, view, strict=True))
+            if v["judge"] and n not in lost
+        ]
+        if not shown:
+            continue
+        shots = _chart_shots(page, [c for _, c, _ in shown])
+        attached = page.evaluate(ATTACHED_JS)
+        for n, c, judge in shown:
+            if len({shot.shape for shot in shots}) > 1:
+                lost[n] = "changed size between its shots"
+                continue
+            if not all(attached[m["index"]] for m in c["marks"]):
+                lost[n] = (
+                    "had marks replaced by the page between its shots, so they were not read"
+                )
+                continue
+            found = _chart_faults(c, shots, table, judge)
+            if found is None:
+                continue
+            seen.add(n)
+            faults, exempt, read = found
+            chart_q.faults.extend(faults)
+            chart_q.exempt.extend(
+                {
+                    "subject": e["subject"],
+                    "detail": f"is exempt as an unneeded mark by --parts unneeded-mark {unneeded!r}, and {e['detail']}",
+                }
+                for e in exempt
+            )
+            readings.extend(read)
+    for n, c in enumerate(drawn):
+        why = lost.get(n) or (
+            None
+            if n in seen
+            else "shows none of its marks in its shots, so they were not read"
+        )
+        if why:
+            chart_q.unmeasured.append(f"{c['subject']} {why}")
+
+
 def measure(page, table, *, parts, absent, texts, fresh):
     readings, on_photo = [], []
     out = {qid: answering.unjudged() for qid in (*QUESTIONS, "vault.carousel-focus")}
@@ -1216,50 +1336,14 @@ def measure(page, table, *, parts, absent, texts, fresh):
             chart_q.unmeasured.append(
                 f"{m} in {c['subject']} is painted with a gradient or pattern, so its colour is not one"
             )
-    if any(c["marks"] for c in measured_charts):
-        areas = [c["rect"] for c in measured_charts]
-
-        def shot(mode):
-            page.evaluate(prelude.labelled_js(MARKS_JS), mode)
-            taken = shoot(page, areas, CHART_EDGE)
-            page.evaluate(prelude.labelled_js(MARKS_JS), None)
-            return taken
-
-        with sheets.held_css(page, LABEL_CSS):
-            with sheets.held_css(page, CHART_CSS):
-                every = shot("id")
-                needed = every
-                if any(m["unneeded"] for c in measured_charts for m in c["marks"]):
-                    needed = shot("needed")
-            shots = _ChartShots(every, needed, shot("hide"))
-        attached = page.evaluate(ATTACHED_JS)
-        for c in measured_charts:
-            if len({shot.shape for shot in shots}) > 1:
-                chart_q.unmeasured.append(
-                    f"{c['subject']} changed size between its shots"
-                )
-                continue
-            if not all(attached[m["index"]] for m in c["marks"]):
-                chart_q.unmeasured.append(
-                    f"{c['subject']} had marks replaced by the page between its shots, so they were not read"
-                )
-                continue
-            found = _chart_faults(c, shots, table)
-            if found is None:
-                chart_q.unmeasured.append(
-                    f"{c['subject']} shows none of its marks in its shots, so they were not read"
-                )
-                continue
-            faults, exempt, read = found
-            chart_q.faults.extend(faults)
-            chart_q.exempt.extend(
-                {
-                    "subject": e["subject"],
-                    "detail": f"is exempt as an unneeded mark by --parts unneeded-mark {unneeded!r}, and {e['detail']}",
-                }
-                for e in exempt
-            )
-            readings.extend(read)
+    _read_charts(
+        page,
+        measured_charts,
+        table,
+        unneeded=unneeded,
+        chart_q=chart_q,
+        readings=readings,
+    )
 
     page.evaluate(prelude.labelled_js(UNPIN_JS))
 

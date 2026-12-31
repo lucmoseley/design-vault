@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Charts off to the side of a scrolling box</title>
+<style>
+  body { margin: 0; background: #ffffff; font: 16px sans-serif; }
+  .box { width: 366px; margin: 12px; overflow-x: auto; }
+  .row { width: 1207px; }
+  figure { margin: 0; }
+  .far { margin-left: 810px; width: 200px; }
+  svg { display: block; }
+</style>
+</head>
+<body>
+<main>
+<div class="box"><div class="row"><figure class="far"><svg width="200" height="60">
+  <rect id="pale" x="10" y="10" width="40" height="40" fill="#dddddd"/>
+</svg></figure></div></div>
+<div class="box"><div class="row"><figure class="far"><svg width="200" height="60">
+  <rect id="dark" x="10" y="10" width="40" height="40" fill="#000000"/>
+</svg></figure></div></div>
+<figure><div class="box"><svg width="1100" height="60">
+  <rect id="first" x="10" y="10" width="40" height="40" fill="#000000"/>
+  <rect id="middle" x="500" y="10" width="40" height="40" fill="#000000"/>
+  <rect id="last" x="1040" y="10" width="40" height="40" fill="#dddddd"/>
+</svg></div></figure>
+</main>
+</body>
+</html>
