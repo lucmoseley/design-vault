@@ -195,6 +195,38 @@ class ChildTimeout(unittest.TestCase):
         self.assertFalse((folder / "result.json").exists())
 
 
+# #1024
+class EffortAndReuse(unittest.TestCase):
+    def setUp(self):
+        serve_fake(self, [{"text": '{"findings": []}'}])
+        self.folder = pathlib.Path(self.runner.WORK, "runs/r1/W/c01")
+        self.folder.mkdir(parents=True)
+
+    def run_on(self, model):
+        with contextlib.redirect_stderr(io.StringIO()):
+            return self.runner.run_child(self.folder, "p", "findings", model=model)
+
+    def calls_made(self):
+        return [json.loads(line) for line in self.calls.read_text().splitlines()]
+
+    def test_a_child_runs_at_the_confined_effort_whatever_the_environment_says(self):
+        with mock.patch.dict(os.environ, {"CLAUDE_CODE_EFFORT_LEVEL": "max"}):
+            self.assertTrue(self.run_on("claude-a"))
+        (call,) = self.calls_made()
+        self.assertEqual(call["args"][call["args"].index("--effort") + 1], "medium")
+        self.assertIsNone(call["effortEnv"])
+        stored = json.loads((self.folder / "result.json").read_text())
+        self.assertEqual(stored["effort"], "medium")
+
+    def test_a_stored_answer_is_reused_for_its_own_model_only(self):
+        for model in ("claude-a", "claude-a", "claude-b"):
+            self.assertTrue(self.run_on(model))
+        models = [c["args"][c["args"].index("--model") + 1] for c in self.calls_made()]
+        self.assertEqual(models, ["claude-a", "claude-b"])
+        self.assertTrue(self.runner.is_stored(self.folder, "claude-b"))
+        self.assertFalse(self.runner.is_stored(self.folder, "claude-a"))
+
+
 # #693
 class UsageLimit(unittest.TestCase):
     def setUp(self):
@@ -313,6 +345,15 @@ class LookFirst(unittest.TestCase):
             {f.name for f in shots.glob("sheet*")},
             {"sheet-desktop.png", "sheet-phone.png"},
         )
+
+    # #1024
+    def test_a_job_refills_its_folder_for_an_answer_of_another_model(self):
+        self.run_critic("WB")
+        (self.folder / self.runner.BRIEF.get("WB", BRIEF)).write_text("new")
+        self.runner.MODEL = "claude-other"
+        self.run_critic("WB")
+        refilled = pathlib.Path(self.runner.WORK, "runs/r1/WB/c01", BRIEF)
+        self.assertEqual(refilled.read_text(), "new")
 
     def test_only_a_look_first_critic_is_held_to_the_order(self):
         self.assertEqual(self.run_critic("WB")[1], 1)
@@ -595,6 +636,18 @@ class GateFacts(unittest.TestCase):
         folder, (still,), _ = self.round_of("B1-new", "manta-rank-g", n=3)
         self.assertFalse((folder / still / "sheet").exists())
 
+    # #1024
+    def test_a_round_folder_another_model_answered_in_is_built_afresh(self):
+        folder, _, _ = self.round_of("B1-new", "manta-rank-g")
+        answer = folder / "gate/critic-a-3.json"
+        answer.write_text("{}")
+        group = [self.runner.CID["manta-rank-g"]]
+        self.runner.round_folder(1, "B1-new", 3, group, critic="a")
+        self.assertTrue(answer.exists(), "the same model's answers are kept")
+        self.runner.MODEL = "claude-other"
+        self.runner.round_folder(1, "B1-new", 3, group, critic="a")
+        self.assertFalse(answer.exists())
+
     def test_a_rounds_file_holds_every_field_the_gate_critics_read_928(self):
         _, _, given = self.round_of("B1-new", "manta-rank-g")
         script = pathlib.Path(SCRIPT).resolve().parents[3] / "gate-critics.py"
@@ -644,6 +697,7 @@ class GateFacts(unittest.TestCase):
             said = json.loads((folder / "result.json").read_text())["parsed"]
             self.assertEqual(said["answers"], {cid: {"by": letter}})
             self.assertTrue((folder / "look.txt").exists())
+            self.assertTrue(self.runner.is_stored(folder, self.runner.MODEL))
 
     def test_a_question_left_to_a_subagent_is_named_and_the_rest_filed(self):
         ok, cid, folders, out = self.gate(ANSWERING + LEAVING)
