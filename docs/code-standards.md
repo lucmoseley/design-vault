@@ -112,7 +112,7 @@ This repo's own choices beside the workflow-core plugin's standards base, `docs/
 | `critic_round.py` | library: a round's file, its images and its children's folders, for `plain-critic.py` and `gate-critics.py` (#962) |
 | `confined-child.json` | data: the flags every confined child runs under, for `calibration-critic.js` and `runner.py` (#962) |
 
-**Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`. `plugin/skills/design-round/scripts/pid-alive.mts` guards that spend: the client's round lock asks it whether the holder still runs.
+**Risk paths.** `plugin/skills/design-round/scripts/higgsfield.js` and `plugin/skills/design-round/scripts/higgsfield-client.js`, the client it runs, with `plugin/skills/design-round/scripts/higgsfield-api.js`, the client's keyed request, spend money: they call Higgsfield's pay-per-request API under `HIGGSFIELD_ROUND_CEILING_USD` and hold `HIGGSFIELD_API_KEY`. `plugin/skills/design-round/scripts/pid-alive.mts`, the client's round-lock probe, guards that spend.
 
 ## Local rules
 
