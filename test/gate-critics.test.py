@@ -27,6 +27,8 @@ with mock.patch.dict(os.environ, {"PLAIN_CRITIC_WORK": str(WORK)}):
     import gate_inputs
     import gate_needs
 
+READER = "claude-sonnet-5-6"
+
 
 def tearDownModule():
     shutil.rmtree(WORK)
@@ -491,6 +493,179 @@ class Recheck(Round):
         shutil.rmtree(self.folder / NAME / "before-1")
         self.assertIn("no image", self.recheck(code=1))
         self.assertEqual(self.calls(), [])
+
+
+def named_reply(*answers):
+    seen = {"one": "what one shows", "two": "what two shows"}
+    ids = {f"F{n}": seen | {"answer": a} for n, a in enumerate(answers, 1)}
+    return mended(ids)
+
+
+NAMED_FAULT = {
+    "candidate": NAME,
+    "id": "tight",
+    "fault": "The page is cramped.",
+    "where": "between the cards",
+    "before": "r1/v3-water",
+    "opposite": "The spacing is too wide.",
+}
+STILL = named_reply("both_equal", "neither")
+FIXED_FIRST = named_reply("one_only", "neither")
+FIXED_SECOND = named_reply("two_only", "neither")
+
+
+class Named(Round):
+    def setUp(self):
+        super().setUp()
+        self.write("r1/v3-water/shots/art.png", "old art")
+        self.named(NAMED_FAULT)
+
+    def named(self, *faults):
+        self.write("gate/named.json", {"faults": list(faults)})
+
+    def check(self, *replies, n="1", code=0):
+        replies = replies or (FIXED_FIRST, FIXED_SECOND)
+        return self.call(*replies, code=code, args=("--named", n))
+
+    def verdict(self, n="1"):
+        return self.read(f"gate/named-{n}.json")["faults"][NAME]["tight"]
+
+    def versions(self, work):
+        return [(work / v / "shots/01-art.png").read_text() for v in ("one", "two")]
+
+    def test_two_readers_get_the_pair_in_both_orders_and_both_read_it_gone(self):
+        out = self.check()
+        works = [pathlib.Path(c["cwd"]) for c in self.calls()]
+        self.assertEqual(
+            list(map(self.versions, works)),
+            [["old art", "art"], ["art", "old art"]],
+        )
+        self.assertEqual(self.verdict()["votes"], ["gone", "gone"])
+        self.assertIn("tight: confirmed gone", out)
+
+    def test_the_reader_is_told_neither_which_is_newer_nor_who_named_it(self):
+        self.check()
+        for call in self.calls():
+            self.assertIn("F1: The page is cramped. Where: between", call["prompt"])
+            self.assertIn("F2: The spacing is too wide.", call["prompt"])
+            for word in ("Luc", "founder", "newer", "older", "fixed", "tight"):
+                self.assertNotRegex(call["prompt"], rf"\b{word}\b")
+            self.assertEqual(call["args"][call["args"].index("--model") + 1], READER)
+            work = pathlib.Path(call["cwd"])
+            self.assertEqual(
+                {p.name for p in work.iterdir()} - {"result.json", "transcript.jsonl"},
+                {"brief.md", "one", "two"},
+            )
+
+    def test_one_reader_still_seeing_the_fault_is_not_gone(self):
+        self.check(FIXED_FIRST, STILL)
+        self.assertFalse(self.verdict()["confirmed"])
+
+    def test_an_opposite_both_readers_find_new_fails_the_fix(self):
+        out = self.check(
+            named_reply("one_only", "two_only"), named_reply("two_only", "one_only")
+        )
+        self.assertTrue(self.verdict()["opposite_new"])
+        self.assertFalse(self.verdict()["confirmed"])
+        self.assertIn("the opposite is new", out)
+
+    def test_an_opposite_one_reader_alone_finds_new_does_not_fail_the_fix(self):
+        self.check(FIXED_FIRST, named_reply("two_only", "one_only"))
+        self.assertEqual(self.verdict()["opposite_votes"], ["neither", "added"])
+        self.assertTrue(self.verdict()["confirmed"])
+
+    def test_a_fault_with_no_opposite_is_confirmed_on_its_own(self):
+        self.named(NAMED_FAULT | {"opposite": None})
+        self.check(named_reply("one_only"), named_reply("two_only"))
+        self.assertTrue(self.verdict()["confirmed"])
+
+    def test_an_opposite_the_page_already_had_does_not_fail_the_fix(self):
+        self.check(
+            named_reply("one_only", "one_only"), named_reply("two_only", "two_only")
+        )
+        self.assertTrue(self.verdict()["confirmed"])
+
+    def test_past_the_cap_it_is_named_as_not_confirmed_gone(self):
+        self.assertIn("fix it again", self.check(STILL, STILL, n="2"))
+        out = self.check(STILL, STILL, n="3")
+        self.assertIn("not confirmed gone", out)
+        self.assertNotIn("fix it again", out)
+        self.assertIn("1 to 3", self.check(n="4", code=1))
+        self.assertEqual(self.calls(), [])
+
+    def test_a_check_already_written_asks_no_reader_again(self):
+        self.check()
+        self.assertIn("tight: confirmed gone", self.check())
+        self.assertEqual(self.calls(), [])
+
+    def test_no_reader_runs_on_a_fault_it_cannot_ask_fairly(self):
+        for change, word in (
+            ({"opposite": ...}, "opposite"),
+            ({"where": ""}, "where"),
+            ({"candidate": "v9-none"}, "candidate"),
+            ({"before": "r1/gone"}, "no image"),
+            ({"before": NAME}, "own folder"),
+        ):
+            fault = {k: v for k, v in (NAMED_FAULT | change).items() if v is not ...}
+            self.named(fault)
+            self.assertIn(word, self.check(code=1), change)
+        self.named(NAMED_FAULT, NAMED_FAULT)
+        self.assertIn("twice", self.check(code=1))
+        self.assertEqual(self.calls(), [])
+
+    def test_a_changed_list_of_faults_is_asked_again(self):
+        self.check()
+        self.named(NAMED_FAULT | {"id": "ugly"})
+        self.check()
+        self.assertEqual(len(self.calls()), 2)
+        self.assertIn("ugly", self.read("gate/named-1.json")["faults"][NAME])
+
+    def test_an_eased_fault_is_not_gone(self):
+        self.check(
+            named_reply("both_one_worse", "neither"),
+            named_reply("both_two_worse", "neither"),
+        )
+        self.assertEqual(self.verdict()["votes"], ["eased", "eased"])
+        self.assertFalse(self.verdict()["confirmed"])
+
+    def test_the_reader_is_given_the_frames_and_told_the_kind_of_asset(self):
+        self.write("gate/plain-round.json", PLAIN | {"asset": "brand-art"})
+        for root in ("r1/v3-water", NAME):
+            self.write(f"{root}/sheet/sheet-1.png", "frames")
+        self.check()
+        for call in self.calls():
+            work = pathlib.Path(call["cwd"])
+            for v in ("one", "two"):
+                self.assertTrue((work / v / "motion/sheet-1.png").is_file())
+            self.assertIn("piece of brand art", call["prompt"])
+            self.assertNotIn("web page", call["prompt"])
+
+    def test_a_shot_missing_before_the_fix_is_said(self):
+        self.write(
+            "gate/plain-round.json",
+            PLAIN
+            | {
+                "candidates": {NAME: [f"{NAME}/shots/art.png", f"{NAME}/shots/new.png"]}
+            },
+        )
+        self.write(f"{NAME}/shots/new.png", "new")
+        self.assertIn("before the fix, not there", self.check())
+
+    def test_no_reader_runs_on_a_list_it_cannot_read(self):
+        for faults, word in (([], "lists no fault"), (["x"], "not an object")):
+            self.named(*faults)
+            self.assertIn(word, self.check(code=1))
+        self.assertEqual(self.calls(), [])
+
+    def test_named_is_not_mixed_with_another_form(self):
+        with self.assertRaises(SystemExit):
+            self.call(args=("--named", "1", "--pass", "1"))
+        self.assertEqual(self.calls(), [])
+
+    def test_a_reply_missing_a_fault_writes_no_verdict(self):
+        for reply in (named_reply("one_only"), named_reply("gone", "neither")):
+            self.assertIn("failed", self.check(reply, reply, code=1))
+            self.assertFalse((self.folder / "gate/named-1.json").exists())
 
 
 class Records(unittest.TestCase):

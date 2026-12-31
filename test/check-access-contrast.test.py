@@ -37,7 +37,7 @@ TABLE = contrasts.parse_table(TABLE_TEXT)
 RUN_S, ARGUMENT_RUN_S = 600, 120  # guess, #501
 PARALLEL = 4  # guess, #841
 SCRATCH = tempfile.TemporaryDirectory()
-DONE = {}
+DONE = child.Fetched(lambda key: runners()[key]())
 
 
 def run(name, *args, parts=PARTS, key=None, refused=False):
@@ -85,8 +85,8 @@ UNNEEDED = {
 }
 
 
-def setUpModule():
-    runs = {
+def runners():
+    return {
         **{
             key: (
                 lambda key=key, parts=parts: run(
@@ -110,8 +110,13 @@ def setUpModule():
             "later", parts=os.path.join(FIXTURES, "contrast-tier01-later-parts.json")
         ),
     }
+
+
+def setUpModule():
+    runs = runners()
+    keys = child.wanted(tuple(runs))
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
-        DONE.update(zip(runs, pool.map(lambda go: go(), runs.values()), strict=True))
+        DONE.update(zip(keys, pool.map(lambda key: runs[key](), keys), strict=True))
 
 
 def tearDownModule():

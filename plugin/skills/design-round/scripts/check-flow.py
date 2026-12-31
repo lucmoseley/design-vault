@@ -114,9 +114,9 @@ reduced motion; a part that is on the page only once script has run, or not
 under reduced motion, or there gives way to a twin showing its text, is not
 judged there, nor is a property that comes to rest off its zero, such as a
 margin of 16px (vault.entrance-visible).
-A record whose part the declaration does not give is not judged. It prints
-each fault with its fix, writes DIR/motion.json and exits 0 with no fault, 1
-with one.
+A record whose part the declaration does not give is not judged, and a part it
+gives null is one the page does not have. It prints each fault with its fix,
+writes DIR/motion.json and exits 0 with no fault, 1 with one.
 
 EXITS 0 measured, no pause, jolt, jump or step / 1 measured, one or more (each
 printed) / 2 the arguments are wrong / 3 Playwright or its browser is missing,
@@ -937,6 +937,8 @@ def _built_frame(page, sel):
 def carousel_check(open_page, at, values, phone):
     v = values["carousel"]
     sel = at.parts["carousel"]
+    if sel is None:
+        return {"carousel": records.Answer([], False, None)}
     width, height, touch = phone
     why = records.carousel_widths(width, at.viewport_size["width"], v)
     if why:
@@ -1154,7 +1156,12 @@ def drag_check(open_page, at, values, phone):
     v = values["drag-release"]
     parts = [(n, at.parts[n]) for n in records.DRAG_PARTS if at.parts.get(n)]
     if not parts:
-        why = "no bottom-sheet or card part declared with a selector (--parts)"
+        undeclared = [n for n in records.DRAG_PARTS if n not in at.parts]
+        if not undeclared:
+            return {"drag-release": records.Answer([], False, None)}
+        why = (
+            f"no {' or '.join(undeclared)} part declared, by selector or null (--parts)"
+        )
         return {"drag-release": records.Answer(None, False, why)}
     faults, seen, too_slow = [], False, []
     for name, sel in parts:
@@ -1591,7 +1598,7 @@ def parse(argv):
             probe = siblings.load(HERE, "probe.py")
             try:
                 with open(at.parts_file, encoding="utf8") as fh:
-                    at.parts = probe.declared_parts(fh.read())[0]
+                    at.parts = probe.merged_parts(fh.read())
             except (OSError, probe.DeclarationError) as exc:
                 p.error(f"--parts {at.parts_file}: {exc}")
     return at

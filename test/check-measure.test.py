@@ -80,10 +80,19 @@ class Lines(unittest.TestCase):
         self.assertIn("  p (16px): 10 line(s) at 29 characters\n", proc.stdout)
         self.assertIn("\n    and 7 more\n", proc.stdout)
 
+    def test_a_full_body_line_passes_at_45_characters_and_fails_at_44(self):  # #1041
+        proc = run("floor.html", "--widths", "1280")
+        self.assertEqual(proc.returncode, 1, proc.stdout + proc.stderr)
+        self.assertIn("range 45–75 characters", proc.stdout)
+        self.assertIn(
+            "p:nth-of-type(2) (16px): 4 line(s) at 44 characters", proc.stdout
+        )
+        self.assertNotIn("p:nth-of-type(1)", proc.stdout)
+
     def test_the_range_is_set_by_min_and_max(self):
         proc = run("wide.html", "--max", "90")
         self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
-        self.assertIn("range 50–90 characters", proc.stdout)
+        self.assertIn("range 45–90 characters", proc.stdout)
 
     def test_a_soft_hyphen_within_a_line_is_not_a_character(self):
         proc = run("shy-within.html", "--widths", "1440")

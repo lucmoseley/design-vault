@@ -124,8 +124,8 @@ def parse_table(text):
 
 def missing(mode, parts):
     for name in CHECKS[mode].needs:
-        if not parts.get(name):
-            return f"no {name} part declared with a selector (--parts)"
+        if name not in parts:
+            return f"no {name} part declared, by selector or null (--parts)"
     return None
 
 

@@ -14,6 +14,7 @@ import sys
 import threading
 import time
 import traceback
+import types
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -537,6 +538,78 @@ def say_off_pin():
         )
 
 
+PART = re.compile(r"--part=([1-9]\d*)/([1-9]\d*)")
+
+
+def part_names(tests, k, n):
+    return [name for item in list(work_items(tests))[k - 1 :: n] for name in item]
+
+
+SELECTED = []
+
+
+class Fetched(dict):
+    def __init__(self, fetch, known=None, ahead=()):
+        super().__init__()
+        self.fetch, self.known, self.ahead = fetch, known, ahead
+
+    def __missing__(self, key):
+        if self.known is not None and key not in self.known:
+            raise KeyError(key)
+        if SELECTED and key not in self.ahead:
+            print(f"test/child.py: {key} launched late", file=sys.stderr)
+        self[key] = self.fetch(key)
+        return self[key]
+
+
+def held_by(obj):
+    if isinstance(obj, dict):
+        return (*obj, *obj.values())
+    if isinstance(obj, (tuple, list, set, frozenset)):
+        return obj
+    if isinstance(obj, types.CodeType):
+        return obj.co_consts
+    return ()
+
+
+def reached(selected, skip):
+    seen, strings = {}, set()
+    todo = [
+        (getattr(type(case), name), type(case))
+        for case in selected
+        for name in (case._testMethodName, "setUp", "setUpClass")
+    ]
+    while todo:
+        obj, cls = todo.pop()
+        obj = getattr(obj, "__func__", obj)
+        if isinstance(obj, str):
+            strings.add(obj)
+        elif obj is not skip and id(obj) not in seen:
+            seen[id(obj)] = obj
+            todo += [(held, cls) for held in held_by(obj)]
+            if isinstance(obj, types.FunctionType):
+                cells = [cell.cell_contents for cell in obj.__closure__ or ()]
+                todo += [(held, cls) for held in (obj.__code__, *cells)]
+            if isinstance(obj, types.CodeType):
+                names = sys.modules[cls.__module__].__dict__
+                todo += [(names[n], cls) for n in obj.co_names if n in names]
+                own = cls.__mro__[: cls.__mro__.index(unittest.TestCase)]
+                todo += [
+                    (k.__dict__[n], cls)
+                    for n in obj.co_names
+                    for k in own
+                    if n in k.__dict__
+                ]
+    return seen, strings
+
+
+def wanted(runs):
+    if not SELECTED:
+        return list(runs)
+    seen, strings = reached(SELECTED, runs)
+    return [r for r in runs if (r in strings if isinstance(r, str) else id(r) in seen)]
+
+
 def main(*, workers=1, tests=None, **kwargs):
     module = sys.modules["__main__"]
     try:
@@ -544,11 +617,24 @@ def main(*, workers=1, tests=None, **kwargs):
             serve(module)
             return
         say_off_pin()
-        if workers > 1 and len(sys.argv) == 1:
+        argv = sys.argv
+        part = PART.fullmatch(argv[1]) if len(argv) == 2 else None
+        if part or (workers > 1 and len(argv) == 1):
+            loader = unittest.TestLoader()
             if tests is None:
-                tests = unittest.TestLoader().loadTestsFromModule(module)
-            sys.exit(spread(module, workers, tests))
-        else:
-            unittest.main(module="__main__", testRunner=Runner, **kwargs)
+                tests = loader.loadTestsFromModule(module)
+            if part:
+                names = part_names(tests, int(part[1]), int(part[2]))
+                if int(part[1]) > int(part[2]) or not names:
+                    sys.exit(
+                        f"test/child.py: {argv[1]} holds no case: "
+                        "name --part=k/n with k at most n and n at most the suite's cases"
+                    )
+                tests = loader.loadTestsFromNames(names, module)
+                SELECTED[:] = cases(tests)
+                argv = [argv[0], *names]
+            if workers > 1:
+                sys.exit(spread(module, workers, tests))
+        unittest.main(module="__main__", testRunner=Runner, argv=argv, **kwargs)
     finally:
         CLOSED_BY_MAIN.close()

@@ -57,16 +57,20 @@ PARALLEL = 4  # guess, #863
 REVIEWS_S = 3  # guess, #863
 SLOW_PAGE_S = 7  # guess, #863
 SCRATCH = tempfile.TemporaryDirectory()
-DONE = {}
+DONE = child.Fetched(
+    lambda name: check_served(name) if name in SERVED else check(name),
+    (*SERVED, *RUNS),
+)
 LOADS = {}
 
 
 def setUpModule():
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
-        served = pool.map(check_served, SERVED)
-        read = pool.map(check, RUNS)
-        DONE.update(zip(SERVED, served, strict=True))
-        DONE.update(zip(RUNS, read, strict=True))
+        ahead, runs = child.wanted(SERVED), child.wanted(RUNS)
+        served = pool.map(check_served, ahead)
+        read = pool.map(check, runs)
+        DONE.update(zip(ahead, served, strict=True))
+        DONE.update(zip(runs, read, strict=True))
 
 
 def tearDownModule():
