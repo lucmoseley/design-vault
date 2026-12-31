@@ -2896,6 +2896,11 @@ def declared_parts(text):
     )
 
 
+def merged_parts(text):
+    selected, nulls = declared_parts(text)
+    return {**nulls, **selected}
+
+
 def part_arguments(p):
     p.add_argument(
         "--parts",
