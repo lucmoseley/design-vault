@@ -580,9 +580,7 @@ class Named(Round):
         self.assertTrue(self.verdict()["confirmed"])
 
     def test_an_opposite_the_page_already_had_does_not_fail_the_fix(self):
-        self.check(
-            read_as("one_only", "one_only"), read_as("two_only", "two_only")
-        )
+        self.check(read_as("one_only", "one_only"), read_as("two_only", "two_only"))
         self.assertTrue(self.verdict()["confirmed"])
 
     def test_past_the_cap_it_is_named_as_not_confirmed_gone(self):

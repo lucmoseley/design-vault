@@ -641,9 +641,7 @@ def named_faults(folder, told):
         for key in ("candidate", "id", "fault", "where", "before"):
             if not is_line(f.get(key)):
                 raise RefusedError(f"gate/named.json: a fault has no {key} line")
-        if "opposite" not in f or not (
-            f["opposite"] is None or is_line(f["opposite"])
-        ):
+        if "opposite" not in f or not (f["opposite"] is None or is_line(f["opposite"])):
             raise RefusedError(
                 f"gate/named.json: {f['id']} needs opposite, the opposite fault for a spacing one, else null"
             )
@@ -708,7 +706,11 @@ def read_as(answer, order):
 
 
 def named_reply_shape(ids):
-    blank = {"one": "what you see there that bears on it", "two": "...", "answer": "..."}
+    blank = {
+        "one": "what you see there that bears on it",
+        "two": "...",
+        "answer": "...",
+    }
     return json.dumps({"answers": dict.fromkeys(ids, blank)})
 
 
