@@ -457,12 +457,24 @@ READ_JS = r"""
     };
     const iconSet = new Set(drawnIcons);
     const isGlyphed = (e) => !e.childNodes.length && ['::before', '::after'].some((side) => /^"\s*[^"\s]/.test(getComputedStyle(e, side).content));
+    const shownPart = (rect, from, position) => {
+      let { left, right, top, bottom } = rect;
+      for (let e = from; e && e !== document.body; e = e.parentElement) {
+        const s = css(e);
+        if (position === 'absolute' && s.position === 'static') continue;
+        position = s.position;
+        const b = box(e);
+        if (s.overflowX !== 'visible') { left = Math.max(left, b.left + num(s.borderLeftWidth)); right = Math.min(right, b.right - num(s.borderRightWidth)); }
+        if (s.overflowY !== 'visible') { top = Math.max(top, b.top + num(s.borderTopWidth)); bottom = Math.min(bottom, b.bottom - num(s.borderBottomWidth)); }
+      }
+      return { left, right, top, bottom };
+    };
     const marksOf = once((k) => {
-      const glyphs = textNodes(k).filter((n) => !/[\p{L}\p{N}]/u.test(n.data)).flatMap((n) => rectsOf(n).map((rect) => ({ holder: n.parentElement, rect })));
+      const words = textNodes(k).flatMap((n) => rectsOf(n).map((r) => ({ holder: n.parentElement, rect: shownPart(r, n.parentElement, 'static') })));
       const shapes = [...k.querySelectorAll('*')]
         .filter((e) => drawn(e) && !e.parentElement.closest('svg') && (isPicture(e) || edged(e) || iconSet.has(e) || isGlyphed(e)))
-        .map((e) => ({ holder: e.parentElement, rect: box(e) }));
-      return glyphs.concat(shapes).filter(({ rect }) => rect.width > 0 && rect.height > 0);
+        .map((e) => ({ holder: e.parentElement, rect: shownPart(box(e), e.parentElement, css(e).position) }));
+      return words.concat(shapes).filter(({ rect: r }) => r.right > r.left && r.bottom > r.top && r.right > EDGE && r.left < vw - EDGE);
     });
     for (const p of all) {
       if (!drawn(p) || p.closest('nav, [role="navigation"]') || sideways(p)) continue;
@@ -481,7 +493,9 @@ READ_JS = r"""
         const roomPast = (edge, holder) => {
           let room = Math.abs(end - edge);
           for (let e = holder; ; e = e.parentElement) {
-            room -= num(css(e)[`padding${endSide}`]) + num(css(e)[`border${endSide}Width`]);
+            const pad = num(css(e)[`padding${endSide}`]), content = insetByPadding(e)[side];
+            const into = rtl ? content - edge : edge - content;
+            room -= pad - Math.min(pad, Math.max(0, into)) + num(css(e)[`border${endSide}Width`]);
             if (e === k) return room;
           }
         };
@@ -496,7 +510,7 @@ READ_JS = r"""
         const margin = rtl ? vw - row.right : row.left, gap = inkAcross(b).left - inkAcross(a).right;
         const [unused, loose] = [a, b].map((k) => [unusedIn(k), k]).sort((x, y) => y[0] - x[0])[0];
         const wide = gap > margin + EDGE;
-        if (wide || unused > EDGE) fault('text-tracks', `${label(a)} and ${label(b)}`, `sets their text ${px(gap)} apart, ${wide ? 'over the' : 'against a'} ${px(margin)} side margin, with ${px(unused)} of the track of ${label(loose)} unused`);
+        if (wide || unused > EDGE) fault('text-tracks', `${label(a)} and ${label(b)}`, `sets their content ${px(gap)} apart, ${wide ? 'over the' : 'against a'} ${px(margin)} side margin, with ${px(unused)} of the track of ${label(loose)} unused`);
       }
     }
   }
