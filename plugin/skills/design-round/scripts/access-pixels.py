@@ -205,8 +205,11 @@ def _inked(layer):
 
 def _solid(layer, mask):
     share = np.where(mask, layer[..., 3:].min(axis=-1), 0).astype(int)
-    near = _slide(np.pad(share, STROKE_REACH), 2 * STROKE_REACH + 1, np.maximum)
-    return mask & (share >= near.astype(int) - ROUNDING)
+    return mask & (share >= _stroke_max(share).astype(int) - ROUNDING)
+
+
+def _stroke_max(values):
+    return _slide(np.pad(values, STROKE_REACH), 2 * STROKE_REACH + 1, np.maximum)
 
 
 def _paired(a, b, f):
@@ -275,15 +278,20 @@ def covered_reading(drawn, lifted, text, floors):
         now, clear = window(drawn[1], rect), window(lifted[1], rect)
         glyphs = _inked(clear) & ~_strokes(lifted[0], rect, rgb)
         share, full = now[..., 3:].astype(int), clear[..., 3:].astype(int)
-        washed = glyphs & ((full - share).max(axis=-1) > PAINT_NOISE)
+        solid = _solid(clear, glyphs)
+        ratio = share.sum(axis=-1) / np.maximum(full.sum(axis=-1), 1)
+        near = _stroke_max(np.where(solid, ratio, 0))
+        loss = full.max(axis=-1)
+        washed = solid & ((1 - near) * loss > PAINT_NOISE)
         visible = glyphs & _inked(now)
         washed_any = washed_any or bool(washed.any())
         shows = shows or bool(visible.any())
-        read = _solid(clear, glyphs) & washed & visible
-        through = share[read].sum(axis=-1) / np.maximum(full[read].sum(axis=-1), 1)
+        read = solid & visible & ((near - ratio) * loss <= PAINT_NOISE)
+        through = np.where(washed, np.minimum(near, 1), 1)[read]
         under = window(drawn[0], rect)[read].astype(float)
         ground = window(lifted[0], rect)[read].astype(float)
-        seen.append(under + np.minimum(through, 1)[:, None] * alpha * (rgb - ground))
+        drawn_as = under + through[:, None] * alpha * (rgb - ground)
+        seen.append(np.clip(drawn_as, 0, 255))
         behind.append(under)
     if not washed_any:
         return None

@@ -480,12 +480,15 @@ class Arithmetic(unittest.TestCase):
         ink = maths._inked(maths.ink_layer(back, black, white))
         self.assertEqual(np.argwhere(ink).tolist(), [[5, 11]])
 
-    def covered(self, drawn, lifted):
-        def side(pixels):
+    def covered(self, drawn, lifted, under=()):
+        def side(pixels, dark=()):
             layer = np.zeros((20, 40, 6), np.uint8)
             for at, (black, share) in pixels.items():
                 layer[at][:3], layer[at][3:] = black, share
-            return solid(255), layer
+            shot = solid(255)
+            for at in dark:
+                shot[at] = 0
+            return shot, layer
 
         text = {
             "subject": "p",
@@ -495,13 +498,13 @@ class Arithmetic(unittest.TestCase):
             "weight": 400,
             "rects": [[0, 0, 40, 20]],
         }
-        return maths.covered_reading(side(drawn), side(lifted), text, FLOORS)
+        return maths.covered_reading(side(drawn, under), side(lifted), text, FLOORS)
 
     def test_a_washed_text_is_read_at_the_share_of_its_colour_that_gets_through_1048(
         self,
     ):
         lifted = {(5, 10): (0, 127), (5, 11): (100, 40)}
-        fault = self.covered({(5, 10): (128, 64), (5, 11): (200, 12)}, lifted)[0]
+        fault = self.covered({(5, 10): (128, 64), (5, 11): (200, 38)}, lifted)[0]
         self.assertIn("(#bfbfbf text", fault)
 
     def test_a_text_lifting_the_box_leaves_unchanged_is_left_to_its_first_reading_1048(
@@ -510,6 +513,21 @@ class Arithmetic(unittest.TestCase):
         glyph = {(5, 10): (0, 127)}
         self.assertIsNone(self.covered(glyph, glyph))
         self.assertIsNone(self.covered({}, {}))
+
+    def test_a_text_partly_hidden_is_judged_on_what_still_shows_1048(self):
+        lifted = {(5, 10): (0, 127), (5, 30): (0, 127)}
+        fault = self.covered({(5, 10): (0, 127), (5, 30): (0, 0)}, lifted)[0]
+        self.assertIn("(#808080 text", fault)
+
+    def test_a_pixel_something_solid_crosses_is_left_out_of_a_washed_stroke_1048(self):
+        lifted = {(5, 10): (0, 127), (5, 11): (0, 127)}
+        drawn = {(5, 10): (0, 100), (5, 11): (0, 20)}
+        fault = self.covered(drawn, lifted, under=[(5, 11)])[0]
+        self.assertIn("against #ffffff", fault)
+
+    def test_the_antialiased_edge_of_a_box_over_part_of_a_stroke_is_no_wash_1048(self):
+        lifted = {(5, 10): (0, 127), (5, 11): (0, 127)}
+        self.assertIsNone(self.covered({(5, 10): (0, 127), (5, 11): (0, 40)}, lifted))
 
     def test_text_too_faint_to_clear_paint_noise_is_unmeasured_876(self):
         shot, ink = solid(255), np.zeros((20, 40), dtype=bool)
