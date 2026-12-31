@@ -28,10 +28,22 @@ starting with # are skipped.
 A page may change by itself. Where the reveal, persist, release, single-key,
 space or expanded check would report a miss or a review, the page is first
 opened afresh and watched with no input, and the input repeated on fresh
-pages: a change that does not come again, or that the page makes too, is not
-reported, space apart, which listens for its player to play or pause.
-reveal, persist and release say a part the page changes itself is not
-judged, and release says so of a failed undo while any of the page changes.
+pages: a change that does not come again is not reported, nor, for reveal and
+persist, one the page makes too; space apart, which listens for its player to
+play or pause.
+reveal and persist say a part the page changes itself is not judged, and
+release says so of a failed undo while any of the page changes.
+
+Where single-key, release or expanded finds a change the page also makes, the
+input is repeated on held pages instead: what the page had queued (timeouts,
+intervals, animation and idle callbacks, posted tasks) does nothing, its
+running animations are paused, and what the input queues still runs. Where
+the page changes even so (a worker, a socket) and the input's change does not
+come again, or the change keeps coming after the input (it started the page's
+loop again), it is not judged. Not caught: an input that only sets a flag the
+page's own loop reads, on a part the page also changes; and a panel the page
+also shows and hides faster than about every 1.2 s, which can be open as
+expanded starts, so that no button is seen to show it.
 
   reveal          what resting the pointer on a part draws is drawn too when
                   the part, or the first focusable part inside it, takes
@@ -645,6 +657,34 @@ def guard(context, start):
     context.route(lambda url: _off_site(start, url), answer)
 
 
+def _watched(page):
+    page.evaluate("() => { __st.watch(); __st.mark(); }")
+    page.wait_for_timeout(WATCH_MS)
+    return frozenset(
+        page.evaluate(
+            "() => [...__st.keyed().map(([key]) => key), ...__st.revealed().map(__st.stable)]"
+        )
+    )
+
+
+def _under(changes, path):
+    return any(
+        at == path or at.startswith(path + " > ")
+        for at in (key.split("\t")[1] if "\t" in key else key for key in changes)
+    )
+
+
+def _same_key(key, _what, changes):
+    return key in changes
+
+
+def _same_panel(_key, lost, changes):
+    return _under(changes, lost.path)
+
+
+Lost = collections.namedtuple("Lost", "was now path")
+
+
 class Run:
     def __init__(self, browser, url, *, parts, absent, handover, timeout):
         self.browser = browser
@@ -654,35 +694,48 @@ class Run:
         self.handover = handover
         self.timeout = timeout
         self.devtools = browser.new_browser_cdp_session()
-        self._own = None
+        self._own = {}
+        self.holding = set()
+        self.unsure = False
 
-    def own(self):
-        if self._own is None:
-            with self.page() as page:
-                page.evaluate("() => { __st.watch(); __st.mark(); }")
-                page.wait_for_timeout(WATCH_MS)
-                self._own = frozenset(
-                    page.evaluate(
-                        "() => [...__st.keyed().map(([key]) => key), ...__st.revealed().map(__st.stable)]"
-                    )
-                )
-        return self._own
+    def own(self, hold=False):
+        if hold not in self._own:
+            with self.page(hold=hold) as page:
+                self._own[hold] = _watched(page)
+        return self._own[hold]
 
     def changes_itself(self, path):
-        return any(
-            at == path or at.startswith(path + " > ")
-            for at in (key.split("\t")[1] if "\t" in key else key for key in self.own())
-        )
+        return _under(self.own(), path)
 
-    def held(self, found, again):
+    def repeats(self, found, again, restarts=None):
+        hold = restarts is not None
         for _ in range(REPEATS):
             if not found:
                 break
-            own = self.own()
-            with self.page(hover_sheets=True) as page:
+            own = self.own(hold)
+            with self.page(hover_sheets=True, hold=hold) as page:
                 now = again(page, own)
-            found = {key: what for key, what in now.items() if key in found}
+                found = {key: what for key, what in now.items() if key in found}
+                if hold and found:
+                    after = _watched(page)
+                    going = {k for k, w in found.items() if restarts(k, w, after)}
+                    self.unsure = self.unsure or bool(going)
+                    found = {k: w for k, w in found.items() if k not in going}
         return found
+
+    def comes_again(self, found, again, shared=None):
+        self.unsure = False
+        theirs = (
+            {k: w for k, w in found.items() if shared(k, w, self.own())}
+            if shared
+            else {}
+        )
+        kept = self.repeats({k: w for k, w in found.items() if k not in theirs}, again)
+        if theirs:
+            still = self.repeats(theirs, again, restarts=shared)
+            kept.update(still)
+            self.unsure = not kept and (self.unsure or bool(self.own(hold=True)))
+        return {key: kept[key] for key in found if key in kept}
 
     def tabs(self):
         # Playwright reports a tab once its first response loads, Chromium as it opens:
@@ -694,7 +747,7 @@ class Run:
         return self.tabs() - tabs
 
     @contextlib.contextmanager
-    def page(self, url=None, *, hover_sheets=False, **cond):
+    def page(self, url=None, *, hover_sheets=False, hold=False, **cond):
         with conditions.open_page(
             self.browser,
             url or self.url,
@@ -707,9 +760,15 @@ class Run:
             page.set_default_navigation_timeout(self.timeout)
             guard(page.context, self.url)
             pointer.settle(page)
+            if hold:
+                self.holding.add(page)
+                pointer.hold(page)
             if hover_sheets:
                 stash_sheets(page)
-            yield page
+            try:
+                yield page
+            finally:
+                self.holding.discard(page)
 
     def part(self, line, ans):
         name = line.value["part"]
@@ -785,6 +844,8 @@ def reload(run, page):
         expected(exc, "the page was leaving, so it is opened again")
         page.goto(run.url)
     pointer.settle(page)
+    if page in run.holding:
+        pointer.hold(page)
 
 
 def gone(page, url0):
@@ -936,7 +997,7 @@ def check_reveal(run, line, ans):
                 faults, paths = _reveal_faults(page, el)
                 if not paths:
                     continue
-                kept = run.held(
+                kept = run.comes_again(
                     faults,
                     at_path(at["path"], lambda *a: _reveal_faults(*a)[0]),
                 )
@@ -1007,7 +1068,7 @@ def check_persist(run, line, ans):
                 faults = _persist_faults(run, page, el, ms)
                 if faults is None:
                     continue
-                kept = run.held(
+                kept = run.comes_again(
                     faults,
                     at_path(
                         at["path"],
@@ -1623,10 +1684,12 @@ def check_release(run, line, ans):
                 if acted:
                     undone = undo is not None and _undoes(page, undo, was)
                     shown = None if undo is None or undone else describe(page, undo)
-                    kept = run.held(acted, at_path(at["path"], pressed))
+                    kept = run.comes_again(
+                        acted, at_path(at["path"], pressed), _same_key
+                    )
                     said = f"acts on the press, before release: {'; '.join(list(dict.fromkeys(kept.values()))[:3])}"
                     if not kept:
-                        if run.changes_itself(at["path"]):
+                        if run.unsure:
                             ans.unjudged(line, at, OWN)
                     elif undo is None:
                         ans.miss(line, at, said)
@@ -1711,7 +1774,9 @@ def check_single_key(run, line, ans):
             acted, at = _press_key(run, page, key)
             if not acted:
                 continue
-            kept = run.held(acted, again)
+            kept = run.comes_again(acted, again, _same_key)
+            if run.unsure:
+                ans.unjudged(line, at, f"the key {key!r}: {OWN}")
             if "left" in kept:
                 ans.miss(line, None, f"the key {key!r} loads another page")
                 page.goto(run.url)
@@ -1825,7 +1890,9 @@ def check_space(run, line, ans):
             def again(fresh, _own):
                 return elsewhere(fresh, [m for m, _ in _players(fresh, sel)])
 
-            for at in run.held(elsewhere(page, [m for m, _ in pairs]), again).values():
+            for at in run.comes_again(
+                elsewhere(page, [m for m, _ in pairs]), again
+            ).values():
                 ans.miss(line, at, "Space with focus elsewhere plays or pauses it")
     if sel is None and line.value["part"] not in run.absent and not pairs:
         ans.unjudged(
@@ -3316,10 +3383,10 @@ PANELS_JS = """(els) => els.flatMap(function parts(e) {
     ? [...e.children].filter(__st.drawn).flatMap(parts) : [e];
 }).filter((e) => __st.text(e) && !e.closest(__st.DIALOGS)
   && !__st.liveOf(e) && !e.closest('[role=tooltip]'))"""
-LOST_JS = """([panels, beside, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text }) => {
+LOST_JS = """([panels, beside, fresh]) => panels.filter(({ el }) => !__st.drawn(el)).flatMap(({ el, parent, text, path }) => {
   const there = fresh.filter((e) => e.parentElement === parent);
   if (there.some((e) => __st.text(e) === text)) return [];
-  return [[__st.describe(el), __st.describe(there.find((e) => !beside.get(parent)?.has(__st.text(e))))]];
+  return [[__st.describe(el), __st.describe(there.find((e) => !beside.get(parent)?.has(__st.text(e)))), path]];
 })"""
 
 
@@ -3333,7 +3400,7 @@ def _lost_panels(page, button, shown, skip=frozenset()):
     if not panels:
         return {}
     before = page.evaluate_handle(
-        "(els) => els.map((el) => ({ el, parent: el.parentElement, text: __st.text(el) }))",
+        "(els) => els.map((el) => ({ el, parent: el.parentElement, text: __st.text(el), path: __st.stable(el) }))",
         panels,
     )
     beside = page.evaluate_handle("() => __st.textsByParent()")
@@ -3341,8 +3408,8 @@ def _lost_panels(page, button, shown, skip=frozenset()):
     pointer.click(page, button)
     fresh = elements(page, PANELS_JS, elements(page, "() => __st.revealed()"))
     lost = {}
-    for was, now in page.evaluate(LOST_JS, [before, beside, fresh]):
-        lost.setdefault("hidden" if now is None else "moved", (was, now))
+    for was, now, path in page.evaluate(LOST_JS, [before, beside, fresh]):
+        lost.setdefault("hidden" if now is None else "moved", Lost(was, now, path))
     return lost
 
 
@@ -3401,15 +3468,17 @@ def check_expanded(run, line, ans):
                 done = tried(run, fresh, i, after=after, **steps)
                 return done[2] if done else {}
 
-            kept = run.held(lost, again)
+            kept = run.comes_again(lost, again, _same_panel)
+            if run.unsure:
+                ans.unjudged(line, at, OWN)
             if "hidden" in kept:
                 ans.miss(
                     line,
                     at,
-                    f"shows and hides {kept['hidden'][0]} with no aria-expanded",
+                    f"shows and hides {kept['hidden'].was} with no aria-expanded",
                 )
             elif kept:
-                was, now = kept["moved"]
+                was, now, _ = kept["moved"]
                 ans.review(
                     line,
                     at,

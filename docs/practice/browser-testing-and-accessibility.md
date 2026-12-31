@@ -64,6 +64,7 @@ Researched: 2026-11-13
 - Research: #462.
 
 - A check that blames an input for a change is run beside the page's own changes: a page of correct controls with one late arrival and one repeated swap takes the answers it takes still. Watch the page with no input, repeat the input on a fresh page, and report only what comes again and the page does not do itself (measured, #1067) [unverified].
+- Where the change is one the page makes too, repeat the input on a held page: what the page had queued does nothing, its animations are paused, and what the input queues still runs. A change the page does not make keeps the repeat on a running page, since an input acting through the page's own loop shows nothing while held. Only a check that blames an input for acting can take the hold: one that blames it for doing nothing can be failed by the hold itself (measured, #1070) [unverified].
 - A media element's `play` and `pause` events tell that a key turned it, where its `paused` read after a wait does not: a short sound can end first (measured, #1067) [unverified].
 - Playwright's `clock.run_for` runs each frame's timers side by side, so a page can leave before a frame's earlier timer fires; stop the clock short of the leave (measured, #1067) [standard or field body, for the tool's own behaviour].
 - Research: #1067.
