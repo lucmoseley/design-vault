@@ -153,6 +153,13 @@ Record: `vault.list-marker`.
 - **Trade-off.** A plain marker gives no hint of each item's kind; an icon list does, at the cost of icons to choose and keep consistent.
 - **Clash.** `vault.list-markup` sets the list's markup and that bullets are never typed; this record sets only the marker's shape. The House DNA `never` line on emoji bullets says the same.
 
+### A tag beside a name
+
+Record: `vault.tag-emphasis`.
+
+- **Why.** A tag is secondary information, and size, colour, weight and an enclosing box each pull the eye, so holding the text size alone lets a heavy filled pill lead the row (NN/g 2021).
+- **Trade-off.** A quiet tag is easier to miss; where visitors scan the list for the status, it may stand out by colour or fill.
+
 ## Interaction
 
 **Tint and links.** The nearer the body text's tint sits to the link's hue, the less colour can mark a link, which is why `vault.link-style` leans on the underline wherever the text is tinted.

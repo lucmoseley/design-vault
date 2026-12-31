@@ -317,6 +317,21 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - ledger: LAY-88
 - status: live
 
+### vault.row-value-alignment
+- applies-when: web-surface; every list row that sets a value at its right-hand side
+- question: Does each right-hand value line up with what it describes: one about the whole row sharing the vertical alignment of the row's other right-hand marks, such as its arrow (centred in one-line and two-line rows, at the top in longer ones), and one paired with a single line sitting on that line's baseline?
+- answered-by: whole-page
+- writes: row value alignment
+- yields-to: level 2
+- source: Flutter `ListTileTitleAlignment.threeLine`, trailing marks centred unless the tile has three lines; Apple Human Interface Guidelines, Layout, "People assume that aligned items are related to each other"; W3C CSS Inline Layout 3 on matching alphabetic baselines; the founder's correction of 22 Dec 2026 (#991); strength: design-system guidance
+- era: timeless
+- owner: vault
+- stage: treatment
+- target: Give a right-hand value about the whole row the arrow's vertical alignment (centred in rows of one or two lines, top in longer ones), and set one paired with a single line on that line's baseline.
+- reasons: design-critique/references/alignment-and-width.md#a-value-at-the-end-of-a-row
+- ledger: none
+- status: live
+
 ### vault.pane-top-line
 - applies-when: web-surface; panes, or sections of a page grid, side by side; not an app's navigation rail, and not the rows inside sibling cards, which `vault.card-alignment` judges
 - question: Where panes or page-grid sections sit side by side, does each start on a shared top line with the content it goes with, a page title that serves both spanning the two above them, so that none starts level with such a title inside its neighbour while that content starts lower, a heading that labels only its own column being no such title?
