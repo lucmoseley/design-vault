@@ -281,6 +281,30 @@ class RunBrowser(unittest.TestCase):
         _, _, err = self.exits(raises(runner.PageTimeoutError("decode")))
         self.assertEqual(err, "timed out after 5000ms: decode\n")
 
+    def test_995_a_refusal_names_the_script_line_it_was_raised_under(self):
+        def defined(name, source):
+            names = {}
+            path = os.path.join(runner.HERE, name)
+            exec(compile(source, path, "exec"), names)
+            return names["call"]
+
+        def capture():
+            raise ValueError("Unable to capture screenshot")
+
+        shot = defined("page-shot.py", "def call(f):\n    f()\n")
+        draw = defined("check-x.py", "def call(f, g):\n    f(g)\n")
+
+        def refuses():
+            try:
+                draw(shot, capture)
+            except ValueError as exc:
+                raise runner.RefusedError("mark.svg: refused") from exc
+
+        _, _, err = self.exits(refuses)
+        self.assertEqual(
+            err, "the browser could not draw mark.svg: refused (at check-x.py:2)\n"
+        )
+
     def test_an_unmeasurable_page_prints_its_reasons_between_the_two_lines_on_stdout(
         self,
     ):
@@ -527,6 +551,13 @@ class HungCalls(unittest.TestCase):
 
         call = {}
         self.assert_renderer_died(work, call, "Page.screenshot")
+
+    def test_995_a_launched_browser_takes_screenshots_the_waiting_way(self):
+        with runner.chromium():
+            (pid,) = proc_tree.browsers_under(os.getpid())
+            args = proc_tree.process_args(pid)
+        self.assertIn("--headless", " ".join(args))
+        self.assertNotIn("CDPScreenshotNewSurface", " ".join(args))
 
     def test_984_a_persistent_browser_slow_to_launch_is_left_to_finish(self):
         def work():

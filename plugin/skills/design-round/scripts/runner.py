@@ -25,6 +25,10 @@ import browser_room  # noqa: E402
 import crash_exit  # noqa: E402
 import proc_tree  # noqa: E402
 
+# Playwright's default CDPScreenshotNewSurface copies a frame without waiting for it to be drawn,
+# and on a busy machine Chromium refuses the capture: https://issues.chromium.org/issues/590196353
+os.environ["PLAYWRIGHT_LEGACY_SCREENSHOT"] = "1"
+
 PLAY_TIMEOUT_MS = 60000  # guess, #141
 LOAD_TIMEOUT_MS = 30000  # measured: Playwright's own default, #141
 UNTIMED_CALLS = frozenset(
@@ -636,6 +640,16 @@ def _spread(browser, items, work, *, jobs, args, tick, unit, queued):
     return got
 
 
+def call_site(exc):
+    frames = [
+        f"{os.path.basename(f.filename)}:{f.lineno}"
+        for f in traceback.extract_tb(exc and exc.__traceback__)
+        if os.path.dirname(f.filename) == HERE
+        and os.path.basename(f.filename) != "page-shot.py"
+    ]
+    return f" (at {frames[-1]})" if frames else ""
+
+
 def run_browser(work, timeout, url=None, unmeasurable=None):
     try:
         return work(), None
@@ -649,10 +663,9 @@ def run_browser(work, timeout, url=None, unmeasurable=None):
         )
         return None, 3
     except RefusedError as exc:
+        what = f"load {url}:" if url else "draw"
         print(
-            f"the browser could not load {url}: {exc}"
-            if url
-            else f"the browser could not draw {exc}",
+            f"the browser could not {what} {exc}{call_site(exc.__cause__)}",
             file=sys.stderr,
         )
         return None, 5
