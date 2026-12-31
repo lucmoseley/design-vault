@@ -642,7 +642,7 @@ class Named(Round):
 
     def test_a_shot_missing_before_the_fix_is_said(self):
         self.write(
-            f"gate/plain-round.json",
+            "gate/plain-round.json",
             PLAIN
             | {
                 "candidates": {NAME: [f"{NAME}/shots/art.png", f"{NAME}/shots/new.png"]}
