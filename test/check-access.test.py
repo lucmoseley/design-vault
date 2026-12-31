@@ -195,6 +195,10 @@ def tearDownModule():
     SCRATCH.cleanup()
 
 
+def inked(layer):
+    return (layer[..., 3:] > maths.PAINT_NOISE).any(axis=-1)
+
+
 def solid(rgb, w=40, h=20):
     return np.full((h, w, 3), rgb, dtype=np.uint8)
 
@@ -466,18 +470,14 @@ class Arithmetic(unittest.TestCase):
     def test_glyphs_are_the_pixels_black_and_white_text_differ_on(self):
         back, black, white = solid(255), solid(255), solid(255)
         black[5, 10] = 0
-        self.assertEqual(
-            int(maths._inked(maths.ink_layer(back, black, white)).sum()), 1
-        )
-        self.assertTrue(
-            maths._inked(maths.ink_layer(back, black, solid(255, h=21))).all()
-        )
+        self.assertEqual(int(inked(maths.ink_layer(back, black, white)).sum()), 1)
+        self.assertTrue(inked(maths.ink_layer(back, black, solid(255, h=21))).all())
 
     def test_a_pixel_within_paint_noise_is_not_a_glyph_876(self):
         back, black, white = solid(40), solid(40), solid(40)
         black[5, 10] = 40 + maths.PAINT_NOISE
         black[5, 11] = 40 + maths.PAINT_NOISE + 1
-        ink = maths._inked(maths.ink_layer(back, black, white))
+        ink = inked(maths.ink_layer(back, black, white))
         self.assertEqual(np.argwhere(ink).tolist(), [[5, 11]])
 
     def covered(self, drawn, lifted, under=()):
@@ -513,6 +513,47 @@ class Arithmetic(unittest.TestCase):
         glyph = {(5, 10): (0, 127)}
         self.assertIsNone(self.covered(glyph, glyph))
         self.assertIsNone(self.covered({}, {}))
+
+    def test_a_phase_nothing_washes_is_still_read_beside_a_washed_one_1048(self):
+        def shots(back, black, share):
+            layer = np.zeros((20, 40, 6), np.uint8)
+            layer[5, 10, :3], layer[5, 10, 3:] = black, share
+            return solid(back), layer
+
+        washed, plain = shots(255, 0, 100), shots(60, 0, 127)
+        clear = shots(255, 0, 127)
+        text = {
+            "subject": "p",
+            "color": [0, 0, 0, 1],
+            "cover": "div",
+            "why": None,
+            "under": None,
+            "size": 16,
+            "weight": 400,
+            "rects": [[0, 0, 40, 20]],
+            "over": [(0.0, washed, clear), (0.5, plain, plain)],
+        }
+        phased = [
+            (p, types.SimpleNamespace(shot=s[0], ink=s[1], clear=None, held=()))
+            for p, s in ((0.0, washed), (0.5, plain))
+        ]
+        fault = maths.shots_reading(text, phased, FLOORS)[0]
+        self.assertIn("against #3c3c3c", fault)
+
+    def test_a_covered_text_on_a_page_that_changes_size_cannot_be_measured_1048(
+        self,
+    ):
+        both = [types.SimpleNamespace(sizes=[(h, 40)]) for h in (20, 21)]
+        text = {"cover": "div", "why": None, "under": None}
+        siblings.load(SCRIPTS, "check-access.py").pair_up(text, [(None, both)])
+        self.assertIn("lies under div on a page whose size changes", text["why"])
+
+    def test_a_washed_text_with_no_solid_stroke_showing_cannot_be_measured_1048(
+        self,
+    ):
+        lifted = {(5, 10): (0, 127), (5, 11): (0, 40)}
+        why = self.covered({(5, 10): (0, 0), (5, 11): (0, 20)}, lifted)[1]
+        self.assertIn("lies under div", why)
 
     def test_a_text_partly_hidden_is_judged_on_what_still_shows_1048(self):
         lifted = {(5, 10): (0, 127), (5, 30): (0, 127)}
@@ -579,7 +620,7 @@ class Arithmetic(unittest.TestCase):
             )
         ink = maths.ink_layer(kept, kept, kept)
         self.assertEqual(ink.shape, (90, 60, 6))
-        self.assertFalse(maths._inked(maths.window(ink, text)).any())
+        self.assertFalse(inked(maths.window(ink, text)).any())
         with self.assertRaises(LookupError):
             maths.window(kept, [0, 50, 10, 60])
 
@@ -2485,6 +2526,10 @@ class Questions(unittest.TestCase):
         for name, exits in (("modal", 1), ("modal-aria", 0)):
             with self.subTest(name):
                 self.assertEqual(DONE[name][0], exits, DONE[name][1])
+                self.assertEqual(
+                    DONE[name][3]["answers"]["vault.skip-link"]["answer"],
+                    "fail" if exits else "pass",
+                )
                 contrast = DONE[name][3]["answers"]["vault.contrast"]
                 self.assertEqual(
                     (contrast["answer"], contrast["unmeasured"]),

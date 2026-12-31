@@ -1786,11 +1786,19 @@ def lies_over(page, texts, barred):
 
     pairs = [(phase, pair()) for phase in prelude.held_phases(page)] or [(None, pair())]
     for text in over:
-        text["over"] = [
-            (phase, *(s.clear if text["under"] else (s.shot, s.ink) for s in both))
-            for phase, both in pairs
-            if len({size for s in both for size in s.sizes}) == 1
-        ]
+        pair_up(text, pairs)
+
+
+def pair_up(text, pairs):
+    if any(len({size for s in both for size in s.sizes}) > 1 for _, both in pairs):
+        text["why"] = (
+            f"lies under {text['cover']} on a page whose size changes between shots"
+        )
+        return
+    text["over"] = [
+        (phase, *(s.clear if text["under"] else (s.shot, s.ink) for s in both))
+        for phase, both in pairs
+    ]
 
 
 def phased_shots(page, texts, barred):
