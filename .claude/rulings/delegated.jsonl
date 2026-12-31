@@ -201,4 +201,5 @@
 {"id":"R1047-1","issue":1047,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1047#issuecomment-8260824220","governs":["test/fixtures/flow/tier01-clean.html"]}
 {"id":"R1044-1","issue":1044,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1044#issuecomment-8260957600","governs":[]}
 {"id":"R1048-1","issue":1048,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1048#issuecomment-8261459874","governs":[]}
+{"id":"R1048-2","issue":1048,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1048#issuecomment-8265498119","governs":["plugin/skills/design-round/scripts/access-pixels.py"]}
 {"id":"R1069-1","issue":1069,"comment":"https://github.com/lucmoseley/design-vault-tracker/issues/1069#issuecomment-8265134959","governs":[]}

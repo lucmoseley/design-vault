@@ -37,8 +37,9 @@ measure. It measures each question at both:
   a box over it dims, a veil or wash, shown by shooting it again with the box
   lifted off, is read at the share of its colour that gets through; where none
   of its glyphs show it is listed under cannot measure, naming the box, for a
-  critic to look. Text behind a shown [aria-modal=true] is read without this,
-  as is text behind an open dialog, which no hit test reaches. On a
+  critic to look. Text that moves between those shots, text whose box meets
+  another text's, and text behind a shown [aria-modal=true] are read without
+  this, as is text behind an open modal dialog, which no hit test reaches. On a
   page whose size changes between those shots, even when they are taken
   again, each text's whole box is read, and a note says so. A
   line in the text's own colour crossing it, up to 3 px thick, such as a rule
@@ -664,7 +665,7 @@ LIES_OVER_JS = (
           const bar = barOf(hit, el);
           if (bar && cleared[i] && window.__bars.includes(bar)) continue;
           const name = (p) => (bar ? label(bar) : label(hit, p));
-          if (!hit.contains(el)) lift([hit, 'data-vault-over'], name(), paints(hit));
+          if (!hit.contains(el) && (paints(hit) || !window.__texts.some((t) => hit.contains(t.el)))) lift([hit, 'data-vault-over'], name(), paints(hit));
           for (const p of ['::before', '::after']) {
             const s = getComputedStyle(hit, p);
             if (!/^(none|normal)$/.test(s.content) && !generated(hit, p)) lift([hit, `data-vault-${p.slice(2)}`], name(p), paint(s));
@@ -680,6 +681,12 @@ LIES_OVER_JS = (
 }
 """
 )
+
+COVER_TEXT_CSS = """
+:is([data-vault-over], [data-vault-over] *), :is([data-vault-over], [data-vault-over] *)::before,
+:is([data-vault-over], [data-vault-over] *)::after, [data-vault-before]::before, [data-vault-after]::after
+{ -webkit-text-fill-color: transparent !important }
+"""
 
 LIFT_CSS = (
     "[data-vault-over], [data-vault-before]::before, [data-vault-after]::after "
@@ -1775,30 +1782,39 @@ def lies_over(page, texts, barred):
     )
     for text, cover in zip(texts, covers, strict=True):
         text["cover"] = cover
-    over = [t for t in texts if t["cover"] and not t["why"]]
+    over = [
+        t
+        for t in texts
+        if t["cover"] and not t["why"] and not maths.overlapped(t, texts)
+    ]
     if not over:
         return
 
-    def pair():
-        drawn = screenshot(page, over, [], barred, recheck=False)
+    def shoot():
+        return screenshot(page, over, [], barred, recheck=False)
+
+    def trio():
+        drawn = shoot()
         with sheets.held_css(page, LIFT_CSS):
-            return drawn, screenshot(page, over, [], barred, recheck=False)
+            lifted = shoot()
+        return drawn, lifted, shoot()
 
-    pairs = [(phase, pair()) for phase in prelude.held_phases(page)] or [(None, pair())]
+    with sheets.held_css(page, COVER_TEXT_CSS):
+        trios = [(p, trio()) for p in prelude.held_phases(page)] or [(None, trio())]
     for text in over:
-        pair_up(text, pairs)
+        pair_up(text, trios)
 
 
-def pair_up(text, pairs):
-    if any(len({size for s in both for size in s.sizes}) > 1 for _, both in pairs):
-        text["why"] = (
-            f"lies under {text['cover']} on a page whose size changes between shots"
-        )
+def pair_up(text, trios):
+    if any(len({size for s in shots for size in s.sizes}) > 1 for _, shots in trios):
+        text["resized"] = True
         return
-    text["over"] = [
-        (phase, *(s.clear if text["under"] else (s.shot, s.ink) for s in both))
-        for phase, both in pairs
+    read = [
+        (phase, [s.clear if text["under"] else (s.shot, s.ink) for s in shots])
+        for phase, shots in trios
     ]
+    if all(maths.same_ink(text, drawn, again) for _, (drawn, _, again) in read):
+        text["over"] = [(phase, drawn, lifted) for phase, (drawn, lifted, _) in read]
 
 
 def phased_shots(page, texts, barred):

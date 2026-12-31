@@ -15,7 +15,8 @@
   .card a { color: #222 }
   .card a::after { content: ""; position: absolute; inset: 0 }
   .stretched::after { content: ""; position: absolute; inset: 0 }
-  main { display: flow-root; height: 3000px }
+  main { position: relative; display: flow-root; height: 3000px }
+  .over-main { position: absolute; top: 0; right: 0 }
   .barred { position: absolute; top: calc(100vh - 44px); left: 16px }
   .bar { position: fixed; bottom: 0; left: 0; right: 0; height: 96px; background: #0a3542 }
   .low .veil { position: static; grid-area: 1 / 1 }
@@ -31,6 +32,12 @@
   .drawer { position: fixed; top: 0; right: 100%; width: 200px; height: 100px; background: #fff }
   .thin { font: 300 12px/2 sans-serif; color: #767676 }
   .low { position: absolute; top: 2400px; left: 16px; right: 16px }
+  .fill { position: relative; isolation: isolate; color: #fff; padding: 0 16px }
+  .fill::before { content: ""; position: absolute; inset: 0; background: #14532d; z-index: -1 }
+  .dim { background: rgba(0, 0, 0, .06) }
+  .yellow { background: #ffe600; mix-blend-mode: multiply }
+  .tint { color: #595959; font-size: 16px }
+  .off button { position: absolute; inset: 0; width: 100%; border: 0; background: #ffe; color: #222; font: inherit; text-align: left; padding: 0 }
 </style>
 <main>
   <section><p class="boxed">Washed by a box</p><div class="veil nine"></div></section>
@@ -43,10 +50,14 @@
   <section><p class="mid">Under a faint film</p><p class="emoji">&#127881;</p><div class="veil film"></div></section>
   <section><p class="gen"></p><div class="veil nine"></div></section>
   <section class="behind-bar"><p class="buried">Buried</p><div class="veil full"></div></section>
+  <section><p class="fill">White on its own fill</p><div class="veil dim"></div></section>
+  <section><p class="tint">Under a yellow multiply</p><div class="veil yellow"></div></section>
+  <section class="off"><p class="under-off">Behind a button that is off</p><button disabled>Sold out for these dates</button></section>
   <ul><li>A bulleted line beside its dot</li></ul>
   <p class="barred">&#127881;</p>
   <section class="low"><p class="below">Washed below the fold</p><div class="veil nine"></div></section>
 </main>
+<header class="over-main">A header over the page</header>
 <div class="drawer" role="dialog" aria-modal="true" aria-label="Menu"></div>
 <div class="bar"></div>
 </html>

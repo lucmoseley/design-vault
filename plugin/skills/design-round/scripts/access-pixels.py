@@ -32,7 +32,7 @@ BLEND_PX = 1
 # guess, #164; one pixel beside a glyph drew 7 apart in two shots of a still page under load, #756
 PAINT_NOISE = 8
 # guess, #1048
-ROUNDING = 1
+ROUNDING = 1  # guess, #1048 ruling:R1048-2
 # guess, #257
 OWN_COLOUR = 8
 # guess, #163
@@ -270,6 +270,24 @@ def _judged(seen, behind, text, floors):
     )
 
 
+def overlapped(text, texts):
+    return any(
+        _meet(a, b)
+        for other in texts
+        if other is not text
+        for a in text["rects"]
+        for b in other["rects"]
+    )
+
+
+def same_ink(text, first, second):
+    return all(
+        np.abs(window(first[1], r).astype(int) - window(second[1], r)).max(initial=0)
+        <= PAINT_NOISE
+        for r in text["rects"]
+    )
+
+
 def covered_reading(drawn, lifted, text, floors):
     *rgb, alpha = text["color"]
     washed_any = False
@@ -286,11 +304,11 @@ def covered_reading(drawn, lifted, text, floors):
         visible = glyphs & _inked(now)
         washed_any = washed_any or bool(washed.any())
         read = solid & visible & ((near - ratio) * loss <= PAINT_NOISE)
-        through = np.where(washed, np.minimum(near, 1), 1)[read]
         under = window(drawn[0], rect)[read].astype(float)
-        ground = window(lifted[0], rect)[read].astype(float)
-        drawn_as = under + through[:, None] * alpha * (rgb - ground)
-        seen.append(np.clip(drawn_as, 0, 255))
+        cover = np.maximum(full[read], 1)
+        through = np.minimum(share[read] / cover, 1)
+        ink = (now[..., :3][read] - under) * 255 / cover + through * rgb
+        seen.append(np.clip(under + alpha * ink, 0, 255))
         behind.append(under)
     if not washed_any:
         return None
@@ -332,7 +350,11 @@ def shots_reading(text, phased, floors):
             pixels = s.clear if text["under"] else (s.shot, s.ink)
             reading = text_reading(*pixels, text, floors, held=s.held)
         readings.append(_PhaseReading(phase, *reading))
-    return _worst_phase(readings)
+    worst = _worst_phase(readings)
+    if text.get("resized") and not worst[0]:
+        why = "on a page whose size changes between shots"
+        return None, f"{text['subject']} lies under {text['cover']} {why}", None
+    return worst
 
 
 def _worst_phase(readings):
