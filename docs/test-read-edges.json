@@ -2746,6 +2746,10 @@
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
 		],
+		"test/fixtures/parts/delegated-guard-select.html": [
+			"test/ledger-check.test.js",
+			"test/select-suites.test.js"
+		],
 		"test/fixtures/parts/delegated-guard-socket.html": [
 			"test/ledger-check.test.js",
 			"test/select-suites.test.js"
