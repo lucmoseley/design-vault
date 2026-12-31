@@ -1235,6 +1235,57 @@ class TextTracks(Spacing):
             "74 px of the track of div.cols > section:nth-of-type(2) unused", fault[2]
         )
 
+    ICON = (
+        '<svg class="ico" width="20" height="20"><circle cx="10" cy="10" r="9"/></svg>'
+    )
+    NOTE_CSS = (
+        FULL.format(32) + ".note{display:flex;gap:8px;align-items:flex-start}"
+        ".ico{flex:none;width:20px;height:20px}"
+    )
+
+    def noted(self, icon, *, first=False, last=False, rtl=False):
+        opens = f'<div class="note">{icon}<p>{self.PROSE}</p></div>'
+        ends = f'<div class="note"><p>{self.PROSE}</p>{icon}</div>'
+        pair = (ends if last else self.COLUMN) + (opens if first else self.COLUMN)
+        return f'<div class="cols"{' dir="rtl"' if rtl else ""}>{pair}</div>'
+
+    def assert_gutter(self, body, css):
+        self.verdict("pass", body, css)
+        (fault,) = self.verdict("fail", body, css.replace("gap:32px", "gap:60px"))
+        self.assertIn("60 px apart, over the 32 px side margin", fault[2])
+
+    def test_an_icon_opening_a_column_ends_the_gap_1062(self):
+        glyphed = ".ico::before{content:'\\26a0'}"
+        masked = ".ico{background:none;mask-image:linear-gradient(#000,#000)}"
+        for how, icon, css in (
+            ("svg", self.ICON, ""),
+            ("a character", '<span class="ico">&#9888;</span>', ""),
+            ("a pseudo-element", '<span class="ico"></span>', glyphed),
+            ("a mask", '<span class="ico icon"></span>', masked),
+            ("a filled box", '<span class="ico"></span>', ".ico{background:#c00}"),
+        ):
+            with self.subTest(how):
+                self.assert_gutter(self.noted(icon, first=True), self.NOTE_CSS + css)
+
+    def test_an_icon_set_in_a_columns_padding_ends_the_gap_1062(self):
+        css = ".note{position:relative;padding-left:28px}.ico{position:absolute;left:0}"
+        self.assert_gutter(self.noted(self.ICON, first=True), self.NOTE_CSS + css)
+
+    def test_an_icon_ending_a_column_ends_the_gap_and_fills_its_track_1062(self):
+        self.assert_gutter(self.noted(self.ICON, last=True), self.NOTE_CSS)
+
+    def test_icons_end_the_gap_on_a_right_to_left_page_1062(self):
+        for side in ("first", "last"):
+            with self.subTest(side):
+                body = self.noted(self.ICON, rtl=True, **{side: True})
+                self.assert_gutter(body, self.NOTE_CSS)
+
+    def test_empty_padding_still_counts_in_the_gap_1062(self):
+        body = self.noted("", first=True)
+        css = self.NOTE_CSS + ".note{padding-left:28px}"
+        (fault,) = self.verdict("fail", body, css)
+        self.assertIn("60 px apart, over the 32 px side margin", fault[2])
+
     def test_cards_show_where_their_columns_end(self):
         css = self.CAPPED + "section{border:1px solid;padding:16px}li{max-width:200px}"
         self.verdict("no match", css=css)

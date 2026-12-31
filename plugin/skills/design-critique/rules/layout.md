@@ -1009,8 +1009,8 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - status: live
 
 ### vault.text-tracks
-- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane; a row in a sideways scroller, CSS multi-column text and a subgrid's tracks are not read
-- question: In each row of text columns, is the gap from one column's text to the next's no wider than the page's side margin, and is each column's track no wider than its measure plus its indent?
+- applies-when: web-surface; each row of side-by-side columns whose content is mainly wrapping text, at every width; not boxes with a visible edge, columns of links that never wrap, tables, pictures, or text beside an image or a pane; a row in a sideways scroller, CSS multi-column text and a subgrid's tracks and a pseudo-element placed absolutely are not read
+- question: In each row of text columns, is the gap from the last thing drawn in one column (text, icon, picture or box) to the first in the next no wider than the page's side margin, and is each column's track no wider than its measure plus its indent?
 - answered-by: script
 - writes: text column track width
 - yields-to: level 2
@@ -1018,8 +1018,8 @@ Where things sit on the page: reflow across widths and the first screen. The for
 - era: timeless
 - owner: vault
 - stage: treatment
-- inputs: viewport width; each column's text box, capped by its measure, not its longest line; its indent; the margin from the viewport's edge to the row's first text
-- output: gap between two columns' text boxes ≤ side margin; track width ≤ measure + indent + the column's own end padding and border
+- inputs: viewport width; each column's text box, capped by its measure, not its longest line; its indent; each column's icons, pictures and boxes; the margin from the viewport's edge to the first thing drawn in the row
+- output: gap between two columns' text boxes, or an icon, picture or box past them, ≤ side margin; track width ≤ measure + indent + the column's own end padding and border
 - target: Size text columns to their text: pack the tracks to the measure plus indent (`repeat(auto-fit, minmax(min(100%, <measure>), max-content))` or fixed tracks, centred), add a column where one fits, or give the spare room to the outer margins; a long page of like items still fills the window, as `vault.content-width` asks.
 - script: check-layout.py <page> --out <dir> --records
 - reasons: design-critique/references/spacing-and-grid.md#gaps-between-text-columns

@@ -282,10 +282,10 @@ READ_JS = r"""
     }
   }
 
-  const icons = on('control-padding') ? iconHelpers({ logo: parts.logo, clips: layout.clips, ...args.icons }) : null;
-  if (icons) {
+  const icons = on('control-padding') || on('text-tracks') ? iconHelpers({ logo: parts.logo, clips: layout.clips, ...args.icons }) : null;
+  const drawnIcons = icons ? icons.smallDrawings().filter(drawn) : [];
+  if (on('control-padding')) {
     const v = lines['control-padding'];
-    const drawnIcons = icons.smallDrawings().filter(drawn);
     const judge = (el, what, spaces, ranges) => {
       seen.add('control-padding');
       const bad = Object.entries(spaces).filter(([side, n]) => outside(n, ...ranges[side]));
@@ -455,12 +455,21 @@ READ_JS = r"""
       const spans = /^span (\d+)/.exec(to) || /^span (\d+)/.exec(from);
       return spans ? Number(spans[1]) : Number(to) > Number(from) && Number(from) > 0 ? to - from : 1;
     };
+    const iconSet = new Set(drawnIcons);
+    const isGlyphed = (e) => !e.childNodes.length && ['::before', '::after'].some((side) => /^"\s*[^"\s]/.test(getComputedStyle(e, side).content));
+    const marksOf = once((k) => {
+      const glyphs = textNodes(k).filter((n) => !/[\p{L}\p{N}]/u.test(n.data)).flatMap((n) => rectsOf(n).map((rect) => ({ holder: n.parentElement, rect })));
+      const shapes = [...k.querySelectorAll('*')]
+        .filter((e) => drawn(e) && !e.parentElement.closest('svg') && (isPicture(e) || edged(e) || iconSet.has(e) || isGlyphed(e)))
+        .map((e) => ({ holder: e.parentElement, rect: box(e) }));
+      return glyphs.concat(shapes).filter(({ rect }) => rect.width > 0 && rect.height > 0);
+    });
     for (const p of all) {
       if (!drawn(p) || p.closest('nav, [role="navigation"]') || sideways(p)) continue;
       const kids = flowKids(p);
       if (kids.filter(textBlocksOf).length < 2) continue;
       const rtl = css(p).direction === 'rtl', endSide = rtl ? 'Left' : 'Right';
-      const textOf = (k) => union(textBlocksOf(k).map(insetByPadding));
+      const inkAcross = (k) => union([...textBlocksOf(k).map(insetByPadding), ...marksOf(k).map((m) => m.rect)]);
       const unusedIn = (k) => {
         const tracks = tracksOf(p), b = box(k), inner = insetByPadding(p);
         const from = (x) => (rtl ? inner.right - x : x - inner.left);
@@ -468,20 +477,23 @@ READ_JS = r"""
         const reached = tracks.findIndex((t) => t.end >= from(rtl ? b.left : b.right) - EDGE);
         const endTrack = tracks[Math.max(reached, first < 0 ? -1 : Math.min(first + spanOf(k), tracks.length) - 1)];
         const end = endTrack ? (rtl ? inner.right - endTrack.end : inner.left + endTrack.end) : rtl ? b.left : b.right;
-        return Math.max(0, Math.min(...textBlocksOf(k).map((block) => {
-          let room = Math.abs(end - insetByPadding(block)[endSide.toLowerCase()]);
-          for (let e = block; ; e = e.parentElement) {
+        const side = endSide.toLowerCase(), blocks = textBlocksOf(k);
+        const roomPast = (edge, holder) => {
+          let room = Math.abs(end - edge);
+          for (let e = holder; ; e = e.parentElement) {
             room -= num(css(e)[`padding${endSide}`]) + num(css(e)[`border${endSide}Width`]);
             if (e === k) return room;
           }
-        })));
+        };
+        const besideText = marksOf(k).filter((m) => blocks.some((block) => beside(m.rect, box(block))));
+        return Math.max(0, Math.min(...blocks.map((block) => roomPast(insetByPadding(block)[side], block)), ...besideText.map((m) => roomPast(m.rect[side], m.holder))));
       };
       for (const a of kids.filter(textBlocksOf)) {
         const b = rightOf(a, kids);
         if (!b || !textBlocksOf(b)) continue;
         seen.add('text-tracks');
-        const row = union(kids.filter((k) => textBlocksOf(k) && vOverlap(box(a), box(k))).map(textOf));
-        const margin = rtl ? vw - row.right : row.left, gap = textOf(b).left - textOf(a).right;
+        const row = union(kids.filter((k) => textBlocksOf(k) && vOverlap(box(a), box(k))).map(inkAcross));
+        const margin = rtl ? vw - row.right : row.left, gap = inkAcross(b).left - inkAcross(a).right;
         const [unused, loose] = [a, b].map((k) => [unusedIn(k), k]).sort((x, y) => y[0] - x[0])[0];
         const wide = gap > margin + EDGE;
         if (wide || unused > EDGE) fault('text-tracks', `${label(a)} and ${label(b)}`, `sets their text ${px(gap)} apart, ${wide ? 'over the' : 'against a'} ${px(margin)} side margin, with ${px(unused)} of the track of ${label(loose)} unused`);
