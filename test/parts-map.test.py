@@ -1,4 +1,6 @@
+import base64
 import concurrent.futures
+import hashlib
 import json
 import os
 import sys
@@ -51,8 +53,15 @@ RUNS = (
     "delegated-within",
     "delegated-back",
     "delegated-redrawn",
+    "delegated-guard",
+    "delegated-guard-buttons",
+    "delegated-guard-nested",
+    "delegated-guard-empties",
+    "delegated-guard-moves",
+    "delegated-guard-em",
+    "delegated-guard-child",
 )
-SERVED = ("held", "late", "tall", "idle-listener")
+SERVED = ("held", "late", "tall", "idle-listener", "delegated-guard-socket")
 PARALLEL = 4  # guess, #863
 REVIEWS_S = 3  # guess, #863
 SLOW_PAGE_S = 7  # guess, #863
@@ -62,6 +71,8 @@ DONE = child.Fetched(
     (*SERVED, *RUNS),
 )
 LOADS = {}
+SENT = {}
+TEXT_OPCODE = 0x1
 
 
 def setUpModule():
@@ -97,13 +108,15 @@ def check(name, folder=FIXTURES):
 
 
 def check_served(name):
-    loads, over = [], threading.Event()
+    loads, sent, over = [], [], threading.Event()
 
     class Handler(localhost.QuietFiles):
         def do_GET(self):  # noqa: N802
             if self.path == f"/{name}.html":
                 loads.append(self.path)
-            if self.path == "/reviews":
+            if self.path == "/socket":
+                self.socket()
+            elif self.path == "/reviews":
                 time.sleep(REVIEWS_S)
                 self.answer(b"Four new reviews")
             elif self.path == "/loads":
@@ -118,6 +131,23 @@ def check_served(name):
             else:
                 super().do_GET()
 
+        def socket(self):
+            # The handshake: https://www.rfc-editor.org/rfc/rfc6455#section-4.2.2
+            key = self.headers["Sec-WebSocket-Key"]
+            accept = hashlib.sha1(
+                (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").encode()
+            ).digest()
+            self.protocol_version = "HTTP/1.1"
+            self.send_response(101)
+            self.send_header("Upgrade", "websocket")
+            self.send_header("Connection", "Upgrade")
+            self.send_header("Sec-WebSocket-Accept", base64.b64encode(accept).decode())
+            self.end_headers()
+            self.close_connection = True
+            while frame := self.connection.recv(1024):
+                if frame[0] & 0x0F == TEXT_OPCODE:
+                    sent.append(frame)
+
         def answer(self, first, late=b""):
             self.send_response(200)
             self.send_header("Content-Length", str(len(first + late)))
@@ -131,6 +161,7 @@ def check_served(name):
         done = check(name, host)
         over.set()
     LOADS[name] = len(loads)
+    SENT[name] = len(sent)
     return done
 
 
@@ -470,6 +501,57 @@ class Delegated(unittest.TestCase):  # #925
             with Image.open(os.path.join(out, f"key-{width}.png")) as png:
                 drawn = {c for _, c in png.convert("RGB").getcolors(1 << 24)}
             self.assertNotIn((0, 200, 83), drawn, width)
+
+    def test_pointer_rows_behind_a_guard_on_their_list_are_parts(self):  # #1032
+        self.assertEqual(
+            self.actable("delegated-guard"),
+            {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
+        )
+
+    def test_a_button_in_a_row_behind_a_guard_fails(self):
+        code, out, err, found, _ = DONE["delegated-guard-buttons"]
+        self.assertEqual(code, 1, out + err)
+        self.assertEqual(
+            [(subject, detail.split(" (")[0]) for subject, detail, _ in faults(found)],
+            [
+                ('p2 (button, "Delete")', "is nested inside p1"),
+                ('p4 (button, "Delete")', "is nested inside p3"),
+            ],
+        )
+
+    def test_rows_behind_two_guards_are_parts_and_neither_wrapper_is(self):
+        self.assertEqual(
+            self.actable("delegated-guard-nested"),
+            {"Hostel A": True, "Hostel B": True, "Add a hostel": True},
+        )
+
+    def test_a_handler_is_stopped_on_a_pointer_row_behind_a_guard(self):
+        self.assertEqual(
+            self.actable("delegated-guard-empties"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_a_row_a_handler_moves_keeps_its_path(self):
+        self.assertEqual(
+            self.actable("delegated-guard-moves"),
+            dict.fromkeys(["Hostel A", "Hostel B", "Hostel C", "Add a hostel"], True),
+        )
+
+    def test_what_is_in_a_row_is_probed_before_its_handler_removes_it(self):
+        self.assertEqual(
+            self.actable("delegated-guard-em"), {"Save": True, "Add a hostel": True}
+        )
+
+    def test_a_child_read_from_its_wrapper_is_no_part(self):
+        self.assertEqual(
+            self.actable("delegated-guard-child"),
+            {"Beach Hostel A": True, "Add a hostel": True},
+        )
+
+    def test_a_handler_that_runs_on_sends_nothing_over_an_open_socket(self):
+        code, out, err, _, _ = DONE["delegated-guard-socket"]
+        self.assertEqual(code, 0, out + err)
+        self.assertEqual(SENT["delegated-guard-socket"], 0)
 
 
 class ClosedDetails(unittest.TestCase):  # #927
