@@ -1112,14 +1112,46 @@ class Pages(unittest.TestCase):
         self.assertEqual(written["table"], table)
         self.assertEqual(
             got["vault.carousel-timing"]["not_judged"],
-            ["carousel: no carousel part declared with a selector (--parts)"],
+            ["carousel: no carousel part declared, by selector or null (--parts)"],
         )
         self.assertEqual(
             got["vault.drag-release"]["not_judged"],
             [
-                "drag-release: no bottom-sheet or card part declared with a selector (--parts)"
+                "drag-release: no bottom-sheet or card part declared, by selector or null (--parts)"
             ],
         )
+
+    def test_a_part_declared_null_leaves_its_records_no_match_1015(self):
+        table = os.path.join(SCRATCH.name, "null.table")
+        with open(table, "w", encoding="utf8") as fh:
+            fh.write(
+                "vault.carousel-timing | carousel | "
+                + "phone under 600, at least 5 s, words per second 3, watch 30 s\n"
+            )
+            fh.write(
+                "vault.drag-release | drag-release | deceleration 0.998, slack 2\n"
+            )
+        for name, parts, drag in (
+            ("all-null", ("carousel", "bottom-sheet", "card"), "no match"),
+            ("card-undeclared", ("carousel", "bottom-sheet"), "not judged"),
+        ):
+            with self.subTest(name):
+                out = os.path.join(SCRATCH.name, name)
+                declared = os.path.join(SCRATCH.name, name + ".json")
+                with open(declared, "w", encoding="utf8") as fh:
+                    json.dump({"declared": dict.fromkeys(parts)}, fh)
+                page = os.path.join(FIXTURES, "tier01-fault.html")
+                with contextlib.redirect_stdout(io.StringIO()):
+                    flow.main(
+                        [page, "--out", out, "--records", "--table", table]
+                        + ["--parts", declared]
+                    )
+                with open(os.path.join(out, "motion.json"), encoding="utf8") as fh:
+                    got = json.load(fh)["answers"]
+                self.assertEqual(
+                    got,
+                    {"vault.carousel-timing": "no match", "vault.drag-release": drag},
+                )
 
     def test_a_cancelled_key_and_touch_scroll_fail(self):
         code, got, out = DONE["keys"]
