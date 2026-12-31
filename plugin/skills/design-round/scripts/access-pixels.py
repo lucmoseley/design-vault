@@ -32,7 +32,7 @@ BLEND_PX = 1
 # guess, #164; one pixel beside a glyph drew 7 apart in two shots of a still page under load, #756
 PAINT_NOISE = 8
 # guess, #1048
-ROUNDING = 1
+ROUNDING = 1  # guess, #1048 ruling:R1048-2
 # guess, #257
 OWN_COLOUR = 8
 # guess, #163
