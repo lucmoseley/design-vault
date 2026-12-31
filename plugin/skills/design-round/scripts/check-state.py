@@ -28,8 +28,10 @@ starting with # are skipped.
 A page may change by itself. Where the reveal, persist, release, single-key,
 space or expanded check would report a miss or a review, the page is first
 opened afresh and watched with no input, and the input repeated on fresh
-pages: only what it changes each time, and the page does not, is reported.
-Where the page's own change falls on the part judged, that part is not judged.
+pages: a change that does not come again, or that the page makes too, is not
+reported, space apart, which listens for its player to play or pause.
+reveal, persist and release say a part the page changes itself is not
+judged, and release says so of a failed undo while any of the page changes.
 
   reveal          what resting the pointer on a part draws is drawn too when
                   the part, or the first focusable part inside it, takes
@@ -229,9 +231,10 @@ TABLE = os.path.join(HERE, "check-state.table")
 ITEMS = "; "
 VIEWPORT = dict(zip(("width", "height"), conditions.DESKTOP_WINDOW, strict=True))
 LEAVE_POLL_MS = 50  # guess, #868
-WATCH_MS = 1500  # measured, #1067
-REPEATS = 2  # measured, #1067
+WATCH_MS = 1500  # measured: clears a swap every 700 ms, #1067
+REPEATS = 2  # measured: 2 clear a swap every 700 ms, #1067
 LEAVE_MARGIN_MS = 1000  # guess, #868
+STOP_SHORT_MS = 1000  # measured: warning heard in 128 of 128 runs, #1067
 VIEWS_SAID = 5  # guess, #868
 TRACK_CLICK = 0.25  # guess, #312
 TRACK_ENDS = (0.03, 0.97)  # guess, #312
@@ -391,6 +394,20 @@ TAP_JS = r"""
     }
     return ["html", ...parts].join(" > ");
   };
+  const late = new WeakSet();
+  add.call(window, "load", () => new MutationObserver((rs) => rs.forEach((r) => r.addedNodes.forEach((n) => late.add(n))))
+    .observe(document, { subtree: true, childList: true }));
+  // #1067
+  const stable = (el) => {
+    const parts = [];
+    for (let e = el; e && e.nodeType === 1 && e !== document.documentElement; e = e.parentElement) {
+      let i = 1;
+      for (let s = e.previousElementSibling; s; s = s.previousElementSibling) if (s.localName === e.localName && late.has(s) === late.has(e)) i++;
+      parts.unshift(`${e.localName}:${late.has(e) ? "late-" : ""}${i}`);
+    }
+    return ["html", ...parts].join(" > ");
+  };
+  const find = (key) => [...document.querySelectorAll("*")].find((e) => stable(e) === key) || null;
   const fault = (el) => el?.closest?.("[data-fault]")?.getAttribute("data-fault") ?? null;
   const listens = (el, types) => types.some((t) => seen.get(el)?.has(t) || el.hasAttribute?.("on" + t));
   const all = () => [...document.querySelectorAll("body *")];
@@ -402,7 +419,7 @@ TAP_JS = r"""
     return drawn(el) && r.right > 0 && r.bottom > 0 && r.left < innerWidth && r.top < innerHeight;
   });
   const note = (kind, what, el, detail = "") => {
-    if (log) log.push({ kind, what, key: `${kind}\t${el ? pathOf(el) : ""}\t${detail}` });
+    if (log) log.push({ kind, what, key: `${kind}\t${el ? stable(el) : ""}\t${detail}` });
   };
   const take = (records) => {
     for (const r of records) {
@@ -454,8 +471,8 @@ TAP_JS = r"""
     return out;
   };
   window.__st = {
-    drawn, text, nameOf, describe, pathOf, fault, LIVE, DIALOGS,
-    info: (el) => ({ where: describe(el), fault: fault(el), path: pathOf(el) }),
+    drawn, text, nameOf, describe, pathOf, stable, find, fault, LIVE, DIALOGS,
+    info: (el) => ({ where: describe(el), fault: fault(el), path: stable(el) }),
     background(el) {
       for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
         const c = getComputedStyle(e).backgroundColor;
@@ -646,7 +663,7 @@ class Run:
                 page.wait_for_timeout(WATCH_MS)
                 self._own = frozenset(
                     page.evaluate(
-                        "() => [...__st.keyed().map(([key]) => key), ...__st.revealed().map(__st.pathOf)]"
+                        "() => [...__st.keyed().map(([key]) => key), ...__st.revealed().map(__st.stable)]"
                     )
                 )
         return self._own
@@ -808,7 +825,7 @@ def reveals(page, el, skip=frozenset()):
     page.evaluate("() => __st.mark()")
     pointer.hover(page, el)
     pairs = page.evaluate_handle(
-        "() => __st.revealed().map((e) => ({ e, path: __st.pathOf(e) }))"
+        "() => __st.revealed().map((e) => ({ e, path: __st.stable(e) }))"
     )
     shown = []
     for pair in _items(pairs):
@@ -904,7 +921,7 @@ HOVER_TARGETS = "() => __st.hoverTargets()"
 
 def at_path(path, judge):
     def again(fresh, own):
-        target = fresh.query_selector(path)
+        target = fresh.evaluate_handle("(k) => __st.find(k)", path).as_element()
         return (target and judge(fresh, target, own)) or {}
 
     return again
@@ -937,7 +954,7 @@ def check_reveal(run, line, ans):
     with run.page(pointer="coarse") as touch:
         for at, paths in found:
             hidden = touch.evaluate(
-                "(ps) => ps.filter((p) => !__st.drawn(document.querySelector(p)))",
+                "(ps) => ps.filter((p) => !__st.drawn(__st.find(p)))",
                 paths,
             )
             if hidden:
@@ -959,7 +976,6 @@ def _persist_faults(run, page, el, ms, *, skip=frozenset()):
     page.keyboard.press("Escape")
     pointer.settle(page)
     closed = gone_paths(page, shown)
-    # #1067
     if closed and len(closed) < len(shown):
         closed = [path for path in closed if path not in run.own()]
     if not closed:
@@ -1423,7 +1439,7 @@ def _inverse(page, el, lum):
 def check_inverse(run, line, ans):
     lum = line.value["lum"]
     with run.page(hover_sheets=True) as page:
-        for el in elements(page, "() => __st.hoverTargets()"):
+        for el in elements(page, HOVER_TARGETS):
             try:
                 shown = [e for e, _ in reveals(page, el)]
             except pointer.PointerError as exc:
@@ -1556,12 +1572,13 @@ PRESSABLE = (
 )
 
 
-def _press(run, page, el, words):
+def _press(run, page, el, words, *, own=frozenset()):
     url0 = page.url
     pointer.hover(page, el)
     el.focus()
     quick(page)
-    was, undo0 = page.evaluate(SEEN_JS), _named(page, words)
+    changing = [key.split("\t")[1] for key in own if "\t" in key]
+    was, undo0 = page.evaluate(SEEN_JS, changing), _named(page, words)
     page.evaluate("(el) => __st.watch(el)", el)
     tabs = run.tabs()
     pointer.press(page, el)
@@ -1580,7 +1597,9 @@ def _press(run, page, el, words):
     pointer.release(page)
     quick(page)
     changed = acted and (
-        gone(page, url0) or run.opened_since(tabs) or page.evaluate(SEEN_JS) != was
+        gone(page, url0)
+        or run.opened_since(tabs)
+        or page.evaluate(SEEN_JS, changing) != was
     )
     return (acted if changed else {}), undo, was
 
@@ -1596,7 +1615,7 @@ def check_release(run, line, ans):
             acted = {}
 
             def pressed(fresh, target, own):
-                did = _press(run, fresh, target, words)[0]
+                did = _press(run, fresh, target, words, own=own)[0]
                 return {key: what for key, what in did.items() if key not in own}
 
             try:
@@ -1631,7 +1650,10 @@ def check_release(run, line, ans):
             ans.met(line)
 
 
-SEEN_JS = r"""() => [document.body.innerText,
+SEEN_JS = r"""(own) => [(own || []).reduce((said, key) => {
+    const el = __st.find(key);
+    return el && el !== document.body ? said.replace(el.innerText ?? "", "") : said;
+  }, document.body.innerText),
   ...[...document.querySelectorAll('[aria-pressed], [aria-expanded], [aria-checked], [aria-selected], input')]
     .map((el) => [el.getAttribute('aria-pressed'), el.getAttribute('aria-expanded'),
       el.getAttribute('aria-checked'), el.getAttribute('aria-selected'), el.checked, el.value].join())]"""
@@ -1657,7 +1679,7 @@ def _named(page, words):
     return describe(page, el) if el else None
 
 
-def _keyed(run, page, key):
+def _press_key(run, page, key):
     url0 = page.url
     pointer.blur(page)
     page.evaluate("() => __st.watch()")
@@ -1683,10 +1705,10 @@ def check_single_key(run, line, ans):
         for key in KEYS:
 
             def again(fresh, own, key=key):
-                did = _keyed(run, fresh, key)[0]
+                did = _press_key(run, fresh, key)[0]
                 return {k: what for k, what in did.items() if k not in own}
 
-            acted, at = _keyed(run, page, key)
+            acted, at = _press_key(run, page, key)
             if not acted:
                 continue
             kept = run.held(acted, again)
@@ -3290,6 +3312,7 @@ PLAIN_BUTTON = (
 # #1067
 PANELS_JS = """(els) => els.flatMap(function parts(e) {
   return e.querySelector(__st.LIVE) && ![...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim())
+    && [...e.children].some((c) => __st.drawn(c) && __st.text(c) && !c.matches(__st.LIVE) && !c.querySelector(__st.LIVE))
     ? [...e.children].filter(__st.drawn).flatMap(parts) : [e];
 }).filter((e) => __st.text(e) && !e.closest(__st.DIALOGS)
   && !__st.liveOf(e) && !e.closest('[role=tooltip]'))"""
@@ -3304,7 +3327,7 @@ def _lost_panels(page, button, shown, skip=frozenset()):
     opened = elements(page, PANELS_JS, shown)
     panels = elements(
         page,
-        "([els, skip]) => els.filter((e) => !__st.stoodAtSnap(e) && !skip.includes(__st.pathOf(e)))",
+        "([els, skip]) => els.filter((e) => !__st.stoodAtSnap(e) && !skip.includes(__st.stable(e)))",
         [opened, list(skip)],
     )
     if not panels:
@@ -3479,7 +3502,7 @@ def check_toast(run, line, ans):
                 ans.met(line)
 
 
-def _addresses(page):
+def _navigations(page):
     seen = []
 
     def watch(tab):
@@ -3505,8 +3528,8 @@ def _addresses(page):
     return seen
 
 
-def _stayed_at(commits, host, url0):
-    for i, (when, tab, url) in enumerate(commits):
+def _stayed_at(navigations, host, url0):
+    for i, (when, tab, url) in enumerate(navigations):
         if url is None:
             continue
         parts = urllib.parse.urlsplit(url)
@@ -3518,7 +3541,11 @@ def _stayed_at(commits, host, url0):
         ):
             continue
         left = next(
-            (at for at, other, to in commits[i + 1 :] if other is tab and to is None),
+            (
+                at
+                for at, other, to in navigations[i + 1 :]
+                if other is tab and to is None
+            ),
             None,
         )
         if left is not None and (left - when) * 1000 >= pointer.QUIET_MS:
@@ -3526,7 +3553,7 @@ def _stayed_at(commits, host, url0):
     return None
 
 
-def _kept_from_its_site(run, page, href, *, asked, tabs, url0, commits):
+def _kept_from_its_site(run, page, href, *, asked, tabs, url0, navigations):
     from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
     host = urllib.parse.urlsplit(href).netloc
@@ -3543,7 +3570,7 @@ def _kept_from_its_site(run, page, href, *, asked, tabs, url0, commits):
         )
 
     def reached():
-        first = _stayed_at(commits, host, url0)
+        first = _stayed_at(navigations, host, url0)
         return first and f"it goes to {first} first, not to {href}"
 
     end = time.monotonic() + run.timeout / 1000
@@ -3605,7 +3632,7 @@ def check_exit(run, line, ans):
             try:
                 pointer.hover(page, link)
                 page.evaluate("() => __st.mark()")
-                commits = _addresses(page)
+                navigations = _navigations(page)
                 pointer.click(page, link)
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
@@ -3616,7 +3643,13 @@ def check_exit(run, line, ans):
             except PlaywrightError as exc:
                 expected(exc, "the page reached is read")
             kept = _kept_from_its_site(
-                run, page, href, asked=asked, tabs=tabs, url0=url0, commits=commits
+                run,
+                page,
+                href,
+                asked=asked,
+                tabs=tabs,
+                url0=url0,
+                navigations=navigations,
             )
             if kept:
                 ans.miss(line, at, kept)
@@ -3786,7 +3819,7 @@ def check_time_limit(run, line, ans):
     if "load" in seen and seen["leaving"]:
         # #1067
         asked = sorted(at - seen["load"][0] for at in seen["leaving"].values())
-        stops = [asked[0] - LEAVE_MARGIN_MS]
+        stops = [asked[0] - STOP_SHORT_MS]
         if len(asked) > 1:
             stops += [at + LEAVE_MARGIN_MS for at in asked]
         seen = _timed(run, horizon, stops=stops)
