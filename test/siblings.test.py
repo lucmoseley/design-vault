@@ -2,6 +2,7 @@ import ast
 import glob
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -12,6 +13,7 @@ SCRIPTS = os.path.join(HERE, "..", "plugin", "skills", "design-round", "scripts"
 SCRIPT = os.path.join(SCRIPTS, "siblings.py")
 # A guess, unmeasured: one bare Python start that loads two empty files (#558).
 PROGRAM_RUN_S = 60
+# #1029
 spec = importlib.util.spec_from_file_location("siblings_under_test", SCRIPT)
 siblings = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(siblings)
@@ -152,6 +154,50 @@ class NumpyThreads(unittest.TestCase):
             read.append(os.path.basename(path))
             self.assertIn("siblings", names[: min(loads)], path)
         self.assertIn("check-access.py", read)
+
+
+PRIVATE_LOAD = re.compile(r"spec_from_file_location\(")
+ISSUE_MARKER = re.compile(r"\s*# #\d+")
+
+
+def unmarked_loads(source):
+    lines = source.splitlines()
+    for at, line in enumerate(lines):
+        if not PRIVATE_LOAD.search(line):
+            continue
+        above = at - 1
+        if above >= 0 and lines[above].startswith("def "):
+            above -= 1
+        if above < 0 or not ISSUE_MARKER.match(lines[above]):
+            yield at + 1
+
+
+class PrivateLoads(unittest.TestCase):
+    CALL = "spec = spec_from_file_location" + "(name, path)\n"
+
+    def found(self, source):
+        return list(unmarked_loads(source))
+
+    def test_a_marker_on_the_line_above_the_load_or_its_def_allows_it_1029(self):
+        self.assertEqual(self.found("# #606\n" + self.CALL), [])
+        self.assertEqual(self.found("    # #606\n    " + self.CALL), [])
+        self.assertEqual(self.found("# #606\ndef load():\n    " + self.CALL), [])
+        self.assertEqual(self.found("siblings.load(here, file)\n"), [])
+
+    def test_a_load_with_no_marker_at_its_site_is_refused_1029(self):
+        self.assertEqual(self.found(self.CALL), [1])
+        self.assertEqual(self.found("# a fresh copy\n" + self.CALL), [2])
+        self.assertEqual(self.found("# #606\nx = 1\n" + self.CALL), [3])
+
+    def test_every_private_load_under_test_is_marked_1029(self):
+        read, unmarked = [], []
+        for path in glob.glob(os.path.join(HERE, "**", "*.py"), recursive=True):
+            name = os.path.relpath(path, HERE)
+            read.append(name)
+            with open(path, encoding="utf8") as fh:
+                unmarked += [f"{name}:{line}" for line in unmarked_loads(fh.read())]
+        self.assertTrue(any(os.sep in name for name in read), "no subfolder read")
+        self.assertEqual(unmarked, [], "load it through siblings.load (§LG1)")
 
 
 if __name__ == "__main__":

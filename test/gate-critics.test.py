@@ -1,5 +1,4 @@
 import contextlib
-import importlib.util
 import io
 import json
 import os
@@ -16,14 +15,12 @@ RULES = VAULT / "plugin/skills/design-critique/rules"
 VERSION = "2.1.358 (Claude Code)"
 NAME = "v1-arches"
 WORK = pathlib.Path(tempfile.mkdtemp())
-sys.path.insert(0, str(VAULT))
+SIBLINGS = VAULT / "plugin/skills/design-round/scripts/siblings.py"
+sys.path[:0] = [str(VAULT), str(SIBLINGS.parent)]
+import siblings  # noqa: E402
 
 with mock.patch.dict(os.environ, {"PLAIN_CRITIC_WORK": str(WORK)}):
-    spec = importlib.util.spec_from_file_location(
-        "gate_critics", VAULT / "gate-critics.py"
-    )
-    gate_critics = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(gate_critics)
+    gate_critics = siblings.load(str(VAULT), "gate-critics.py")
     import gate_inputs
     import gate_needs
 
