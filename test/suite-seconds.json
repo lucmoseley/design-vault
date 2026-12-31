@@ -11,7 +11,7 @@
   "test/check-dom.test.py": 121,
   "test/detect-page.test.py": 3,
   "test/check-flow-records.test.py": 194,
-  "test/check-flow.test.py": 46,
+  "test/check-flow.test.py": 16,
   "test/page-reading.test.py": 1,
   "test/revealed-text.test.py": 23,
   "test/check-frames.test.py": 78,
