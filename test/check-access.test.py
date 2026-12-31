@@ -504,8 +504,46 @@ class Arithmetic(unittest.TestCase):
         self,
     ):
         lifted = {(5, 10): (0, 127), (5, 11): (100, 40)}
-        fault = self.covered({(5, 10): (128, 64), (5, 11): (200, 38)}, lifted)[0]
-        self.assertIn("(#bfbfbf text", fault)
+        fault = self.covered({(5, 10): (128, 64), (5, 11): (215, 38)}, lifted)[0]
+        self.assertIn("(#808080 text", fault)
+
+    def test_a_multiply_box_is_read_channel_by_channel_1048(self):
+        def side(back, share):
+            layer = np.zeros((20, 40, 6), np.uint8)
+            layer[5, 10, 3:] = share
+            return solid(back), layer
+
+        text = {
+            "subject": "p",
+            "color": [204, 204, 204, 1],
+            "cover": "div",
+            "size": 16,
+            "weight": 400,
+            "rects": [[0, 0, 40, 20]],
+        }
+        yellow = (255, 230, 0)
+        fault = maths.covered_reading(
+            side(yellow, yellow), side(255, (255, 255, 255)), text, FLOORS
+        )[0]
+        self.assertIn("against #ffe600 behind it", fault)
+        self.assertIn("(#ccb800 text", fault)
+
+    def test_a_washed_texts_own_colour_alpha_is_counted_once_1048(self):
+        lifted = {(5, 10): (0, 255)}
+        fault = self.covered({(5, 10): (128, 64)}, lifted)[0]
+        self.assertIn("(#c0c0c0 text", fault)
+
+    def test_a_text_that_moves_between_shots_is_left_to_its_first_reading_1048(self):
+        def shot(share):
+            layer = np.zeros((20, 40, 6), np.uint8)
+            layer[5, 10, 3:] = share
+            return types.SimpleNamespace(sizes=[(20, 40)], shot=solid(255), ink=layer)
+
+        program = siblings.load(SCRIPTS, "check-access.py")
+        for again, kept in ((127, True), (0, False)):
+            text = {"why": None, "under": None, "rects": [[0, 0, 40, 20]]}
+            program.pair_up(text, [(None, (shot(127), shot(127), shot(again)))])
+            self.assertEqual("over" in text, kept)
 
     def test_a_text_lifting_the_box_leaves_unchanged_is_left_to_its_first_reading_1048(
         self,
@@ -540,13 +578,42 @@ class Arithmetic(unittest.TestCase):
         fault = maths.shots_reading(text, phased, FLOORS)[0]
         self.assertIn("against #3c3c3c", fault)
 
+    def test_two_texts_whose_boxes_overlap_are_told_apart_1048(self):
+        a, b, c = (
+            {"rects": [r]} for r in ([0, 0, 9, 9], [5, 5, 20, 20], [30, 0, 40, 9])
+        )
+        self.assertEqual(
+            [maths.overlapped(t, [a, b, c]) for t in (a, b, c)], [True, True, False]
+        )
+
+    def test_a_resized_covered_text_keeps_a_fault_and_is_else_unmeasured_1048(self):
+        text = {
+            "subject": "p",
+            "color": [170, 170, 170, 1],
+            "cover": "div",
+            "resized": True,
+            "why": None,
+            "under": None,
+            "size": 16,
+            "weight": 400,
+            "rects": [[0, 0, 40, 20]],
+        }
+        layer = np.zeros((20, 40, 6), np.uint8)
+        layer[5, 10, 3:] = 255
+        for back, fault, why in ((255, True, False), (0, False, True)):
+            shot = types.SimpleNamespace(
+                shot=solid(back), ink=layer, clear=None, held=()
+            )
+            got = maths.shots_reading(text, [(None, shot)], FLOORS)
+            self.assertEqual((bool(got[0]), bool(got[1])), (fault, why), got)
+
     def test_a_covered_text_on_a_page_that_changes_size_cannot_be_measured_1048(
         self,
     ):
-        both = [types.SimpleNamespace(sizes=[(h, 40)]) for h in (20, 21)]
+        both = [types.SimpleNamespace(sizes=[(h, 40)]) for h in (20, 21, 20)]
         text = {"cover": "div", "why": None, "under": None}
         siblings.load(SCRIPTS, "check-access.py").pair_up(text, [(None, both)])
-        self.assertIn("lies under div on a page whose size changes", text["why"])
+        self.assertTrue(text["resized"])
 
     def test_a_washed_text_with_no_solid_stroke_showing_cannot_be_measured_1048(
         self,
@@ -557,12 +624,12 @@ class Arithmetic(unittest.TestCase):
 
     def test_a_text_partly_hidden_is_judged_on_what_still_shows_1048(self):
         lifted = {(5, 10): (0, 127), (5, 30): (0, 127)}
-        fault = self.covered({(5, 10): (0, 127), (5, 30): (0, 0)}, lifted)[0]
+        fault = self.covered({(5, 10): (128, 127), (5, 30): (0, 0)}, lifted)[0]
         self.assertIn("(#808080 text", fault)
 
     def test_a_pixel_something_solid_crosses_is_left_out_of_a_washed_stroke_1048(self):
         lifted = {(5, 10): (0, 127), (5, 11): (0, 127)}
-        drawn = {(5, 10): (0, 100), (5, 11): (0, 20)}
+        drawn = {(5, 10): (155, 100), (5, 11): (10, 20)}
         fault = self.covered(drawn, lifted, under=[(5, 11)])[0]
         self.assertIn("against #ffffff", fault)
 
@@ -2466,6 +2533,8 @@ class Questions(unittest.TestCase):
                 "lay under div.bar:nth-of-type(6) at load, so were read with it hidden, as a visitor scrolls clear of it",
             ],
         )
+        hidden = [s.split(" > ")[-1] for s, _ in self.hidden("covered")]
+        self.assertIn("p.rooms:nth-of-type(4)", hidden)
 
     def test_text_wholly_hidden_under_a_bar_no_scroll_takes_it_clear_of_cannot_be_measured(
         self,
@@ -2519,7 +2588,7 @@ class Questions(unittest.TestCase):
         for fault in contrast["faults"]:
             self.assertRegex(fault["detail"], r"^is 1\.\d\d:1 against #ffff")
         hidden = {s.split(" > ")[-1]: why for s, why in self.hidden("veiled")}
-        self.assertEqual(sorted(hidden), ["p.buried", "p.opaque"])
+        self.assertEqual(sorted(hidden), ["p.buried", "p.opaque", "p.under-off"])
         self.assertIn("div.veil", hidden["p.buried"])
 
     def test_text_behind_an_open_modals_backdrop_reads_as_with_none_1048(self):
