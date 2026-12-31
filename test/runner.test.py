@@ -292,7 +292,6 @@ class RunBrowser(unittest.TestCase):
             raise ValueError("Unable to capture screenshot")
 
         shot = defined("page-shot.py", "def call(f):\n    f()\n")
-        # the suites start a script through a path holding ".."
         draw = defined("../scripts/check-x.py", "def call(f, g):\n    f(g)\n")
 
         def refuses():
