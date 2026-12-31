@@ -99,7 +99,7 @@ Records: `vault.alignment-lines`, `vault.alignment-break`, `vault.alignment-line
 
 Records: `vault.optical-alignment`, `vault.optical-icon`.
 
-- **Why.** The eye aligns what it sees, not the boxes: a padded column's text sits lower than its box, and an icon's shape rarely fills its frame (Refactoring UI, Krehel).
+- **Why.** The eye aligns what it sees, not the boxes: a padded column's text starts inside its box, and an icon's shape rarely fills its frame (Krehel).
 - **Trade-off.** A script reads only the padded column's text offset; an icon's balance is by eye, so `vault.optical-icon` is judged by eye, on the render.
 - **Clash.** None: `vault.alignment-lines` places top-level containers on the grid, and this record aligns the content inside them.
 

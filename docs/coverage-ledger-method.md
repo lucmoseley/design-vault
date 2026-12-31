@@ -23,7 +23,7 @@ One coder per source. The coder reads no repository file, issue, `docs/research/
 
 **Scope:** everything a builder decides that shows on a web page, conversion and trust included. Wording is in where it names a thing, tells the visitor how to act, or reports what happened: headings, page titles, link text, labels and names of fields, buttons and other controls, instructions and hints, confirmations, error, empty, loading and success messages, badges, and text alternatives. Out: all other wording (what body text claims, persuasion, tone of voice, reading level, grammar, house style), technical SEO, page-speed engineering, back-end, native-only matters with no web equal, developer API use that changes nothing shown. `meta.wcag_wording` places every WCAG 2.2 A and AA criterion by this line.
 
-**One row = one decision:** one property of one element in one context, written as the builder's question ("How much letter-spacing on large headings?"). Split a row where the source answers differently by context; never split by value (16 px vs 18 px is one decision). A hard limit is a row (the decision it limits). A CSS feature is a row as the choice it opens. Code what the source names as a choice or rule, even with no answer.
+**One row = one decision:** one property of one element in one context, written as the builder's question ("How much letter-spacing on large headings?"). Split a row where the source answers differently by context; never split by value (16 px vs 18 px is one decision). A passage that answers two decisions is two rows, each with its own locator. A hard limit is a row (the decision it limits). A CSS feature is a row as the choice it opens. Code what the source names as a choice or rule, even with no answer.
 
 Each row is one JSON line:
 
@@ -41,7 +41,6 @@ Raw rows are split into keyword buckets only to share the work. One merger per b
 - Keep the same property on different elements apart only where at least one source treats them apart.
 - Never merge on a shared CSS property or property name alone. Values never split.
 - Two rows are one decision only where an answer to one answers the other. Where things start top to bottom and where their edges line up left to right are two decisions, though both are called alignment.
-- A passage that answers two decisions is two raw rows, and each keeps its own locator.
 - Drop a row outside scope, with the reason; move a row that belongs to another bucket.
 
 Moved rows are then placed against the whole decision list, a pass folds duplicate decisions across buckets (`absorbed`), and areas are drawn last, from the merged list. Each row keeps every raw locator as `incidence` per source.
