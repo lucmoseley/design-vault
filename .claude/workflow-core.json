@@ -36,7 +36,8 @@
 			"globs": [
 				"plugin/skills/design-round/scripts/higgsfield.js",
 				"plugin/skills/design-round/scripts/higgsfield-client.js",
-				"plugin/skills/design-round/scripts/higgsfield-api.js"
+				"plugin/skills/design-round/scripts/higgsfield-api.js",
+				"plugin/skills/design-round/scripts/pid-alive.mts"
 			],
 			"focus": "the round ceiling and max_usd bind before any job is submitted; a charged job is never lost; the API key is never printed, logged or written to the ledger, and is sent only to api.higgsfield.ai",
 			"examples": [

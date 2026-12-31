@@ -21,6 +21,7 @@ const { spawnSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 const { parseArgs } = require("util");
+const { pidAlive } = require("./plugin/skills/design-round/scripts/pid-alive.mts");
 
 const INSTALL = "npm ci --ignore-scripts --prefix plugin";
 // guess, #707
@@ -66,15 +67,6 @@ function isStanding(root) {
   return Object.keys(packages[""]?.dependencies || {}).every((name) => isLoadable(root, name));
 }
 
-function isAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return err.code === "EPERM";
-  }
-}
-
 function takeLock(lock) {
   const deadline = Date.now() + INSTALL_TIMEOUT_MS;
   for (;;) {
@@ -85,7 +77,7 @@ function takeLock(lock) {
       if (err.code !== "EEXIST") throw err;
     }
     const holder = Number(fs.readFileSync(lock, "utf8").trim()) || 0;
-    if (!(holder > 0) || !isAlive(holder)) fs.rmSync(lock, { force: true });
+    if (!(holder > 0) || !pidAlive(holder)) fs.rmSync(lock, { force: true });
     else if (Date.now() > deadline) return `pid ${holder} has held ${lock} past ${INSTALL_TIMEOUT_MS / 1000} s`;
     else sleep(LOCK_POLL_MS);
   }

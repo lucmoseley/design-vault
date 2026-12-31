@@ -620,7 +620,7 @@ function loadParse5() {
   } catch (err) {
     // https://nodejs.org/api/modules.html#loading-ecmascript-modules-using-require: on by default from v20.19.0 and v22.12.0
     const fix = err.code === "ERR_REQUIRE_ESM"
-      ? `Node ${process.versions.node} cannot require() parse5, an ES module; run it on Node 20.19+ or 22.12+`
+      ? `Node ${process.versions.node} cannot require() parse5, an ES module; run it on Node 22.18+ or 23.6+`
       : "the design-vault plugin's npm packages are missing or broken; run `claude plugin update design-vault@lucmoseley`, or in a vault clone `npm ci --ignore-scripts --prefix plugin`";
     console.error(`check-curves.js cannot read an HTML file (${err.message.split("\n")[0]}): ${fix}`);
     parse5Loaded = null;
