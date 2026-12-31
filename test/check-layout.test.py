@@ -350,7 +350,7 @@ RUNS = {
 PARALLEL = 4  # guess, #501
 SWEEP_S = 600  # guess, #501
 REFUSED_S = 120  # guess, #501
-DONE = {}
+DONE = child.Fetched(lambda name: sweep(name))
 
 
 def setUpModule():
@@ -358,7 +358,8 @@ def setUpModule():
     stale.parent.mkdir(parents=True)
     stale.write_bytes(b"")
     with concurrent.futures.ThreadPoolExecutor(PARALLEL) as pool:
-        DONE.update(zip(RUNS, pool.map(sweep, RUNS), strict=True))
+        runs = child.wanted(RUNS)
+        DONE.update(zip(runs, pool.map(sweep, runs), strict=True))
 
 
 def sweep(name):

@@ -632,6 +632,75 @@ class Free(unittest.TestCase):
 if __name__ == "__main__":
     child.main(workers={workers})
 """
+WANTED_MODULE = """
+import functools, sys, unittest
+sys.path.insert(0, {here!r})
+import child
+
+RUNS = ("built", "direct", "helper", "method", "table", "unread", "wrapped")
+TABLE = {{"table": 1}}
+
+
+def fetch(name):
+    with open({log!r}, "a", encoding="utf8") as fh:
+        print(name, file=fh)
+    return name
+
+
+DONE = child.Fetched(fetch)
+
+
+def setUpModule():
+    for name in child.wanted(RUNS):
+        if name != "built":
+            DONE[name]
+    with open({log!r}, "a", encoding="utf8") as fh:
+        print("--", file=fh)
+
+
+def helper():
+    return DONE["helper"]
+
+
+def reading(name):
+    def wrap(test):
+        @functools.wraps(test)
+        def case(self):
+            return test(self, name)
+
+        return case
+
+    return wrap
+
+
+class Cases(unittest.TestCase):
+    def own(self):
+        return DONE["method"]
+
+    def test_a(self):
+        DONE["direct"]
+
+    def test_b(self):
+        helper()
+
+    def test_c(self):
+        self.own()
+
+    def test_d(self):
+        for name in TABLE:
+            DONE[name]
+
+    @reading("wrapped")
+    def test_e(self, name):
+        DONE[name]
+
+    def test_f(self):
+        DONE["".join(("bu", "ilt"))]
+
+
+if __name__ == "__main__":
+    child.main()
+"""
 PASSED = [
     "Free.test_a",
     "Free.test_b",
@@ -856,6 +925,31 @@ class Workers(unittest.TestCase):
                     ["Free.test_a", "Held.test_one", "Held.test_two", "setUpClass"],
                 )
                 self.assertEqual(second[1], ["Free.test_b"])
+
+    def test_a_part_launches_what_its_cases_read_and_the_rest_on_demand_1005(self):
+        with tempfile.TemporaryDirectory() as d:
+            log, path = os.path.join(d, "log"), os.path.join(d, "cases.py")
+            with open(path, "w", encoding="utf8") as fh:
+                fh.write(WANTED_MODULE.format(here=HERE, log=log))
+            for argv, ahead in (
+                ((), ["direct", "helper", "method", "table", "unread", "wrapped"]),
+                (("--part=1/2",), ["direct", "method", "wrapped"]),
+                (("--part=2/2",), ["helper", "table"]),
+            ):
+                with self.subTest(argv=argv):
+                    done = subprocess.run(
+                        [sys.executable, path, *argv],
+                        capture_output=True,
+                        text=True,
+                        timeout=WORKERS_RUN_S,
+                        check=False,
+                    )
+                    self.assertEqual(done.returncode, 0, done.stderr)
+                    with open(log, encoding="utf8") as fh:
+                        noted = fh.read().split()
+                    os.remove(log)
+                    late = [] if "1/2" in str(argv) else ["built"]
+                    self.assertEqual(noted, [*ahead, "--", *late], done.stderr)
 
     def test_a_part_holding_no_case_fails_1005(self):
         done, noted = self.part("4/4", 1)
