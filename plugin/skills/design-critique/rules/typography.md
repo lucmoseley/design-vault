@@ -642,7 +642,7 @@ Typefaces and type settings: sizes, weights, line height, line length and font l
 - owner: vault
 - stage: treatment
 - parts: tag
-- target: Set a tag beside a name so it reads second: text no larger than the name's, and a box, fill and weight quieter than the name, except that a status visitors scan the list for may stand out by colour or fill alone.
+- target: Set a tag beside a name with text no larger than the name's, and a box, fill and weight quieter than the name, except that a status visitors scan the list for may stand out by colour or fill alone.
 - reasons: design-critique/references/text-presentation.md#a-tag-beside-a-name
 - ledger: none
 - status: live
