@@ -37,6 +37,7 @@ const assertChooses = (chosen, { runs = [], skips = [] }, label) => {
   for (const suite of skips) assert.ok(!chosen.includes(suite), `${label} skips ${suite}`);
 };
 const PART_SECONDS = 120;
+const WHOLE = new Set(["test/check-load-vitals.test.py"]);
 const suiteOf = (unit) => unit.replace(/ --part=.*/, "");
 const within = (inner, outer, label) => assert.deepEqual(inner.filter((s) => !outer.includes(s)), [], label);
 
@@ -56,10 +57,10 @@ test("the lander's --shard=k/n runs each unit in exactly one shard, their record
   assert.ok(Math.max(...loads) - Math.min(...loads) <= heaviest, `shard seconds ${loads} differ by more than one unit`);
 });
 
-test("a Python suite recorded past 120 s is cut into parts of 120 s or less, and no other suite is (#1005)", () => {
+test("a Python suite recorded past 120 s is cut into parts of 120 s or less unless its timing cases go red in parts, and no other suite is (#1005)", () => {
   const units = parseRuns(allSh(["--plan", "--shard=1/1"]).stdout);
   for (const suite of SUITES) {
-    const n = suite.startsWith("python3 ") ? Math.max(1, Math.ceil(SECONDS[keyOf(suite)] / PART_SECONDS)) : 1;
+    const n = suite.startsWith("python3 ") && !WHOLE.has(keyOf(suite)) ? Math.max(1, Math.ceil(SECONDS[keyOf(suite)] / PART_SECONDS)) : 1;
     const expected = n === 1 ? [suite] : Array.from({ length: n }, (_, i) => `${suite} --part=${i + 1}/${n}`);
     assert.deepEqual(units.filter((u) => suiteOf(u) === suite).sort(), expected.sort());
   }
