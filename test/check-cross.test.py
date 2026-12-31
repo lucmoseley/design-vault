@@ -1,4 +1,3 @@
-import contextlib
 import json
 import os
 import pathlib
@@ -27,10 +26,15 @@ with open(cross.TABLE, encoding="utf8") as fh:
     TABLE_TEXT = fh.read()
 TABLE = cross.parse(TABLE_TEXT)
 RECORDS = list(dict.fromkeys(line.id for line in TABLE))
-OPEN = contextlib.ExitStack()
 SITES = {}
-BROWSER = None
-DEVICES = {}
+browser = child.per_process(runner.chromium)
+DEVICES = {
+    "phone": cross.device(next(line.value for line in TABLE if line.check == "phone"))
+}
+try:
+    cross.device("Pixel 77")
+except cross.TableError as exc:
+    DEVICES["unknown"] = exc
 CLI_TIMEOUT_S = 300  # guess, #501
 
 
@@ -59,7 +63,7 @@ def run(site, browser):
 
 def swept(site):
     if site not in SITES:
-        pages, unread, walks, phones = run(site, BROWSER)
+        pages, unread, walks, phones = run(site, browser())
         for _, reason in unread:
             child.raise_if_crashed(reason)
         SITES[site] = pages, unread, walks, phones
@@ -81,22 +85,6 @@ def found(site, table=TABLE):
             bodies={u: p["read"]["sizes"] for u, p in pages.items()},
         )
     }
-
-
-def setUpModule():
-    global BROWSER
-    DEVICES["phone"] = cross.device(
-        next(line.value for line in TABLE if line.check == "phone")
-    )
-    try:
-        cross.device("Pixel 77")
-    except cross.TableError as exc:
-        DEVICES["unknown"] = exc
-    BROWSER = OPEN.enter_context(runner.chromium())
-
-
-def tearDownModule():
-    OPEN.close()
 
 
 def faults(site):
@@ -192,7 +180,7 @@ class TheFixtures(unittest.TestCase):
 
         with self.assertRaises(cross.runner.UnmeasurableError):
             cross.crawl(
-                BROWSER,
+                browser(),
                 url("site-clean", "index.html"),
                 read=refuse,
                 timeout=cross.runner.LOAD_TIMEOUT_MS,
@@ -219,7 +207,7 @@ class BodySize(unittest.TestCase):
     def judged(self, *bodies):
         with tempfile.TemporaryDirectory() as folder:
             read = {}
-            page = BROWSER.new_page()
+            page = browser().new_page()
             self.addCleanup(page.close)
             for n, body in enumerate(bodies):
                 at = pathlib.Path(folder, f"{n}.html")
@@ -719,7 +707,7 @@ class TheBlocksAPageIsReadIn(unittest.TestCase):  # #879
             at = pathlib.Path(folder, "a.html")
             at.write_text(f"<!doctype html><title>a</title>{body}")
             pages, _ = cross.crawl(
-                BROWSER,
+                browser(),
                 at.as_uri(),
                 follow=False,
                 timeout=cross.runner.LOAD_TIMEOUT_MS,
@@ -1029,4 +1017,4 @@ class TheCommandLine(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    child.main()
+    child.main(workers=child.CHROMIUM_WORKERS)
