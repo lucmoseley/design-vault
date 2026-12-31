@@ -1,4 +1,4 @@
-# #1038
+# #1058
 import bisect
 import contextlib
 import datetime
@@ -2445,4 +2445,5 @@ class Naming(unittest.TestCase):  # #631
 
 
 if __name__ == "__main__":
-    child.main(workers=child.CHROMIUM_WORKERS)
+    # measured, #1038: peaks at 1.4 GiB, against 0.9 GiB on 4 workers
+    child.main(workers=8)  # ruling:R1038-2

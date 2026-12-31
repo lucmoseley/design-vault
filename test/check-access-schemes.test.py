@@ -50,11 +50,11 @@ def built(name, body, css=""):
     return path
 
 
-def held():
+def details_with_dark_values():
     with open(os.path.join(FIXTURES, "schemes-details.html"), encoding="utf8") as fh:
         page = fh.read()
     page = page.replace(
-        "#opt { forced-color-adjust: none; }",
+        "#opt, .held { forced-color-adjust: none; }",
         "@media (prefers-color-scheme: dark) { a { color: #a8c7fa } .card { background: #1c2f52 } }",
     ).replace('fill="#000"', 'fill="currentColor"')
     path = os.path.join(SCRATCH.name, "schemes-held.html")
@@ -106,7 +106,7 @@ def setUpModule():
         "root": lambda: run("root", "root", CHART),
         "edge-declared": lambda: run("edge-declared", "edge", NONE),
         "details": lambda: run("details", "details", NONE),
-        "held": lambda: run("held", held(), NONE),
+        "held": lambda: run("held", details_with_dark_values(), NONE),
         "panel-rung": lambda: run(
             "panel-rung",
             built(
@@ -141,9 +141,15 @@ def setUpModule():
             built(
                 "panel-rise",
                 '<p id="out">Secondary</p>'
-                + panel("Hours", '<p id="dim">Reception shuts at ten</p>'),
-                "#out, #dim { color: #666 }"
-                "@media (prefers-color-scheme: dark) { #out, #dim { color: #ddd } }"
+                + panel(
+                    "Hours",
+                    '<p id="dim">Reception shuts at ten</p>'
+                    + panel("Holidays", '<p id="dim-deep">Shut in May</p>'),
+                )
+                + panel("Dorms", "<p>Six beds</p>", 'name="rooms"')
+                + panel("Privates", '<p id="dim-second">Two beds</p>', 'name="rooms"'),
+                "#out, [id^=dim] { color: #666 }"
+                "@media (prefers-color-scheme: dark) { #out, [id^=dim] { color: #ddd } }"
                 "@media (prefers-contrast: more) { #out { color: #222 } }",
             ),
             NONE,
@@ -152,14 +158,64 @@ def setUpModule():
             "panel-turned",
             built(
                 "panel-turned",
-                panel(
+                '<p><a id="outside" href="#a">Read</a></p>'
+                + panel(
                     "Map",
                     "",
                     """ontoggle="if (this.open && !this.drawn) { this.drawn = 1; """
                     """this.insertAdjacentHTML('beforeend', '<div id=turned>Streets</div>'); }" """,
                 ),
-                "#turned { height: 3000px }"
+                "a { color: #0645ad } #turned { height: 3000px }"
                 "@media (prefers-color-scheme: dark) { #turned { filter: invert(1) } }",
+            ),
+            NONE,
+        ),
+        "panel-held": lambda: run(
+            "panel-held",
+            built(
+                "panel-held",
+                "<script>addEventListener('resize', () => document.querySelectorAll('details[open]')"
+                ".forEach((d) => { d.open = false; }));</script>"
+                + panel("One", "<p>Six beds</p>")
+                + panel("Two", '<p><a id="second" href="#a">Read</a></p>')
+                + '<div style="height: 3000px"></div>',
+                "a { color: #0645ad }",
+            ),
+            NONE,
+        ),
+        "panel-replaced": lambda: run(
+            "panel-replaced",
+            built(
+                "panel-replaced",
+                panel(
+                    "Swapped",
+                    "<p>Six beds</p>",
+                    'ontoggle="if (this.open) { const copy = this.cloneNode(true); '
+                    'copy.open = false; this.replaceWith(copy); }"',
+                ),
+            ),
+            NONE,
+        ),
+        "panel-ids": lambda: run(
+            "panel-ids",
+            built(
+                "panel-ids",
+                panel("Hours", '<p><a href="#a">Read</a></p>')
+                + "<script>document.querySelector('summary').id = 's' + Math.random().toString(36).slice(2);</script>",
+                "a { color: #0645ad }"
+                "@media (prefers-color-scheme: dark) { a { color: #a8c7fa } }",
+            ),
+            NONE,
+        ),
+        "panel-dark-only": lambda: run(
+            "panel-dark-only",
+            built(
+                "panel-dark-only",
+                '<p id="dim">Secondary</p>'
+                + panel("Night", "<p>Six beds</p>", 'class="night"'),
+                "#dim { color: #666 } .night { display: none }"
+                "@media (prefers-color-scheme: dark) { .night { display: block } #dim { color: #888 } }"
+                "@media (prefers-contrast: more) { .night { display: none !important } main { color: #000 } }",
             ),
             NONE,
         ),
@@ -263,8 +319,16 @@ class Panels(unittest.TestCase):
         code, said, _ = DONE["details"]
         self.assertEqual(code, 1, said)
         for qid, plants in {
-            PALETTE: {"outside", "drop", "deep", "second", "pale"},
-            FORCED: {"art", "opt"},
+            PALETTE: {
+                "outside",
+                "drop",
+                "deep",
+                "second",
+                "pale",
+                "pale-deep",
+                "pale-second",
+            },
+            FORCED: {"art", "opt", "art-deep", "opt-deep", "art-second", "opt-second"},
         }.items():
             with self.subTest(qid):
                 self.assertEqual(set(faults("details", qid)), plants)
@@ -287,7 +351,7 @@ class Panels(unittest.TestCase):
             )
             at = types.SimpleNamespace(parts={}, absent=set(), logotype=[])
             reader = schemes.Schemes(browser, at, 390, read=None, scripts=())
-            found, _ = reader.each(
+            found, _ = reader.read_page_and_panels(
                 page,
                 lambda page, _: page.evaluate(
                     "() => (window.__scope || []).map((d) => d.querySelector('p').id)"
@@ -321,9 +385,9 @@ class Panels(unittest.TestCase):
             )
             reader = schemes.Schemes(browser, at, 390, read=None, scripts=())
             found = {
-                "containers": [c["subject"] for c in reader._containers(page, None)],
+                "containers": [c["subject"] for c in reader.containers(page, None)],
                 "marks": [m["subject"] for m in reader.marks(page)[0]],
-                "inverted": reader._inverted(page),
+                "inverted": reader.inverted(page),
                 "opted out": [
                     o["subject"]
                     for o in page.evaluate(
@@ -338,9 +402,6 @@ class Panels(unittest.TestCase):
                 self.assertTrue(subjects)
                 self.assertEqual([s for s in subjects if "-out" in s], [])
 
-    def test_like_named_parts_in_like_named_panels_are_not_paired(self):
-        self.assertEqual(len(DONE["moved"][2][PALETTE]["faults"]), 1, DONE["moved"][1])
-
     def test_a_part_moved_in_dark_is_found_again_inside_its_own_panel(self):
         _, said, answers = DONE["moved"]
         self.assertEqual(len(answers[PALETTE]["faults"]), 1, said)
@@ -348,13 +409,52 @@ class Panels(unittest.TestCase):
 
     def test_a_panel_part_must_rise_where_the_page_answers_more_contrast(self):
         self.assertEqual(
-            set(faults("panel-rise", MORE)), {"dim"}, DONE["panel-rise"][1]
+            set(faults("panel-rise", MORE)),
+            {"dim", "dim-deep", "dim-second"},
+            DONE["panel-rise"][1],
         )
 
     def test_a_panel_that_turns_over_in_dark_fails(self):
-        self.assertIn(
-            "turned", faults("panel-turned", PALETTE), DONE["panel-turned"][1]
+        self.assertEqual(
+            set(faults("panel-turned", PALETTE)),
+            {"turned", "outside"},
+            DONE["panel-turned"][1],
         )
+
+    def test_a_panel_the_page_shuts_on_resize_is_still_read(self):
+        self.assertIn("second", faults("panel-held", PALETTE), DONE["panel-held"][1])
+
+    def test_a_panel_the_page_replaces_is_unmeasured_under_every_question(self):
+        _, said, answers = DONE["panel-replaced"]
+        for qid in schemes.QUESTION_IDS:
+            with self.subTest(qid):
+                self.assertIn("replace", json.dumps(answers[qid]["unmeasured"]), said)
+
+    def test_an_id_drawn_anew_each_load_does_not_part_a_panel_from_itself(self):
+        _, said, answers = DONE["panel-ids"]
+        self.assertNotIn("was read in", json.dumps(answers), said)
+
+    def test_a_panel_shown_in_dark_alone_is_named_with_the_state_compared(self):
+        _, said, answers = DONE["panel-dark-only"]
+        why = json.dumps(answers[MORE]["unmeasured"])
+        self.assertIn(
+            "was read in the dark theme and not in the dark theme under", why, said
+        )
+
+    def test_a_panel_run_exits_by_what_it_found(self):
+        for key, code in {
+            "moved": 1,
+            "panel-rung": 1,
+            "panel-rise": 1,
+            "panel-turned": 1,
+            "panel-lost": 6,
+            "panel-held": 1,
+            "panel-replaced": 6,
+            "panel-ids": 6,
+            "panel-dark-only": 1,
+        }.items():
+            with self.subTest(key):
+                self.assertEqual(DONE[key][0], code, DONE[key][1])
 
     def test_dark_values_inside_the_panels_pass(self):
         code, said, _ = DONE["held"]

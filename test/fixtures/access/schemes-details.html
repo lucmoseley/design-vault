@@ -1,18 +1,16 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
 <title>Colour schemes: faults a closed details holds</title>
 <style>
 :root { color-scheme: light dark; --page: #fff; --ink: #111; }
 @media (prefers-color-scheme: dark) { :root { --page: #121212; --ink: #eee; } }
 body { margin: 24px; background: var(--page); color: var(--ink); font: 16px/1.5 sans-serif; }
-summary { min-height: 48px; }
 a { color: #0645ad; }
 .icon { width: 24px; height: 24px; }
 button { width: 48px; height: 48px; border: 1px solid #767676; background: transparent; color: inherit; }
 .card { padding: 12px; margin: 12px 0; background: #e8f0fe; }
-#opt { forced-color-adjust: none; }
+#opt, .held { forced-color-adjust: none; }
 </style>
 <main>
 <p><a id="outside" href="#top">A link outside every panel</a></p>
@@ -25,6 +23,9 @@ button { width: 48px; height: 48px; border: 1px solid #767676; background: trans
   <details>
     <summary>Holidays</summary>
     <p><a id="deep" href="#top">A link nested one deeper</a></p>
+    <div id="pale-deep" class="card">A tinted card with no dark tone</div>
+    <div id="opt-deep" class="held">Held colours</div>
+    <button aria-label="Art deep"><svg id="art-deep" class="icon" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#000"/></svg></button>
   </details>
 </details>
 <details name="rooms">
@@ -34,6 +35,9 @@ button { width: 48px; height: 48px; border: 1px solid #767676; background: trans
 <details name="rooms">
   <summary>Privates</summary>
   <p><a id="second" href="#top">A link in the second of a group</a></p>
+  <div id="pale-second" class="card">A tinted card with no dark tone</div>
+    <div id="opt-second" class="held">Held colours</div>
+    <button aria-label="Art second"><svg id="art-second" class="icon" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="#000"/></svg></button>
 </details>
 </main>
 </html>
