@@ -892,7 +892,9 @@ def _reveal_faults(page, el, skip=frozenset()):
             [e for e, path in shown],
         )
         if missing:
-            faults["focus"] = f"focus does not show {', '.join(missing)}, which hover shows"
+            faults["focus"] = (
+                f"focus does not show {', '.join(missing)}, which hover shows"
+            )
         pointer.blur(page)
     return faults, [path for _, path in shown]
 
@@ -900,21 +902,27 @@ def _reveal_faults(page, el, skip=frozenset()):
 HOVER_TARGETS = "() => __st.hoverTargets()"
 
 
+def at_path(path, judge):
+    def again(fresh, own):
+        target = fresh.query_selector(path)
+        return (target and judge(fresh, target, own)) or {}
+
+    return again
+
+
 def check_reveal(run, line, ans):
     found = []
     with run.page(hover_sheets=True) as page:
         for el in elements(page, HOVER_TARGETS):
-
-            def again(fresh, own):
-                target = fresh.query_selector(at["path"])
-                return _reveal_faults(fresh, target, own)[0] if target else {}
-
             try:
                 at = info(page, el)
                 faults, paths = _reveal_faults(page, el)
                 if not paths:
                     continue
-                kept = run.held(faults, again)
+                kept = run.held(
+                    faults,
+                    at_path(at["path"], lambda *a: _reveal_faults(*a)[0]),
+                )
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
@@ -943,7 +951,7 @@ def check_reveal(run, line, ans):
             ans.met(line)
 
 
-def _persist_faults(run, page, el, ms, skip=frozenset()):
+def _persist_faults(run, page, el, ms, *, skip=frozenset()):
     shown = reveals(page, el, skip)
     if not shown:
         return None
@@ -978,17 +986,18 @@ def check_persist(run, line, ans):
     ms = line.value["ms"]
     with run.page(hover_sheets=True) as page:
         for el in elements(page, HOVER_TARGETS):
-
-            def again(fresh, own):
-                target = fresh.query_selector(at["path"])
-                return (target and _persist_faults(run, fresh, target, ms, own)) or {}
-
             try:
                 at = info(page, el)
                 faults = _persist_faults(run, page, el, ms)
                 if faults is None:
                     continue
-                kept = run.held(faults, again)
+                kept = run.held(
+                    faults,
+                    at_path(
+                        at["path"],
+                        lambda f, t, own: _persist_faults(run, f, t, ms, skip=own),
+                    ),
+                )
             except pointer.PointerError as exc:
                 expected(exc, "said as not judged")
                 unreached(page, line, ans, el, exc=exc)
@@ -1564,18 +1573,14 @@ def _press(run, page, el, words):
     if run.opened_since(tabs):
         acted["window"] = "opened a window"
     undo = (
-        _control(page, words)
-        if acted and not gone(page, url0) and not undo0
-        else None
+        _control(page, words) if acted and not gone(page, url0) and not undo0 else None
     )
     if not gone(page, url0):
         pointer.leave(page, el)
     pointer.release(page)
     quick(page)
     changed = acted and (
-        gone(page, url0)
-        or run.opened_since(tabs)
-        or page.evaluate(SEEN_JS) != was
+        gone(page, url0) or run.opened_since(tabs) or page.evaluate(SEEN_JS) != was
     )
     return (acted if changed else {}), undo, was
 
@@ -1590,10 +1595,7 @@ def check_release(run, line, ans):
             at = info(page, el)
             acted = {}
 
-            def again(fresh, own):
-                target = fresh.query_selector(at["path"])
-                if target is None:
-                    return {}
+            def pressed(fresh, target, own):
                 did = _press(run, fresh, target, words)[0]
                 return {key: what for key, what in did.items() if key not in own}
 
@@ -1602,7 +1604,7 @@ def check_release(run, line, ans):
                 if acted:
                     undone = undo is not None and _undoes(page, undo, was)
                     shown = None if undo is None or undone else describe(page, undo)
-                    kept = run.held(acted, again)
+                    kept = run.held(acted, at_path(at["path"], pressed))
                     said = f"acts on the press, before release: {'; '.join(list(dict.fromkeys(kept.values()))[:3])}"
                     if not kept:
                         if run.changes_itself(at["path"]):
