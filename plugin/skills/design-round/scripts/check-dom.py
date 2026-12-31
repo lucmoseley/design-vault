@@ -593,11 +593,9 @@ STAMP_JS = (
 ({ parts, logo, places, iconMeasures }) => {
   const round = (x) => Math.round(x * 10 ** places) / 10 ** places;
   const CONTROLS = 'button, [role=button], input[type=button], input[type=submit]';
-  const drawn = (el) => {
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = el.getBoundingClientRect();
-    return r.width > 0 && r.height > 0;
-  };
+"""
+    + page_reading.LAID_OUT_JS
+    + r"""  const drawn = laidOut;
   const root = document.documentElement;
   const locks = window.__vaultLocks?.();
   if (locks) root.setAttribute('data-vault-locks', locks);
@@ -940,11 +938,9 @@ const pageHelpers = ({ places }) => {
   const px = (value) => parseFloat(value) || 0;
   const set = (el, name, value) => el.setAttribute(`data-vault-${name}`, String(value));
   const { clippedAway } = clipTests({ flatHides: false });
-  const drawn = (el) => {
-    if (!el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return false;
-    const r = box(el);
-    return r.width > 0 && r.height > 0 && !clippedAway(el);
-  };
+"""
+    + page_reading.LAID_OUT_JS
+    + r"""  const drawn = (el) => laidOut(el) && !clippedAway(el);
   const isRtl = (el) => css(el).direction === 'rtl';
   const range = document.createRange();
   const textNodes = (el, skip) => {

@@ -30,7 +30,7 @@ const ran = (staged) => {
 
 const FAST = [NODE, "bash test/design-round-pointer.test.sh"];
 const runsFor = (script) => ran([`${SCRIPTS}/${script}`]);
-const FLOW = runsFor("check-flow.py");
+const READING = runsFor("page-reading.py");
 const SHEET = runsFor("contact-sheet.py");
 const assertChooses = (chosen, { runs = [], skips = [] }, label) => {
   for (const suite of runs) assert.ok(chosen.includes(suite), `${label} runs ${suite}`);
@@ -93,24 +93,25 @@ test("a script a named directory holds is followed, so colour_space.py, which pr
   assertChooses(ran(staged), { runs: ["python3 test/check-dom.test.py", "python3 test/check-load-files.test.py"] }, "colour_space.py");
 });
 
-test("check-flow.py runs the suites that load it and skips those that do not; check-frames.py, which check-flow.py reaches back through probe.py, runs a subset of them, and contact-sheet.py a subset of check-frames.py's", () => {
-  within(FAST, FLOW, "check-flow.py");
-  assertChooses(FLOW, { runs: ["python3 test/check-flow.test.py", "python3 test/check-flow-records.test.py", "python3 test/check-frames.test.py"],
-    skips: ["python3 test/cutout.test.py", "python3 test/palette.test.py"] }, "check-flow.py");
+test("page-reading.py runs the suites whose scripts load it; check-frames.py runs a subset of them, contact-sheet.py a subset of check-frames.py's, and a check's own file leaves another check's suite out", () => {
+  within(FAST, READING, "page-reading.py");
+  assertChooses(READING, { runs: ["python3 test/page-reading.test.py", "python3 test/check-flow.test.py", "python3 test/check-layout.test.py", "python3 test/check-frames.test.py"],
+    skips: ["python3 test/cutout.test.py", "python3 test/palette.test.py"] }, "page-reading.py");
   const frames = runsFor("check-frames.py");
   assertChooses(frames, { runs: ["python3 test/check-frames.test.py", "python3 test/look-renders.test.py", "python3 test/check-seams.test.py"],
     skips: ["python3 test/check-flow.test.py"] }, "check-frames.py");
-  within(frames, FLOW, "check-frames.py");
+  within(frames, READING, "check-frames.py");
   assertChooses(SHEET, { runs: ["python3 test/contact-sheet.test.py", "python3 test/look.test.py"],
     skips: ["python3 test/check-frames.test.py", "python3 test/check-flow.test.py"] }, "contact-sheet.py");
   within(FAST, SHEET, "contact-sheet.py");
   within(SHEET, frames, "contact-sheet.py");
-  assert.deepEqual(runsFor("check-layout.py"), FLOW);
+  assertChooses(runsFor("check-flow.py"), { runs: ["python3 test/check-flow.test.py"], skips: ["python3 test/check-layout.test.py"] }, "check-flow.py");
+  assertChooses(runsFor("check-layout.py"), { runs: ["python3 test/check-layout.test.py"], skips: ["python3 test/check-flow.test.py"] }, "check-layout.py");
 });
 
-test("runner.py runs the suites whose scripts load it, to open Chromium or name a missing package: the check-flow loaders, its own, cutout's, check-render's and video-sheet's (#640, #556, #598)", () => {
+test("runner.py runs the suites whose scripts load it, to open Chromium or name a missing package: the page-reading loaders, its own, cutout's, check-render's and video-sheet's (#640, #556, #598)", () => {
   const viaRunner = runsFor("runner.py");
-  within(FLOW, viaRunner, "runner.py");
+  within(READING, viaRunner, "runner.py");
   assertChooses(viaRunner, { runs: ["python3 test/runner.test.py", "python3 test/cutout.test.py", "python3 test/check-render.test.py", "python3 test/video-sheet.test.py"],
     skips: ["python3 test/palette.test.py", "python3 test/colour-space.test.py"] }, "runner.py");
 });
@@ -205,7 +206,7 @@ test("an edit to all.sh outside its list, another runner file beside it, or an a
 
 test("a merge runs a suite only where the plan against every parent runs it, and every suite only where every plan does (#457)", () => {
   const side = (label, staged) => ({ label, staged, before: ALL_SH });
-  const flow = `${SCRIPTS}/check-flow.py`;
+  const flow = `${SCRIPTS}/page-reading.py`;
   const sheet = `${SCRIPTS}/contact-sheet.py`;
   const merged = planSides(SUITES, [side("HEAD", ["test/all.sh", flow, "docs/a.md"]), side("abc1234", [sheet])], ALL_SH);
   assert.deepEqual(runs(merged), SHEET);
@@ -294,7 +295,7 @@ test("a plain commit is judged on the shared index, and VAULT_ALL_SUITES=1 runs 
   touch(`${SCRIPTS}/check-flow.py`);
   git(["add", `${SCRIPTS}/check-flow.py`]);
   git(["commit", "-q", "-m", "shared"]);
-  assert.deepEqual(readPlanRuns(), FLOW);
+  assert.deepEqual(readPlanRuns(), runsFor("check-flow.py"));
 });
 
 test("in workflow-core's gate, which drops GIT_INDEX_FILE and sets WFC_GATE_SEAT, staged files choose; by hand they do not (#457)", () => {

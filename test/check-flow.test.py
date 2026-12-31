@@ -89,7 +89,9 @@ EASED = [1, 3, 6, 10, 10, 6, 3, 1, 0.3]
 
 class OneCopy(unittest.TestCase):
     def test_the_probe_parse_loads_shares_this_copy(self):  # #562
-        self.assertIs(siblings.load(SCRIPTS, "probe.py").flow, flow)
+        self.assertIs(
+            siblings.load(SCRIPTS, "probe.py").page_reading, flow.page_reading
+        )
 
 
 class Pauses(unittest.TestCase):

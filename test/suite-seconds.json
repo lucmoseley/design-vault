@@ -12,6 +12,7 @@
   "test/detect-page.test.py": 6,
   "test/check-flow-records.test.py": 175,
   "test/check-flow.test.py": 26,
+  "test/page-reading.test.py": 3,
   "test/check-frames.test.py": 65,
   "test/check-layout.test.py": 289,
   "test/check-load-files.test.py": 131,

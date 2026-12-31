@@ -11,7 +11,6 @@ import shutil
 import sys
 import tempfile
 import time
-import types
 import unittest
 import unittest.mock
 
@@ -392,7 +391,7 @@ def spans(name, kind):
 
 class OneCopy(unittest.TestCase):
     def test_the_probe_parse_loads_shares_this_copy(self):  # #562
-        self.assertIs(siblings.load(SCRIPTS, "probe.py").layout, layout)
+        self.assertIs(siblings.load(SCRIPTS, "probe.py").conditions, layout.conditions)
 
 
 class Ranges(unittest.TestCase):
@@ -429,14 +428,6 @@ class Ranges(unittest.TestCase):
             [(r["kind"], r["subject"]) for r in layout.ranges(found)],
             [("scroll", "x"), ("scroll", "y"), ("overlap", "x")],
         )
-
-    def test_the_sweep_steps_to_1920_and_ends_on_2560(self):
-        self.assertEqual(conditions.sweep_widths(5)[:2], [320, 325])
-        self.assertEqual(conditions.sweep_widths(5)[-2:], [1920, 2560])
-        self.assertEqual(len(conditions.sweep_widths(5)), 322)
-        self.assertEqual(conditions.sweep_widths(400, 320, 1000), [320, 720, 1000])
-        self.assertEqual(conditions.sweep_widths(5, 2000, 2560), [2000, 2560])
-        self.assertEqual(conditions.sweep_widths(3)[-3:], [1919, 1920, 2560])
 
 
 class Zoom(unittest.TestCase):
@@ -597,16 +588,7 @@ class Arguments(unittest.TestCase):
                 self.assertEqual(r.returncode, 2, (args, r.stderr))
                 self.assertIn(said, r.stderr, args)
 
-    def test_only_a_whole_sweep_at_5_px_or_finer_gates(self):
-        def at(step, span, devices=(320, 2560)):
-            return types.SimpleNamespace(step=step, span=span, devices=devices)
-
-        self.assertTrue(conditions.gating(at(5, (320, 2560))))
-        self.assertFalse(conditions.gating(at(6, (320, 2560))))
-        self.assertFalse(conditions.gating(at(5, (320, 1920))))
-        self.assertFalse(conditions.gating(at(1, (320, 1919))))
-        self.assertTrue(conditions.gating(at(5, (1300, 1340), (1300, 1340))))
-        self.assertFalse(conditions.gating(at(5, (1300, 1320), (1300, 1340))))
+    def test_a_partial_run_says_it_does_not_gate(self):
         _, stdout, _, found, _ = DONE["clean"]
         self.assertIn("NOT A GATING SWEEP", stdout)
         self.assertFalse(found["gating"])
